@@ -1,0 +1,67 @@
+# Contributing
+
+Welcome! This is a small hobby project run by friends, part-time. Read this page once, then the [roadmap](docs/ROADMAP.md) and the [rules reference](docs/RULES.md).
+
+## Setup (≈ 10 minutes)
+
+1. Install **Node.js 22.18 or newer** (LTS from nodejs.org) and **Git**.
+2. Clone the repo and install:
+   ```sh
+   git clone <repo-url>
+   cd wizard-online
+   npm install
+   ```
+3. Check everything works:
+   ```sh
+   npm test            # rules-engine tests
+   npm run typecheck   # TypeScript across all packages
+   npm run dev:web     # local pass-and-play demo → http://localhost:5173
+   npm run dev:server  # multiplayer server skeleton → http://localhost:3001/health
+   ```
+
+## Where things live
+
+| Path | What | Role |
+|---|---|---|
+| `packages/game-engine` | Pure rules: deck, deal, trump, legal plays, tricks, scoring, player views. No I/O, no randomness except the seeded RNG. | A |
+| `packages/shared-types` | Socket event types shared by server and web | A + B |
+| `apps/server` | Node + Socket.IO: rooms, sessions, authoritative state, reconnect | B |
+| `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard | C |
+| `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
+
+## Roles
+
+| Role | Domain | Person |
+|---|---|---|
+| A · Game / backend | Rules engine, scoring, validation | project owner (for now) |
+| B · Multiplayer / platform | Rooms, sockets, reconnect, deployment | project owner (for now) |
+| C · Frontend / interaction | Table, cards, lobby, status UI | project owner (for now) |
+| D · Product / UX / QA | Requirements, wireframes, tests, playtests | project owner (for now) |
+
+Ownership means you're responsible for getting it done, not that you have to write every line yourself.
+
+## Workflow
+
+1. Pick an issue from **Ready** on the project board and assign yourself. Take at most 1–2 at a time.
+2. Branch from `main`: `feat/N01-room-protocol`, `fix/trick-winner-jester`, `docs/rules-q4`.
+3. Keep PRs **small**: one work package, or one slice of one. Fill in the PR checklist.
+4. CI must be green. Another person reviews. When working solo, CI is the reviewer and you re-read your own diff the next day.
+5. Squash-merge into `main`, then move the issue to **Done**.
+
+**Changing a game rule:** update `docs/RULES.md`, add a row to `docs/DECISIONS.md`, write or adjust the test, *then* change the engine.
+
+## Definition of done (from the plan, §8)
+
+- [ ] Every game-rule change has a deterministic test and at least one edge-case test.
+- [ ] The server rejects illegal moves, duplicate actions, wrong turns and invalid bids without corrupting the room.
+- [ ] No client ever receives an opponent's hidden cards, the seed or the deck order. Send `getPlayerView` only.
+- [ ] Works in two browsers. Reconnect behaviour is documented.
+- [ ] Usable at desktop and phone (320 px) widths. Keyboard focus works, and suits show a symbol as well as a colour.
+- [ ] Reviewed by someone other than the author, when there is someone. Staging smoke test passes.
+- [ ] Known limitations noted in the PR or the docs.
+
+## Rhythm
+
+- **Weekly 30-min sync:** demo something that works, name blockers, assign 1–2 tasks per person.
+- **Mid-week:** async "done / next / blocked" comment on the board.
+- **Every two weeks:** re-estimate the remaining work and update `docs/ROADMAP.md`.

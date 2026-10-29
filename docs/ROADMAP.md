@@ -1,0 +1,54 @@
+# Roadmap: solo edition
+
+The full team plan is in `docs/planning/Wizard_Online_Project_Roadmap_and_Team_Plan.docx`. It assumes **4 people × 6–8 h/week for 16 weeks (~478 h)**. This page adapts it for **one person now, friends later**. The milestones, the scope gate and the definition of done stay exactly as in the plan. What changes is that milestones become **sequential gates instead of calendar weeks**.
+
+## Honest capacity check
+
+| | Hours (plan estimates + 20%) |
+|---|---|
+| MVP work packages (everything except X01–X03, P02) | ~385 h |
+| Already covered on day 1: E01, E02, most of Q01, CI file, local demo | about −70 h |
+| **Remaining to the original-rules beta (M5)** | **~300 h** |
+| Expanded 7–12 mode (X01–X03) + pilot (P02) | ~95 h |
+
+Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away. AI-assisted coding usually beats those estimates, so **re-estimate after M2 using your real pace** (roadmap §11: re-estimate every two weeks). Each friend who joins roughly divides the remaining time. The scope gate still applies: the 7–12 mode waits until the original game is reliable.
+
+## Gates, in order
+
+| Gate | Done when… | Status |
+|---|---|---|
+| **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo scaffolded; your review, GitHub and the wireframe are next |
+| **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 implemented: 50 tests, full random games for 3–12 players. Still to do: your review against RULES.md, plus the remaining networking/UX cases (those belong to M4) |
+| **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | ⚪ next build focus (N01, N02, F01) |
+| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | ⚪ F02–F04 on top of the socket state |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | ⚪ N03, Q02, O01 |
+| **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ **scope gate**: if late, the 7–12 mode waits |
+| **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ X01–X03. The engine already supports the presets |
+| **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
+
+## Your next five sessions (≈ 8 h)
+
+1. **Review the rules (1 h).** Read `docs/RULES.md`, answer Q1–Q6, and log the answers in `DECISIONS.md`. Run `npm run dev:web` and play a few rounds of the local demo to check that everything feels right.
+2. **Put it on GitHub (1 h).** Create the repo, push, confirm CI is green, then create a GitHub Project board with columns Backlog → Ready → In progress → Review/Test → Done. Add the issues from `BACKLOG.md`.
+3. **Wireframe, D01 (2 h).** Sketch the lobby, the table on desktop and the table on a phone. Paper or Excalidraw is enough. Decide where the 12-player panel goes.
+4. **Server rooms, N01 (2 h).** Keep an in-memory room map on the server: create a room, hold its `GameState`, apply actions through `applyAction`, and emit `getPlayerView` to each socket.
+5. **Lobby, N02/F01 (2 h).** Room code and join flow; two browser tabs can see each other in the lobby. That's M2.
+
+## Working solo: lightweight routine
+
+- **Weekly (15 min):** update the board, write one line in "Progress log" below, and pick at most two tasks for next week.
+- **Still use branches and PRs**, even alone. CI acts as your reviewer, and the habit is already in place when friends join.
+- **Every two weeks:** re-estimate the remaining work and update the gate table above.
+- **Freeze features** for the week before you invite friends to a test session.
+
+## When friends join
+
+1. Send them `CONTRIBUTING.md`. Setup takes about 10 minutes.
+2. Give each person one role from the plan (A game/backend, B multiplayer/platform, C frontend, D product/UX/QA) and update the table in `CONTRIBUTING.md`. A good first handoff is **C (frontend)** or **B (multiplayer)**, because the package boundaries keep their work separate from yours.
+3. Start the weekly 30-minute sync from the plan (§11) and the mid-week async update on the board.
+
+## Progress log
+
+| Date | Gate | What happened |
+|---|---|---|
+| 2026-10-29 | M0/M1 | Monorepo scaffolded; rules engine + 50 tests; local pass-and-play demo; docs (RULES, DECISIONS, BACKLOG, CONTRIBUTING) |

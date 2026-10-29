@@ -1,0 +1,65 @@
+// Pure rule helpers: led suit, legal plays, trick winner, scoring.
+// See docs/RULES.md for the reference cases each function implements.
+
+import type { Card, PlayedCard, Suit } from './types.ts';
+
+/**
+ * The suit players must follow in the current trick, or null if anything may be played.
+ * - Jesters never set a suit; the first number card after leading Jesters does.
+ * - If a Wizard appears before any number card, the trick is "free" for everyone.
+ */
+export function ledSuit(trick: readonly PlayedCard[]): Suit | null {
+  for (const { card } of trick) {
+    if (card.kind === 'jester') continue;
+    if (card.kind === 'wizard') return null;
+    return card.suit;
+  }
+  return null;
+}
+
+/** Cards from `hand` that may legally be played on `trick`. */
+export function legalPlays(hand: readonly Card[], trick: readonly PlayedCard[]): Card[] {
+  const suit = ledSuit(trick);
+  if (suit === null) return hand.slice();
+  const canFollow = hand.some((c) => c.kind === 'number' && c.suit === suit);
+  if (!canFollow) return hand.slice();
+  // Wizards and Jesters may always be played, even when able to follow suit.
+  return hand.filter((c) => c.kind !== 'number' || c.suit === suit);
+}
+
+export function isLegalPlay(card: Card, hand: readonly Card[], trick: readonly PlayedCard[]): boolean {
+  return legalPlays(hand, trick).some((c) => c.id === card.id);
+}
+
+/**
+ * Index (into `trick`) of the winning card.
+ * 1. The first Wizard wins.
+ * 2. If every card is a Jester, the first Jester wins.
+ * 3. Otherwise the highest trump wins; if no trump was played, the highest card of the led suit.
+ */
+export function trickWinnerIndex(trick: readonly PlayedCard[], trump: Suit | null): number {
+  if (trick.length === 0) throw new Error('empty trick');
+  const firstWizard = trick.findIndex((p) => p.card.kind === 'wizard');
+  if (firstWizard !== -1) return firstWizard;
+  if (trick.every((p) => p.card.kind === 'jester')) return 0;
+
+  const suit = ledSuit(trick);
+  let best = -1;
+  let bestScore = -1;
+  trick.forEach(({ card }, i) => {
+    if (card.kind !== 'number') return;
+    let score = -1;
+    if (trump !== null && card.suit === trump) score = 1000 + card.rank;
+    else if (card.suit === suit) score = card.rank;
+    if (score > bestScore) {
+      bestScore = score;
+      best = i;
+    }
+  });
+  return best;
+}
+
+/** Exact bid: 20 + 10 per trick. Otherwise: −10 per trick of difference. */
+export function scoreForRound(bid: number, tricks: number): number {
+  return bid === tricks ? 20 + 10 * tricks : -10 * Math.abs(bid - tricks);
+}

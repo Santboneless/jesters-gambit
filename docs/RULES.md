@@ -1,0 +1,95 @@
+# Rules reference (work package P01)
+
+The single source of truth for what the engine implements. **If the code and this file disagree, one of them is a bug.** Every rule here has a test in `packages/game-engine/test/`. Change a rule only by: (1) updating this file, (2) adding a decision to [DECISIONS.md](DECISIONS.md), (3) changing the test, then (4) the code.
+
+Status: **draft v0.1, needs your review** (see "Open questions" at the bottom).
+
+## 1. Modes and decks
+
+| Mode | Players | Deck | Rounds |
+|---|---|---|---|
+| Original | 3–6 | 60 cards: 4 suits × ranks 1–13, 4 Wizards, 4 Jesters | 60 ÷ P → 20 / 15 / 12 / 10 |
+| Expanded (experimental) | 7–12 | Preset (below) | Always 10 |
+
+Expanded "balanced" deck (design notes §3). This preset is a starting hypothesis, not a balanced game yet.
+
+```
+S = 4 + ceil((P − 6) / 4)        Wizards = Jesters = S
+R = ceil((10P − 2S) / 4)         ranks 1..R in each of the 4 suits
+D = 4R + 2S
+```
+
+| P | Top rank | Wizards | Jesters | Deck | Undealt in round 10 |
+|---|---|---|---|---|---|
+| 7 | 15 | 5 | 5 | 70 | 0 |
+| 8 | 18 | 5 | 5 | 82 | 2 |
+| 9 | 20 | 5 | 5 | 90 | 0 |
+| 10 | 23 | 5 | 5 | 102 | 2 |
+| 11 | 25 | 6 | 6 | 112 | 2 |
+| 12 | 27 | 6 | 6 | 120 | 0 |
+
+12-player comparison presets: **balanced** 4×27+6+6, **proportional** 4×26+8+8, **conservative** 4×28+4+4. A custom deck can be passed for experiments. It must hold at least P × 10 cards.
+
+Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork and carry a symbol as well as a colour, which helps accessibility.
+
+## 2. Round flow
+
+1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. Seat 0 deals round 1, and the deal moves one seat left each round.
+2. **Trump.**
+   - **Final round:** no trump. In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.
+   - Otherwise turn up the top undealt card:
+     - Number card → its suit is trump.
+     - Jester → no trump.
+     - Wizard → the dealer chooses a suit after seeing their own hand. Bidding waits until they choose.
+3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
+   - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
+4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
+5. **Score**, then the next round starts. After the last round the game is over and the highest total wins. Ties are currently shown in table order: see open question Q5.
+
+## 3. Playing a card
+
+- **Led suit** = the suit of the first *number* card in the trick.
+  - Jesters played before it do not set a suit.
+  - If a **Wizard** is played before any number card, nobody has to follow suit for the rest of that trick.
+- When a suit is led and you hold a card of that suit, you must play that suit **or** a Wizard or Jester. Wizards and Jesters are always allowed.
+- When you have no card of the led suit, you may play anything.
+
+## 4. Who wins a trick
+
+1. The **first Wizard** played wins.
+2. If **every** card is a Jester, the **first Jester** wins.
+3. Otherwise the **highest trump** wins. If no trump was played, the **highest card of the led suit** wins. Off-suit, non-trump cards never win.
+
+Ranks are unique within a suit, so ordinary cards cannot tie.
+
+## 5. Scoring (per round)
+
+- Exact bid: **20 + 10 × tricks**. A bid of 0 made exactly scores 20.
+- Missed bid: **−10 × |bid − tricks|**.
+
+## 6. Reference cases (all covered by tests)
+
+| # | Situation | Expected |
+|---|---|---|
+| R1 | 13♥, Wizard, Wizard, 13♠ (trump ♠) | 1st Wizard wins |
+| R2 | Jester, Jester, Jester | 1st Jester wins |
+| R3 | Jester, Jester, 1♣ | 1♣ wins |
+| R4 | Jester, 4♣, 13♥, 9♣ (no trump) | Led suit ♣; 9♣ wins |
+| R5 | Wizard lead, then 3♣ | No suit to follow for anyone |
+| R6 | 13♥, 2♠, 5♠ (trump ♠) | 5♠ wins |
+| R7 | 3♥, 13♣ (trump ♦) | 3♥ wins; off-suit never wins |
+| R8 | ♥ led, you hold ♥, ♠, Wizard, Jester | You may play ♥, Wizard or Jester, but not ♠ |
+| R9 | Jester turned up | No trump |
+| R10 | Wizard turned up | Dealer chooses; nobody else may |
+| R11 | Final round (original, and expanded with 8 players) | No trump |
+| R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
+| R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
+
+## Open questions (please decide; log the answer in DECISIONS.md)
+
+- **Q1.** Should the "bids may not sum to hand size" house rule be on by default? It is a common variant and it guarantees that someone misses. Current default: off.
+- **Q2.** Should players see a "last trick" review button, or only the trick currently on the table? This is a UI decision.
+- **Q3.** Expanded mode: should rank 1–27 be shown as plain numbers, or in bands? (Design notes, open question 1.)
+- **Q4.** What happens when someone disconnects mid-game? Options: pause the game, auto-play after a timeout, or replace them with a bot. This needs deciding before N03.
+- **Q5.** How are ties in the final score shown?
+- **Q6.** Pick a project name. The Wizard name and the original artwork need a rights review before any public launch (roadmap, risk table). Until then, keep "Wizard Online" as a working title only.
