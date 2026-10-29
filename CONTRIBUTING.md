@@ -13,10 +13,10 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
    ```
 3. Check everything works:
    ```sh
-   npm test            # rules-engine tests
+   npm test            # engine + server tests
    npm run typecheck   # TypeScript across all packages
-   npm run dev:web     # local pass-and-play demo → http://localhost:5173
-   npm run dev:server  # multiplayer server skeleton → http://localhost:3001/health
+   npm run dev:server  # game server on :3001 (restarts on changes)
+   npm run dev:web     # web app with hot reload → http://localhost:5173
    ```
 
 ## Where things live
@@ -24,8 +24,8 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
 | Path | What | Role |
 |---|---|---|
 | `packages/game-engine` | Pure rules: deck, deal, trump, legal plays, tricks, scoring, player views. No I/O, no randomness except the seeded RNG. | A |
-| `packages/shared-types` | Socket event types shared by server and web | A + B |
-| `apps/server` | Node + Socket.IO: rooms, sessions, authoritative state, reconnect | B |
+| `packages/shared-types` | WebSocket message types shared by server and web | A + B |
+| `apps/server` | Node + `ws`: rooms, sessions, authoritative state, reconnect, serves the web app | B |
 | `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard | C |
 | `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
 

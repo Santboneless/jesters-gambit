@@ -19,20 +19,20 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 |---|---|---|
 | **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo scaffolded; your review, GitHub and the wireframe are next |
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 implemented: 50 tests, full random games for 3–12 players. Still to do: your review against RULES.md, plus the remaining networking/UX cases (those belong to M4) |
-| **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | ⚪ next build focus (N01, N02, F01) |
-| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | ⚪ F02–F04 on top of the socket state |
-| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | ⚪ N03, Q02, O01 |
+| **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
+| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 works in automated 4-browser tests; **next: first real session with friends over the tunnel** ([PLAY_ONLINE.md](PLAY_ONLINE.md)) |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect + duplicate handling done; turn timeouts and a CI browser test remain |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ **scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ X01–X03. The engine already supports the presets |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
 
-## Your next five sessions (≈ 8 h)
+## Your next sessions
 
-1. **Review the rules (1 h).** Read `docs/RULES.md`, answer Q1–Q6, and log the answers in `DECISIONS.md`. Run `npm run dev:web` and play a few rounds of the local demo to check that everything feels right.
-2. **Put it on GitHub (1 h).** Create the repo, push, confirm CI is green, then create a GitHub Project board with columns Backlog → Ready → In progress → Review/Test → Done. Add the issues from `BACKLOG.md`.
-3. **Wireframe, D01 (2 h).** Sketch the lobby, the table on desktop and the table on a phone. Paper or Excalidraw is enough. Decide where the 12-player panel goes.
-4. **Server rooms, N01 (2 h).** Keep an in-memory room map on the server: create a room, hold its `GameState`, apply actions through `applyAction`, and emit `getPlayerView` to each socket.
-5. **Lobby, N02/F01 (2 h).** Room code and join flow; two browser tabs can see each other in the lobby. That's M2.
+1. **First game night (1 h).** Follow [PLAY_ONLINE.md](PLAY_ONLINE.md), play a full game with friends, and note everything confusing or broken in a "Progress log" line or GitHub issues.
+2. **Review the rules (1 h).** Read `docs/RULES.md`, answer Q1–Q6, and the trump house rule is confirmed (D-010).
+3. **Put it on GitHub (1 h).** Create the repo, push, confirm CI is green, and create the project board from `BACKLOG.md`.
+4. **Wireframe, D01 (2 h).** Improve the table based on the friends' feedback; plan the 12-player layout.
+5. **H01, durable rooms (2 h).** Rooms survive a server restart. This must be done before moving to a permanent host.
 
 ## Working solo: lightweight routine
 
@@ -52,3 +52,4 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 | Date | Gate | What happened |
 |---|---|---|
 | 2026-10-29 | M0/M1 | Monorepo scaffolded; rules engine + 50 tests; local pass-and-play demo; docs (RULES, DECISIONS, BACKLOG, CONTRIBUTING) |
+| 2026-10-29 | M2/M3 | Trump house rule (each trick's lead colour when no trump is turned up). Online play: rooms, lobby, reconnect, one-port server for Cloudflare Tunnel. 61 engine + 13 server tests; 4-browser game verified |

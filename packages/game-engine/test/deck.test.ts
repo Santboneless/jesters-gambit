@@ -59,4 +59,5 @@ test('config guards', () => {
   assert.throws(() => createConfig({ playerCount: 7, mode: 'original' }));
   assert.throws(() => createConfig({ playerCount: 8, deck: { maxRank: 10, wizards: 0, jesters: 0 } }), /too small/);
   assert.equal(createConfig({ playerCount: 8, deck: { maxRank: 20, wizards: 4, jesters: 4 } }).preset, 'custom');
+  assert.throws(() => createConfig({ playerCount: 4, trumpRule: 'other' as never }));
 });

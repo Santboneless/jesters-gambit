@@ -11,20 +11,22 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | E01 | Deal/trump/trick/scoring core | A | 28 | P01 | M1 | ✅ | `packages/game-engine`; RULES.md reference cases R1–R12 pass |
 | E02 | Legal moves + state-transition guards | A | 20 | E01 | M1 | ✅ | R13: every illegal action rejected with a code; input state never mutated |
 | Q01 | Unit tests / rule edge matrix | A+D | 18 | E02 | M1 | 🟡 | Deck, specials, follow-suit, trump, bidding/scoring rows of the test matrix covered. Remaining: review, plus extra cases found while playtesting |
-| N01 | Room event protocol + authoritative state | B | 24 | E01 | M2 | ⚪ | Server holds `GameState` per room; clients receive only `getPlayerView`; protocol in `packages/shared-types` |
-| N02 | Lobby codes, invite, join/leave | B | 18 | N01 | M2 | ⚪ | Four-letter room code + link; host starts the game; join/leave updates everyone |
-| F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ⚪ | Enter name, create/join, choose preset (original / 7–12 presets), house-rule toggle |
-| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Local demo exists in `apps/web`; real table driven by `PlayerView` from the socket |
-| F03 | Bid dialog + legal-play indicators | C | 18 | F02, E02 | M3 | 🟡 | Uses `legalCardIds` from the view (demo does this already) |
-| F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Per-round history table; final ranking |
-| N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | ⚪ | `sessionToken` reconnect restores the seat; repeated `actionId` ignored; policy from RULES.md Q4 |
+| N01 | Room event protocol + authoritative state | B | 24 | E01 | M2 | ✅ | Server holds `GameState` per room; clients receive only `getPlayerView`; protocol in `packages/shared-types` |
+| N02 | Lobby codes, invite, join/leave | B | 18 | N01 | M2 | ✅ | Four-letter room code + link; host starts the game; join/leave updates everyone |
+| F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ✅ | Enter name, create/join, choose preset (original / 7–12 presets), house-rule toggle |
+| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Online table works (`table.tsx`). Remaining: proper card design after D01, animations |
+| F03 | Bid dialog + legal-play indicators | C | 18 | F02, E02 | M3 | ✅ | Bid buttons (forbidden bid disabled under the house rule), legal cards highlighted |
+| F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Round summary + final ranking done. Remaining: full score history across rounds |
+| N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | 🟡 | Done: token reconnect, reclaim by name, duplicate `actionId` ignored, keep-alive. Remaining: turn timer / auto-play (Q4) |
 | O01 | CI, staging, deployment | B | 18 | N01 | M4 | 🟡 | CI workflow exists. Remaining: one staging deploy (e.g. Render/Fly/Railway for the server, static host for the web app) |
 | O02 | Error logs, ops, session health | B | 12 | O01 | M4 | ⚪ | Server logs room lifecycle + rejected actions; `/health` |
-| Q02 | Full-match E2E + user test sessions | D+all | 30 | F01–F04 | M4–M5 | ⚪ | Playwright test: 3 browser contexts finish a game; friend test session notes logged |
+| Q02 | Full-match E2E + user test sessions | D+all | 30 | F01–F04 | M4–M5 | 🟡 | A 4-browser game was verified by hand-run script (see PLAY_ONLINE). Remaining: commit a Playwright test to CI; log notes from the first friends session |
 | D02 | Accessibility + onboarding | C+D | 20 | M3 | M5 | ⚪ | Keyboard play, focus states, reduced motion, short "how to play" |
-| X01 | Expanded deck configuration + tests | A | 18 | E01, M5 | M6 | 🟡 | Engine supports presets + custom decks already; remaining: server/lobby wiring + balance logging hooks |
+| X01 | Expanded deck configuration + tests | A | 18 | E01, M5 | M6 | 🟡 | Engine presets + lobby selection (12 players) done. Remaining: balance logging hooks |
 | X02 | 7–12-player adaptable table | C+D | 24 | F02, X01 | M6 | ⚪ | Readable at 12 players on desktop and phone |
 | X03 | Playtest metrics + balance comparison | D+A | 24 | X01, X02 | M6 | ⚪ | Metrics from design notes §9 exported per game |
+| H01 | Durable room snapshots (survive restart/deploy) | B | 8 | N01 | before permanent host | ⚪ | Save each room's state to disk or a small database on every change; reload on start |
+| H02 | Permanent hosting (Fly.io / Railway) + fixed URL | B | 6 | H01, O01 | M5 | ⚪ | Dockerfile; deploy one service in an EU region; custom or stable domain |
 | P02 | Pilot checklist, docs, feedback triage | D+all | 12 | M5, M6 | M7 | ⚪ | Release checklist, known limitations, next-version backlog |
 
 ## Ideas parked (not in scope, from the plan)

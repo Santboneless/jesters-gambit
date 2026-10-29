@@ -2,8 +2,7 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { currentPlayerId } from './game.ts';
-import { legalPlays } from './rules.ts';
+import { currentPlayerId, legalPlaysInState } from './game.ts';
 import type {
   Card,
   CompletedTrick,
@@ -49,7 +48,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
   const hand = viewer ? (state.hands[viewer] ?? []) : [];
   const legal =
     viewer && state.phase === 'playing' && toAct === viewer
-      ? legalPlays(hand, state.currentTrick).map((c) => c.id)
+      ? legalPlaysInState(state, viewer).map((c) => c.id)
       : [];
 
   return clone({

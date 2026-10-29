@@ -35,13 +35,37 @@ export type GameConfig = {
    * Off by default; not part of the baseline rules.
    */
   forbidBidSumEqualsHandSize: boolean;
+  trumpRule: TrumpRule;
+  /**
+   * House rule (default true): a player holding trump may play it instead of following the
+   * led suit. false = official rules (trump only when you cannot follow).
+   */
+  mayTrumpInsteadOfFollowing: boolean;
   /** Seat index of the dealer in round 1. */
   firstDealer: number;
 };
 
-export type TrumpState =
-  /** A card was turned up. `suit` is null when there is no trump. */
-  | { card: Card | null; suit: Suit | null; chosenByDealer: boolean };
+/**
+ * What happens when the turned-up card gives no trump suit
+ * (a Wizard or Jester is turned up, or no card is turned up in the final round):
+ * - "leadEachTrick" (default, house rule): nobody picks a trump suit. In every trick the
+ *   colour the leader opens with is the main colour for that trick only; the trick's winner
+ *   leads (and so decides) the next one. Since only the led colour can win, this plays
+ *   exactly like "no trump" — but nobody chooses, not even the dealer on a Wizard.
+ * - "standard": Wizard → the dealer picks a suit before bidding; Jester / no card → no trump.
+ */
+export type TrumpRule = 'leadEachTrick' | 'standard';
+
+export type TrumpState = {
+  /** The turned-up card, or null when none was turned up (final round). */
+  card: Card | null;
+  /** The trump suit, or null when there is none (or it is still open). */
+  suit: Suit | null;
+  /** How the suit was decided; null when there is no fixed trump. */
+  decidedBy: 'turnedUp' | 'dealer' | null;
+  /** "leadEachTrick" rule: no fixed trump this round; each trick's lead colour is its main colour. */
+  eachTrickLead: boolean;
+};
 
 export type PlayedCard = { playerId: PlayerId; card: Card };
 

@@ -10,6 +10,7 @@ import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
 import { SUITS } from './types.ts';
 import type {
   Action,
+  Card,
   ActionResult,
   EngineError,
   ErrorCode,
@@ -46,7 +47,7 @@ export function createGame({ players, config, seed }: CreateGameOptions): GameSt
     turnIndex: 0,
     hands: {},
     stock: [],
-    trump: { card: null, suit: null, chosenByDealer: false },
+    trump: { card: null, suit: null, decidedBy: null, eachTrickLead: false },
     bids: {},
     tricksWon: zero(),
     currentTrick: [],
@@ -86,7 +87,7 @@ function startRound(prev: GameState): GameState {
   s.leaderIndex = (s.dealerIndex + 1) % n;
 
   s.trump = determineTrump(s);
-  if (s.trump.card?.kind === 'wizard') {
+  if (s.trump.card?.kind === 'wizard' && s.config.trumpRule === 'standard') {
     s.phase = 'chooseTrump';
     s.turnIndex = s.dealerIndex;
   } else {
@@ -97,15 +98,26 @@ function startRound(prev: GameState): GameState {
 }
 
 /**
- * Final round: no trump (original: every card is dealt; expanded: house rule even if
- * a few cards remain). Otherwise turn up the top stock card:
- * number → its suit, Jester → no trump, Wizard → dealer chooses.
+ * Final round: no card is turned up (original: every card is dealt; expanded: house rule
+ * even if a few cards remain). Otherwise turn up the top stock card.
+ * A number card sets trump. Otherwise (Wizard, Jester, or no card):
+ *   "leadEachTrick" → no fixed trump; each trick is decided by the colour its leader opens with
+ *                     (handled by the normal led-suit logic in trickWinnerIndex);
+ *   "standard"      → Wizard: dealer chooses (phase chooseTrump); Jester / none: no trump.
  */
 function determineTrump(s: GameState): TrumpState {
-  const top = s.stock[0];
-  if (s.round === s.config.rounds || !top) return { card: null, suit: null, chosenByDealer: false };
-  if (top.kind === 'number') return { card: top, suit: top.suit, chosenByDealer: false };
-  return { card: top, suit: null, chosenByDealer: false };
+  const top = s.round === s.config.rounds ? undefined : s.stock[0];
+  const card = top ?? null;
+  if (top?.kind === 'number') return { card, suit: top.suit, decidedBy: 'turnedUp', eachTrickLead: false };
+  return { card, suit: null, decidedBy: null, eachTrickLead: s.config.trumpRule === 'leadEachTrick' };
+}
+
+/** Cards this player may play right now under the game's rules (ignores whose turn it is). */
+export function legalPlaysInState(state: GameState, playerId: PlayerId): Card[] {
+  return legalPlays(state.hands[playerId] ?? [], state.currentTrick, {
+    trump: state.trump.suit,
+    mayTrumpInsteadOfFollowing: state.config.mayTrumpInsteadOfFollowing,
+  });
 }
 
 export function currentPlayerId(state: GameState): PlayerId | null {
@@ -144,7 +156,7 @@ function chooseTrump(state: GameState, playerId: PlayerId, suit: unknown): Actio
   if (!(SUITS as readonly unknown[]).includes(suit)) return fail('INVALID_SUIT', 'unknown suit');
 
   const s = clone(state);
-  s.trump = { card: s.trump.card, suit: suit as (typeof SUITS)[number], chosenByDealer: true };
+  s.trump = { card: s.trump.card, suit: suit as (typeof SUITS)[number], decidedBy: 'dealer', eachTrickLead: false };
   s.phase = 'bidding';
   s.turnIndex = (s.dealerIndex + 1) % s.players.length;
   return { ok: true, state: s };
@@ -186,8 +198,11 @@ function playCard(state: GameState, playerId: PlayerId, cardId: unknown): Action
   const hand = state.hands[playerId] ?? [];
   const card = hand.find((c) => c.id === cardId);
   if (!card) return fail('CARD_NOT_IN_HAND', 'that card is not in your hand');
-  if (!legalPlays(hand, state.currentTrick).some((c) => c.id === card.id)) {
-    return fail('MUST_FOLLOW_SUIT', 'you must follow the led suit (or play a Wizard/Jester)');
+  if (!legalPlaysInState(state, playerId).some((c) => c.id === card.id)) {
+    const msg = state.config.mayTrumpInsteadOfFollowing && state.trump.suit
+      ? 'you must follow the led suit, play a trump, or play a Wizard/Jester'
+      : 'you must follow the led suit (or play a Wizard/Jester)';
+    return fail('MUST_FOLLOW_SUIT', msg);
   }
 
   const s = clone(state);

@@ -2,7 +2,7 @@
 
 The single source of truth for what the engine implements. **If the code and this file disagree, one of them is a bug.** Every rule here has a test in `packages/game-engine/test/`. Change a rule only by: (1) updating this file, (2) adding a decision to [DECISIONS.md](DECISIONS.md), (3) changing the test, then (4) the code.
 
-Status: **draft v0.1, needs your review** (see "Open questions" at the bottom).
+Status: **v0.2**. The trump house rule was confirmed by the owner on 2026-10-29. Other open questions are at the bottom.
 
 ## 1. Modes and decks
 
@@ -34,13 +34,13 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 
 ## 2. Round flow
 
-1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. Seat 0 deals round 1, and the deal moves one seat left each round.
+1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. In online games a random player deals round 1 (seat 0 in practice mode), and the deal moves one seat left each round.
 2. **Trump.**
-   - **Final round:** no trump. In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.
-   - Otherwise turn up the top undealt card:
-     - Number card → its suit is trump.
-     - Jester → no trump.
-     - Wizard → the dealer chooses a suit after seeing their own hand. Bidding waits until they choose.
+   - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.)
+   - A **number card** turned up → its suit is trump.
+   - A **Wizard or Jester** turned up, or **no card** (final round) → there is no trump suit yet. What happens next depends on the room setting `trumpRule`:
+     - **`leadEachTrick` (default, our house rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Jesters, the first number card after them sets the colour; if it opens with a Wizard, nobody has to follow.
+     - **`standard` (official rules):** Wizard → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
@@ -52,6 +52,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
   - Jesters played before it do not set a suit.
   - If a **Wizard** is played before any number card, nobody has to follow suit for the rest of that trick.
 - When a suit is led and you hold a card of that suit, you must play that suit **or** a Wizard or Jester. Wizards and Jesters are always allowed.
+  - **House rule `mayTrumpInsteadOfFollowing` (default on):** if the round has a trump colour, you may also play a **trump** instead of following, even though you hold the led colour. Other colours are still not allowed. Official Wizard rules (setting off): you may trump only when you have no card of the led colour.
 - When you have no card of the led suit, you may play anything.
 
 ## 4. Who wins a trick
@@ -79,9 +80,14 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R6 | 13♥, 2♠, 5♠ (trump ♠) | 5♠ wins |
 | R7 | 3♥, 13♣ (trump ♦) | 3♥ wins; off-suit never wins |
 | R8 | ♥ led, you hold ♥, ♠, Wizard, Jester | You may play ♥, Wizard or Jester, but not ♠ |
-| R9 | Jester turned up | No trump |
-| R10 | Wizard turned up | Dealer chooses; nobody else may |
-| R11 | Final round (original, and expanded with 8 players) | No trump |
+| R9 | `standard`: Jester turned up | No trump |
+| R10 | `standard`: Wizard turned up | Dealer chooses; nobody else may |
+| R11 | `standard`: final round (original, and expanded with 8 players) | No trump |
+| R9b | `leadEachTrick`: Wizard or Jester turned up | Nobody chooses trump; bidding starts at once; no fixed trump |
+| R10b | `leadEachTrick`: a trick opens with 7♣, you have no ♣ and play 13♥ | You can't win it: only ♣ (or a Wizard) can |
+| R11b | `leadEachTrick`: the next trick's winner leads 4♦ | ♦ is the colour for that trick only |
+| R8b | ♥ led, trump ♠, you hold ♥, ♠, ♣ (house rule on) | You may play ♥ or ♠ (or a Wizard/Jester), but not ♣. With the setting off, only ♥ |
+| R11c | `leadEachTrick`: final round | No card turned up; each trick follows its lead colour |
 | R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
 | R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
 
@@ -90,6 +96,6 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 - **Q1.** Should the "bids may not sum to hand size" house rule be on by default? It is a common variant and it guarantees that someone misses. Current default: off.
 - **Q2.** Should players see a "last trick" review button, or only the trick currently on the table? This is a UI decision.
 - **Q3.** Expanded mode: should rank 1–27 be shown as plain numbers, or in bands? (Design notes, open question 1.)
-- **Q4.** What happens when someone disconnects mid-game? Options: pause the game, auto-play after a timeout, or replace them with a bot. This needs deciding before N03.
+- **Q4.** What happens when someone disconnects mid-game? **v1 (friends beta):** the game waits. The player gets their seat back by refreshing, or by joining with the same name; the host can end the game. Still open: a turn timer or auto-play for bigger groups.
 - **Q5.** How are ties in the final score shown?
 - **Q6.** Pick a project name. The Wizard name and the original artwork need a rights review before any public launch (roadmap, risk table). Until then, keep "Wizard Online" as a working title only.
