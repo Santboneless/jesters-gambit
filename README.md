@@ -1,4 +1,4 @@
-# Wizard Online *(working title)*
+# Wizard Online 
 
 A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
 
