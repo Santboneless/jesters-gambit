@@ -7,7 +7,7 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
 1. Install **Node.js 22.18 or newer** (LTS from nodejs.org) and **Git**.
 2. Clone the repo and install:
    ```sh
-   git clone <repo-url>
+   git clone https://github.com/Santboneless/wizard-online.git
    cd wizard-online
    npm install
    ```
