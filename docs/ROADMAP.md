@@ -56,3 +56,4 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 | 2026-10-31 | D01/F02 | Pixel-art medieval design (cards, suits, castle table, score shields) built into the game; responsive for desktop, tablet and phone; 4-browser game and 12-player practice verified |
 | 2026-10-31 | F02/F04 | Playtest feedback: animations (card play, finished trick held then swept, deal, trump flip, round start banner, round-end ribbon, score count-up with +/− deltas, summary rows); bigger trump panel under the scoreboard. Honours reduce-motion |
 | 2026-10-31 | D02 | Illustrated "How to play" guide: 9 chapters with 14 live examples drawn from the real game components; opens from home, lobby and practice without dropping the connection; examples verified against the rules engine |
+| 2026-10-31 | F01 | Lobby/practice rules are now all tick boxes with on/off explanations (the trump-rule dropdown became a tick box; the 12-player deck is a 3-option tick choice) |

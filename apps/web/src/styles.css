@@ -436,3 +436,19 @@ button.bid { min-width: 48px; font-size: 20px; }
   .shots-grid, .shots-row, .specials { grid-template-columns: 1fr; }
   .rules-table th, .rules-table td { padding: 4px 6px; font-size: 14px; }
 }
+
+/* ---- rule tick boxes (lobby + practice) -------------------------------------------------- */
+.rule-list { display: grid; gap: 10px; }
+.rule-toggle {
+  display: flex; align-items: flex-start; gap: 12px; padding: 10px 12px; cursor: pointer; font-weight: 400;
+  background: var(--paper-light); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(29, 22, 34, 0.3);
+}
+.rule-toggle.on { background: #f6e3a6; }
+.rule-toggle input { width: 22px; height: 22px; margin: 2px 0 0; flex: none; accent-color: var(--wood); cursor: inherit; }
+.rule-toggle:has(input:disabled) { cursor: default; }
+.rule-toggle:has(input:focus-visible) { outline: 3px solid #1b3f80; outline-offset: 3px; }
+.rule-text { display: flex; flex-direction: column; gap: 2px; }
+.rule-text b { font-size: 16px; }
+.rule-desc { font-size: 14px; color: var(--muted); line-height: 1.35; }
+.rule-choice { margin: 0; padding: 0; border: none; display: grid; gap: 8px; }
+.rule-choice legend { padding: 0 0 6px; font-weight: 700; }

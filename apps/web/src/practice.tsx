@@ -103,37 +103,82 @@ type SettingsProps = {
   setTrumpRule?: (r: TrumpRule) => void;
 };
 
-/** Shared rule settings (practice + online lobby). Read-only when setters are omitted. */
+function RuleToggle(props: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+  title: string;
+  on: string;
+  off: string;
+}) {
+  return (
+    <label className={`rule-toggle ${props.checked ? 'on' : ''}`}>
+      <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
+      <span className="rule-text">
+        <b>{props.title}</b>
+        <span className="rule-desc">{props.checked ? props.on : props.off}</span>
+      </span>
+    </label>
+  );
+}
+
+const DECKS = [
+  ['balanced', 'Balanced', '4 suits of 1–27, 6 Wizards, 6 Jesters'],
+  ['proportional', 'More specials', '4 suits of 1–26, 8 Wizards, 8 Jesters'],
+  ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Wizards, 4 Jesters'],
+] as const;
+
+/** Shared rule settings (practice + online lobby). Every rule is a tick box; read-only when setters are omitted. */
 export function SettingsFields(p: SettingsProps) {
   const ro = !p.setTrumpRule;
   return (
-    <>
-      <label>
-        When no trump suit is turned up (Wizard, Jester, or last round)
-        <select disabled={ro} value={p.trumpRule} onChange={(e) => p.setTrumpRule?.(e.target.value as TrumpRule)}>
-          <option value="leadEachTrick">Each trick: the lead colour is trump (no one chooses)</option>
-          <option value="standard">Standard: Wizard → dealer chooses; otherwise no trump</option>
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" disabled={ro} checked={p.mayTrump} onChange={(e) => p.setMayTrump?.(e.target.checked)} />
-        House rule: you may play a trump even when you could follow the led colour
-      </label>
-      <label className="check">
-        <input type="checkbox" disabled={ro} checked={p.hook} onChange={(e) => p.setHook?.(e.target.checked)} />
-        House rule: total bids may not equal the number of cards
-      </label>
+    <div className="rule-list">
+      <RuleToggle
+        title="Lead colour when there is no trump"
+        checked={p.trumpRule === 'leadEachTrick'}
+        disabled={ro}
+        onChange={(v) => p.setTrumpRule?.(v ? 'leadEachTrick' : 'standard')}
+        on="If a Wizard or Jester is turned up, or in the last round, nobody picks trump: in each trick the first card sets the colour."
+        off="Official rule: if a Wizard is turned up, the dealer chooses the trump suit. Jester or last round: no trump."
+      />
+      <RuleToggle
+        title="Trump instead of following"
+        checked={p.mayTrump}
+        disabled={ro}
+        onChange={(v) => p.setMayTrump?.(v)}
+        on="You may play a trump even when you have a card of the lead colour."
+        off="Official rule: you must follow the lead colour if you can; trump only when you can't."
+      />
+      <RuleToggle
+        title="Bids can't add up"
+        checked={p.hook}
+        disabled={ro}
+        onChange={(v) => p.setHook?.(v)}
+        on="The last bidder may not make the bids add up to the number of cards, so someone is sure to miss."
+        off="Any bid is allowed."
+      />
       {p.playerCount === 12 && (
-        <label>
-          12-player deck
-          <select disabled={ro} value={p.preset} onChange={(e) => p.setPreset?.(e.target.value)}>
-            <option value="balanced">Balanced: 4×27 + 6 Wizards + 6 Jesters</option>
-            <option value="proportional">Proportional: 4×26 + 8 + 8</option>
-            <option value="conservative">Conservative: 4×28 + 4 + 4</option>
-          </select>
-        </label>
+        <fieldset className="rule-choice">
+          <legend>12-player deck (pick one)</legend>
+          {DECKS.map(([value, title, desc]) => (
+            <label key={value} className={`rule-toggle ${p.preset === value ? 'on' : ''}`}>
+              <input
+                type="radio"
+                name="deck-preset"
+                value={value}
+                checked={p.preset === value}
+                disabled={ro}
+                onChange={() => p.setPreset?.(value)}
+              />
+              <span className="rule-text">
+                <b>{title}</b>
+                <span className="rule-desc">{desc}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       )}
-    </>
+    </div>
   );
 }
 
