@@ -48,6 +48,9 @@ To stop, press `Ctrl+C` in both windows.
 - **Switched device (e.g. laptop → phone)?** Open the invite link, enter **the same name**, click **Join**. That reclaims the offline seat.
 - **Someone has to leave for good?** The host can click **End game** to return everyone to the lobby.
 - **Restarting the server ends all games** (rooms are kept in memory for now). Don't restart mid-game.
+- **Rounds move on by themselves:** after each round the scores show for 5 seconds, then the server deals the next round. Nobody needs to click.
+- **Sound and music:** the speaker button (top right) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
+- **New players:** the **How to play** button (home and lobby) opens an illustrated rules guide without leaving the room.
 - **Practice alone:** on the home page, *Practice on one screen* lets you play all seats yourself.
 - The trycloudflare.com quick tunnel is meant for testing. It's fine for friends, but there's no uptime guarantee. The plan for a permanent setup is in `docs/ROADMAP.md`.
 

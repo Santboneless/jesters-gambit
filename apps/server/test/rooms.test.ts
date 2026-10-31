@@ -20,8 +20,24 @@ class FakeClient implements Client {
 }
 
 let clock = 0;
+/** Timers scheduled by the manager (the automatic next round); run them with `fireTimers()`. */
+let timers: { fn: () => void; ms: number; cancelled: boolean }[] = [];
+const fireTimers = () => {
+  const due = timers.filter((t) => !t.cancelled);
+  timers = [];
+  for (const t of due) t.fn();
+  return due.length;
+};
 const setup = (n: number) => {
-  const mgr = new RoomManager({ now: () => clock });
+  timers = [];
+  const mgr = new RoomManager({
+    now: () => clock,
+    schedule: (fn, ms) => {
+      const t = { fn, ms, cancelled: false };
+      timers.push(t);
+      return () => (t.cancelled = true);
+    },
+  });
   const clients = Array.from({ length: n }, () => new FakeClient());
   mgr.handle(clients[0]!, JSON.stringify({ t: 'create', name: 'Ana' }));
   const code = clients[0]!.last('joined')!.code;
@@ -85,6 +101,54 @@ describe('lobby', () => {
 });
 
 describe('game over the wire', () => {
+  test('after a round the server waits, then deals the next round by itself; players cannot skip', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'start' });
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    // Round 1: one card each. Bid 0, then play.
+    for (let i = 0; i < 6 && clients[0]!.view!.phase !== 'roundOver'; i++) {
+      const v = clients[0]!.view!;
+      const c = byId.get(v.currentPlayer!)!;
+      if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
+      else if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    assert.equal(clients[0]!.view!.phase, 'roundOver');
+    assert.equal(timers.length, 1);
+    assert.equal(timers[0]!.ms, 5000);
+    for (const c of clients) assert.equal(c.last('game')!.nextRoundInMs, 5000);
+    // The old "next round" action is no longer accepted.
+    act(mgr, clients[1]!, { type: 'startNextRound' });
+    assert.equal(clients[1]!.last('error')!.code, 'BAD_MESSAGE');
+    assert.equal(clients[0]!.view!.phase, 'roundOver');
+    // A refresh during the break still gets the countdown.
+    const again = new FakeClient();
+    clock += 2000;
+    mgr.handle(again, { t: 'resume', token: clients[2]!.last('joined')!.token });
+    assert.equal(again.last('game')!.nextRoundInMs, 3000);
+    fireTimers();
+    for (const c of clients) {
+      assert.equal(c.view!.round, 2);
+      assert.equal(c.last('game')!.nextRoundInMs, undefined);
+    }
+  });
+
+  test('ending the game during a round break cancels the automatic deal', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'start' });
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    while (clients[0]!.view!.phase !== 'roundOver') {
+      const c = byId.get(clients[0]!.view!.currentPlayer!)!;
+      if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
+      else if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    mgr.handle(clients[0]!, { t: 'backToLobby' });
+    assert.equal(timers[0]!.cancelled, true);
+    assert.equal(fireTimers(), 0);
+    assert.equal(clients[0]!.view, null);
+  });
+
   test('a full 4-player game; each player sees only their own hand', () => {
     const { mgr, clients } = setup(4);
     mgr.handle(clients[0]!, { t: 'start' });
@@ -94,7 +158,7 @@ describe('game over the wire', () => {
     while (clients[0]!.view!.phase !== 'gameOver') {
       assert.ok(guard++ < 5000);
       const v = clients[0]!.view!;
-      if (v.phase === 'roundOver') { act(mgr, clients[2]!, { type: 'startNextRound' }); continue; }
+      if (v.phase === 'roundOver') { assert.equal(fireTimers(), 1); continue; }
       const c = byId.get(v.currentPlayer!)!;
       const mine = c.view!;
       // Nobody else's view contains this player's hand.

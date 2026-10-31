@@ -19,6 +19,7 @@ import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  ROUND_BREAK_MS,
 } from '@wizard/shared-types';
 import type {
   ClientAction,
@@ -56,6 +57,16 @@ type Room = {
   settings: GameSettings;
   game: GameState | null;
   emptySince: number | null;
+  /** When the next round is dealt automatically (during a round break). */
+  nextRoundAt: number | null;
+  cancelNextRound: (() => void) | null;
+};
+
+/** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
+export type Scheduler = (fn: () => void, ms: number) => () => void;
+const realScheduler: Scheduler = (fn, ms) => {
+  const t = setTimeout(fn, ms);
+  return () => clearTimeout(t);
 };
 
 type Session = { code: string; playerId: string };
@@ -66,10 +77,16 @@ export class RoomManager {
   private byClient = new Map<Client, Session>();
   private now: () => number;
   private log: (msg: string) => void;
+  private schedule: Scheduler;
+  private roundBreakMs: number;
 
-  constructor(opts: { now?: () => number; log?: (msg: string) => void } = {}) {
+  constructor(
+    opts: { now?: () => number; log?: (msg: string) => void; schedule?: Scheduler; roundBreakMs?: number } = {},
+  ) {
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
+    this.schedule = opts.schedule ?? realScheduler;
+    this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
   }
 
   get roomCount(): number {
@@ -144,6 +161,8 @@ export class RoomManager {
       settings: { ...DEFAULT_SETTINGS },
       game: null,
       emptySince: null,
+      nextRoundAt: null,
+      cancelNextRound: null,
     };
     this.rooms.set(code, room);
     this.log(`[${code}] created by ${name}`);
@@ -244,6 +263,7 @@ export class RoomManager {
   private backToLobby(client: Client): void {
     const ctx = this.requireHost(client);
     if (!ctx) return;
+    this.clearRoundBreak(ctx.room);
     ctx.room.status = 'lobby';
     ctx.room.game = null;
     for (const s of ctx.room.seats) s.recentActionIds = [];
@@ -261,15 +281,33 @@ export class RoomManager {
     seat.recentActionIds.push(actionId);
     if (seat.recentActionIds.length > 50) seat.recentActionIds.shift();
 
-    const full: Action = action.type === 'startNextRound' ? action : { ...action, playerId: seat.id };
+    const full: Action = { ...action, playerId: seat.id };
     const result = applyAction(room.game, full);
-    if (!result.ok) {
-      // Several players may click "next round" at once; only the first one counts.
-      if (action.type === 'startNextRound' && result.error.code === 'WRONG_PHASE') return;
-      return sendError(client, result.error.code, result.error.message, actionId);
-    }
+    if (!result.ok) return sendError(client, result.error.code, result.error.message, actionId);
     room.game = result.state;
+    if (room.game.phase === 'roundOver') this.startRoundBreak(room);
     this.broadcastGame(room);
+  }
+
+  /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */
+  private startRoundBreak(room: Room): void {
+    this.clearRoundBreak(room);
+    room.nextRoundAt = this.now() + this.roundBreakMs;
+    room.cancelNextRound = this.schedule(() => {
+      room.cancelNextRound = null;
+      room.nextRoundAt = null;
+      if (!room.game || room.game.phase !== 'roundOver' || !this.rooms.has(room.code)) return;
+      const r = applyAction(room.game, { type: 'startNextRound' });
+      if (!r.ok) return;
+      room.game = r.state;
+      this.broadcastGame(room);
+    }, this.roundBreakMs);
+  }
+
+  private clearRoundBreak(room: Room): void {
+    room.cancelNextRound?.();
+    room.cancelNextRound = null;
+    room.nextRoundAt = null;
   }
 
   // ---- helpers --------------------------------------------------------------
@@ -282,7 +320,8 @@ export class RoomManager {
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
-    client.send({ t: 'game', view: room.game ? getPlayerView(room.game, seat.id) : null });
+    const view = room.game ? getPlayerView(room.game, seat.id) : null;
+    client.send(room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view });
   }
 
   /** If this connection was attached to a seat (switching rooms), release it. */
@@ -328,6 +367,7 @@ export class RoomManager {
   }
 
   private deleteRoom(room: Room): void {
+    this.clearRoundBreak(room);
     for (const seat of room.seats) {
       this.byToken.delete(seat.token);
       for (const c of seat.clients) {
@@ -363,7 +403,9 @@ export class RoomManager {
     for (const seat of room.seats) {
       if (seat.clients.size === 0) continue;
       const view = room.game ? getPlayerView(room.game, seat.id) : null;
-      for (const c of seat.clients) c.send({ t: 'game', view });
+      const msg: ServerMessage =
+        room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view };
+      for (const c of seat.clients) c.send(msg);
     }
   }
 
@@ -465,7 +507,6 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       if (a.type === 'bid' && typeof a.bid === 'number') action = { type: 'bid', bid: a.bid };
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
       else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
-      else if (a.type === 'startNextRound') action = { type: 'startNextRound' };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }
     default:

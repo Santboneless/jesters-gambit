@@ -1,0 +1,285 @@
+// Sound manager: Web Audio, one master volume, mute, settings remembered per browser.
+// Browsers only allow sound after a user gesture, so the context starts on the first tap/click/key.
+import { useSyncExternalStore } from 'react';
+
+export type SampleName =
+  | 'play' | 'deal' | 'shuffle' | 'sweep' | 'chip' | 'coins' | 'page'
+  | 'click' | 'toggle' | 'select' | 'error' | 'turn'
+  | 'round-good' | 'round-bad' | 'round-start' | 'game-over' | 'trick-won';
+
+/** Files in /sounds (see public/sounds/CREDITS.md); several files = random variation. */
+const FILES: Record<SampleName, string[]> = {
+  play: ['play-1', 'play-2', 'play-3', 'play-4'],
+  deal: ['deal-1', 'deal-2', 'deal-3'],
+  shuffle: ['shuffle'],
+  sweep: ['sweep'],
+  chip: ['chip-1', 'chip-2'],
+  coins: ['coins'],
+  page: ['page'],
+  click: ['click'],
+  toggle: ['toggle'],
+  select: ['select'],
+  error: ['error'],
+  turn: ['turn'],
+  'round-good': ['round-good'],
+  'round-bad': ['round-bad'],
+  'round-start': ['round-start'],
+  'game-over': ['game-over'],
+  'trick-won': ['trick-won'],
+};
+
+/** Per-sound mix level, so the jingles don't drown the card sounds. */
+const LEVEL: Partial<Record<SampleName, number>> = {
+  play: 1, sweep: 0.9, coins: 0.9,
+  click: 0.35, toggle: 0.45, select: 0.5, turn: 0.55, chip: 0.7, deal: 0.65, shuffle: 0.7,
+  'round-good': 0.65, 'round-bad': 0.65, 'round-start': 0.6, 'game-over': 0.7, 'trick-won': 0.6,
+};
+
+/** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop. */
+export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number };
+const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.5 };
+const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
+const KEY = 'wizard.sound';
+
+function loadSettings(): SoundSettings {
+  try {
+    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SoundSettings> | null;
+    if (raw && typeof raw === 'object')
+      return {
+        muted: !!raw.muted,
+        volume: clamp01(raw.volume, DEFAULTS.volume),
+        music: raw.music !== false,
+        musicVolume: clamp01(raw.musicVolume, DEFAULTS.musicVolume),
+      };
+  } catch {
+    /* storage unavailable: use defaults */
+  }
+  return DEFAULTS;
+}
+
+let settings = loadSettings();
+const listeners = new Set<() => void>();
+
+let ctx: AudioContext | null = null;
+let master: GainNode | null = null;
+let musicBus: GainNode | null = null;
+let musicGain: GainNode | null = null;
+
+// ---- background music ---------------------------------------------------------------------
+// Two original loops (tools/music): a groovy one for the menus and a calm "thinking" one for the
+// game table. Each file is a 90 s loop with 0.5 s of wrap-around padding on each side, so we loop
+// between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
+//
+// Keeping the music out of the way of the sound effects:
+// - it has its own path to the speakers, so it never pushes the effects into the limiter;
+// - an EQ dip around 2.5 kHz leaves room for card and coin sounds;
+// - it ducks (dips briefly) under every card played and under the round jingles.
+export type MusicScene = 'menu' | 'game';
+const TRACKS: Record<MusicScene, { file: string; level: number }> = {
+  menu: { file: 'music-loop', level: 0.24 },
+  game: { file: 'music-game', level: 0.3 },
+};
+const MUSIC_PAD = 0.5;
+const MUSIC_LOOP = 90;
+const FADE = 1.2;
+
+let scene: MusicScene = 'menu';
+let playing: { scene: MusicScene; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+let starting: MusicScene | null = null;
+let ducked = 1;
+let duckTimer: ReturnType<typeof setTimeout> | null = null;
+
+function musicTarget(): number {
+  return settings.music ? settings.musicVolume * settings.musicVolume * ducked : 0;
+}
+
+function applyMusic(timeConstant = 0.3) {
+  if (!ctx || !musicGain) return;
+  musicGain.gain.setTargetAtTime(musicTarget(), ctx.currentTime, timeConstant);
+  if (settings.music && (!playing || playing.scene !== scene)) void startScene();
+}
+
+/** Starts the current scene's track, cross-fading from whatever was playing. */
+async function startScene() {
+  if (!ctx || !musicGain || starting === scene) return;
+  const want = scene;
+  starting = want;
+  const buf = await fetchBuffer(TRACKS[want].file);
+  if (starting === want) starting = null;
+  if (!buf || !ctx || !musicGain || scene !== want || !settings.music) return;
+  if (playing?.scene === want) return;
+  const old = playing;
+  if (old) {
+    old.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE / 3);
+    old.src.stop(ctx.currentTime + FADE * 2);
+  }
+  const src = ctx.createBufferSource();
+  src.buffer = buf;
+  src.loop = true;
+  src.loopStart = MUSIC_PAD;
+  src.loopEnd = Math.min(buf.duration, MUSIC_PAD + MUSIC_LOOP);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0, ctx.currentTime);
+  gain.gain.setTargetAtTime(TRACKS[want].level, ctx.currentTime, FADE / 3);
+  src.connect(gain).connect(musicGain);
+  src.start(ctx.currentTime + 0.05, MUSIC_PAD);
+  playing = { scene: want, src, gain };
+}
+
+/** Switches between the menu music and the game-table music (cross-fade). */
+export function setMusicScene(next: MusicScene) {
+  scene = next;
+  applyMusic();
+}
+
+/** Dips the music to `level` (0–1) for `seconds`, so a sound effect stands out. */
+export function duckMusic(level: number, seconds: number) {
+  if (!ctx || !musicGain) return;
+  ducked = Math.min(ducked, level);
+  applyMusic(0.04);
+  if (duckTimer) clearTimeout(duckTimer);
+  duckTimer = setTimeout(() => {
+    ducked = 1;
+    duckTimer = null;
+    applyMusic(0.35);
+  }, seconds * 1000);
+}
+
+/** How much each effect dips the music, and for how long (seconds; null = the sound's length). */
+const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
+  play: [0.55, 0.7],
+  sweep: [0.6, 0.6],
+  'trick-won': [0.45, null],
+  coins: [0.45, null],
+  shuffle: [0.6, 1.2],
+  'round-good': [0.2, null],
+  'round-bad': [0.2, null],
+  'round-start': [0.2, null],
+  'game-over': [0.15, null],
+};
+const buffers = new Map<string, AudioBuffer>();
+const loading = new Map<string, Promise<AudioBuffer | null>>();
+
+function applyVolume() {
+  if (!ctx) return;
+  const v = settings.muted ? 0 : settings.volume * settings.volume;
+  master?.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+  musicBus?.gain.setTargetAtTime(v, ctx.currentTime, 0.02);
+}
+
+export function getSoundSettings(): SoundSettings {
+  return settings;
+}
+
+export function setSoundSettings(next: Partial<SoundSettings>) {
+  settings = { ...settings, ...next };
+  try {
+    localStorage.setItem(KEY, JSON.stringify(settings));
+  } catch {
+    /* ignore */
+  }
+  applyVolume();
+  applyMusic();
+  listeners.forEach((l) => l());
+}
+
+export function useSoundSettings(): SoundSettings {
+  return useSyncExternalStore(
+    (l) => {
+      listeners.add(l);
+      return () => listeners.delete(l);
+    },
+    () => settings,
+  );
+}
+
+/** The audio graph, or null before the first gesture / when Web Audio is unavailable. */
+export function audio(): { ctx: AudioContext; out: AudioNode } | null {
+  if (!ctx || !master || ctx.state === 'closed') return null;
+  return { ctx, out: master };
+}
+
+function fetchBuffer(file: string): Promise<AudioBuffer | null> {
+  const known = loading.get(file);
+  if (known) return known;
+  const p = fetch(`/sounds/${file}.mp3`)
+    .then((r) => (r.ok ? r.arrayBuffer() : Promise.reject(new Error(String(r.status)))))
+    .then((data) => ctx!.decodeAudioData(data))
+    .then((b) => {
+      buffers.set(file, b);
+      return b;
+    })
+    .catch(() => null);
+  loading.set(file, p);
+  return p;
+}
+
+function unlock() {
+  if (typeof window === 'undefined') return;
+  const Ctor = window.AudioContext ?? (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+  if (!Ctor) return;
+  if (!ctx) {
+    ctx = new Ctor();
+    master = ctx.createGain();
+    // A gentle limiter keeps stacked sounds (a card + its rank voice + particles' sparkle) from clipping.
+    const comp = ctx.createDynamicsCompressor();
+    comp.threshold.value = -10;
+    comp.ratio.value = 6;
+    master.connect(comp).connect(ctx.destination);
+    master.gain.value = 0;
+    // Music: its own bus (follows the master volume and mute), with an EQ dip for the effects.
+    musicBus = ctx.createGain();
+    musicBus.gain.value = 0;
+    const dip = ctx.createBiquadFilter();
+    dip.type = 'peaking';
+    dip.frequency.value = 2500;
+    dip.Q.value = 0.8;
+    dip.gain.value = -6;
+    musicBus.connect(dip).connect(ctx.destination);
+    musicGain = ctx.createGain();
+    musicGain.gain.value = 0;
+    musicGain.connect(musicBus);
+    applyVolume();
+    Object.values(FILES).flat().forEach((f) => void fetchBuffer(f));
+    if (settings.music) void startScene();
+  }
+  if (ctx.state === 'suspended') void ctx.resume();
+}
+
+if (typeof window !== 'undefined') {
+  for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  // Phones suspend audio in the background; resume when the tab comes back.
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState === 'visible' && ctx?.state === 'suspended') void ctx.resume();
+  });
+}
+
+/** Plays a recorded sound. Silently does nothing when muted, locked or not loaded yet. */
+export function play(name: SampleName, opts: { volume?: number; rate?: number; delay?: number } = {}) {
+  const a = audio();
+  if (!a || settings.muted) return;
+  const files = FILES[name];
+  const file = files[Math.floor(Math.random() * files.length)]!;
+  const buf = buffers.get(file);
+  if (!buf) {
+    // Still downloading (e.g. the very first shuffle right after the first click): play it if it arrives quickly.
+    const asked = performance.now();
+    void fetchBuffer(file).then((b) => {
+      if (b && performance.now() - asked < 600) start(a, name, b, opts);
+    });
+    return;
+  }
+  start(a, name, buf, opts);
+}
+
+function start(a: { ctx: AudioContext; out: AudioNode }, name: SampleName, buf: AudioBuffer, opts: { volume?: number; rate?: number; delay?: number }) {
+  const src = a.ctx.createBufferSource();
+  src.buffer = buf;
+  src.playbackRate.value = opts.rate ?? 1;
+  const g = a.ctx.createGain();
+  g.gain.value = (LEVEL[name] ?? 0.8) * (opts.volume ?? 1);
+  src.connect(g).connect(a.out);
+  src.start(a.ctx.currentTime + (opts.delay ?? 0) / 1000);
+  const d = DUCK[name];
+  if (d) setTimeout(() => duckMusic(d[0], (d[1] ?? buf.duration) + 0.3), opts.delay ?? 0);
+}

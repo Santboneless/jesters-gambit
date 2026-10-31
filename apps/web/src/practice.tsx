@@ -1,7 +1,8 @@
 // Practice mode: pass-and-play on one screen, no server. Shows the hand of whoever must act.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { applyAction, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import type { Action, GameState, TrumpRule } from '@wizard/game-engine';
+import { ROUND_BREAK_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { GameTable } from './table.tsx';
 
@@ -9,16 +10,36 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-export function Practice({ onExit }: { onExit: () => void }) {
+export function Practice({ onExit, onRules }: { onExit: () => void; onRules: () => void }) {
   const [game, setGame] = useState<GameState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!game) return <PracticeSetup onStart={setGame} onExit={onExit} />;
+  // Round break: like online, the next round is dealt automatically after a pause.
+  const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
+  const phase = game?.phase;
+  const round = game?.round;
+  useEffect(() => {
+    if (phase !== 'roundOver') {
+      setNextRoundAt(null);
+      return;
+    }
+    setNextRoundAt(Date.now() + ROUND_BREAK_MS);
+    const t = setTimeout(() => {
+      setGame((g) => {
+        if (!g || g.phase !== 'roundOver') return g;
+        const r = applyAction(g, { type: 'startNextRound' });
+        return r.ok ? r.state : g;
+      });
+    }, ROUND_BREAK_MS);
+    return () => clearTimeout(t);
+  }, [phase, round]);
+
+  if (!game) return <PracticeSetup onStart={setGame} onExit={onExit} onRules={onRules} />;
 
   const actor = currentPlayerId(game);
   const view = getPlayerView(game, actor);
   const act = (a: ClientAction) => {
-    const full: Action = a.type === 'startNextRound' ? a : { ...a, playerId: actor ?? '' };
+    const full: Action = { ...a, playerId: actor ?? '' };
     const r = applyAction(game, full);
     if (r.ok) {
       setError(null);
@@ -32,13 +53,14 @@ export function Practice({ onExit }: { onExit: () => void }) {
       onAction={act}
       hotseat
       error={error}
+      nextRoundAt={nextRoundAt}
       headerExtra={<button onClick={() => setGame(null)}>New practice game</button>}
       gameOverExtra={<button className="primary" onClick={() => setGame(null)}>Play again</button>}
     />
   );
 }
 
-function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; onExit: () => void }) {
+function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) => void; onExit: () => void; onRules: () => void }) {
   const [count, setCount] = useState(4);
   const [preset, setPreset] = useState('balanced');
   const [hook, setHook] = useState(false);
@@ -58,7 +80,7 @@ function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; o
   };
 
   return (
-    <main className="setup">
+    <div className="setup">
       <h1>Practice <span className="tag">one screen</span></h1>
       <p className="muted">Pass-and-play on one device. Shows the hand of whoever is acting. Good for testing the rules.</p>
       <label>
@@ -84,9 +106,10 @@ function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; o
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>Start practice game</button>
+        <button className="rules-btn" onClick={onRules}>How to play</button>
         <button onClick={onExit}>Back</button>
       </div>
-    </main>
+    </div>
   );
 }
 
@@ -102,37 +125,82 @@ type SettingsProps = {
   setTrumpRule?: (r: TrumpRule) => void;
 };
 
-/** Shared rule settings (practice + online lobby). Read-only when setters are omitted. */
+function RuleToggle(props: {
+  checked: boolean;
+  disabled: boolean;
+  onChange: (v: boolean) => void;
+  title: string;
+  on: string;
+  off: string;
+}) {
+  return (
+    <label className={`rule-toggle ${props.checked ? 'on' : ''}`}>
+      <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
+      <span className="rule-text">
+        <b>{props.title}</b>
+        <span className="rule-desc">{props.checked ? props.on : props.off}</span>
+      </span>
+    </label>
+  );
+}
+
+const DECKS = [
+  ['balanced', 'Balanced', '4 suits of 1–27, 6 Wizards, 6 Jesters'],
+  ['proportional', 'More specials', '4 suits of 1–26, 8 Wizards, 8 Jesters'],
+  ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Wizards, 4 Jesters'],
+] as const;
+
+/** Shared rule settings (practice + online lobby). Every rule is a tick box; read-only when setters are omitted. */
 export function SettingsFields(p: SettingsProps) {
   const ro = !p.setTrumpRule;
   return (
-    <>
-      <label>
-        When no trump suit is turned up (Wizard, Jester, or last round)
-        <select disabled={ro} value={p.trumpRule} onChange={(e) => p.setTrumpRule?.(e.target.value as TrumpRule)}>
-          <option value="leadEachTrick">Each trick: the lead colour is trump (no one chooses)</option>
-          <option value="standard">Standard: Wizard → dealer chooses; otherwise no trump</option>
-        </select>
-      </label>
-      <label className="check">
-        <input type="checkbox" disabled={ro} checked={p.mayTrump} onChange={(e) => p.setMayTrump?.(e.target.checked)} />
-        House rule: you may play a trump even when you could follow the led colour
-      </label>
-      <label className="check">
-        <input type="checkbox" disabled={ro} checked={p.hook} onChange={(e) => p.setHook?.(e.target.checked)} />
-        House rule: total bids may not equal the number of cards
-      </label>
+    <div className="rule-list">
+      <RuleToggle
+        title="Lead colour when there is no trump"
+        checked={p.trumpRule === 'leadEachTrick'}
+        disabled={ro}
+        onChange={(v) => p.setTrumpRule?.(v ? 'leadEachTrick' : 'standard')}
+        on="If a Wizard or Jester is turned up, or in the last round, nobody picks trump: in each trick the first card sets the colour."
+        off="Official rule: if a Wizard is turned up, the dealer chooses the trump suit. Jester or last round: no trump."
+      />
+      <RuleToggle
+        title="Trump instead of following"
+        checked={p.mayTrump}
+        disabled={ro}
+        onChange={(v) => p.setMayTrump?.(v)}
+        on="You may play a trump even when you have a card of the lead colour."
+        off="Official rule: you must follow the lead colour if you can; trump only when you can't."
+      />
+      <RuleToggle
+        title="Bids can't add up"
+        checked={p.hook}
+        disabled={ro}
+        onChange={(v) => p.setHook?.(v)}
+        on="The last bidder may not make the bids add up to the number of cards, so someone is sure to miss."
+        off="Any bid is allowed."
+      />
       {p.playerCount === 12 && (
-        <label>
-          12-player deck
-          <select disabled={ro} value={p.preset} onChange={(e) => p.setPreset?.(e.target.value)}>
-            <option value="balanced">Balanced: 4×27 + 6 Wizards + 6 Jesters</option>
-            <option value="proportional">Proportional: 4×26 + 8 + 8</option>
-            <option value="conservative">Conservative: 4×28 + 4 + 4</option>
-          </select>
-        </label>
+        <fieldset className="rule-choice">
+          <legend>12-player deck (pick one)</legend>
+          {DECKS.map(([value, title, desc]) => (
+            <label key={value} className={`rule-toggle ${p.preset === value ? 'on' : ''}`}>
+              <input
+                type="radio"
+                name="deck-preset"
+                value={value}
+                checked={p.preset === value}
+                disabled={ro}
+                onChange={() => p.setPreset?.(value)}
+              />
+              <span className="rule-text">
+                <b>{title}</b>
+                <span className="rule-desc">{desc}</span>
+              </span>
+            </label>
+          ))}
+        </fieldset>
       )}
-    </>
+    </div>
   );
 }
 

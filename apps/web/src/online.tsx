@@ -7,6 +7,18 @@ import { GameConnection, loadName, loadSession, saveName, saveSession } from './
 import type { ConnectionStatus } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
 import { GameTable } from './table.tsx';
+import { PixelCard } from './art/PixelCard.tsx';
+import { Sprite } from './art/Pixel.tsx';
+import { EMBLEM } from './art/data.ts';
+import type { Card } from '@wizard/game-engine';
+
+const SHOWCASE: Card[] = [
+  { id: 'H13', kind: 'number', suit: 'hearts', rank: 13 },
+  { id: 'W1', kind: 'wizard' },
+  { id: 'S12', kind: 'number', suit: 'spades', rank: 12 },
+  { id: 'J1', kind: 'jester' },
+  { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
+];
 
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -21,10 +33,12 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onPractice }: { onPractice: () => void }) {
+export function Online({ onPractice, onRules }: { onPractice: () => void; onRules: () => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
+  /** Local time at which the server will deal the next round (during a round break). */
+  const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(() => loadSession() !== null);
@@ -50,6 +64,7 @@ export function Online({ onPractice }: { onPractice: () => void }) {
           break;
         case 'game':
           setView(msg.view);
+          setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
         case 'left':
           saveSession(null);
@@ -86,9 +101,9 @@ export function Online({ onPractice }: { onPractice: () => void }) {
       <>
         {banner}
         {resuming && status === 'open' ? (
-          <main className="setup"><p className="muted">Rejoining your game…</p></main>
+          <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} />
+          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} onRules={onRules} />
         )}
       </>
     );
@@ -105,6 +120,7 @@ export function Online({ onPractice }: { onPractice: () => void }) {
           view={view}
           onAction={act}
           offline={offline}
+          nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}
           headerExtra={
@@ -132,16 +148,17 @@ export function Online({ onPractice }: { onPractice: () => void }) {
   return (
     <>
       {banner}
-      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} />
+      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} />
     </>
   );
 }
 
-function Home({ send, error, connected, onPractice }: {
+function Home({ send, error, connected, onPractice, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
   onPractice: () => void;
+  onRules: () => void;
 }) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(roomFromUrl);
@@ -158,8 +175,19 @@ function Home({ send, error, connected, onPractice }: {
   };
 
   return (
-    <main className="setup">
+    <div className="setup">
       <h1>Wizard Online <span className="tag">friends beta</span></h1>
+      <div className="showcase" aria-hidden="true">
+        {SHOWCASE.map((c) => (
+          <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
+        ))}
+      </div>
+      <div className="rules-callout">
+        <span>New to the game, or need a reminder?</span>
+        <button className="rules-btn" onClick={onRules}>
+          <Sprite rows={EMBLEM} size={22} /> How to play
+        </button>
+      </div>
       <label>
         Your name
         <input
@@ -198,16 +226,17 @@ function Home({ send, error, connected, onPractice }: {
       <p className="muted small">
         Want to try the rules alone first? <button className="link" onClick={onPractice}>Practice on one screen</button>
       </p>
-    </main>
+    </div>
   );
 }
 
-function Lobby({ room, me, isHost, send, error }: {
+function Lobby({ room, me, isHost, send, error, onRules }: {
   room: RoomView;
   me: string;
   isHost: boolean;
   send: (m: ClientMessage) => void;
   error: string | null;
+  onRules: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const link = `${location.origin}${location.pathname}?room=${room.code}`;
@@ -226,7 +255,7 @@ function Lobby({ room, me, isHost, send, error }: {
   };
 
   return (
-    <main className="setup lobby">
+    <div className="setup lobby">
       <h1>Room <span className="room-code">{room.code}</span></h1>
       <div className="invite">
         <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
@@ -277,8 +306,9 @@ function Lobby({ room, me, isHost, send, error }: {
         ) : (
           <p className="muted">Waiting for the host to start the game…</p>
         )}
+        <button className="rules-btn" onClick={onRules}>How to play</button>
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>
       </div>
-    </main>
+    </div>
   );
 }
