@@ -8,6 +8,8 @@ export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
 export const MIN_PLAYERS = 3;
 export const MAX_NAME_LENGTH = 20;
+/** Pause after a round ends (scores on screen) before the server deals the next round by itself. */
+export const ROUND_BREAK_MS = 5000;
 
 export type RoomCode = string; // e.g. "K7QF"
 
@@ -40,8 +42,7 @@ export type RoomView = {
 export type ClientAction =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number }
-  | { type: 'play'; cardId: string }
-  | { type: 'startNextRound' };
+  | { type: 'play'; cardId: string };
 
 export type ClientMessage =
   | { t: 'create'; name: string }
@@ -74,8 +75,11 @@ export type ErrorReason =
 export type ServerMessage =
   | { t: 'joined'; code: RoomCode; playerId: string; token: string }
   | { t: 'room'; room: RoomView }
-  /** `view` is null while the room is in the lobby. */
-  | { t: 'game'; view: PlayerView | null }
+  /**
+   * `view` is null while the room is in the lobby.
+   * `nextRoundInMs`: during a round break, how long until the server deals the next round.
+   */
+  | { t: 'game'; view: PlayerView | null; nextRoundInMs?: number }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }

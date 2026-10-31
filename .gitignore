@@ -10,3 +10,6 @@ Thumbs.db
 ~$*
 .vscode/*
 !.vscode/extensions.json
+
+# Raw sound packs (downloaded ZIPs); only the converted files in apps/web/public/sounds are committed
+sounds-incoming/

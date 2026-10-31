@@ -34,6 +34,8 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.woff2': 'font/woff2',
+  '.mp3': 'audio/mpeg',
+  '.md': 'text/markdown; charset=utf-8',
   '.map': 'application/json',
 };
 
@@ -74,9 +76,11 @@ function serveStatic(req: IncomingMessage, res: ServerResponse): void {
     return;
   }
   const isHtml = path.endsWith('.html');
+  // Vite's /assets/ files have content hashes in their names and never change; other files (sounds) might.
+  const hashed = path.startsWith(join(WEB_DIST, 'assets') + sep);
   res.writeHead(200, {
     'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
-    'cache-control': isHtml ? 'no-cache' : 'public, max-age=31536000, immutable',
+    'cache-control': isHtml ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
     'x-content-type-options': 'nosniff',
   });
   if (req.method === 'HEAD') res.end();

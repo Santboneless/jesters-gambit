@@ -37,6 +37,8 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
+  /** Local time at which the server will deal the next round (during a round break). */
+  const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(() => loadSession() !== null);
@@ -62,6 +64,7 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
           break;
         case 'game':
           setView(msg.view);
+          setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
         case 'left':
           saveSession(null);
@@ -117,6 +120,7 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
           view={view}
           onAction={act}
           offline={offline}
+          nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}
           headerExtra={

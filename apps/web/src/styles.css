@@ -452,3 +452,64 @@ button.bid { min-width: 48px; font-size: 20px; }
 .rule-desc { font-size: 14px; color: var(--muted); line-height: 1.35; }
 .rule-choice { margin: 0; padding: 0; border: none; display: grid; gap: 8px; }
 .rule-choice legend { padding: 0 0 6px; font-weight: 700; }
+
+/* ---- sound control + particle canvas ------------------------------------------------- */
+.fx-canvas { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 60; pointer-events: none; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.sound-ctl {
+  position: fixed; top: 6px; right: 8px; z-index: 70; display: flex; align-items: center; gap: 8px;
+}
+.sound-btn {
+  width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
+  background: #3b2a1c; color: #f4e2a0; border: 2px solid #1f150d; box-shadow: inset 0 -3px 0 #24180f, 0 2px 0 #00000055;
+}
+.sound-btn[aria-pressed="false"] { color: #a8957a; }
+.sound-ctl { align-items: flex-start; flex-direction: row-reverse; }
+.sound-panel {
+  display: grid; gap: 6px; padding: 8px 10px; background: #f3e6c4; color: #3b2a1c;
+  border: 2px solid #3b2a1c; box-shadow: 0 3px 0 #00000044; font-size: 14px;
+}
+.sound-row { display: grid; grid-template-columns: 74px 1fr 3.2em; align-items: center; gap: 8px; }
+.sound-label { font-weight: 700; display: flex; align-items: center; gap: 4px; }
+.sound-music input { accent-color: #b8862b; margin: 0; }
+.sound-row input[type=range] { width: 110px; accent-color: #b8862b; }
+.sound-row input[type=range]:disabled { opacity: 0.4; }
+.sound-pct { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
+@media (max-width: 640px) {
+  .sound-ctl { top: 2px; right: 4px; }
+  .sound-btn { width: 34px; height: 34px; }
+  .sound-row input[type=range] { width: 90px; }
+}
+
+/* The Troll stomps and the Dragon roars: the table shakes a little. */
+@keyframes shake { 0%, 100% { translate: 0 0; } 20% { translate: -3px 1px; } 40% { translate: 3px -1px; } 60% { translate: -2px 0; } 80% { translate: 2px 1px; } }
+@keyframes shake-big { 0%, 100% { translate: 0 0; } 15% { translate: -6px 2px; } 30% { translate: 6px -2px; } 45% { translate: -5px 1px; } 60% { translate: 4px -1px; } 80% { translate: -2px 1px; } }
+.table.shake { animation: shake 0.35s steps(6) 1; }
+.table.shake-big { animation: shake-big 0.5s steps(8) 1; }
+@media (prefers-reduced-motion: reduce) { .table.shake, .table.shake-big { animation: none; } }
+
+/* ---- round break: the next round is dealt automatically ------------------------------ */
+.next-round { display: flex; flex-direction: column; align-items: center; gap: 6px; font-weight: 700; font-size: 18px; color: #3b2a1c; }
+.next-round-bar { display: block; width: 220px; max-width: 70vw; height: 10px; background: #3b2a1c; border: 2px solid #1f150d; box-shadow: 0 2px 0 #00000033; }
+.next-round-bar > span { display: block; height: 100%; background: linear-gradient(#ffd75a, #c98a1b); transition: width 0.25s linear; }
+@media (prefers-reduced-motion: reduce) { .next-round-bar > span { transition: none; } }
+
+/* The Wizard swells with arcane light; the Jester wobbles and bounces. */
+@keyframes impact-wizard {
+  0% { transform: scale(1); filter: none; }
+  25% { transform: scale(1.32) rotate(-2deg); filter: drop-shadow(0 0 10px #4fb2ff) drop-shadow(0 0 22px #9b6bff) brightness(1.3); }
+  55% { transform: scale(1.12); filter: drop-shadow(0 0 14px #ffd23f) brightness(1.15); }
+  100% { transform: scale(1); filter: none; }
+}
+@keyframes impact-jester {
+  0% { transform: none; }
+  15% { transform: translateY(-22px) rotate(-14deg) scale(1.15); }
+  30% { transform: translateY(0) rotate(12deg); }
+  45% { transform: translateY(-10px) rotate(-9deg); }
+  60% { transform: translateY(0) rotate(6deg); }
+  75% { transform: rotate(-3deg); }
+  100% { transform: none; }
+}
+.cardwrap.impact-wizard { animation: impact-wizard 1.1s ease-out 1; position: relative; z-index: 5; }
+.cardwrap.impact-jester { animation: impact-jester 1s ease-out 1; position: relative; z-index: 5; }
+@media (prefers-reduced-motion: reduce) { .cardwrap.impact-wizard, .cardwrap.impact-jester { animation: none; } }

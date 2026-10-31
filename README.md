@@ -2,7 +2,9 @@
 
 A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
 
-> Status: **playable online (friends beta)**: rooms, lobby, reconnect, full games for 3–12 players. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
+
+**What's in it:** room codes and invite links · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · two original music loops · an illustrated "How to play" guide · practice mode on one screen.
 
 ## Quick start
 
@@ -21,6 +23,7 @@ npm run online      # build + start the game at http://localhost:3001
 ```
 apps/
   web/              React + Vite client: home, lobby, table, practice mode
+                    src/fx/ = sounds, rank voices, particles · public/sounds/ = Kenney CC0 sounds
   server/           Node + ws server: rooms, sessions, reconnect; serves the built web app
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
@@ -32,6 +35,10 @@ docs/
   BACKLOG.md        Work packages (P01…X03) with acceptance criteria
   PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
   planning/         Original roadmap + 7–12 player design notes (.docx)
+tools/
+  pixel-art/        Sprite sources and the generator for art/data.ts
+  sounds/           How the Kenney sounds were picked and converted
+  music/            compose.py (menu) and compose_thinking.py (table) generate the music loops
 ```
 
 ## Engine in 10 lines
@@ -52,4 +59,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Rights note
 
-This is a fan implementation of publicly known game mechanics, with original neutral card visuals. The "Wizard" name, rulebook text and official artwork belong to their owners. Review rights before any public release (see the roadmap's risk table).
+This is a fan implementation of publicly known game mechanics, with original pixel-art visuals. Sound effects are by Kenney (CC0), see `apps/web/public/sounds/CREDITS.md`. The "Wizard" name, rulebook text and official artwork belong to their owners. Review rights before any public release (see the roadmap's risk table).

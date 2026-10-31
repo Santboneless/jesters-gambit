@@ -1,7 +1,8 @@
 // Practice mode: pass-and-play on one screen, no server. Shows the hand of whoever must act.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { applyAction, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import type { Action, GameState, TrumpRule } from '@wizard/game-engine';
+import { ROUND_BREAK_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { GameTable } from './table.tsx';
 
@@ -13,12 +14,32 @@ export function Practice({ onExit, onRules }: { onExit: () => void; onRules: () 
   const [game, setGame] = useState<GameState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  // Round break: like online, the next round is dealt automatically after a pause.
+  const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
+  const phase = game?.phase;
+  const round = game?.round;
+  useEffect(() => {
+    if (phase !== 'roundOver') {
+      setNextRoundAt(null);
+      return;
+    }
+    setNextRoundAt(Date.now() + ROUND_BREAK_MS);
+    const t = setTimeout(() => {
+      setGame((g) => {
+        if (!g || g.phase !== 'roundOver') return g;
+        const r = applyAction(g, { type: 'startNextRound' });
+        return r.ok ? r.state : g;
+      });
+    }, ROUND_BREAK_MS);
+    return () => clearTimeout(t);
+  }, [phase, round]);
+
   if (!game) return <PracticeSetup onStart={setGame} onExit={onExit} onRules={onRules} />;
 
   const actor = currentPlayerId(game);
   const view = getPlayerView(game, actor);
   const act = (a: ClientAction) => {
-    const full: Action = a.type === 'startNextRound' ? a : { ...a, playerId: actor ?? '' };
+    const full: Action = { ...a, playerId: actor ?? '' };
     const r = applyAction(game, full);
     if (r.ok) {
       setError(null);
@@ -32,6 +53,7 @@ export function Practice({ onExit, onRules }: { onExit: () => void; onRules: () 
       onAction={act}
       hotseat
       error={error}
+      nextRoundAt={nextRoundAt}
       headerExtra={<button onClick={() => setGame(null)}>New practice game</button>}
       gameOverExtra={<button className="primary" onClick={() => setGame(null)}>Play again</button>}
     />

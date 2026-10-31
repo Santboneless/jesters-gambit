@@ -26,7 +26,8 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
 | `packages/game-engine` | Pure rules: deck, deal, trump, legal plays, tricks, scoring, player views. No I/O, no randomness except the seeded RNG. | A |
 | `packages/shared-types` | WebSocket message types shared by server and web | A + B |
 | `apps/server` | Node + `ws`: rooms, sessions, authoritative state, reconnect, serves the web app | B |
-| `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard | C |
+| `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard, How to play guide. `src/art/` pixel art + animation helpers, `src/fx/` sound, music and particles, `public/sounds/` audio files | C |
+| `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the two music loops) | C + D |
 | `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
 
 ## Roles

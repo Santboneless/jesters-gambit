@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. After the last round the game is over and the highest total wins. Ties are currently shown in table order: see open question Q5.
+5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. After the last round the game is over and the highest total wins. Ties are currently shown in table order: see open question Q5.
 
 ## 3. Playing a card
 

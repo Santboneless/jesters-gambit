@@ -3,10 +3,14 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { SUITS, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
+import { ROUND_BREAK_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
+import { play, setMusicScene } from './fx/audio.ts';
+import { cardVoice, scoreTone } from './fx/synth.ts';
+import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 
 type Props = {
   view: PlayerView;
@@ -19,13 +23,15 @@ type Props = {
   headerExtra?: ReactNode;
   gameOverExtra?: ReactNode;
   error?: string | null;
+  /** Local time at which the next round is dealt automatically (round break), if known. */
+  nextRoundAt?: number | null;
 };
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -67,7 +73,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     }
     const key = lastKey;
     setHeld({ key, trick: view.lastTrick, sweeping: false });
-    later(() => setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h)), TRICK_HOLD_MS);
+    if (!hotseat && view.lastTrick.winner === view.you) play('trick-won', { delay: 350 });
+    later(() => {
+      setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h));
+      play('sweep', { volume: 0.7 });
+    }, TRICK_HOLD_MS);
     later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_HOLD_MS + TRICK_SWEEP_MS);
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -98,10 +108,92 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   const top = [...view.players].sort((a, b) => b.score - a.score)[0];
 
   const dealing = usePulse(view.round, 1600, true);
+
+  // ---- sound + particles -------------------------------------------------------------------
+  // At the table the calmer "thinking" music plays; leaving the table goes back to the menu music.
+  useEffect(() => {
+    setMusicScene('game');
+    return () => setMusicScene('menu');
+  }, []);
+  const tableRef = useRef<HTMLDivElement>(null);
+  // A card that newly appears on the table: its sound, its rank's voice and its particle effect.
+  const trickIds = trickCards.map((pc) => pc.card.id).join(',');
+  const seenIds = useRef(new Set(trickCards.map((pc) => pc.card.id)));
+  useEffect(() => {
+    const fresh = trickCards.filter((pc) => !seenIds.current.has(pc.card.id));
+    seenIds.current = new Set(trickCards.map((pc) => pc.card.id));
+    fresh.forEach((pc, i) => {
+      later(() => {
+        play('play');
+        cardVoice(pc.card);
+        const el = tableRef.current?.querySelector(`.trick-cards [data-card="${pc.card.id}"] .cardwrap`);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        const quake = cardEffect(pc.card, r.left + r.width / 2, r.top + r.height / 2);
+        if (quake) shake(tableRef.current, quake === 2);
+        if (pc.card.kind !== 'number') impact(el, pc.card.kind);
+      }, 60 + i * 200);
+    });
+  }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // A new round: shuffle, then a few cards slide out.
+  useEffect(() => {
+    if (roundOver) return;
+    if (view.round === 1) play('round-start', { delay: 1200 });
+    play('shuffle');
+    for (let i = 0; i < Math.min(view.round, 6); i++) play('deal', { delay: 650 + i * 110, rate: 0.95 + Math.random() * 0.1 });
+  }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
+  useEffect(() => {
+    if (!roundOver || !last) return;
+    const mine = hotseat ? null : (last.scoreDelta[view.you] ?? null);
+    if (view.phase === 'gameOver') play('game-over', { delay: 300 });
+    else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 });
+    if (mine === null || mine >= 0) {
+      play('coins', { delay: 700 });
+      scoreTone(true);
+    } else scoreTone(false);
+    view.players.forEach((p, i) => {
+      const d = last.scoreDelta[p.id] ?? 0;
+      later(() => {
+        const el = tableRef.current?.querySelector(`[data-seat="${p.id}"] .shield-frame`);
+        if (!el) return;
+        const r = el.getBoundingClientRect();
+        scoreEffect(r.left + r.width / 2, r.top + r.height * 0.4, d >= 0);
+        if (d > 0) play('chip', { volume: 0.5, rate: 0.9 + i * 0.05 });
+      }, 500 + i * 120);
+    });
+  }, [roundOver, view.phase, last?.round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // Your turn (online): a soft pluck.
+  useEffect(() => {
+    if (myTurn && !hotseat && view.phase !== 'roundOver' && view.phase !== 'gameOver') play('turn');
+  }, [myTurn, view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    if (error) play('error');
+  }, [error]);
   const hand = sortHand(view.hand);
 
+  // ---- input locks against misclicks --------------------------------------------------------
+  // 1. While a finished trick is still on the table (held, then swept), nobody can play yet.
+  const holding = trickMode === 'held';
+  // 2. After you send a move, the hand stays locked until the table updates (or 1.2 s pass).
+  const tableKey = `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${lastKey}`;
+  const [sentAt, setSentAt] = useState<string | null>(null);
+  const sending = sentAt === tableKey;
+  const send = (a: ClientAction) => {
+    if (sending) return;
+    setSentAt(tableKey);
+    later(() => setSentAt((k) => (k === tableKey ? null : k)), 1200);
+    onAction(a);
+  };
+  // 3. Bids wait until the cards have been dealt.
+  const bidLocked = dealing || sending;
+
   return (
-    <div className="table">
+    <div className="table" ref={tableRef}>
       {herald && (
         <div className="herald" key={herald.id} aria-hidden="true">
           <span className="herald-title">{herald.title}</span>
@@ -118,6 +210,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
         {view.players.map((p) => (
           <Seat
             key={p.id}
+            id={p.id}
             name={p.name}
             score={p.score}
             bid={p.bid}
@@ -145,7 +238,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           {trickCards.length > 0 && (
             <div className={`trick-cards ${held?.sweeping && trickMode === 'held' ? 'sweep' : ''}`}>
               {trickCards.map((pc) => (
-                <figure key={pc.card.id} className={winner === pc.playerId ? 'won' : ''}>
+                <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''}>
                   <span className="cardwrap">
                     <PixelCard card={pc.card} />
                   </span>
@@ -166,7 +259,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             </span>
           </h2>
         ) : (
-          <h2>{prompt}</h2>
+          <h2>{holding ? (myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…') : prompt}</h2>
         )}
         {hint && <p className="muted">{hint}</p>}
         {error && <p className="error">{error}</p>}
@@ -174,7 +267,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
         {myTurn && view.phase === 'chooseTrump' && (
           <div className="row center">
             {SUITS.map((s) => (
-              <button key={s} className="suit-btn" style={suitVars(s)} onClick={() => onAction({ type: 'chooseTrump', suit: s })}>
+              <button key={s} className="suit-btn" style={suitVars(s)} onClick={() => {
+                play('select');
+                send({ type: 'chooseTrump', suit: s });
+              }}>
                 <SuitIcon suit={s} size={22} /> {SUIT_NAME[s]}
               </button>
             ))}
@@ -187,9 +283,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
               <button
                 key={b}
                 className="bid"
-                disabled={b === forbiddenBid}
+                disabled={b === forbiddenBid || bidLocked}
                 title={b === forbiddenBid ? 'House rule: bids may not add up to the hand size' : undefined}
-                onClick={() => onAction({ type: 'bid', bid: b })}
+                onClick={() => {
+                  play('select');
+                  send({ type: 'bid', bid: b });
+                }}
               >
                 {b}
               </button>
@@ -199,13 +298,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
         {roundOver && (
           <RoundSummary view={view}>
-            {view.phase === 'roundOver' ? (
-              <button className="primary" disabled={disabled} onClick={() => onAction({ type: 'startNextRound' })}>
-                Deal round {view.round + 1}
-              </button>
-            ) : (
-              gameOverExtra
-            )}
+            {view.phase === 'roundOver' ? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} /> : gameOverExtra}
           </RoundSummary>
         )}
       </section>
@@ -216,7 +309,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
         >
           {hand.map((c, i) => {
-            const playing = myTurn && view.phase === 'playing';
+            const playing = myTurn && view.phase === 'playing' && !holding && !sending;
             const legal = playing && view.legalCardIds.includes(c.id);
             return (
               <button
@@ -224,7 +317,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
                 className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''}`}
                 style={{ '--i': i } as CSSProperties}
                 disabled={!legal}
-                onClick={() => onAction({ type: 'play', cardId: c.id })}
+                onClick={() => send({ type: 'play', cardId: c.id })}
                 aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')}
               >
                 <PixelCard card={c} />
@@ -238,6 +331,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 }
 
 function Seat(props: {
+  id: string;
   name: string;
   score: number;
   bid: number | null;
@@ -249,11 +343,11 @@ function Seat(props: {
   delta: number | null;
   deltaKey: number;
 }) {
-  const { name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
+  const { id, name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
   return (
-    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''}`}>
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''}`} data-seat={id}>
       <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
       <span className={`shield-frame ${counting ? 'counting' : ''}`}>
         {delta !== null && (
@@ -269,6 +363,30 @@ function Seat(props: {
         {dealer && <span className="dealer" title="Dealer">D</span>}
       </span>
       <span className="seat-stats">{away ? 'offline' : `bid ${bid ?? '–'} · won ${won}`}</span>
+    </div>
+  );
+}
+
+/** "Round 5 in 6…" with a draining bar; the next round is dealt automatically. */
+function NextRoundCountdown({ round, at }: { round: number; at: number | null }) {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    if (at === null) return;
+    setNow(Date.now());
+    const t = setInterval(() => setNow(Date.now()), 250);
+    return () => clearInterval(t);
+  }, [at]);
+  const left = at === null ? null : Math.min(ROUND_BREAK_MS, Math.max(0, at - now));
+  const secs = left === null ? null : Math.ceil(left / 1000);
+  const frac = left === null ? 1 : Math.min(1, left / ROUND_BREAK_MS);
+  return (
+    <div className="next-round" role="status">
+      <span>
+        {secs === null ? `Round ${round} is coming…` : secs > 0 ? `Round ${round} in ${secs}…` : `Dealing round ${round}…`}
+      </span>
+      <span className="next-round-bar" aria-hidden="true">
+        <span style={{ width: `${Math.round(frac * 100)}%` }} />
+      </span>
     </div>
   );
 }

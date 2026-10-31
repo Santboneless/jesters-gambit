@@ -10,23 +10,24 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | 🟡 | Pixel card set, castle table and score shields designed on the design canvas and built into the game (D-014). Remaining: figures for ranks 14–27, a more compact 12-player phone layout |
 | E01 | Deal/trump/trick/scoring core | A | 28 | P01 | M1 | ✅ | `packages/game-engine`; RULES.md reference cases R1–R12 pass |
 | E02 | Legal moves + state-transition guards | A | 20 | E01 | M1 | ✅ | R13: every illegal action rejected with a code; input state never mutated |
-| Q01 | Unit tests / rule edge matrix | A+D | 18 | E02 | M1 | 🟡 | Deck, specials, follow-suit, trump, bidding/scoring rows of the test matrix covered. Remaining: review, plus extra cases found while playtesting |
+| Q01 | Unit tests / rule edge matrix | A+D | 18 | E02 | M1 | 🟡 | 68 engine tests: deck, specials, follow-suit, trump (both house rules), bidding/scoring rows of the test matrix covered. Remaining: review, plus extra cases found while playtesting |
 | N01 | Room event protocol + authoritative state | B | 24 | E01 | M2 | ✅ | Server holds `GameState` per room; clients receive only `getPlayerView`; protocol in `packages/shared-types` |
 | N02 | Lobby codes, invite, join/leave | B | 18 | N01 | M2 | ✅ | Four-letter room code + link; host starts the game; join/leave updates everyone |
-| F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ✅ | Enter name, create/join, choose preset (original / 7–12 presets), house-rule toggle |
-| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Pixel cards, castle/parchment frame, responsive desktop/tablet/phone; animations (card play, trick hold + sweep, deal, trump flip, round banners, score count-up with deltas); larger trump panel under the scoreboard |
+| F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ✅ | Enter name, create/join, choose preset (original / 7–12 presets); every house rule is a tick box with an on/off explanation; guests see the host's choices read-only |
+| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | ✅ | Pixel cards, castle/parchment frame, responsive desktop/tablet/phone; animations (card play, trick hold + sweep, deal, trump flip, round banners, score count-up with deltas); larger trump panel under the scoreboard; misclick guards: no play while the last trick is on the table, double clicks ignored (D-016) |
 | F03 | Bid dialog + legal-play indicators | C | 18 | F02, E02 | M3 | ✅ | Bid buttons (forbidden bid disabled under the house rule), legal cards highlighted |
-| F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Round summary + final ranking done. Remaining: full score history across rounds |
-| N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | 🟡 | Done: token reconnect, reclaim by name, duplicate `actionId` ignored, keep-alive. Remaining: turn timer / auto-play (Q4) |
-| O01 | CI, staging, deployment | B | 18 | N01 | M4 | 🟡 | CI workflow exists. Remaining: one staging deploy (e.g. Render/Fly/Railway for the server, static host for the web app) |
-| O02 | Error logs, ops, session health | B | 12 | O01 | M4 | ⚪ | Server logs room lifecycle + rejected actions; `/health` |
-| Q02 | Full-match E2E + user test sessions | D+all | 30 | F01–F04 | M4–M5 | 🟡 | A 4-browser game was verified by hand-run script (see PLAY_ONLINE). Remaining: commit a Playwright test to CI; log notes from the first friends session |
+| F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Round summary + final ranking done; automatic next round after a 5 s countdown (D-016). Remaining: full score history across rounds |
+| N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | 🟡 | Done: token reconnect, reclaim by name, duplicate `actionId` ignored, keep-alive; the server runs the round break (a refresh keeps the countdown). Remaining: turn timer / auto-play (Q4) |
+| O01 | CI, staging, deployment | B | 18 | N01 | M4 | 🟡 | Repo on GitHub with the CI workflow. Remaining: confirm CI is green; one staging deploy (e.g. Render/Fly/Railway for the server, static host for the web app) |
+| O02 | Error logs, ops, session health | B | 12 | O01 | M4 | 🟡 | Done: `/health`; the server logs room created/closed, joins, disconnects and game start. Remaining: log rejected actions; basic error reporting |
+| Q02 | Full-match E2E + user test sessions | D+all | 30 | F01–F04 | M4–M5 | 🟡 | Multi-browser games verified by hand-run scripts; first playtests with friends done, and their feedback was turned into fixes (D-016, D-018). Remaining: commit a Playwright test to CI; keep a short notes log per game night |
 | D02 | Accessibility + onboarding | C+D | 20 | M3 | M5 | 🟡 | Done: illustrated "How to play" guide (home, lobby, practice), reduced motion, focus states. Remaining: full keyboard play check |
-| X01 | Expanded deck configuration + tests | A | 18 | E01, M5 | M6 | 🟡 | Engine presets + lobby selection (12 players) done. Remaining: balance logging hooks |
+| X01 | Expanded deck configuration + tests | A | 18 | E01, M5 | M6 | 🟡 | Engine presets + lobby selection (12 players) done; playable in practice; ranks 14–27 reuse the strongest sounds/effects. Remaining: balance logging hooks |
 | X02 | 7–12-player adaptable table | C+D | 24 | F02, X01 | M6 | ⚪ | Readable at 12 players on desktop and phone |
 | X03 | Playtest metrics + balance comparison | D+A | 24 | X01, X02 | M6 | ⚪ | Metrics from design notes §9 exported per game |
 | H01 | Durable room snapshots (survive restart/deploy) | B | 8 | N01 | before permanent host | ⚪ | Save each room's state to disk or a small database on every change; reload on start |
 | H02 | Permanent hosting (Fly.io / Railway) + fixed URL | B | 6 | H01, O01 | M5 | ⚪ | Dockerfile; deploy one service in an EU region; custom or stable domain |
+| F05 | Sound + particle effects | C | 12 | F02 | M3 | ✅ | Card play, deal, trick win/sweep, round end, score and game-over sounds; one voice and one particle effect per rank (+ Wizard, Jester); mute/volume control remembered per browser; reduce-motion respected (D-015); looping background music with its own volume (D-017); a calm second track at the table that cross-fades with the menu music and ducks under the effects (D-018) |
 | P02 | Pilot checklist, docs, feedback triage | D+all | 12 | M5, M6 | M7 | ⚪ | Release checklist, known limitations, next-version backlog |
 
 ## Ideas parked (not in scope, from the plan)
