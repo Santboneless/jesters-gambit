@@ -1,8 +1,8 @@
 {
   "name": "wizard-online",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
-  "description": "Browser-based, real-time trick-taking game (Wizard-style rules) with an experimental 7–12 player mode.",
+  "description": "Browser-based, real-time trick-taking game (Wizard-style rules) with an experimental 7\u201312 player mode.",
   "type": "module",
   "workspaces": [
     "packages/*",
@@ -12,12 +12,14 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "npm run test -w @wizard/game-engine",
+    "test": "npm run test -w @wizard/game-engine && npm run test -w @wizard/server",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "check": "npm run typecheck && npm test",
     "dev:web": "npm run dev -w @wizard/web",
     "dev:server": "npm run dev -w @wizard/server",
-    "build:web": "npm run build -w @wizard/web"
+    "build:web": "npm run build -w @wizard/web",
+    "online": "npm run build:web && npm run start -w @wizard/server",
+    "start": "npm run start -w @wizard/server"
   },
   "devDependencies": {
     "typescript": "^5.8.3"

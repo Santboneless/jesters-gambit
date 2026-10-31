@@ -1,20 +1,21 @@
 {
   "name": "@wizard/server",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "tsx watch src/index.ts",
-    "start": "tsx src/index.ts",
+    "dev": "node --watch src/index.ts",
+    "start": "node src/index.ts",
+    "test": "node --test \"test/**/*.test.ts\"",
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
     "@wizard/game-engine": "*",
     "@wizard/shared-types": "*",
-    "socket.io": "^4.8.1"
+    "ws": "^8.18.0"
   },
   "devDependencies": {
     "@types/node": "^22.15.0",
-    "tsx": "^4.19.4"
+    "@types/ws": "^8.5.12"
   }
 }

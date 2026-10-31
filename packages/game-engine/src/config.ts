@@ -3,7 +3,7 @@
 // Expanded (experimental, see docs/RULES.md): 7–12 players, 10 rounds, deck from
 // the formula in the design notes, or one of the named 12-player presets.
 
-import type { DeckSpec, GameConfig, GameMode } from './types.ts';
+import type { DeckSpec, GameConfig, GameMode, TrumpRule } from './types.ts';
 
 export const ORIGINAL_DECK: DeckSpec = { maxRank: 13, wizards: 4, jesters: 4 };
 export const EXPANDED_ROUNDS = 10;
@@ -44,6 +44,10 @@ export type ConfigOptions = {
   /** Expanded mode only: explicit deck, overrides the preset. */
   deck?: DeckSpec;
   forbidBidSumEqualsHandSize?: boolean;
+  /** Defaults to "leadEachTrick". */
+  trumpRule?: TrumpRule;
+  /** Defaults to true (house rule). */
+  mayTrumpInsteadOfFollowing?: boolean;
   firstDealer?: number;
 };
 
@@ -89,6 +93,9 @@ export function createConfig(options: ConfigOptions): GameConfig {
     }
   }
 
+  if (options.trumpRule !== undefined && options.trumpRule !== 'leadEachTrick' && options.trumpRule !== 'standard') {
+    throw new Error('trumpRule must be "leadEachTrick" or "standard"');
+  }
   const firstDealer = options.firstDealer ?? 0;
   if (!Number.isInteger(firstDealer) || firstDealer < 0 || firstDealer >= playerCount) {
     throw new Error('firstDealer must be a seat index');
@@ -102,6 +109,8 @@ export function createConfig(options: ConfigOptions): GameConfig {
     deckSize: deckSize(deck),
     rounds,
     forbidBidSumEqualsHandSize: options.forbidBidSumEqualsHandSize ?? false,
+    trumpRule: options.trumpRule ?? 'leadEachTrick',
+    mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
     firstDealer,
   };
 }

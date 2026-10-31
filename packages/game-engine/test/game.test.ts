@@ -8,6 +8,7 @@ import {
   currentPlayerId,
   getPlayerView,
   legalPlays,
+  legalPlaysInState,
 } from '../src/index.ts';
 import type { Action, GameState } from '../src/index.ts';
 import { players } from './helpers.ts';
@@ -93,13 +94,14 @@ describe('trump determination', () => {
     assert.equal(s.trump.suit, (s.stock[0] as { suit: string }).suit);
     assert.equal(s.phase, 'bidding');
   });
-  test('Jester turned up: no trump', () => {
-    const s = seedWhere(4, (g) => g.stock[0]!.kind === 'jester');
+  test('standard rule — Jester turned up: no trump', () => {
+    const s = seedWhere(4, (g) => g.stock[0]!.kind === 'jester', { trumpRule: 'standard' });
+    assert.equal(s.trump.eachTrickLead, false);
     assert.equal(s.trump.suit, null);
     assert.equal(s.phase, 'bidding');
   });
-  test('Wizard turned up: only the dealer chooses, then bidding starts left of dealer', () => {
-    const s = seedWhere(4, (g) => g.stock[0]!.kind === 'wizard');
+  test('standard rule — Wizard turned up: only the dealer chooses, then bidding starts left of dealer', () => {
+    const s = seedWhere(4, (g) => g.stock[0]!.kind === 'wizard', { trumpRule: 'standard' });
     assert.equal(s.phase, 'chooseTrump');
     assert.equal(currentPlayerId(s), 'p0');
     const wrong = applyAction(s, { type: 'chooseTrump', playerId: 'p1', suit: 'hearts' });
@@ -108,24 +110,24 @@ describe('trump determination', () => {
     assert.equal(!bad.ok && bad.error.code, 'INVALID_SUIT');
     const ok = must(s, { type: 'chooseTrump', playerId: 'p0', suit: 'diamonds' });
     assert.equal(ok.trump.suit, 'diamonds');
-    assert.equal(ok.trump.chosenByDealer, true);
+    assert.equal(ok.trump.decidedBy, 'dealer');
     assert.equal(currentPlayerId(ok), 'p1');
   });
-  test('final round has no trump (original: all cards dealt)', () => {
-    const s = simulateUntilRound(6, 10);
+  test('standard rule — final round has no trump (original: all cards dealt)', () => {
+    const s = simulateUntilRound(6, 10, { trumpRule: 'standard' });
     assert.equal(s.stock.length, 0);
     assert.equal(s.trump.suit, null);
   });
-  test('expanded final round has no trump even with undealt cards (8 players)', () => {
-    const s = simulateUntilRound(8, 10);
+  test('standard rule — expanded final round has no trump even with undealt cards (8 players)', () => {
+    const s = simulateUntilRound(8, 10, { trumpRule: 'standard' });
     assert.equal(s.stock.length, 2);
     assert.equal(s.trump.suit, null);
     assert.equal(s.trump.card, null);
   });
 });
 
-function simulateUntilRound(n: number, target: number): GameState {
-  let s = createGame({ players: players(n), config: createConfig({ playerCount: n }), seed: 99 });
+function simulateUntilRound(n: number, target: number, opts = {}): GameState {
+  let s = createGame({ players: players(n), config: createConfig({ playerCount: n, ...opts }), seed: 99 });
   while (s.round < target) {
     const pid = currentPlayerId(s);
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
@@ -135,6 +137,137 @@ function simulateUntilRound(n: number, target: number): GameState {
   }
   return s;
 }
+
+describe('trump rule "leadEachTrick" (default house rule)', () => {
+  /** Bid 0 for everyone, then return the state at the start of play. */
+  const toPlay = (g: GameState): GameState => {
+    let s = g;
+    while (s.phase === 'bidding') s = must(s, { type: 'bid', playerId: currentPlayerId(s)!, bid: 0 });
+    return s;
+  };
+
+  test('is the default', () => {
+    assert.equal(createConfig({ playerCount: 4 }).trumpRule, 'leadEachTrick');
+    assert.equal(createConfig({ playerCount: 9 }).trumpRule, 'leadEachTrick');
+  });
+
+  for (const kind of ['wizard', 'jester'] as const) {
+    test(`${kind} turned up: nobody chooses (not even the dealer), bidding starts, no fixed trump`, () => {
+      const s = seedWhere(4, (g) => g.stock[0]!.kind === kind);
+      assert.equal(s.phase, 'bidding');
+      assert.equal(currentPlayerId(s), 'p1');
+      assert.deepEqual([s.trump.suit, s.trump.eachTrickLead, s.trump.decidedBy], [null, true, null]);
+      const r = applyAction(s, { type: 'chooseTrump', playerId: 'p0', suit: 'hearts' });
+      assert.equal(!r.ok && r.error.code, 'WRONG_PHASE');
+    });
+  }
+
+  test('number card turned up: trump is fixed for the round as usual', () => {
+    const s = seedWhere(4, (g) => g.stock[0]!.kind === 'number');
+    assert.equal(s.trump.eachTrickLead, false);
+    assert.equal(s.trump.decidedBy, 'turnedUp');
+  });
+
+  test('final round: no card turned up, each trick decided by its lead colour', () => {
+    const s = simulateUntilRound(6, 10);
+    assert.equal(s.trump.card, null);
+    assert.equal(s.trump.eachTrickLead, true);
+  });
+
+  test('each trick is won by the highest card of the colour its leader opened with; trump never becomes fixed', () => {
+    let checkedTricks = 0;
+    for (let seed = 1; seed < 400 && checkedTricks < 40; seed++) {
+      let s = createGame({ players: players(4), config: createConfig({ playerCount: 4 }), seed });
+      while (s.round < 4) s = must(finishRound(s), { type: 'startNextRound' });
+      if (!s.trump.eachTrickLead) continue;
+      s = toPlay(s);
+      const leadColours = new Set<string>();
+      while (s.phase === 'playing') {
+        const pid = currentPlayerId(s)!;
+        const legal = legalPlays(s.hands[pid]!, s.currentTrick);
+        // Prefer an off-colour card when allowed, so non-lead colours get a chance to "win".
+        const lead = s.currentTrick.find((p) => p.card.kind === 'number')?.card;
+        const off = legal.find((c) => c.kind === 'number' && lead?.kind === 'number' && c.suit !== lead.suit);
+        s = must(s, { type: 'play', playerId: pid, cardId: (off ?? legal[0]!).id });
+        assert.equal(s.trump.suit, null, 'no fixed trump during the round');
+        if (s.currentTrick.length === 0) {
+          const t = s.completedTricks.at(-1)!;
+          const wizard = t.cards.find((p) => p.card.kind === 'wizard');
+          const firstNumber = t.cards.find((p) => p.card.kind === 'number');
+          let expected: string;
+          if (wizard) expected = wizard.playerId;
+          else if (!firstNumber) expected = t.cards[0]!.playerId; // all Jesters
+          else {
+            const colour = (firstNumber.card as { suit: string }).suit;
+            leadColours.add(colour);
+            expected = t.cards
+              .filter((p) => p.card.kind === 'number' && p.card.suit === colour)
+              .sort((x, y) => (y.card as { rank: number }).rank - (x.card as { rank: number }).rank)[0]!.playerId;
+          }
+          assert.equal(t.winner, expected);
+          checkedTricks++;
+        }
+      }
+    }
+    assert.ok(checkedTricks >= 40, `checked ${checkedTricks} tricks`);
+  });
+});
+
+/** Play out the current round with first-legal-card play and bids of 0. */
+function finishRound(g: GameState): GameState {
+  let s = g;
+  while (s.phase !== 'roundOver' && s.phase !== 'gameOver') {
+    const pid = currentPlayerId(s)!;
+    if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' });
+    else if (s.phase === 'bidding') s = must(s, { type: 'bid', playerId: pid, bid: 0 });
+    else s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(s.hands[pid]!, s.currentTrick)[0]!.id });
+  }
+  return s;
+}
+
+describe('house rule: trump instead of following', () => {
+  /** Find a moment where the player to act holds the led suit AND a trump of another colour. */
+  function findTrumpChoice(opts: object): { s: GameState; pid: string; trumpCard: string } {
+    for (let seed = 1; seed < 500; seed++) {
+      let s = createGame({ players: players(3), config: createConfig({ playerCount: 3, ...opts }), seed });
+      while (s.round < 6) s = must(finishRound(s), { type: 'startNextRound' });
+      while (s.phase === 'bidding' || s.phase === 'chooseTrump') {
+        const pid = currentPlayerId(s)!;
+        s = s.phase === 'chooseTrump'
+          ? must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' })
+          : must(s, { type: 'bid', playerId: pid, bid: 0 });
+      }
+      while (s.phase === 'playing') {
+        const pid = currentPlayerId(s)!;
+        const led = s.currentTrick.find((p) => p.card.kind === 'number')?.card;
+        const trump = s.trump.suit;
+        const hand = s.hands[pid]!;
+        if (led?.kind === 'number' && trump && led.suit !== trump && !s.currentTrick.some((p) => p.card.kind === 'wizard')) {
+          const hasLed = hand.some((c) => c.kind === 'number' && c.suit === led.suit);
+          const t = hand.find((c) => c.kind === 'number' && c.suit === trump);
+          if (hasLed && t) return { s, pid, trumpCard: t.id };
+        }
+        s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(hand, s.currentTrick)[0]!.id });
+      }
+    }
+    throw new Error('no situation found');
+  }
+
+  test('is on by default', () => {
+    assert.equal(createConfig({ playerCount: 4 }).mayTrumpInsteadOfFollowing, true);
+  });
+  test('on: a player holding the led suit may play a trump instead', () => {
+    const { s, pid, trumpCard } = findTrumpChoice({});
+    assert.ok(getPlayerView(s, pid).legalCardIds.includes(trumpCard));
+    assert.ok(applyAction(s, { type: 'play', playerId: pid, cardId: trumpCard }).ok);
+  });
+  test('off (official rules): the same play is rejected', () => {
+    const { s, pid, trumpCard } = findTrumpChoice({ mayTrumpInsteadOfFollowing: false });
+    assert.ok(!getPlayerView(s, pid).legalCardIds.includes(trumpCard));
+    const r = applyAction(s, { type: 'play', playerId: pid, cardId: trumpCard });
+    assert.equal(!r.ok && r.error.code, 'MUST_FOLLOW_SUIT');
+  });
+});
 
 describe('bidding', () => {
   const start = () => seedWhere(3, (g) => g.phase === 'bidding');
@@ -187,7 +320,7 @@ describe('playing', () => {
       if (s.phase === 'chooseTrump') { s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'hearts' }); continue; }
       if (s.phase === 'bidding') { s = must(s, { type: 'bid', playerId: pid!, bid: 0 }); continue; }
       const hand = s.hands[pid!]!;
-      const legal = new Set(legalPlays(hand, s.currentTrick).map((c) => c.id));
+      const legal = new Set(legalPlaysInState(s, pid!).map((c) => c.id));
       const illegal = hand.find((c) => !legal.has(c.id));
       if (illegal) {
         const r = applyAction(s, { type: 'play', playerId: pid!, cardId: illegal.id });
@@ -236,6 +369,12 @@ describe('full games (random legal play)', () => {
         assert.equal(s.hands[p.id]!.length, 0);
       }
       assert.equal(applyAction(s, { type: 'startNextRound' }).ok, false);
+    });
+  }
+  for (const n of [3, 6, 8, 12]) {
+    test(`${n} players, standard trump rule: game ends consistently`, () => {
+      const s = simulate(n, n * 17, { trumpRule: 'standard' });
+      assert.equal(s.history.length, s.config.rounds);
     });
   }
   test('12 players, every preset, with the bid-sum house rule', () => {

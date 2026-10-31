@@ -17,18 +17,33 @@ export function ledSuit(trick: readonly PlayedCard[]): Suit | null {
   return null;
 }
 
-/** Cards from `hand` that may legally be played on `trick`. */
-export function legalPlays(hand: readonly Card[], trick: readonly PlayedCard[]): Card[] {
+export type PlayOptions = {
+  /** The round's trump suit (null when there is none). */
+  trump?: Suit | null;
+  /**
+   * House rule: a player who holds trump may play it instead of following the led suit.
+   * Official rules (false): trump only when you have no card of the led suit.
+   */
+  mayTrumpInsteadOfFollowing?: boolean;
+};
+
+/**
+ * Cards from `hand` that may legally be played on `trick`.
+ * - Wizards and Jesters may always be played.
+ * - Holding the led suit: play that suit (or, with `mayTrumpInsteadOfFollowing`, a trump).
+ * - Not holding the led suit: anything.
+ */
+export function legalPlays(hand: readonly Card[], trick: readonly PlayedCard[], opts: PlayOptions = {}): Card[] {
   const suit = ledSuit(trick);
   if (suit === null) return hand.slice();
   const canFollow = hand.some((c) => c.kind === 'number' && c.suit === suit);
   if (!canFollow) return hand.slice();
-  // Wizards and Jesters may always be played, even when able to follow suit.
-  return hand.filter((c) => c.kind !== 'number' || c.suit === suit);
+  const trump = opts.mayTrumpInsteadOfFollowing ? (opts.trump ?? null) : null;
+  return hand.filter((c) => c.kind !== 'number' || c.suit === suit || c.suit === trump);
 }
 
-export function isLegalPlay(card: Card, hand: readonly Card[], trick: readonly PlayedCard[]): boolean {
-  return legalPlays(hand, trick).some((c) => c.id === card.id);
+export function isLegalPlay(card: Card, hand: readonly Card[], trick: readonly PlayedCard[], opts: PlayOptions = {}): boolean {
+  return legalPlays(hand, trick, opts).some((c) => c.id === card.id);
 }
 
 /**

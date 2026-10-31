@@ -2,7 +2,7 @@
 
 A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
 
-> Status: **M1 (rules engine) implemented** · M2 (multiplayer shell) next. See [docs/ROADMAP.md](docs/ROADMAP.md).
+> Status: **playable online (friends beta)**: rooms, lobby, reconnect, full games for 3–12 players. See [docs/ROADMAP.md](docs/ROADMAP.md).
 
 ## Quick start
 
@@ -10,24 +10,27 @@ Requires Node.js ≥ 22.18.
 
 ```sh
 npm install
-npm test            # 50 rules-engine tests
-npm run dev:web     # local pass-and-play demo at http://localhost:5173
+npm test            # engine + server tests
+npm run online      # build + start the game at http://localhost:3001
 ```
+
+**Play with friends over the internet:** see [docs/PLAY_ONLINE.md](docs/PLAY_ONLINE.md) (Cloudflare Tunnel, about 5 minutes).
 
 ## Structure
 
 ```
 apps/
-  web/              React + Vite client (local demo for now; online table from M2)
-  server/           Node + Socket.IO server (skeleton; rooms in N01/N02)
+  web/              React + Vite client: home, lobby, table, practice mode
+  server/           Node + ws server: rooms, sessions, reconnect; serves the built web app
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
-  shared-types/     Socket protocol types shared by web and server
+  shared-types/     WebSocket protocol types shared by web and server
 docs/
   RULES.md          Rules reference: the engine implements exactly this
   DECISIONS.md      Decision log
   ROADMAP.md        Milestone gates, solo plan, progress log
   BACKLOG.md        Work packages (P01…X03) with acceptance criteria
+  PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
   planning/         Original roadmap + 7–12 player design notes (.docx)
 ```
 

@@ -1,0 +1,70 @@
+# Play online with friends (your PC + Cloudflare Tunnel)
+
+The game server runs on your computer. Cloudflare Tunnel gives it a public `https://…trycloudflare.com` link that your friends open in their browser. Nothing to install for them, and no router or firewall changes for you.
+
+## One-time setup (Windows)
+
+1. Install **Node.js 22.18+** (LTS) from <https://nodejs.org>.
+2. Install **cloudflared**. In PowerShell:
+   ```powershell
+   winget install --id Cloudflare.cloudflared
+   ```
+   Close and reopen PowerShell afterwards so the command is found.
+3. In the project folder:
+   ```powershell
+   cd C:\Games\jesters-gambit
+   npm install
+   ```
+   Run `npm install` again whenever dependencies change (e.g. after pulling an update that touches a `package.json`).
+
+## Each game night
+
+Open **two** PowerShell windows in the project folder.
+
+**Window 1: the game server**
+```powershell
+npm run online
+```
+This builds the web app and starts the server at <http://localhost:3001>. Leave it running. You'll see log lines when people join, disconnect or reconnect.
+
+**Window 2: the tunnel**
+```powershell
+cloudflared tunnel --url http://127.0.0.1:3001
+```
+After a few seconds it prints a box with a link like `https://some-random-words.trycloudflare.com`.
+
+Then:
+1. Open that link yourself, enter your name and click **Create room**.
+2. Click **Copy invite link** and send it to your friends (WhatsApp, Discord…). The room code is in the link.
+3. When everyone is in the lobby (3–12 players), choose the rules and click **Start game**.
+
+To stop, press `Ctrl+C` in both windows.
+
+## Good to know
+
+- **The link changes every time** you start the tunnel. Send the new one each game night. A fixed link needs a free Cloudflare account and a domain; that can come later.
+- **Your PC must stay on and awake** during the game. Check the Windows sleep settings.
+- **Refresh or lost connection:** the page reconnects automatically and the player gets their seat and cards back. The game waits for anyone who is offline, shown as *offline* on the table.
+- **Switched device (e.g. laptop → phone)?** Open the invite link, enter **the same name**, click **Join**. That reclaims the offline seat.
+- **Someone has to leave for good?** The host can click **End game** to return everyone to the lobby.
+- **Restarting the server ends all games** (rooms are kept in memory for now). Don't restart mid-game.
+- **Practice alone:** on the home page, *Practice on one screen* lets you play all seats yourself.
+- The trycloudflare.com quick tunnel is meant for testing. It's fine for friends, but there's no uptime guarantee. The plan for a permanent setup is in `docs/ROADMAP.md`.
+
+## Developing (hot reload)
+
+```powershell
+npm run dev:server   # window 1: server on :3001, restarts on code changes
+npm run dev:web      # window 2: web app on http://localhost:5173 (forwards /ws to the server)
+```
+To try multiplayer locally, open several browser windows. Use a private window for each extra player, because normal windows of one browser share the saved session.
+
+## Troubleshooting
+
+| Problem | Fix |
+|---|---|
+| `cloudflared` is not recognized | Reopen PowerShell after installing, or run `winget install --id Cloudflare.cloudflared` again |
+| Page says "Web app not built yet" | Run `npm run online` (it builds first), or `npm run build:web` |
+| `EADDRINUSE` | Something already uses port 3001: close the other server window, or run `$env:PORT=3002; npm run online` and point the tunnel at 3002 |
+| Friends see "Connection lost, reconnecting…" forever | Check that both windows are still running; if the tunnel restarted, the link changed |
+| `node` errors about TypeScript / `.ts` files | Node is too old: install Node 22.18 or newer (`node -v`) |
