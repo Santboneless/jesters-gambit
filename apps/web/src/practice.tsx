@@ -9,11 +9,11 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-export function Practice({ onExit }: { onExit: () => void }) {
+export function Practice({ onExit, onRules }: { onExit: () => void; onRules: () => void }) {
   const [game, setGame] = useState<GameState | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  if (!game) return <PracticeSetup onStart={setGame} onExit={onExit} />;
+  if (!game) return <PracticeSetup onStart={setGame} onExit={onExit} onRules={onRules} />;
 
   const actor = currentPlayerId(game);
   const view = getPlayerView(game, actor);
@@ -38,7 +38,7 @@ export function Practice({ onExit }: { onExit: () => void }) {
   );
 }
 
-function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; onExit: () => void }) {
+function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) => void; onExit: () => void; onRules: () => void }) {
   const [count, setCount] = useState(4);
   const [preset, setPreset] = useState('balanced');
   const [hook, setHook] = useState(false);
@@ -84,6 +84,7 @@ function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; o
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>Start practice game</button>
+        <button className="rules-btn" onClick={onRules}>How to play</button>
         <button onClick={onExit}>Back</button>
       </div>
     </div>

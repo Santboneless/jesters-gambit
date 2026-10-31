@@ -146,12 +146,9 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .pc-emblem { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; background: #23304a; border: 3px solid var(--gold); }
 
 /* ---- game table ------------------------------------------------------------------- */
-.table { display: flex; flex-direction: column; align-items: center; gap: 18px; }
+.table { position: relative; display: flex; flex-direction: column; align-items: center; gap: 18px; }
 .bar { width: 100%; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
 .round { font-size: 22px; font-weight: 700; }
-.trump { display: inline-flex; align-items: center; gap: 8px; font-size: 16px; }
-.trump .cardwrap.mini { zoom: 0.32; }
-.trump-name { color: var(--sd); }
 .bar-extra { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 
 .shields { display: flex; flex-wrap: wrap; justify-content: center; gap: 10px 16px; }
@@ -169,12 +166,30 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .seat-stats { font-size: 13px; color: var(--muted); }
 .seat.away { opacity: 0.6; }
 
-.trick { min-height: 186px; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+/* centre row: trump panel + current trick */
+.center { width: 100%; display: flex; align-items: center; justify-content: center; gap: 20px 28px; flex-wrap: wrap; }
+.trump-panel {
+  display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 10px 14px 12px; min-width: 150px;
+  background: rgba(29, 22, 34, 0.07); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(29, 22, 34, 0.25);
+}
+.trump-title { font-size: 14px; font-weight: 700; letter-spacing: 0.14em; text-transform: uppercase; color: var(--muted); }
+.trump-card { zoom: 0.62; }
+.trump-empty {
+  width: 93px; height: 134px; display: flex; align-items: center; justify-content: center; text-align: center;
+  border: 3px dashed var(--edge); color: var(--muted); font-size: 14px;
+}
+.trump-name { display: inline-flex; align-items: center; gap: 6px; font-size: 18px; font-weight: 700; color: var(--sd, var(--ink)); text-align: center; }
+.trump-name svg { width: 18px; height: 18px; }
+.trump-why { font-size: 12px; color: var(--muted); text-align: center; max-width: 150px; }
+.trick { flex: 1 1 420px; min-height: 186px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; }
+.trick-note { margin: 0; font-size: 16px; font-weight: 700; color: #7e1d18; }
 .trick-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 12px 18px; }
 .trick figure { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .trick .cardwrap { zoom: 0.72; }
+.trick figure { animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
 .trick figcaption { font-size: 15px; font-weight: 600; }
-.trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; }
+.trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; animation: won-glow 0.9s ease-in-out 0.25s 2; }
+.trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
 .trick figure.won figcaption::after { content: ' · won'; color: var(--muted); font-weight: 400; }
 
 .prompt { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
@@ -215,6 +230,7 @@ button.bid { min-width: 48px; font-size: 20px; }
   .shield-svg { width: 64px; height: 70px; }
   .trick .cardwrap { zoom: 0.6; }
   .cardbtn { zoom: 0.68; }
+  .trump-card { zoom: 0.52; }
 }
 
 /* ---- phones -------------------------------------------------------------------------- */
@@ -234,7 +250,13 @@ button.bid { min-width: 48px; font-size: 20px; }
   .shield-svg { width: 48px; height: 53px; }
   .seat-name { font-size: 13px; }
   .seat-stats { font-size: 11px; }
-  .trick { min-height: 140px; }
+  .trick { min-height: 140px; flex-basis: 100%; }
+  .center { gap: 10px; }
+  .trump-panel { flex-direction: row; flex-wrap: wrap; justify-content: center; min-width: 0; width: 100%; padding: 8px; gap: 4px 12px; }
+  .trump-title { width: 100%; text-align: center; }
+  .trump-card { zoom: 0.4; }
+  .trump-empty { width: 60px; height: 86px; font-size: 11px; }
+  .trump-why { max-width: none; }
   .trick .cardwrap { zoom: 0.48; }
   .trick figcaption { font-size: 13px; }
   .prompt h2 { font-size: 19px; }
@@ -242,4 +264,175 @@ button.bid { min-width: 48px; font-size: 20px; }
   .cardbtn { zoom: 0.54; }
   .hand.many .cardbtn + .cardbtn { margin-left: -70px; }
   .showcase .cardwrap { zoom: 0.42; }
+}
+
+/* ---- animations ---------------------------------------------------------------------- */
+@keyframes card-in {
+  from { opacity: 0; transform: translateY(46px) scale(0.8) rotate(-7deg); }
+  to { opacity: 1; transform: none; }
+}
+@keyframes won-glow {
+  50% { outline-color: #fff3c4; transform: translateY(-6px); }
+}
+@keyframes sweep {
+  to { opacity: 0; transform: translateY(-140px) scale(0.55) rotate(8deg); }
+}
+@keyframes deal {
+  from { opacity: 0; transform: translateY(-260px) rotate(-14deg) scale(0.7); }
+}
+@keyframes flip-in {
+  from { transform: perspective(600px) rotateY(90deg); filter: brightness(0.6); }
+  to { transform: none; filter: none; }
+}
+@keyframes herald {
+  0% { opacity: 0; transform: translate(-50%, -16px) scale(0.6); }
+  12% { opacity: 1; transform: translate(-50%, 0) scale(1.06); }
+  18% { transform: translate(-50%, 0) scale(1); }
+  82% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+  100% { opacity: 0; transform: translate(-50%, -24px) scale(0.96); }
+}
+@keyframes delta-up {
+  from { opacity: 0; transform: translate(-50%, 16px) scale(0.6); }
+  60% { opacity: 1; transform: translate(-50%, -4px) scale(1.15); }
+  to { opacity: 1; transform: translate(-50%, 0) scale(1); }
+}
+@keyframes row-in {
+  from { opacity: 0; transform: translateX(-24px); }
+}
+@keyframes shield-bump {
+  50% { transform: scale(1.12); }
+}
+
+.hand.dealing .cardbtn { animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards; animation-delay: calc(var(--i) * 70ms); }
+.trump-card, .trump-empty { animation: flip-in 0.6s ease-out 0.35s backwards; }
+.summary tbody tr { animation: row-in 0.35s ease-out backwards; animation-delay: calc(0.4s + var(--i) * 90ms); }
+.shield-frame { position: relative; }
+.shield-frame.counting .shield-svg { animation: shield-bump 0.35s ease-in-out infinite; }
+.delta {
+  position: absolute; left: 50%; top: -14px; z-index: 3; transform: translate(-50%, 0);
+  font-size: 18px; font-weight: 700; padding: 0 6px; border: 2px solid var(--ink); background: var(--paper-light);
+  animation: delta-up 0.7s ease-out backwards; pointer-events: none;
+}
+.delta.pos { color: var(--green); }
+.delta.neg { color: var(--red); }
+
+.herald {
+  position: absolute; left: 50%; top: 250px; z-index: 20; transform: translate(-50%, 0);
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 12px 34px 14px;
+  background: var(--wood); color: #f3e6c8; border: 4px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--gold), 0 6px 0 var(--ink); pointer-events: none; white-space: nowrap;
+  animation: herald 2.3s ease-in-out forwards;
+}
+.herald-title { font-size: 34px; font-weight: 700; letter-spacing: 0.04em; }
+.prompt h2.ribbon {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 10px 30px 12px;
+  background: var(--wood); color: #f3e6c8; border: 4px solid var(--ink); font-size: 30px;
+  box-shadow: inset 0 0 0 3px var(--gold), 0 6px 0 var(--ink);
+  animation: ribbon-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
+}
+.ribbon-sub { font-size: 15px; font-weight: 600; color: #f7dc8c; }
+@keyframes ribbon-pop {
+  from { opacity: 0; transform: scale(0.5) rotate(-3deg); }
+}
+.herald-sub { font-size: 16px; color: #f7dc8c; }
+@media (max-width: 640px) {
+  .herald { top: 150px; padding: 8px 18px 10px; }
+  .herald-title { font-size: 24px; }
+  .herald-sub { font-size: 13px; }
+  .prompt h2.ribbon { font-size: 22px; padding: 8px 16px 10px; }
+  .delta { font-size: 14px; top: -10px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .trick figure, .trick-cards.sweep figure, .trick figure.won .cardwrap, .hand.dealing .cardbtn,
+  .trump-card, .trump-empty, .summary tbody tr, .shield-frame.counting .shield-svg, .delta {
+    animation: none !important;
+  }
+  .herald, .prompt h2.ribbon { animation: none; }
+}
+
+/* ---- how to play ------------------------------------------------------------------------ */
+.rules-callout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 10px 14px; }
+.rules-btn { display: inline-flex; align-items: center; gap: 8px; background: #23304a; color: var(--gold); }
+.rules-btn:hover:not(:disabled) { background: #2f3f60; }
+.rules-btn svg { width: 22px; height: 22px; }
+.rules-callout .rules-btn { font-size: 18px; padding: 10px 20px; }
+
+.rules { max-width: 900px; margin: 0 auto; display: flex; flex-direction: column; gap: 22px; outline: none; }
+.rules-head { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+.rules-head h1 { margin: 0; font-size: 38px; }
+.rules-lead { margin: 0; font-size: 19px; line-height: 1.5; }
+.rules-toc { display: flex; flex-wrap: wrap; gap: 8px; }
+.chip {
+  min-height: 36px; padding: 4px 10px; font-size: 14px; color: var(--ink); background: var(--paper-light);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.chip:hover:not(:disabled) { background: #fff6dd; }
+.rules-section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 3px dashed var(--edge); scroll-margin-top: 20px; }
+.rules-section h2 { margin: 0; font-size: 26px; display: flex; align-items: center; gap: 12px; }
+.rules-num {
+  display: inline-flex; width: 38px; height: 38px; flex: none; align-items: center; justify-content: center;
+  background: #23304a; color: var(--gold); border: 3px solid var(--ink); font-size: 20px;
+}
+.rules-section p { margin: 0; font-size: 17px; line-height: 1.55; }
+.rules-section p.muted { font-size: 15px; }
+.suit-word { color: var(--sd); }
+.rules-list { margin: 0; padding-left: 24px; display: grid; gap: 6px; font-size: 17px; line-height: 1.45; }
+.house { border: 3px solid var(--ink); background: rgba(244, 197, 66, 0.22); padding: 12px 14px; font-size: 16px; line-height: 1.5; }
+
+.shot { margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.shot-frame {
+  position: relative; display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 12px;
+  padding: 26px 16px 18px; background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
+  border: 3px solid var(--ink); box-shadow: 0 5px 0 rgba(29, 22, 34, 0.35);
+}
+.shot-frame::before {
+  content: 'EXAMPLE'; position: absolute; top: -3px; left: -3px; padding: 1px 8px;
+  font-size: 11px; font-weight: 700; letter-spacing: 0.12em; color: var(--gold); background: var(--ink);
+}
+.shot figcaption { font-size: 15px; color: var(--muted); line-height: 1.4; }
+.shots-row, .specials { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 16px; }
+.shots-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+
+.played { margin: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.played .cardwrap { zoom: 0.56; }
+.played figcaption { font-size: 14px; font-weight: 600; display: flex; flex-direction: column; align-items: center; }
+.played-note { font-size: 12px; font-weight: 700; color: #7e1d18; text-transform: uppercase; letter-spacing: 0.08em; }
+.played.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; }
+.shot .trick-cards { gap: 10px; }
+
+.ladder { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ladder .cardwrap { zoom: 0.37; }
+.scene-play { display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.hand.demo { padding-top: 22px; }
+.hand.demo .cardbtn { zoom: 0.56; cursor: default; }
+.hand.demo .cardbtn.legal:hover { transform: translateY(-16px); }
+
+.still, .shot .delta { animation: none !important; }
+.herald.still { position: static; transform: none; }
+.delta.static { position: absolute; }
+.shot .prompt h2 { font-size: 20px; }
+
+.rules-table { border-collapse: collapse; font-size: 16px; }
+.rules-table th, .rules-table td { border: 2px solid var(--edge); padding: 6px 12px; text-align: center; }
+.rules-table thead th, .rules-table tbody th { background: rgba(29, 22, 34, 0.06); }
+.score-rules { display: flex; flex-wrap: wrap; gap: 12px; }
+.score-rule { display: flex; flex-direction: column; gap: 2px; padding: 10px 14px; border: 3px solid var(--ink); font-size: 16px; }
+.score-rule b { font-size: 18px; }
+.score-rule.good { background: rgba(47, 143, 69, 0.15); }
+.score-rule.bad { background: rgba(155, 28, 18, 0.12); }
+.rules-foot { display: flex; justify-content: center; padding: 8px 0 4px; }
+
+@media (max-width: 640px) {
+  .rules-head h1 { font-size: 28px; }
+  .rules-lead { font-size: 16px; }
+  .rules-section h2 { font-size: 21px; }
+  .rules-num { width: 32px; height: 32px; font-size: 17px; }
+  .rules-section p, .rules-list { font-size: 15px; }
+  .shot-frame { padding: 22px 6px 12px; gap: 8px; }
+  .played .cardwrap { zoom: 0.44; }
+  .ladder .cardwrap { zoom: 0.3; }
+  .hand.demo .cardbtn { zoom: 0.42; }
+  .shots-grid, .shots-row, .specials { grid-template-columns: 1fr; }
+  .rules-table th, .rules-table td { padding: 4px 6px; font-size: 14px; }
 }

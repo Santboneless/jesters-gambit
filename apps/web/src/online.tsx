@@ -8,6 +8,8 @@ import type { ConnectionStatus } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
 import { GameTable } from './table.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
+import { Sprite } from './art/Pixel.tsx';
+import { EMBLEM } from './art/data.ts';
 import type { Card } from '@wizard/game-engine';
 
 const SHOWCASE: Card[] = [
@@ -31,7 +33,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onPractice }: { onPractice: () => void }) {
+export function Online({ onPractice, onRules }: { onPractice: () => void; onRules: () => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
@@ -98,7 +100,7 @@ export function Online({ onPractice }: { onPractice: () => void }) {
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} />
+          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} onRules={onRules} />
         )}
       </>
     );
@@ -142,16 +144,17 @@ export function Online({ onPractice }: { onPractice: () => void }) {
   return (
     <>
       {banner}
-      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} />
+      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} />
     </>
   );
 }
 
-function Home({ send, error, connected, onPractice }: {
+function Home({ send, error, connected, onPractice, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
   onPractice: () => void;
+  onRules: () => void;
 }) {
   const [name, setName] = useState(loadName);
   const [code, setCode] = useState(roomFromUrl);
@@ -174,6 +177,12 @@ function Home({ send, error, connected, onPractice }: {
         {SHOWCASE.map((c) => (
           <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
         ))}
+      </div>
+      <div className="rules-callout">
+        <span>New to the game, or need a reminder?</span>
+        <button className="rules-btn" onClick={onRules}>
+          <Sprite rows={EMBLEM} size={22} /> How to play
+        </button>
       </div>
       <label>
         Your name
@@ -217,12 +226,13 @@ function Home({ send, error, connected, onPractice }: {
   );
 }
 
-function Lobby({ room, me, isHost, send, error }: {
+function Lobby({ room, me, isHost, send, error, onRules }: {
   room: RoomView;
   me: string;
   isHost: boolean;
   send: (m: ClientMessage) => void;
   error: string | null;
+  onRules: () => void;
 }) {
   const [copied, setCopied] = useState(false);
   const link = `${location.origin}${location.pathname}?room=${room.code}`;
@@ -292,6 +302,7 @@ function Lobby({ room, me, isHost, send, error }: {
         ) : (
           <p className="muted">Waiting for the host to start the game…</p>
         )}
+        <button className="rules-btn" onClick={onRules}>How to play</button>
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>
       </div>
     </div>

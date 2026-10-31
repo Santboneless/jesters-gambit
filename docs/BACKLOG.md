@@ -14,14 +14,14 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | N01 | Room event protocol + authoritative state | B | 24 | E01 | M2 | ✅ | Server holds `GameState` per room; clients receive only `getPlayerView`; protocol in `packages/shared-types` |
 | N02 | Lobby codes, invite, join/leave | B | 18 | N01 | M2 | ✅ | Four-letter room code + link; host starts the game; join/leave updates everyone |
 | F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ✅ | Enter name, create/join, choose preset (original / 7–12 presets), house-rule toggle |
-| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Pixel cards, castle/parchment frame, responsive desktop/tablet/phone. Remaining: card-play animations |
+| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Pixel cards, castle/parchment frame, responsive desktop/tablet/phone; animations (card play, trick hold + sweep, deal, trump flip, round banners, score count-up with deltas); larger trump panel under the scoreboard |
 | F03 | Bid dialog + legal-play indicators | C | 18 | F02, E02 | M3 | ✅ | Bid buttons (forbidden bid disabled under the house rule), legal cards highlighted |
 | F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Round summary + final ranking done. Remaining: full score history across rounds |
 | N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | 🟡 | Done: token reconnect, reclaim by name, duplicate `actionId` ignored, keep-alive. Remaining: turn timer / auto-play (Q4) |
 | O01 | CI, staging, deployment | B | 18 | N01 | M4 | 🟡 | CI workflow exists. Remaining: one staging deploy (e.g. Render/Fly/Railway for the server, static host for the web app) |
 | O02 | Error logs, ops, session health | B | 12 | O01 | M4 | ⚪ | Server logs room lifecycle + rejected actions; `/health` |
 | Q02 | Full-match E2E + user test sessions | D+all | 30 | F01–F04 | M4–M5 | 🟡 | A 4-browser game was verified by hand-run script (see PLAY_ONLINE). Remaining: commit a Playwright test to CI; log notes from the first friends session |
-| D02 | Accessibility + onboarding | C+D | 20 | M3 | M5 | ⚪ | Keyboard play, focus states, reduced motion, short "how to play" |
+| D02 | Accessibility + onboarding | C+D | 20 | M3 | M5 | 🟡 | Done: illustrated "How to play" guide (home, lobby, practice), reduced motion, focus states. Remaining: full keyboard play check |
 | X01 | Expanded deck configuration + tests | A | 18 | E01, M5 | M6 | 🟡 | Engine presets + lobby selection (12 players) done. Remaining: balance logging hooks |
 | X02 | 7–12-player adaptable table | C+D | 24 | F02, X01 | M6 | ⚪ | Readable at 12 players on desktop and phone |
 | X03 | Playtest metrics + balance comparison | D+A | 24 | X01, X02 | M6 | ⚪ | Metrics from design notes §9 exported per game |

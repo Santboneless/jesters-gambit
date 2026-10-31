@@ -1,10 +1,12 @@
 // The game table, driven only by a PlayerView. Used by the online game and by practice mode.
-import type { ReactNode } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { SUITS, sortHand } from '@wizard/game-engine';
-import type { PlayerView } from '@wizard/game-engine';
+import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
 import type { ClientAction } from '@wizard/shared-types';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 
 type Props = {
   view: PlayerView;
@@ -19,11 +21,17 @@ type Props = {
   error?: string | null;
 };
 
+/** How long a finished trick stays on the table before it is swept to its winner. */
+const TRICK_HOLD_MS = 1500;
+const TRICK_SWEEP_MS = 450;
+
 export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
   const who = hotseat ? nameOf(actor) : 'Your turn';
+  const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
+  const last = view.history.at(-1);
 
   let prompt: string;
   let hint = '';
@@ -45,60 +53,121 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
       ? view.round - placed.reduce((a, p) => a + (p.bid ?? 0), 0)
       : null;
 
-  const showingLast = view.currentTrick.length === 0 && view.phase !== 'playing' && view.lastTrick !== null;
-  const trickCards = view.currentTrick.length > 0 ? view.currentTrick : showingLast ? view.lastTrick!.cards : [];
+  // ---- finished trick: hold it on the table, then sweep it away ------------------------
+  const lastKey = view.lastTrick ? `${view.round}:${view.lastTrick.cards.map((c) => c.card.id).join(',')}` : '';
+  const [held, setHeld] = useState<{ key: string; trick: CompletedTrick; sweeping: boolean } | null>(null);
+  const prevLastKey = useRef(lastKey);
+  const later = useTimers();
+  useEffect(() => {
+    if (lastKey === prevLastKey.current) return;
+    prevLastKey.current = lastKey;
+    if (!view.lastTrick || view.phase !== 'playing') {
+      setHeld(null);
+      return;
+    }
+    const key = lastKey;
+    setHeld({ key, trick: view.lastTrick, sweeping: false });
+    later(() => setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h)), TRICK_HOLD_MS);
+    later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_HOLD_MS + TRICK_SWEEP_MS);
+  }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  let trickCards = view.currentTrick;
+  let trickMode: 'current' | 'held' | 'last' | 'none' = 'current';
+  let winner: string | null = null;
+  if (view.currentTrick.length === 0) {
+    if (held && view.phase === 'playing') {
+      trickCards = held.trick.cards;
+      trickMode = 'held';
+      winner = held.trick.winner;
+    } else if (roundOver && view.lastTrick) {
+      trickCards = view.lastTrick.cards;
+      trickMode = 'last';
+      winner = view.lastTrick.winner;
+    } else trickMode = 'none';
+  }
+
+  // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
+  const [herald, setHerald] = useState<{ id: number; title: string; sub: string } | null>(null);
+  const heraldId = useRef(0);
+  useEffect(() => {
+    if (roundOver) return;
+    const id = ++heraldId.current;
+    setHerald({ id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
+    later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
+  }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
+  const top = [...view.players].sort((a, b) => b.score - a.score)[0];
+
+  const dealing = usePulse(view.round, 1600, true);
   const hand = sortHand(view.hand);
 
   return (
     <div className="table">
+      {herald && (
+        <div className="herald" key={herald.id} aria-hidden="true">
+          <span className="herald-title">{herald.title}</span>
+          {herald.sub && <span className="herald-sub">{herald.sub}</span>}
+        </div>
+      )}
+
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
-        <TrumpBadge view={view} />
         <div className="bar-extra">{headerExtra}</div>
       </header>
 
       <section className="shields" aria-label="Scoreboard">
-        {view.players.map((p) => {
-          const active = p.id === actor;
-          const away = offline?.has(p.id) ?? false;
-          const isYou = !hotseat && p.id === view.you;
-          return (
-            <div key={p.id} className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''}`}>
-              <span className="turn-flag">{active ? (isYou ? 'YOUR TURN' : 'TURN') : ''}</span>
-              <span className="shield-frame">
-                <ScoreShield score={p.score} offline={away} label={`${p.name}: ${p.score} points`} />
-              </span>
-              <span className="seat-name">
-                {p.name}
-                {isYou && <span className="you"> (you)</span>}
-                {p.isDealer && <span className="dealer" title="Dealer">D</span>}
-              </span>
-              <span className="seat-stats">{away ? 'offline' : `bid ${p.bid ?? '–'} · won ${p.tricksWon}`}</span>
-            </div>
-          );
-        })}
+        {view.players.map((p) => (
+          <Seat
+            key={p.id}
+            name={p.name}
+            score={p.score}
+            bid={p.bid}
+            won={p.tricksWon}
+            dealer={p.isDealer}
+            active={p.id === actor}
+            away={offline?.has(p.id) ?? false}
+            you={!hotseat && p.id === view.you}
+            delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
+            deltaKey={last?.round ?? 0}
+          />
+        ))}
       </section>
 
-      <section className="trick" aria-label={showingLast ? 'Last trick' : 'Current trick'}>
-        {view.currentTrick.length === 0 && view.lastTrick && view.phase === 'playing' && (
-          <p className="muted">Last trick won by {nameOf(view.lastTrick.winner)}</p>
-        )}
-        {trickCards.length > 0 && (
-          <div className="trick-cards">
-            {trickCards.map((pc) => (
-              <figure key={pc.card.id} className={showingLast && view.lastTrick?.winner === pc.playerId ? 'won' : ''}>
-                <span className="cardwrap">
-                  <PixelCard card={pc.card} />
-                </span>
-                <figcaption>{nameOf(pc.playerId)}</figcaption>
-              </figure>
-            ))}
-          </div>
-        )}
+      <section className="center">
+        <TrumpPanel view={view} />
+        <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
+          {trickMode === 'held' && winner && <p className="trick-note">{nameOf(winner)} wins the trick</p>}
+          {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
+            <p className="muted">Last trick won by {nameOf(view.lastTrick.winner)}</p>
+          )}
+          {trickMode === 'none' && !view.lastTrick && view.phase === 'playing' && (
+            <p className="muted">{nameOf(actor)} leads the first trick</p>
+          )}
+          {trickCards.length > 0 && (
+            <div className={`trick-cards ${held?.sweeping && trickMode === 'held' ? 'sweep' : ''}`}>
+              {trickCards.map((pc) => (
+                <figure key={pc.card.id} className={winner === pc.playerId ? 'won' : ''}>
+                  <span className="cardwrap">
+                    <PixelCard card={pc.card} />
+                  </span>
+                  <figcaption>{nameOf(pc.playerId)}</figcaption>
+                </figure>
+              ))}
+            </div>
+          )}
+        </section>
       </section>
 
       <section className="prompt" aria-live="polite">
-        <h2>{prompt}</h2>
+        {roundOver ? (
+          <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+            {prompt}
+            <span className="ribbon-sub">
+              {view.phase === 'gameOver' && top ? `${top.name} wins with ${top.score} points` : 'Scores are in'}
+            </span>
+          </h2>
+        ) : (
+          <h2>{prompt}</h2>
+        )}
         {hint && <p className="muted">{hint}</p>}
         {error && <p className="error">{error}</p>}
 
@@ -128,7 +197,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           </div>
         )}
 
-        {(view.phase === 'roundOver' || view.phase === 'gameOver') && (
+        {roundOver && (
           <RoundSummary view={view}>
             {view.phase === 'roundOver' ? (
               <button className="primary" disabled={disabled} onClick={() => onAction({ type: 'startNextRound' })}>
@@ -142,14 +211,18 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
       </section>
 
       {hand.length > 0 && (
-        <section className={`hand ${hand.length > 7 ? 'many' : ''}`} aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}>
-          {hand.map((c) => {
+        <section
+          className={`hand ${hand.length > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''}`}
+          aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
+        >
+          {hand.map((c, i) => {
             const playing = myTurn && view.phase === 'playing';
             const legal = playing && view.legalCardIds.includes(c.id);
             return (
               <button
                 key={c.id}
                 className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''}`}
+                style={{ '--i': i } as CSSProperties}
                 disabled={!legal}
                 onClick={() => onAction({ type: 'play', cardId: c.id })}
                 aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')}
@@ -164,22 +237,71 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   );
 }
 
-function TrumpBadge({ view }: { view: PlayerView }) {
-  const t = view.trump;
-  let text: ReactNode;
-  if (t.suit) text = <b style={suitVars(t.suit)} className="trump-name">{SUIT_NAME[t.suit]}</b>;
-  else if (t.eachTrickLead) text = <b>each trick's lead colour</b>;
-  else text = <b>none</b>;
+function Seat(props: {
+  name: string;
+  score: number;
+  bid: number | null;
+  won: number;
+  dealer: boolean;
+  active: boolean;
+  away: boolean;
+  you: boolean;
+  delta: number | null;
+  deltaKey: number;
+}) {
+  const { name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
+  const shown = useCountUp(score, 1100);
+  const counting = shown !== score;
   return (
-    <span className="trump">
-      <span className="muted">Trump</span>
-      {t.card && (
-        <span className="cardwrap mini" title={cardName(t.card)}>
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''}`}>
+      <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
+      <span className={`shield-frame ${counting ? 'counting' : ''}`}>
+        {delta !== null && (
+          <span key={deltaKey} className={`delta ${delta >= 0 ? 'pos' : 'neg'}`}>
+            {delta >= 0 ? `+${delta}` : delta}
+          </span>
+        )}
+        <ScoreShield score={shown} offline={away} label={`${name}: ${score} points`} />
+      </span>
+      <span className="seat-name">
+        {name}
+        {you && <span className="you"> (you)</span>}
+        {dealer && <span className="dealer" title="Dealer">D</span>}
+      </span>
+      <span className="seat-stats">{away ? 'offline' : `bid ${bid ?? '–'} · won ${won}`}</span>
+    </div>
+  );
+}
+
+function TrumpPanel({ view }: { view: PlayerView }) {
+  const t = view.trump;
+  let label: ReactNode;
+  if (t.suit) {
+    label = (
+      <span className="trump-name" style={suitVars(t.suit)}>
+        <SuitIcon suit={t.suit} size={18} /> {SUIT_NAME[t.suit]}
+      </span>
+    );
+  } else if (t.eachTrickLead) label = <span className="trump-name">Each trick's lead colour</span>;
+  else label = <span className="trump-name">No trump</span>;
+  const why =
+    t.card?.kind === 'wizard' ? (t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
+    : t.card?.kind === 'jester' ? 'Jester turned up'
+    : !t.card ? 'Last round · no card turned up'
+    : null;
+  return (
+    <aside className="trump-panel" aria-label="Trump">
+      <span className="trump-title">Trump</span>
+      {t.card ? (
+        <span className="cardwrap trump-card" key={`${view.round}-${t.card.id}`} title={cardName(t.card)}>
           <PixelCard card={t.card} />
         </span>
+      ) : (
+        <span className="trump-empty" key={`${view.round}-none`}>No card</span>
       )}
-      {text}
-    </span>
+      {label}
+      {why && <span className="trump-why">{why}</span>}
+    </aside>
   );
 }
 
@@ -188,14 +310,14 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
   if (!last) return null;
   const ranking = [...view.players].sort((a, b) => b.score - a.score);
   return (
-    <div className="summary-wrap">
+    <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
           <tr><th>Player</th><th>Bid</th><th>Won</th><th>Δ</th><th>Total</th></tr>
         </thead>
         <tbody>
-          {ranking.map((p) => (
-            <tr key={p.id}>
+          {ranking.map((p, i) => (
+            <tr key={p.id} style={{ '--i': i } as CSSProperties}>
               <td>{p.name}</td>
               <td>{last.bids[p.id]}</td>
               <td>{last.tricksWon[p.id]}</td>
