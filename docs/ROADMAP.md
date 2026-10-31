@@ -25,6 +25,7 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ **scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ X01–X03. The engine already supports the presets |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
+| **M8 · Experimental modifiers** | The modifiers in [Experimental features](#experimental-features-after-m5) can be switched on in the lobby, combine as listed, and have engine tests | ⚪ ideas only. Same scope gate: nothing here starts before M5 |
 
 ## Your next sessions
 
@@ -46,6 +47,118 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 1. Send them `CONTRIBUTING.md`. Setup takes about 10 minutes.
 2. Give each person one role from the plan (A game/backend, B multiplayer/platform, C frontend, D product/UX/QA) and update the table in `CONTRIBUTING.md`. A good first handoff is **C (frontend)** or **B (multiplayer)**, because the package boundaries keep their work separate from yours.
 3. Start the weekly 30-minute sync from the plan (§11) and the mid-week async update on the board.
+
+## Experimental features (after M5)
+
+Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Wizard Extreme (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
+
+### Shared foundation (EX0, ~8 h, do first)
+
+Every modifier needs the same plumbing, so build it once:
+
+- **Config:** add `modifiers` to `GameConfig` / `ConfigOptions` (`packages/game-engine/src/types.ts`, `config.ts`). `createConfig` validates the combinations (for example: teams need an even player count).
+- **Lobby settings:** extend `GameSettings` + `DEFAULT_SETTINGS` (`packages/shared-types/src/index.ts`), the settings validation in `parseMessage` and the `createConfig` call in `apps/server/src/rooms.ts`, and the settings UI in `apps/web/src/online.tsx`.
+- **Round pipeline:** today `startRound → bidding → playing → finishRound` in `game.ts` is hard-wired. Turn it into explicit steps (deal → hide → bid → adjust bids → reveal → pass cards → play → score) so modifiers can hook in. New phases go in `Phase`, and new actions go in `Action` / `ClientAction` and `parseMessage`.
+- **Scoring breakdown:** `RoundResult` gets a per-source breakdown (own bid, side bet, bonus, chaos), so the round summary in `table.tsx` can explain every point.
+- **Privacy:** `getPlayerView` (`view.ts`) is the only place that decides what a client sees. Half-blind and secret side bets both depend on it, so add a test per modifier proving that nothing leaks.
+- **Randomness:** any extra random choice (for example, which cards are hidden) uses its own stream derived from `roundSeed`, so the existing deal shuffle and seeded tests stay the same.
+
+### Compatibility
+
+- **Wizard Extreme (EX1)** is its own mode and combines with nothing.
+- **EX2–EX8** all combine with each other, in both original (3–6) and expanded (7–12) mode.
+- **Teams (EX6)** need an even number of players. **Double edge (EX7)** is skipped in rounds 1 and 2.
+
+Order inside a round when several are on: deal → hide (half-blind) → bids + side bets → double edge → reveal (half-blind) → cards pass left (chaos) → play → score.
+
+### Owner decisions before coding
+
+> **Owner check:** whoever implements these modifiers decides each point below *before* starting the matching feature. Tick the box, write the choice and log it in `docs/DECISIONS.md`.
+
+- [ ] **Card id clash (EX2).** White would use `W`, but Wizards already have the ids `W1`–`W4`. Choice: ______ (e.g. another letter for white, or rename the Wizard/Jester ids).
+- [ ] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: ______ (e.g. make the suit list part of `DeckSpec`, or keep `SUITS` and add a separate extended list).
+- [ ] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: ______ (e.g. allow it only when EX2/EX3 is on, or treat a custom deck as its own mode).
+
+### EX1 · Wizard Extreme (official rules), separate mode (~30 h)
+
+The official spin-off by Stefan Dorra. **You predict how many tricks you win and in which colours.** The prediction is a set of coloured seals, and you have to get rid of them. **Fewest penalty points wins.**
+
+- **Cards:** 5 colours (yellow, blue, purple, green, red), 1–15 each, no Wizards or Jesters. **Red is always trump.** 3 players use 1–9 of each colour, 4 players use 1–12, 5 players use all 75. Everyone gets 15 cards. 3–5 players.
+- **Prediction (clockwise from the dealer's left):** either take seals in the colours of the tricks you expect to win (pool: 5 red, 3 each of the other colours), or take the **black magician** (only one player per round; that player takes no seals). Taking nothing means predicting 0. If a colour runs out in the pool, you take that seal from another player, who gets a **white joker seal** in return.
+- **Play:** you must follow the led colour if you can. Otherwise you may discard or trump with red. Highest red wins, else highest card of the led colour. The winner immediately returns one seal of the led colour. If red was led, it must be a red seal; if a red card overtrumped another colour, the winner may return red *or* the led colour. A white seal may be returned for any trick. If the winner can't return a matching seal, they take a **black seal** (max 6 per round; after that, nobody takes one). The black magician returns nothing and never takes black seals.
+- **Penalties:** coloured seal left = 2, black = 3, white = 4. The black magician gets 4 minus the total number of black seals the others took (minimum 0). Optional lobby variant: start the black magician at 5.
+- **Length:** as many rounds as players (6 rounds with 3 players).
+- *Example:* Peter ends with one yellow seal and one black seal: 2 + 3 = 5 penalty points.
+
+**Code:** this is a second game, not a modifier. Add `mode: 'extreme'` with its own `ExtremeState`, actions (`predict { seals }`, `takeBlackMagician`, `returnSeal { colour }` when there is a red/led-colour choice), view and table component. You can reuse `legalPlays` (trump = red, `mayTrumpInsteadOfFollowing: false`) and `trickWinnerIndex` from `rules.ts`, because with no Wizards or Jesters they already behave correctly. The suit type has to allow five colours (see EX2). The scoreboard must sort lowest-first.
+
+### EX2 · Extra colours: white and black (~8 h)
+
+The host adds **0, 1 or 2** extra colours (white, black) to the deck. They behave exactly like the four normal colours: they can be led, must be followed, and can be the trump when turned up. More cards means more possible rounds: by default `floor(deck / players)`, and the **host can choose to play fewer rounds**.
+
+- *Example:* 4 players, both colours added, 13 cards per colour: 6 × 13 + 4 Wizards + 4 Jesters = 86 cards → up to 21 rounds.
+
+**Code:** `SUITS` is a fixed 4-tuple used throughout. `DeckSpec` needs a suit list (or `extraSuits`), and these must follow it: `createDeck`, `SUIT_LETTER` / `cardLabel` symbols, `sortHand`, `deckSize` (currently `4 * maxRank`), `balancedExpandedDeck` (divides by 4), `chooseTrump` validation, and the trump picker in `table.tsx`. **Card id clash:** white would get the letter `W`, but Wizards already use `W1`–`W4` (see [Owner decisions](#owner-decisions-before-coding)). `config.rounds` becomes host-selectable (1 to `floor(deck / players)`). The "no turn-up in the final round" rule in `determineTrump` stays.
+
+### EX3 · Cards per colour (~4 h)
+
+The host sets how many cards each colour has (today it is 13), with the same round rule as EX2: default `floor(deck / players)`, and the host may pick fewer. It stacks with EX2.
+
+- *Example:* 3 players, 10 cards per colour: 4 × 10 + 8 = 48 cards → up to 16 rounds.
+
+**Code:** `DeckSpec.maxRank` already exists, but original mode refuses a custom deck (`createConfig` throws "original mode uses the fixed 60-card deck"). Allow it when the modifier is on, and keep the check that the deck has at least `players × rounds` cards.
+
+### EX4 · Half-blind bidding (~12 h)
+
+During bidding, **you can't see half your hand, but you can see the hidden half of everyone else's**. In round *r*, each player has `floor(r / 2)` cards hidden at random. Your visible cards are sorted on the left, and your hidden cards lie face down on the right. The other players see your hidden cards (and you see theirs). After the last bet, the other players' cards disappear, your hidden cards are revealed, and your hand is sorted again.
+
+- **Edge cases:** in round 1 nothing is hidden and you see no one's cards. In odd rounds the extra card stays visible (round 3: 2 visible, 1 hidden; round 5: 3 visible, 2 hidden).
+- *Example, round 2:* you see your left card, your right card is face down. You see each opponent's hidden card (their right one). You bid, then everything flips back to normal.
+
+**Code:** add `hidden: Record<PlayerId, string[]>` to `GameState`, chosen at deal time with a separate RNG stream. In `getPlayerView`, your own hidden cards become face-down placeholders (`hand` needs a hidden-card variant, or add a separate `hiddenCount`), and add `othersHidden: Record<PlayerId, Card[]>` while the phase is `bidding`. In `table.tsx`, call `sortHand` on the visible cards only and add the face-down cards on the right, unsorted. Clear `hidden` when the reveal step runs.
+
+### EX5 · Bonus side bet (~10 h)
+
+When you bid, you may also **bet on how many tricks one other player will win**. You choose accept or decline, then the player, then the number. Side bets are **secret until the round summary**. Your own bid scores exactly as now. The side bet scores with the same formula (exact: 20 + 10 per trick, otherwise −10 per trick of difference). **Both exact: +20 bonus.**
+
+- *Example, round 3:* you bid 1 for yourself and 0 on Anna.
+  - You win 2, Anna wins 0: −10 + 20 = **+10**.
+  - You win 1, Anna wins 0: +30 + 20 + 20 (bonus) = **+70**.
+  - You win 0, Anna wins 1: −10 − 10 = **−20**.
+
+**Code:** extend the `bid` action with an optional `sideBet: { target, tricks }` (engine `Action`, `ClientAction`, `parseMessage`). Add `sideBets` to `GameState`. `getPlayerView` shows only your own side bet until `roundOver`. Validate: target ≠ you, 0 ≤ tricks ≤ round. `finishRound` adds the side-bet score and bonus to the breakdown. The bid panel in `table.tsx` gets an accept/decline step, a player picker and number buttons.
+
+### EX6 · Teams (~6 h)
+
+**Even player counts only.** You play with the player sitting opposite you: seat *i* is paired with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6). Everyone still bids and scores individually. **The team score is the sum, and the highest team wins.** Partners can't see each other's cards.
+
+- *Example:* P1 scores +20 and P3 scores −10 → team +10.
+
+**Code:** add `teams: boolean` to the config, and make `createConfig` reject odd player counts. Add `team` to `PublicPlayer` in `view.ts`. Add team totals to `RoundResult` / the scoreboard, and rank the final screen by team. **Decided:** with half-blind on, you see your partner's hidden cards like everyone else's.
+
+### EX7 · Double-edged sword (~12 h)
+
+After all bids are placed, each player in bidding order may **change one other player's bid by any amount *k*, which changes their own bid by 2*k*** (in the same direction). They can also decline. The host picks the targeting rule in the lobby: a player can be **targeted any number of times**, or **at most once per round**. Each change is checked against the bids as they stand at that moment.
+
+- **Edge cases:** no bid may go below 0 or above the hand size (for the target *and* for you), so a change that breaks either is refused. Not available in rounds 1 and 2. The "bids may not add up to the hand size" house rule only applies to the original bids.
+- *Example, round 4:* P1 bids 0, P2 bids 1, P3 bids 2. P1 gives P2 +1 → P1 2, P2 2, P3 2.
+- *Example, round 5:* P1 bids 3, P2 bids 2. P1 gives P2 −1 → P1 1, P2 1.
+
+**Code:** new phase `adjustBids` between `bidding` and `playing`. Actions: `adjustBid { target, delta }` and `skipAdjust`. A setting `doubleEdgeTargets: 'unlimited' | 'oncePerTarget'`. Keep `originalBids` next to `bids` so the summary shows both. `table.tsx` gets an accept/decline button, a player picker and a ±k stepper that only allows valid values.
+
+### EX8 · Absolute chaos (~10 h)
+
+You bid on your own cards. Then **every hand passes to the left**: you play the cards of the player on your right, and **the bid goes with the cards**. Who scores depends on how the new holder did against the original bid:
+
+- **Exact:** bidder *and* holder both get the points (20 + 10 per trick).
+- **Fewer tricks than bid:** the **bidder** gets −10 per missing trick, and the holder gets 0.
+- **More tricks than bid:** the **holder** gets −10 per extra trick, and the bidder gets 0.
+
+So each round, everyone scores twice: once as the bidder (your cards, played by your left neighbour) and once as the holder (your right neighbour's cards and bid).
+
+- *Example, round 2:* P1 bids 1, and P2 plays P1's cards. P2 wins 0 → P1 −10. P2 wins 1 → P1 +30 and P2 +30. P2 wins 2 → P2 −10, P1 0. At the same time, P2 is scored the same way on P2's own bid, which P3 plays.
+
+**Code:** at the start of `playing`, rotate `hands` one seat (seat *i* → seat *i + 1*, matching the engine's "left = next seat"). Store `bidOfHand: Record<holder, bidder>` so the view can show which bid each player is playing. `finishRound` applies the three-way rule above. **Decided:** with side bets on, a side bet predicts the target *player's* tricks, whichever hand they play. With half-blind on, the reveal happens before the pass, so the cards you receive are fully visible.
 
 ## Progress log
 
