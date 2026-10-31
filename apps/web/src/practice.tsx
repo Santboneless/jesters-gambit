@@ -58,7 +58,7 @@ function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; o
   };
 
   return (
-    <main className="setup">
+    <div className="setup">
       <h1>Practice <span className="tag">one screen</span></h1>
       <p className="muted">Pass-and-play on one device. Shows the hand of whoever is acting. Good for testing the rules.</p>
       <label>
@@ -86,7 +86,7 @@ function PracticeSetup({ onStart, onExit }: { onStart: (g: GameState) => void; o
         <button className="primary" onClick={start}>Start practice game</button>
         <button onClick={onExit}>Back</button>
       </div>
-    </main>
+    </div>
   );
 }
 

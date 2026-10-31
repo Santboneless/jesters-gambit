@@ -7,14 +7,14 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | ID | Work package | Role | Hours | Depends on | Gate | Status | Acceptance criteria |
 |---|---|---|---|---|---|---|---|
 | P01 | Scope + rules checklist | D | 10 | – | M0 | 🟡 | `docs/RULES.md` reviewed; Q1–Q6 answered in DECISIONS.md |
-| D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | ⚪ | Lobby, desktop table, phone table (320 px), 12-player layout sketch; colour/spacing tokens in `styles.css` |
+| D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | 🟡 | Pixel card set, castle table and score shields designed on the design canvas and built into the game (D-014). Remaining: figures for ranks 14–27, a more compact 12-player phone layout |
 | E01 | Deal/trump/trick/scoring core | A | 28 | P01 | M1 | ✅ | `packages/game-engine`; RULES.md reference cases R1–R12 pass |
 | E02 | Legal moves + state-transition guards | A | 20 | E01 | M1 | ✅ | R13: every illegal action rejected with a code; input state never mutated |
 | Q01 | Unit tests / rule edge matrix | A+D | 18 | E02 | M1 | 🟡 | Deck, specials, follow-suit, trump, bidding/scoring rows of the test matrix covered. Remaining: review, plus extra cases found while playtesting |
 | N01 | Room event protocol + authoritative state | B | 24 | E01 | M2 | ✅ | Server holds `GameState` per room; clients receive only `getPlayerView`; protocol in `packages/shared-types` |
 | N02 | Lobby codes, invite, join/leave | B | 18 | N01 | M2 | ✅ | Four-letter room code + link; host starts the game; join/leave updates everyone |
 | F01 | Guest lobby + settings UI | C | 18 | D01, N02 | M2 | ✅ | Enter name, create/join, choose preset (original / 7–12 presets), house-rule toggle |
-| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Online table works (`table.tsx`). Remaining: proper card design after D01, animations |
+| F02 | Cards + table + current-trick UI | C | 32 | D01, E01 | M3 | 🟡 | Pixel cards, castle/parchment frame, responsive desktop/tablet/phone. Remaining: card-play animations |
 | F03 | Bid dialog + legal-play indicators | C | 18 | F02, E02 | M3 | ✅ | Bid buttons (forbidden bid disabled under the house rule), legal cards highlighted |
 | F04 | Scoreboard + round transitions | C | 16 | F02, E01 | M3 | 🟡 | Round summary + final ranking done. Remaining: full score history across rounds |
 | N03 | Reconnect, duplicate actions, disconnect | B | 20 | N01 | M4 | 🟡 | Done: token reconnect, reclaim by name, duplicate `actionId` ignored, keep-alive. Remaining: turn timer / auto-play (Q4) |

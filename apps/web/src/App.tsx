@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Online } from './online.tsx';
 import { Practice } from './practice.tsx';
+import { Castle } from './art/Castle.tsx';
 
 /** "#practice" opens the one-screen practice mode; everything else is online play. */
 export function App() {
@@ -11,6 +12,9 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  if (practice) return <Practice onExit={() => (location.hash = '')} />;
-  return <Online onPractice={() => (location.hash = 'practice')} />;
+  return (
+    <Castle>
+      {practice ? <Practice onExit={() => (location.hash = '')} /> : <Online onPractice={() => (location.hash = 'practice')} />}
+    </Castle>
+  );
 }

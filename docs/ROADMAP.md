@@ -53,3 +53,4 @@ Working alone at 8 h/week, the plan's estimates put M5 about 35–40 weeks away.
 |---|---|---|
 | 2026-10-29 | M0/M1 | Monorepo scaffolded; rules engine + 50 tests; local pass-and-play demo; docs (RULES, DECISIONS, BACKLOG, CONTRIBUTING) |
 | 2026-10-29 | M2/M3 | Trump house rule (each trick's lead colour when no trump is turned up). Online play: rooms, lobby, reconnect, one-port server for Cloudflare Tunnel. 61 engine + 13 server tests; 4-browser game verified |
+| 2026-10-31 | D01/F02 | Pixel-art medieval design (cards, suits, castle table, score shields) built into the game; responsive for desktop, tablet and phone; 4-browser game and 12-player practice verified |

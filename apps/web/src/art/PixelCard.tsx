@@ -1,0 +1,58 @@
+// Card faces of the pixel card set. Size is 150x216 design px; scale with the CSS `zoom` of a parent.
+import type { Card } from '@wizard/game-engine';
+import { EMBLEM, FIGURES, JESTER_SPRITE, PLACEHOLDER_SPRITE, WIZARD_SPRITE } from './data.ts';
+import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
+
+/** Letters on the special cards. The group calls them Z (Zauberer) and N (Narr). */
+export const SPECIAL_LETTERS = { wizard: 'Z', jester: 'N' } as const;
+
+export function figureName(rank: number): string {
+  return FIGURES[rank]?.name ?? `Rank ${rank}`;
+}
+
+/** Accessible name, e.g. "Crimson 13, Dragon" or "Wizard". */
+export function cardName(card: Card): string {
+  if (card.kind === 'wizard') return 'Wizard';
+  if (card.kind === 'jester') return 'Jester';
+  return `${SUIT_NAME[card.suit]} ${card.rank}, ${figureName(card.rank)}`;
+}
+
+export function PixelCard({ card }: { card: Card }) {
+  if (card.kind === 'wizard') {
+    return (
+      <span className="pcard wizard">
+        <span className="pc-letter tl">{SPECIAL_LETTERS.wizard}</span>
+        <span className="pc-art"><Sprite rows={WIZARD_SPRITE} className="pc-sprite" /></span>
+        <span className="pc-name">Wizard</span>
+        <span className="pc-letter br">{SPECIAL_LETTERS.wizard}</span>
+      </span>
+    );
+  }
+  if (card.kind === 'jester') {
+    return (
+      <span className="pcard jester">
+        <span className="pc-letter tl">{SPECIAL_LETTERS.jester}</span>
+        <span className="pc-art"><Sprite rows={JESTER_SPRITE} className="pc-sprite" /></span>
+        <span className="pc-name">Jester</span>
+        <span className="pc-letter br">{SPECIAL_LETTERS.jester}</span>
+      </span>
+    );
+  }
+  const fig = FIGURES[card.rank];
+  return (
+    <span className={`pcard ${fig ? '' : 'unknown'}`} style={suitVars(card.suit)}>
+      <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
+      <span className="pc-art"><Sprite rows={fig?.rows ?? PLACEHOLDER_SPRITE} className="pc-sprite" /></span>
+      <span className="pc-name">{fig?.name ?? `Rank ${card.rank}`}</span>
+      <span className="pc-corner br"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
+    </span>
+  );
+}
+
+export function CardBack() {
+  return (
+    <span className="pcard back">
+      <span className="pc-emblem"><Sprite rows={EMBLEM} className="pc-sprite" /></span>
+    </span>
+  );
+}

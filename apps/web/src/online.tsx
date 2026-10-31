@@ -7,6 +7,16 @@ import { GameConnection, loadName, loadSession, saveName, saveSession } from './
 import type { ConnectionStatus } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
 import { GameTable } from './table.tsx';
+import { PixelCard } from './art/PixelCard.tsx';
+import type { Card } from '@wizard/game-engine';
+
+const SHOWCASE: Card[] = [
+  { id: 'H13', kind: 'number', suit: 'hearts', rank: 13 },
+  { id: 'W1', kind: 'wizard' },
+  { id: 'S12', kind: 'number', suit: 'spades', rank: 12 },
+  { id: 'J1', kind: 'jester' },
+  { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
+];
 
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
@@ -86,7 +96,7 @@ export function Online({ onPractice }: { onPractice: () => void }) {
       <>
         {banner}
         {resuming && status === 'open' ? (
-          <main className="setup"><p className="muted">Rejoining your game…</p></main>
+          <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
           <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} />
         )}
@@ -158,8 +168,13 @@ function Home({ send, error, connected, onPractice }: {
   };
 
   return (
-    <main className="setup">
+    <div className="setup">
       <h1>Wizard Online <span className="tag">friends beta</span></h1>
+      <div className="showcase" aria-hidden="true">
+        {SHOWCASE.map((c) => (
+          <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
+        ))}
+      </div>
       <label>
         Your name
         <input
@@ -198,7 +213,7 @@ function Home({ send, error, connected, onPractice }: {
       <p className="muted small">
         Want to try the rules alone first? <button className="link" onClick={onPractice}>Practice on one screen</button>
       </p>
-    </main>
+    </div>
   );
 }
 
@@ -226,7 +241,7 @@ function Lobby({ room, me, isHost, send, error }: {
   };
 
   return (
-    <main className="setup lobby">
+    <div className="setup lobby">
       <h1>Room <span className="room-code">{room.code}</span></h1>
       <div className="invite">
         <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
@@ -279,6 +294,6 @@ function Lobby({ room, me, isHost, send, error }: {
         )}
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>
       </div>
-    </main>
+    </div>
   );
 }
