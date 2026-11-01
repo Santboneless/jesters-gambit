@@ -34,17 +34,17 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Project | On GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-018), backlog, hosting guide |
 
-**Not done yet (most important first):** answer the rule questions Q1–Q6 · full score history across rounds (F04) · turn timer / auto-play for absent players (N03, Q4) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
+**Not done yet (most important first):** full score history across rounds (F04) · the tie-break dice duel (F06) · a bot that plays for absent players (B01) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
 
 ## Gates, in order
 
 | Gate | Done when… | Status |
 |---|---|---|
-| **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Remaining: answer Q1–Q6 in RULES.md, create the project board, check CI is green |
+| **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Q1–Q6 answered on 1 Nov. Remaining: create the project board, check CI is green, pick a name |
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 68 tests, full random games for 3–12 players, both house rules. Remaining: your review against RULES.md |
 | **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
-| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Remaining: **full score history across rounds** (F04) |
-| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Remaining: turn timer (Q4), a browser test in CI |
+| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Remaining: **full score history across rounds** (F04) and the **tie-break dice duel** (F06) |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Remaining: **bot stand-in for absent players** (B01, decided for Q4), a browser test in CI |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ needs H01 (durable rooms) + H02 (permanent host). **Scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Remaining: X02 phone layout, ranks 14–27 art, X03 metrics |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
@@ -54,11 +54,11 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes and docs are in your folder but not yet committed. Check that CI is green on GitHub.
 2. **Next game night (1 h).** Try the new pacing, sounds and music with friends; note the music/effects balance and anything confusing, in GitHub issues or the progress log.
-3. **Review the rules (1 h).** Read `docs/RULES.md` and answer Q1–Q6 (ties, absent players, …). This closes M0 and M1.
-4. **Score history, F04 (2 h).** A table of every round's bids and points, so M3 is complete.
-5. **Turn timer, N03 (2–3 h).** What happens when someone stays away (Q4): wait, auto-play or skip.
-6. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
-7. **Then the 7–12 mode:** the 12-player phone layout (X02) and figures for ranks 14–27.
+3. **Score history, F04 (2 h)** and the **dice duel for ties, F06 (2–3 h)**. Together they complete M3.
+4. **Bot stand-in, B01 (3–4 h).** A simple bot plays for absent players until they reconnect (Q4). It is reused later for a solo mode against bots (B02).
+5. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
+6. **Pick a name (Q6)** before anything goes public; a rights review is still needed.
+7. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
 
 ## Working solo: lightweight routine
 
@@ -200,3 +200,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-10-31 | F05 | Round break shortened to 5 s. Background music: an original 90 s looping track generated in code (`tools/music/compose.py`), with its own on/off + volume in the speaker menu |
 | 2026-10-31 | F05 | Calm "thinking" music at the table (cross-fades with the menu music); the music now steps aside for card and round sounds (own output, EQ dip, ducking) |
 | 2026-10-31 | all | Docs brought up to date: "Where we are" summary, gate statuses, next sessions and backlog statuses refreshed |
+| 2026-11-01 | M0/M1 | Rule questions Q1–Q6 answered: bid-sum rule stays off by default; no last-trick review; rank display for 7–12 deferred; a bot will stand in for absent players (and later a solo mode); ties for first are settled by a d20 dice duel; working title kept while a name is chosen (D-019…D-022). New backlog items B01, B02, F06 |

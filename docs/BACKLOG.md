@@ -6,7 +6,7 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 
 | ID | Work package | Role | Hours | Depends on | Gate | Status | Acceptance criteria |
 |---|---|---|---|---|---|---|---|
-| P01 | Scope + rules checklist | D | 10 | – | M0 | 🟡 | `docs/RULES.md` reviewed; Q1–Q6 answered in DECISIONS.md |
+| P01 | Scope + rules checklist | D | 10 | – | M0 | ✅ | Q1–Q6 answered on 2026-11-01 (RULES.md "Decided questions", D-019…D-022). Small follow-ups: the bot wait time and the 3-way-tie rule; pick a name (Q6) |
 | D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | 🟡 | Pixel card set, castle table and score shields designed on the design canvas and built into the game (D-014). Remaining: figures for ranks 14–27, a more compact 12-player phone layout |
 | E01 | Deal/trump/trick/scoring core | A | 28 | P01 | M1 | ✅ | `packages/game-engine`; RULES.md reference cases R1–R12 pass |
 | E02 | Legal moves + state-transition guards | A | 20 | E01 | M1 | ✅ | R13: every illegal action rejected with a code; input state never mutated |
@@ -27,6 +27,9 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | X03 | Playtest metrics + balance comparison | D+A | 24 | X01, X02 | M6 | ⚪ | Metrics from design notes §9 exported per game |
 | H01 | Durable room snapshots (survive restart/deploy) | B | 8 | N01 | before permanent host | ⚪ | Save each room's state to disk or a small database on every change; reload on start |
 | H02 | Permanent hosting (Fly.io / Railway) + fixed URL | B | 6 | H01, O01 | M5 | ⚪ | Dockerfile; deploy one service in an EU region; custom or stable domain |
+| B01 | Bot stand-in for absent players | A+B | 10 | N03 | M4 | ⚪ | When it is a disconnected player's turn, after a short wait (proposal 15 s) a bot bids and plays a legal card; seat shown as "bot playing"; the player takes over again on reconnect; tests for bot legality and hand-back (D-020) |
+| B02 | Solo mode against bots | A+C | 8 | B01 | M5+ | ⚪ | Home page "Play vs bots": pick 2–5 bots and the rules; runs in the browser like practice mode, with bot names and a small delay before bot moves |
+| F06 | Tie-break dice duel | A+C | 6 | E01, F04 | M3 | ⚪ | Engine: tied leaders → duel phase; distinct guesses 1–20, server-rolled d20, first guesser rotates each roll; tests. UI: guess picker (taken numbers disabled), rolling d20 animation + sound, winner banner (D-021) |
 | F05 | Sound + particle effects | C | 12 | F02 | M3 | ✅ | Card play, deal, trick win/sweep, round end, score and game-over sounds; one voice and one particle effect per rank (+ Wizard, Jester); mute/volume control remembered per browser; reduce-motion respected (D-015); looping background music with its own volume (D-017); a calm second track at the table that cross-fades with the menu music and ducks under the effects (D-018) |
 | P02 | Pilot checklist, docs, feedback triage | D+all | 12 | M5, M6 | M7 | ⚪ | Release checklist, known limitations, next-version backlog |
 

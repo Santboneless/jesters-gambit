@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. After the last round the game is over and the highest total wins. Ties are currently shown in table order: see open question Q5.
+5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8; not built yet, until then ties are shown in table order).
 
 ## 3. Playing a card
 
@@ -91,11 +91,30 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
 | R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
 
-## Open questions (please decide; log the answer in DECISIONS.md)
+## 7. Absent players (Q4, decided 2026-11-01)
 
-- **Q1.** Should the "bids may not sum to hand size" house rule be on by default? It is a common variant and it guarantees that someone misses. Current default: off.
-- **Q2.** Should players see a "last trick" review button, or only the trick currently on the table? This is a UI decision.
-- **Q3.** Expanded mode: should rank 1–27 be shown as plain numbers, or in bands? (Design notes, open question 1.)
-- **Q4.** What happens when someone disconnects mid-game? **v1 (friends beta):** the game waits. The player gets their seat back by refreshing, or by joining with the same name; the host can end the game. Still open: a turn timer or auto-play for bigger groups.
-- **Q5.** How are ties in the final score shown?
-- **Q6.** Pick a project name. The Wizard name and the original artwork need a rights review before any public launch (roadmap, risk table). Until then, keep "Wizard Online" as a working title only.
+- **Now (v1):** the game waits for a disconnected player. They get their seat back by refreshing, or by joining with the same name. The host can end the game.
+- **Planned (B01):** when it is an absent player's turn, a **bot plays for them** so the table is not held up. It bids and plays legal cards with a simple strategy, and hands the seat back the moment the player reconnects. Their points count as theirs. *To confirm:* how long the game waits before the bot steps in (proposal: 15 s), and whether the bot also covers the round in which they left.
+- **Later (B02):** the same bot powers a **solo mode**: one player against 2–5 bots.
+
+## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
+
+Planned (F06). If two or more players share the highest total at the end:
+
+1. A 20-sided die (d20) is rolled for the tied players.
+2. Before each roll, every tied player guesses a number from 1 to 20, one after another. **A number already taken this roll cannot be chosen** by another tied player.
+3. The die is rolled (by the server). The player whose number comes up **wins the game**. If nobody guessed it, the duel goes on with another roll.
+4. **The first guesser changes every roll** (rotating through the tied players), so nobody always gets first pick.
+
+*To confirm:* with 3+ tied players, does the duel only decide the winner (others stay tied for 2nd) or the full order? Proposal: winner only. Ties for other places are simply shown as shared places. Note on pace: with 2 tied players each roll has a 2-in-20 chance of a hit, so a duel takes about 10 rolls on average; a quick roll animation keeps that short (or each player could pick 2 numbers).
+
+## Decided questions
+
+| # | Question | Decision (2026-11-01) |
+|---|---|---|
+| Q1 | "Bids can't add up" on by default? | **No, keep it off by default**; the host can tick it in the lobby (D-008, confirmed). |
+| Q2 | "Last trick" review button? | **No, only the trick on the table.** Remembering played cards is part of the challenge (D-019). |
+| Q3 | Expanded mode: ranks 1–27 as numbers or bands? | **Deferred** to the expanded-deck phase (X01–X02). |
+| Q4 | Disconnect mid-game? | The game waits for now; next a **bot stands in** until they reconnect; the bot also enables a solo mode later (§7, D-020). |
+| Q5 | Ties in the final score? | **Dice duel** for first place (§8, D-021). |
+| Q6 | Project name? | "Wizard Online" stays the working title; candidate names are being considered. The rights review before any public launch still applies. |
