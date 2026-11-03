@@ -13,14 +13,18 @@
 import { createDeck } from './deck.ts';
 import { legalPlays, ledSuit, scoreForRound, trickWinnerIndex } from './rules.ts';
 import type { Card, GameState, PlayedCard, Suit } from './types.ts';
-import { SUITS } from './types.ts';
+import { DUEL_DIE, SUITS } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 export const BOT_LEVELS = ['easy', 'medium', 'hard'] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
 
 /** A bot's move, in the same shape a client sends (the caller adds the playerId). */
-export type BotMove = { type: 'chooseTrump'; suit: Suit } | { type: 'bid'; bid: number } | { type: 'play'; cardId: string };
+export type BotMove =
+  | { type: 'chooseTrump'; suit: Suit }
+  | { type: 'bid'; bid: number }
+  | { type: 'play'; cardId: string }
+  | { type: 'duelGuess'; guess: number };
 
 export type BotOptions = {
   rng?: () => number;
@@ -50,6 +54,12 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
             lookahead(view, level === 'hard' ? (opts.seen ?? []) : [], rng, level === 'hard' ? 360 : 60)
           : choosePlay(view, level, ctx, rng);
       return id ? { type: 'play', cardId: id } : null;
+    }
+    case 'duel': {
+      // Pure luck: any free number.
+      const taken = new Set(Object.values(view.duel?.guesses ?? {}));
+      const free = Array.from({ length: DUEL_DIE }, (_, i) => i + 1).filter((g) => !taken.has(g));
+      return { type: 'duelGuess', guess: free[Math.floor(rng() * free.length)] as number };
     }
     default:
       return null;

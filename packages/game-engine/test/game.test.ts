@@ -28,15 +28,40 @@ function seedWhere(n: number, pred: (s: GameState) => boolean, opts = {}): GameS
   throw new Error('no seed found');
 }
 
+/** The lowest number nobody has guessed yet in the current duel roll. */
+function freeGuess(s: GameState): number {
+  const taken = new Set(Object.values(s.duel?.guesses ?? {}));
+  let g = 1;
+  while (taken.has(g)) g++;
+  return g;
+}
+
+/** A finished game turned into a duel between the given seats, as if they had tied. */
+function duelBetween(seats: number[]): GameState {
+  const s = structuredClone(simulate(4, 3));
+  const ids = seats.map((i) => s.players[i]!.id);
+  for (const id of ids) s.scores[id] = 500;
+  s.phase = 'duel';
+  s.duel = { players: ids, order: ids, guesses: {}, rolls: [], winner: null };
+  s.turnIndex = seats[0]!;
+  return s;
+}
+
 /** Play a whole game with random legal moves; returns the final state. */
 function simulate(n: number, seed: number, opts = {}): GameState {
+  return simulateUntil(n, seed, (s) => s.phase === 'gameOver', opts);
+}
+
+/** Play random legal moves (duel guesses included) until `stop` holds. */
+function simulateUntil(n: number, seed: number, stop: (s: GameState) => boolean, opts = {}): GameState {
   const rng = createRng(seed * 7919);
   let s = createGame({ players: players(n), config: createConfig({ playerCount: n, ...opts }), seed });
   let guard = 0;
-  while (s.phase !== 'gameOver') {
+  while (!stop(s)) {
     if (++guard > 100_000) throw new Error('game did not terminate');
     const pid = currentPlayerId(s);
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
+    else if (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: pid!, guess: freeGuess(s) });
     else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
     else if (s.phase === 'bidding') {
       let r = applyAction(s, { type: 'bid', playerId: pid!, bid: Math.floor(rng() * (s.round + 1)) });
@@ -418,5 +443,82 @@ describe('player view (no hidden information leaks)', () => {
       assert.deepEqual(getPlayerView(s, p.id).legalCardIds, []);
     }
     assert.deepEqual(getPlayerView(s, null).hand, []);
+  });
+});
+
+describe('tie-break dice duel (RULES.md §8)', () => {
+  test('a tie for first place after the last round starts a duel between the tied players only', () => {
+    let found: GameState | null = null;
+    for (let seed = 1; seed < 400 && !found; seed++) {
+      const s = simulateUntil(3, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver');
+      if (s.phase === 'duel') found = s;
+    }
+    assert.ok(found, 'no tied game found');
+    const best = Math.max(...Object.values(found.scores));
+    const tied = found.players.filter((p) => found!.scores[p.id] === best).map((p) => p.id);
+    assert.ok(tied.length >= 2);
+    assert.deepEqual(found.duel!.players, tied);
+    assert.equal(currentPlayerId(found), tied[0]);
+    assert.equal(getPlayerView(found, null).winner, null);
+  });
+
+  test('without a tie the game simply ends, and the winner is the top scorer', () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const s = simulateUntil(3, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver');
+      if (s.phase !== 'gameOver') continue;
+      assert.equal(s.duel, null);
+      const top = [...s.players].sort((a, b) => s.scores[b.id]! - s.scores[a.id]!)[0]!;
+      assert.equal(getPlayerView(s, null).winner, top.id);
+      return;
+    }
+    assert.fail('no untied game found');
+  });
+
+  test('guesses: in turn, 1–20, no number twice in one roll', () => {
+    const s = duelBetween([1, 3]);
+    assert.equal(applyAction(s, { type: 'duelGuess', playerId: 'p3', guess: 5 }).ok, false);
+    assert.equal(applyAction(s, { type: 'duelGuess', playerId: 'p0', guess: 5 }).ok, false);
+    for (const bad of [0, 21, 2.5]) {
+      const r = applyAction(s, { type: 'duelGuess', playerId: 'p1', guess: bad });
+      assert.equal(!r.ok && r.error.code, 'INVALID_GUESS');
+    }
+    const t = must(s, { type: 'duelGuess', playerId: 'p1', guess: 5 });
+    assert.equal(currentPlayerId(t), 'p3');
+    const r = applyAction(t, { type: 'duelGuess', playerId: 'p3', guess: 5 });
+    assert.equal(!r.ok && r.error.code, 'GUESS_TAKEN');
+    assert.equal(applyAction(s, { type: 'startNextRound' }).ok, false);
+  });
+
+  test('rolls until a guessed number comes up; the first guesser rotates every roll', () => {
+    let s = duelBetween([0, 2, 3]);
+    const firsts: string[] = [];
+    let guard = 0;
+    while (s.phase === 'duel') {
+      assert.ok(guard++ < 500);
+      if (Object.keys(s.duel!.guesses).length === 0) firsts.push(currentPlayerId(s)!);
+      s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+    }
+    const rolls = s.duel!.rolls;
+    assert.ok(rolls.length > 1, 'this seed should miss at least once');
+    assert.deepEqual(firsts, rolls.map((_, i) => ['p0', 'p2', 'p3'][i % 3]));
+    for (const r of rolls.slice(0, -1)) {
+      assert.ok(r.result >= 1 && r.result <= 20);
+      assert.equal(r.winner, null);
+      assert.ok(!Object.values(r.guesses).includes(r.result));
+    }
+    const last = rolls.at(-1)!;
+    assert.equal(last.guesses[last.winner!], last.result);
+    assert.equal(s.duel!.winner, last.winner);
+    assert.equal(getPlayerView(s, 'p1').winner, last.winner);
+    assert.equal(currentPlayerId(s), null);
+  });
+
+  test('the rolls are the same for the same seed', () => {
+    const play = () => {
+      let s = duelBetween([0, 1]);
+      while (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+      return s.duel!.rolls.map((r) => r.result);
+    };
+    assert.deepEqual(play(), play());
   });
 });

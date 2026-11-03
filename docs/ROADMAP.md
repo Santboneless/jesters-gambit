@@ -33,9 +33,9 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-030), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-031), backlog, hosting guide |
 
-**Not done yet (most important first):** the tie-break dice duel (F06) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
+**Not done yet (most important first):** a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
 
 ## Gates, in order
 
@@ -44,7 +44,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Q1–Q6 answered and the name chosen (Jester's Gambit) on 1 Nov. Remaining: create the project board, check CI is green |
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 68 tests, full random games for 3–12 players, both house rules. Remaining: your review against RULES.md |
 | **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
-| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Score history done (F04). Remaining: the **tie-break dice duel** (F06) |
+| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟢 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Score history (F04) and the tie-break dice duel (F06) done on 3 Nov. Remaining: play one full game with friends on the new build |
 | **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Remaining: a browser test in CI |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ needs H01 (durable rooms) + H02 (permanent host). **Scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Remaining: X02 phone layout, ranks 14–27 art, X03 metrics |
@@ -55,7 +55,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes, bots and docs are in your folder but not yet committed. Check that CI is green on GitHub.
 2. **Next game night (1 h).** Try the new pacing, sounds, music and bots with friends (add a bot to fill a seat, test a disconnect); note the music/effects balance and anything confusing, in GitHub issues or the progress log.
-3. **Dice duel for ties, F06 (2–3 h).** Score history (F04) is done; the duel completes M3.
+3. **M3 is code-complete** (score sheet F04, dice duel F06). Try both at the next game night.
 4. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
 5. **Before going public:** check that "Jester's Gambit" is free as a trademark and domain; rights review.
 6. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
@@ -206,3 +206,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-01 | fixes | Music now starts on the first click anywhere (it stayed at 0 until a slider moved). New font **Alagard** for all text, sizes raised for readability, checked on desktop and phone (D-028, D-029) |
 | 2026-11-03 | B02 | Solo mode: the next round starts when you press **Next round** instead of after a countdown (D-030) |
 | 2026-11-03 | F04 | Score sheet: a button on the table opens the full round-by-round history (bid / won, points, running total, trump suit); it opens by itself at game over. Checked in solo on desktop and phone |
+| 2026-11-03 | F06 | Dice duel for ties for first place: guesses 1–20 in turn, a seeded d20, rotating first guesser, winner only (D-031); bots and stand-ins guess too. 85 engine + 20 server tests; a forced 3-way duel checked in the browser on desktop and phone |

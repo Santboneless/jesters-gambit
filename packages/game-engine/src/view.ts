@@ -2,10 +2,11 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { currentPlayerId, legalPlaysInState } from './game.ts';
+import { currentPlayerId, gameWinner, legalPlaysInState } from './game.ts';
 import type {
   Card,
   CompletedTrick,
+  DuelState,
   GameConfig,
   GameState,
   Phase,
@@ -40,6 +41,10 @@ export type PlayerView = {
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
+  /** The tie-break dice duel, if the game ended in a tie for first place. Entirely public. */
+  duel: DuelState | null;
+  /** Set at game over. */
+  winner: PlayerId | null;
 };
 
 /** Pass `null` for a spectator view (no private hand). */
@@ -73,5 +78,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     hand,
     legalCardIds: legal,
     history: state.history,
+    duel: state.duel ?? null,
+    winner: gameWinner(state),
   });
 }

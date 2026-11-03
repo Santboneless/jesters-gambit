@@ -1,5 +1,5 @@
 // Game state machine. `applyAction` is the single entry point for every change:
-//   chooseTrump → bidding → playing → roundOver → (next round) … → gameOver
+//   chooseTrump → bidding → playing → roundOver → (next round) … → [duel on a tie] → gameOver
 // It never mutates its input and never throws for player mistakes; it returns
 // { ok: false, error } so the server can reject the action and keep the room intact.
 
@@ -7,7 +7,7 @@ import { clone } from './clone.ts';
 import { createDeck } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
-import { SUITS } from './types.ts';
+import { DUEL_DIE, SUITS } from './types.ts';
 import type {
   Action,
   Card,
@@ -55,6 +55,7 @@ export function createGame({ players, config, seed }: CreateGameOptions): GameSt
     completedTricks: [],
     scores: zero(),
     history: [],
+    duel: null,
   };
   return startRound(base);
 }
@@ -134,6 +135,8 @@ export function applyAction(state: GameState, action: Action): ActionResult {
       return placeBid(state, action.playerId, action.bid);
     case 'play':
       return playCard(state, action.playerId, action.cardId);
+    case 'duelGuess':
+      return duelGuess(state, action.playerId, action.guess);
     case 'startNextRound':
       if (state.phase !== 'roundOver') return fail('WRONG_PHASE', 'the round is not over');
       return { ok: true, state: startRound(state) };
@@ -248,7 +251,64 @@ function finishRound(s: GameState): void {
     result.totals[id] = s.scores[id] as number;
   }
   s.history.push(result);
-  s.phase = s.round === s.config.rounds ? 'gameOver' : 'roundOver';
+  if (s.round < s.config.rounds) {
+    s.phase = 'roundOver';
+    return;
+  }
+  const best = Math.max(...s.players.map((p) => s.scores[p.id] ?? 0));
+  const tied = s.players.filter((p) => s.scores[p.id] === best).map((p) => p.id);
+  if (tied.length < 2) {
+    s.phase = 'gameOver';
+    return;
+  }
+  s.duel = { players: tied, order: tied, guesses: {}, rolls: [], winner: null };
+  s.phase = 'duel';
+  s.turnIndex = seatOf(s, tied[0] as PlayerId);
+}
+
+/** The game's winner: the duel winner, else the only player with the highest total. Null before the end. */
+export function gameWinner(state: GameState): PlayerId | null {
+  if (state.phase !== 'gameOver') return null;
+  if (state.duel) return state.duel.winner;
+  const best = Math.max(...state.players.map((p) => state.scores[p.id] ?? 0));
+  return state.players.find((p) => state.scores[p.id] === best)?.id ?? null;
+}
+
+function duelGuess(state: GameState, playerId: PlayerId, guess: unknown): ActionResult {
+  if (state.phase !== 'duel' || !state.duel) return fail('WRONG_PHASE', 'there is no dice duel');
+  const err = checkTurn(state, playerId);
+  if (err) return { ok: false, error: err };
+  if (typeof guess !== 'number' || !Number.isInteger(guess) || guess < 1 || guess > DUEL_DIE) {
+    return fail('INVALID_GUESS', `guess a whole number from 1 to ${DUEL_DIE}`);
+  }
+  if (Object.values(state.duel.guesses).includes(guess)) return fail('GUESS_TAKEN', `${guess} is already taken`);
+
+  const s = clone(state);
+  const duel = s.duel as NonNullable<GameState['duel']>;
+  duel.guesses[playerId] = guess;
+  const done = Object.keys(duel.guesses).length;
+  if (done < duel.order.length) {
+    s.turnIndex = seatOf(s, duel.order[done] as PlayerId);
+    return { ok: true, state: s };
+  }
+
+  // Everyone has guessed: roll. The die uses its own stream, so the deals stay unchanged.
+  const result = Math.floor(createRng(roundSeed(roundSeed(s.seed, 0xd1ce), duel.rolls.length + 1))() * DUEL_DIE) + 1;
+  const winner = duel.order.find((id) => duel.guesses[id] === result) ?? null;
+  duel.rolls.push({ guesses: duel.guesses, result, winner });
+  duel.guesses = {};
+  if (winner) {
+    duel.winner = winner;
+    s.phase = 'gameOver';
+    return { ok: true, state: s };
+  }
+  duel.order = [...duel.order.slice(1), duel.order[0] as PlayerId];
+  s.turnIndex = seatOf(s, duel.order[0] as PlayerId);
+  return { ok: true, state: s };
+}
+
+function seatOf(s: GameState, id: PlayerId): number {
+  return s.players.findIndex((p) => p.id === id);
 }
 
 function fail(code: ErrorCode, message: string): ActionResult {

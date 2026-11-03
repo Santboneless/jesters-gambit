@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8; not built yet, until then ties are shown in table order).
+5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
 
 ## 3. Playing a card
 
@@ -104,14 +104,16 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 
 ## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
 
-Planned (F06). If two or more players share the highest total at the end:
+Built (F06, 3 Nov). If two or more players share the highest total at the end:
 
 1. A 20-sided die (d20) is rolled for the tied players.
 2. Before each roll, every tied player guesses a number from 1 to 20, one after another. **A number already taken this roll cannot be chosen** by another tied player.
 3. The die is rolled (by the server). The player whose number comes up **wins the game**. If nobody guessed it, the duel goes on with another roll.
 4. **The first guesser changes every roll** (rotating through the tied players), so nobody always gets first pick.
 
-*To confirm:* with 3+ tied players, does the duel only decide the winner (others stay tied for 2nd) or the full order? Proposal: winner only. Ties for other places are simply shown as shared places. Note on pace: with 2 tied players each roll has a 2-in-20 chance of a hit, so a duel takes about 10 rolls on average; a quick roll animation keeps that short (or each player could pick 2 numbers).
+- **The duel only decides the winner** (D-031). With 3+ tied players the others stay tied on points; the final list shows the winner first.
+- The first roll starts with the tied player in the lowest seat. Bots guess a random free number. The die has its own random stream from the secret game seed, so it can't be predicted and doesn't change any deal.
+- With 2 tied players a duel takes about 10 rolls on average; each roll animates for about 1.5 s.
 
 ## Decided questions
 

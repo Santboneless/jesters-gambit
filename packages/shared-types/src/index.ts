@@ -2,7 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import type { BotLevel, PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, GameState, PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
 
 export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
@@ -14,7 +14,34 @@ export const ROUND_BREAK_MS = 5000;
 export type RoomCode = string; // e.g. "K7QF"
 
 /** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
-export const BOT_DELAY = { bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600 };
+export const BOT_DELAY = {
+  bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600,
+  /** Dice duel: a guess; extra wait when the duel starts (final scores on screen) and after each roll (die animation). */
+  duelGuess: 900, duelStart: 3500, afterRoll: 3000,
+};
+
+/** Phases in which someone (a player or a bot) has to act. */
+export function awaitsMove(g: GameState): boolean {
+  return g.phase === 'bidding' || g.phase === 'playing' || g.phase === 'chooseTrump' || g.phase === 'duel';
+}
+
+/** Changes whenever the turn moves on (a new player, trick card, bid or duel guess). */
+export function turnKey(g: GameState, playerId: string | null): string {
+  const duel = g.duel ? `${g.duel.rolls.length}:${Object.keys(g.duel.guesses).length}` : '';
+  return `${g.round}|${g.phase}|${playerId}|${g.completedTricks.length}|${g.currentTrick.length}|${duel}`;
+}
+
+/** How long a bot waits before it moves, so people can follow what it does. */
+export function botDelay(g: GameState): number {
+  if (g.phase === 'duel') {
+    const fresh = g.duel !== null && Object.keys(g.duel.guesses).length === 0;
+    return BOT_DELAY.duelGuess + (fresh ? (g.duel?.rolls.length ? BOT_DELAY.afterRoll : BOT_DELAY.duelStart) : 0);
+  }
+  let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
+  if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
+  if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+  return delay;
+}
 /** How long the game waits for a disconnected player before a bot plays for them. */
 export const STAND_IN_AFTER_MS = 15_000;
 /** The level of the bot that stands in for a disconnected player. */
@@ -65,7 +92,8 @@ export type RoomView = {
 export type ClientAction =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number }
-  | { type: 'play'; cardId: string };
+  | { type: 'play'; cardId: string }
+  | { type: 'duelGuess'; guess: number };
 
 export type ClientMessage =
   | { t: 'create'; name: string }

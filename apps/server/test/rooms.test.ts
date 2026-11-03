@@ -54,6 +54,13 @@ const startGame = (mgr: RoomManager, clients: FakeClient[]) => {
 let aid = 0;
 const act = (mgr: RoomManager, c: FakeClient, action: object) =>
   mgr.handle(c, { t: 'action', actionId: `a${++aid}`, action });
+/** Dice duel: the lowest number not yet taken this roll. */
+const freeGuess = (v: PlayerView) => {
+  const taken = new Set(Object.values(v.duel?.guesses ?? {}));
+  let g = 1;
+  while (taken.has(g)) g++;
+  return g;
+};
 
 describe('lobby', () => {
   test('create + join by code (case-insensitive); everyone sees the player list', () => {
@@ -211,6 +218,7 @@ describe('game over the wire', () => {
       for (const other of clients) if (other !== c) assert.ok(other.view!.hand.every((h) => !mineIds.has(h.id)));
       if (mine.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
       else if (mine.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (mine.phase === 'duel') act(mgr, c, { type: 'duelGuess', guess: freeGuess(mine) });
       else act(mgr, c, { type: 'play', cardId: mine.legalCardIds[0] });
     }
     assert.equal(clients[3]!.view!.history.length, 15);
@@ -283,9 +291,12 @@ describe('game over the wire', () => {
 describe('input validation', () => {
   test('rejects malformed messages', () => {
     for (const bad of ['{', 'null', '{"t":"nope"}', '{"t":"action","actionId":"x","action":{"type":"bid","bid":"1"}}',
+      '{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":"7"}}',
       '{"t":"settings","settings":{"preset":"x","forbidBidSumEqualsHandSize":false,"trumpRule":"standard"}}']) {
       assert.equal(parseMessage(bad), null, bad);
     }
+    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":7}}'),
+      { t: 'action', actionId: 'x', action: { type: 'duelGuess', guess: 7 } });
     const c = new FakeClient();
     new RoomManager().handle(c, '{garbage');
     assert.equal(c.last('error')!.code, 'BAD_MESSAGE');
@@ -310,6 +321,7 @@ describe('bots', () => {
         const mine = human.view!;
         if (mine.phase === 'chooseTrump') act(mgr, human, { type: 'chooseTrump', suit: 'spades' });
         else if (mine.phase === 'bidding') act(mgr, human, { type: 'bid', bid: 0 });
+        else if (mine.phase === 'duel') act(mgr, human, { type: 'duelGuess', guess: freeGuess(mine) });
         else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
       } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
     }

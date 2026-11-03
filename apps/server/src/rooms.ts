@@ -25,7 +25,9 @@ import {
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
-  BOT_DELAY,
+  awaitsMove,
+  botDelay,
+  turnKey,
   ROUND_BREAK_MS,
   STAND_IN_AFTER_MS,
   STAND_IN_LEVEL,
@@ -398,11 +400,11 @@ export class RoomManager {
     room.cancelBot?.();
     room.cancelBot = null;
     const g = room.game;
-    if (room.status !== 'inGame' || !g || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump')) return;
+    if (room.status !== 'inGame' || !g || !awaitsMove(g)) return;
     const id = currentPlayerId(g);
     const seat = room.seats.find((s) => s.id === id);
     if (!id || !seat) return;
-    const key = `${g.round}|${g.phase}|${id}|${g.completedTricks.length}|${g.currentTrick.length}`;
+    const key = turnKey(g, id);
     if (key !== room.turnKey) {
       room.turnKey = key;
       room.turnSince = this.now();
@@ -411,9 +413,7 @@ export class RoomManager {
     if (!seat.bot && !away) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back.
     if (!room.seats.some((s) => s.clients.size > 0)) return;
-    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
-    if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
-    if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+    let delay = botDelay(g);
     if (away && !seat.standIn) {
       const since = Math.max(room.turnSince, seat.disconnectedAt ?? 0);
       delay = Math.max(delay, since + STAND_IN_AFTER_MS - this.now());
@@ -707,6 +707,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       let action: ClientAction | null = null;
       if (a.type === 'bid' && typeof a.bid === 'number') action = { type: 'bid', bid: a.bid };
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
+      else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
       else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }

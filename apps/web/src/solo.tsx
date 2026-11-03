@@ -10,7 +10,7 @@ import {
   getPlayerView,
 } from '@wizard/game-engine';
 import type { BotLevel, GameState, TrumpRule } from '@wizard/game-engine';
-import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
+import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
@@ -32,15 +32,13 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
   const game = solo?.game;
 
   // Bots take their turns after a short, readable pause (the same pacing as online).
-  const turnKey = game ? `${game.round}|${game.phase}|${currentPlayerId(game)}|${game.completedTricks.length}|${game.currentTrick.length}` : '';
+  const key = game ? turnKey(game, currentPlayerId(game)) : '';
   useEffect(() => {
     if (!solo) return;
     const g = solo.game;
     const id = currentPlayerId(g);
-    if (!id || id === YOU || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump')) return;
-    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
-    if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
-    if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+    if (!id || id === YOU || !awaitsMove(g)) return;
+    const delay = botDelay(g);
     const t = setTimeout(() => {
       setSolo((s) => {
         if (!s || currentPlayerId(s.game) !== id) return s;
@@ -50,7 +48,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
       });
     }, delay);
     return () => clearTimeout(t);
-  }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!solo || !game) return <SoloSetup onStart={setSolo} onExit={onExit} onRules={onRules} />;
 

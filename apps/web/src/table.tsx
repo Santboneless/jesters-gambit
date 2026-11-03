@@ -1,7 +1,7 @@
 // The game table, driven only by a PlayerView. Used by the online game and by practice mode.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { SUITS, ledSuit, sortHand } from '@wizard/game-engine';
+import { DUEL_DIE, SUITS, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
@@ -40,7 +40,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
   const who = hotseat ? nameOf(actor) : 'Your turn';
-  const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
+  // During a dice duel the last round's scores stay on screen, as at the end of any round.
+  const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver' || view.phase === 'duel';
   const last = view.history.at(-1);
 
   let prompt: string;
@@ -48,11 +49,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   if (view.phase === 'roundOver') prompt = `Round ${view.round} complete`;
   else if (view.phase === 'gameOver') prompt = 'Game over';
   else if (!myTurn) {
-    const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : 'play';
+    const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : view.phase === 'duel' ? 'guess' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: a Wizard was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks will you win?`;
+  else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
   else prompt = `${who}: play a card`;
 
   // Optional house rule: the last bidder may not make the bids add up to the hand size.
@@ -109,7 +111,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     setHerald({ id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const top = [...view.players].sort((a, b) => b.score - a.score)[0];
+  const top = view.players.find((p) => p.id === view.winner);
 
   // ---- score sheet: every round so far; opens by itself when the game ends -----------------
   const [sheetOpen, setSheetOpen] = useState(false);
@@ -157,6 +159,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
   useEffect(() => {
     if (!roundOver || !last) return;
+    // A duel just ended: the round's coins were already shown when it began.
+    if (view.phase === 'gameOver' && view.duel) return void play('game-over', { delay: 2200 });
     const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
     if (view.phase === 'gameOver') play('game-over', { delay: 300 });
     else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 });
@@ -190,7 +194,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   // 1. While a finished trick is still on the table (held, then swept), nobody can play yet.
   const holding = trickMode === 'held';
   // 2. After you send a move, the hand stays locked until the table updates (or 1.2 s pass).
-  const tableKey = `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${lastKey}`;
+  const duelKey = view.duel ? `${view.duel.rolls.length}:${Object.keys(view.duel.guesses).length}` : '';
+  const tableKey = `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${lastKey}|${duelKey}`;
   const [sentAt, setSentAt] = useState<string | null>(null);
   const sending = sentAt === tableKey;
   const send = (a: ClientAction) => {
@@ -277,11 +282,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
       </section>
 
       <section className="prompt" aria-live="polite">
-        {roundOver ? (
+        {roundOver && view.phase !== 'duel' ? (
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {prompt}
             <span className="ribbon-sub">
-              {view.phase === 'gameOver' && top ? `${top.name} wins with ${top.score} points` : 'Scores are in'}
+              {view.phase === 'gameOver' && top
+                ? `${top.name} wins with ${top.score} points${view.duel ? ', after a dice duel' : ''}`
+                : 'Scores are in'}
             </span>
           </h2>
         ) : (
@@ -322,9 +329,19 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           </div>
         )}
 
+        {view.duel && (
+          <DiceDuel view={view} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
+            onGuess={(guess) => {
+              play('select');
+              send({ type: 'duelGuess', guess });
+            }} />
+        )}
+
         {roundOver && (
           <RoundSummary view={view}>
-            {view.phase === 'roundOver'
+            {view.phase === 'duel'
+              ? null
+              : view.phase === 'roundOver'
               ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
               : gameOverExtra}
           </RoundSummary>
@@ -482,6 +499,84 @@ function TrumpPanel({ view }: { view: PlayerView }) {
   );
 }
 
+const ROLL_MS = 1400;
+
+/**
+ * Tie for first place (RULES.md §8): the tied players guess a number in turn, then the server rolls
+ * a d20. The newest roll tumbles for a moment before its number shows, and guessing waits for it.
+ */
+function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
+  view: PlayerView;
+  hotseat: boolean;
+  myTurn: boolean;
+  locked: boolean;
+  nameOf: (id: string | null) => string;
+  onGuess: (guess: number) => void;
+}) {
+  const duel = view.duel!;
+  const lastRoll = duel.rolls.at(-1) ?? null;
+  const rollMs = reducedMotion() ? 300 : ROLL_MS;
+  const rolling = usePulse(duel.rolls.length, rollMs, false) && lastRoll !== null;
+  const [face, setFace] = useState(1);
+  useEffect(() => {
+    if (!rolling) return;
+    play('shuffle', { rate: 1.4 });
+    const t = setInterval(() => setFace(1 + Math.floor(Math.random() * DUEL_DIE)), 80);
+    return () => clearInterval(t);
+  }, [rolling]);
+  const later = useTimers();
+  useEffect(() => {
+    if (!lastRoll) return;
+    later(() => play(lastRoll.winner ? 'round-good' : 'chip', { volume: lastRoll.winner ? 1 : 0.6 }), rollMs);
+  }, [duel.rolls.length]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // While the die tumbles (and at the end), show the guesses it was rolled for.
+  const showLast = rolling || view.phase === 'gameOver';
+  const guesses = showLast ? (lastRoll?.guesses ?? {}) : duel.guesses;
+  const taken = new Set(Object.values(duel.guesses));
+  const score = view.players.find((p) => p.id === duel.players[0])?.score ?? 0;
+  const label = (id: string) => (!hotseat && id === view.you ? 'You' : nameOf(id));
+  const names = duel.players.map(label);
+
+  let news = `Tie for first at ${score} points! Everyone picks a different number, and the d20 decides.`;
+  if (rolling) news = 'Rolling the d20…';
+  else if (lastRoll?.winner) news = `Roll ${duel.rolls.length}: ${lastRoll.result}! ${label(lastRoll.winner)} ${label(lastRoll.winner) === 'You' ? 'win' : 'wins'} the game.`;
+  else if (lastRoll) news = `Roll ${duel.rolls.length}: ${lastRoll.result}, nobody had it. Guess again!`;
+  const misses = duel.rolls.slice(0, rolling ? -1 : undefined).filter((r) => !r.winner).map((r) => r.result);
+
+  return (
+    <section className="duel" aria-label="Dice duel">
+      <h3 className="duel-title">Dice duel</h3>
+      <p className="duel-who">{names.slice(0, -1).join(', ')} and {names.at(-1)}</p>
+      <div className="duel-row">
+        <div className={`d20 ${rolling ? 'rolling' : ''} ${lastRoll?.winner && !rolling ? 'hit' : ''}`} aria-hidden="true">
+          <span>{rolling ? face : (lastRoll?.result ?? '?')}</span>
+        </div>
+        <ul className="duel-guesses">
+          {(showLast ? duel.players : duel.order).map((id) => (
+            <li key={id} className={`${id === view.currentPlayer && !rolling ? 'active' : ''} ${!rolling && lastRoll?.winner === id ? 'won' : ''}`}>
+              <span className="duel-name">{label(id)}</span>
+              <span className="duel-guess">{guesses[id] ?? '…'}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
+      <p className="duel-news" aria-live="polite">{news}</p>
+      {myTurn && view.phase === 'duel' && (
+        <div className="duel-picks" role="group" aria-label="Pick a number">
+          {Array.from({ length: DUEL_DIE }, (_, i) => i + 1).map((n) => (
+            <button key={n} className="bid" disabled={taken.has(n) || rolling || locked} onClick={() => onGuess(n)}
+              title={taken.has(n) ? 'Already taken this roll' : undefined}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+      {misses.length > 0 && <p className="muted duel-past">Missed so far: {misses.join(', ')}</p>}
+    </section>
+  );
+}
+
 /** Every finished round: each player's bid / tricks won, the points it scored and the running total. */
 function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
   const lastRound = view.history.at(-1)?.round;
@@ -528,7 +623,8 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
 function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
-  const ranking = [...view.players].sort((a, b) => b.score - a.score);
+  // Equal totals: the duel winner comes first.
+  const ranking = [...view.players].sort((a, b) => b.score - a.score || Number(b.id === view.winner) - Number(a.id === view.winner));
   return (
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
