@@ -12,6 +12,7 @@ COPY packages/shared-types/package.json packages/shared-types/
 COPY apps/server/package.json apps/server/
 COPY apps/web/package.json apps/web/
 RUN npm ci
+COPY tsconfig.base.json ./
 COPY packages packages
 COPY apps apps
 RUN npm run build:web
