@@ -48,7 +48,7 @@ To stop, press `Ctrl+C` in both windows.
 - **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Play vs bots* on the home page is a solo game in the browser.
 - **Switched device (e.g. laptop → phone)?** Open the invite link, enter **the same name**, click **Join**. That reclaims the offline seat.
 - **Someone has to leave for good?** The host can click **End game** to return everyone to the lobby.
-- **Restarting the server ends all games** (rooms are kept in memory for now). Don't restart mid-game.
+- **Restarting the server keeps the games.** Rooms are saved to `apps/server/data/rooms.json` (or the file named by `ROOMS_FILE`) a moment after every change and loaded again on start; the pages reconnect by themselves and everyone gets their seat back. Only the tunnel link changes if you restart the tunnel too. The file contains the hidden cards and session tokens, so don't share it.
 - **Rounds move on by themselves:** after each round the scores show for 5 seconds, then the server deals the next round. Nobody needs to click.
 - **Sound and music:** the speaker button (top right) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
 - **New players:** the **How to play** button (home and lobby) opens an illustrated rules guide without leaving the room.

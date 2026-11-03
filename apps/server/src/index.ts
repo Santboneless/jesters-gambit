@@ -13,6 +13,7 @@ import { WS_PATH } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { RoomManager } from './rooms.ts';
 import type { Client } from './rooms.ts';
+import { FileStore } from './store.ts';
 
 const PORT = Number(process.env.PORT ?? 3001);
 // 127.0.0.1 keeps the game off your local network; the tunnel connects locally.
@@ -20,8 +21,14 @@ const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const WEB_DIST = resolve(process.env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist/', import.meta.url)));
 const HEARTBEAT_MS = 25_000;
+// Rooms are saved here and reloaded on start (H01). On a host, point it at a persistent volume.
+const ROOMS_FILE = resolve(process.env.ROOMS_FILE ?? fileURLToPath(new URL('../data/rooms.json', import.meta.url)));
 
-const rooms = new RoomManager({ log: (m) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`) });
+const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
+const store = new FileStore(ROOMS_FILE, { log });
+const rooms = new RoomManager({ log, onChange: () => store.changed() });
+store.snapshot = () => rooms.snapshot();
+rooms.restore(store.load());
 
 // ---- static files -------------------------------------------------------------
 
@@ -146,6 +153,7 @@ http.listen(PORT, HOST, () => {
 });
 
 function shutdown(): void {
+  store.flush();
   clearInterval(heartbeat);
   clearInterval(sweeper);
   for (const ws of wss.clients) ws.close(1001, 'server shutting down');

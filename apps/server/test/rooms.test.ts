@@ -2,7 +2,11 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import type { PlayerView } from '@wizard/game-engine';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { LOBBY_GRACE_MS, RoomManager, cleanName, parseMessage } from '../src/rooms.ts';
+import { FileStore } from '../src/store.ts';
 import type { Client } from '../src/rooms.ts';
 
 class FakeClient implements Client {
@@ -28,16 +32,19 @@ const fireTimers = () => {
   for (const t of due) t.fn();
   return due.length;
 };
-const setup = (n: number) => {
-  timers = [];
-  const mgr = new RoomManager({
+const newManager = (opts: { onChange?: () => void } = {}) =>
+  new RoomManager({
     now: () => clock,
     schedule: (fn, ms) => {
       const t = { fn, ms, cancelled: false };
       timers.push(t);
       return () => (t.cancelled = true);
     },
+    ...opts,
   });
+const setup = (n: number) => {
+  timers = [];
+  const mgr = newManager();
   const clients = Array.from({ length: n }, () => new FakeClient());
   mgr.handle(clients[0]!, JSON.stringify({ t: 'create', name: 'Ana' }));
   const code = clients[0]!.last('joined')!.code;
@@ -389,5 +396,95 @@ describe('bots', () => {
     startGame(mgr, clients);
     mgr.disconnect(clients[0]!);
     assert.equal(timers.filter((t) => !t.cancelled).length, 0);
+  });
+});
+
+describe('durable rooms (H01)', () => {
+  /** Save every room, "restart" (a new manager, new connections) and load them again. */
+  const restart = (mgr: RoomManager) => {
+    timers = [];
+    const next = newManager();
+    next.restore(JSON.parse(JSON.stringify(mgr.snapshot())));
+    return next;
+  };
+  const resume = (mgr: RoomManager, old: FakeClient) => {
+    const c = new FakeClient();
+    mgr.handle(c, { t: 'resume', token: old.last('joined')!.token });
+    return c;
+  };
+
+  test('a game in progress survives a restart: players resume with their token and play on', () => {
+    const { mgr, clients, code } = setup(3);
+    startGame(mgr, clients);
+    const first = clients.find((c) => c.me === clients[0]!.view!.currentPlayer)!;
+    act(mgr, first, { type: 'bid', bid: 0 });
+    const before = clients.map((c) => c.view!);
+
+    const next = restart(mgr);
+    assert.equal(next.roomCount, 1);
+    const back = clients.map((c) => resume(next, c));
+    back.forEach((c, i) => {
+      assert.equal(c.last('joined')!.code, code);
+      assert.deepEqual(c.view, before[i]);
+    });
+    assert.equal(back[0]!.room.players.every((p) => p.connected), true);
+    const turn = back.find((c) => c.me === back[0]!.view!.currentPlayer)!;
+    act(next, turn, { type: 'bid', bid: 1 });
+    assert.equal(back[0]!.view!.players.filter((p) => p.bid !== null).length, 2);
+  });
+
+  test('a restart during the round break deals the next round after a new break', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    while (clients[0]!.view!.phase !== 'roundOver') {
+      const c = byId.get(clients[0]!.view!.currentPlayer!)!;
+      if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    const next = restart(mgr);
+    assert.equal(timers.length, 1, 'the round break is running again');
+    const back = resume(next, clients[1]!);
+    assert.ok(back.last('game')!.nextRoundInMs! > 0);
+    fireTimers();
+    assert.equal(back.view!.round, 2);
+  });
+
+  test('lobby seats that do not come back are dropped after the grace period; the room closes when empty', () => {
+    const { mgr, clients } = setup(2);
+    const next = restart(mgr);
+    const ana = resume(next, clients[0]!);
+    assert.equal(ana.room.players.length, 2);
+    clock += LOBBY_GRACE_MS + 1;
+    next.sweep();
+    assert.deepEqual(ana.room.players.map((p) => p.name), ['Ana']);
+    next.handle(ana, { t: 'leave' });
+    assert.equal(next.roomCount, 0);
+  });
+
+  test('changes are reported for saving', () => {
+    let changes = 0;
+    timers = [];
+    const mgr = newManager({ onChange: () => changes++ });
+    mgr.handle(new FakeClient(), { t: 'create', name: 'Ana' });
+    assert.ok(changes > 0);
+  });
+
+  test('the file store writes and reads rooms, and sets a broken file aside', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jg-rooms-'));
+    const path = join(dir, 'sub', 'rooms.json');
+    const { mgr } = setup(3);
+    const store = new FileStore(path);
+    assert.deepEqual(store.load(), []);
+    store.snapshot = () => mgr.snapshot();
+    store.flush();
+    assert.deepEqual(new FileStore(path).load(), JSON.parse(JSON.stringify(mgr.snapshot())));
+
+    writeFileSync(path, '{ not json');
+    const logs: string[] = [];
+    assert.deepEqual(new FileStore(path, { log: (m) => logs.push(m) }).load(), []);
+    assert.equal(logs.length, 1);
+    assert.ok(readdirSync(join(dir, 'sub')).some((f) => f.startsWith('rooms.json.bad-')));
   });
 });

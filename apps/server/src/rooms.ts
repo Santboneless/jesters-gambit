@@ -86,6 +86,18 @@ type Room = {
   turnSince: number;
 };
 
+/** What is saved of a room (H01): everything except live connections and pending timers. */
+export type RoomSnapshot = {
+  code: string;
+  hostId: string;
+  status: 'lobby' | 'inGame';
+  settings: GameSettings;
+  game: GameState | null;
+  /** The round break was running: the next round is dealt again after a fresh break. */
+  roundBreak: boolean;
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[] }[];
+};
+
 /** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
 export type Scheduler = (fn: () => void, ms: number) => () => void;
 const realScheduler: Scheduler = (fn, ms) => {
@@ -103,14 +115,71 @@ export class RoomManager {
   private log: (msg: string) => void;
   private schedule: Scheduler;
   private roundBreakMs: number;
+  private onChange: () => void;
 
   constructor(
-    opts: { now?: () => number; log?: (msg: string) => void; schedule?: Scheduler; roundBreakMs?: number } = {},
+    opts: {
+      now?: () => number;
+      log?: (msg: string) => void;
+      schedule?: Scheduler;
+      roundBreakMs?: number;
+      /** Called after any change worth saving (see `snapshot`). */
+      onChange?: () => void;
+    } = {},
   ) {
     this.now = opts.now ?? Date.now;
     this.log = opts.log ?? (() => {});
     this.schedule = opts.schedule ?? realScheduler;
     this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
+    this.onChange = opts.onChange ?? (() => {});
+  }
+
+  /** Every room, ready to be saved. */
+  snapshot(): RoomSnapshot[] {
+    return [...this.rooms.values()].map((r) => ({
+      code: r.code,
+      hostId: r.hostId,
+      status: r.status,
+      settings: r.settings,
+      game: r.game,
+      roundBreak: r.nextRoundAt !== null,
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds })),
+    }));
+  }
+
+  /**
+   * Bring back saved rooms after a restart. Nobody is connected yet: every human counts as
+   * disconnected from now, so clients that reconnect with their token get their seat back, lobby
+   * seats are dropped after the usual grace period, and bots wait until someone is back.
+   */
+  restore(snapshots: RoomSnapshot[]): void {
+    const t = this.now();
+    for (const snap of snapshots) {
+      if (this.rooms.has(snap.code)) continue;
+      const room: Room = {
+        code: snap.code,
+        hostId: snap.hostId,
+        status: snap.status,
+        settings: { ...DEFAULT_SETTINGS, ...snap.settings },
+        game: snap.game ? { ...snap.game, duel: snap.game.duel ?? null } : null,
+        seats: snap.seats.map((s) => ({
+          ...s,
+          clients: new Set<Client>(),
+          disconnectedAt: s.bot ? null : t,
+          standIn: false,
+        })),
+        emptySince: t,
+        nextRoundAt: null,
+        cancelNextRound: null,
+        cancelBot: null,
+        turnKey: '',
+        turnSince: t,
+      };
+      this.rooms.set(room.code, room);
+      for (const seat of room.seats) if (!seat.bot) this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
+      if (snap.roundBreak && room.game?.phase === 'roundOver') this.startRoundBreak(room);
+    }
+    if (snapshots.length) this.log(`restored ${snapshots.length} room(s)`);
   }
 
   get roomCount(): number {
@@ -541,6 +610,7 @@ export class RoomManager {
     }
     this.rooms.delete(room.code);
     this.log(`[${room.code}] closed`);
+    this.onChange();
   }
 
   private touchEmpty(room: Room): void {
@@ -568,6 +638,7 @@ export class RoomManager {
       })),
     };
     for (const seat of room.seats) for (const c of seat.clients) c.send({ t: 'room', room: view });
+    this.onChange();
   }
 
   private broadcastGame(room: Room): void {
@@ -579,6 +650,7 @@ export class RoomManager {
       for (const c of seat.clients) c.send(msg);
     }
     this.scheduleBot(room);
+    this.onChange();
   }
 
   private newSeat(name: string): Seat {
