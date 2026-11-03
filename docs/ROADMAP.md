@@ -35,7 +35,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
 | Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-033), backlog, hosting guide |
 
-**Not done yet (most important first):** a browser test in CI (Q02) · the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
+**Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
 
 ## Gates, in order
 
@@ -45,7 +45,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 68 tests, full random games for 3–12 players, both house rules. Remaining: your review against RULES.md |
 | **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
 | **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟢 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Score history (F04) and the tie-break dice duel (F06) done on 3 Nov. Remaining: play one full game with friends on the new build |
-| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Remaining: a browser test in CI |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟢 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Browser tests in CI done (Q02): online game with a bot, a server crash + reconnect, solo at 320 px |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | 🟡 H01 (durable rooms) done; H02 is ready to deploy (Dockerfile, `fly.toml`, `docs/DEPLOY.md`): needs the Fly account and the first `fly deploy`. **Scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Remaining: X02 phone layout, ranks 14–27 art, X03 metrics |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
@@ -208,4 +208,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-03 | F04 | Score sheet: a button on the table opens the full round-by-round history (bid / won, points, running total, trump suit); it opens by itself at game over. Checked in solo on desktop and phone |
 | 2026-11-03 | F06 | Dice duel for ties for first place: guesses 1–20 in turn, a seeded d20, rotating first guesser, winner only (D-031); bots and stand-ins guess too. 85 engine + 20 server tests; a forced 3-way duel checked in the browser on desktop and phone |
 | 2026-11-03 | H01 | Durable rooms: every room is saved to a JSON file a moment after each change and reloaded on start; players resume with their token (D-032). 25 server tests; a hard-killed server came back with the same room, the same views and a playable game |
+| 2026-11-03 | Q02 | Browser tests (Playwright) in CI: an online game with two browsers and a bot, a server crash and automatic reconnect mid-game, solo at 320 px. Before that, a manual run of everything built so far (online game, restart, full practice game) found no bugs |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

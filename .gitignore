@@ -19,3 +19,7 @@ fonts-incoming/
 
 # Saved rooms of the local game server (contains game seeds and session tokens)
 apps/server/data/
+
+# Playwright (npm run test:e2e)
+test-results/
+playwright-report/
