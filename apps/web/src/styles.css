@@ -234,6 +234,20 @@ button.bid { min-width: 48px; font-size: 24px; }
 .neg { color: var(--red); font-weight: 700; }
 .winner { margin: 0; font-size: 28px; font-weight: 700; }
 
+.sheet-wrap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sheet-wrap > table { display: block; max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
+.sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
+.sheet th, .sheet td { padding: 4px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
+.sheet thead th { position: sticky; top: 0; z-index: 1; border-bottom-color: var(--ink); }
+.sheet th[scope='row'] { position: sticky; left: 0; text-align: left; border-right: 2px solid var(--ink); }
+.sheet thead th:first-child { left: 0; z-index: 2; border-right: 2px solid var(--ink); }
+.sheet th[scope='row'] svg, .sheet-notrump { margin-left: 6px; vertical-align: -1px; color: var(--muted); }
+.sheet .me { background: #f3e2b0; }
+.sheet tr.latest td, .sheet tr.latest th { border-bottom-color: var(--ink); }
+.sheet-total { display: block; font-weight: 700; }
+.sheet-detail { display: block; font-size: 14px; color: var(--muted); }
+.sheet-wrap > p { margin: 0; }
+
 /* ---- tablets ------------------------------------------------------------------------ */
 @media (max-width: 900px) {
   .parchment { padding: 24px 22px; }
@@ -275,6 +289,8 @@ button.bid { min-width: 48px; font-size: 24px; }
   .cardbtn { zoom: 0.54; }
   .hand.many .cardbtn + .cardbtn { margin-left: -70px; }
   .showcase .cardwrap { zoom: 0.42; }
+  .sheet { font-size: 16px; }
+  .sheet th, .sheet td { padding: 3px 6px; }
 }
 
 /* ---- animations ---------------------------------------------------------------------- */

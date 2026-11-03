@@ -111,6 +111,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const top = [...view.players].sort((a, b) => b.score - a.score)[0];
 
+  // ---- score sheet: every round so far; opens by itself when the game ends -----------------
+  const [sheetOpen, setSheetOpen] = useState(false);
+  useEffect(() => {
+    if (view.phase === 'gameOver') setSheetOpen(true);
+  }, [view.phase]);
+
   const dealing = usePulse(view.round, 1600, true);
 
   // ---- sound + particles -------------------------------------------------------------------
@@ -207,8 +213,20 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
-        <div className="bar-extra">{headerExtra}</div>
+        <div className="bar-extra">
+          {view.history.length > 0 && (
+            <button aria-expanded={sheetOpen} aria-controls="score-sheet" onClick={() => {
+              play('page');
+              setSheetOpen((o) => !o);
+            }}>
+              {sheetOpen ? 'Hide scores' : 'Score sheet'}
+            </button>
+          )}
+          {headerExtra}
+        </div>
       </header>
+
+      {sheetOpen && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
 
       <section className="shields" aria-label="Scoreboard">
         {view.players.map((p) => (
@@ -461,6 +479,49 @@ function TrumpPanel({ view }: { view: PlayerView }) {
       {label}
       {why && <span className="trump-why">{why}</span>}
     </aside>
+  );
+}
+
+/** Every finished round: each player's bid / tricks won, the points it scored and the running total. */
+function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
+  const lastRound = view.history.at(-1)?.round;
+  return (
+    <section className="sheet-wrap" id="score-sheet" aria-label="Score sheet">
+      <table className="sheet">
+        <thead>
+          <tr>
+            <th scope="col">Round</th>
+            {view.players.map((p) => (
+              <th key={p.id} scope="col" className={!hotseat && p.id === view.you ? 'me' : undefined}>{p.name}</th>
+            ))}
+          </tr>
+        </thead>
+        <tbody>
+          {view.history.map((r) => (
+            <tr key={r.round} className={r.round === lastRound ? 'latest' : undefined}>
+              <th scope="row">
+                {r.round}
+                {r.trumpSuit
+                  ? <SuitIcon suit={r.trumpSuit} size={14} label={`trump ${SUIT_NAME[r.trumpSuit]}`} />
+                  : <span className="sheet-notrump" title="No trump">–</span>}
+              </th>
+              {view.players.map((p) => {
+                const d = r.scoreDelta[p.id] ?? 0;
+                return (
+                  <td key={p.id} className={!hotseat && p.id === view.you ? 'me' : undefined}>
+                    <span className="sheet-total">{r.totals[p.id]}</span>
+                    <span className="sheet-detail">
+                      {r.bids[p.id]}/{r.tricksWon[p.id]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span>
+                    </span>
+                  </td>
+                );
+              })}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">Each cell: total, then bid / won and the points that round.</p>
+    </section>
   );
 }
 
