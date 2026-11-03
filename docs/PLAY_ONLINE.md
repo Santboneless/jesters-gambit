@@ -1,5 +1,7 @@
 # Play online with friends (your PC + Cloudflare Tunnel)
 
+> For a permanent address that doesn't need your PC, see [DEPLOY.md](DEPLOY.md) (Fly.io).
+
 The game server runs on your computer. Cloudflare Tunnel gives it a public `https://…trycloudflare.com` link that your friends open in their browser. Nothing to install for them, and no router or firewall changes for you.
 
 ## One-time setup (Windows)

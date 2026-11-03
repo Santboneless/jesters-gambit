@@ -18,3 +18,15 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build:web
+
+  # The production image (H02): builds the Dockerfile and checks that the server answers.
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t jesters-gambit .
+      - name: Start the image and call /health
+        run: |
+          docker run -d --name jg -p 8080:8080 jesters-gambit
+          for i in $(seq 1 20); do curl -fsS http://localhost:8080/health && exit 0; sleep 1; done
+          docker logs jg; exit 1
