@@ -21,7 +21,8 @@ jobs:
 
   # Browser tests (Q02): real Chromium against the real server; see e2e/.
   e2e:
-    runs-on: ubuntu-latest
+    # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
