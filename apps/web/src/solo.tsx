@@ -32,13 +32,16 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
   const game = solo?.game;
 
   // Bots take their turns after a short, readable pause (the same pacing as online).
-  const turnKey = game ? `${game.round}|${game.phase}|${currentPlayerId(game)}|${game.completedTricks.length}|${game.currentTrick.length}` : '';
+  const turnKey = game
+    ? `${game.round}|${game.phase}|${currentPlayerId(game)}|${game.completedTricks.length}|${game.currentTrick.length}|${game.tieBreak?.rolls.length ?? 0}|${Object.keys(game.tieBreak?.guesses ?? {}).length}`
+    : '';
   useEffect(() => {
     if (!solo) return;
     const g = solo.game;
     const id = currentPlayerId(g);
-    if (!id || id === YOU || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump')) return;
-    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
+    if (!id || id === YOU || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump' && g.phase !== 'tieBreak')) return;
+    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : g.phase === 'tieBreak' ? BOT_DELAY.guess : BOT_DELAY.chooseTrump;
+    if (g.phase === 'tieBreak' && Object.keys(g.tieBreak?.guesses ?? {}).length === 0) delay += BOT_DELAY.afterRoll;
     if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
     if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
     const t = setTimeout(() => {

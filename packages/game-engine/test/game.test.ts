@@ -38,7 +38,10 @@ function simulate(n: number, seed: number, opts = {}): GameState {
     const pid = currentPlayerId(s);
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
     else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
-    else if (s.phase === 'bidding') {
+    else if (s.phase === 'tieBreak') {
+      const taken = Object.values(s.tieBreak!.guesses);
+      s = must(s, { type: 'guess', playerId: pid!, number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].find((n) => !taken.includes(n))! });
+    } else if (s.phase === 'bidding') {
       let r = applyAction(s, { type: 'bid', playerId: pid!, bid: Math.floor(rng() * (s.round + 1)) });
       if (!r.ok) r = applyAction(s, { type: 'bid', playerId: pid!, bid: 0 });
       if (!r.ok) r = applyAction(s, { type: 'bid', playerId: pid!, bid: 1 });
@@ -418,5 +421,92 @@ describe('player view (no hidden information leaks)', () => {
       assert.deepEqual(getPlayerView(s, p.id).legalCardIds, []);
     }
     assert.deepEqual(getPlayerView(s, null).hand, []);
+  });
+});
+
+describe('tie for first place: dice duel (RULES.md §8)', () => {
+  /** Plays to the end with everyone bidding 0 and playing their first legal card; returns the state at tieBreak/gameOver. */
+  const playOut = (n: number, seed: number): GameState => {
+    let s = createGame({ players: players(n), config: createConfig({ playerCount: n }), seed });
+    while (s.phase !== 'gameOver' && s.phase !== 'tieBreak') {
+      const pid = currentPlayerId(s);
+      if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
+      else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
+      else if (s.phase === 'bidding') {
+        const r = applyAction(s, { type: 'bid', playerId: pid!, bid: 0 });
+        s = r.ok ? r.state : must(s, { type: 'bid', playerId: pid!, bid: 1 });
+      } else s = must(s, { type: 'play', playerId: pid!, cardId: legalPlaysInState(s, pid!)[0]!.id });
+    }
+    return s;
+  };
+  const findTie = (): GameState => {
+    for (let seed = 1; seed < 400; seed++) {
+      const s = playOut(3, seed);
+      if (s.phase === 'tieBreak') return s;
+    }
+    throw new Error('no tie found');
+  };
+
+  test('a clear winner ends the game directly, with winner set', () => {
+    for (let seed = 1; seed < 50; seed++) {
+      const s = playOut(4, seed);
+      if (s.phase !== 'gameOver') continue;
+      const best = Math.max(...Object.values(s.scores));
+      assert.equal(s.scores[s.winner!], best);
+      assert.equal(s.tieBreak, null);
+      return;
+    }
+    assert.fail('no untied game found');
+  });
+
+  test('tied leaders guess different numbers in turn; the closest to the d20 wins', () => {
+    let s = findTie();
+    const tb = s.tieBreak!;
+    const best = Math.max(...Object.values(s.scores));
+    assert.deepEqual(tb.players, s.players.filter((p) => s.scores[p.id] === best).map((p) => p.id));
+    assert.equal(currentPlayerId(s), tb.order[0]);
+    // Out of turn, out of range, taken numbers are rejected.
+    const second = tb.order[1]!;
+    assert.equal((applyAction(s, { type: 'guess', playerId: second, number: 5 }) as { ok: false; error: { code: string } }).error.code, 'NOT_YOUR_TURN');
+    assert.equal((applyAction(s, { type: 'guess', playerId: tb.order[0]!, number: 21 }) as { ok: false; error: { code: string } }).error.code, 'INVALID_GUESS');
+    s = must(s, { type: 'guess', playerId: tb.order[0]!, number: 10 });
+    assert.equal((applyAction(s, { type: 'guess', playerId: second, number: 10 }) as { ok: false; error: { code: string } }).error.code, 'NUMBER_TAKEN');
+    // Keep guessing until someone wins; every throw must follow the closest rule.
+    let guard = 0;
+    while (s.phase === 'tieBreak') {
+      assert.ok(guard++ < 200);
+      const pid = currentPlayerId(s)!;
+      const taken = Object.values(s.tieBreak!.guesses);
+      const n = [1, 20, 7, 14, 3, 17, 10, 11].find((x) => !taken.includes(x))!;
+      s = must(s, { type: 'guess', playerId: pid, number: n });
+    }
+    const rolls = s.tieBreak!.rolls;
+    for (const r of rolls) {
+      const d = (id: string) => Math.abs(r.guesses[id]! - r.roll);
+      const min = Math.min(...Object.keys(r.guesses).map(d));
+      assert.deepEqual(r.closest.sort(), Object.keys(r.guesses).filter((id) => d(id) === min).sort());
+      assert.ok(r.roll >= 1 && r.roll <= 20);
+    }
+    assert.equal(rolls.at(-1)!.closest.length, 1);
+    assert.equal(s.winner, rolls.at(-1)!.closest[0]);
+    assert.equal(getPlayerView(s, s.players[0]!.id).winner, s.winner);
+  });
+
+  test('equally close players go again, and the first guesser changes', () => {
+    // Find a throw that ends in a tie by trying guess pairs symmetric around possible rolls.
+    for (let seed = 1; seed < 400; seed++) {
+      const s0 = playOut(3, seed);
+      if (s0.phase !== 'tieBreak' || s0.tieBreak!.players.length !== 2) continue;
+      for (const [a, b] of [[9, 11], [8, 12], [5, 15], [1, 19], [2, 20], [10, 12], [3, 17], [6, 14], [4, 16], [7, 13]] as const) {
+        let s = must(s0, { type: 'guess', playerId: currentPlayerId(s0)!, number: a });
+        s = must(s, { type: 'guess', playerId: currentPlayerId(s)!, number: b });
+        if (s.phase !== 'tieBreak') continue;
+        assert.equal(s.tieBreak!.rolls.length, 1);
+        assert.equal(s.tieBreak!.rolls[0]!.roll, (a + b) / 2);
+        assert.equal(currentPlayerId(s), s0.tieBreak!.order[1], 'the other player guesses first now');
+        return;
+      }
+    }
+    assert.fail('no repeated throw found');
   });
 });

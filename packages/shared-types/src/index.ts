@@ -14,7 +14,7 @@ export const ROUND_BREAK_MS = 5000;
 export type RoomCode = string; // e.g. "K7QF"
 
 /** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
-export const BOT_DELAY = { bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600 };
+export const BOT_DELAY = { bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600, guess: 1200, afterRoll: 2600 };
 /** How long the game waits for a disconnected player before a bot plays for them. */
 export const STAND_IN_AFTER_MS = 15_000;
 /** The level of the bot that stands in for a disconnected player. */
@@ -65,7 +65,9 @@ export type RoomView = {
 export type ClientAction =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number }
-  | { type: 'play'; cardId: string };
+  | { type: 'play'; cardId: string }
+  /** Dice duel for a tie for first place: your number from 1 to 20. */
+  | { type: 'guess'; number: number };
 
 export type ClientMessage =
   | { t: 'create'; name: string }

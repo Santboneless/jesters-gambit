@@ -14,6 +14,8 @@ The conversion commands are in `tools/sounds/README.md`.
 | shuffle.mp3 | Casino Audio 1.1 | card-shuffle.ogg (trimmed) |
 | sweep.mp3 | Casino Audio 1.1 | card-fan-1.ogg |
 | chip-1, chip-2.mp3 | Casino Audio 1.1 | chips-stack-1, 3.ogg |
+| dice-shake.mp3 | Casino Audio 1.1 | dice-shake-1.ogg |
+| dice-1, dice-2.mp3 | Casino Audio 1.1 | dice-throw-1, 3.ogg |
 | coins.mp3 | RPG Audio | handleCoins.ogg |
 | page.mp3 | RPG Audio | bookFlip1.ogg |
 | click.mp3 | Interface Sounds | click_002.ogg |

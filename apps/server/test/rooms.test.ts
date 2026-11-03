@@ -210,6 +210,7 @@ describe('game over the wire', () => {
       const mineIds = new Set(mine.hand.map((h) => h.id));
       for (const other of clients) if (other !== c) assert.ok(other.view!.hand.every((h) => !mineIds.has(h.id)));
       if (mine.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
+      else if (mine.phase === 'tieBreak') act(mgr, c, { type: 'guess', number: [3, 9, 15, 18].find((x) => !Object.values(mine.tieBreak!.guesses).includes(x)) });
       else if (mine.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
       else act(mgr, c, { type: 'play', cardId: mine.legalCardIds[0] });
     }
@@ -309,6 +310,7 @@ describe('bots', () => {
       if (human && v.phase !== 'roundOver') {
         const mine = human.view!;
         if (mine.phase === 'chooseTrump') act(mgr, human, { type: 'chooseTrump', suit: 'spades' });
+        else if (mine.phase === 'tieBreak') act(mgr, human, { type: 'guess', number: [3, 9, 15, 18].find((x) => !Object.values(mine.tieBreak!.guesses).includes(x)) });
         else if (mine.phase === 'bidding') act(mgr, human, { type: 'bid', bid: 0 });
         else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
       } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);

@@ -314,6 +314,11 @@ export function Rules({ onClose }: { onClose: () => void }) {
             <MiniSeat name="Cleo" score={60} delta={20} />
           </div>
         </Shot>
+        <p>
+          <b>Tie for first place?</b> A dice duel decides. Each tied player, in turn, picks a number from 1 to 20 that nobody
+          else has taken. A 20-sided die is rolled and the closest number wins. Equally close (say 8 and 12 when a 10 is
+          rolled)? Throw again, with a different player picking first.
+        </p>
       </Section>
 
       <Section id="online" n={9} title="Playing online">

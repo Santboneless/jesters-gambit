@@ -4,7 +4,7 @@ import { useSyncExternalStore } from 'react';
 
 export type SampleName =
   | 'play' | 'deal' | 'shuffle' | 'sweep' | 'chip' | 'coins' | 'page'
-  | 'click' | 'toggle' | 'select' | 'error' | 'turn'
+  | 'click' | 'toggle' | 'select' | 'error' | 'turn' | 'dice-shake' | 'dice'
   | 'round-good' | 'round-bad' | 'round-start' | 'game-over' | 'trick-won';
 
 /** Files in /sounds (see public/sounds/CREDITS.md); several files = random variation. */
@@ -14,6 +14,8 @@ const FILES: Record<SampleName, string[]> = {
   shuffle: ['shuffle'],
   sweep: ['sweep'],
   chip: ['chip-1', 'chip-2'],
+  'dice-shake': ['dice-shake'],
+  dice: ['dice-1', 'dice-2'],
   coins: ['coins'],
   page: ['page'],
   click: ['click'],
@@ -150,6 +152,8 @@ export function duckMusic(level: number, seconds: number) {
 /** How much each effect dips the music, and for how long (seconds; null = the sound's length). */
 const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
   play: [0.55, 0.7],
+  'dice-shake': [0.4, 1.2],
+  dice: [0.4, 1.4],
   sweep: [0.6, 0.6],
   'trick-won': [0.45, null],
   coins: [0.45, null],

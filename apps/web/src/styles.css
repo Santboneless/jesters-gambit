@@ -576,3 +576,36 @@ button.bid { min-width: 48px; font-size: 24px; }
   .seat-stats { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
   .seat-stats .sep { display: none; }
 }
+
+/* ---- dice duel (tie for first place) ---------------------------------------------------- */
+.dice-duel {
+  width: min(560px, 100%); margin: 6px auto 4px; padding: 12px 14px; display: grid; gap: 8px; justify-items: center;
+  background: #f3e6c4; border: 3px solid var(--ink); box-shadow: 0 4px 0 #00000033;
+}
+.dice-duel h3 { margin: 0; font-size: 28px; }
+.dice-duel > p { margin: 0; text-align: center; }
+.duel-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
+.d20 {
+  width: 96px; height: 104px; display: grid; place-items: center; color: #fff6c8;
+  background: linear-gradient(160deg, #9b1c12 0%, #c8352a 45%, #7e1d18 100%);
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  font-size: 40px; text-shadow: 2px 2px 0 #3b0d08;
+}
+.d20.blank { background: linear-gradient(160deg, #6b5a44, #8a7658 45%, #4a3e30); }
+.d20.rolling { animation: d20-roll 0.28s steps(4) infinite; }
+@keyframes d20-roll { 25% { transform: rotate(-14deg) translateY(-6px); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg) translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .d20.rolling { animation: none; } }
+.duel-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 180px; }
+.duel-players li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 10px; border: 2px solid #b8a27a; background: #f7ecd2; }
+.duel-players li.picking { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
+.duel-players li.won { background: #7bd34a; border-color: #1f3a10; }
+.duel-players li.tied { background: #f4d6cc; border-color: #c8352a; }
+.duel-guess { min-width: 2ch; text-align: right; }
+.duel-status { font-size: 22px; margin: 0; text-align: center; }
+.duel-numbers { display: grid; grid-template-columns: repeat(10, minmax(36px, 1fr)); gap: 6px; width: 100%; }
+.duel-numbers .bid { min-width: 0; padding: 6px 0; }
+.duel-history { margin: 0; padding-left: 22px; font-size: 16px; color: var(--muted); justify-self: start; }
+@media (max-width: 640px) {
+  .duel-numbers { grid-template-columns: repeat(5, 1fr); }
+  .d20 { width: 76px; height: 82px; font-size: 32px; }
+}

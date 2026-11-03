@@ -1,7 +1,7 @@
 // The game table, driven only by a PlayerView. Used by the online game and by practice mode.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { SUITS, ledSuit, sortHand } from '@wizard/game-engine';
+import { DIE_SIDES, SUITS, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
@@ -40,13 +40,18 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
   const who = hotseat ? nameOf(actor) : 'Your turn';
-  const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
+  // The round summary stays up for the dice duel too.
+  const roundOver = view.phase === 'roundOver' || view.phase === 'tieBreak' || view.phase === 'gameOver';
+  // While the deciding die is still rolling on screen, don't give the result away.
+  const duelRolling = usePulse(view.tieBreak?.rolls.length ?? 0, 1100);
+  const decided = view.phase === 'gameOver' && !duelRolling;
   const last = view.history.at(-1);
 
   let prompt: string;
   let hint = '';
   if (view.phase === 'roundOver') prompt = `Round ${view.round} complete`;
-  else if (view.phase === 'gameOver') prompt = 'Game over';
+  else if (view.phase === 'tieBreak') prompt = 'Tie for first place!';
+  else if (view.phase === 'gameOver') prompt = duelRolling ? 'Tie for first place!' : 'Game over';
   else if (!myTurn) {
     const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
@@ -109,7 +114,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     setHerald({ id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
-  const top = [...view.players].sort((a, b) => b.score - a.score)[0];
+  const champion = view.players.find((p) => p.id === view.winner) ?? null;
+  const byDuel = (view.tieBreak?.rolls.length ?? 0) > 0;
 
   const dealing = usePulse(view.round, 1600, true);
 
@@ -149,8 +155,17 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
+  const prevPhase = useRef(view.phase);
   useEffect(() => {
+    const was = prevPhase.current;
+    prevPhase.current = view.phase;
     if (!roundOver || !last) return;
+    // The dice duel just ended: the scores were already celebrated, only the fanfare is left
+    // (after the die has landed).
+    if (was === 'tieBreak' && view.phase === 'gameOver') {
+      play('game-over', { delay: 1500 });
+      return;
+    }
     const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
     if (view.phase === 'gameOver') play('game-over', { delay: 300 });
     else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 });
@@ -260,10 +275,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
       <section className="prompt" aria-live="polite">
         {roundOver ? (
-          <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+          <h2 className="ribbon" key={`${view.round}-${view.phase}-${decided}`}>
             {prompt}
             <span className="ribbon-sub">
-              {view.phase === 'gameOver' && top ? `${top.name} wins with ${top.score} points` : 'Scores are in'}
+              {decided && champion
+                ? `${champion.name} wins with ${champion.score} points${byDuel ? ' and the dice duel' : ''}`
+                : view.phase === 'tieBreak' || view.phase === 'gameOver'
+                  ? 'Dice duel: the closest guess to a 20-sided die wins'
+                  : 'Scores are in'}
             </span>
           </h2>
         ) : (
@@ -304,11 +323,17 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           </div>
         )}
 
+        {view.tieBreak && (
+          <DiceDuel view={view} myTurn={myTurn} hotseat={!!hotseat} nameOf={nameOf} onGuess={(n) => send({ type: 'guess', number: n })} />
+        )}
+
         {roundOver && (
-          <RoundSummary view={view}>
+          <RoundSummary view={view} decided={decided}>
             {view.phase === 'roundOver'
               ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
-              : gameOverExtra}
+              : decided
+                ? gameOverExtra
+                : null}
           </RoundSummary>
         )}
       </section>
@@ -464,10 +489,12 @@ function TrumpPanel({ view }: { view: PlayerView }) {
   );
 }
 
-function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
+function RoundSummary({ view, decided, children }: { view: PlayerView; decided: boolean; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
-  const ranking = [...view.players].sort((a, b) => b.score - a.score);
+  // Highest score first; on equal scores, the dice duel's winner comes first.
+  const w = decided ? view.winner : null;
+  const ranking = [...view.players].sort((a, b) => b.score - a.score || (b.id === w ? 1 : 0) - (a.id === w ? 1 : 0));
   return (
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
@@ -486,8 +513,110 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
           ))}
         </tbody>
       </table>
-      {view.phase === 'gameOver' && <p className="winner">{ranking[0]?.name} wins!</p>}
+      {decided && <p className="winner">{ranking[0]?.name} wins!</p>}
+      {view.tieBreak && !decided && <p className="muted">Tied on {ranking[0]?.score} points: the dice duel decides the winner.</p>}
       {children}
     </div>
+  );
+}
+
+// ---- dice duel ----------------------------------------------------------------------------------
+
+/** Tie for first place (RULES.md §8): pick a free number 1–20, a d20 is rolled, closest wins. */
+function DiceDuel({ view, myTurn, hotseat, nameOf, onGuess }: {
+  view: PlayerView;
+  myTurn: boolean;
+  hotseat: boolean;
+  nameOf: (id: string | null) => string;
+  onGuess: (n: number) => void;
+}) {
+  const tb = view.tieBreak!;
+  const lastRoll = tb.rolls.at(-1) ?? null;
+  const count = tb.rolls.length;
+  const [face, setFace] = useState<number | null>(lastRoll?.roll ?? null);
+  const [rolling, setRolling] = useState(false);
+  const seen = useRef(count);
+  const later = useTimers();
+  useEffect(() => {
+    if (count === seen.current) return;
+    seen.current = count;
+    const final = tb.rolls.at(-1)!.roll;
+    if (reducedMotion()) {
+      setFace(final);
+      play('dice');
+      return;
+    }
+    setRolling(true);
+    play('dice-shake');
+    const iv = setInterval(() => setFace(1 + Math.floor(Math.random() * DIE_SIDES)), 70);
+    later(() => {
+      clearInterval(iv);
+      setFace(final);
+      setRolling(false);
+      play('dice');
+    }, 1100);
+    return () => clearInterval(iv);
+  }, [count]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const open = view.phase === 'tieBreak';
+  const guesser = open ? view.currentPlayer : null;
+  const taken = new Set(Object.values(tb.guesses));
+  const canPick = open && myTurn && !rolling;
+  // While the die rolls, keep showing the guesses of the throw being rolled.
+  const shownGuesses = (rolling || !open) && lastRoll ? lastRoll.guesses : tb.guesses;
+  const rowPlayers = rolling && lastRoll ? Object.keys(lastRoll.guesses) : open ? tb.order : Object.keys(lastRoll?.guesses ?? {});
+
+  let status: string;
+  if (rolling) status = 'Rolling…';
+  else if (!open && view.winner) status = `${nameOf(view.winner)} was closest and wins!`;
+  else if (lastRoll && lastRoll.closest.length > 1)
+    status = `Rolled ${lastRoll.roll}: ${lastRoll.closest.map(nameOf).join(' and ')} were equally close. Throw again!`;
+  else if (canPick) status = hotseat ? `${nameOf(guesser)}: pick a number nobody has taken` : 'Your turn: pick a number nobody has taken';
+  else status = `Waiting for ${nameOf(guesser)} to pick a number…`;
+
+  return (
+    <section className="dice-duel" aria-label="Dice duel">
+      <h3>Dice duel{count > 0 ? ` · throw ${open && !rolling ? count + 1 : count}` : ''}</h3>
+      <p className="muted small">
+        Each tied player picks a different number from 1 to {DIE_SIDES}. A {DIE_SIDES}-sided die is rolled and the closest number wins. Equally close? Throw again.
+      </p>
+      <div className="duel-row">
+        <div className={`d20 ${rolling ? 'rolling' : ''} ${face === null ? 'blank' : ''}`} aria-live="polite" aria-label={face === null ? 'Die not rolled yet' : `Die shows ${face}`}>
+          <span>{face ?? '?'}</span>
+        </div>
+        <ul className="duel-players">
+          {rowPlayers.map((id) => {
+            const g = shownGuesses[id];
+            const won = !rolling && lastRoll && !open && view.winner === id;
+            const tied = !rolling && lastRoll && open && lastRoll.closest.includes(id);
+            return (
+              <li key={id} className={`${id === guesser && !rolling ? 'picking' : ''} ${won ? 'won' : ''} ${tied ? 'tied' : ''}`}>
+                <span className="duel-name">{nameOf(id)}</span>
+                <span className="duel-guess">{g ?? (id === guesser ? '…' : '?')}</span>
+              </li>
+            );
+          })}
+        </ul>
+      </div>
+      <p className="duel-status">{status}</p>
+      {canPick && (
+        <div className="duel-numbers" role="group" aria-label="Pick a number">
+          {Array.from({ length: DIE_SIDES }, (_, i) => i + 1).map((n) => (
+            <button key={n} className="bid" disabled={taken.has(n)} onClick={() => { play('select'); onGuess(n); }}>
+              {n}
+            </button>
+          ))}
+        </div>
+      )}
+      {count > 1 && (
+        <ol className="duel-history">
+          {tb.rolls.slice(0, rolling ? -1 : undefined).map((r, i) => (
+            <li key={i}>
+              Throw {i + 1}: rolled {r.roll}. {Object.entries(r.guesses).map(([id, g]) => `${nameOf(id)} ${g}`).join(', ')}.
+            </li>
+          ))}
+        </ol>
+      )}
+    </section>
   );
 }

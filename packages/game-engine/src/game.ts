@@ -1,5 +1,5 @@
 // Game state machine. `applyAction` is the single entry point for every change:
-//   chooseTrump → bidding → playing → roundOver → (next round) … → gameOver
+//   chooseTrump → bidding → playing → roundOver → (next round) … → [tieBreak →] gameOver
 // It never mutates its input and never throws for player mistakes; it returns
 // { ok: false, error } so the server can reject the action and keep the room intact.
 
@@ -7,7 +7,7 @@ import { clone } from './clone.ts';
 import { createDeck } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
-import { SUITS } from './types.ts';
+import { DIE_SIDES, SUITS } from './types.ts';
 import type {
   Action,
   Card,
@@ -55,6 +55,8 @@ export function createGame({ players, config, seed }: CreateGameOptions): GameSt
     completedTricks: [],
     scores: zero(),
     history: [],
+    tieBreak: null,
+    winner: null,
   };
   return startRound(base);
 }
@@ -123,6 +125,10 @@ export function legalPlaysInState(state: GameState, playerId: PlayerId): Card[] 
 
 export function currentPlayerId(state: GameState): PlayerId | null {
   if (state.phase === 'roundOver' || state.phase === 'gameOver') return null;
+  if (state.phase === 'tieBreak') {
+    const tb = state.tieBreak;
+    return tb?.order.find((id) => tb.guesses[id] === undefined) ?? null;
+  }
   return state.players[state.turnIndex]?.id ?? null;
 }
 
@@ -134,6 +140,8 @@ export function applyAction(state: GameState, action: Action): ActionResult {
       return placeBid(state, action.playerId, action.bid);
     case 'play':
       return playCard(state, action.playerId, action.cardId);
+    case 'guess':
+      return guess(state, action.playerId, action.number);
     case 'startNextRound':
       if (state.phase !== 'roundOver') return fail('WRONG_PHASE', 'the round is not over');
       return { ok: true, state: startRound(state) };
@@ -248,7 +256,56 @@ function finishRound(s: GameState): void {
     result.totals[id] = s.scores[id] as number;
   }
   s.history.push(result);
-  s.phase = s.round === s.config.rounds ? 'gameOver' : 'roundOver';
+  if (s.round < s.config.rounds) {
+    s.phase = 'roundOver';
+    return;
+  }
+  const best = Math.max(...s.players.map((p) => s.scores[p.id] ?? 0));
+  const leaders = s.players.filter((p) => s.scores[p.id] === best).map((p) => p.id);
+  if (leaders.length === 1) {
+    s.phase = 'gameOver';
+    s.winner = leaders[0]!;
+    return;
+  }
+  // Tie for first place: dice duel (RULES.md §8).
+  s.phase = 'tieBreak';
+  s.tieBreak = { players: leaders, order: leaders.slice(), guesses: {}, rolls: [] };
+}
+
+/**
+ * Dice duel: the tied players guess, one after another, a number from 1 to DIE_SIDES that nobody
+ * has taken in this throw. After the last guess the die is rolled (seeded, like the deals): the
+ * closest guess wins. Players equally close go again, and the first guesser changes every throw.
+ */
+function guess(state: GameState, playerId: PlayerId, n: unknown): ActionResult {
+  if (state.phase !== 'tieBreak' || !state.tieBreak) return fail('WRONG_PHASE', 'there is no dice duel');
+  const err = checkTurn(state, playerId);
+  if (err) return { ok: false, error: err };
+  if (typeof n !== 'number' || !Number.isInteger(n) || n < 1 || n > DIE_SIDES) {
+    return fail('INVALID_GUESS', `guess a whole number from 1 to ${DIE_SIDES}`);
+  }
+  if (Object.values(state.tieBreak.guesses).includes(n)) return fail('NUMBER_TAKEN', `${n} is already taken`);
+
+  const s = clone(state);
+  const tb = s.tieBreak!;
+  tb.guesses[playerId] = n;
+  if (tb.order.some((id) => tb.guesses[id] === undefined)) return { ok: true, state: s };
+
+  const roll = 1 + Math.floor(createRng(roundSeed(s.seed, 10_000 + tb.rolls.length))() * DIE_SIDES);
+  const dist = (id: PlayerId) => Math.abs((tb.guesses[id] as number) - roll);
+  const min = Math.min(...tb.players.map(dist));
+  const closest = tb.players.filter((id) => dist(id) === min);
+  tb.rolls.push({ guesses: { ...tb.guesses }, roll, closest });
+  tb.guesses = {};
+  if (closest.length === 1) {
+    s.phase = 'gameOver';
+    s.winner = closest[0]!;
+    return { ok: true, state: s };
+  }
+  tb.players = closest;
+  const k = tb.rolls.length % closest.length;
+  tb.order = [...closest.slice(k), ...closest.slice(0, k)];
+  return { ok: true, state: s };
 }
 
 function fail(code: ErrorCode, message: string): ActionResult {

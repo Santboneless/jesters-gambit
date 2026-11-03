@@ -13,14 +13,18 @@
 import { createDeck } from './deck.ts';
 import { legalPlays, ledSuit, scoreForRound, trickWinnerIndex } from './rules.ts';
 import type { Card, GameState, PlayedCard, Suit } from './types.ts';
-import { SUITS } from './types.ts';
+import { DIE_SIDES, SUITS } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 export const BOT_LEVELS = ['easy', 'medium', 'hard'] as const;
 export type BotLevel = (typeof BOT_LEVELS)[number];
 
 /** A bot's move, in the same shape a client sends (the caller adds the playerId). */
-export type BotMove = { type: 'chooseTrump'; suit: Suit } | { type: 'bid'; bid: number } | { type: 'play'; cardId: string };
+export type BotMove =
+  | { type: 'chooseTrump'; suit: Suit }
+  | { type: 'bid'; bid: number }
+  | { type: 'play'; cardId: string }
+  | { type: 'guess'; number: number };
 
 export type BotOptions = {
   rng?: () => number;
@@ -51,9 +55,38 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
           : choosePlay(view, level, ctx, rng);
       return id ? { type: 'play', cardId: id } : null;
     }
+    case 'tieBreak':
+      return { type: 'guess', number: chooseGuess(view, level, rng) };
     default:
       return null;
   }
+}
+
+/**
+ * Dice duel guess. Easy: any free number. Medium/hard: the free number that is strictly closest
+ * to the most die faces, given the guesses already made this throw (ties count half).
+ */
+function chooseGuess(view: PlayerView, level: BotLevel, rng: () => number): number {
+  const taken = Object.values(view.tieBreak?.guesses ?? {});
+  const free = Array.from({ length: DIE_SIDES }, (_, i) => i + 1).filter((n) => !taken.includes(n));
+  if (level === 'easy' || free.length === 0) return free[Math.floor(rng() * free.length)] ?? 1;
+  // First to guess: the middle of the die leaves the others the least room.
+  if (taken.length === 0) return rng() < 0.5 ? DIE_SIDES / 2 : DIE_SIDES / 2 + 1;
+  let best: number[] = [];
+  let bestScore = -1;
+  for (const n of free) {
+    let score = 0;
+    for (let r = 1; r <= DIE_SIDES; r++) {
+      const mine = Math.abs(n - r);
+      const other = taken.length ? Math.min(...taken.map((t) => Math.abs(t - r))) : Infinity;
+      score += mine < other ? 1 : mine === other ? 0.5 : 0;
+    }
+    if (score > bestScore + 1e-9) {
+      bestScore = score;
+      best = [n];
+    } else if (Math.abs(score - bestScore) < 1e-9) best.push(n);
+  }
+  return best[Math.floor(rng() * best.length)]!;
 }
 
 // ---- what the bot knows about the cards it cannot see -------------------------------------

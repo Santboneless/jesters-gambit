@@ -87,7 +87,24 @@ export type RoundResult = {
   totals: Record<PlayerId, number>;
 };
 
-export type Phase = 'chooseTrump' | 'bidding' | 'playing' | 'roundOver' | 'gameOver';
+/** `tieBreak`: the game is over but several players share the top score: dice duel (RULES.md §8). */
+export type Phase = 'chooseTrump' | 'bidding' | 'playing' | 'roundOver' | 'tieBreak' | 'gameOver';
+
+/** Faces of the tie-break die. */
+export const DIE_SIDES = 20;
+
+/** One throw of the tie-break die: everyone's guess, the result, and who was closest. */
+export type DiceRoll = { guesses: Record<PlayerId, number>; roll: number; closest: PlayerId[] };
+
+export type TieBreak = {
+  /** Players still in the duel (seat order). */
+  players: PlayerId[];
+  /** Guessing order for the current throw (the first guesser changes every throw). */
+  order: PlayerId[];
+  /** Guesses for the current throw so far (public: each player sees the earlier ones). */
+  guesses: Record<PlayerId, number>;
+  rolls: DiceRoll[];
+};
 
 export type GameState = {
   config: GameConfig;
@@ -112,12 +129,17 @@ export type GameState = {
   completedTricks: CompletedTrick[];
   scores: Record<PlayerId, number>;
   history: RoundResult[];
+  /** Dice duel for a tie for first place; null otherwise. */
+  tieBreak: TieBreak | null;
+  /** Set when the game is over: the top scorer, or the dice duel's winner. */
+  winner: PlayerId | null;
 };
 
 export type Action =
   | { type: 'chooseTrump'; playerId: PlayerId; suit: Suit }
   | { type: 'bid'; playerId: PlayerId; bid: number }
   | { type: 'play'; playerId: PlayerId; cardId: string }
+  | { type: 'guess'; playerId: PlayerId; number: number }
   | { type: 'startNextRound' };
 
 export type ErrorCode =
@@ -129,6 +151,8 @@ export type ErrorCode =
   | 'BID_SUM_FORBIDDEN'
   | 'CARD_NOT_IN_HAND'
   | 'MUST_FOLLOW_SUIT'
+  | 'INVALID_GUESS'
+  | 'NUMBER_TAKEN'
   | 'INVALID_ACTION';
 
 export type EngineError = { code: ErrorCode; message: string };

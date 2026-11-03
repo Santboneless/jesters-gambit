@@ -398,11 +398,11 @@ export class RoomManager {
     room.cancelBot?.();
     room.cancelBot = null;
     const g = room.game;
-    if (room.status !== 'inGame' || !g || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump')) return;
+    if (room.status !== 'inGame' || !g || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump' && g.phase !== 'tieBreak')) return;
     const id = currentPlayerId(g);
     const seat = room.seats.find((s) => s.id === id);
     if (!id || !seat) return;
-    const key = `${g.round}|${g.phase}|${id}|${g.completedTricks.length}|${g.currentTrick.length}`;
+    const key = `${g.round}|${g.phase}|${id}|${g.completedTricks.length}|${g.currentTrick.length}|${g.tieBreak?.rolls.length ?? 0}`;
     if (key !== room.turnKey) {
       room.turnKey = key;
       room.turnSince = this.now();
@@ -411,7 +411,9 @@ export class RoomManager {
     if (!seat.bot && !away) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back.
     if (!room.seats.some((s) => s.clients.size > 0)) return;
-    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
+    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : g.phase === 'tieBreak' ? BOT_DELAY.guess : BOT_DELAY.chooseTrump;
+    // Dice duel: let people read the final scores first, and watch the die land after each throw.
+    if (g.phase === 'tieBreak' && Object.keys(g.tieBreak?.guesses ?? {}).length === 0) delay += BOT_DELAY.afterRoll;
     if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
     if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
     if (away && !seat.standIn) {
@@ -708,6 +710,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       if (a.type === 'bid' && typeof a.bid === 'number') action = { type: 'bid', bid: a.bid };
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
       else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
+      else if (a.type === 'guess' && typeof a.number === 'number') action = { type: 'guess', number: a.number };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }
     default:

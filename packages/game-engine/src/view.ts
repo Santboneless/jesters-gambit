@@ -13,6 +13,7 @@ import type {
   Player,
   PlayerId,
   RoundResult,
+  TieBreak,
   TrumpState,
 } from './types.ts';
 
@@ -40,6 +41,10 @@ export type PlayerView = {
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
+  /** Dice duel for a tie for first place (public). */
+  tieBreak: TieBreak | null;
+  /** Set once the game is over. */
+  winner: PlayerId | null;
 };
 
 /** Pass `null` for a spectator view (no private hand). */
@@ -73,5 +78,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     hand,
     legalCardIds: legal,
     history: state.history,
+    tieBreak: state.tieBreak ?? null,
+    winner: state.winner ?? null,
   });
 }

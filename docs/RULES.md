@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8; not built yet, until then ties are shown in table order).
+5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
 
 ## 3. Playing a card
 
@@ -102,16 +102,29 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 - **Solo mode:** "Play vs bots" on the home page: you against 2–11 bots of one level, played in your browser.
 - Bots only know what a player in their seat would know (their own hand, the table, the bids; hard bots also remember the cards played earlier in the round). See D-024.
 
-## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
+## 8. Ties for first place: the dice duel (Q5; rule updated and built 2026-11-03)
 
-Planned (F06). If two or more players share the highest total at the end:
+If two or more players share the highest total at the end of the last round, the game goes to a **dice duel** (phase `tieBreak`):
 
-1. A 20-sided die (d20) is rolled for the tied players.
-2. Before each roll, every tied player guesses a number from 1 to 20, one after another. **A number already taken this roll cannot be chosen** by another tied player.
-3. The die is rolled (by the server). The player whose number comes up **wins the game**. If nobody guessed it, the duel goes on with another roll.
-4. **The first guesser changes every roll** (rotating through the tied players), so nobody always gets first pick.
+1. The tied players guess, one after another, a whole number from **1 to 20**. **A number already taken in this throw can't be chosen again**, so everyone sees the earlier guesses before picking.
+2. A 20-sided die is rolled (by the server, with the game's secret seed, like the deals).
+3. The guess **closest to the roll wins** the game.
+4. If two or more players are **equally close** (e.g. guesses 8 and 12, roll 10), only they throw again, with new guesses. **The first guesser changes every throw.**
+5. Ties for other places are shown as shared places; the duel only decides the winner.
 
-*To confirm:* with 3+ tied players, does the duel only decide the winner (others stay tied for 2nd) or the full order? Proposal: winner only. Ties for other places are simply shown as shared places. Note on pace: with 2 tied players each roll has a 2-in-20 chance of a hit, so a duel takes about 10 rolls on average; a quick roll animation keeps that short (or each player could pick 2 numbers).
+How often a throw ends in a tie, if everyone picks a random free number (exact enumeration over all guesses and rolls):
+
+| Tied players | Chance a throw has no winner | Average throws needed |
+|---|---|---|
+| 2 | 2.4 % | 1.02 |
+| 3 | 4.6 % | 1.05 |
+| 4 | 6.7 % | 1.07 |
+| 5 | 8.6 % | 1.09 |
+| 6 | 10.4 % | 1.11 |
+| 8 | 13.2 % | 1.14 |
+| 12 | 16.0 % | 1.16 |
+
+A repeated throw almost always has just 2 players left. Two players can only tie when their numbers have the same parity (both odd or both even) and the roll lands exactly halfway. So at most 1 throw in 20 (5 %) fails, and never if the second player picks a number next to the first one. Bots open with 10 or 11 and then pick the number closest to the most faces.
 
 ## Decided questions
 
@@ -121,5 +134,5 @@ Planned (F06). If two or more players share the highest total at the end:
 | Q2 | "Last trick" review button? | **No, only the trick on the table.** Remembering played cards is part of the challenge (D-019). |
 | Q3 | Expanded mode: ranks 1–27 as numbers or bands? | **Deferred** to the expanded-deck phase (X01–X02). |
 | Q4 | Disconnect mid-game? | After 15 s on their turn, a **medium bot stands in** until they reconnect; bots can also be added to rooms, and there is a solo mode (§7, D-020, D-024; built 1 Nov). |
-| Q5 | Ties in the final score? | **Dice duel** for first place (§8, D-021). |
+| Q5 | Ties in the final score? | **Dice duel** for first place: the closest guess to a d20 wins (§8, D-021, D-031; built 3 Nov). |
 | Q6 | Project name? | **Jester's Gambit** (chosen 1 Nov, D-023). A trademark/domain check and the rights review still come before any public launch. |
