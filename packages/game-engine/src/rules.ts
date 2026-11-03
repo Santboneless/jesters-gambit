@@ -6,12 +6,17 @@ import type { Card, PlayedCard, Suit } from './types.ts';
 /**
  * The suit players must follow in the current trick, or null if anything may be played.
  * - Jesters never set a suit; the first number card after leading Jesters does.
- * - If a Wizard appears before any number card, the trick is "free" for everyone.
+ * - A Wizard before any number card: by default (official rules) the trick is "free" for
+ *   everyone. With `colourAfterWizardLead` (house rule, D-025) Wizards are skipped like
+ *   Jesters, so the first coloured card played sets the colour to follow.
  */
-export function ledSuit(trick: readonly PlayedCard[]): Suit | null {
+export function ledSuit(trick: readonly PlayedCard[], colourAfterWizardLead = false): Suit | null {
   for (const { card } of trick) {
     if (card.kind === 'jester') continue;
-    if (card.kind === 'wizard') return null;
+    if (card.kind === 'wizard') {
+      if (colourAfterWizardLead) continue;
+      return null;
+    }
     return card.suit;
   }
   return null;
@@ -25,6 +30,8 @@ export type PlayOptions = {
    * Official rules (false): trump only when you have no card of the led suit.
    */
   mayTrumpInsteadOfFollowing?: boolean;
+  /** House rule: after a Wizard lead, the first coloured card still sets the colour to follow. */
+  colourAfterWizardLead?: boolean;
 };
 
 /**
@@ -34,7 +41,7 @@ export type PlayOptions = {
  * - Not holding the led suit: anything.
  */
 export function legalPlays(hand: readonly Card[], trick: readonly PlayedCard[], opts: PlayOptions = {}): Card[] {
-  const suit = ledSuit(trick);
+  const suit = ledSuit(trick, opts.colourAfterWizardLead ?? false);
   if (suit === null) return hand.slice();
   const canFollow = hand.some((c) => c.kind === 'number' && c.suit === suit);
   if (!canFollow) return hand.slice();

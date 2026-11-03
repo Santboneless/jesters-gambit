@@ -72,6 +72,28 @@ describe('house rule: trump instead of following (mayTrumpInsteadOfFollowing)', 
   });
 });
 
+describe('house rule: colour after a Wizard lead (colourAfterWizardLead, D-025)', () => {
+  const hand = [num('hearts', 2), num('clubs', 9), num('spades', 4), jes()];
+  test('a Wizard lead: the first coloured card after it sets the colour to follow', () => {
+    assert.equal(ledSuit(trick(wiz(), num('hearts', 7)), true), 'hearts');
+    const r = legalPlays(hand, trick(wiz(), num('hearts', 7)), { colourAfterWizardLead: true }).map((c) => c.id);
+    assert.deepEqual(r.sort(), [hand[0]!.id, hand[3]!.id].sort()); // hearts or a special card
+  });
+  test('a chain of Wizards and Jesters: the first coloured card counts', () => {
+    assert.equal(ledSuit(trick(jes(), wiz(), jes(), num('clubs', 3), num('hearts', 12)), true), 'clubs');
+    assert.equal(ledSuit(trick(wiz(), jes()), true), null); // no colour yet: anything goes
+  });
+  test('right after the Wizard (no colour yet) anything may be played', () => {
+    assert.equal(legalPlays(hand, trick(wiz()), { colourAfterWizardLead: true }).length, 4);
+  });
+  test('official rule (off): after a Wizard lead nobody has to follow', () => {
+    assert.equal(legalPlays(hand, trick(wiz(), num('hearts', 7)), { colourAfterWizardLead: false }).length, 4);
+  });
+  test('the Wizard still wins the trick', () => {
+    assert.equal(trickWinnerIndex(trick(wiz(), num('hearts', 7), num('hearts', 13)), 'spades'), 0);
+  });
+});
+
 describe('trump', () => {
   test('highest trump wins over higher led-suit card', () => {
     assert.equal(trickWinnerIndex(trick(num('hearts', 13), num('spades', 2), num('spades', 5)), 'spades'), 2);

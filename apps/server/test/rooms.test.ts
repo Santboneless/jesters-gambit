@@ -45,6 +45,12 @@ const setup = (n: number) => {
   return { mgr, clients, code };
 };
 
+/** Everyone gets ready, then the host starts. */
+const startGame = (mgr: RoomManager, clients: FakeClient[]) => {
+  for (const c of clients) mgr.handle(c, { t: 'ready', ready: true });
+  mgr.handle(clients[0]!, { t: 'start' });
+};
+
 let aid = 0;
 const act = (mgr: RoomManager, c: FakeClient, action: object) =>
   mgr.handle(c, { t: 'action', actionId: `a${++aid}`, action });
@@ -57,15 +63,54 @@ describe('lobby', () => {
     assert.equal(clients[0]!.room.players[0]!.isHost, true);
   });
 
-  test('duplicate names get a suffix; unknown code is rejected', () => {
-    const { mgr, clients, code } = setup(1);
+  test('same name: both join, the later one is flagged and must rename before getting ready', () => {
+    const { mgr, clients, code } = setup(2);
     const b = new FakeClient();
     mgr.handle(b, { t: 'join', code, name: 'ana' });
-    assert.equal(b.room.players[1]!.name, 'ana 2');
+    const row = () => b.room.players.find((p) => p.id === b.me)!;
+    assert.equal(row().name, 'ana');
+    assert.equal(row().nameTaken, true);
+    assert.equal(clients[0]!.room.players[0]!.nameTaken, false); // the first Ana keeps her name
+    mgr.handle(b, { t: 'ready', ready: true });
+    assert.equal(b.last('error')!.code, 'NAME_TAKEN');
+    assert.equal(row().ready, false);
+    // The first Ana can get ready.
+    mgr.handle(clients[0]!, { t: 'ready', ready: true });
+    assert.equal(clients[0]!.room.players[0]!.ready, true);
+    // Host can't start while names clash.
+    mgr.handle(clients[1]!, { t: 'ready', ready: true });
+    mgr.handle(clients[0]!, { t: 'start' });
+    assert.equal(clients[0]!.last('error')!.code, 'NAME_TAKEN');
+    // Rename resolves it.
+    mgr.handle(b, { t: 'rename', name: 'Anabelle' });
+    assert.equal(row().nameTaken, false);
+    mgr.handle(b, { t: 'ready', ready: true });
+    assert.equal(row().ready, true);
+    // Renaming clears your own ready; renaming *into* someone's later name unreadies them.
+    mgr.handle(clients[0]!, { t: 'rename', name: 'P2' });
+    assert.equal(clients[1]!.room.players.find((p) => p.id === clients[1]!.me)!.nameTaken, true);
+    assert.equal(clients[1]!.room.players.find((p) => p.id === clients[1]!.me)!.ready, false);
+    assert.equal(clients[0]!.room.players[0]!.ready, false);
     const c = new FakeClient();
     mgr.handle(c, { t: 'join', code: 'ZZZZ', name: 'x' });
     assert.equal(c.last('error')!.code, 'ROOM_NOT_FOUND');
-    assert.ok(clients[0]);
+  });
+
+  test('the game only starts when every human is ready; rule changes clear "ready"', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    mgr.handle(clients[0]!, { t: 'ready', ready: true });
+    mgr.handle(clients[1]!, { t: 'ready', ready: true });
+    mgr.handle(clients[0]!, { t: 'start' });
+    assert.equal(clients[0]!.last('error')!.code, 'NOT_READY');
+    assert.match(clients[0]!.last('error')!.message, /P3/);
+    mgr.handle(clients[2]!, { t: 'ready', ready: true });
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, forbidBidSumEqualsHandSize: true } });
+    assert.ok(clients[0]!.room.players.every((p) => p.ready === (p.bot !== null)));
+    startGame(mgr, clients);
+    assert.equal(clients[0]!.room.status, 'inGame');
+    mgr.handle(clients[1]!, { t: 'rename', name: 'Zed' });
+    assert.equal(clients[1]!.last('error')!.code, 'GAME_IN_PROGRESS');
   });
 
   test('only the host can change settings and start; needs 3 players', () => {
@@ -103,7 +148,7 @@ describe('lobby', () => {
 describe('game over the wire', () => {
   test('after a round the server waits, then deals the next round by itself; players cannot skip', () => {
     const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const byId = new Map(clients.map((c) => [c.me, c]));
     // Round 1: one card each. Bid 0, then play.
     for (let i = 0; i < 6 && clients[0]!.view!.phase !== 'roundOver'; i++) {
@@ -135,7 +180,7 @@ describe('game over the wire', () => {
 
   test('ending the game during a round break cancels the automatic deal', () => {
     const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const byId = new Map(clients.map((c) => [c.me, c]));
     while (clients[0]!.view!.phase !== 'roundOver') {
       const c = byId.get(clients[0]!.view!.currentPlayer!)!;
@@ -151,7 +196,7 @@ describe('game over the wire', () => {
 
   test('a full 4-player game; each player sees only their own hand', () => {
     const { mgr, clients } = setup(4);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     assert.equal(clients[0]!.room.status, 'inGame');
     const byId = new Map(clients.map((c) => [c.me, c]));
     let guard = 0;
@@ -175,7 +220,7 @@ describe('game over the wire', () => {
 
   test('wrong turn / illegal card errors go only to the sender; state unchanged', () => {
     const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const v = clients[0]!.view!;
     const notTurn = clients.find((c) => c.me !== v.currentPlayer)!;
     const before = clients.map((c) => c.inbox.length);
@@ -186,7 +231,7 @@ describe('game over the wire', () => {
 
   test('duplicate actionId is ignored', () => {
     const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const c = clients.find((x) => x.me === x.view!.currentPlayer)!;
     mgr.handle(c, { t: 'action', actionId: 'same', action: { type: 'bid', bid: 0 } });
     const n = c.inbox.length;
@@ -196,7 +241,7 @@ describe('game over the wire', () => {
 
   test('refresh mid-game: resume with token restores the seat and hand', () => {
     const { mgr, clients, code } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const c = clients[1]!;
     const token = c.last('joined')!.token;
     const hand = c.view!.hand;
@@ -215,7 +260,7 @@ describe('game over the wire', () => {
 
   test('reclaim a disconnected seat by joining with the same name', () => {
     const { mgr, clients, code } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     const hand = clients[2]!.view!.hand;
     mgr.disconnect(clients[2]!);
     const phone = new FakeClient();
@@ -225,7 +270,7 @@ describe('game over the wire', () => {
 
   test('host can end the game and return to the lobby; unknown token is rejected', () => {
     const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'start' });
+    startGame(mgr, clients);
     mgr.handle(clients[0]!, { t: 'backToLobby' });
     assert.equal(clients[1]!.room.status, 'lobby');
     assert.equal(clients[1]!.view, null);
@@ -249,5 +294,88 @@ describe('input validation', () => {
     assert.equal(cleanName('  Bob\n\t the   builder  '), 'Bob the builder');
     assert.equal(cleanName('x'.repeat(50)).length, 20);
     assert.equal(cleanName(42), '');
+  });
+});
+
+describe('bots', () => {
+  /** Plays the human seats' turns (bid 0, first legal card) and runs bot/round timers until game over. */
+  const playOut = (mgr: RoomManager, humans: FakeClient[], stopWhen: () => boolean = () => false) => {
+    const byId = new Map(humans.map((c) => [c.me, c]));
+    let guard = 0;
+    while (humans[0]!.view!.phase !== 'gameOver' && !stopWhen()) {
+      assert.ok(guard++ < 20_000, 'game does not finish');
+      const v = humans[0]!.view!;
+      const human = v.currentPlayer ? byId.get(v.currentPlayer) : undefined;
+      if (human && v.phase !== 'roundOver') {
+        const mine = human.view!;
+        if (mine.phase === 'chooseTrump') act(mgr, human, { type: 'chooseTrump', suit: 'spades' });
+        else if (mine.phase === 'bidding') act(mgr, human, { type: 'bid', bid: 0 });
+        else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
+      } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
+    }
+  };
+
+  test('the host adds and removes bots in the lobby; guests cannot', () => {
+    const { mgr, clients } = setup(2);
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'hard' });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    mgr.handle(clients[1]!, { t: 'addBot', level: 'medium' });
+    assert.equal(clients[1]!.last('error')!.code, 'NOT_HOST');
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'genius' });
+    assert.equal(clients[0]!.last('error')!.code, 'BAD_MESSAGE');
+    const bots = clients[1]!.room.players.filter((p) => p.bot);
+    assert.deepEqual(bots.map((b) => b.bot), ['hard', 'easy']);
+    assert.ok(bots.every((b) => b.connected && !b.isHost));
+    mgr.handle(clients[0]!, { t: 'removeBot', playerId: bots[1]!.id });
+    assert.deepEqual(clients[1]!.room.players.map((p) => p.bot), [null, null, 'hard']);
+    // A human can't be removed with removeBot.
+    mgr.handle(clients[0]!, { t: 'removeBot', playerId: clients[1]!.me });
+    assert.equal(clients[1]!.room.players.length, 3);
+  });
+
+  test('one human plus two bots play a whole game; bots wait a readable moment', () => {
+    const { mgr, clients } = setup(1);
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'medium' });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'hard' });
+    startGame(mgr, clients);
+    assert.equal(clients[0]!.room.status, 'inGame');
+    playOut(mgr, [clients[0]!]);
+    assert.equal(clients[0]!.view!.history.length, 20);
+    // bot moves were scheduled with a delay, never instantly
+    assert.ok(clients[0]!.inbox.length > 100);
+  });
+
+  test('a medium bot stands in for a disconnected player after 15 s, and steps aside when they return', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    const gone = clients[1]!;
+    const token = gone.last('joined')!.token;
+    mgr.disconnect(gone);
+    // play until it is the disconnected player's turn
+    playOut(mgr, [clients[0]!, clients[2]!], () => clients[0]!.view!.currentPlayer === gone.me && clients[0]!.view!.phase !== 'roundOver');
+    const pending = timers.filter((t) => !t.cancelled);
+    assert.equal(pending.length, 1);
+    assert.ok(pending[0]!.ms >= 15_000, `stand-in waits ${pending[0]!.ms} ms`);
+    clock += 15_000;
+    fireTimers();
+    assert.notEqual(clients[0]!.view!.currentPlayer, gone.me);
+    assert.equal(clients[0]!.room.players.find((p) => p.id === gone.me)!.standIn, true);
+    // from now on the stand-in plays at bot speed
+    playOut(mgr, [clients[0]!, clients[2]!], () => clients[0]!.view!.currentPlayer === gone.me && clients[0]!.view!.phase !== 'roundOver');
+    assert.ok(timers.filter((t) => !t.cancelled)[0]!.ms < 15_000);
+    // they come back: the bot steps aside and nothing is scheduled for their turn
+    const back = new FakeClient();
+    mgr.handle(back, { t: 'resume', token });
+    assert.equal(back.room.players.find((p) => p.id === gone.me)!.standIn, false);
+    assert.equal(timers.filter((t) => !t.cancelled).length, 0);
+  });
+
+  test('when everyone has disconnected, bots and stand-ins pause', () => {
+    const { mgr, clients } = setup(1);
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    startGame(mgr, clients);
+    mgr.disconnect(clients[0]!);
+    assert.equal(timers.filter((t) => !t.cancelled).length, 0);
   });
 });

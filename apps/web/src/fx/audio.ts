@@ -37,9 +37,11 @@ const LEVEL: Partial<Record<SampleName, number>> = {
 
 /** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop. */
 export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number };
-const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.5 };
+const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6 };
 const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
-const KEY = 'wizard.sound';
+// v2 (1 Nov 2026): the old settings could be left at 0 % by the first sound menu, which muted
+// with the same click that opened it. Starting from fresh defaults once fixes that for everyone.
+const KEY = 'wizard.sound.v2';
 
 function loadSettings(): SoundSettings {
   try {
@@ -76,8 +78,8 @@ let musicGain: GainNode | null = null;
 // - it ducks (dips briefly) under every card played and under the round jingles.
 export type MusicScene = 'menu' | 'game';
 const TRACKS: Record<MusicScene, { file: string; level: number }> = {
-  menu: { file: 'music-loop', level: 0.24 },
-  game: { file: 'music-game', level: 0.3 },
+  menu: { file: 'music-loop', level: 0.45 },
+  game: { file: 'music-game', level: 0.55 },
 };
 const MUSIC_PAD = 0.5;
 const MUSIC_LOOP = 90;
@@ -226,10 +228,11 @@ function unlock() {
     comp.threshold.value = -10;
     comp.ratio.value = 6;
     master.connect(comp).connect(ctx.destination);
-    master.gain.value = 0;
+    const v = settings.muted ? 0 : settings.volume * settings.volume;
+    master.gain.value = v;
     // Music: its own bus (follows the master volume and mute), with an EQ dip for the effects.
     musicBus = ctx.createGain();
-    musicBus.gain.value = 0;
+    musicBus.gain.value = v;
     const dip = ctx.createBiquadFilter();
     dip.type = 'peaking';
     dip.frequency.value = 2500;
@@ -237,17 +240,51 @@ function unlock() {
     dip.gain.value = -6;
     musicBus.connect(dip).connect(ctx.destination);
     musicGain = ctx.createGain();
-    musicGain.gain.value = 0;
+    // Bug fix (1 Nov): this used to start at 0 and was only raised when a slider moved, so the
+    // music stayed silent until then. Start at the real level right away.
+    musicGain.gain.value = musicTarget();
     musicGain.connect(musicBus);
-    applyVolume();
     Object.values(FILES).flat().forEach((f) => void fetchBuffer(f));
+    ctx.onstatechange = () => notifyReady();
     if (settings.music) void startScene();
   }
-  if (ctx.state === 'suspended') void ctx.resume();
+  if (ctx.state === 'suspended') void ctx.resume().then(notifyReady, () => {});
+  notifyReady();
+}
+
+/** For debugging in the browser console: `__jgAudio()` shows the audio state and levels. */
+if (typeof window !== 'undefined') {
+  (window as unknown as { __jgAudio: () => unknown }).__jgAudio = () => ({
+    state: ctx?.state ?? 'not started',
+    master: master?.gain.value,
+    musicBus: musicBus?.gain.value,
+    music: musicGain?.gain.value,
+    track: playing ? { scene: playing.scene, level: playing.gain.gain.value } : null,
+    settings,
+  });
+}
+
+// ---- "is sound actually on?" (for the hint on the speaker button) -------------------------
+const readyListeners = new Set<() => void>();
+function notifyReady() {
+  readyListeners.forEach((l) => l());
+}
+/** True once the browser lets us play sound (after the first tap, click or key). */
+export function useAudioReady(): boolean {
+  return useSyncExternalStore(
+    (l) => {
+      readyListeners.add(l);
+      return () => readyListeners.delete(l);
+    },
+    () => ctx?.state === 'running',
+  );
 }
 
 if (typeof window !== 'undefined') {
-  for (const ev of ['pointerdown', 'keydown', 'touchend'] as const) window.addEventListener(ev, unlock, { capture: true, passive: true });
+  // Every kind of first gesture counts; until the context is running we keep trying to resume it.
+  for (const ev of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchstart', 'touchend'] as const) {
+    window.addEventListener(ev, unlock, { capture: true, passive: true });
+  }
   // Phones suspend audio in the background; resume when the tab comes back.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && ctx?.state === 'suspended') void ctx.resume();

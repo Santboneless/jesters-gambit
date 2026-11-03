@@ -1,9 +1,9 @@
 // The game table, driven only by a PlayerView. Used by the online game and by practice mode.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { SUITS, sortHand } from '@wizard/game-engine';
+import { SUITS, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
-import { ROUND_BREAK_MS } from '@wizard/shared-types';
+import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
@@ -25,13 +25,17 @@ type Props = {
   error?: string | null;
   /** Local time at which the next round is dealt automatically (round break), if known. */
   nextRoundAt?: number | null;
+  /** Shown at the end of a round instead of the automatic countdown (solo: a "Next round" button). */
+  roundOverExtra?: ReactNode;
+  /** Small label under a player's name, e.g. "BOT · HARD" or "BOT PLAYING". */
+  seatTags?: Record<string, string>;
 };
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -46,7 +50,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   else if (!myTurn) {
     const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
-    if (actor && offline?.has(actor)) hint = 'They are offline. The game continues when they reconnect.';
+    if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: a Wizard was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks will you win?`;
   else prompt = `${who}: play a card`;
@@ -147,7 +151,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
   useEffect(() => {
     if (!roundOver || !last) return;
-    const mine = hotseat ? null : (last.scoreDelta[view.you] ?? null);
+    const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
     if (view.phase === 'gameOver') play('game-over', { delay: 300 });
     else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 });
     if (mine === null || mine >= 0) {
@@ -221,6 +225,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             you={!hotseat && p.id === view.you}
             delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
             deltaKey={last?.round ?? 0}
+            tag={seatTags?.[p.id] ?? null}
           />
         ))}
       </section>
@@ -229,6 +234,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
         <TrumpPanel view={view} />
         <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
           {trickMode === 'held' && winner && <p className="trick-note">{nameOf(winner)} wins the trick</p>}
+          {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (
+            <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
+          )}
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="muted">Last trick won by {nameOf(view.lastTrick.winner)}</p>
           )}
@@ -298,7 +306,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
         {roundOver && (
           <RoundSummary view={view}>
-            {view.phase === 'roundOver' ? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} /> : gameOverExtra}
+            {view.phase === 'roundOver'
+              ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
+              : gameOverExtra}
           </RoundSummary>
         )}
       </section>
@@ -342,8 +352,9 @@ function Seat(props: {
   you: boolean;
   delta: number | null;
   deltaKey: number;
+  tag: string | null;
 }) {
-  const { id, name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
+  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
   return (
@@ -362,8 +373,38 @@ function Seat(props: {
         {you && <span className="you"> (you)</span>}
         {dealer && <span className="dealer" title="Dealer">D</span>}
       </span>
-      <span className="seat-stats">{away ? 'offline' : `bid ${bid ?? '–'} · won ${won}`}</span>
+      <span className="seat-stats">
+        {away ? (
+          'offline'
+        ) : (
+          <>
+            <span>bid {bid ?? '-'}</span>
+            <span className="sep"> · </span>
+            <span>won {won}</span>
+          </>
+        )}
+      </span>
+      {tag && <span className="seat-tag">{tag}</span>}
     </div>
+  );
+}
+
+/** Which colour this trick must follow (or that anything goes), so the rule is visible. */
+function FollowNote({ trick, afterWizard }: { trick: PlayerView['currentTrick']; afterWizard: boolean }) {
+  const suit = ledSuit(trick, afterWizard);
+  const free = trick.some((p) => p.card.kind === 'wizard') && !afterWizard && !suit;
+  return (
+    <p className="follow-note" style={suit ? suitVars(suit) : undefined}>
+      {suit ? (
+        <>
+          Follow <SuitIcon suit={suit} size={16} /> <b>{SUIT_NAME[suit]}</b>
+        </>
+      ) : free ? (
+        'Wizard led: play any card'
+      ) : (
+        'No colour yet: the first coloured card sets it'
+      )}
+    </p>
   );
 }
 

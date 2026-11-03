@@ -48,6 +48,8 @@ export type ConfigOptions = {
   trumpRule?: TrumpRule;
   /** Defaults to true (house rule). */
   mayTrumpInsteadOfFollowing?: boolean;
+  /** Defaults to true (house rule). */
+  colourAfterWizardLead?: boolean;
   firstDealer?: number;
 };
 
@@ -111,6 +113,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
     forbidBidSumEqualsHandSize: options.forbidBidSumEqualsHandSize ?? false,
     trumpRule: options.trumpRule ?? 'leadEachTrick',
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
+    colourAfterWizardLead: options.colourAfterWizardLead ?? true,
     firstDealer,
   };
 }

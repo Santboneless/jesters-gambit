@@ -384,7 +384,7 @@ function draw() {
         c.translate(x, y);
         if (p.vr) c.rotate(Math.sin(p.rot ?? 0) * 0.12);
         c.scale(pop, pop);
-        c.font = `700 ${p.size}px "Pixelify Sans", ui-monospace, monospace`;
+        c.font = `${p.size}px "Alagard", "Pixelify Sans", ui-monospace, monospace`;
         c.textAlign = 'center';
         c.textBaseline = 'middle';
         c.lineJoin = 'round';

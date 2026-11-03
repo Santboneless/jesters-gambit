@@ -13,3 +13,6 @@ Thumbs.db
 
 # Raw sound packs (downloaded ZIPs); only the converted files in apps/web/public/sounds are committed
 sounds-incoming/
+
+# Raw font downloads; only apps/web/public/fonts/*.ttf is committed
+fonts-incoming/

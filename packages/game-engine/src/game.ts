@@ -117,6 +117,7 @@ export function legalPlaysInState(state: GameState, playerId: PlayerId): Card[] 
   return legalPlays(state.hands[playerId] ?? [], state.currentTrick, {
     trump: state.trump.suit,
     mayTrumpInsteadOfFollowing: state.config.mayTrumpInsteadOfFollowing,
+    colourAfterWizardLead: state.config.colourAfterWizardLead,
   });
 }
 

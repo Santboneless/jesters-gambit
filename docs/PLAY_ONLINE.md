@@ -36,7 +36,7 @@ After a few seconds it prints a box with a link like `https://some-random-words.
 Then:
 1. Open that link yourself, enter your name and click **Create room**.
 2. Click **Copy invite link** and send it to your friends (WhatsApp, Discord…). The room code is in the link.
-3. When everyone is in the lobby (3–12 players), choose the rules and click **Start game**.
+3. When everyone is in the lobby (3–12 players), choose the rules. Everyone presses **I'm ready** (a player whose name is already taken must change it first), then click **Start game**.
 
 To stop, press `Ctrl+C` in both windows.
 
@@ -44,7 +44,8 @@ To stop, press `Ctrl+C` in both windows.
 
 - **The link changes every time** you start the tunnel. Send the new one each game night. A fixed link needs a free Cloudflare account and a domain; that can come later.
 - **Your PC must stay on and awake** during the game. Check the Windows sleep settings.
-- **Refresh or lost connection:** the page reconnects automatically and the player gets their seat and cards back. The game waits for anyone who is offline, shown as *offline* on the table.
+- **Refresh or lost connection:** the page reconnects automatically and the player gets their seat and cards back. If someone is offline on their turn for 15 seconds, a medium bot plays for them ("BOT PLAYING") until they return.
+- **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Play vs bots* on the home page is a solo game in the browser.
 - **Switched device (e.g. laptop → phone)?** Open the invite link, enter **the same name**, click **Join**. That reclaims the offline seat.
 - **Someone has to leave for good?** The host can click **End game** to return everyone to the lobby.
 - **Restarting the server ends all games** (rooms are kept in memory for now). Don't restart mid-game.

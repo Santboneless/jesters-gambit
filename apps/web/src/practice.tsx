@@ -66,9 +66,17 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
   const [hook, setHook] = useState(false);
   const [mayTrump, setMayTrump] = useState(true);
   const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
+  const [afterWizard, setAfterWizard] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const options = { playerCount: count, ...(count === 12 ? { preset } : {}), forbidBidSumEqualsHandSize: hook, trumpRule, mayTrumpInsteadOfFollowing: mayTrump };
+  const options = {
+    playerCount: count,
+    ...(count === 12 ? { preset } : {}),
+    forbidBidSumEqualsHandSize: hook,
+    trumpRule,
+    mayTrumpInsteadOfFollowing: mayTrump,
+    colourAfterWizardLead: afterWizard,
+  };
 
   const start = () => {
     try {
@@ -101,6 +109,8 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
         setMayTrump={setMayTrump}
         trumpRule={trumpRule}
         setTrumpRule={setTrumpRule}
+        afterWizard={afterWizard}
+        setAfterWizard={setAfterWizard}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}
@@ -123,6 +133,8 @@ type SettingsProps = {
   setMayTrump?: (v: boolean) => void;
   trumpRule: TrumpRule;
   setTrumpRule?: (r: TrumpRule) => void;
+  afterWizard: boolean;
+  setAfterWizard?: (v: boolean) => void;
 };
 
 function RuleToggle(props: {
@@ -170,6 +182,14 @@ export function SettingsFields(p: SettingsProps) {
         onChange={(v) => p.setMayTrump?.(v)}
         on="You may play a trump even when you have a card of the lead colour."
         off="Official rule: you must follow the lead colour if you can; trump only when you can't."
+      />
+      <RuleToggle
+        title="Colour after a Wizard lead"
+        checked={p.afterWizard}
+        disabled={ro}
+        onChange={(v) => p.setAfterWizard?.(v)}
+        on="If a trick opens with a Wizard or a Jester, the first coloured card played after it sets the colour everyone must follow (the Wizard still wins)."
+        off="Official rule: after a Wizard lead anyone may play any card. (After a Jester lead, the first colour still counts.)"
       />
       <RuleToggle
         title="Bids can't add up"

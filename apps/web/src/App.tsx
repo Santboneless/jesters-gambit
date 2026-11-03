@@ -1,21 +1,22 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Online } from './online.tsx';
 import { Practice } from './practice.tsx';
+import { SoloMode } from './solo.tsx';
 import { Rules } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
 
 /**
- * "#practice" opens the one-screen practice mode; everything else is online play.
+ * "#practice" opens the one-screen practice mode, "#solo" the game against bots; everything else is online play.
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
 export function App() {
-  const [practice, setPractice] = useState(() => location.hash === '#practice');
+  const [mode, setMode] = useState(() => location.hash);
   const [rules, setRules] = useState(false);
   useEffect(() => {
-    const onHash = () => setPractice(location.hash === '#practice');
+    const onHash = () => setMode(location.hash);
     window.addEventListener('hashchange', onHash);
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
@@ -57,10 +58,12 @@ export function App() {
   return (
     <Castle>
       <div hidden={rules}>
-        {practice ? (
+        {mode === '#practice' ? (
           <Practice onExit={() => (location.hash = '')} onRules={openRules} />
+        ) : mode === '#solo' ? (
+          <SoloMode onExit={() => (location.hash = '')} onRules={openRules} />
         ) : (
-          <Online onPractice={() => (location.hash = 'practice')} onRules={openRules} />
+          <Online onPractice={() => (location.hash = 'practice')} onSolo={() => (location.hash = 'solo')} onRules={openRules} />
         )}
       </div>
       {rules && <Rules onClose={closeRules} />}

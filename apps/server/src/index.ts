@@ -34,6 +34,7 @@ const TYPES: Record<string, string> = {
   '.ico': 'image/x-icon',
   '.json': 'application/json',
   '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
   '.mp3': 'audio/mpeg',
   '.md': 'text/markdown; charset=utf-8',
   '.map': 'application/json',
@@ -139,7 +140,7 @@ const sweeper = setInterval(() => rooms.sweep(), 10_000);
 
 http.listen(PORT, HOST, () => {
   const local = `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;
-  console.log(`\n  Wizard Online server running at ${local}`);
+  console.log(`\n  Jester's Gambit server running at ${local}`);
   if (!existsSync(join(WEB_DIST, 'index.html'))) console.log('  (web app not built yet: run "npm run build:web")');
   console.log(`\n  Share with friends:  cloudflared tunnel --url http://127.0.0.1:${PORT}\n`);
 });

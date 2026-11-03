@@ -1,6 +1,6 @@
-// Speaker button (mute / unmute) with a volume slider that opens beside it.
+// Speaker button that opens the sound menu: Sound on/off + volume, Music on/off + volume.
 import { useEffect, useRef, useState } from 'react';
-import { play, setSoundSettings, useSoundSettings } from './audio.ts';
+import { play, setSoundSettings, useAudioReady, useSoundSettings } from './audio.ts';
 
 /** 12×12 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
 function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
@@ -16,6 +16,7 @@ function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
 
 export function SoundControl() {
   const { muted, volume, music, musicVolume } = useSoundSettings();
+  const ready = useAudioReady();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -27,42 +28,56 @@ export function SoundControl() {
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
 
-  const waves = muted || volume === 0 ? 0 : volume < 0.5 ? 1 : 2;
+  const off = muted || volume === 0;
+  const waves = off ? 0 : volume < 0.5 ? 1 : 2;
   return (
     <div className={`sound-ctl ${open ? 'open' : ''}`} ref={box}>
+      {/* The speaker only opens the menu; muting is a tick box inside it. */}
       <button
-        className="sound-btn"
-        aria-label={muted ? 'Sound off. Click to turn it on' : 'Sound on. Click to mute'}
-        title={muted ? 'Sound off' : 'Sound on'}
-        aria-pressed={!muted}
-        onClick={() => {
-          setSoundSettings({ muted: !muted, ...(muted && volume === 0 ? { volume: 0.5 } : {}) });
-          setOpen(true);
-          if (muted) setTimeout(() => play('select'), 30);
-        }}
+        className={`sound-btn ${ready ? '' : 'waiting'}`}
+        aria-label="Sound and music settings"
+        aria-expanded={open}
+        title={off ? 'Sound is off' : 'Sound and music'}
+        onClick={() => setOpen((o) => !o)}
       >
         <Speaker waves={waves} />
       </button>
+      {!ready && !open && <span className="sound-hint">Tap anywhere for sound</span>}
       {open && (
         <div className="sound-panel">
-          <label className="sound-row">
-            <span className="sound-label">Sound</span>
+          <div className="sound-row">
+            <label className="sound-label sound-music">
+              <input
+                type="checkbox"
+                checked={!off}
+                onChange={(e) => {
+                  setSoundSettings({ muted: !e.target.checked, ...(e.target.checked && volume === 0 ? { volume: 0.7 } : {}) });
+                  if (e.target.checked) setTimeout(() => play('select'), 30);
+                }}
+              />
+              Sound
+            </label>
             <input
               type="range"
               min={0}
               max={100}
               step={5}
-              aria-label="Volume"
-              value={Math.round((muted ? 0 : volume) * 100)}
-              onChange={(e) => setSoundSettings({ volume: Number(e.target.value) / 100, muted: e.target.value === '0' })}
+              aria-label="Sound volume"
+              disabled={muted}
+              value={Math.round(volume * 100)}
+              onChange={(e) => setSoundSettings({ volume: Number(e.target.value) / 100 })}
               onPointerUp={() => play('chip')}
               onKeyUp={() => play('chip')}
             />
-            <span className="sound-pct">{muted ? 'off' : `${Math.round(volume * 100)}%`}</span>
-          </label>
+            <span className="sound-pct">{off ? 'off' : `${Math.round(volume * 100)}%`}</span>
+          </div>
           <div className="sound-row">
             <label className="sound-label sound-music">
-              <input type="checkbox" checked={music} onChange={(e) => setSoundSettings({ music: e.target.checked })} />
+              <input
+                type="checkbox"
+                checked={music && musicVolume > 0}
+                onChange={(e) => setSoundSettings({ music: e.target.checked, ...(e.target.checked && musicVolume === 0 ? { musicVolume: 0.6 } : {}) })}
+              />
               Music
             </label>
             <input
@@ -75,8 +90,9 @@ export function SoundControl() {
               value={Math.round(musicVolume * 100)}
               onChange={(e) => setSoundSettings({ musicVolume: Number(e.target.value) / 100 })}
             />
-            <span className="sound-pct">{music ? `${Math.round(musicVolume * 100)}%` : 'off'}</span>
+            <span className="sound-pct">{music && musicVolume > 0 ? `${Math.round(musicVolume * 100)}%` : 'off'}</span>
           </div>
+          {muted && music && <p className="sound-note">Music is silent while Sound is off.</p>}
         </div>
       )}
     </div>

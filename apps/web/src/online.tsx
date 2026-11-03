@@ -6,6 +6,8 @@ import type { ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage
 import { GameConnection, loadName, loadSession, saveName, saveSession } from './connection.ts';
 import type { ConnectionStatus } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
+import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
+import type { BotLevel } from '@wizard/game-engine';
 import { GameTable } from './table.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
@@ -33,7 +35,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onPractice, onRules }: { onPractice: () => void; onRules: () => void }) {
+export function Online({ onPractice, onSolo, onRules }: { onPractice: () => void; onSolo: () => void; onRules: () => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<PlayerView | null>(null);
@@ -103,14 +105,18 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} onPractice={onPractice} onSolo={onSolo} onRules={onRules} />
         )}
       </>
     );
   }
 
   const isHost = room.players.find((p) => p.id === me)?.isHost ?? false;
-  const offline = new Set(room.players.filter((p) => !p.connected).map((p) => p.id));
+  // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
+  const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
+  const seatTags = Object.fromEntries(
+    room.players.flatMap((p) => (p.bot ? [[p.id, botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : [])),
+  );
 
   if (room.status === 'inGame' && view) {
     return (
@@ -120,6 +126,7 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
           view={view}
           onAction={act}
           offline={offline}
+          seatTags={seatTags}
           nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}
@@ -153,14 +160,16 @@ export function Online({ onPractice, onRules }: { onPractice: () => void; onRule
   );
 }
 
-function Home({ send, error, connected, onPractice, onRules }: {
+function Home({ send, error, connected, onPractice, onSolo, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
   onPractice: () => void;
+  onSolo: () => void;
   onRules: () => void;
 }) {
-  const [name, setName] = useState(loadName);
+  // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
+  const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const [code, setCode] = useState(roomFromUrl);
   const invited = roomFromUrl() !== '';
   const ok = name.trim().length > 0 && connected;
@@ -176,7 +185,7 @@ function Home({ send, error, connected, onPractice, onRules }: {
 
   return (
     <div className="setup">
-      <h1>Wizard Online <span className="tag">friends beta</span></h1>
+      <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
       <div className="showcase" aria-hidden="true">
         {SHOWCASE.map((c) => (
           <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
@@ -222,6 +231,12 @@ function Home({ send, error, connected, onPractice, onRules }: {
         </section>
       </div>
 
+      <section className="panel solo-panel">
+        <h2>Play against bots</h2>
+        <p className="muted">No friends around? Play solo against easy, medium or hard computer players.</p>
+        <button onClick={onSolo}>Play vs bots</button>
+      </section>
+
       {error && <p className="error">{error}</p>}
       <p className="muted small">
         Want to try the rules alone first? <button className="link" onClick={onPractice}>Practice on one screen</button>
@@ -239,8 +254,21 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
   onRules: () => void;
 }) {
   const [copied, setCopied] = useState(false);
+  const [botLevel, setBotLevel] = useState<BotLevel>('medium');
+  const mine = room.players.find((p) => p.id === me);
+  const [newName, setNewName] = useState(mine?.name ?? '');
+  useEffect(() => setNewName(mine?.name ?? ''), [mine?.name]);
+  const notReady = room.players.filter((p) => !p.bot && !p.ready);
+  const clash = room.players.some((p) => p.nameTaken);
+  const rename = () => {
+    const name = newName.trim();
+    if (!name || name === mine?.name) return;
+    saveName(name);
+    send({ t: 'rename', name });
+  };
   const link = `${location.origin}${location.pathname}?room=${room.code}`;
   const n = room.players.length;
+  const canStart = n >= MIN_PLAYERS && notReady.length === 0 && !clash;
   const s = room.settings;
   const update = (patch: Partial<GameSettings>) => send({ t: 'settings', settings: { ...s, ...patch } });
 
@@ -271,10 +299,47 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
               {p.name}
               {p.id === me && <span className="you"> (you)</span>}
               {p.isHost && <span className="badge">host</span>}
+              {p.nameTaken && <span className="badge clash" title="Someone who joined earlier already has this name">same name</span>}
+              {!p.bot && <span className={`ready-mark ${p.ready ? 'yes' : 'no'}`}>{p.ready ? 'ready' : 'not ready'}</span>}
+              {p.bot && <span className="badge bot">bot · {BOT_LEVEL_INFO[p.bot].title.toLowerCase()}</span>}
+              {p.bot && isHost && (
+                <button className="link remove-bot" aria-label={`Remove ${p.name}`} onClick={() => send({ t: 'removeBot', playerId: p.id })}>
+                  remove
+                </button>
+              )}
             </li>
           ))}
         </ul>
+        {isHost && (
+          <div className="add-bot">
+            <BotLevelPicker value={botLevel} onChange={setBotLevel} name="lobby-bot-level" legend="Add a computer player" />
+            <button disabled={n >= MAX_PLAYERS} onClick={() => send({ t: 'addBot', level: botLevel })}>
+              Add {BOT_LEVEL_INFO[botLevel].title.toLowerCase()} bot
+            </button>
+          </div>
+        )}
+        <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
+
+        <div className="you-box">
+          <label>
+            Your name
+            <span className="row">
+              <input value={newName} maxLength={20} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename()} />
+              <button disabled={!newName.trim() || newName.trim() === mine?.name} onClick={rename}>Change name</button>
+            </span>
+          </label>
+          {mine?.nameTaken && (
+            <p className="error">Someone in this room is already called {mine.name}. Change your name to get ready.</p>
+          )}
+          <button
+            className={`ready-btn ${mine?.ready ? 'on' : ''}`}
+            disabled={!mine || mine.nameTaken}
+            onClick={() => send({ t: 'ready', ready: !mine?.ready })}
+          >
+            {mine?.ready ? "✓ I'm ready (click to undo)" : "I'm ready"}
+          </button>
+        </div>
       </section>
 
       <section className="panel">
@@ -285,12 +350,14 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           hook={s.forbidBidSumEqualsHandSize}
           mayTrump={s.mayTrumpInsteadOfFollowing}
           trumpRule={s.trumpRule}
+          afterWizard={s.colourAfterWizardLead ?? true}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
                 setHook: (h: boolean) => update({ forbidBidSumEqualsHandSize: h }),
                 setMayTrump: (v: boolean) => update({ mayTrumpInsteadOfFollowing: v }),
                 setTrumpRule: (trumpRule: TrumpRule) => update({ trumpRule }),
+                setAfterWizard: (v: boolean) => update({ colourAfterWizardLead: v }),
               }
             : {})}
         />
@@ -300,11 +367,17 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
       {error && <p className="error">{error}</p>}
       <div className="row">
         {isHost ? (
-          <button className="primary" disabled={n < MIN_PLAYERS} onClick={() => send({ t: 'start' })}>
+          <button className="primary" disabled={!canStart} onClick={() => send({ t: 'start' })}>
             Start game with {n} players
           </button>
         ) : (
-          <p className="muted">Waiting for the host to start the game…</p>
+          <p className="muted">{notReady.length === 0 && !clash ? 'Everyone is ready. Waiting for the host to start…' : 'The host can start once everyone is ready.'}</p>
+        )}
+        {isHost && n >= MIN_PLAYERS && !canStart && (
+          <p className="muted small">
+            {clash ? 'Two players have the same name; one of them must change it. ' : ''}
+            {notReady.length > 0 ? `Waiting for ${notReady.map((p) => p.name).join(', ')} to be ready.` : ''}
+          </p>
         )}
         <button className="rules-btn" onClick={onRules}>How to play</button>
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>

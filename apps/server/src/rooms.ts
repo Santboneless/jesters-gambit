@@ -6,20 +6,29 @@
 // - Joining is only possible in the lobby; during a game, a player can come back with
 //   their session token (automatic after a refresh) or by joining with the same name
 //   while their seat is disconnected (e.g. switched device).
-// - A disconnected player keeps their seat; the game waits for them.
+// - A disconnected player keeps their seat. When it is their turn, the game waits
+//   STAND_IN_AFTER_MS, then a medium bot plays for them until they come back (D-020).
 //   The host can always end the game (back to lobby).
+// - The host can add computer players ("bots", easy/medium/hard) in the lobby.
+// - Names: two players may join with the same name, but the later one is flagged (nameTaken)
+//   and must rename before they can get ready. The host can only start when every human is
+//   ready. Renaming is only possible in the lobby (names are fixed during a game, which also
+//   keeps "rejoin with the same name" unambiguous).
 // - Lobby players who stay disconnected for LOBBY_GRACE_MS are removed.
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { applyAction, createConfig, createGame, getPlayerView } from '@wizard/game-engine';
-import type { Action, GameState, Suit } from '@wizard/game-engine';
+import { BOT_LEVELS, applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import type { Action, BotLevel, GameState, Suit } from '@wizard/game-engine';
 import {
   DEFAULT_SETTINGS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  BOT_DELAY,
   ROUND_BREAK_MS,
+  STAND_IN_AFTER_MS,
+  STAND_IN_LEVEL,
 } from '@wizard/shared-types';
 import type {
   ClientAction,
@@ -47,7 +56,15 @@ type Seat = {
   clients: Set<Client>;
   disconnectedAt: number | null;
   recentActionIds: string[];
+  /** Computer player of this level (no clients ever attach to it). */
+  bot: BotLevel | null;
+  /** A bot is currently playing for this disconnected human. */
+  standIn: boolean;
+  /** Lobby: ready to start. */
+  ready: boolean;
 };
+
+const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
 
 type Room = {
   code: string;
@@ -60,6 +77,11 @@ type Room = {
   /** When the next round is dealt automatically (during a round break). */
   nextRoundAt: number | null;
   cancelNextRound: (() => void) | null;
+  /** The pending bot move (a bot's turn, or standing in for a disconnected player). */
+  cancelBot: (() => void) | null;
+  /** Identifies the current turn, and when it started (for the stand-in wait). */
+  turnKey: string;
+  turnSince: number;
 };
 
 /** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
@@ -114,6 +136,14 @@ export class RoomManager {
         return this.backToLobby(client);
       case 'action':
         return this.action(client, msg.actionId, msg.action);
+      case 'rename':
+        return this.rename(client, msg.name);
+      case 'ready':
+        return this.setReady(client, msg.ready);
+      case 'addBot':
+        return this.addBot(client, msg.level);
+      case 'removeBot':
+        return this.removeBot(client, msg.playerId);
     }
   }
 
@@ -128,6 +158,7 @@ export class RoomManager {
     }
     this.touchEmpty(ctx.room);
     this.broadcastRoom(ctx.room);
+    this.scheduleBot(ctx.room);
   }
 
   /** Call periodically: drops stale lobby seats and abandoned rooms. */
@@ -163,6 +194,9 @@ export class RoomManager {
       emptySince: null,
       nextRoundAt: null,
       cancelNextRound: null,
+      cancelBot: null,
+      turnKey: '',
+      turnSince: 0,
     };
     this.rooms.set(code, room);
     this.log(`[${code}] created by ${name}`);
@@ -178,7 +212,7 @@ export class RoomManager {
 
     if (room.status === 'inGame') {
       // Reclaim a disconnected seat by name (e.g. after switching device).
-      const seat = room.seats.find((s) => s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
+      const seat = room.seats.find((s) => !s.bot && s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
       if (!seat) return sendError(client, 'GAME_IN_PROGRESS', 'a game is in progress in this room');
       this.byToken.delete(seat.token);
       seat.token = newToken();
@@ -187,7 +221,8 @@ export class RoomManager {
     }
 
     if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
-    const seat = this.newSeat(uniqueName(name, room.seats.map((s) => s.name)));
+    // Same name as someone already here? They still join; the clash is shown and must be resolved.
+    const seat = this.newSeat(name);
     room.seats.push(seat);
     this.log(`[${room.code}] ${seat.name} joined (${room.seats.length})`);
     this.attach(client, room, seat);
@@ -219,7 +254,59 @@ export class RoomManager {
       if (ctx.seat.clients.size === 0) ctx.seat.disconnectedAt = this.now();
       this.touchEmpty(ctx.room);
       this.broadcastRoom(ctx.room);
+      this.scheduleBot(ctx.room);
     }
+  }
+
+  private rename(client: Client, rawName: string): void {
+    const ctx = this.context(client);
+    if (!ctx) return sendError(client, 'NOT_IN_ROOM', 'join a room first');
+    if (ctx.room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'names can only be changed in the lobby');
+    const name = cleanName(rawName);
+    if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
+    if (name === ctx.seat.name) return;
+    this.log(`[${ctx.room.code}] ${ctx.seat.name} is now called ${name}`);
+    ctx.seat.name = name;
+    ctx.seat.ready = false;
+    this.broadcastRoom(ctx.room);
+  }
+
+  private setReady(client: Client, ready: boolean): void {
+    const ctx = this.context(client);
+    if (!ctx) return sendError(client, 'NOT_IN_ROOM', 'join a room first');
+    if (ctx.room.status !== 'lobby') return;
+    if (ready && nameClashes(ctx.room.seats).has(ctx.seat)) {
+      return sendError(client, 'NAME_TAKEN', `someone here is already called ${ctx.seat.name}: change your name first`);
+    }
+    ctx.seat.ready = ready;
+    this.broadcastRoom(ctx.room);
+  }
+
+  private addBot(client: Client, level: BotLevel): void {
+    const ctx = this.requireHost(client);
+    if (!ctx) return;
+    const { room } = ctx;
+    if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'bots can only be added in the lobby');
+    if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
+    const taken = room.seats.map((s) => s.name);
+    const free = BOT_NAMES.filter((n) => !taken.includes(n));
+    const name = uniqueName(free[randomInt(free.length || 1)] ?? 'Bot', taken);
+    const seat = this.newSeat(name);
+    seat.bot = level;
+    seat.ready = true;
+    room.seats.push(seat);
+    this.log(`[${room.code}] bot ${name} (${level}) added`);
+    this.broadcastRoom(room);
+  }
+
+  private removeBot(client: Client, playerId: string): void {
+    const ctx = this.requireHost(client);
+    if (!ctx) return;
+    const { room } = ctx;
+    if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'bots can only be removed in the lobby');
+    const seat = room.seats.find((s) => s.id === playerId && s.bot);
+    if (!seat) return sendError(client, 'BAD_MESSAGE', 'no such bot');
+    this.removeSeat(room, seat);
   }
 
   private updateSettings(client: Client, settings: GameSettings): void {
@@ -227,6 +314,8 @@ export class RoomManager {
     if (!ctx) return;
     if (ctx.room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'cannot change settings during a game');
     ctx.room.settings = settings;
+    // New rules: everyone confirms again.
+    for (const s of ctx.room.seats) if (!s.bot) s.ready = false;
     this.broadcastRoom(ctx.room);
   }
 
@@ -237,12 +326,17 @@ export class RoomManager {
     if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'the game already started');
     const n = room.seats.length;
     if (n < MIN_PLAYERS) return sendError(client, 'NOT_ENOUGH_PLAYERS', `need at least ${MIN_PLAYERS} players`);
+    const taken = nameClashes(room.seats);
+    if (taken.size > 0) return sendError(client, 'NAME_TAKEN', 'two players have the same name; one of them must change it');
+    const waiting = room.seats.filter((s) => !s.bot && !s.ready);
+    if (waiting.length > 0) return sendError(client, 'NOT_READY', `waiting for ${waiting.map((s) => s.name).join(', ')} to be ready`);
     try {
       const config = createConfig({
         playerCount: n,
         ...(n === 12 ? { preset: room.settings.preset } : {}),
         forbidBidSumEqualsHandSize: room.settings.forbidBidSumEqualsHandSize,
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
+        colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
         firstDealer: randomInt(n),
       });
@@ -264,6 +358,10 @@ export class RoomManager {
     const ctx = this.requireHost(client);
     if (!ctx) return;
     this.clearRoundBreak(ctx.room);
+    for (const s of ctx.room.seats) {
+      s.standIn = false;
+      s.ready = s.bot !== null;
+    }
     ctx.room.status = 'lobby';
     ctx.room.game = null;
     for (const s of ctx.room.seats) s.recentActionIds = [];
@@ -284,6 +382,66 @@ export class RoomManager {
     const full: Action = { ...action, playerId: seat.id };
     const result = applyAction(room.game, full);
     if (!result.ok) return sendError(client, result.error.code, result.error.message, actionId);
+    room.game = result.state;
+    if (room.game.phase === 'roundOver') this.startRoundBreak(room);
+    this.broadcastGame(room);
+  }
+
+  // ---- bots -----------------------------------------------------------------
+
+  /**
+   * After every change: if the player to act is a bot, or a disconnected human, schedule a bot
+   * move. Bots move after a short, readable delay; a disconnected human gets STAND_IN_AFTER_MS
+   * from the start of their turn (or from when they dropped) before a medium bot plays for them.
+   */
+  private scheduleBot(room: Room): void {
+    room.cancelBot?.();
+    room.cancelBot = null;
+    const g = room.game;
+    if (room.status !== 'inGame' || !g || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump')) return;
+    const id = currentPlayerId(g);
+    const seat = room.seats.find((s) => s.id === id);
+    if (!id || !seat) return;
+    const key = `${g.round}|${g.phase}|${id}|${g.completedTricks.length}|${g.currentTrick.length}`;
+    if (key !== room.turnKey) {
+      room.turnKey = key;
+      room.turnSince = this.now();
+    }
+    const away = !seat.bot && seat.clients.size === 0;
+    if (!seat.bot && !away) return;
+    // Nobody is watching (everyone disconnected): pause until someone comes back.
+    if (!room.seats.some((s) => s.clients.size > 0)) return;
+    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
+    if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
+    if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+    if (away && !seat.standIn) {
+      const since = Math.max(room.turnSince, seat.disconnectedAt ?? 0);
+      delay = Math.max(delay, since + STAND_IN_AFTER_MS - this.now());
+    }
+    room.cancelBot = this.schedule(() => {
+      room.cancelBot = null;
+      this.botMove(room, id);
+    }, delay);
+  }
+
+  private botMove(room: Room, playerId: string): void {
+    const g = room.game;
+    if (!g || currentPlayerId(g) !== playerId || !this.rooms.has(room.code)) return;
+    const seat = room.seats.find((s) => s.id === playerId);
+    if (!seat) return;
+    const away = !seat.bot && seat.clients.size === 0;
+    if (!seat.bot && !away) return;
+    const move = chooseBotMove(getPlayerView(g, playerId), seat.bot ?? STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
+    const result = move && applyAction(g, { ...move, playerId });
+    if (!result || !result.ok) {
+      this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
+      return;
+    }
+    if (away && !seat.standIn) {
+      seat.standIn = true;
+      this.log(`[${room.code}] a bot is playing for ${seat.name}`);
+      this.broadcastRoom(room);
+    }
     room.game = result.state;
     if (room.game.phase === 'roundOver') this.startRoundBreak(room);
     this.broadcastGame(room);
@@ -316,12 +474,16 @@ export class RoomManager {
     this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
     seat.clients.add(client);
     seat.disconnectedAt = null;
+    const wasStoodIn = seat.standIn;
+    seat.standIn = false;
+    if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
     room.emptySince = null;
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
     const view = room.game ? getPlayerView(room.game, seat.id) : null;
     client.send(room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view });
+    this.scheduleBot(room); // cancels a pending stand-in move for this player
   }
 
   /** If this connection was attached to a seat (switching rooms), release it. */
@@ -357,9 +519,9 @@ export class RoomManager {
       c.send({ t: 'left' });
     }
     this.log(`[${room.code}] ${seat.name} left`);
-    if (room.seats.length === 0) return this.deleteRoom(room);
+    if (!room.seats.some((s) => !s.bot)) return this.deleteRoom(room);
     if (room.hostId === seat.id) {
-      const next = room.seats.find((s) => s.clients.size > 0) ?? room.seats[0]!;
+      const next = room.seats.find((s) => !s.bot && s.clients.size > 0) ?? room.seats.find((s) => !s.bot)!;
       room.hostId = next.id;
     }
     this.touchEmpty(room);
@@ -368,6 +530,8 @@ export class RoomManager {
 
   private deleteRoom(room: Room): void {
     this.clearRoundBreak(room);
+    room.cancelBot?.();
+    room.cancelBot = null;
     for (const seat of room.seats) {
       this.byToken.delete(seat.token);
       for (const c of seat.clients) {
@@ -385,6 +549,9 @@ export class RoomManager {
   }
 
   private broadcastRoom(room: Room): void {
+    const clashes = nameClashes(room.seats);
+    // A player whose name clashes can't stay ready (e.g. an earlier player renamed to their name).
+    for (const s of clashes) s.ready = false;
     const view: RoomView = {
       code: room.code,
       status: room.status,
@@ -392,8 +559,12 @@ export class RoomManager {
       players: room.seats.map((s) => ({
         id: s.id,
         name: s.name,
-        connected: s.clients.size > 0,
+        connected: s.bot !== null || s.clients.size > 0,
         isHost: s.id === room.hostId,
+        bot: s.bot,
+        standIn: s.standIn,
+        ready: s.ready,
+        nameTaken: clashes.has(s),
       })),
     };
     for (const seat of room.seats) for (const c of seat.clients) c.send({ t: 'room', room: view });
@@ -407,6 +578,7 @@ export class RoomManager {
         room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view };
       for (const c of seat.clients) c.send(msg);
     }
+    this.scheduleBot(room);
   }
 
   private newSeat(name: string): Seat {
@@ -417,6 +589,9 @@ export class RoomManager {
       clients: new Set(),
       disconnectedAt: null,
       recentActionIds: [],
+      bot: null,
+      standIn: false,
+      ready: false,
     };
     return seat;
   }
@@ -445,6 +620,21 @@ export function cleanName(raw: unknown): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_NAME_LENGTH);
+}
+
+/**
+ * Seats whose name (ignoring case) is already used by a seat that joined earlier.
+ * The earliest one keeps the name; every later one is a clash.
+ */
+function nameClashes(seats: readonly Seat[]): Set<Seat> {
+  const seen = new Set<string>();
+  const clashes = new Set<Seat>();
+  for (const s of seats) {
+    const key = s.name.toLowerCase();
+    if (seen.has(key)) clashes.add(s);
+    else seen.add(key);
+  }
+  return clashes;
 }
 
 function uniqueName(name: string, taken: string[]): string {
@@ -482,6 +672,14 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'start':
     case 'backToLobby':
       return { t: o.t };
+    case 'addBot':
+      return BOT_LEVELS.includes(o.level as BotLevel) ? { t: 'addBot', level: o.level as BotLevel } : null;
+    case 'removeBot':
+      return isStr(o.playerId, 40) ? { t: 'removeBot', playerId: o.playerId } : null;
+    case 'rename':
+      return isStr(o.name) ? { t: 'rename', name: o.name } : null;
+    case 'ready':
+      return typeof o.ready === 'boolean' ? { t: 'ready', ready: o.ready } : null;
     case 'settings': {
       const s = o.settings as Record<string, unknown> | undefined;
       if (!s || typeof s !== 'object') return null;
@@ -489,6 +687,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       if (typeof s.forbidBidSumEqualsHandSize !== 'boolean') return null;
       if (s.trumpRule !== 'leadEachTrick' && s.trumpRule !== 'standard') return null;
       if (typeof s.mayTrumpInsteadOfFollowing !== 'boolean') return null;
+      // Older clients don't send this field: fall back to the default.
+      const colourAfterWizardLead = typeof s.colourAfterWizardLead === 'boolean' ? s.colourAfterWizardLead : DEFAULT_SETTINGS.colourAfterWizardLead;
       return {
         t: 'settings',
         settings: {
@@ -496,6 +696,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           forbidBidSumEqualsHandSize: s.forbidBidSumEqualsHandSize,
           trumpRule: s.trumpRule,
           mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
+          colourAfterWizardLead,
         },
       };
     }

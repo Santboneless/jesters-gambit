@@ -39,18 +39,20 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
    - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.)
    - A **number card** turned up → its suit is trump.
    - A **Wizard or Jester** turned up, or **no card** (final round) → there is no trump suit yet. What happens next depends on the room setting `trumpRule`:
-     - **`leadEachTrick` (default, our house rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Jesters, the first number card after them sets the colour; if it opens with a Wizard, nobody has to follow.
+     - **`leadEachTrick` (default, our house rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Wizards and/or Jesters, the first number card after them sets the colour (see §3 and `colourAfterWizardLead`).
      - **`standard` (official rules):** Wizard → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8; not built yet, until then ties are shown in table order).
+5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8; not built yet, until then ties are shown in table order).
 
 ## 3. Playing a card
 
 - **Led suit** = the suit of the first *number* card in the trick.
   - Jesters played before it do not set a suit.
-  - If a **Wizard** is played before any number card, nobody has to follow suit for the rest of that trick.
+  - If a **Wizard** is played before any number card:
+    - **House rule `colourAfterWizardLead` (default on, D-025):** Wizards are skipped like Jesters, so the first coloured card played after any chain of Wizards and Jesters sets the colour everyone after it must follow. The first Wizard still wins the trick.
+    - **Off (official rules):** nobody has to follow suit for the rest of that trick.
 - When a suit is led and you hold a card of that suit, you must play that suit **or** a Wizard or Jester. Wizards and Jesters are always allowed.
   - **House rule `mayTrumpInsteadOfFollowing` (default on):** if the round has a trump colour, you may also play a **trump** instead of following, even though you hold the led colour. Other colours are still not allowed. Official Wizard rules (setting off): you may trump only when you have no card of the led colour.
 - When you have no card of the led suit, you may play anything.
@@ -76,7 +78,7 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R2 | Jester, Jester, Jester | 1st Jester wins |
 | R3 | Jester, Jester, 1♣ | 1♣ wins |
 | R4 | Jester, 4♣, 13♥, 9♣ (no trump) | Led suit ♣; 9♣ wins |
-| R5 | Wizard lead, then 3♣ | No suit to follow for anyone |
+| R5 | Wizard lead, then 3♣ | House rule on (default): the next players must follow ♣ (the Wizard still wins). Off: no suit to follow for anyone |
 | R6 | 13♥, 2♠, 5♠ (trump ♠) | 5♠ wins |
 | R7 | 3♥, 13♣ (trump ♦) | 3♥ wins; off-suit never wins |
 | R8 | ♥ led, you hold ♥, ♠, Wizard, Jester | You may play ♥, Wizard or Jester, but not ♠ |
@@ -91,11 +93,14 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
 | R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
 
-## 7. Absent players (Q4, decided 2026-11-01)
+## 7. Absent players and bots (Q4, decided and built 2026-11-01)
 
-- **Now (v1):** the game waits for a disconnected player. They get their seat back by refreshing, or by joining with the same name. The host can end the game.
-- **Planned (B01):** when it is an absent player's turn, a **bot plays for them** so the table is not held up. It bids and plays legal cards with a simple strategy, and hands the seat back the moment the player reconnects. Their points count as theirs. *To confirm:* how long the game waits before the bot steps in (proposal: 15 s), and whether the bot also covers the round in which they left.
-- **Later (B02):** the same bot powers a **solo mode**: one player against 2–5 bots.
+- A disconnected player keeps their seat. They get it back by refreshing, or by joining with the same name. The host can always end the game.
+- **Stand-in bot:** when it is a disconnected player's turn, the game waits **15 s** (counted from the start of their turn, or from when they dropped if later). Then a **medium bot** plays for them, at bot speed, until they reconnect; the seat shows "BOT PLAYING". Their points count as theirs. The moment they are back, the bot steps aside.
+- If every human is disconnected, nothing moves until someone returns.
+- **Bots in a room:** the host can add computer players (easy, medium or hard) in the lobby; they count as players.
+- **Solo mode:** "Play vs bots" on the home page: you against 2–11 bots of one level, played in your browser.
+- Bots only know what a player in their seat would know (their own hand, the table, the bids; hard bots also remember the cards played earlier in the round). See D-024.
 
 ## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
 
@@ -115,6 +120,6 @@ Planned (F06). If two or more players share the highest total at the end:
 | Q1 | "Bids can't add up" on by default? | **No, keep it off by default**; the host can tick it in the lobby (D-008, confirmed). |
 | Q2 | "Last trick" review button? | **No, only the trick on the table.** Remembering played cards is part of the challenge (D-019). |
 | Q3 | Expanded mode: ranks 1–27 as numbers or bands? | **Deferred** to the expanded-deck phase (X01–X02). |
-| Q4 | Disconnect mid-game? | The game waits for now; next a **bot stands in** until they reconnect; the bot also enables a solo mode later (§7, D-020). |
+| Q4 | Disconnect mid-game? | After 15 s on their turn, a **medium bot stands in** until they reconnect; bots can also be added to rooms, and there is a solo mode (§7, D-020, D-024; built 1 Nov). |
 | Q5 | Ties in the final score? | **Dice duel** for first place (§8, D-021). |
-| Q6 | Project name? | "Wizard Online" stays the working title; candidate names are being considered. The rights review before any public launch still applies. |
+| Q6 | Project name? | **Jester's Gambit** (chosen 1 Nov, D-023). A trademark/domain check and the rights review still come before any public launch. |

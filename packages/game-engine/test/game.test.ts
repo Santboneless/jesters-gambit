@@ -45,7 +45,7 @@ function simulate(n: number, seed: number, opts = {}): GameState {
       assert.ok(r.ok);
       s = r.state;
     } else {
-      const legal = legalPlays(s.hands[pid!]!, s.currentTrick);
+      const legal = legalPlaysInState(s, pid!);
       const card = legal[Math.floor(rng() * legal.length)]!;
       s = must(s, { type: 'play', playerId: pid!, cardId: card.id });
     }
@@ -72,7 +72,7 @@ describe('deal and turn order', () => {
         const pid = currentPlayerId(s)!;
         if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' });
         else if (s.phase === 'bidding') s = must(s, { type: 'bid', playerId: pid, bid: 0 });
-        else s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(s.hands[pid]!, s.currentTrick)[0]!.id });
+        else s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
       }
       s = must(s, { type: 'startNextRound' });
       dealers.push(s.dealerIndex);
@@ -133,7 +133,7 @@ function simulateUntilRound(n: number, target: number, opts = {}): GameState {
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
     else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'hearts' });
     else if (s.phase === 'bidding') s = must(s, { type: 'bid', playerId: pid!, bid: 0 });
-    else s = must(s, { type: 'play', playerId: pid!, cardId: legalPlays(s.hands[pid!]!, s.currentTrick)[0]!.id });
+    else s = must(s, { type: 'play', playerId: pid!, cardId: legalPlaysInState(s, pid!)[0]!.id });
   }
   return s;
 }
@@ -184,7 +184,7 @@ describe('trump rule "leadEachTrick" (default house rule)', () => {
       const leadColours = new Set<string>();
       while (s.phase === 'playing') {
         const pid = currentPlayerId(s)!;
-        const legal = legalPlays(s.hands[pid]!, s.currentTrick);
+        const legal = legalPlaysInState(s, pid);
         // Prefer an off-colour card when allowed, so non-lead colours get a chance to "win".
         const lead = s.currentTrick.find((p) => p.card.kind === 'number')?.card;
         const off = legal.find((c) => c.kind === 'number' && lead?.kind === 'number' && c.suit !== lead.suit);
@@ -220,7 +220,7 @@ function finishRound(g: GameState): GameState {
     const pid = currentPlayerId(s)!;
     if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' });
     else if (s.phase === 'bidding') s = must(s, { type: 'bid', playerId: pid, bid: 0 });
-    else s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(s.hands[pid]!, s.currentTrick)[0]!.id });
+    else s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
   }
   return s;
 }
@@ -247,7 +247,7 @@ describe('house rule: trump instead of following', () => {
           const t = hand.find((c) => c.kind === 'number' && c.suit === trump);
           if (hasLed && t) return { s, pid, trumpCard: t.id };
         }
-        s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(hand, s.currentTrick)[0]!.id });
+        s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
       }
     }
     throw new Error('no situation found');
@@ -347,7 +347,7 @@ describe('playing', () => {
     }
     for (let i = 0; i < 4; i++) {
       const pid = currentPlayerId(s)!;
-      s = must(s, { type: 'play', playerId: pid, cardId: legalPlays(s.hands[pid]!, s.currentTrick)[0]!.id });
+      s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
     }
     assert.equal(s.completedTricks.length, 1);
     assert.equal(currentPlayerId(s), s.completedTricks[0]!.winner);

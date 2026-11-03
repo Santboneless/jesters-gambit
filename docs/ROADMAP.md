@@ -23,28 +23,29 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 | Area | What works today |
 |---|---|
-| Rules engine | Deck, deal, trump, bids, legal plays, tricks and scoring for 3–12 players; seeded, deterministic, zero dependencies; **68 tests** |
-| House rules (tick boxes in the lobby) | Lead colour per trick when there is no trump (D-010, on by default), trump instead of following (D-013, on), bids can't add up (D-008, off), choice of three 12-player decks |
-| Online play | Room codes + invite link, lobby, host start/end, server-authoritative state (clients only see their own hand), auto-reconnect and seat reclaim, duplicate-action guard, keep-alive; one port for Cloudflare Tunnel; **15 server tests** |
+| Rules engine | Deck, deal, trump, bids, legal plays, tricks and scoring for 3–12 players, plus the bots; seeded, deterministic, zero dependencies; **80 tests** |
+| House rules (tick boxes in the lobby) | Lead colour per trick when there is no trump (D-010, on by default), trump instead of following (D-013, on), colour after a Wizard lead (D-025, on), bids can't add up (D-008, off), choice of three 12-player decks |
+| Online play | Room codes + invite link, lobby with name changes and an "I'm ready" check (D-026), host start/end, server-authoritative state (clients only see their own hand), auto-reconnect and seat reclaim, duplicate-action guard, keep-alive; one port for Cloudflare Tunnel; **20 server tests** |
 | Pacing | The finished trick stays on the table ~2 s, and nobody can play during it; double clicks are ignored; bids unlock after the deal; the server deals the next round itself after a **5 s** countdown (D-016) |
-| Look | Pixel-art medieval cards (Gnome … Dragon, Wizard Z, Jester N), castle-and-parchment table, score shields; responsive for desktop, tablet and phone (D-014) |
+| Look | Alagard pixel font (D-028); pixel-art medieval cards (Gnome … Dragon, Wizard Z, Jester N), castle-and-parchment table, score shields; responsive for desktop, tablet and phone (D-014) |
 | Animations | Card play, trick hold + sweep, deal, trump flip, round banner, round-end ribbon, score count-up with +/− bubbles; reduce-motion respected |
 | Sound | Kenney CC0 effects; a chiptune voice and a particle effect for every rank; big Wizard and Jester moments; two original music loops (menu "Tavern of Tricks", table "Counting Tricks") that duck under the effects; mute, volume and music controls (D-015, D-017, D-018) |
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
-| Project | On GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-018), backlog, hosting guide |
+| Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-030), backlog, hosting guide |
 
-**Not done yet (most important first):** full score history across rounds (F04) · the tie-break dice duel (F06) · a bot that plays for absent players (B01) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
+**Not done yet (most important first):** full score history across rounds (F04) · the tie-break dice duel (F06) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
 
 ## Gates, in order
 
 | Gate | Done when… | Status |
 |---|---|---|
-| **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Q1–Q6 answered on 1 Nov. Remaining: create the project board, check CI is green, pick a name |
+| **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Q1–Q6 answered and the name chosen (Jester's Gambit) on 1 Nov. Remaining: create the project board, check CI is green |
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 68 tests, full random games for 3–12 players, both house rules. Remaining: your review against RULES.md |
 | **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
 | **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Remaining: **full score history across rounds** (F04) and the **tie-break dice duel** (F06) |
-| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Remaining: **bot stand-in for absent players** (B01, decided for Q4), a browser test in CI |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Remaining: a browser test in CI |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ needs H01 (durable rooms) + H02 (permanent host). **Scope gate**: if late, the 7–12 mode waits |
 | **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Remaining: X02 phone layout, ranks 14–27 art, X03 metrics |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
@@ -52,13 +53,12 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 ## Your next sessions
 
-1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes and docs are in your folder but not yet committed. Check that CI is green on GitHub.
-2. **Next game night (1 h).** Try the new pacing, sounds and music with friends; note the music/effects balance and anything confusing, in GitHub issues or the progress log.
+1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes, bots and docs are in your folder but not yet committed. Check that CI is green on GitHub.
+2. **Next game night (1 h).** Try the new pacing, sounds, music and bots with friends (add a bot to fill a seat, test a disconnect); note the music/effects balance and anything confusing, in GitHub issues or the progress log.
 3. **Score history, F04 (2 h)** and the **dice duel for ties, F06 (2–3 h)**. Together they complete M3.
-4. **Bot stand-in, B01 (3–4 h).** A simple bot plays for absent players until they reconnect (Q4). It is reused later for a solo mode against bots (B02).
-5. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
-6. **Pick a name (Q6)** before anything goes public; a rights review is still needed.
-7. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
+4. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
+5. **Before going public:** check that "Jester's Gambit" is free as a trademark and domain; rights review.
+6. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
 
 ## Working solo: lightweight routine
 
@@ -201,3 +201,7 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-10-31 | F05 | Calm "thinking" music at the table (cross-fades with the menu music); the music now steps aside for card and round sounds (own output, EQ dip, ducking) |
 | 2026-10-31 | all | Docs brought up to date: "Where we are" summary, gate statuses, next sessions and backlog statuses refreshed |
 | 2026-11-01 | M0/M1 | Rule questions Q1–Q6 answered: bid-sum rule stays off by default; no last-trick review; rank display for 7–12 deferred; a bot will stand in for absent players (and later a solo mode); ties for first are settled by a d20 dice duel; working title kept while a name is chosen (D-019…D-022). New backlog items B01, B02, F06 |
+| 2026-11-01 | M4/B01/B02 | Name chosen: Jester's Gambit. Bots: easy/medium/hard (shared engine module, simulated to check that hard > medium > easy); hosts can add bots in the lobby; a medium bot stands in for a player disconnected 15 s on their turn; new solo mode "Play vs bots". 75 engine + 19 server tests |
+| 2026-11-01 | fixes | Playtest fixes: sound menu (no more accidental 0 %, "tap anywhere for sound" hint, louder music), lobby names (same-name players must rename) and an **I'm ready** step before the host can start, solo names no longer leak into online play, and the "Colour after a Wizard lead" house rule with a "Follow ⟨colour⟩" marker on the table (D-025…D-027). 80 engine + 20 server tests |
+| 2026-11-01 | fixes | Music now starts on the first click anywhere (it stayed at 0 until a slider moved). New font **Alagard** for all text, sizes raised for readability, checked on desktop and phone (D-028, D-029) |
+| 2026-11-03 | B02 | Solo mode: the next round starts when you press **Next round** instead of after a countdown (D-030) |

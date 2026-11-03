@@ -2,7 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import type { PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
 
 export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
@@ -13,7 +13,27 @@ export const ROUND_BREAK_MS = 5000;
 
 export type RoomCode = string; // e.g. "K7QF"
 
-export type RoomPlayer = { id: string; name: string; connected: boolean; isHost: boolean };
+/** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
+export const BOT_DELAY = { bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600 };
+/** How long the game waits for a disconnected player before a bot plays for them. */
+export const STAND_IN_AFTER_MS = 15_000;
+/** The level of the bot that stands in for a disconnected player. */
+export const STAND_IN_LEVEL: BotLevel = 'medium';
+
+export type RoomPlayer = {
+  id: string;
+  name: string;
+  connected: boolean;
+  isHost: boolean;
+  /** Set for computer players added by the host. */
+  bot: BotLevel | null;
+  /** A disconnected player whose turns a bot is currently playing. */
+  standIn: boolean;
+  /** Lobby: ready to start (bots always are). */
+  ready: boolean;
+  /** Lobby: someone who joined earlier already uses this name, so this player must rename before getting ready. */
+  nameTaken: boolean;
+};
 
 export type GameSettings = {
   /** Deck preset for 12 players: "balanced" | "proportional" | "conservative". Ignored otherwise. */
@@ -22,6 +42,8 @@ export type GameSettings = {
   trumpRule: TrumpRule;
   /** House rule: a player holding trump may play it instead of following the led colour. */
   mayTrumpInsteadOfFollowing: boolean;
+  /** House rule: after a Wizard (or Jester) lead, the first coloured card sets the colour to follow. */
+  colourAfterWizardLead: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -29,6 +51,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   forbidBidSumEqualsHandSize: false,
   trumpRule: 'leadEachTrick',
   mayTrumpInsteadOfFollowing: true,
+  colourAfterWizardLead: true,
 };
 
 export type RoomView = {
@@ -56,6 +79,13 @@ export type ClientMessage =
   | { t: 'start' }
   /** Host only, after a game: back to the lobby (players can join again). */
   | { t: 'backToLobby' }
+  /** Lobby only: change your own name (e.g. to resolve a clash). Clears your "ready". */
+  | { t: 'rename'; name: string }
+  /** Lobby only: ready / not ready. Refused while your name clashes with an earlier player's. */
+  | { t: 'ready'; ready: boolean }
+  /** Host only, in the lobby: add a computer player / remove one. */
+  | { t: 'addBot'; level: BotLevel }
+  | { t: 'removeBot'; playerId: string }
   /** `actionId` is unique per action so the server can drop duplicates. */
   | { t: 'action'; actionId: string; action: ClientAction };
 
@@ -68,6 +98,8 @@ export type ErrorReason =
   | 'NOT_IN_ROOM'
   | 'NOT_HOST'
   | 'NOT_ENOUGH_PLAYERS'
+  | 'NOT_READY'
+  | 'NAME_TAKEN'
   | 'SERVER_FULL'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});

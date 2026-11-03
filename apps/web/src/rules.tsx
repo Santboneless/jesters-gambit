@@ -290,7 +290,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
             </div>
           </Shot>
         </div>
-        <p className="muted">A Jester led doesn't set the colour: the first coloured card after it does. If a Wizard is led, nobody has to follow a colour in that trick.</p>
+        <p className="muted">A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). With the "Colour after a Wizard lead" rule ticked off (official rules), nobody has to follow after a Wizard lead. The table always shows the colour to follow.</p>
       </Section>
 
       <Section id="scoring" n={8} title="Scoring">
@@ -319,10 +319,10 @@ export function Rules({ onClose }: { onClose: () => void }) {
       <Section id="online" n={9} title="Playing online">
         <ul className="rules-list">
           <li>One player creates a room and shares the <b>invite link</b> (or the 4-letter room code).</li>
-          <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in.</li>
-          <li>Lost connection or refreshed the page? You come straight back to your seat and your cards.</li>
+          <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>
+          <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
-          <li>Want to try alone first? Use <b>Practice on one screen</b> on the home page.</li>
+          <li>Want to play alone? <b>Play vs bots</b> on the home page, or <b>Practice on one screen</b> to try the rules.</li>
         </ul>
       </Section>
 

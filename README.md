@@ -1,10 +1,12 @@
-# Wizard Online 
+# Jester's Gambit
+
+*Working title until 1 Nov 2026: Wizard Online. The repo and package names stay as they are.*
 
 A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · two original music loops · an illustrated "How to play" guide · practice mode on one screen.
+**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · two original music loops · an illustrated "How to play" guide · practice mode on one screen.
 
 ## Quick start
 
@@ -59,4 +61,4 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Rights note
 
-This is a fan implementation of publicly known game mechanics, with original pixel-art visuals. Sound effects are by Kenney (CC0), see `apps/web/public/sounds/CREDITS.md`. The "Wizard" name, rulebook text and official artwork belong to their owners. Review rights before any public release (see the roadmap's risk table).
+This is a fan implementation of publicly known game mechanics, with original pixel-art visuals. Sound effects are by Kenney (CC0), see `apps/web/public/sounds/CREDITS.md`; the Alagard font is by Hewett Tsoi, see `apps/web/public/fonts/CREDITS.md`. The "Wizard" name, rulebook text and official artwork belong to their owners. Review rights before any public release (see the roadmap's risk table).

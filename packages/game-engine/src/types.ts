@@ -41,6 +41,12 @@ export type GameConfig = {
    * led suit. false = official rules (trump only when you cannot follow).
    */
   mayTrumpInsteadOfFollowing: boolean;
+  /**
+   * House rule (default true): when a trick opens with Wizards and/or Jesters, the first
+   * coloured card played sets the colour everyone after it must follow. false = official
+   * rules (after a Wizard lead anything may be played; after Jesters the first colour counts).
+   */
+  colourAfterWizardLead: boolean;
   /** Seat index of the dealer in round 1. */
   firstDealer: number;
 };
