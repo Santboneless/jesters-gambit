@@ -60,6 +60,8 @@ window.addEventListener('keydown', (e) => {
   if (['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) keyboardMode = true;
 }, true);
 window.addEventListener('pointerdown', () => (keyboardMode = false), true);
+/** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
+export const usingKeyboard = () => keyboardMode;
 
 export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';

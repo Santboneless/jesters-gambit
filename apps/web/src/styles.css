@@ -799,6 +799,14 @@ button.sb-btn.num { min-width: 40px; }
 .xpick-row { display: grid; grid-template-columns: auto 90px auto 28px auto; align-items: center; gap: 6px; }
 .xpick-row .sb-btn { min-width: 36px; }
 .xcount { text-align: center; font-size: 20px; }
+/* Phones: up to five small seat cards, three to a row; nothing above the picker while predicting. */
 @media (max-width: 640px) {
-  .xseat { min-width: 0; flex: 1 1 140px; }
+  .extreme .xseats { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px; }
+  .extreme .xseat { min-width: 0; padding: 4px 6px; gap: 2px; }
+  .extreme .xname { font-size: 16px; }
+  .extreme .xpen { font-size: 15px; }
+  .extreme .xwon { font-size: 13px; }
+  .extreme .xseal { min-width: 20px; height: 20px; font-size: 12px; }
+  .extreme .trick:empty { min-height: 0; }
+  .xpick-row { grid-template-columns: auto 74px auto 24px auto; gap: 4px; }
 }

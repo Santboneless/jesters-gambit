@@ -2,7 +2,7 @@
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
   EXTREME_COLOURS,
@@ -21,6 +21,7 @@ import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
+import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 
 const YOU = 'you';
@@ -175,6 +176,17 @@ export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtr
     onAction(a);
   };
   const last = view.history.at(-1);
+  // Keyboard play (D02): on your turn, focus goes to your first possible move whenever it is lost.
+  const root = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!usingKeyboard() || !myTurn) return;
+    const active = document.activeElement;
+    if (active && active !== document.body && !(active as HTMLButtonElement).disabled) return;
+    // By phase: the "Take" button while predicting (Shift+Tab reaches the +/− seal buttons), the first
+    // seal to give back, or the first card you may play.
+    const target = view.phase === 'predict' ? '.xpredict .row button:enabled' : view.phase === 'returnSeal' ? '.prompt .sb-btn:enabled' : '.hand .cardbtn.legal:enabled';
+    root.current?.querySelector<HTMLButtonElement>(target)?.focus();
+  });
   const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
 
   let prompt = '';
@@ -187,7 +199,7 @@ export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtr
 
   const trickCards = view.currentTrick.length ? view.currentTrick : (view.lastTrick?.cards ?? []);
   return (
-    <div className="table extreme">
+    <div className="table extreme" ref={root}>
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
         <span className="mod-badge">Wizard Extreme</span>
