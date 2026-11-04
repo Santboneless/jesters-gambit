@@ -22,13 +22,13 @@ export const BOT_DELAY = {
 
 /** Phases in which someone (a player or a bot) has to act. */
 export function awaitsMove(g: GameState): boolean {
-  return g.phase === 'bidding' || g.phase === 'playing' || g.phase === 'chooseTrump' || g.phase === 'duel';
+  return g.phase === 'bidding' || g.phase === 'playing' || g.phase === 'chooseTrump' || g.phase === 'duel' || g.phase === 'adjustBids';
 }
 
 /** Changes whenever the turn moves on (a new player, trick card, bid or duel guess). */
 export function turnKey(g: GameState, playerId: string | null): string {
   const duel = g.duel ? `${g.duel.rolls.length}:${Object.keys(g.duel.guesses).length}` : '';
-  return `${g.round}|${g.phase}|${playerId}|${g.completedTricks.length}|${g.currentTrick.length}|${duel}`;
+  return `${g.round}|${g.phase}|${playerId}|${g.completedTricks.length}|${g.currentTrick.length}|${duel}|${g.adjust?.index ?? ''}`;
 }
 
 /** How long a bot waits before it moves, so people can follow what it does. */
@@ -37,6 +37,7 @@ export function botDelay(g: GameState): number {
     const fresh = g.duel !== null && Object.keys(g.duel.guesses).length === 0;
     return BOT_DELAY.duelGuess + (fresh ? (g.duel?.rolls.length ? BOT_DELAY.afterRoll : BOT_DELAY.duelStart) : 0);
   }
+  if (g.phase === 'adjustBids') return BOT_DELAY.bid;
   let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
   if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
   if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
@@ -77,6 +78,12 @@ export type GameSettings = {
   teams: boolean;
   /** Experimental modifier EX5: with your bid, optionally bet on another player's tricks. */
   sideBets: boolean;
+  /** Experimental modifier EX7: after the bids, change another player's bid by k and your own by 2k. */
+  doubleEdge: boolean;
+  /** EX7 targeting rule: each player can be targeted at most once per round. */
+  doubleEdgeOnce: boolean;
+  /** Experimental modifier EX8: after the bids every hand, with its bid, passes to the left. */
+  chaos: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -88,6 +95,9 @@ export const DEFAULT_SETTINGS: GameSettings = {
   halfBlind: false,
   teams: false,
   sideBets: false,
+  doubleEdge: false,
+  doubleEdgeOnce: false,
+  chaos: false,
 };
 
 export type RoomView = {
@@ -101,6 +111,8 @@ export type RoomView = {
 export type ClientAction =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number; sideBet?: SideBet | null }
+  | { type: 'adjustBid'; target: string; delta: number }
+  | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
 

@@ -51,6 +51,7 @@ describe('bots', () => {
     ['7 players (expanded)', 7, {}],
     ['12 players, "more specials" deck', 12, { preset: 'proportional', forbidBidSumEqualsHandSize: true }],
     ['4 players, half-blind bidding', 4, { modifiers: { halfBlind: true } }],
+    ['4 players, every modifier (half-blind, teams, side bets, double edge, chaos)', 4, { modifiers: { halfBlind: true, teams: true, sideBets: true, doubleEdge: true, chaos: true } }],
   ] as const) {
     test(`easy and medium bots finish a game with only legal moves: ${label}`, () => {
       const levels = Array.from({ length: n }, (_, i) => (i % 2 ? 'easy' : 'medium') as BotLevel);

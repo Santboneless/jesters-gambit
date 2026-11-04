@@ -409,7 +409,14 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
-        modifiers: { halfBlind: room.settings.halfBlind, teams: room.settings.teams, sideBets: room.settings.sideBets },
+        modifiers: {
+          halfBlind: room.settings.halfBlind,
+          teams: room.settings.teams,
+          sideBets: room.settings.sideBets,
+          doubleEdge: room.settings.doubleEdge,
+          doubleEdgeOnce: room.settings.doubleEdgeOnce,
+          chaos: room.settings.chaos,
+        },
         firstDealer: randomInt(n),
       });
       room.game = createGame({
@@ -769,6 +776,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
       return {
         t: 'settings',
         settings: {
@@ -780,6 +788,9 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           halfBlind,
           teams,
           sideBets,
+          doubleEdge: flag('doubleEdge'),
+          doubleEdgeOnce: flag('doubleEdgeOnce'),
+          chaos: flag('chaos'),
         },
       };
     }
@@ -797,6 +808,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       }
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
       else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
+      else if (a.type === 'adjustBid' && isStr(a.target, 40) && typeof a.delta === 'number') action = { type: 'adjustBid', target: a.target, delta: a.delta };
+      else if (a.type === 'skipAdjust') action = { type: 'skipAdjust' };
       else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }

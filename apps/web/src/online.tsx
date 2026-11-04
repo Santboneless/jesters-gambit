@@ -354,6 +354,9 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           halfBlind={s.halfBlind ?? false}
           teams={s.teams ?? false}
           sideBets={s.sideBets ?? false}
+          doubleEdge={s.doubleEdge ?? false}
+          doubleEdgeOnce={s.doubleEdgeOnce ?? false}
+          chaos={s.chaos ?? false}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
@@ -364,6 +367,9 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 setHalfBlind: (v: boolean) => update({ halfBlind: v }),
                 setTeams: (v: boolean) => update({ teams: v }),
                 setSideBets: (v: boolean) => update({ sideBets: v }),
+                setDoubleEdge: (v: boolean) => update({ doubleEdge: v }),
+                setDoubleEdgeOnce: (v: boolean) => update({ doubleEdgeOnce: v }),
+                setChaos: (v: boolean) => update({ chaos: v }),
               }
             : {})}
         />

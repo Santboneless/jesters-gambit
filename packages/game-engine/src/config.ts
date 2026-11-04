@@ -119,7 +119,14 @@ export function createConfig(options: ConfigOptions): GameConfig {
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
     colourAfterWizardLead: options.colourAfterWizardLead ?? true,
     firstDealer,
-    modifiers: { halfBlind: options.modifiers?.halfBlind ?? false, teams, sideBets: options.modifiers?.sideBets ?? false },
+    modifiers: {
+      halfBlind: options.modifiers?.halfBlind ?? false,
+      teams,
+      sideBets: options.modifiers?.sideBets ?? false,
+      doubleEdge: options.modifiers?.doubleEdge ?? false,
+      doubleEdgeOnce: options.modifiers?.doubleEdgeOnce ?? false,
+      chaos: options.modifiers?.chaos ?? false,
+    },
   };
 }
 

@@ -75,12 +75,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   if (view.phase === 'roundOver') prompt = `Round ${view.round} complete`;
   else if (view.phase === 'gameOver') prompt = 'Game over';
   else if (!myTurn) {
-    const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : view.phase === 'duel' ? 'guess' : 'play';
+    const verb = view.phase === 'chooseTrump' ? 'choose trump' : view.phase === 'bidding' ? 'bid' : view.phase === 'duel' ? 'guess'
+      : view.phase === 'adjustBids' ? 'decide on the double-edged sword' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: a Wizard was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks will you win?`;
   else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
+  else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
   else prompt = `${who}: play a card`;
 
   // Optional house rule: the last bidder may not make the bids add up to the hand size.
@@ -131,6 +133,24 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
   const [herald, setHerald] = useState<{ id: number; title: string; sub: string } | null>(null);
   const heraldId = useRef(0);
+  // Double-edged sword: a seat's bid before the changes (null when unchanged).
+  const bidWas = (id: string): number | null => {
+    const was = view.originalBids[id];
+    const now = view.players.find((p) => p.id === id)?.bid;
+    return was !== undefined && now !== null && now !== undefined && was !== now ? was : null;
+  };
+  const me = view.players.find((p) => p.id === (hotseat ? actor : view.you));
+  /** "Ana's" or, for you, "Your" (chaos labels). */
+  const whose = (id: string) => (!hotseat && id === view.you ? 'Your' : `${nameOf(id)}'s`);
+  // Chaos: a banner when the hands pass to the left.
+  const passed = view.phase === 'playing' && view.players.some((p) => p.holdsHandOf);
+  useEffect(() => {
+    if (!passed) return;
+    const id = ++heraldId.current;
+    setHerald({ id, title: 'Chaos!', sub: 'Every hand passes to the left' });
+    play('shuffle');
+    later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
+  }, [passed, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (roundOver) return;
     const id = ++heraldId.current;
@@ -272,7 +292,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     if (!lost) return;
     // Still locked (dealing, trick on the table): nothing matches, and the unlock re-renders.
     tableRef.current
-      ?.querySelector<HTMLButtonElement>('.duel-picks button:enabled, .prompt .suit-btn:enabled, .prompt button.bid:enabled, .hand .cardbtn.legal:enabled')
+      ?.querySelector<HTMLButtonElement>('.duel-picks button:enabled, .prompt .suit-btn:enabled, .prompt button.bid:enabled, .de-panel button:enabled, .hand .cardbtn.legal:enabled')
       ?.focus();
   });
 
@@ -287,6 +307,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
+        {view.config.modifiers?.chaos && <span className="mod-badge" title="Absolute chaos: after the bids every hand passes to the left, with its bid">Chaos</span>}
+        {view.config.modifiers?.doubleEdge && <span className="mod-badge" title="Double-edged sword: from round 3, change another player's bid by k and your own by 2k">Double edge</span>}
         {view.config.modifiers?.sideBets && <span className="mod-badge" title="Side bets: with your bid you may bet on another player's tricks">Side bets</span>}
         {view.config.modifiers?.teams && <span className="mod-badge" title="Teams: partners sit opposite each other; the team total wins">Teams</span>}
         {view.config.modifiers?.halfBlind && (
@@ -317,7 +339,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             id={p.id}
             name={p.name}
             score={p.score}
-            bid={p.bid}
+            bid={p.holdsHandOf ? p.playBid : p.bid}
             won={p.tricksWon}
             dealer={p.isDealer}
             active={p.id === actor}
@@ -327,9 +349,19 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             deltaKey={last?.round ?? 0}
             tag={seatTags?.[p.id] ?? null}
             extra={
-              p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id ? (
+              p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.id) !== null ? (
                 <>
                   {p.team !== null && <TeamBadge team={p.team} />}
+                  {p.holdsHandOf && (
+                    <span className="chaos-marker" title={`Plays ${whose(p.holdsHandOf).toLowerCase()} cards and bid`}>
+                      {whose(p.holdsHandOf)} cards
+                    </span>
+                  )}
+                  {bidWas(p.id) !== null && (
+                    <span className="de-marker" title="Changed by the double-edged sword">
+                      {p.holdsHandOf ? 'own bid ' : ''}was {bidWas(p.id)}
+                    </span>
+                  )}
                   {view.mySideBet?.target === p.id && (
                     <span className="sb-marker" title="Your secret side bet on this player">
                       your bet: {view.mySideBet.tricks}
@@ -371,7 +403,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             <p className="muted">Last trick won by {nameOf(view.lastTrick.winner)}</p>
           )}
           {trickMode === 'none' && !view.lastTrick && view.phase === 'playing' && (
-            <p className="muted">{nameOf(actor)} leads the first trick</p>
+            <p className="muted">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
             <div className={`trick-cards ${held?.sweeping && trickMode === 'held' ? 'sweep' : ''}`}>
@@ -441,6 +473,18 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
               </button>
             ))}
           </div>
+        )}
+
+        {view.phase === 'adjustBids' && view.adjust && (
+          <DoubleEdgePanel view={view} actor={actor} myTurn={myTurn && !sending} nameOf={nameOf} onAction={(a) => {
+            play('select');
+            send(a);
+          }} />
+        )}
+        {view.phase === 'playing' && me?.holdsHandOf && (
+          <p className="mod-hint">
+            Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
+          </p>
         )}
 
         {view.duel && (
@@ -708,6 +752,75 @@ function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
   );
 }
 
+const fmt = (n: number) => (n > 0 ? `+${n}` : String(n));
+
+/**
+ * Double-edged sword (EX7): on your turn pick a player, then one of the changes that keeps both bids
+ * within 0 … hand size (you move twice as far, same direction), or decline. Everyone sees the changes.
+ */
+function DoubleEdgePanel({ view, actor, myTurn, nameOf, onAction }: {
+  view: PlayerView;
+  actor: string | null;
+  myTurn: boolean;
+  nameOf: (id: string | null) => string;
+  onAction: (a: ClientAction) => void;
+}) {
+  const [target, setTarget] = useState<string | null>(null);
+  useEffect(() => setTarget(null), [actor, view.adjust?.index]);
+  const bidOf = (id: string | null) => view.players.find((p) => p.id === id)?.bid ?? 0;
+  const mine = bidOf(actor);
+  const once = view.config.modifiers?.doubleEdgeOnce ?? false;
+  const changes = view.adjust?.changes ?? [];
+  const deltas = (id: string) =>
+    once && changes.some((c) => c.target === id)
+      ? []
+      : Array.from({ length: 2 * view.round + 1 }, (_, i) => i - view.round).filter((d) => {
+          if (d === 0) return false;
+          const t = bidOf(id) + d;
+          const m = mine + 2 * d;
+          return t >= 0 && t <= view.round && m >= 0 && m <= view.round;
+        });
+  const others = view.players.filter((p) => p.id !== actor);
+  return (
+    <div className="de-panel" role="group" aria-label="Double-edged sword">
+      <p className="de-title">Double-edged sword</p>
+      {changes.length > 0 && (
+        <ul className="de-log">
+          {changes.map((c, i) => (
+            <li key={i}>{nameOf(c.by)} gave {nameOf(c.target)} {fmt(c.delta)} (own bid {fmt(2 * c.delta)})</li>
+          ))}
+        </ul>
+      )}
+      {myTurn ? (
+        <>
+          <p className="muted de-help">Change one player's bid by any amount: yours moves twice as far in the same direction. Your bid: {mine}.</p>
+          <div className="sb-row">
+            {others.map((p) => (
+              <button key={p.id} className={`sb-btn ${target === p.id ? 'on' : ''}`} aria-pressed={target === p.id}
+                disabled={deltas(p.id).length === 0} onClick={() => setTarget(p.id)}
+                title={deltas(p.id).length === 0 ? 'No change possible for this player' : undefined}>
+                {p.name} ({p.bid})
+              </button>
+            ))}
+            <button className="sb-btn" onClick={() => onAction({ type: 'skipAdjust' })}>Decline</button>
+          </div>
+          {target && (
+            <div className="sb-row">
+              {deltas(target).map((d) => (
+                <button key={d} className="sb-btn num" onClick={() => onAction({ type: 'adjustBid', target, delta: d })}>
+                  {fmt(d)} <span className="de-result">→ {nameOf(target)} {bidOf(target) + d}, you {mine + 2 * d}</span>
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      ) : (
+        <p className="muted de-help">Each player in bidding order may change one bid, or decline.</p>
+      )}
+    </div>
+  );
+}
+
 /** Side bets (EX5): optional, after "No bet" pick a player, then how many tricks they win. */
 function SideBetPicker({ view, actor, bet, setBet }: {
   view: PlayerView;
@@ -808,14 +921,24 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
-          <tr><th>Player</th><th>Bid</th><th>Won</th>{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
+          <tr><th>Player</th><th>Bid</th><th>Won</th>{last.chaos && <th title="Chaos: points as bidder (your bid, played by your left neighbour) / as holder">Bidder / holder</th>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
         </thead>
         <tbody>
           {ranking.map((p, i) => (
             <tr key={p.id} style={{ '--i': i } as CSSProperties}>
               <td>{p.name}</td>
-              <td>{last.bids[p.id]}</td>
+              <td>
+                {last.bids[p.id]}
+                {last.originalBids && last.originalBids[p.id] !== last.bids[p.id] && <span className="muted"> (was {last.originalBids[p.id]})</span>}
+              </td>
               <td>{last.tricksWon[p.id]}</td>
+              {last.chaos && (
+                <td className="chaos-cell" title={`Played ${last.handFrom?.[p.id] ? view.players.find((x) => x.id === last.handFrom![p.id])?.name + "'s cards" : ''}`}>
+                  <span className={last.chaos[p.id]!.asBidder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asBidder)}</span>
+                  {' / '}
+                  <span className={last.chaos[p.id]!.asHolder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asHolder)}</span>
+                </td>
+              )}
               {bets && <td className="sb-cell">{bets[p.id] ? <SideBetCell bet={bets[p.id]!} view={view} /> : '–'}</td>}
               <td className={(last.scoreDelta[p.id] ?? 0) >= 0 ? 'pos' : 'neg'}>{last.scoreDelta[p.id]}</td>
               <td>{last.totals[p.id]}</td>

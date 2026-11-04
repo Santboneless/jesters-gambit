@@ -85,6 +85,9 @@ function startRound(prev: GameState): GameState {
 
   s.bids = Object.fromEntries(s.players.map((p) => [p.id, null]));
   s.sideBets = {};
+  s.originalBids = {};
+  s.adjust = null;
+  s.handFrom = {};
   s.tricksWon = Object.fromEntries(s.players.map((p) => [p.id, 0]));
   s.currentTrick = [];
   s.completedTricks = [];
@@ -154,6 +157,10 @@ export function applyAction(state: GameState, action: Action): ActionResult {
       return playCard(state, action.playerId, action.cardId);
     case 'duelGuess':
       return duelGuess(state, action.playerId, action.guess);
+    case 'adjustBid':
+      return adjustBid(state, action.playerId, action.target, action.delta);
+    case 'skipAdjust':
+      return skipAdjust(state, action.playerId);
     case 'startNextRound':
       if (state.phase !== 'roundOver') return fail('WRONG_PHASE', 'the round is not over');
       return { ok: true, state: startRound(state) };
@@ -214,9 +221,7 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: S
   s.bids[playerId] = bid;
   if (sideBet) s.sideBets = { ...s.sideBets, [playerId]: { target: sideBet.target, tricks: sideBet.tricks } };
   if (isLastBidder) {
-    s.hidden = {}; // half-blind: everyone sees their whole hand again
-    s.phase = 'playing';
-    s.turnIndex = s.leaderIndex;
+    afterBids(s);
   } else {
     s.turnIndex = (s.turnIndex + 1) % s.players.length;
   }
@@ -271,13 +276,31 @@ function finishRound(s: GameState): void {
     scoreDelta: {},
     totals: {},
   };
+  // Chaos (EX8): each player scores as bidder (their bid, played by the left neighbour) and as holder.
+  const chaos = s.config.modifiers?.chaos && Object.keys(s.handFrom ?? {}).length ? s.handFrom! : null;
+  if (chaos) {
+    result.handFrom = { ...chaos };
+    result.chaos = Object.fromEntries(s.players.map((p) => [p.id, { asBidder: 0, asHolder: 0 }]));
+    for (const [holder, bidder] of Object.entries(chaos)) {
+      const { bidder: b, holder: h } = chaosScores(s.bids[bidder] as number, s.tricksWon[holder] ?? 0);
+      result.chaos[bidder]!.asBidder = b;
+      result.chaos[holder]!.asHolder = h;
+    }
+  }
+  if (s.lastBidChanges?.length) {
+    result.originalBids = { ...s.originalBids };
+    result.bidChanges = s.lastBidChanges;
+  }
+  s.lastBidChanges = [];
   for (const { id } of s.players) {
     const bid = s.bids[id] as number;
-    let delta = scoreForRound(bid, s.tricksWon[id] ?? 0);
+    let delta = chaos ? result.chaos![id]!.asBidder + result.chaos![id]!.asHolder : scoreForRound(bid, s.tricksWon[id] ?? 0);
     // Side bet (EX5): scored like a bid on the target's tricks; both exact earns a bonus.
     const bet = s.sideBets?.[id];
     if (bet) {
-      const { points, bonus } = scoreSideBet(bid, s.tricksWon[id] ?? 0, bet.tricks, s.tricksWon[bet.target] ?? 0);
+      // Under chaos your bid was played by your left neighbour, so "your bid exact" means their tricks.
+      const ownWon = chaos ? (s.tricksWon[Object.keys(chaos).find((h) => chaos[h] === id)!] ?? 0) : (s.tricksWon[id] ?? 0);
+      const { points, bonus } = scoreSideBet(bid, ownWon, bet.tricks, s.tricksWon[bet.target] ?? 0);
       (result.sideBets ??= {})[id] = { ...bet, points, bonus };
       delta += points + bonus;
     }
@@ -377,6 +400,106 @@ function duelGuess(state: GameState, playerId: PlayerId, guess: unknown): Action
 
 function seatOf(s: GameState, id: PlayerId): number {
   return s.players.findIndex((p) => p.id === id);
+}
+
+// ---- after the bids: double edge (EX7) → reveal (EX4) → hands pass left (EX8) → play ----------
+
+/** Double-edged sword (EX7) is used from this round on. */
+export const DOUBLE_EDGE_FROM_ROUND = 3;
+
+/** All bids are in. Mutates `s` (a fresh copy). */
+function afterBids(s: GameState): void {
+  s.originalBids = { ...(s.bids as Record<PlayerId, number>) };
+  if (s.config.modifiers?.doubleEdge && s.round >= DOUBLE_EDGE_FROM_ROUND) {
+    // Same order as the bids: starting left of the dealer.
+    const n = s.players.length;
+    const order = Array.from({ length: n }, (_, k) => (s.players[(s.dealerIndex + 1 + k) % n] as Player).id);
+    s.adjust = { order, index: 0, changes: [] };
+    s.phase = 'adjustBids';
+    s.turnIndex = seatOf(s, order[0] as PlayerId);
+    return;
+  }
+  startPlay(s);
+}
+
+/** Reveal half-blind cards, pass the hands left under chaos, and start the first trick. */
+function startPlay(s: GameState): void {
+  s.hidden = {}; // half-blind: everyone sees their whole hand again
+  s.adjust = null;
+  if (s.config.modifiers?.chaos) {
+    // Seat i's hand (and with it seat i's bid) goes to seat i + 1, the player on the left.
+    const n = s.players.length;
+    const hands: Record<PlayerId, Card[]> = {};
+    const handFrom: Record<PlayerId, PlayerId> = {};
+    s.players.forEach((p, seat) => {
+      const holder = (s.players[(seat + 1) % n] as Player).id;
+      hands[holder] = s.hands[p.id] ?? [];
+      handFrom[holder] = p.id;
+    });
+    s.hands = hands;
+    s.handFrom = handFrom;
+  }
+  s.phase = 'playing';
+  s.turnIndex = s.leaderIndex;
+}
+
+/** Double-edged sword (EX7): would this change keep both bids within 0 … hand size, and respect the targeting rule? */
+export function adjustError(state: GameState, by: PlayerId, target: unknown, delta: unknown): string | null {
+  if (!state.players.some((p) => p.id === target) || target === by) return 'pick another player at the table';
+  if (typeof delta !== 'number' || !Number.isInteger(delta) || delta === 0) return 'the change must be a whole number other than 0';
+  const t = (state.bids[target as PlayerId] ?? 0) + delta;
+  const me = (state.bids[by] ?? 0) + 2 * delta;
+  if (t < 0 || t > state.round) return `their bid would become ${t}; bids stay between 0 and ${state.round}`;
+  if (me < 0 || me > state.round) return `your bid would become ${me}; bids stay between 0 and ${state.round}`;
+  if (state.config.modifiers?.doubleEdgeOnce && state.adjust?.changes.some((c) => c.target === target)) {
+    return 'that player has already been targeted this round';
+  }
+  return null;
+}
+
+function adjustBid(state: GameState, playerId: PlayerId, target: unknown, delta: unknown): ActionResult {
+  if (state.phase !== 'adjustBids' || !state.adjust) return fail('WRONG_PHASE', 'bids cannot be changed now');
+  const err = checkTurn(state, playerId);
+  if (err) return { ok: false, error: err };
+  const why = adjustError(state, playerId, target, delta);
+  if (why) return fail('INVALID_ADJUST', why);
+  const s = clone(state);
+  const d = delta as number;
+  s.bids[target as PlayerId] = (s.bids[target as PlayerId] ?? 0) + d;
+  s.bids[playerId] = (s.bids[playerId] ?? 0) + 2 * d;
+  s.adjust!.changes.push({ by: playerId, target: target as PlayerId, delta: d });
+  nextAdjuster(s);
+  return { ok: true, state: s };
+}
+
+function skipAdjust(state: GameState, playerId: PlayerId): ActionResult {
+  if (state.phase !== 'adjustBids' || !state.adjust) return fail('WRONG_PHASE', 'bids cannot be changed now');
+  const err = checkTurn(state, playerId);
+  if (err) return { ok: false, error: err };
+  const s = clone(state);
+  nextAdjuster(s);
+  return { ok: true, state: s };
+}
+
+function nextAdjuster(s: GameState): void {
+  const a = s.adjust!;
+  a.index += 1;
+  if (a.index < a.order.length) s.turnIndex = seatOf(s, a.order[a.index] as PlayerId);
+  else {
+    s.lastBidChanges = a.changes;
+    startPlay(s);
+  }
+}
+
+/**
+ * Chaos (EX8): the holder played the bidder's cards against the bidder's bid.
+ * Exact: both get 20 + 10 per trick. Fewer tricks than bid: the bidder gets −10 per missing trick.
+ * More tricks than bid: the holder gets −10 per extra trick. The other one gets 0.
+ */
+export function chaosScores(bid: number, holderWon: number): { bidder: number; holder: number } {
+  if (holderWon === bid) return { bidder: scoreForRound(bid, bid), holder: scoreForRound(bid, bid) };
+  if (holderWon < bid) return { bidder: scoreForRound(bid, holderWon), holder: 0 };
+  return { bidder: 0, holder: scoreForRound(bid, holderWon) };
 }
 
 /** Side bets (EX5): extra points when your bid and your side bet are both exact. */

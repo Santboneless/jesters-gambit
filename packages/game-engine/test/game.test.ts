@@ -8,6 +8,7 @@ import {
   currentPlayerId,
   getPlayerView,
   legalPlays,
+  chaosScores,
   legalPlaysInState,
   scoreForRound,
   scoreSideBet,
@@ -64,6 +65,7 @@ function simulateUntil(n: number, seed: number, stop: (s: GameState) => boolean,
     const pid = currentPlayerId(s);
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
     else if (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: pid!, guess: freeGuess(s) });
+    else if (s.phase === 'adjustBids') s = must(s, { type: 'skipAdjust', playerId: pid! });
     else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
     else if (s.phase === 'bidding') {
       let r = applyAction(s, { type: 'bid', playerId: pid!, bid: Math.floor(rng() * (s.round + 1)) });
@@ -685,5 +687,137 @@ describe('side bets (EX5)', () => {
     // Players without a side bet score as usual, and the next round starts with no side bets.
     for (const p of s.players.filter((p) => p.id !== bettor)) assert.equal(r.scoreDelta[p.id], scoreForRound(r.bids[p.id]!, r.tricksWon[p.id]!));
     assert.deepEqual(must(s, { type: 'startNextRound' }).sideBets, {});
+  });
+});
+
+/** Place the given bids in bidding order (choosing trump first if a Wizard was turned up). */
+function bidInOrder(state: GameState, bids: number[]): GameState {
+  let s = state;
+  if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: currentPlayerId(s)!, suit: 'clubs' });
+  for (const bid of bids) s = must(s, { type: 'bid', playerId: currentPlayerId(s)!, bid });
+  return s;
+}
+/** Play the round out with the first legal card each time. */
+function playOut(state: GameState): GameState {
+  let s = state;
+  while (s.phase === 'playing') {
+    const pid = currentPlayerId(s)!;
+    s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
+  }
+  return s;
+}
+const biddingIn = (g: GameState, r: number) => g.round === r && (g.phase === 'bidding' || g.phase === 'chooseTrump');
+
+describe('double-edged sword (EX7)', () => {
+  const sword = { modifiers: { doubleEdge: true } };
+  const atRound = (r: number, opts: object = sword, n = 3) => simulateUntil(n, 8, (g) => biddingIn(g, r), opts);
+
+  test('not in rounds 1 and 2: play starts right after the bids', () => {
+    assert.equal(bidInOrder(atRound(2), [0, 1, 1]).phase, 'playing');
+  });
+
+  test('example from the roadmap, round 4: 0 / 1 / 2, the first bidder gives the second +1 → 2 / 2 / 2', () => {
+    let s = bidInOrder(atRound(4), [0, 1, 2]);
+    assert.equal(s.phase, 'adjustBids');
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    assert.equal(currentPlayerId(s), a);
+    s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
+    assert.deepEqual([s.bids[a], s.bids[b], s.bids[c]], [2, 2, 2]);
+    s = must(s, { type: 'skipAdjust', playerId: b });
+    s = must(s, { type: 'skipAdjust', playerId: c });
+    assert.equal(s.phase, 'playing');
+    const r = playOut(s).history.at(-1)!;
+    assert.deepEqual(r.originalBids, { [a]: 0, [b]: 1, [c]: 2 });
+    assert.deepEqual(r.bidChanges, [{ by: a, target: b, delta: 1 }]);
+    for (const id of [a, b, c]) assert.equal(r.scoreDelta[id], scoreForRound(2, r.tricksWon[id]!), 'scored on the changed bids');
+  });
+
+  test('refused: out of turn, yourself, 0, a bid below 0 or above the hand size (yours or theirs)', () => {
+    const s = bidInOrder(atRound(4), [0, 1, 2]);
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    const code = (playerId: string, target: string, delta: number) => {
+      const r = applyAction(s, { type: 'adjustBid', playerId, target, delta });
+      return !r.ok && r.error.code;
+    };
+    assert.equal(code(b, c, 1), 'NOT_YOUR_TURN');
+    assert.equal(code(a, a, 1), 'INVALID_ADJUST');
+    assert.equal(code(a, b, 0), 'INVALID_ADJUST');
+    assert.equal(code(a, b, -1), 'INVALID_ADJUST'); // a: 0 − 2 < 0
+    assert.equal(code(a, c, 3), 'INVALID_ADJUST'); // c: 2 + 3 > 4
+    assert.equal(code(a, b, 3), 'INVALID_ADJUST'); // a: 0 + 6 > 4
+    assert.ok(applyAction(s, { type: 'adjustBid', playerId: a, target: c, delta: 2 }).ok); // a 4, c 4
+  });
+
+  test('"at most once per round": a player who was targeted cannot be targeted again', () => {
+    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true, doubleEdgeOnce: true } }), [1, 1, 1]);
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    s = must(s, { type: 'adjustBid', playerId: a, target: c, delta: 1 });
+    const r = applyAction(s, { type: 'adjustBid', playerId: b, target: c, delta: 1 });
+    assert.equal(!r.ok && r.error.code, 'INVALID_ADJUST');
+    // Unlimited (the default) allows it.
+    let u = bidInOrder(atRound(4), [1, 1, 1]);
+    u = must(u, { type: 'adjustBid', playerId: a, target: c, delta: 1 });
+    assert.ok(applyAction(u, { type: 'adjustBid', playerId: b, target: c, delta: 1 }).ok);
+  });
+
+  test('the bid-sum house rule only checks the original bids', () => {
+    // Round 4: 0 + 0 + 1 = 1 is allowed. The first bidder gives the second +1: 2 + 1 + 1 = 4, the hand size,
+    // which the house rule would forbid for an original bid; after the bids it is allowed.
+    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true }, forbidBidSumEqualsHandSize: true }), [0, 0, 1]);
+    const [a, b] = s.adjust!.order as [string, string, string];
+    s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
+    assert.equal(Object.values(s.bids).reduce((x, y) => x! + y!, 0), 4);
+  });
+});
+
+describe('absolute chaos (EX8)', () => {
+  const chaos = { modifiers: { chaos: true } };
+
+  test('scoring examples from the roadmap (bid 1, played by the left neighbour)', () => {
+    assert.deepEqual(chaosScores(1, 0), { bidder: -10, holder: 0 });
+    assert.deepEqual(chaosScores(1, 1), { bidder: 30, holder: 30 });
+    assert.deepEqual(chaosScores(1, 2), { bidder: 0, holder: -10 });
+  });
+
+  test('after the bids every hand passes to the left, and the bid goes with it', () => {
+    const before = simulateUntil(4, 6, (g) => biddingIn(g, 3), chaos);
+    const handsBefore = structuredClone(before.hands);
+    const s = bidInOrder(before, [0, 1, 2, 1]);
+    assert.equal(s.phase, 'playing');
+    s.players.forEach((p, seat) => {
+      const holder = s.players[(seat + 1) % 4]!.id;
+      assert.deepEqual(s.hands[holder], handsBefore[p.id]);
+      assert.equal(s.handFrom![holder], p.id);
+    });
+    const v = getPlayerView(s, 'p1');
+    assert.equal(v.players[1]!.holdsHandOf, 'p0');
+    assert.equal(v.players[1]!.playBid, s.bids['p0']);
+  });
+
+  test('everyone scores as bidder and as holder', () => {
+    const end = playOut(bidInOrder(simulateUntil(4, 6, (g) => biddingIn(g, 3), chaos), [0, 1, 2, 1]));
+    const r = end.history.at(-1)!;
+    for (const [holder, bidder] of Object.entries(r.handFrom!)) {
+      const { bidder: b, holder: h } = chaosScores(r.bids[bidder]!, r.tricksWon[holder]!);
+      assert.equal(r.chaos![bidder]!.asBidder, b);
+      assert.equal(r.chaos![holder]!.asHolder, h);
+    }
+    for (const p of end.players) assert.equal(r.scoreDelta[p.id], r.chaos![p.id]!.asBidder + r.chaos![p.id]!.asHolder);
+  });
+
+  test('half-blind cards are revealed before the hands pass', () => {
+    const s = bidInOrder(simulateUntil(4, 6, (g) => biddingIn(g, 4), { modifiers: { chaos: true, halfBlind: true } }), [1, 1, 1, 0]);
+    assert.equal(s.phase, 'playing');
+    assert.equal(getPlayerView(s, 'p2').hiddenCount, 0);
+    assert.equal(getPlayerView(s, 'p2').hand.length, 4);
+  });
+
+  test('every modifier at once: whole games end consistently', () => {
+    for (const seed of [1, 2, 3]) {
+      const g = simulate(4, seed, { modifiers: { halfBlind: true, teams: true, sideBets: true, doubleEdge: true, chaos: true } });
+      assert.equal(g.phase, 'gameOver');
+      assert.equal(g.history.length, g.config.rounds);
+      for (const p of g.players) assert.equal(g.scores[p.id], g.history.reduce((a, r) => a + r.scoreDelta[p.id]!, 0));
+    }
   });
 });

@@ -13,6 +13,7 @@ import type {
   PlayedCard,
   Player,
   PlayerId,
+  AdjustState,
   RoundResult,
   SideBet,
   TrumpState,
@@ -27,6 +28,10 @@ export type PublicPlayer = Player & {
   isDealer: boolean;
   /** Teams (EX6): team number (0, 1, …); null when teams are off. */
   team: number | null;
+  /** The bid this player is playing for: their own, or under chaos (EX8) the bid that came with their cards. */
+  playBid: number | null;
+  /** Chaos (EX8): whose cards this player holds, once the hands have passed. */
+  holdsHandOf: PlayerId | null;
 };
 
 export type PlayerView = {
@@ -48,6 +53,9 @@ export type PlayerView = {
   othersHidden: Record<PlayerId, Card[]>;
   /** Side bets (EX5): your own side bet this round (the others' stay secret until the round result). */
   mySideBet: SideBet | null;
+  /** Double-edged sword (EX7): the bids as placed, and the changes so far (public). */
+  originalBids: Record<PlayerId, number>;
+  adjust: AdjustState | null;
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
@@ -96,6 +104,8 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
       score: state.scores[p.id] ?? 0,
       isDealer: seat === state.dealerIndex,
       team: teams ? teamOfSeat(seat, state.players.length) : null,
+      playBid: state.bids[state.handFrom?.[p.id] ?? p.id] ?? null,
+      holdsHandOf: state.handFrom?.[p.id] ?? null,
     })),
     currentPlayer: toAct,
     trump: state.trump,
@@ -105,6 +115,8 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     hiddenCount: fullHand.length - hand.length,
     othersHidden,
     mySideBet: (viewer && state.sideBets?.[viewer]) || null,
+    originalBids: state.originalBids ?? {},
+    adjust: state.adjust ?? null,
     legalCardIds: legal,
     history: state.history,
     duel: state.duel ?? null,

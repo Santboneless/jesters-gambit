@@ -22,7 +22,8 @@ async function openPage(browser: Browser, opts: BrowserContextOptions = {}): Pro
 
 /**
  * Plays this page's turns through the UI until the given round starts: the lowest allowed bid,
- * the first legal card, the first suit, the first free duel number. Runs inside the page.
+ * the first legal card, the first suit, the first free duel number, "Decline" for the double-edged
+ * sword. Runs inside the page.
  */
 async function autoplay(page: Page, untilRound: number) {
   await page.evaluate((stopAt) => {
@@ -32,7 +33,8 @@ async function autoplay(page: Page, untilRound: number) {
       const round = Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1] ?? 0);
       if (round >= stopAt) return clearInterval(w.__auto);
       const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-      (pick('.duel-picks button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+      const decline = [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline');
+      (pick('.duel-picks button') ?? decline ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
     }, 200);
   }, untilRound);
 }
@@ -231,4 +233,40 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
   await stopAutoplay(page);
   await expect(page.locator('.summary th', { hasText: 'Side bet' })).toBeVisible();
   await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName })).toContainText(/[+-]\d+/);
+});
+
+test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Double-edged sword', { exact: true }).click();
+  await page.getByText('Absolute chaos', { exact: true }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText(['Chaos', 'Double edge']);
+
+  // Rounds 1 and 2: no double-edged sword yet.
+  for (const next of [2, 3]) {
+    await autoplay(page, next);
+    await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
+    await stopAutoplay(page);
+  }
+  await expect(page.getByText('Round 3 / 15')).toBeVisible();
+
+  // Round 3: bid 1, then on your turn change someone's bid (only valid changes are offered).
+  await page.locator('.prompt button.bid:enabled').nth(1).click({ timeout: 30_000 });
+  const panel = page.getByRole('group', { name: 'Double-edged sword' });
+  const targets = panel.locator('.sb-btn:enabled').filter({ hasNotText: 'Decline' });
+  await expect(targets.first()).toBeVisible({ timeout: 30_000 });
+  await targets.first().click();
+  await panel.locator('.sb-btn.num').first().click();
+  await expect(page.locator('.de-marker')).toHaveCount(2); // the target's bid and yours changed
+
+  // After everyone has decided, every hand passes to the left.
+  await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
+  await expect(page.locator('.mod-hint')).toContainText("Chaos: you're playing");
+
+  await autoplay(page, 4);
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
+  await stopAutoplay(page);
+  await expect(page.locator('.summary th', { hasText: 'Bidder / holder' })).toBeVisible();
+  await expect(page.locator('.summary td', { hasText: '(was ' }).first()).toBeVisible();
 });

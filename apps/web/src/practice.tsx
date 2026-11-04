@@ -70,6 +70,9 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
   const [halfBlind, setHalfBlind] = useState(false);
   const [teams, setTeams] = useState(false);
   const [sideBets, setSideBets] = useState(false);
+  const [doubleEdge, setDoubleEdge] = useState(false);
+  const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
+  const [chaos, setChaos] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const options = {
@@ -79,7 +82,7 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
     trumpRule,
     mayTrumpInsteadOfFollowing: mayTrump,
     colourAfterWizardLead: afterWizard,
-    modifiers: { halfBlind, teams, sideBets },
+    modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
   };
 
   const start = () => {
@@ -121,6 +124,12 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
         setTeams={setTeams}
         sideBets={sideBets}
         setSideBets={setSideBets}
+        doubleEdge={doubleEdge}
+        setDoubleEdge={setDoubleEdge}
+        doubleEdgeOnce={doubleEdgeOnce}
+        setDoubleEdgeOnce={setDoubleEdgeOnce}
+        chaos={chaos}
+        setChaos={setChaos}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}
@@ -151,6 +160,12 @@ type SettingsProps = {
   setTeams?: (v: boolean) => void;
   sideBets: boolean;
   setSideBets?: (v: boolean) => void;
+  doubleEdge: boolean;
+  setDoubleEdge?: (v: boolean) => void;
+  doubleEdgeOnce: boolean;
+  setDoubleEdgeOnce?: (v: boolean) => void;
+  chaos: boolean;
+  setChaos?: (v: boolean) => void;
 };
 
 function RuleToggle(props: {
@@ -240,6 +255,32 @@ export function SettingsFields(p: SettingsProps) {
           onChange={(v) => p.setSideBets?.(v)}
           on="With your bid you may also bet how many tricks one other player wins. It stays secret until the round ends and scores like a bid (exact: 20 + 10 per trick, else −10 per trick off). Bid and side bet both exact: +20 more."
           off="Off: just your own bid."
+        />
+        <RuleToggle
+          title="Double-edged sword"
+          checked={p.doubleEdge}
+          disabled={ro}
+          onChange={(v) => p.setDoubleEdge?.(v)}
+          on="From round 3, after the bids each player in turn may change one other player's bid by any amount, which changes their own bid by twice as much in the same direction (or decline). No bid may go below 0 or above the cards in hand."
+          off="Off: bids stay as placed."
+        />
+        {p.doubleEdge && (
+          <RuleToggle
+            title="… each player at most once per round"
+            checked={p.doubleEdgeOnce}
+            disabled={ro}
+            onChange={(v) => p.setDoubleEdgeOnce?.(v)}
+            on="A player whose bid was changed can't be targeted again this round."
+            off="A player can be targeted any number of times."
+          />
+        )}
+        <RuleToggle
+          title="Absolute chaos"
+          checked={p.chaos}
+          disabled={ro}
+          onChange={(v) => p.setChaos?.(v)}
+          on="After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards for their bid. Exact: both of you score. Too few tricks: the bidder loses points. Too many: the player holding the cards loses points."
+          off="Off: you play your own cards."
         />
       </fieldset>
       {p.playerCount === 12 && (

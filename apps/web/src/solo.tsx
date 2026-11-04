@@ -110,6 +110,9 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   const [halfBlind, setHalfBlind] = useState(false);
   const [teams, setTeams] = useState(false);
   const [sideBets, setSideBets] = useState(false);
+  const [doubleEdge, setDoubleEdge] = useState(false);
+  const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
+  const [chaos, setChaos] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = bots + 1;
 
@@ -128,7 +131,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         trumpRule,
         mayTrumpInsteadOfFollowing: mayTrump,
         colourAfterWizardLead: afterWizard,
-        modifiers: { halfBlind, teams, sideBets },
+        modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });
@@ -177,6 +180,12 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         setTeams={setTeams}
         sideBets={sideBets}
         setSideBets={setSideBets}
+        doubleEdge={doubleEdge}
+        setDoubleEdge={setDoubleEdge}
+        doubleEdgeOnce={doubleEdgeOnce}
+        setDoubleEdgeOnce={setDoubleEdgeOnce}
+        chaos={chaos}
+        setChaos={setChaos}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}

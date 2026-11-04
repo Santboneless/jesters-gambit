@@ -25,8 +25,26 @@ export type GameMode = 'original' | 'expanded';
  *   the team total decides the winner.
  * - sideBets (EX5): with your bid you may bet how many tricks one other player wins. Secret until
  *   the round ends; scored like a bid, and +20 more when your bid and your side bet are both exact.
+ * - doubleEdge (EX7): from round 3, after the bids each player in bidding order may change one other
+ *   player's bid by k, which changes their own bid by 2k (same direction), or decline.
+ *   doubleEdgeOnce: each player can be targeted at most once per round (else any number of times).
+ * - chaos (EX8): after the bids every hand (with its bid) passes to the left; see `chaosScores`.
+ *
+ * Round order with modifiers: deal → hide (half-blind) → bids + side bets → double edge →
+ * reveal (half-blind) → hands pass left (chaos) → play → score.
  */
-export type Modifiers = { halfBlind: boolean; teams: boolean; sideBets: boolean };
+export type Modifiers = {
+  halfBlind: boolean;
+  teams: boolean;
+  sideBets: boolean;
+  doubleEdge: boolean;
+  doubleEdgeOnce: boolean;
+  chaos: boolean;
+};
+
+/** Double-edged sword (EX7): one change, "by changed target's bid by delta (and their own by 2 × delta)". */
+export type BidChange = { by: PlayerId; target: PlayerId; delta: number };
+export type AdjustState = { order: PlayerId[]; index: number; changes: BidChange[] };
 
 /** Side bets (EX5): "`target` wins exactly `tricks` tricks this round". */
 export type SideBet = { target: PlayerId; tricks: number };
@@ -105,6 +123,12 @@ export type RoundResult = {
   totals: Record<PlayerId, number>;
   /** Side bets (EX5): each player's side bet and its points (included in scoreDelta). Made public here. */
   sideBets?: Record<PlayerId, SideBetResult>;
+  /** Double-edged sword (EX7): the bids before any change, and the changes, when there were any. */
+  originalBids?: Record<PlayerId, number>;
+  bidChanges?: BidChange[];
+  /** Chaos (EX8): whose hand each player held, and each player's points as bidder and as holder. */
+  handFrom?: Record<PlayerId, PlayerId>;
+  chaos?: Record<PlayerId, { asBidder: number; asHolder: number }>;
 };
 
 /** Faces of the die used in the tie-break duel. */
@@ -128,7 +152,7 @@ export type DuelState = {
   winner: PlayerId | null;
 };
 
-export type Phase = 'chooseTrump' | 'bidding' | 'playing' | 'roundOver' | 'duel' | 'gameOver';
+export type Phase = 'chooseTrump' | 'bidding' | 'adjustBids' | 'playing' | 'roundOver' | 'duel' | 'gameOver';
 
 export type GameState = {
   config: GameConfig;
@@ -162,6 +186,13 @@ export type GameState = {
   hidden?: Record<PlayerId, string[]>;
   /** Side bets (EX5): secret until the round ends; each player sees only their own. */
   sideBets?: Record<PlayerId, SideBet>;
+  /** Double-edged sword (EX7): the bids as placed, and whose turn it is to change one. */
+  originalBids?: Record<PlayerId, number>;
+  adjust?: AdjustState | null;
+  /** Double-edged sword (EX7): the changes of this round, kept for the round result. */
+  lastBidChanges?: BidChange[];
+  /** Chaos (EX8): holder → bidder, once the hands have passed left (empty before that). */
+  handFrom?: Record<PlayerId, PlayerId>;
 };
 
 export type Action =
@@ -169,6 +200,8 @@ export type Action =
   | { type: 'bid'; playerId: PlayerId; bid: number; sideBet?: SideBet | null }
   | { type: 'play'; playerId: PlayerId; cardId: string }
   | { type: 'duelGuess'; playerId: PlayerId; guess: number }
+  | { type: 'adjustBid'; playerId: PlayerId; target: PlayerId; delta: number }
+  | { type: 'skipAdjust'; playerId: PlayerId }
   | { type: 'startNextRound' };
 
 export type ErrorCode =
@@ -182,6 +215,7 @@ export type ErrorCode =
   | 'MUST_FOLLOW_SUIT'
   | 'INVALID_GUESS'
   | 'INVALID_SIDE_BET'
+  | 'INVALID_ADJUST'
   | 'GUESS_TAKEN'
   | 'INVALID_ACTION';
 

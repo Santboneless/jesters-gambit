@@ -139,6 +139,24 @@ Optional rules the host ticks under **Experimental modifiers** (lobby, solo and 
 4. If your own bid **and** your side bet are both exact: **+20 bonus**.
 5. *Example, round 3:* you bid 1 and bet 0 on Anna. You win 2, Anna 0: −10 + 20 = **+10**. You win 1, Anna 0: 30 + 20 + 20 = **+70**. You win 0, Anna 1: −10 − 10 = **−20**.
 6. Bots never make side bets.
+7. With absolute chaos on, "your bid exact" (for the bonus) means: the player who held your cards won exactly your bid.
+
+**Double-edged sword (EX7, built 2026-11-04).**
+1. From **round 3**, after all bids are placed, each player in bidding order may change **one other player's bid by any amount *k***; their **own bid changes by 2*k*** in the same direction. Or they decline.
+2. No bid may go below 0 or above the number of cards in hand, for the target **and** for yourself: such a change is refused (the game only offers the valid ones). Each change is checked against the bids as they stand at that moment.
+3. Targeting rule (host's choice): a player can be targeted **any number of times** (default), or **at most once per round**.
+4. The "bids can't add up" house rule only applies to the original bids.
+5. Everyone sees the changes; seats show the earlier bid ("was 1"), and the round summary shows "2 (was 1)".
+6. *Examples:* round 4, bids 0 / 1 / 2: the first bidder gives the second +1 → 2 / 2 / 2. Round 5, bids 3 and 2: the first gives the second −1 → 1 and 1.
+7. Bots always decline.
+
+**Absolute chaos (EX8, built 2026-11-04).**
+1. You bid on your own cards. Then **every hand passes to the left**: you play your right neighbour's cards, and **their bid goes with them**.
+2. Scoring, for each hand: **exact** → the bidder **and** the holder both get 20 + 10 per trick. **Fewer** tricks than bid → the **bidder** gets −10 per missing trick, the holder 0. **More** tricks than bid → the **holder** gets −10 per extra trick, the bidder 0.
+3. So everyone scores twice each round: as bidder and as holder. The summary shows both ("Bidder / holder").
+4. *Example, round 2:* P1 bids 1 and P2 plays P1's cards. P2 wins 0 → P1 −10. P2 wins 1 → P1 +30 and P2 +30. P2 wins 2 → P2 −10, P1 0.
+
+**Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
 
 ## Decided questions
 

@@ -24,7 +24,8 @@ export type BotMove =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number }
   | { type: 'play'; cardId: string }
-  | { type: 'duelGuess'; guess: number };
+  | { type: 'duelGuess'; guess: number }
+  | { type: 'skipAdjust' };
 
 export type BotOptions = {
   rng?: () => number;
@@ -55,6 +56,9 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
           : choosePlay(view, level, ctx, rng);
       return id ? { type: 'play', cardId: id } : null;
     }
+    case 'adjustBids':
+      // Double-edged sword: bots keep the bids as they are.
+      return { type: 'skipAdjust' };
     case 'duel': {
       // Pure luck: any free number.
       const taken = new Set(Object.values(view.duel?.guesses ?? {}));
@@ -227,7 +231,7 @@ function choosePlay(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => 
   if (level === 'easy' && rng() < 0.45) return legal[Math.floor(rng() * legal.length)]!.id;
 
   const trump = view.trump.suit;
-  const need = (me?.bid ?? 0) - (me?.tricksWon ?? 0);
+  const need = (me?.playBid ?? me?.bid ?? 0) - (me?.tricksWon ?? 0);
   const tricksLeft = view.hand.length;
   const trick = view.currentTrick;
   const scored = legal.map((c) => ({ c, p: winChance(c, trick, view, k, tricksLeft - 1), v: value(c, trump) }));
@@ -308,7 +312,7 @@ function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, b
       const players: SimPlayer[] = view.players.map((p) => ({
         id: p.id,
         hand: p.id === me ? view.hand.filter((c) => c.id !== first.id) : others.get(p.id)!.slice(),
-        bid: p.bid ?? 0,
+        bid: p.playBid ?? p.bid ?? 0,
         won: p.tricksWon,
       }));
       let trick: PlayedCard[] = [...view.currentTrick, { playerId: me, card: first }];

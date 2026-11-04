@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-038), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-040), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · figures for ranks 14–27 (D01).
 
@@ -78,6 +78,8 @@ In three days the project went from an empty repo to a friends beta that has bee
 Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Wizard Extreme (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
 
 ### Shared foundation (EX0, ~8 h, do first)
+
+> **Mostly done 4 Nov 2026** (D-036, D-039): modifiers in config and lobby settings, separate RNG streams, privacy in the view, explicit steps after the bids (`afterBids` → `adjustBids` → `startPlay`), a round result that explains every point. Not done: a general scoring-breakdown type shared by all modes.
 
 Every modifier needs the same plumbing, so build it once:
 
@@ -169,6 +171,8 @@ When you bid, you may also **bet on how many tricks one other player will win**.
 
 ### EX7 · Double-edged sword (~12 h)
 
+> **Built 4 Nov 2026** (D-040), experimental and off by default. Bots always decline.
+
 After all bids are placed, each player in bidding order may **change one other player's bid by any amount *k*, which changes their own bid by 2*k*** (in the same direction). They can also decline. The host picks the targeting rule in the lobby: a player can be **targeted any number of times**, or **at most once per round**. Each change is checked against the bids as they stand at that moment.
 
 - **Edge cases:** no bid may go below 0 or above the hand size (for the target *and* for you), so a change that breaks either is refused. Not available in rounds 1 and 2. The "bids may not add up to the hand size" house rule only applies to the original bids.
@@ -178,6 +182,8 @@ After all bids are placed, each player in bidding order may **change one other p
 **Code:** new phase `adjustBids` between `bidding` and `playing`. Actions: `adjustBid { target, delta }` and `skipAdjust`. A setting `doubleEdgeTargets: 'unlimited' | 'oncePerTarget'`. Keep `originalBids` next to `bids` so the summary shows both. `table.tsx` gets an accept/decline button, a player picker and a ±k stepper that only allows valid values.
 
 ### EX8 · Absolute chaos (~10 h)
+
+> **Built 4 Nov 2026** (D-040), experimental and off by default. With side bets, "your bid exact" means the holder of your cards hit it.
 
 You bid on your own cards. Then **every hand passes to the left**: you play the cards of the player on your right, and **the bid goes with the cards**. Who scores depends on how the new holder did against the original bid:
 
@@ -219,4 +225,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | X02 | 7–12 players on a phone: compact seat chips, small trick cards and a one-line trump panel, so a 12-player table fits one 375 px screen down to your hand (D-035). Checked at 320 px, 375 px and desktop, through a full round with its summary; new browser test |
 | 2026-11-04 | EX4 | Half-blind bidding built as the first experimental modifier, with a shared UI for special modes: header badge, per-seat extras with mini cards (the cards that player can't see), face-down cards in your hand that flip on reveal; works on phone chips (D-036). 92 engine + 27 server + 5 browser tests |
 | 2026-11-04 | EX5/EX6 | Side bets and teams built as experimental modifiers on the shared mode UI: team badges and a team score strip, a side-bet picker in the bid panel with a marker on the target's seat and a summary column (D-037, D-038). Fixed a wide round summary spilling out of the table on phones. 98 engine + 27 server + 6 browser tests |
+| 2026-11-04 | EX0/EX7/EX8 | Round flow refactored (bids → double-edged sword → reveal → hands pass → play); double-edged sword and absolute chaos built with their own panels, seat labels and summary columns; every modifier combines (bots play whole games with all of them on) (D-039, D-040). 109 engine + 27 server + 7 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |
