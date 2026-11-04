@@ -1,0 +1,38 @@
+# Fly.io deployment (H02). See docs/DEPLOY.md for the one-time setup.
+# The app name must be unique on Fly: change it before the first `fly launch --copy-config`.
+app = "jesters-gambit"
+primary_region = "fra" # Frankfurt; "ams" (Amsterdam) or "cdg" (Paris) work too
+
+[build]
+  dockerfile = "Dockerfile"
+
+[env]
+  PORT = "8080"
+  HOST = "0.0.0.0"
+  ROOMS_FILE = "/data/rooms.json"
+
+# Saved rooms live on a small volume, so games survive deploys and restarts (H01).
+[[mounts]]
+  source = "rooms"
+  destination = "/data"
+
+[http_service]
+  internal_port = 8080
+  force_https = true
+  # Rooms are saved to the volume, so the machine may sleep when nobody is connected
+  # (open WebSockets keep it awake) and wakes up on the next visit within a few seconds.
+  auto_stop_machines = "stop"
+  auto_start_machines = true
+  min_machines_running = 0
+
+  [[http_service.checks]]
+    grace_period = "10s"
+    interval = "30s"
+    method = "GET"
+    path = "/health"
+    timeout = "5s"
+
+# One machine only: all rooms live in a single server process.
+[[vm]]
+  size = "shared-cpu-1x"
+  memory = "256mb"

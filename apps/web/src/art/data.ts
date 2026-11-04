@@ -276,6 +276,363 @@ export const FIGURES: Record<number, { name: string; rows: Grid }> = {
    ".KWK.KWK...KKSK.",
    ".............K.."
   ]
+ },
+ "14": {
+  "name": "Griffin",
+  "rows": [
+   "................",
+   "..KKK......KK...",
+   ".KWWWK....KLLK..",
+   "KYKWWWK..KLSSK..",
+   "KYYKWKWKKLSSSK..",
+   ".KKYWWWKLSSSSK..",
+   "...KWWWWKSSSK...",
+   "...KWWSSSSSSK...",
+   "..KSSSSSSSSSSK..",
+   "..KSSsSSSSSsSSK.",
+   "..KSsKSSSSKsSSKK",
+   "..KSK.KSSK.KSKsK",
+   "..KK..KSK..KK.Ks",
+   ".....KssK.....K.",
+   ".....KKKK.......",
+   "................"
+  ]
+ },
+ "15": {
+  "name": "Golem",
+  "rows": [
+   "................",
+   ".....KKKKKK.....",
+   "....KMMMMMMK....",
+   "....KMOKKOmK....",
+   "....KMMMMMmK....",
+   "..KKKKmmmmKKKK..",
+   ".KMMKSSSSSSKMMK.",
+   ".KMmKSmSSmSKMmK.",
+   ".KMmKSSSSSSKMmK.",
+   ".KMMKSmSSmSKMMK.",
+   ".KKKKSSSSSSKKKK.",
+   "..KMK.KmmK.KMK..",
+   "....KMMKKMMK....",
+   "....KMmK.KMmK...",
+   "...KMMMK.KMMMK..",
+   "...KKKKK.KKKKK.."
+  ]
+ },
+ "16": {
+  "name": "Minotaur",
+  "rows": [
+   ".KK..........KK.",
+   "KWWK........KWWK",
+   ".KWWKKKKKKKKWWK.",
+   "..KKBBBBBBBBKK..",
+   "...KBRKBBKRBK...",
+   "...KBBBBBBBBK...",
+   "....KBkkkkBK....",
+   "....KBkKKkBK....",
+   "..KKKKBBBBKKKK..",
+   ".KBBKSSSSSSKBBK.",
+   ".KBKKSSWWSSKKBK.",
+   ".KhK.KSSSSK.KhK.",
+   "....KSSKKSSK....",
+   "....KBBK.KBBK...",
+   "...KbbK...KbbK..",
+   "...KKKK...KKKK.."
+  ]
+ },
+ "17": {
+  "name": "Hydra",
+  "rows": [
+   ".KK....KK....KK.",
+   "KSSK..KSSK..KSSK",
+   "KRSSK.KRSSKKRSSK",
+   ".KSSK..KSSK.KSSK",
+   "..KSK...KSK.KSK.",
+   "..KSSK..KSK.KSK.",
+   "...KSSK.KSKKSK..",
+   "....KSSKKSSSSK..",
+   ".....KSSSSSSK...",
+   "....KSSLLLSSSK..",
+   "...KSSLLLLLSSSK.",
+   "..KSSSLLLLLSSSSK",
+   "..KSsSSSSSSSSsK.",
+   "...KSsKKKKKsSK..",
+   "...KSK.....KSK..",
+   "...KKK.....KKK.."
+  ]
+ },
+ "18": {
+  "name": "Basilisk",
+  "rows": [
+   ".....K.K.K......",
+   ".....KYKYK......",
+   "....KYYYYYK.....",
+   "...KSSSSSSSK....",
+   "..KSRKSSSRKSK...",
+   "..KSSSSSSSSSK...",
+   "..KSSWKKKWSSK...",
+   "...KKSSSSSKK....",
+   ".....KSSSK......",
+   "..KKKKSSSKKKK...",
+   ".KSSSSSSLSSSSK..",
+   "KSSLLSSSSSLLSSK.",
+   "KSsSSSSLSSSSsSK.",
+   ".KSSSsSSSSsSSK..",
+   "..KKSSSSSSSKK...",
+   "....KKKKKKK....."
+  ]
+ },
+ "19": {
+  "name": "Kraken",
+  "rows": [
+   "......KKKK......",
+   "....KKSSSSKK....",
+   "...KSSSLLSSSK...",
+   "..KSSSLLLLSSSK..",
+   "..KSSSSSSSSSSK..",
+   "..KSWWKSSKWWSK..",
+   "..KSWKKSSKKWSK..",
+   "..KSSSSSSSSSSK..",
+   "...KSSSSSSSSK...",
+   "..KSKSKSSKSKSK..",
+   ".KSKKSKSSKSKKSK.",
+   ".KSKKSKKKKSKKSK.",
+   "KSK.KSK..KSK.KSK",
+   "KSK..KSK.KSK..KS",
+   ".KK...KK..KK..KK",
+   "................"
+  ]
+ },
+ "20": {
+  "name": "Phoenix",
+  "rows": [
+   ".......YY.......",
+   "......YOOY......",
+   "......KOOK......",
+   ".....KYYYYK.....",
+   "....KYKYYKYK....",
+   ".KK.KYYOOYYK.KK.",
+   "KROK.KYYYYK.KORK",
+   "KOYRKKSSSSKKRYOK",
+   ".KOYRSSSSSSRYOK.",
+   "..KOYSSLLSSYOK..",
+   "...KKSSLLSSKK...",
+   ".....KSSSSK.....",
+   "....KROSSORK....",
+   "...KRO.KK.ORK...",
+   "...KR..OO..RK...",
+   "....K..RR..K...."
+  ]
+ },
+ "21": {
+  "name": "Lich",
+  "rows": [
+   "....K.K.K.K.....",
+   "....KYKYKYK.....",
+   "....KYYYYYYK....",
+   "....KWWWWWWK....",
+   "....KWKKWKKK....",
+   "....KWOKWOWK....",
+   "....KWWKKWWK....",
+   ".....KWKWKK.....",
+   "...KKSKKKKSKK...",
+   "..KSSSSPPSSSSK..",
+   ".KWKSSSPPSSSKWK.",
+   ".KWKSSSSSSSSKWK.",
+   "..K.KSSSSSSK.K..",
+   "....KSSsSSsK....",
+   "...KSSsSSsSSK...",
+   "...KKKKKKKKKK..."
+  ]
+ },
+ "22": {
+  "name": "Giant",
+  "rows": [
+   "...KKKKKKKK.....",
+   "..KhhhhhhhhK....",
+   "..KkkkkkkkkK....",
+   "..KkKKkkKKkK.KK.",
+   "..KkkkhhkkkK.Kb.",
+   "..KWWWWWWWWK.Kb.",
+   "..KWWWKKWWWK.Kb.",
+   "...KWWWWWWK.KbK.",
+   ".KKSSSSSSSSKKbK.",
+   "KkKSSSSSSSSKkK..",
+   "KkKSSyYYySSK.K..",
+   "KK.KSSSSSSK.....",
+   "...KbbbbbbK.....",
+   "...KbbKKbbK.....",
+   "..KbbK..KbbK....",
+   "..KKKK..KKKK...."
+  ]
+ },
+ "23": {
+  "name": "Unicorn",
+  "rows": [
+   "........Y.......",
+   ".......YY.......",
+   "......KYK.......",
+   ".....KWWWK......",
+   "....KWWWWWKSK...",
+   "...KWWKWWWKSSK..",
+   "..KWWWWWWWKSSK..",
+   ".KWWWWWWWWKSSSK.",
+   ".KhWKKWWWWKSSSK.",
+   "..KK..KWWWWKSSK.",
+   "......KWWWWWKSK.",
+   ".....KWWWWWWWKK.",
+   ".....KWWwWWwWK..",
+   "....KWWK.KWWK...",
+   "....KwwK.KwwK...",
+   "....KKKK.KKKK..."
+  ]
+ },
+ "24": {
+  "name": "Cyclops",
+  "rows": [
+   "................",
+   "....KKKKKKKK....",
+   "...KkkkkkkkkK...",
+   "..KkkKKKKKKkkK..",
+   "..KkKWWWWWWKkK..",
+   "..KkKWWSSWWKkK..",
+   "..KkKWWSKWWKkK..",
+   "..KkkKKKKKKkkK..",
+   "..KkkkkhhkkkkK..",
+   "...KkKWKKWKkK...",
+   "..KKKKKKKKKKKK..",
+   ".KkKBBBBBBBBKkK.",
+   ".KkKBSSSSSSBKkK.",
+   "..K.KBBBBBBK.K..",
+   "....KkkKKkkK....",
+   "....KKKK.KKK...."
+  ]
+ },
+ "25": {
+  "name": "Sphinx",
+  "rows": [
+   "....KKKKKK......",
+   "...KSYSYSYK.....",
+   "..KSYKKKKYSK....",
+   "..KSKkkkkKSK....",
+   "..KSKkKKkKSK....",
+   "..KSKkkkkKSK....",
+   "..KSSKkkKSSK....",
+   "...KSKYYKSK.....",
+   "..KKSSSSSSKKKK..",
+   ".KSSSSSSSSSSSSK.",
+   ".KSSsSSSSSSsSSK.",
+   ".KSSSSSSSSSSSK..",
+   ".KSsKKSSSSKKsK..",
+   ".KSK.KSK.KSK....",
+   "KSSK.KSSK.KSK...",
+   "KKKK.KKKK.KKK..."
+  ]
+ },
+ "26": {
+  "name": "Siren",
+  "rows": [
+   ".....KKKKK......",
+   "....KSSSSSK.....",
+   "...KSSkkkSSK....",
+   "...KSkKkKkSK....",
+   "...KSkkkkkSSK...",
+   "..KSSSkhkSSSK...",
+   "..KSSKkkkKSSK...",
+   "..KSKkkkkkKSSK..",
+   "...KkKLLLKkKSK..",
+   "...KK.KLLK.KK...",
+   "......KLLLK.....",
+   ".......KLLLK....",
+   "........KLLK....",
+   ".....KK.KLLK....",
+   "....KLLKKLLK....",
+   ".....KKLLLKK...."
+  ]
+ },
+ "27": {
+  "name": "Archmage",
+  "rows": [
+   "......KK........",
+   ".....KSSK...Y...",
+   "....KSYSK..YOY..",
+   "....KSSSSK..Y...",
+   "...KSSSSYSK.K...",
+   ".KKKKKKKKKKKKK..",
+   "...KkKkkKkK..K..",
+   "...KkkkkkkK..b..",
+   "...KWWWWWWK..b..",
+   "..KSWWWWWWSK.b..",
+   ".KSSKWWWWKSSKb..",
+   ".KSSSKWWKSSSKb..",
+   ".KkKSSSSSSSKkb..",
+   "..KKSSYSSSSK.b..",
+   "..KSSSSSSSSSKb..",
+   "..KKKKKKKKKKKK.."
+  ]
+ },
+ "28": {
+  "name": "Angel",
+  "rows": [
+   "......KKKK......",
+   ".....KYYYYK.....",
+   "..KK..KKKK..KK..",
+   ".KWWK.KkkK.KWWK.",
+   "KWWWWKKkkKKWWWWK",
+   "KWWwWKKkkKKWwWWK",
+   "KWwWWKSSSSKWWwWK",
+   ".KWWKSSSSSSKWWK.",
+   ".KWWKSSWWSSKWWK.",
+   "..KWKSSWWSSKWK..",
+   "...KKSSSSSSKK...",
+   "....KSSSSSSK....",
+   "....KSSLLSSK....",
+   "...KSSLLLLSSK...",
+   "...KKKKKKKKKK...",
+   "................"
+  ]
+ },
+ "29": {
+  "name": "Demon",
+  "rows": [
+   "..KK........KK..",
+   "..KRK......KRK..",
+   "...KRK....KRK...",
+   "...KRKKKKKKRK...",
+   "....KSSSSSSK....",
+   "....KSOKKOSK....",
+   "....KSSSSSSK....",
+   ".KK.KSWKKWSK.KK.",
+   "KDDK.KSSSSK.KDDK",
+   "KDdDKSSSSSSKDdDK",
+   "KDddKSSssSSKddDK",
+   ".KDdKSSSSSSKdDK.",
+   "..KK.KSSSSK.KK..",
+   "....KSSKKSSK....",
+   "....KRRK.KRRK...",
+   "....KKKK.KKKK..."
+  ]
+ },
+ "30": {
+  "name": "Titan",
+  "rows": [
+   "..K.K.KK.K.K....",
+   "..KYKYKKYKYK....",
+   "..KYYYYYYYYK....",
+   "..KMMMMMMMMK....",
+   "..KMKKMMKKMK....",
+   "..KMMOMMOMMK....",
+   "..KMMMMMMMMK..KK",
+   "...KMWWWWMK..KYK",
+   ".KKKKKKKKKKKKKYK",
+   "KSMMKSSSSSSKMMSK",
+   "KSMmKSSYYSSKmMSK",
+   "KSMMKSSSSSSKMMSK",
+   "KSKKKMMMMMMKKKSK",
+   ".K..KMMKKMMK..K.",
+   "...KMMMK.KMMMK..",
+   "...KKKKK.KKKKK.."
+  ]
  }
 };
 export const WIZARD_SPRITE: Grid = [".......KK.......", "......KPPK......", ".....KPPPK..Y...", ".....KPYPK.YYY..", "....KPPPPPK.Y...", "....KPPPPPK.....", "...KPPPYPPPK....", "...KPPPPPPPK....", "..KPPPPPPPPPK...", ".KKKKKKKKKKKKK..", "KYYYYYYYYYYYYYK.", ".KKKKKKKKKKKKK..", "....KkkkkK......", "....KkKKkK......", "...KWWWWWWK.....", "....KWWWWK......"];

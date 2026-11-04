@@ -10,10 +10,10 @@
 // In simulated 4-player games: easy hits its bid ~25% of rounds, medium ~55%, hard ~65%.
 // Pure and stateless: the caller passes randomness (default Math.random) and the played cards.
 
-import { createDeck } from './deck.ts';
+import { createDeck, deckSuits } from './deck.ts';
 import { legalPlays, ledSuit, scoreForRound, trickWinnerIndex } from './rules.ts';
 import type { Card, GameState, PlayedCard, Suit } from './types.ts';
-import { DIE_SIDES, SUITS } from './types.ts';
+import { DUEL_DIE } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 export const BOT_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -24,7 +24,8 @@ export type BotMove =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number }
   | { type: 'play'; cardId: string }
-  | { type: 'guess'; number: number };
+  | { type: 'duelGuess'; guess: number }
+  | { type: 'skipAdjust' };
 
 export type BotOptions = {
   rng?: () => number;
@@ -44,7 +45,7 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
   const ctx = new Knowledge(view, level === 'hard' ? (opts.seen ?? []) : []);
   switch (view.phase) {
     case 'chooseTrump':
-      return { type: 'chooseTrump', suit: bestSuit(view.hand, level === 'easy' ? rng : null) };
+      return { type: 'chooseTrump', suit: bestSuit(view.hand, deckSuits(view.config.deck), level === 'easy' ? rng : null) };
     case 'bidding':
       return { type: 'bid', bid: chooseBid(view, level, ctx, rng) };
     case 'playing': {
@@ -55,38 +56,18 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
           : choosePlay(view, level, ctx, rng);
       return id ? { type: 'play', cardId: id } : null;
     }
-    case 'tieBreak':
-      return { type: 'guess', number: chooseGuess(view, level, rng) };
+    case 'adjustBids':
+      // Double-edged sword: bots keep the bids as they are.
+      return { type: 'skipAdjust' };
+    case 'duel': {
+      // Pure luck: any free number.
+      const taken = new Set(Object.values(view.duel?.guesses ?? {}));
+      const free = Array.from({ length: DUEL_DIE }, (_, i) => i + 1).filter((g) => !taken.has(g));
+      return { type: 'duelGuess', guess: free[Math.floor(rng() * free.length)] as number };
+    }
     default:
       return null;
   }
-}
-
-/**
- * Dice duel guess. Easy: any free number. Medium/hard: the free number that is strictly closest
- * to the most die faces, given the guesses already made this throw (ties count half).
- */
-function chooseGuess(view: PlayerView, level: BotLevel, rng: () => number): number {
-  const taken = Object.values(view.tieBreak?.guesses ?? {});
-  const free = Array.from({ length: DIE_SIDES }, (_, i) => i + 1).filter((n) => !taken.includes(n));
-  if (level === 'easy' || free.length === 0) return free[Math.floor(rng() * free.length)] ?? 1;
-  // First to guess: the middle of the die leaves the others the least room.
-  if (taken.length === 0) return rng() < 0.5 ? DIE_SIDES / 2 : DIE_SIDES / 2 + 1;
-  let best: number[] = [];
-  let bestScore = -1;
-  for (const n of free) {
-    let score = 0;
-    for (let r = 1; r <= DIE_SIDES; r++) {
-      const mine = Math.abs(n - r);
-      const other = taken.length ? Math.min(...taken.map((t) => Math.abs(t - r))) : Infinity;
-      score += mine < other ? 1 : mine === other ? 0.5 : 0;
-    }
-    if (score > bestScore + 1e-9) {
-      bestScore = score;
-      best = [n];
-    } else if (Math.abs(score - bestScore) < 1e-9) best.push(n);
-  }
-  return best[Math.floor(rng() * best.length)]!;
 }
 
 // ---- what the bot knows about the cards it cannot see -------------------------------------
@@ -99,7 +80,8 @@ class Knowledge {
   readonly unseen: number;
   readonly hiddenWizards: number;
   constructor(view: PlayerView, seen: readonly Card[]) {
-    const all: Card[] = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card)];
+    // Half-blind: the others' hidden cards are visible to this bot, so they count as known.
+    const all: Card[] = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card), ...Object.values(view.othersHidden ?? {}).flat()];
     if (view.trump.card) all.push(view.trump.card);
     for (const c of all) if (c.kind === 'number') this.known.add(`${c.suit}:${c.rank}`);
     this.maxRank = view.config.deck.maxRank;
@@ -153,11 +135,11 @@ function winChance(card: Card, trick: readonly PlayedCard[], view: PlayerView, k
 
 // ---- trump choice (standard rule, Wizard turned up) -----------------------------------------
 
-function bestSuit(hand: readonly Card[], rng: (() => number) | null): Suit {
-  if (rng) return SUITS[Math.floor(rng() * SUITS.length)]!;
-  let best: Suit = SUITS[0];
+function bestSuit(hand: readonly Card[], suits: readonly Suit[], rng: (() => number) | null): Suit {
+  if (rng) return suits[Math.floor(rng() * suits.length)]!;
+  let best: Suit = suits[0]!;
   let bestScore = -1;
-  for (const s of SUITS) {
+  for (const s of suits) {
     const score = hand.reduce((a, c) => a + (c.kind === 'number' && c.suit === s ? 4 + c.rank : 0), 0);
     if (score > bestScore) {
       bestScore = score;
@@ -180,7 +162,9 @@ export function rawTrickEstimate(view: PlayerView): number {
 
 function estimateTricks(view: PlayerView, k: Knowledge): number {
   // Each card is judged as if it were led into an empty trick with everyone else still to play.
-  return view.hand.reduce((sum, c) => sum + winChance(c, [], view, k, view.round), 0);
+  // Half-blind: a card you can't see counts as an average card (a fair share of a trick).
+  const unseen = (view.hiddenCount ?? 0) / playerCount(view);
+  return view.hand.reduce((sum, c) => sum + winChance(c, [], view, k, view.round), 0) + unseen;
 }
 
 function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number): number {
@@ -247,7 +231,7 @@ function choosePlay(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => 
   if (level === 'easy' && rng() < 0.45) return legal[Math.floor(rng() * legal.length)]!.id;
 
   const trump = view.trump.suit;
-  const need = (me?.bid ?? 0) - (me?.tricksWon ?? 0);
+  const need = (me?.playBid ?? me?.bid ?? 0) - (me?.tricksWon ?? 0);
   const tricksLeft = view.hand.length;
   const trick = view.currentTrick;
   const scored = legal.map((c) => ({ c, p: winChance(c, trick, view, k, tricksLeft - 1), v: value(c, trump) }));
@@ -328,7 +312,7 @@ function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, b
       const players: SimPlayer[] = view.players.map((p) => ({
         id: p.id,
         hand: p.id === me ? view.hand.filter((c) => c.id !== first.id) : others.get(p.id)!.slice(),
-        bid: p.bid ?? 0,
+        bid: p.playBid ?? p.bid ?? 0,
         won: p.tricksWon,
       }));
       let trick: PlayedCard[] = [...view.currentTrick, { playerId: me, card: first }];

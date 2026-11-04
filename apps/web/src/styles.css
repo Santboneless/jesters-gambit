@@ -203,7 +203,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
 .trick figure.won figcaption::after { content: ' · won'; color: var(--muted); font-weight: 400; }
 
-.prompt { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; }
+.prompt { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; max-width: 100%; min-width: 0; }
 .prompt h2 { margin: 0; font-size: 28px; }
 .prompt p { margin: 0; }
 button.bid { min-width: 48px; font-size: 24px; }
@@ -221,18 +221,65 @@ button.bid { min-width: 48px; font-size: 24px; }
 .hand .cardbtn, .hand .cardbtn:hover, .hand .cardbtn:active { background: none; box-shadow: none; }
 .hand .cardbtn:disabled { opacity: 1; cursor: default; }
 .hand .cardbtn.illegal { opacity: 0.45; }
-.cardbtn:focus-visible { outline: 4px solid #1b3f80; outline-offset: 4px; }
+/* Cards are drawn scaled down, so the keyboard focus ring is drawn thicker; the focused card lifts like on hover. */
+.cardbtn:focus-visible { outline: 7px solid #1b3f80; outline-offset: 6px; }
+.cardbtn.legal:focus-visible { transform: translateY(-26px); }
 .hand.many { gap: 0; }
 .hand.many .cardbtn + .cardbtn { margin-left: -56px; }
 @media (prefers-reduced-motion: reduce) { .cardbtn { transition: none; } }
 
 .summary-wrap { display: flex; flex-direction: column; align-items: center; gap: 12px; max-width: 100%; overflow-x: auto; }
-.summary { border-collapse: collapse; min-width: 280px; }
+/* Auto side margins: centred when it fits, scrollable from its left edge when it is wider (phones). */
+.summary { border-collapse: collapse; min-width: 280px; margin-inline: auto; }
 .summary th, .summary td { padding: 5px 12px; text-align: right; border-bottom: 2px solid var(--edge); }
 .summary th:first-child, .summary td:first-child { text-align: left; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red); font-weight: 700; }
 .winner { margin: 0; font-size: 28px; font-weight: 700; }
+
+.duel {
+  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px; max-width: 640px;
+  background: rgba(29, 22, 34, 0.07); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(29, 22, 34, 0.25);
+}
+.duel p { margin: 0; }
+.duel-title { margin: 0; font-size: 30px; letter-spacing: 0.1em; text-transform: uppercase; color: #7e1d18; }
+.duel-who { font-size: 20px; font-weight: 700; }
+.duel-row { display: flex; align-items: center; justify-content: center; gap: 18px 28px; flex-wrap: wrap; }
+.d20 {
+  width: 108px; height: 120px; display: flex; align-items: center; justify-content: center; flex: none;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: var(--ink);
+}
+.d20 span {
+  width: 96px; height: 108px; display: flex; align-items: center; justify-content: center;
+  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
+  background: linear-gradient(160deg, #f7d36b, var(--gold) 55%, #b98a1f); font-size: 44px; font-weight: 700; color: var(--ink);
+}
+.d20.rolling { animation: d20-tumble 0.35s linear infinite; }
+.d20.hit { animation: d20-hit 0.6s ease-out 2; }
+.duel-guesses { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 180px; }
+.duel-guesses li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 8px; font-size: 20px; border: 2px solid transparent; }
+.duel-guesses li.active { border-color: #7e1d18; }
+.duel-guesses li.won { background: var(--gold); border-color: var(--ink); }
+.duel-guess { font-weight: 700; min-width: 2ch; text-align: right; }
+.duel-news { font-size: 20px; font-weight: 700; text-align: center; }
+.duel-picks { display: grid; grid-template-columns: repeat(10, minmax(0, 48px)); gap: 6px; justify-content: center; }
+.duel-picks button.bid { min-width: 0; padding: 6px 0; font-size: 20px; }
+.duel-past { font-size: 16px; }
+
+.sheet-wrap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sheet-wrap > table { display: block; max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
+.sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
+.sheet th, .sheet td { padding: 4px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
+.sheet thead th { position: sticky; top: 0; z-index: 1; border-bottom-color: var(--ink); }
+.sheet th[scope='row'] { position: sticky; left: 0; text-align: left; border-right: 2px solid var(--ink); }
+.sheet thead th:first-child { left: 0; z-index: 2; border-right: 2px solid var(--ink); }
+.sheet th[scope='row'] svg, .sheet-notrump { margin-left: 6px; vertical-align: -1px; color: var(--muted); }
+.sheet .me { background: #f3e2b0; }
+.sheet tr.latest td, .sheet tr.latest th { border-bottom-color: var(--ink); }
+.sheet-total { display: block; font-weight: 700; }
+.sheet-detail { display: block; font-size: 14px; color: var(--muted); }
+.sheet-wrap > p { margin: 0; }
 
 /* ---- tablets ------------------------------------------------------------------------ */
 @media (max-width: 900px) {
@@ -251,6 +298,8 @@ button.bid { min-width: 48px; font-size: 24px; }
   .setup h1 { font-size: 32px; }
   .split { grid-template-columns: 1fr; }
   .bar { justify-content: center; }
+  .bar-extra { justify-content: center; gap: 8px; }
+  .bar-extra button { font-size: 16px; padding: 6px 10px; min-height: 40px; }
   .round { font-size: 22px; }
   .shields { gap: 6px 4px; }
   .seat { width: 76px; gap: 3px; }
@@ -275,9 +324,25 @@ button.bid { min-width: 48px; font-size: 24px; }
   .cardbtn { zoom: 0.54; }
   .hand.many .cardbtn + .cardbtn { margin-left: -70px; }
   .showcase .cardwrap { zoom: 0.42; }
+  .sheet { font-size: 16px; }
+  .duel { padding: 10px 8px; }
+  .duel-picks { grid-template-columns: repeat(5, 48px); }
+  .d20 { width: 86px; height: 96px; }
+  .d20 span { width: 76px; height: 86px; font-size: 34px; }
+  .sheet th, .sheet td { padding: 3px 6px; }
 }
 
 /* ---- animations ---------------------------------------------------------------------- */
+@keyframes d20-tumble {
+  0% { transform: rotate(0) translateY(0); }
+  25% { transform: rotate(14deg) translateY(-8px); }
+  50% { transform: rotate(-6deg) translateY(0); }
+  75% { transform: rotate(-16deg) translateY(-6px); }
+  100% { transform: rotate(0) translateY(0); }
+}
+@keyframes d20-hit {
+  50% { transform: scale(1.18); filter: brightness(1.25); }
+}
 @keyframes card-in {
   from { opacity: 0; transform: translateY(46px) scale(0.8) rotate(-7deg); }
   to { opacity: 1; transform: none; }
@@ -356,7 +421,7 @@ button.bid { min-width: 48px; font-size: 24px; }
 
 @media (prefers-reduced-motion: reduce) {
   .trick figure, .trick-cards.sweep figure, .trick figure.won .cardwrap, .hand.dealing .cardbtn,
-  .trump-card, .trump-empty, .summary tbody tr, .shield-frame.counting .shield-svg, .delta {
+  .trump-card, .trump-empty, .summary tbody tr, .shield-frame.counting .shield-svg, .delta, .d20.rolling, .d20.hit {
     animation: none !important;
   }
   .herald, .prompt h2.ribbon { animation: none; }
@@ -577,35 +642,171 @@ button.bid { min-width: 48px; font-size: 24px; }
   .seat-stats .sep { display: none; }
 }
 
-/* ---- dice duel (tie for first place) ---------------------------------------------------- */
-.dice-duel {
-  width: min(560px, 100%); margin: 6px auto 4px; padding: 12px 14px; display: grid; gap: 8px; justify-items: center;
-  background: #f3e6c4; border: 3px solid var(--ink); box-shadow: 0 4px 0 #00000033;
+/* ---- experimental modifiers ----------------------------------------------------------------
+   Shared pieces for special modes: a badge in the header, mode extras under each seat, and mini
+   cards (rank + suit) for cards shown outside the trick and your hand. */
+.mod-badge {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
+  text-transform: uppercase; padding: 2px 8px; background: #2f2350; color: var(--gold); border: 2px solid var(--ink);
 }
-.dice-duel h3 { margin: 0; font-size: 28px; }
-.dice-duel > p { margin: 0; text-align: center; }
-.duel-row { display: flex; align-items: center; gap: 18px; flex-wrap: wrap; justify-content: center; }
-.d20 {
-  width: 96px; height: 104px; display: grid; place-items: center; color: #fff6c8;
-  background: linear-gradient(160deg, #9b1c12 0%, #c8352a 45%, #7e1d18 100%);
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  font-size: 40px; text-shadow: 2px 2px 0 #3b0d08;
+.mod-hint { margin: 0; max-width: 560px; font-size: 17px; color: #4a3a7a; }
+.modifiers legend { color: #4a3a7a; }
+.seat-extra { display: flex; justify-content: center; max-width: 100%; }
+.seat-hidden { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 3px; }
+.seat-hidden-label {
+  width: 100%; text-align: center; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 10px;
+  font-weight: 700; letter-spacing: 0.06em; text-transform: uppercase; color: #4a3a7a;
 }
-.d20.blank { background: linear-gradient(160deg, #6b5a44, #8a7658 45%, #4a3e30); }
-.d20.rolling { animation: d20-roll 0.28s steps(4) infinite; }
-@keyframes d20-roll { 25% { transform: rotate(-14deg) translateY(-6px); } 50% { transform: rotate(10deg); } 75% { transform: rotate(-6deg) translateY(-3px); } }
-@media (prefers-reduced-motion: reduce) { .d20.rolling { animation: none; } }
-.duel-players { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 180px; }
-.duel-players li { display: flex; justify-content: space-between; gap: 16px; padding: 4px 10px; border: 2px solid #b8a27a; background: #f7ecd2; }
-.duel-players li.picking { border-color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
-.duel-players li.won { background: #7bd34a; border-color: #1f3a10; }
-.duel-players li.tied { background: #f4d6cc; border-color: #c8352a; }
-.duel-guess { min-width: 2ch; text-align: right; }
-.duel-status { font-size: 22px; margin: 0; text-align: center; }
-.duel-numbers { display: grid; grid-template-columns: repeat(10, minmax(36px, 1fr)); gap: 6px; width: 100%; }
-.duel-numbers .bid { min-width: 0; padding: 6px 0; }
-.duel-history { margin: 0; padding-left: 22px; font-size: 16px; color: var(--muted); justify-self: start; }
+.mcard {
+  display: inline-flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  width: 26px; height: 36px; font-size: 15px; font-weight: 700; line-height: 1;
+  color: var(--sd, var(--ink)); background: var(--st, var(--paper-light)); border: 2px solid var(--sd, var(--ink));
+  box-shadow: 0 2px 0 rgba(29, 22, 34, 0.35); animation: flip-in 0.4s ease-out backwards;
+}
+.mcard svg { width: 12px; height: 12px; }
+.mcard.wizard { background: #2f2350; color: var(--gold); border-color: var(--gold); }
+.mcard.jester { background: #e6dcf2; color: #6a4699; border-color: #7a55b0; }
+.seat-extra { flex-direction: column; align-items: center; gap: 3px; }
+.team-badge {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.04em;
+  padding: 0 6px; color: #f3e6c8; background: var(--team, #3b2a1c); border: 1px solid var(--ink);
+}
+.sb-marker {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700;
+  padding: 0 6px; color: #2f2350; background: #e6dcf2; border: 1px dashed #6a4699;
+}
+.side-bet { display: grid; gap: 6px; justify-items: center; padding: 8px 10px; border: 2px dashed #6a4699; background: rgba(106, 70, 153, 0.06); }
+.side-bet .sb-title { margin: 0; font-size: 18px; font-weight: 700; color: #4a3a7a; }
+.side-bet .sb-title .muted { font-weight: 400; font-size: 15px; }
+.sb-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.sb-q { font-size: 17px; margin-right: 4px; }
+button.sb-btn { font-size: 16px; min-height: 36px; padding: 4px 10px; background: #e6dcf2; color: #2f2350; box-shadow: 0 3px 0 var(--ink); }
+button.sb-btn:hover:not(:disabled) { background: #d6c6ec; }
+button.sb-btn.on { background: #4a3a7a; color: #f3e6c8; }
+button.sb-btn.num { min-width: 40px; }
+.sb-cell { white-space: nowrap; font-size: 0.9em; }
+@media (max-width: 640px) { .sb-cell { white-space: normal; min-width: 96px; font-size: 0.8em; } }
+/* How to play: special modes */
+.modes-list { margin: 0; display: grid; gap: 4px 0; font-size: 20px; line-height: 1.45; }
+.modes-list dt { font-weight: 700; color: #4a3a7a; margin-top: 8px; }
+.modes-list dd { margin: 0; }
+.modes-example { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.modes-example .seat-hidden-label { width: auto; margin-right: 6px; }
+
+/* Deck and length options (EX2, EX3, rounds) in the setup screens */
+.deck-options { display: grid; gap: 8px; }
+.deck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 400; }
+.deck-row select { width: auto; min-width: 120px; font-size: 18px; padding: 4px 8px; }
+.deck-label { font-weight: 700; min-width: 140px; }
+.deck-row .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 2px solid var(--edge); background: var(--paper-light); font-size: 17px; cursor: pointer; }
+.deck-row .chip.on { background: #f6e3a6; border-color: var(--ink); }
+.deck-row .chip input { width: 16px; height: 16px; margin: 0; accent-color: var(--wood); }
+.deck-row .chip:has(input:focus-visible) { outline: 3px solid #1b3f80; outline-offset: 2px; }
+
+.chaos-marker, .de-marker {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; padding: 0 6px; border: 1px solid var(--ink);
+}
+.chaos-marker { background: #f6d6a8; color: #5a2a0a; }
+.de-marker { background: #fff; color: #7e1d18; border-style: dashed; }
+.de-panel { display: grid; gap: 6px; justify-items: center; padding: 8px 10px; border: 2px dashed #7e1d18; background: rgba(126, 29, 24, 0.05); max-width: 100%; }
+.de-panel p { margin: 0; }
+.de-title { font-size: 18px; font-weight: 700; color: #7e1d18; }
+.de-help { font-size: 16px; }
+.de-log { margin: 0; padding: 0; list-style: none; font-size: 16px; text-align: center; }
+.de-result { font-size: 13px; opacity: 0.8; }
+.chaos-cell { white-space: nowrap; font-size: 0.9em; }
+.team-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
+.team-score {
+  display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 18px;
+  border: 2px solid var(--edge); background: rgba(29, 22, 34, 0.05);
+}
+.team-score.won { border-color: var(--ink); background: var(--gold); }
+.team-members { color: var(--muted); max-width: 220px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.hand .cardbtn.facedown { cursor: default; opacity: 0.92; }
+.hand .cardbtn.revealed { animation: flip-in 0.6s ease-out; }
+@media (prefers-reduced-motion: reduce) { .mcard, .hand .cardbtn.revealed { animation: none; } }
+
+/* ---- 7–12 players on a phone (X02) -------------------------------------------------------
+   Twelve shields fill a whole phone screen, so each seat becomes a small chip: name and score
+   on top, bid · won below. The player to act gets a red frame. The trick uses smaller cards,
+   about six to a row, and the trump panel shrinks to one line. */
+.seat-score { display: none; }
 @media (max-width: 640px) {
-  .duel-numbers { grid-template-columns: repeat(5, 1fr); }
-  .d20 { width: 76px; height: 82px; font-size: 32px; }
+  .many-players .shields { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; width: 100%; }
+  .many-players .shields .seat {
+    width: auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 0 4px; padding: 3px 6px; text-align: left;
+    background: rgba(29, 22, 34, 0.06); border: 2px solid var(--edge);
+  }
+  .many-players .shields .seat.active { border-color: #7e1d18; background: rgba(232, 182, 74, 0.35); }
+  .many-players .shields .turn-flag, .many-players .shields .shield-frame { display: none; }
+  .many-players .shields .seat-name { grid-column: 1; grid-row: 1; flex-wrap: nowrap; justify-content: start; gap: 3px; min-width: 0; font-size: 15px; }
+  /* Only the name is shortened; the dealer mark stays visible. */
+  .many-players .shields .seat-name-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .many-players .shields .seat-name .dealer { flex: none; width: 15px; height: 15px; font-size: 11px; }
+  .many-players .shields .seat-score { display: block; grid-column: 2; grid-row: 1; font-size: 18px; font-weight: 700; }
+  .many-players .shields .seat-stats { grid-column: 1 / -1; grid-row: 2; display: block; font-size: 13px; line-height: 1.2; }
+  .many-players .shields .seat-stats .sep { display: inline; }
+  .many-players .shields .seat-tag { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+  .many-players .shields .seat-extra { grid-column: 1 / -1; grid-row: 4; flex-direction: row; flex-wrap: wrap; justify-content: start; align-items: center; gap: 4px; margin-top: 2px; }
+  .team-score { font-size: 15px; padding: 2px 6px; gap: 5px; }
+  .team-members { max-width: 120px; }
+  .many-players .shields .seat-hidden { justify-content: start; }
+  .many-players .shields .seat-hidden-label { display: none; }
+  .many-players .shields .mcard { width: 22px; height: 30px; font-size: 13px; }
+
+  .many-players .trump-panel { flex-wrap: nowrap; padding: 4px 8px; }
+  .many-players .trump-title { width: auto; }
+  .many-players .trump-card { zoom: 0.26; }
+  .many-players .trump-empty { width: 34px; height: 48px; font-size: 0; }
+  .many-players .trump-name { font-size: 18px; }
+  .many-players .trump-why { display: none; }
+
+  .many-players .trick:empty { min-height: 0; } /* while bidding there is no trick yet: keep the bids on screen */
+  .many-players .trick-cards { gap: 6px 8px; }
+  .many-players .trick-cards .cardwrap { zoom: 0.34; }
+  .many-players .trick-cards figcaption { max-width: 54px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .many-players .trick-cards figure.won figcaption::after { content: none; }
+}
+
+/* ---- Wizard Extreme (EX1) --------------------------------------------------------------- */
+.xseats { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; width: 100%; }
+.xseat {
+  display: grid; gap: 4px; justify-items: center; min-width: 140px; padding: 8px 10px;
+  border: 2px solid var(--edge); background: rgba(29, 22, 34, 0.05);
+}
+.xseat.active { border-color: #7e1d18; background: rgba(232, 182, 74, 0.3); }
+.xname { display: inline-flex; gap: 6px; align-items: center; font-size: 20px; font-weight: 700; }
+.xpen { font-size: 18px; font-weight: 700; }
+.xwon { font-size: 15px; }
+.xmagician {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px;
+  background: #1d1622; color: var(--gold); border: 1px solid var(--gold);
+}
+.xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: center; min-height: 26px; font-size: 14px; }
+.xseal {
+  display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 24px; height: 24px; padding: 0 4px;
+  border-radius: 12px; border: 2px solid var(--sd, var(--ink)); background: var(--st, var(--paper-light)); color: var(--sd, var(--ink));
+  font-size: 13px; font-weight: 700;
+}
+.xseal svg { width: 12px; height: 12px; }
+.xseal.white { background: #fff; border-color: #8a8072; }
+.xseal.penalty { background: #1d1622; border-color: #1d1622; color: #f3e6c8; }
+.xpool { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; justify-content: center; font-size: 16px; }
+.xpredict { display: grid; gap: 8px; justify-items: center; max-width: 100%; }
+.xpredict p { margin: 0; }
+.xpick { display: grid; gap: 4px; }
+.xpick-row { display: grid; grid-template-columns: auto 90px auto 28px auto; align-items: center; gap: 6px; }
+.xpick-row .sb-btn { min-width: 36px; }
+.xcount { text-align: center; font-size: 20px; }
+/* Phones: up to five small seat cards, three to a row; nothing above the picker while predicting. */
+@media (max-width: 640px) {
+  .extreme .xseats { display: grid; grid-template-columns: repeat(auto-fill, minmax(100px, 1fr)); gap: 4px; }
+  .extreme .xseat { min-width: 0; padding: 4px 6px; gap: 2px; }
+  .extreme .xname { font-size: 16px; }
+  .extreme .xpen { font-size: 15px; }
+  .extreme .xwon { font-size: 13px; }
+  .extreme .xseal { min-width: 20px; height: 20px; font-size: 12px; }
+  .extreme .trick:empty { min-height: 0; }
+  .xpick-row { grid-template-columns: auto 74px auto 24px auto; gap: 4px; }
 }

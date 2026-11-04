@@ -2,8 +2,7 @@
 // Every rank has its own effect, tinted by the card's suit. Off when the player prefers reduced motion;
 // fewer particles on phones. The animation loop only runs while particles are alive.
 import type { Card, Suit } from '@wizard/game-engine';
-import { SUIT_COLOURS } from '../art/data.ts';
-import { ART_SUIT } from '../art/Pixel.tsx';
+import { suitColours } from '../art/Pixel.tsx';
 import { reducedMotion } from '../art/motion.ts';
 import { voiceRank } from './synth.ts';
 
@@ -233,7 +232,7 @@ export function impact(el: Element | null, kind: 'wizard' | 'jester') {
 }
 
 function palette(suit: Suit): Pal {
-  return SUIT_COLOURS[ART_SUIT[suit]]!;
+  return suitColours(suit);
 }
 
 /** Plays the card's effect centred on (x, y) in viewport pixels. Returns how hard the table should

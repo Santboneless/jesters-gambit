@@ -49,6 +49,23 @@ export function PixelCard({ card }: { card: Card }) {
   );
 }
 
+/**
+ * A small card token: rank and suit, or Z / N. For places where a full card doesn't fit, such as the
+ * cards shown on a seat (half-blind: the cards that player can't see).
+ */
+export function MiniCard({ card }: { card: Card }) {
+  const name = cardName(card);
+  if (card.kind !== 'number') {
+    return <span className={`mcard ${card.kind}`} role="img" aria-label={name} title={name}>{SPECIAL_LETTERS[card.kind]}</span>;
+  }
+  return (
+    <span className="mcard" style={suitVars(card.suit)} role="img" aria-label={name} title={name}>
+      <b>{card.rank}</b>
+      <SuitIcon suit={card.suit} size={12} />
+    </span>
+  );
+}
+
 export function CardBack() {
   return (
     <span className="pcard back">

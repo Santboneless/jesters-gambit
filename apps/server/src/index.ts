@@ -3,16 +3,17 @@
 //
 //   npm run online                                   # build web app + start server
 //   cloudflared tunnel --url http://127.0.0.1:3001   # share the printed https link
-import { createReadStream, existsSync, statSync } from 'node:fs';
+import { appendFileSync, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
 import { createServer } from 'node:http';
 import type { IncomingMessage, ServerResponse } from 'node:http';
-import { extname, join, normalize, resolve, sep } from 'node:path';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer, WebSocket } from 'ws';
 import { WS_PATH } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { RoomManager } from './rooms.ts';
 import type { Client } from './rooms.ts';
+import { FileStore } from './store.ts';
 
 const PORT = Number(process.env.PORT ?? 3001);
 // 127.0.0.1 keeps the game off your local network; the tunnel connects locally.
@@ -20,8 +21,27 @@ const PORT = Number(process.env.PORT ?? 3001);
 const HOST = process.env.HOST ?? '127.0.0.1';
 const WEB_DIST = resolve(process.env.WEB_DIST ?? fileURLToPath(new URL('../../web/dist/', import.meta.url)));
 const HEARTBEAT_MS = 25_000;
+// Rooms are saved here and reloaded on start (H01). On a host, point it at a persistent volume.
+const ROOMS_FILE = resolve(process.env.ROOMS_FILE ?? fileURLToPath(new URL('../data/rooms.json', import.meta.url)));
+// Metrics (X03): one JSON line per finished game (no names), for playtest and balance analysis.
+const METRICS_FILE = resolve(process.env.METRICS_FILE ?? join(dirname(ROOMS_FILE), 'metrics.jsonl'));
 
-const rooms = new RoomManager({ log: (m) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`) });
+const log = (m: string) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`);
+const store = new FileStore(ROOMS_FILE, { log });
+const rooms = new RoomManager({
+  log,
+  onChange: () => store.changed(),
+  onGameOver: (record) => {
+    try {
+      mkdirSync(dirname(METRICS_FILE), { recursive: true });
+      appendFileSync(METRICS_FILE, JSON.stringify(record) + '\n');
+    } catch (e) {
+      log(`could not write metrics: ${(e as Error).message}`);
+    }
+  },
+});
+store.snapshot = () => rooms.snapshot();
+rooms.restore(store.load());
 
 // ---- static files -------------------------------------------------------------
 
@@ -146,6 +166,7 @@ http.listen(PORT, HOST, () => {
 });
 
 function shutdown(): void {
+  store.flush();
   clearInterval(heartbeat);
   clearInterval(sweeper);
   for (const ws of wss.clients) ws.close(1001, 'server shutting down');

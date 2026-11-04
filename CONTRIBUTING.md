@@ -15,6 +15,7 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
    ```sh
    npm test            # engine + server tests
    npm run typecheck   # TypeScript across all packages
+   npm run test:e2e    # browser tests (first time only: npx playwright install chromium)
    npm run dev:server  # game server on :3001 (restarts on changes)
    npm run dev:web     # web app with hot reload → http://localhost:5173
    ```

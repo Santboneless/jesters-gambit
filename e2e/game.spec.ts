@@ -1,0 +1,351 @@
+// End-to-end: real browsers against the real server and the built web app.
+import { expect, test } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
+import { startServer } from './server.ts';
+import type { TestServer } from './server.ts';
+
+let server: TestServer;
+test.beforeEach(async ({}, info) => {
+  server = await startServer(3199 + info.workerIndex);
+});
+test.afterEach(async () => {
+  await server.stop();
+});
+
+/** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
+async function openPage(browser: Browser, opts: BrowserContextOptions = {}): Promise<Page> {
+  const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(() =>
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
+  return ctx.newPage();
+}
+
+/**
+ * Plays this page's turns through the UI until the given round starts: the lowest allowed bid,
+ * the first legal card, the first suit, the first free duel number, "Decline" for the double-edged
+ * sword. Runs inside the page.
+ */
+async function autoplay(page: Page, untilRound: number) {
+  await page.evaluate((stopAt) => {
+    const w = window as unknown as { __auto?: number };
+    clearInterval(w.__auto);
+    w.__auto = window.setInterval(() => {
+      const round = Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1] ?? 0);
+      if (round >= stopAt) return clearInterval(w.__auto);
+      const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
+      const decline = [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline');
+      (pick('.duel-picks button') ?? decline ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+    }, 200);
+  }, untilRound);
+}
+const stopAutoplay = (page: Page) => page.evaluate(() => clearInterval((window as unknown as { __auto?: number }).__auto));
+const handOf = (page: Page) => page.getByRole('region', { name: 'Your hand' }).getByRole('button').evaluateAll((bs) => bs.map((b) => b.getAttribute('aria-label')));
+
+test('two players and a bot play online; the game survives a server crash', async ({ browser }) => {
+  // Two separate browser profiles, like two friends on two computers.
+  const ana = await openPage(browser);
+  const ben = await openPage(browser);
+
+  await ana.goto(server.url);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await expect(ana).toHaveURL(/room=[A-Z0-9]{4}/);
+  const code = new URL(ana.url()).searchParams.get('room')!;
+
+  await ben.goto(`${server.url}/?room=${code}`);
+  await ben.getByPlaceholder('e.g. Sam').fill('Ben');
+  await ben.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ana.getByRole('heading', { name: 'Players (2/12)' })).toBeVisible();
+
+  await ana.getByRole('button', { name: 'Add medium bot' }).click();
+  await ana.getByRole('button', { name: "I'm ready" }).click();
+  await ben.getByRole('button', { name: "I'm ready" }).click();
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  for (const p of [ana, ben]) await expect(p.getByText('Round 1 / 20')).toBeVisible();
+
+  // Each player sees only their own hand.
+  const [handA, handB] = [await handOf(ana), await handOf(ben)];
+  expect(handA).toHaveLength(1);
+  expect(handB).toHaveLength(1);
+  expect(handA[0]).not.toEqual(handB[0]);
+
+  // Round 1 is played (the bot takes its turn), the server deals round 2 after the break.
+  await autoplay(ana, 2);
+  await autoplay(ben, 2);
+  for (const p of [ana, ben]) await expect(p.getByText('Round 2 / 20')).toBeVisible({ timeout: 30_000 });
+
+  // The score sheet lists the finished round.
+  await ana.getByRole('button', { name: 'Score sheet' }).click();
+  await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
+
+  // Wait until a human must act (so nothing changes any more), then crash the server.
+  const prompts = async () => [await ana.locator('.prompt h2').textContent(), await ben.locator('.prompt h2').textContent()].join(' | ');
+  await expect.poll(prompts).toContain('Your turn');
+  await ana.waitForTimeout(1000); // the rooms file is written ~0.3 s after a change
+  const before = await handOf(ana);
+  await server.crash();
+  for (const p of [ana, ben]) await expect(p.getByText('Connection lost, reconnecting…')).toBeVisible();
+
+  // Back up: both pages reconnect by themselves, with the same cards, and the game goes on.
+  await server.restart();
+  for (const p of [ana, ben]) await expect(p.getByText('Connection lost, reconnecting…')).toBeHidden({ timeout: 30_000 });
+  expect(await handOf(ana)).toEqual(before);
+  await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
+  await autoplay(ana, 3);
+  await autoplay(ben, 3);
+  for (const p of [ana, ben]) await expect(p.getByText('Round 3 / 20')).toBeVisible({ timeout: 40_000 });
+  await stopAutoplay(ana);
+  await stopAutoplay(ben);
+});
+
+test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true });
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Play vs bots' }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+
+  await autoplay(page, 2);
+  const next = page.getByRole('button', { name: /^Next round/ });
+  await expect(next).toBeVisible({ timeout: 30_000 });
+  // Solo waits for you (D-030); the summary shows every player.
+  await expect(page.locator('.summary tbody tr')).toHaveCount(4);
+  await next.click();
+  await expect(page.getByText('Round 2 / 15')).toBeVisible();
+
+  // Usable at 320 px: nothing sticks out sideways.
+  const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+  expect(overflow).toBeLessThanOrEqual(0);
+  await stopAutoplay(page);
+});
+
+test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  const focused = () => page.evaluate(() => {
+    const e = document.activeElement as HTMLButtonElement | null;
+    return e && e !== document.body ? `${e.className}|${e.textContent?.trim()}|${e.disabled}` : '';
+  });
+
+  // Tab to the start button and press Enter.
+  for (let i = 0; i < 20 && !(await focused()).includes('Start: you vs'); i++) await page.keyboard.press('Tab');
+  expect(await focused()).toContain('Start: you vs');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+
+  // From here on only Enter: on each of your turns focus moves to your first possible move by itself.
+  const actionFocused = () =>
+    page.waitForFunction(() => {
+      const e = document.activeElement as HTMLButtonElement | null;
+      return !!e && !e.disabled && e.matches('.prompt button.bid, .hand .cardbtn.legal, .next-round-btn');
+    }, null, { timeout: 30_000 });
+  for (let presses = 0; !(await page.getByText('Round 2 / 15').isVisible()); presses++) {
+    expect(presses, 'too many turns for round 1').toBeLessThan(5);
+    await actionFocused();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+  }
+  // Round 2: Tab picks another bid, and focus stays where you put it.
+  await actionFocused();
+  await page.keyboard.press('Tab');
+  expect(await focused()).toMatch(/^bid\|1\|false$/);
+  await page.waitForTimeout(1500);
+  expect(await focused()).toMatch(/^bid\|1\|false$/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.seat').filter({ has: page.locator('.seat-name', { hasText: /^You/ }) }).locator('.seat-stats')).toContainText('bid 1');
+});
+
+test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
+  await page.goto(`${server.url}/#practice`);
+  await page.getByLabel('Players').selectOption('12');
+  await page.getByRole('button', { name: 'Start practice game' }).click();
+  await expect(page.getByText('Round 1 / 10')).toBeVisible();
+
+  // Seats are chips with the score as text; the big shields are hidden.
+  const seats = page.getByRole('region', { name: 'Scoreboard' }).locator('.seat');
+  await expect(seats).toHaveCount(12);
+  await expect(seats.first().locator('.seat-score')).toBeVisible();
+  await expect(seats.first().locator('.shield-frame')).toBeHidden();
+
+  // Without scrolling, the bid buttons are on screen, and nothing sticks out sideways.
+  const bid = page.locator('.prompt button.bid').first();
+  await expect(bid).toBeEnabled();
+  const box = (await bid.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(812);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});
+
+test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Half-blind bidding').click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText('Half-blind');
+
+  // Round 1: one card each, nothing hidden.
+  await expect(page.locator('.hand .facedown')).toHaveCount(0);
+  await autoplay(page, 2);
+  await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 30_000 });
+  await stopAutoplay(page);
+
+  // Round 2: one of your two cards is face down; each bot's seat shows the card it can't see.
+  await expect(page.getByText('Round 2 / 15')).toBeVisible();
+  await expect(page.locator('.hand .facedown')).toHaveCount(1);
+  await expect(page.locator('.hand button.cardbtn')).toHaveCount(1);
+  await expect(page.locator('.seat-hidden')).toHaveCount(3);
+  await expect(page.locator('.seat-hidden .mcard')).toHaveCount(3);
+  await expect(page.locator('.mod-hint')).toContainText('1 of your cards is face down');
+
+  // Once every bid is in, both cards are yours to see.
+  await page.locator('.prompt button.bid:enabled').first().click({ timeout: 30_000 });
+  await expect(page.locator('.hand .facedown')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('.hand button.cardbtn')).toHaveCount(2);
+  await expect(page.locator('.seat-hidden')).toHaveCount(0);
+});
+
+test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Teams', { exact: true }).click();
+  await page.getByText('Side bets', { exact: true }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText(['Side bets', 'Teams']);
+
+  // Four players: two teams of two, and a team score strip.
+  await expect(page.locator('.seat .team-badge')).toHaveText(['Team A', 'Team B', 'Team A', 'Team B']);
+  await expect(page.locator('.team-strip .team-score')).toHaveCount(2);
+
+  // Your turn to bid: the bids wait until a side bet is complete (or "No bet").
+  const picker = page.getByRole('group', { name: 'Side bet' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  const target = picker.locator('.sb-btn').nth(1);
+  const targetName = (await target.textContent())!;
+  await target.click();
+  await expect(page.locator('.prompt button.bid').first()).toBeDisabled();
+  await picker.locator('.sb-btn.num').first().click();
+  await page.locator('.prompt button.bid:enabled').first().click();
+  await expect(page.locator('.seat', { hasText: targetName }).locator('.sb-marker')).toHaveText('your bet: 0');
+
+  // Round 1 ends (one card each): the summary shows the side bet and its points.
+  await autoplay(page, 2);
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 30_000 });
+  await stopAutoplay(page);
+  await expect(page.locator('.summary th', { hasText: 'Side bet' })).toBeVisible();
+  await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName })).toContainText(/[+-]\d+/);
+});
+
+test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Double-edged sword', { exact: true }).click();
+  await page.getByText('Absolute chaos', { exact: true }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText(['Chaos', 'Double edge']);
+
+  // Rounds 1 and 2: no double-edged sword yet.
+  for (const next of [2, 3]) {
+    await autoplay(page, next);
+    await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
+    await stopAutoplay(page);
+  }
+  await expect(page.getByText('Round 3 / 15')).toBeVisible();
+
+  // Round 3: bid 1, then on your turn change someone's bid (only valid changes are offered).
+  await page.locator('.prompt button.bid:enabled').nth(1).click({ timeout: 30_000 });
+  const panel = page.getByRole('group', { name: 'Double-edged sword' });
+  const targets = panel.locator('.sb-btn:enabled').filter({ hasNotText: 'Decline' });
+  await expect(targets.first()).toBeVisible({ timeout: 30_000 });
+  await targets.first().click();
+  await panel.locator('.sb-btn.num').first().click();
+  await expect(page.locator('.de-marker')).toHaveCount(2); // the target's bid and yours changed
+
+  // After everyone has decided, every hand passes to the left.
+  await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
+  await expect(page.locator('.mod-hint')).toContainText("Chaos: you're playing");
+
+  await autoplay(page, 4);
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
+  await stopAutoplay(page);
+  await expect(page.locator('.summary th', { hasText: 'Bidder / holder' })).toBeVisible();
+  await expect(page.locator('.summary td', { hasText: '(was ' }).first()).toBeVisible();
+});
+
+test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('+ Pearl & Onyx (black)').click();
+  await page.getByLabel('Cards per colour').selectOption('8');
+  await page.getByLabel('Rounds').selectOption('3');
+  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 3')).toBeVisible();
+
+  // Play the whole short game: it ends after round 3.
+  for (const next of [2, 3]) {
+    await autoplay(page, next);
+    await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
+  }
+  await autoplay(page, 99);
+  await expect(page.locator('.ribbon')).toContainText('Game over', { timeout: 40_000 });
+  await stopAutoplay(page);
+});
+
+test('Wizard Extreme (EX1): from the home page, predict with seals, play a trick', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Wizard Extreme (experimental)' }).click();
+  await page.getByLabel('Opponents').selectOption('2');
+  await expect(page.getByText('five colours of 1–9')).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
+  await expect(page.getByText('Round 1 / 6')).toBeVisible();
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+
+  // Your turn to predict: one Crimson seal.
+  const picker = page.getByRole('group', { name: 'Your prediction' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.getByRole('button', { name: 'One Crimson seal more' }).click();
+  await picker.getByRole('button', { name: 'Take 1 seal' }).click();
+  const mySeat = page.locator('.xseat', { has: page.locator('.xname', { hasText: /^You/ }) });
+  await expect(mySeat.getByRole('img', { name: '1 Crimson seal' })).toBeVisible();
+
+  // Play cards until the first trick has a winner.
+  for (let i = 0; i < 20 && (await page.locator('.trick figure.won').count()) === 0; i++) {
+    const card = page.locator('.hand .cardbtn.legal').first();
+    const give = page.locator('.prompt .sb-btn', { hasText: 'seal' }).first();
+    if (await give.isVisible()) await give.click();
+    else if (await card.isVisible()) await card.click();
+    await page.waitForTimeout(700);
+  }
+  await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+});
+
+test('Wizard Extreme online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await page.getByText('Wizard Extreme (3–5 players)').click();
+  await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await expect(page.getByText('3 players: five colours of 1–9, 15 cards each · 6 rounds')).toBeVisible();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+
+  await expect(page.getByText('Round 1 / 6')).toBeVisible();
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+  await expect(page.locator('.xseat .seat-tag').first()).toBeVisible(); // the bots are labelled
+
+  const picker = page.getByRole('group', { name: 'Your prediction' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.getByRole('button', { name: 'Take no seals (0 tricks)' }).click();
+  for (let i = 0; i < 20 && (await page.locator('.trick figure.won').count()) === 0; i++) {
+    const card = page.locator('.hand .cardbtn.legal').first();
+    if (await card.isVisible()) await card.click();
+    await page.waitForTimeout(700);
+  }
+  await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+});

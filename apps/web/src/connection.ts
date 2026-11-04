@@ -53,7 +53,17 @@ export class GameConnection {
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.connect();
+    window.addEventListener('error', this.onError);
+    window.addEventListener('unhandledrejection', this.onRejection);
   }
+
+  // Error reporting (O02): uncaught errors go to the server log (the message only, no page data).
+  private reported = 0;
+  private report(message: string): void {
+    if (this.reported++ < 5) this.send({ t: 'report', message: message.slice(0, 300) });
+  }
+  private onError = (e: ErrorEvent) => this.report(`${e.message} (${e.filename?.split('/').pop() ?? '?'}:${e.lineno})`);
+  private onRejection = (e: PromiseRejectionEvent) => this.report(`unhandled: ${String((e.reason as Error)?.message ?? e.reason)}`);
 
   send(msg: ClientMessage): boolean {
     if (this.ws?.readyState !== WebSocket.OPEN) return false;
@@ -63,6 +73,8 @@ export class GameConnection {
 
   close(): void {
     this.stopped = true;
+    window.removeEventListener('error', this.onError);
+    window.removeEventListener('unhandledrejection', this.onRejection);
     if (this.timer) clearTimeout(this.timer);
     this.ws?.close();
   }

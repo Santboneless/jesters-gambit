@@ -2,7 +2,10 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import type { BotLevel, PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
+
+/** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
+export type AnyView = PlayerView | ExtremeView;
 
 export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
@@ -14,7 +17,35 @@ export const ROUND_BREAK_MS = 5000;
 export type RoomCode = string; // e.g. "K7QF"
 
 /** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
-export const BOT_DELAY = { bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600, guess: 1200, afterRoll: 2600 };
+export const BOT_DELAY = {
+  bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600,
+  /** Dice duel: a guess; extra wait when the duel starts (final scores on screen) and after each roll (die animation). */
+  duelGuess: 900, duelStart: 3500, afterRoll: 3000,
+};
+
+/** Phases in which someone (a player or a bot) has to act. */
+export function awaitsMove(g: GameState): boolean {
+  return g.phase === 'bidding' || g.phase === 'playing' || g.phase === 'chooseTrump' || g.phase === 'duel' || g.phase === 'adjustBids';
+}
+
+/** Changes whenever the turn moves on (a new player, trick card, bid or duel guess). */
+export function turnKey(g: GameState, playerId: string | null): string {
+  const duel = g.duel ? `${g.duel.rolls.length}:${Object.keys(g.duel.guesses).length}` : '';
+  return `${g.round}|${g.phase}|${playerId}|${g.completedTricks.length}|${g.currentTrick.length}|${duel}|${g.adjust?.index ?? ''}`;
+}
+
+/** How long a bot waits before it moves, so people can follow what it does. */
+export function botDelay(g: GameState): number {
+  if (g.phase === 'duel') {
+    const fresh = g.duel !== null && Object.keys(g.duel.guesses).length === 0;
+    return BOT_DELAY.duelGuess + (fresh ? (g.duel?.rolls.length ? BOT_DELAY.afterRoll : BOT_DELAY.duelStart) : 0);
+  }
+  if (g.phase === 'adjustBids') return BOT_DELAY.bid;
+  let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
+  if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
+  if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+  return delay;
+}
 /** How long the game waits for a disconnected player before a bot plays for them. */
 export const STAND_IN_AFTER_MS = 15_000;
 /** The level of the bot that stands in for a disconnected player. */
@@ -44,6 +75,28 @@ export type GameSettings = {
   mayTrumpInsteadOfFollowing: boolean;
   /** House rule: after a Wizard (or Jester) lead, the first coloured card sets the colour to follow. */
   colourAfterWizardLead: boolean;
+  /** Experimental modifier EX4: half your cards are face down for you while bidding; the others see them. */
+  halfBlind: boolean;
+  /** Experimental modifier EX6: partners sit opposite each other; the team total wins (even player counts). */
+  teams: boolean;
+  /** Experimental modifier EX5: with your bid, optionally bet on another player's tricks. */
+  sideBets: boolean;
+  /** Experimental modifier EX7: after the bids, change another player's bid by k and your own by 2k. */
+  doubleEdge: boolean;
+  /** EX7 targeting rule: each player can be targeted at most once per round. */
+  doubleEdgeOnce: boolean;
+  /** Experimental modifier EX8: after the bids every hand, with its bid, passes to the left. */
+  chaos: boolean;
+  /** EX2: 0 = the four colours, 1 = + white, 2 = + white and black. */
+  extraColours: number;
+  /** EX3: cards per colour, or null for the mode's default. */
+  cardsPerColour: number | null;
+  /** Fewer rounds than the deck allows, or null for all of them. */
+  rounds: number | null;
+  /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
+  game: 'classic' | 'extreme';
+  /** Wizard Extreme variant: the black magician starts at 5 instead of 4. */
+  magicianStart5: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -52,7 +105,27 @@ export const DEFAULT_SETTINGS: GameSettings = {
   trumpRule: 'leadEachTrick',
   mayTrumpInsteadOfFollowing: true,
   colourAfterWizardLead: true,
+  halfBlind: false,
+  teams: false,
+  sideBets: false,
+  doubleEdge: false,
+  doubleEdgeOnce: false,
+  chaos: false,
+  extraColours: 0,
+  cardsPerColour: null,
+  rounds: null,
+  game: 'classic',
+  magicianStart5: false,
 };
+
+/** The deck options of the lobby settings, in the shape `createConfig` takes. */
+export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'rounds'>) {
+  return {
+    ...(s.extraColours > 0 ? { extraSuits: (['white', 'black'] as const).slice(0, s.extraColours) as ('white' | 'black')[] } : {}),
+    ...(s.cardsPerColour !== null ? { cardsPerColour: s.cardsPerColour } : {}),
+    ...(s.rounds !== null ? { rounds: s.rounds } : {}),
+  };
+}
 
 export type RoomView = {
   code: RoomCode;
@@ -62,12 +135,21 @@ export type RoomView = {
 };
 
 /** A game action as sent by a client. The server adds the playerId from the session. */
-export type ClientAction =
+/** A move in the classic game, as a client sends it (the server adds the playerId). */
+export type ClassicClientAction =
   | { type: 'chooseTrump'; suit: Suit }
-  | { type: 'bid'; bid: number }
+  | { type: 'bid'; bid: number; sideBet?: SideBet | null }
+  | { type: 'adjustBid'; target: string; delta: number }
+  | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
-  /** Dice duel for a tie for first place: your number from 1 to 20. */
-  | { type: 'guess'; number: number };
+  | { type: 'duelGuess'; guess: number };
+/** A move in Wizard Extreme (EX1); `play` has the same shape as in the classic game. */
+export type ExtremeClientAction =
+  | { type: 'predict'; seals: Record<string, number> }
+  | { type: 'takeMagician' }
+  | { type: 'returnSeal'; seal: string }
+  | { type: 'play'; cardId: string };
+export type ClientAction = ClassicClientAction | ExtremeClientAction;
 
 export type ClientMessage =
   | { t: 'create'; name: string }
@@ -88,6 +170,8 @@ export type ClientMessage =
   /** Host only, in the lobby: add a computer player / remove one. */
   | { t: 'addBot'; level: BotLevel }
   | { t: 'removeBot'; playerId: string }
+  /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
+  | { t: 'report'; message: string }
   /** `actionId` is unique per action so the server can drop duplicates. */
   | { t: 'action'; actionId: string; action: ClientAction };
 
@@ -113,7 +197,7 @@ export type ServerMessage =
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
    */
-  | { t: 'game'; view: PlayerView | null; nextRoundInMs?: number }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }

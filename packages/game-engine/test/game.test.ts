@@ -8,7 +8,11 @@ import {
   currentPlayerId,
   getPlayerView,
   legalPlays,
+  chaosScores,
+  createDeck,
   legalPlaysInState,
+  scoreForRound,
+  scoreSideBet,
 } from '../src/index.ts';
 import type { Action, GameState } from '../src/index.ts';
 import { players } from './helpers.ts';
@@ -28,20 +32,43 @@ function seedWhere(n: number, pred: (s: GameState) => boolean, opts = {}): GameS
   throw new Error('no seed found');
 }
 
+/** The lowest number nobody has guessed yet in the current duel roll. */
+function freeGuess(s: GameState): number {
+  const taken = new Set(Object.values(s.duel?.guesses ?? {}));
+  let g = 1;
+  while (taken.has(g)) g++;
+  return g;
+}
+
+/** A finished game turned into a duel between the given seats, as if they had tied. */
+function duelBetween(seats: number[]): GameState {
+  const s = structuredClone(simulate(4, 3));
+  const ids = seats.map((i) => s.players[i]!.id);
+  for (const id of ids) s.scores[id] = 500;
+  s.phase = 'duel';
+  s.duel = { players: ids, order: ids, guesses: {}, rolls: [], winner: null };
+  s.turnIndex = seats[0]!;
+  return s;
+}
+
 /** Play a whole game with random legal moves; returns the final state. */
 function simulate(n: number, seed: number, opts = {}): GameState {
+  return simulateUntil(n, seed, (s) => s.phase === 'gameOver', opts);
+}
+
+/** Play random legal moves (duel guesses included) until `stop` holds. */
+function simulateUntil(n: number, seed: number, stop: (s: GameState) => boolean, opts = {}): GameState {
   const rng = createRng(seed * 7919);
   let s = createGame({ players: players(n), config: createConfig({ playerCount: n, ...opts }), seed });
   let guard = 0;
-  while (s.phase !== 'gameOver') {
+  while (!stop(s)) {
     if (++guard > 100_000) throw new Error('game did not terminate');
     const pid = currentPlayerId(s);
     if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
+    else if (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: pid!, guess: freeGuess(s) });
+    else if (s.phase === 'adjustBids') s = must(s, { type: 'skipAdjust', playerId: pid! });
     else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
-    else if (s.phase === 'tieBreak') {
-      const taken = Object.values(s.tieBreak!.guesses);
-      s = must(s, { type: 'guess', playerId: pid!, number: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13].find((n) => !taken.includes(n))! });
-    } else if (s.phase === 'bidding') {
+    else if (s.phase === 'bidding') {
       let r = applyAction(s, { type: 'bid', playerId: pid!, bid: Math.floor(rng() * (s.round + 1)) });
       if (!r.ok) r = applyAction(s, { type: 'bid', playerId: pid!, bid: 0 });
       if (!r.ok) r = applyAction(s, { type: 'bid', playerId: pid!, bid: 1 });
@@ -424,89 +451,421 @@ describe('player view (no hidden information leaks)', () => {
   });
 });
 
-describe('tie for first place: dice duel (RULES.md §8)', () => {
-  /** Plays to the end with everyone bidding 0 and playing their first legal card; returns the state at tieBreak/gameOver. */
-  const playOut = (n: number, seed: number): GameState => {
-    let s = createGame({ players: players(n), config: createConfig({ playerCount: n }), seed });
-    while (s.phase !== 'gameOver' && s.phase !== 'tieBreak') {
-      const pid = currentPlayerId(s);
-      if (s.phase === 'roundOver') s = must(s, { type: 'startNextRound' });
-      else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid!, suit: 'clubs' });
-      else if (s.phase === 'bidding') {
-        const r = applyAction(s, { type: 'bid', playerId: pid!, bid: 0 });
-        s = r.ok ? r.state : must(s, { type: 'bid', playerId: pid!, bid: 1 });
-      } else s = must(s, { type: 'play', playerId: pid!, cardId: legalPlaysInState(s, pid!)[0]!.id });
+describe('tie-break dice duel (RULES.md §8)', () => {
+  test('a tie for first place after the last round starts a duel between the tied players only', () => {
+    let found: GameState | null = null;
+    for (let seed = 1; seed < 400 && !found; seed++) {
+      const s = simulateUntil(3, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver');
+      if (s.phase === 'duel') found = s;
     }
-    return s;
-  };
-  const findTie = (): GameState => {
-    for (let seed = 1; seed < 400; seed++) {
-      const s = playOut(3, seed);
-      if (s.phase === 'tieBreak') return s;
-    }
-    throw new Error('no tie found');
-  };
+    assert.ok(found, 'no tied game found');
+    const best = Math.max(...Object.values(found.scores));
+    const tied = found.players.filter((p) => found!.scores[p.id] === best).map((p) => p.id);
+    assert.ok(tied.length >= 2);
+    assert.deepEqual(found.duel!.players, tied);
+    assert.equal(currentPlayerId(found), tied[0]);
+    assert.equal(getPlayerView(found, null).winner, null);
+  });
 
-  test('a clear winner ends the game directly, with winner set', () => {
+  test('without a tie the game simply ends, and the winner is the top scorer', () => {
     for (let seed = 1; seed < 50; seed++) {
-      const s = playOut(4, seed);
+      const s = simulateUntil(3, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver');
       if (s.phase !== 'gameOver') continue;
-      const best = Math.max(...Object.values(s.scores));
-      assert.equal(s.scores[s.winner!], best);
-      assert.equal(s.tieBreak, null);
+      assert.equal(s.duel, null);
+      const top = [...s.players].sort((a, b) => s.scores[b.id]! - s.scores[a.id]!)[0]!;
+      assert.equal(getPlayerView(s, null).winner, top.id);
       return;
     }
     assert.fail('no untied game found');
   });
 
-  test('tied leaders guess different numbers in turn; the closest to the d20 wins', () => {
-    let s = findTie();
-    const tb = s.tieBreak!;
-    const best = Math.max(...Object.values(s.scores));
-    assert.deepEqual(tb.players, s.players.filter((p) => s.scores[p.id] === best).map((p) => p.id));
-    assert.equal(currentPlayerId(s), tb.order[0]);
-    // Out of turn, out of range, taken numbers are rejected.
-    const second = tb.order[1]!;
-    assert.equal((applyAction(s, { type: 'guess', playerId: second, number: 5 }) as { ok: false; error: { code: string } }).error.code, 'NOT_YOUR_TURN');
-    assert.equal((applyAction(s, { type: 'guess', playerId: tb.order[0]!, number: 21 }) as { ok: false; error: { code: string } }).error.code, 'INVALID_GUESS');
-    s = must(s, { type: 'guess', playerId: tb.order[0]!, number: 10 });
-    assert.equal((applyAction(s, { type: 'guess', playerId: second, number: 10 }) as { ok: false; error: { code: string } }).error.code, 'NUMBER_TAKEN');
-    // Keep guessing until someone wins; every throw must follow the closest rule.
-    let guard = 0;
-    while (s.phase === 'tieBreak') {
-      assert.ok(guard++ < 200);
-      const pid = currentPlayerId(s)!;
-      const taken = Object.values(s.tieBreak!.guesses);
-      const n = [1, 20, 7, 14, 3, 17, 10, 11].find((x) => !taken.includes(x))!;
-      s = must(s, { type: 'guess', playerId: pid, number: n });
+  test('guesses: in turn, 1–20, no number twice in one roll', () => {
+    const s = duelBetween([1, 3]);
+    assert.equal(applyAction(s, { type: 'duelGuess', playerId: 'p3', guess: 5 }).ok, false);
+    assert.equal(applyAction(s, { type: 'duelGuess', playerId: 'p0', guess: 5 }).ok, false);
+    for (const bad of [0, 21, 2.5]) {
+      const r = applyAction(s, { type: 'duelGuess', playerId: 'p1', guess: bad });
+      assert.equal(!r.ok && r.error.code, 'INVALID_GUESS');
     }
-    const rolls = s.tieBreak!.rolls;
-    for (const r of rolls) {
-      const d = (id: string) => Math.abs(r.guesses[id]! - r.roll);
-      const min = Math.min(...Object.keys(r.guesses).map(d));
-      assert.deepEqual(r.closest.sort(), Object.keys(r.guesses).filter((id) => d(id) === min).sort());
-      assert.ok(r.roll >= 1 && r.roll <= 20);
-    }
-    assert.equal(rolls.at(-1)!.closest.length, 1);
-    assert.equal(s.winner, rolls.at(-1)!.closest[0]);
-    assert.equal(getPlayerView(s, s.players[0]!.id).winner, s.winner);
+    const t = must(s, { type: 'duelGuess', playerId: 'p1', guess: 5 });
+    assert.equal(currentPlayerId(t), 'p3');
+    const r = applyAction(t, { type: 'duelGuess', playerId: 'p3', guess: 5 });
+    assert.equal(!r.ok && r.error.code, 'GUESS_TAKEN');
+    assert.equal(applyAction(s, { type: 'startNextRound' }).ok, false);
   });
 
-  test('equally close players go again, and the first guesser changes', () => {
-    // Find a throw that ends in a tie by trying guess pairs symmetric around possible rolls.
-    for (let seed = 1; seed < 400; seed++) {
-      const s0 = playOut(3, seed);
-      if (s0.phase !== 'tieBreak' || s0.tieBreak!.players.length !== 2) continue;
-      for (const [a, b] of [[9, 11], [8, 12], [5, 15], [1, 19], [2, 20], [10, 12], [3, 17], [6, 14], [4, 16], [7, 13]] as const) {
-        let s = must(s0, { type: 'guess', playerId: currentPlayerId(s0)!, number: a });
-        s = must(s, { type: 'guess', playerId: currentPlayerId(s)!, number: b });
-        if (s.phase !== 'tieBreak') continue;
-        assert.equal(s.tieBreak!.rolls.length, 1);
-        assert.equal(s.tieBreak!.rolls[0]!.roll, (a + b) / 2);
-        assert.equal(currentPlayerId(s), s0.tieBreak!.order[1], 'the other player guesses first now');
-        return;
+  test('rolls until a guessed number comes up; the first guesser rotates every roll', () => {
+    let s = duelBetween([0, 2, 3]);
+    const firsts: string[] = [];
+    let guard = 0;
+    while (s.phase === 'duel') {
+      assert.ok(guard++ < 500);
+      if (Object.keys(s.duel!.guesses).length === 0) firsts.push(currentPlayerId(s)!);
+      s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+    }
+    const rolls = s.duel!.rolls;
+    assert.ok(rolls.length > 1, 'this seed should miss at least once');
+    assert.deepEqual(firsts, rolls.map((_, i) => ['p0', 'p2', 'p3'][i % 3]));
+    for (const r of rolls.slice(0, -1)) {
+      assert.ok(r.result >= 1 && r.result <= 20);
+      assert.equal(r.winner, null);
+      assert.ok(!Object.values(r.guesses).includes(r.result));
+    }
+    const last = rolls.at(-1)!;
+    assert.equal(last.guesses[last.winner!], last.result);
+    assert.equal(s.duel!.winner, last.winner);
+    assert.equal(getPlayerView(s, 'p1').winner, last.winner);
+    assert.equal(currentPlayerId(s), null);
+  });
+
+  test('the rolls are the same for the same seed', () => {
+    const play = () => {
+      let s = duelBetween([0, 1]);
+      while (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+      return s.duel!.rolls.map((r) => r.result);
+    };
+    assert.deepEqual(play(), play());
+  });
+});
+
+describe('half-blind bidding (EX4)', () => {
+  const blind = { modifiers: { halfBlind: true } };
+  /** The state at the start of bidding in round `r` (round 1 = after createGame). */
+  const atRound = (r: number, opts: object = blind, seed = 9) =>
+    simulateUntil(4, seed, (s) => s.round === r && s.phase !== 'roundOver', opts);
+
+  test('is off by default: nothing hidden', () => {
+    const s = atRound(4, {});
+    assert.deepEqual(s.hidden, {});
+    assert.equal(getPlayerView(s, 'p0').hiddenCount, 0);
+  });
+
+  test('hides ⌊round / 2⌋ of each hand: none in round 1, one in rounds 2–3, two in rounds 4–5', () => {
+    for (const [round, count] of [[1, 0], [2, 1], [3, 1], [4, 2], [5, 2]] as const) {
+      const s = atRound(round);
+      for (const p of s.players) {
+        const ids = s.hidden?.[p.id] ?? [];
+        assert.equal(ids.length, count, `round ${round}`);
+        for (const id of ids) assert.ok(s.hands[p.id]!.some((c) => c.id === id));
       }
     }
-    assert.fail('no repeated throw found');
+  });
+
+  test('you see the others\' hidden cards but not your own', () => {
+    const s = atRound(5);
+    const v = getPlayerView(s, 'p1');
+    const own = s.hidden!['p1']!;
+    assert.equal(v.hiddenCount, 2);
+    assert.equal(v.hand.length, 3);
+    assert.ok(!JSON.stringify(v).includes(`"${own[0]}"`) && !JSON.stringify(v).includes(`"${own[1]}"`));
+    assert.deepEqual(Object.keys(v.othersHidden).sort(), ['p0', 'p2', 'p3']);
+    for (const id of ['p0', 'p2', 'p3']) assert.deepEqual(v.othersHidden[id]!.map((c) => c.id).sort(), [...s.hidden![id]!].sort());
+  });
+
+  test('everything is revealed once the last bid is in', () => {
+    let s = atRound(4);
+    while (s.phase === 'bidding' || s.phase === 'chooseTrump') {
+      const pid = currentPlayerId(s)!;
+      s = s.phase === 'chooseTrump'
+        ? must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' })
+        : applyAction(s, { type: 'bid', playerId: pid, bid: 0 }).ok ? must(s, { type: 'bid', playerId: pid, bid: 0 }) : must(s, { type: 'bid', playerId: pid, bid: 1 });
+    }
+    assert.equal(s.phase, 'playing');
+    assert.deepEqual(s.hidden, {});
+    const v = getPlayerView(s, 'p2');
+    assert.equal(v.hiddenCount, 0);
+    assert.equal(v.hand.length, 4);
+    assert.deepEqual(v.othersHidden, {});
+  });
+
+  test('the deal is the same with or without the modifier', () => {
+    assert.deepEqual(atRound(6, blind, 21).hands, atRound(6, {}, 21).hands);
+  });
+
+  test('a whole game with the modifier ends consistently', () => {
+    const s = simulate(5, 77, blind);
+    assert.equal(s.phase, 'gameOver');
+    assert.equal(s.history.length, s.config.rounds);
+  });
+});
+
+describe('teams (EX6)', () => {
+  const teams = { modifiers: { teams: true } };
+
+  test('need an even number of players', () => {
+    assert.throws(() => createConfig({ playerCount: 5, ...teams }), /even number/);
+    assert.equal(createConfig({ playerCount: 6, ...teams }).modifiers?.teams, true);
+  });
+
+  test('seat i plays with seat i + n/2; team totals are the sum of the partners', () => {
+    const s = simulateUntil(6, 4, (g) => g.round === 3 && g.phase === 'bidding', teams);
+    const v = getPlayerView(s, 'p0');
+    assert.deepEqual(v.players.map((p) => p.team), [0, 1, 2, 0, 1, 2]);
+    assert.deepEqual(v.teamScores, [0, 1, 2].map((t) => s.scores[`p${t}`]! + s.scores[`p${t + 3}`]!));
+    assert.equal(getPlayerView(simulateUntil(4, 4, (g) => g.round === 2, {}), 'p0').teamScores, null);
+  });
+
+  test('the best team wins; a tie between teams goes to a dice duel of their players', () => {
+    let untied: GameState | null = null;
+    let tied: GameState | null = null;
+    for (let seed = 1; seed < 600 && !(untied && tied); seed++) {
+      const s = simulateUntil(4, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver', teams);
+      if (s.phase === 'gameOver' && !untied) untied = s;
+      if (s.phase === 'duel' && !tied) tied = s;
+    }
+    assert.ok(untied && tied, 'need one untied and one tied game');
+
+    const totals = getPlayerView(untied, 'p0').teamScores!;
+    const v = getPlayerView(untied, 'p0');
+    assert.equal(v.winnerTeam, totals.indexOf(Math.max(...totals)));
+    assert.equal(v.players.find((p) => p.id === v.winner)!.team, v.winnerTeam);
+
+    // Both teams tied: all four players are in the duel (individual scores may differ).
+    const tv = getPlayerView(tied, 'p0');
+    assert.equal(tv.teamScores![0], tv.teamScores![1]);
+    assert.deepEqual(tied.duel!.players, ['p0', 'p1', 'p2', 'p3']);
+    let s = tied;
+    while (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+    const end = getPlayerView(s, 'p0');
+    assert.equal(end.winnerTeam, end.players.find((p) => p.id === s.duel!.winner)!.team);
+  });
+});
+
+describe('side bets (EX5)', () => {
+  const bets = { modifiers: { sideBets: true } };
+  const atBidding = (opts: object, seed = 5) => simulateUntil(4, seed, (g) => g.round === 3 && g.phase === 'bidding', opts);
+
+  test('scoring examples from the roadmap (round 3: bid 1 for yourself, 0 on Anna)', () => {
+    const total = (won: number, annaWon: number) => {
+      const { points, bonus } = scoreSideBet(1, won, 0, annaWon);
+      return scoreForRound(1, won) + points + bonus;
+    };
+    assert.equal(total(2, 0), 10); // −10 + 20
+    assert.equal(total(1, 0), 70); // +30 + 20 + 20 bonus
+    assert.equal(total(0, 1), -20); // −10 − 10
+  });
+
+  test('invalid side bets are refused: modifier off, on yourself, unknown player, too many tricks', () => {
+    const off = atBidding({});
+    const me = currentPlayerId(off)!;
+    const other = off.players.find((p) => p.id !== me)!.id;
+    const code = (s: GameState, sideBet: { target: string; tricks: number }) => {
+      const r = applyAction(s, { type: 'bid', playerId: currentPlayerId(s)!, bid: 0, sideBet });
+      return !r.ok && r.error.code;
+    };
+    assert.equal(code(off, { target: other, tricks: 1 }), 'INVALID_SIDE_BET');
+    const on = atBidding(bets);
+    const actor = currentPlayerId(on)!;
+    const target = on.players.find((p) => p.id !== actor)!.id;
+    assert.equal(code(on, { target: actor, tricks: 1 }), 'INVALID_SIDE_BET');
+    assert.equal(code(on, { target: 'nobody', tricks: 1 }), 'INVALID_SIDE_BET');
+    assert.equal(code(on, { target, tricks: 4 }), 'INVALID_SIDE_BET');
+    assert.ok(applyAction(on, { type: 'bid', playerId: actor, bid: 0, sideBet: { target, tricks: 3 } }).ok);
+  });
+
+  test('secret until the round ends, then scored and shown in the round result', () => {
+    let s = atBidding(bets);
+    const bettor = currentPlayerId(s)!;
+    const target = s.players.find((p) => p.id !== bettor)!.id;
+    s = must(s, { type: 'bid', playerId: bettor, bid: 1, sideBet: { target, tricks: 1 } });
+    assert.deepEqual(getPlayerView(s, bettor).mySideBet, { target, tricks: 1 });
+    for (const p of s.players.filter((p) => p.id !== bettor)) {
+      const v = getPlayerView(s, p.id);
+      assert.equal(v.mySideBet, null);
+      assert.ok(!JSON.stringify(v).includes(`"tricks":1`), 'no one else sees the side bet');
+    }
+    while (s.phase !== 'roundOver') {
+      const pid = currentPlayerId(s)!;
+      if (s.phase === 'bidding') s = applyAction(s, { type: 'bid', playerId: pid, bid: 0 }).ok ? must(s, { type: 'bid', playerId: pid, bid: 0 }) : must(s, { type: 'bid', playerId: pid, bid: 1 });
+      else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid, suit: 'clubs' });
+      else s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
+    }
+    const r = s.history.at(-1)!;
+    const bet = r.sideBets![bettor]!;
+    const expected = scoreSideBet(1, r.tricksWon[bettor]!, 1, r.tricksWon[target]!);
+    assert.deepEqual(bet, { target, tricks: 1, ...expected });
+    assert.equal(r.scoreDelta[bettor], scoreForRound(1, r.tricksWon[bettor]!) + expected.points + expected.bonus);
+    // Players without a side bet score as usual, and the next round starts with no side bets.
+    for (const p of s.players.filter((p) => p.id !== bettor)) assert.equal(r.scoreDelta[p.id], scoreForRound(r.bids[p.id]!, r.tricksWon[p.id]!));
+    assert.deepEqual(must(s, { type: 'startNextRound' }).sideBets, {});
+  });
+});
+
+/** Place the given bids in bidding order (choosing trump first if a Wizard was turned up). */
+function bidInOrder(state: GameState, bids: number[]): GameState {
+  let s = state;
+  if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: currentPlayerId(s)!, suit: 'clubs' });
+  for (const bid of bids) s = must(s, { type: 'bid', playerId: currentPlayerId(s)!, bid });
+  return s;
+}
+/** Play the round out with the first legal card each time. */
+function playOut(state: GameState): GameState {
+  let s = state;
+  while (s.phase === 'playing') {
+    const pid = currentPlayerId(s)!;
+    s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
+  }
+  return s;
+}
+const biddingIn = (g: GameState, r: number) => g.round === r && (g.phase === 'bidding' || g.phase === 'chooseTrump');
+
+describe('double-edged sword (EX7)', () => {
+  const sword = { modifiers: { doubleEdge: true } };
+  const atRound = (r: number, opts: object = sword, n = 3) => simulateUntil(n, 8, (g) => biddingIn(g, r), opts);
+
+  test('not in rounds 1 and 2: play starts right after the bids', () => {
+    assert.equal(bidInOrder(atRound(2), [0, 1, 1]).phase, 'playing');
+  });
+
+  test('example from the roadmap, round 4: 0 / 1 / 2, the first bidder gives the second +1 → 2 / 2 / 2', () => {
+    let s = bidInOrder(atRound(4), [0, 1, 2]);
+    assert.equal(s.phase, 'adjustBids');
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    assert.equal(currentPlayerId(s), a);
+    s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
+    assert.deepEqual([s.bids[a], s.bids[b], s.bids[c]], [2, 2, 2]);
+    s = must(s, { type: 'skipAdjust', playerId: b });
+    s = must(s, { type: 'skipAdjust', playerId: c });
+    assert.equal(s.phase, 'playing');
+    const r = playOut(s).history.at(-1)!;
+    assert.deepEqual(r.originalBids, { [a]: 0, [b]: 1, [c]: 2 });
+    assert.deepEqual(r.bidChanges, [{ by: a, target: b, delta: 1 }]);
+    for (const id of [a, b, c]) assert.equal(r.scoreDelta[id], scoreForRound(2, r.tricksWon[id]!), 'scored on the changed bids');
+  });
+
+  test('refused: out of turn, yourself, 0, a bid below 0 or above the hand size (yours or theirs)', () => {
+    const s = bidInOrder(atRound(4), [0, 1, 2]);
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    const code = (playerId: string, target: string, delta: number) => {
+      const r = applyAction(s, { type: 'adjustBid', playerId, target, delta });
+      return !r.ok && r.error.code;
+    };
+    assert.equal(code(b, c, 1), 'NOT_YOUR_TURN');
+    assert.equal(code(a, a, 1), 'INVALID_ADJUST');
+    assert.equal(code(a, b, 0), 'INVALID_ADJUST');
+    assert.equal(code(a, b, -1), 'INVALID_ADJUST'); // a: 0 − 2 < 0
+    assert.equal(code(a, c, 3), 'INVALID_ADJUST'); // c: 2 + 3 > 4
+    assert.equal(code(a, b, 3), 'INVALID_ADJUST'); // a: 0 + 6 > 4
+    assert.ok(applyAction(s, { type: 'adjustBid', playerId: a, target: c, delta: 2 }).ok); // a 4, c 4
+  });
+
+  test('"at most once per round": a player who was targeted cannot be targeted again', () => {
+    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true, doubleEdgeOnce: true } }), [1, 1, 1]);
+    const [a, b, c] = s.adjust!.order as [string, string, string];
+    s = must(s, { type: 'adjustBid', playerId: a, target: c, delta: 1 });
+    const r = applyAction(s, { type: 'adjustBid', playerId: b, target: c, delta: 1 });
+    assert.equal(!r.ok && r.error.code, 'INVALID_ADJUST');
+    // Unlimited (the default) allows it.
+    let u = bidInOrder(atRound(4), [1, 1, 1]);
+    u = must(u, { type: 'adjustBid', playerId: a, target: c, delta: 1 });
+    assert.ok(applyAction(u, { type: 'adjustBid', playerId: b, target: c, delta: 1 }).ok);
+  });
+
+  test('the bid-sum house rule only checks the original bids', () => {
+    // Round 4: 0 + 0 + 1 = 1 is allowed. The first bidder gives the second +1: 2 + 1 + 1 = 4, the hand size,
+    // which the house rule would forbid for an original bid; after the bids it is allowed.
+    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true }, forbidBidSumEqualsHandSize: true }), [0, 0, 1]);
+    const [a, b] = s.adjust!.order as [string, string, string];
+    s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
+    assert.equal(Object.values(s.bids).reduce((x, y) => x! + y!, 0), 4);
+  });
+});
+
+describe('absolute chaos (EX8)', () => {
+  const chaos = { modifiers: { chaos: true } };
+
+  test('scoring examples from the roadmap (bid 1, played by the left neighbour)', () => {
+    assert.deepEqual(chaosScores(1, 0), { bidder: -10, holder: 0 });
+    assert.deepEqual(chaosScores(1, 1), { bidder: 30, holder: 30 });
+    assert.deepEqual(chaosScores(1, 2), { bidder: 0, holder: -10 });
+  });
+
+  test('after the bids every hand passes to the left, and the bid goes with it', () => {
+    const before = simulateUntil(4, 6, (g) => biddingIn(g, 3), chaos);
+    const handsBefore = structuredClone(before.hands);
+    const s = bidInOrder(before, [0, 1, 2, 1]);
+    assert.equal(s.phase, 'playing');
+    s.players.forEach((p, seat) => {
+      const holder = s.players[(seat + 1) % 4]!.id;
+      assert.deepEqual(s.hands[holder], handsBefore[p.id]);
+      assert.equal(s.handFrom![holder], p.id);
+    });
+    const v = getPlayerView(s, 'p1');
+    assert.equal(v.players[1]!.holdsHandOf, 'p0');
+    assert.equal(v.players[1]!.playBid, s.bids['p0']);
+  });
+
+  test('everyone scores as bidder and as holder', () => {
+    const end = playOut(bidInOrder(simulateUntil(4, 6, (g) => biddingIn(g, 3), chaos), [0, 1, 2, 1]));
+    const r = end.history.at(-1)!;
+    for (const [holder, bidder] of Object.entries(r.handFrom!)) {
+      const { bidder: b, holder: h } = chaosScores(r.bids[bidder]!, r.tricksWon[holder]!);
+      assert.equal(r.chaos![bidder]!.asBidder, b);
+      assert.equal(r.chaos![holder]!.asHolder, h);
+    }
+    for (const p of end.players) assert.equal(r.scoreDelta[p.id], r.chaos![p.id]!.asBidder + r.chaos![p.id]!.asHolder);
+  });
+
+  test('half-blind cards are revealed before the hands pass', () => {
+    const s = bidInOrder(simulateUntil(4, 6, (g) => biddingIn(g, 4), { modifiers: { chaos: true, halfBlind: true } }), [1, 1, 1, 0]);
+    assert.equal(s.phase, 'playing');
+    assert.equal(getPlayerView(s, 'p2').hiddenCount, 0);
+    assert.equal(getPlayerView(s, 'p2').hand.length, 4);
+  });
+
+  test('every modifier at once: whole games end consistently', () => {
+    for (const seed of [1, 2, 3]) {
+      const g = simulate(4, seed, { modifiers: { halfBlind: true, teams: true, sideBets: true, doubleEdge: true, chaos: true } });
+      assert.equal(g.phase, 'gameOver');
+      assert.equal(g.history.length, g.config.rounds);
+      for (const p of g.players) assert.equal(g.scores[p.id], g.history.reduce((a, r) => a + r.scoreDelta[p.id]!, 0));
+    }
+  });
+});
+
+describe('extra colours (EX2), cards per colour (EX3) and fewer rounds', () => {
+  test('both extra colours with 4 players: 6 × 13 + 4 + 4 = 86 cards, up to 21 rounds (roadmap example)', () => {
+    const c = createConfig({ playerCount: 4, extraSuits: ['white', 'black'] });
+    assert.equal(c.mode, 'original');
+    assert.equal(c.preset, 'custom');
+    assert.equal(c.deckSize, 86);
+    assert.equal(c.rounds, 21);
+  });
+
+  test('3 players, 10 cards per colour: 4 × 10 + 8 = 48 cards, up to 16 rounds (roadmap example)', () => {
+    const c = createConfig({ playerCount: 3, cardsPerColour: 10 });
+    assert.equal(c.deckSize, 48);
+    assert.equal(c.rounds, 16);
+  });
+
+  test('the host may play fewer rounds, never more than the deck allows', () => {
+    assert.equal(createConfig({ playerCount: 4, rounds: 5 }).rounds, 5);
+    assert.throws(() => createConfig({ playerCount: 4, rounds: 16 }), /from 1 to 15/);
+    assert.throws(() => createConfig({ playerCount: 4, cardsPerColour: 3 }), /cards per colour/);
+    assert.throws(() => createConfig({ playerCount: 4, extraSuits: ['red' as never] }), /white/);
+    // Without the modifiers original mode still refuses a different deck.
+    assert.throws(() => createConfig({ playerCount: 4, preset: 'balanced' }), /fixed 60-card deck/);
+  });
+
+  test('the extra colours are dealt and can be led, followed and chosen as trump', () => {
+    const opts = { extraSuits: ['white', 'black'] as ('white' | 'black')[], trumpRule: 'standard' as const };
+    const s = simulate(4, 12, opts);
+    assert.equal(s.phase, 'gameOver');
+    const seen = new Set(s.history.length ? createDeck(s.config.deck).map((c) => c.id) : []);
+    assert.ok(seen.has('W1') && seen.has('B13') && seen.has('Z1') && seen.has('N4'));
+    // A dealer may name an extra colour as trump; a colour that is not in the deck is refused.
+    const wizardUp = seedWhere(4, (g) => g.phase === 'chooseTrump', opts);
+    const dealer = currentPlayerId(wizardUp)!;
+    assert.ok(applyAction(wizardUp, { type: 'chooseTrump', playerId: dealer, suit: 'black' }).ok);
+    const plain = seedWhere(4, (g) => g.phase === 'chooseTrump', { trumpRule: 'standard' });
+    const r = applyAction(plain, { type: 'chooseTrump', playerId: currentPlayerId(plain)!, suit: 'white' });
+    assert.equal(!r.ok && r.error.code, 'INVALID_SUIT');
+  });
+
+  test('expanded mode with an extra colour: the balanced deck spreads over five colours', () => {
+    const c = createConfig({ playerCount: 8, extraSuits: ['white'] });
+    assert.equal(c.deck.extraSuits?.length, 1);
+    assert.ok(c.deckSize >= 8 * c.rounds);
+    assert.equal(simulate(8, 3, { extraSuits: ['white'] }).phase, 'gameOver');
   });
 });

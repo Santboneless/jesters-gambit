@@ -1,9 +1,14 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import type { PlayerView } from '@wizard/game-engine';
+import type { ExtremeView, PlayerView } from '@wizard/game-engine';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
-import { LOBBY_GRACE_MS, RoomManager, cleanName, parseMessage } from '../src/rooms.ts';
-import type { Client } from '../src/rooms.ts';
+import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { LOBBY_GRACE_MS, RoomManager, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
+import { DEFAULT_SETTINGS } from '@wizard/shared-types';
+import { FileStore } from '../src/store.ts';
+import type { Client, GameRecord } from '../src/rooms.ts';
 
 class FakeClient implements Client {
   inbox: ServerMessage[] = [];
@@ -15,7 +20,9 @@ class FakeClient implements Client {
     return undefined;
   }
   get room(): RoomView { return this.last('room')!.room; }
-  get view(): PlayerView | null { return this.last('game')?.view ?? null; }
+  get view(): PlayerView | null { return (this.last('game')?.view as PlayerView | null) ?? null; }
+  /** Wizard Extreme rooms send this view instead. */
+  get xview(): ExtremeView | null { return (this.last('game')?.view as ExtremeView | null) ?? null; }
   get me(): string { return this.last('joined')!.playerId; }
 }
 
@@ -28,16 +35,20 @@ const fireTimers = () => {
   for (const t of due) t.fn();
   return due.length;
 };
-const setup = (n: number) => {
-  timers = [];
-  const mgr = new RoomManager({
+type ManagerOpts = { onChange?: () => void; log?: (msg: string) => void; onGameOver?: (r: GameRecord) => void };
+const newManager = (opts: ManagerOpts = {}) =>
+  new RoomManager({
     now: () => clock,
     schedule: (fn, ms) => {
       const t = { fn, ms, cancelled: false };
       timers.push(t);
       return () => (t.cancelled = true);
     },
+    ...opts,
   });
+const setup = (n: number, opts: ManagerOpts = {}) => {
+  timers = [];
+  const mgr = newManager(opts);
   const clients = Array.from({ length: n }, () => new FakeClient());
   mgr.handle(clients[0]!, JSON.stringify({ t: 'create', name: 'Ana' }));
   const code = clients[0]!.last('joined')!.code;
@@ -54,6 +65,13 @@ const startGame = (mgr: RoomManager, clients: FakeClient[]) => {
 let aid = 0;
 const act = (mgr: RoomManager, c: FakeClient, action: object) =>
   mgr.handle(c, { t: 'action', actionId: `a${++aid}`, action });
+/** Dice duel: the lowest number not yet taken this roll. */
+const freeGuess = (v: PlayerView) => {
+  const taken = new Set(Object.values(v.duel?.guesses ?? {}));
+  let g = 1;
+  while (taken.has(g)) g++;
+  return g;
+};
 
 describe('lobby', () => {
   test('create + join by code (case-insensitive); everyone sees the player list', () => {
@@ -122,6 +140,48 @@ describe('lobby', () => {
     mgr.handle(clients[0]!, { t: 'settings', settings: { preset: 'balanced', forbidBidSumEqualsHandSize: true, trumpRule: 'standard', mayTrumpInsteadOfFollowing: false } });
     assert.equal(clients[1]!.room.settings.trumpRule, 'standard');
     assert.equal(clients[1]!.room.settings.mayTrumpInsteadOfFollowing, false);
+    assert.equal(clients[1]!.room.settings.halfBlind, false, 'older clients without the field get the default');
+  });
+
+  test('deck options (EX2, EX3): extra colours, cards per colour and rounds reach the game', () => {
+    const { mgr, clients } = setup(4);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, extraColours: 2, cardsPerColour: 8, rounds: 5 } });
+    assert.deepEqual([clients[1]!.room.settings.extraColours, clients[1]!.room.settings.cardsPerColour, clients[1]!.room.settings.rounds], [2, 8, 5]);
+    startGame(mgr, clients);
+    const cfg = clients[2]!.view!.config;
+    assert.deepEqual(cfg.deck.extraSuits, ['white', 'black']);
+    assert.equal(cfg.deck.maxRank, 8);
+    assert.equal(cfg.deckSize, 56);
+    assert.equal(cfg.rounds, 5);
+    assert.equal(parseMessage({ t: 'settings', settings: { ...DEFAULT_SETTINGS, extraColours: 3 } }), null);
+  });
+
+  test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, halfBlind: true } });
+    assert.equal(clients[2]!.room.settings.halfBlind, true);
+    startGame(mgr, clients);
+    // Play round 1 (nothing hidden) so round 2 hides one card each.
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    while (clients[0]!.view!.round === 1) {
+      const v = clients[0]!.view!;
+      if (v.phase === 'roundOver') { fireTimers(); continue; }
+      const c = byId.get(v.currentPlayer!)!;
+      if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    for (const c of clients) {
+      const v = c.view!;
+      assert.equal(v.config.modifiers?.halfBlind, true);
+      assert.equal(v.hiddenCount, 1);
+      assert.equal(v.hand.length, 1);
+      // Each other player's hidden card is shown to me, and it is never in that player's own messages.
+      for (const other of clients.filter((o) => o !== c)) {
+        const card = v.othersHidden[other.me]![0]!;
+        assert.ok(!JSON.stringify(other.last('game')).includes(`"${card.id}"`));
+      }
+    }
   });
 
   test('host leaving hands host to the next player', () => {
@@ -210,8 +270,8 @@ describe('game over the wire', () => {
       const mineIds = new Set(mine.hand.map((h) => h.id));
       for (const other of clients) if (other !== c) assert.ok(other.view!.hand.every((h) => !mineIds.has(h.id)));
       if (mine.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
-      else if (mine.phase === 'tieBreak') act(mgr, c, { type: 'guess', number: [3, 9, 15, 18].find((x) => !Object.values(mine.tieBreak!.guesses).includes(x)) });
       else if (mine.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (mine.phase === 'duel') act(mgr, c, { type: 'duelGuess', guess: freeGuess(mine) });
       else act(mgr, c, { type: 'play', cardId: mine.legalCardIds[0] });
     }
     assert.equal(clients[3]!.view!.history.length, 15);
@@ -282,11 +342,33 @@ describe('game over the wire', () => {
 });
 
 describe('input validation', () => {
+  test('a rejected move is answered with its error code and written to the server log', () => {
+    const logs: string[] = [];
+    timers = [];
+    const mgr = newManager({ log: (m) => logs.push(m) });
+    const clients = [new FakeClient(), new FakeClient(), new FakeClient()];
+    mgr.handle(clients[0]!, { t: 'create', name: 'Ana' });
+    const code = clients[0]!.last('joined')!.code;
+    mgr.handle(clients[1]!, { t: 'join', code, name: 'Ben' });
+    mgr.handle(clients[2]!, { t: 'join', code, name: 'Cy' });
+    startGame(mgr, clients);
+    const waiting = clients.find((c) => c.me !== c.view!.currentPlayer)!;
+    act(mgr, waiting, { type: 'bid', bid: 0 });
+    assert.equal(waiting.last('error')!.code, 'NOT_YOUR_TURN');
+    assert.ok(logs.some((l) => l.includes(`rejected bid from ${waiting.room.players.find((p) => p.id === waiting.me)!.name}: NOT_YOUR_TURN`)));
+  });
+
   test('rejects malformed messages', () => {
     for (const bad of ['{', 'null', '{"t":"nope"}', '{"t":"action","actionId":"x","action":{"type":"bid","bid":"1"}}',
+      '{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":"7"}}',
       '{"t":"settings","settings":{"preset":"x","forbidBidSumEqualsHandSize":false,"trumpRule":"standard"}}']) {
       assert.equal(parseMessage(bad), null, bad);
     }
+    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":"p_1","tricks":0}}}'),
+      { t: 'action', actionId: 'x', action: { type: 'bid', bid: 1, sideBet: { target: 'p_1', tricks: 0 } } });
+    assert.equal(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":5}}}'), null);
+    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":7}}'),
+      { t: 'action', actionId: 'x', action: { type: 'duelGuess', guess: 7 } });
     const c = new FakeClient();
     new RoomManager().handle(c, '{garbage');
     assert.equal(c.last('error')!.code, 'BAD_MESSAGE');
@@ -310,8 +392,8 @@ describe('bots', () => {
       if (human && v.phase !== 'roundOver') {
         const mine = human.view!;
         if (mine.phase === 'chooseTrump') act(mgr, human, { type: 'chooseTrump', suit: 'spades' });
-        else if (mine.phase === 'tieBreak') act(mgr, human, { type: 'guess', number: [3, 9, 15, 18].find((x) => !Object.values(mine.tieBreak!.guesses).includes(x)) });
         else if (mine.phase === 'bidding') act(mgr, human, { type: 'bid', bid: 0 });
+        else if (mine.phase === 'duel') act(mgr, human, { type: 'duelGuess', guess: freeGuess(mine) });
         else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
       } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
     }
@@ -333,6 +415,41 @@ describe('bots', () => {
     // A human can't be removed with removeBot.
     mgr.handle(clients[0]!, { t: 'removeBot', playerId: clients[1]!.me });
     assert.equal(clients[1]!.room.players.length, 3);
+  });
+
+  test('metrics (X03): a finished game is recorded once, without names, with its pacing', () => {
+    const records: GameRecord[] = [];
+    const { mgr, clients } = setup(1, { onGameOver: (r) => records.push(r) });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    startGame(mgr, clients);
+    clock += 1000;
+    playOut(mgr, [clients[0]!]);
+    assert.equal(records.length, 1);
+    const r = records[0]!;
+    assert.equal(r.humans, 1);
+    assert.equal(r.bots, 2);
+    assert.equal(r.metrics.players, 3);
+    assert.equal(r.metrics.bidCount, 3 * 20);
+    // One bid and one card per player and round (plus dice-duel guesses if the game ended in a tie).
+    const regular = 3 * 20 + 3 * ((20 * 21) / 2);
+    assert.ok(r.pacing.moves >= regular && r.pacing.moves <= regular + 60);
+    assert.ok(r.pacing.botMoves >= (2 / 3) * regular);
+    assert.ok(!JSON.stringify(r).includes('Ana') && !JSON.stringify(r).includes('p_'), 'no names or ids');
+  });
+
+  test('pacing: time per move and per round, and a human\'s wait between their own moves', () => {
+    const ev = (t: number, seat: number, round: number, by: 'human' | 'bot' = 'human') => ({ t, seat, round, by });
+    const p = pacingSummary({
+      startedAt: 0, disconnects: 1, restored: false, recorded: false,
+      events: [ev(1000, 0, 1), ev(3000, 1, 1, 'bot'), ev(4000, 0, 1), ev(20_000, 0, 2), ev(21_000, 1, 2, 'bot')],
+    }, 30_000);
+    assert.equal(p.durationMs, 30_000);
+    assert.equal(p.avgMoveMs, Math.round((2000 + 1000 + 1000) / 3)); // gaps within a round only
+    assert.equal(p.avgRoundMs, Math.round((3000 + 1000) / 2));
+    assert.equal(p.avgDowntimeMs, 3000); // seat 0: 1000 → 4000 in round 1
+    assert.equal(p.botMoves, 2);
+    assert.equal(p.disconnects, 1);
   });
 
   test('one human plus two bots play a whole game; bots wait a readable moment', () => {
@@ -379,5 +496,168 @@ describe('bots', () => {
     startGame(mgr, clients);
     mgr.disconnect(clients[0]!);
     assert.equal(timers.filter((t) => !t.cancelled).length, 0);
+  });
+});
+
+describe('durable rooms (H01)', () => {
+  /** Save every room, "restart" (a new manager, new connections) and load them again. */
+  const restart = (mgr: RoomManager) => {
+    timers = [];
+    const next = newManager();
+    next.restore(JSON.parse(JSON.stringify(mgr.snapshot())));
+    return next;
+  };
+  const resume = (mgr: RoomManager, old: FakeClient) => {
+    const c = new FakeClient();
+    mgr.handle(c, { t: 'resume', token: old.last('joined')!.token });
+    return c;
+  };
+
+  test('a game in progress survives a restart: players resume with their token and play on', () => {
+    const { mgr, clients, code } = setup(3);
+    startGame(mgr, clients);
+    const first = clients.find((c) => c.me === clients[0]!.view!.currentPlayer)!;
+    act(mgr, first, { type: 'bid', bid: 0 });
+    const before = clients.map((c) => c.view!);
+
+    const next = restart(mgr);
+    assert.equal(next.roomCount, 1);
+    const back = clients.map((c) => resume(next, c));
+    back.forEach((c, i) => {
+      assert.equal(c.last('joined')!.code, code);
+      assert.deepEqual(c.view, before[i]);
+    });
+    assert.equal(back[0]!.room.players.every((p) => p.connected), true);
+    const turn = back.find((c) => c.me === back[0]!.view!.currentPlayer)!;
+    act(next, turn, { type: 'bid', bid: 1 });
+    assert.equal(back[0]!.view!.players.filter((p) => p.bid !== null).length, 2);
+  });
+
+  test('a restart during the round break deals the next round after a new break', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    while (clients[0]!.view!.phase !== 'roundOver') {
+      const c = byId.get(clients[0]!.view!.currentPlayer!)!;
+      if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    const next = restart(mgr);
+    assert.equal(timers.length, 1, 'the round break is running again');
+    const back = resume(next, clients[1]!);
+    assert.ok(back.last('game')!.nextRoundInMs! > 0);
+    fireTimers();
+    assert.equal(back.view!.round, 2);
+  });
+
+  test('lobby seats that do not come back are dropped after the grace period; the room closes when empty', () => {
+    const { mgr, clients } = setup(2);
+    const next = restart(mgr);
+    const ana = resume(next, clients[0]!);
+    assert.equal(ana.room.players.length, 2);
+    clock += LOBBY_GRACE_MS + 1;
+    next.sweep();
+    assert.deepEqual(ana.room.players.map((p) => p.name), ['Ana']);
+    next.handle(ana, { t: 'leave' });
+    assert.equal(next.roomCount, 0);
+  });
+
+  test('changes are reported for saving', () => {
+    let changes = 0;
+    timers = [];
+    const mgr = newManager({ onChange: () => changes++ });
+    mgr.handle(new FakeClient(), { t: 'create', name: 'Ana' });
+    assert.ok(changes > 0);
+  });
+
+  test('the file store writes and reads rooms, and sets a broken file aside', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jg-rooms-'));
+    const path = join(dir, 'sub', 'rooms.json');
+    const { mgr } = setup(3);
+    const store = new FileStore(path);
+    assert.deepEqual(store.load(), []);
+    store.snapshot = () => mgr.snapshot();
+    store.flush();
+    assert.deepEqual(new FileStore(path).load(), JSON.parse(JSON.stringify(mgr.snapshot())));
+
+    writeFileSync(path, '{ not json');
+    const logs: string[] = [];
+    assert.deepEqual(new FileStore(path, { log: (m) => logs.push(m) }).load(), []);
+    assert.equal(logs.length, 1);
+    assert.ok(readdirSync(join(dir, 'sub')).some((f) => f.startsWith('rooms.json.bad-')));
+  });
+});
+
+describe('Wizard Extreme rooms (EX1)', () => {
+  /** Plays the humans' turns (no seals, first legal card, first seal option) and the bots' timers. */
+  const playExtreme = (mgr: RoomManager, humans: FakeClient[], until: () => boolean) => {
+    const byId = new Map(humans.map((c) => [c.me, c]));
+    for (let guard = 0; !until(); guard++) {
+      assert.ok(guard < 20_000, 'game does not finish');
+      const v = humans[0]!.xview!;
+      const human = v.currentPlayer ? byId.get(v.currentPlayer) : undefined;
+      if (human && v.phase !== 'roundOver') {
+        const mine = human.xview!;
+        if (mine.phase === 'predict') act(mgr, human, { type: 'predict', seals: {} });
+        else if (mine.phase === 'returnSeal') act(mgr, human, { type: 'returnSeal', seal: mine.returnOptions[0] });
+        else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
+      } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
+    }
+  };
+
+  test('two humans and a bot play a whole game; each sees only their own hand', () => {
+    const { mgr, clients } = setup(2);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme' } });
+    assert.equal(clients[1]!.room.settings.game, 'extreme');
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'medium' });
+    startGame(mgr, clients);
+    const [a, b] = [clients[0]!.xview!, clients[1]!.xview!];
+    assert.equal(a.kind, 'extreme');
+    assert.equal(a.hand.length, 15);
+    assert.ok(a.hand.every((c) => !b.hand.some((d) => d.id === c.id)));
+    playExtreme(mgr, clients, () => clients[0]!.xview!.phase === 'gameOver');
+    const end = clients[1]!.xview!;
+    assert.equal(end.history.length, 6, '3 players play 6 rounds');
+    assert.ok(end.winners.length >= 1);
+  });
+
+  test('needs 3 to 5 players', () => {
+    const { mgr, clients } = setup(6);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme' } });
+    startGame(mgr, clients);
+    assert.match(clients[0]!.last('error')!.message, /3 to 5 players/);
+    assert.equal(clients[0]!.room.status, 'lobby');
+  });
+
+  test('survives a server restart in the middle of a round', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme', magicianStart5: true } });
+    startGame(mgr, clients);
+    playExtreme(mgr, clients, () => clients[0]!.xview!.phase === 'playing' && clients[0]!.xview!.currentTrick.length === 1);
+    const hand = clients[2]!.xview!.hand.map((c) => c.id);
+    timers = [];
+    const next = newManager();
+    next.restore(JSON.parse(JSON.stringify(mgr.snapshot())));
+    const back = clients.map((c) => {
+      const n = new FakeClient();
+      next.handle(n, { t: 'resume', token: c.last('joined')!.token });
+      return n;
+    });
+    assert.equal(back[2]!.xview!.kind, 'extreme');
+    assert.deepEqual(back[2]!.xview!.hand.map((c) => c.id), hand);
+    assert.equal(back[0]!.xview!.config.magicianStart, 5);
+    assert.equal(back[0]!.xview!.currentTrick.length, 1);
+  });
+});
+
+describe('error reporting (O02)', () => {
+  test('a client error lands in the server log with the room and player, at most 5 per connection', () => {
+    const logs: string[] = [];
+    const { mgr, clients, code } = setup(1, { log: (m) => logs.push(m) });
+    for (let i = 0; i < 8; i++) mgr.handle(clients[0]!, { t: 'report', message: `boom ${i}\nnext line` });
+    const reports = logs.filter((l) => l.startsWith('[client error]'));
+    assert.equal(reports.length, 5);
+    assert.equal(reports[0], `[client error] [${code}] Ana: boom 0 next line`);
   });
 });

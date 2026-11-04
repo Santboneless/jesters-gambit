@@ -3,7 +3,9 @@
 // Expanded (experimental, see docs/RULES.md): 7–12 players, 10 rounds, deck from
 // the formula in the design notes, or one of the named 12-player presets.
 
-import type { DeckSpec, GameConfig, GameMode, TrumpRule } from './types.ts';
+import { deckSuits } from './deck.ts';
+import { EXTRA_SUITS } from './types.ts';
+import type { DeckSpec, ExtraSuit, GameConfig, GameMode, Modifiers, TrumpRule } from './types.ts';
 
 export const ORIGINAL_DECK: DeckSpec = { maxRank: 13, wizards: 4, jesters: 4 };
 export const EXPANDED_ROUNDS = 10;
@@ -14,17 +16,21 @@ export const EXPANDED_MIN_PLAYERS = 7;
 export const EXPANDED_MAX_PLAYERS = 12;
 
 export function deckSize(spec: DeckSpec): number {
-  return 4 * spec.maxRank + spec.wizards + spec.jesters;
+  return deckSuits(spec).length * spec.maxRank + spec.wizards + spec.jesters;
 }
+
+/** Cards per colour (EX3): the host may choose from … to …. */
+export const MIN_CARDS_PER_COLOUR = 5;
+export const MAX_CARDS_PER_COLOUR = 30;
 
 /**
  * "Balanced" expanded deck from the design notes (validated only for P = 7..12, H = 10):
  *   S = 4 + ceil((P − 6) / 4)    Wizards = Jesters = S
- *   R = ceil((10P − 2S) / 4)     highest ordinary rank
+ *   R = ceil((10P − 2S) / C)     highest ordinary rank, C = number of colours (4, or more with EX2)
  */
-export function balancedExpandedDeck(playerCount: number): DeckSpec {
+export function balancedExpandedDeck(playerCount: number, colours = 4): DeckSpec {
   const s = 4 + Math.ceil((playerCount - 6) / 4);
-  const r = Math.ceil((EXPANDED_ROUNDS * playerCount - 2 * s) / 4);
+  const r = Math.ceil((EXPANDED_ROUNDS * playerCount - 2 * s) / colours);
   return { maxRank: r, wizards: s, jesters: s };
 }
 
@@ -51,6 +57,14 @@ export type ConfigOptions = {
   /** Defaults to true (house rule). */
   colourAfterWizardLead?: boolean;
   firstDealer?: number;
+  /** Experimental modifiers; all off by default. */
+  modifiers?: Partial<Modifiers>;
+  /** Extra colours (EX2): white and/or black, added to the deck. */
+  extraSuits?: ExtraSuit[];
+  /** Cards per colour (EX3): ranks 1 … n in every colour instead of the mode's default. */
+  cardsPerColour?: number;
+  /** Fewer rounds than the deck allows (default: all of them). */
+  rounds?: number;
 };
 
 export function createConfig(options: ConfigOptions): GameConfig {
@@ -63,14 +77,26 @@ export function createConfig(options: ConfigOptions): GameConfig {
   let preset: string;
   let rounds: number;
 
+  // Extra colours (EX2) and cards per colour (EX3) change the deck; only then may original mode use another deck.
+  const extra = options.extraSuits ?? [];
+  if (extra.some((s) => !(EXTRA_SUITS as readonly string[]).includes(s)) || new Set(extra).size !== extra.length) {
+    throw new Error('extra colours must be "white" and/or "black"');
+  }
+  const cpc = options.cardsPerColour;
+  if (cpc !== undefined && (!Number.isInteger(cpc) || cpc < MIN_CARDS_PER_COLOUR || cpc > MAX_CARDS_PER_COLOUR)) {
+    throw new Error(`cards per colour must be a whole number from ${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`);
+  }
+  const customDeck = extra.length > 0 || cpc !== undefined;
+  const withExtras = (d: DeckSpec): DeckSpec => (extra.length ? { ...d, extraSuits: [...extra] } : d);
+
   if (mode === 'original') {
     if (playerCount < ORIGINAL_MIN_PLAYERS || playerCount > ORIGINAL_MAX_PLAYERS) {
       throw new Error(`original mode supports ${ORIGINAL_MIN_PLAYERS}–${ORIGINAL_MAX_PLAYERS} players`);
     }
     if (options.deck || options.preset) throw new Error('original mode uses the fixed 60-card deck');
-    deck = ORIGINAL_DECK;
-    preset = 'original';
-    rounds = deckSize(deck) / playerCount; // 20, 15, 12, 10
+    deck = withExtras({ ...ORIGINAL_DECK, maxRank: cpc ?? ORIGINAL_DECK.maxRank });
+    preset = customDeck ? 'custom' : 'original';
+    rounds = Math.floor(deckSize(deck) / playerCount); // 60 cards: 20, 15, 12, 10
   } else {
     if (playerCount < EXPANDED_MIN_PLAYERS || playerCount > EXPANDED_MAX_PLAYERS) {
       throw new Error(`expanded mode supports ${EXPANDED_MIN_PLAYERS}–${EXPANDED_MAX_PLAYERS} players`);
@@ -82,22 +108,33 @@ export function createConfig(options: ConfigOptions): GameConfig {
     } else {
       preset = options.preset ?? 'balanced';
       if (preset === 'balanced') {
-        deck = balancedExpandedDeck(playerCount);
+        deck = balancedExpandedDeck(playerCount, 4 + extra.length);
       } else if (playerCount === 12 && TWELVE_PLAYER_PRESETS[preset]) {
         deck = TWELVE_PLAYER_PRESETS[preset] as DeckSpec;
       } else {
         throw new Error(`unknown preset "${preset}" for ${playerCount} players`);
       }
+      deck = withExtras({ ...deck, maxRank: cpc ?? deck.maxRank });
+      if (customDeck) rounds = Math.floor(deckSize(deck) / playerCount);
     }
     validateDeck(deck);
     if (deckSize(deck) < playerCount * rounds) {
       throw new Error(`deck of ${deckSize(deck)} cards is too small for ${playerCount} × ${rounds}`);
     }
   }
+  if (rounds < 1) throw new Error(`a deck of ${deckSize(deck)} cards is too small for ${playerCount} players`);
+  if (options.rounds !== undefined) {
+    if (!Number.isInteger(options.rounds) || options.rounds < 1 || options.rounds > rounds) {
+      throw new Error(`rounds must be a whole number from 1 to ${rounds}`);
+    }
+    rounds = options.rounds;
+  }
 
   if (options.trumpRule !== undefined && options.trumpRule !== 'leadEachTrick' && options.trumpRule !== 'standard') {
     throw new Error('trumpRule must be "leadEachTrick" or "standard"');
   }
+  const teams = options.modifiers?.teams ?? false;
+  if (teams && playerCount % 2 !== 0) throw new Error('teams need an even number of players');
   const firstDealer = options.firstDealer ?? 0;
   if (!Number.isInteger(firstDealer) || firstDealer < 0 || firstDealer >= playerCount) {
     throw new Error('firstDealer must be a seat index');
@@ -115,11 +152,20 @@ export function createConfig(options: ConfigOptions): GameConfig {
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
     colourAfterWizardLead: options.colourAfterWizardLead ?? true,
     firstDealer,
+    modifiers: {
+      halfBlind: options.modifiers?.halfBlind ?? false,
+      teams,
+      sideBets: options.modifiers?.sideBets ?? false,
+      doubleEdge: options.modifiers?.doubleEdge ?? false,
+      doubleEdgeOnce: options.modifiers?.doubleEdgeOnce ?? false,
+      chaos: options.modifiers?.chaos ?? false,
+    },
   };
 }
 
 function validateDeck(deck: DeckSpec): void {
-  for (const [k, v] of Object.entries(deck)) {
+  for (const k of ['maxRank', 'wizards', 'jesters'] as const) {
+    const v = deck[k];
     if (!Number.isInteger(v) || v < 0) throw new Error(`deck.${k} must be a non-negative integer`);
   }
   if (deck.maxRank < 1) throw new Error('deck.maxRank must be at least 1');

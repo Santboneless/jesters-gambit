@@ -23,7 +23,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 | Area | What works today |
 |---|---|
-| Rules engine | Deck, deal, trump, bids, legal plays, tricks and scoring for 3–12 players, plus the bots; seeded, deterministic, zero dependencies; **84 tests** |
+| Rules engine | Deck, deal, trump, bids, legal plays, tricks and scoring for 3–12 players, plus the bots; seeded, deterministic, zero dependencies; **80 tests** |
 | House rules (tick boxes in the lobby) | Lead colour per trick when there is no trump (D-010, on by default), trump instead of following (D-013, on), colour after a Wizard lead (D-025, on), bids can't add up (D-008, off), choice of three 12-player decks |
 | Online play | Room codes + invite link, lobby with name changes and an "I'm ready" check (D-026), host start/end, server-authoritative state (clients only see their own hand), auto-reconnect and seat reclaim, duplicate-action guard, keep-alive; one port for Cloudflare Tunnel; **20 server tests** |
 | Pacing | The finished trick stays on the table ~2 s, and nobody can play during it; double clicks are ignored; bids unlock after the deal; the server deals the next round itself after a **5 s** countdown (D-016) |
@@ -33,9 +33,9 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-031), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-045), backlog, hosting guide |
 
-**Not done yet (most important first):** full score history across rounds (F04) · a browser test in CI (Q02) · durable rooms (H01), then a permanent host (H02) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
+**Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`).
 
 ## Gates, in order
 
@@ -44,10 +44,10 @@ In three days the project went from an empty repo to a friends beta that has bee
 | **M0 · Scope locked** | RULES.md reviewed and open questions answered; repo on GitHub with CI green; project board created; first desktop + phone wireframe | 🟡 repo on GitHub with CI workflow; design done and built in (pixel art, responsive table). Q1–Q6 answered and the name chosen (Jester's Gambit) on 1 Nov. Remaining: create the project board, check CI is green |
 | **M1 · Rules engine** | Deterministic deck/deal/bid/trick/score logic with edge-case tests | 🟢 68 tests, full random games for 3–12 players, both house rules. Remaining: your review against RULES.md |
 | **M2 · Multiplayer shell** | Two browser tabs join one room by code, see the correct public state and take turns | 🟢 rooms, codes, invite link, lobby, server-authoritative state |
-| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟡 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Dice duel for ties done (F06). Remaining: **full score history across rounds** (F04) |
-| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟡 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Remaining: a browser test in CI |
-| **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | ⚪ needs H01 (durable rooms) + H02 (permanent host). **Scope gate**: if late, the 7–12 mode waits |
-| **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | ⚪ the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Remaining: X02 phone layout, ranks 14–27 art, X03 metrics |
+| **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟢 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Score history (F04) and the tie-break dice duel (F06) done on 3 Nov. Remaining: play one full game with friends on the new build |
+| **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟢 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Browser tests in CI done (Q02): online game with a bot, a server crash + reconnect, solo at 320 px |
+| **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | 🟡 H01 (durable rooms) done; H02 is ready to deploy (Dockerfile, `fly.toml`, `docs/DEPLOY.md`): needs the Fly account and the first `fly deploy`. **Scope gate**: if late, the 7–12 mode waits |
+| **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | 🟡 the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Phone layout for 7–12 done (X02, D-035). Balance metrics logged per game and a bot comparison (X03, `docs/BALANCE.md`). Figures for ranks 14–30 done (D01). Remaining: playtests with people |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
 | **M8 · Experimental modifiers** | The modifiers in [Experimental features](#experimental-features-after-m5) can be switched on in the lobby, combine as listed, and have engine tests | ⚪ ideas only. Same scope gate: nothing here starts before M5 |
 
@@ -55,8 +55,8 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes, bots and docs are in your folder but not yet committed. Check that CI is green on GitHub.
 2. **Next game night (1 h).** Try the new pacing, sounds, music and bots with friends (add a bot to fill a seat, test a disconnect); note the music/effects balance and anything confusing, in GitHub issues or the progress log.
-3. **Score history, F04 (2 h).** The last piece of M3.
-4. **H01, durable rooms (2 h).** Rooms survive a server restart; required before a permanent host (H02).
+3. **M3 is code-complete** (score sheet F04, dice duel F06). Try both at the next game night.
+4. **H02, first deploy (≈ 30 min).** Follow `docs/DEPLOY.md`: Fly account, `fly launch --copy-config --no-deploy`, create the volume, `fly deploy`. Then play the next game night on the fixed address.
 5. **Before going public:** check that "Jester's Gambit" is free as a trademark and domain; rights review.
 6. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
 
@@ -79,6 +79,8 @@ Optional rules the host turns on in the lobby. Think of them as **modifiers**: e
 
 ### Shared foundation (EX0, ~8 h, do first)
 
+> **Mostly done 4 Nov 2026** (D-036, D-039): modifiers in config and lobby settings, separate RNG streams, privacy in the view, explicit steps after the bids (`afterBids` → `adjustBids` → `startPlay`), a round result that explains every point. Not done: a general scoring-breakdown type shared by all modes.
+
 Every modifier needs the same plumbing, so build it once:
 
 - **Config:** add `modifiers` to `GameConfig` / `ConfigOptions` (`packages/game-engine/src/types.ts`, `config.ts`). `createConfig` validates the combinations (for example: teams need an even player count).
@@ -100,11 +102,13 @@ Order inside a round when several are on: deal → hide (half-blind) → bids + 
 
 > **Owner check:** whoever implements these modifiers decides each point below *before* starting the matching feature. Tick the box, write the choice and log it in `docs/DECISIONS.md`.
 
-- [ ] **Card id clash (EX2).** White would use `W`, but Wizards already have the ids `W1`–`W4`. Choice: ______ (e.g. another letter for white, or rename the Wizard/Jester ids).
-- [ ] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: ______ (e.g. make the suit list part of `DeckSpec`, or keep `SUITS` and add a separate extended list).
-- [ ] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: ______ (e.g. allow it only when EX2/EX3 is on, or treat a custom deck as its own mode).
+- [x] **Card id clash (EX2).** White would use `W`, but Wizards already have the ids `W1`–`W4`. Choice: **rename Wizard/Jester ids to Z/N; white W, black B** (Martin, 4 Nov, D-041).
+- [x] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: **the suit list is part of `DeckSpec` (`extraSuits`, `deckSuits`)** (Martin, 4 Nov, D-041).
+- [x] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: **allowed only when EX2/EX3 is on** (Martin, 4 Nov, D-041).
 
 ### EX1 · Wizard Extreme (official rules), separate mode (~30 h)
+
+> **Built 4 Nov 2026** (D-044, D-045): solo against bots and in online rooms (choose it in the lobby).
 
 The official spin-off by Stefan Dorra. **You predict how many tricks you win and in which colours.** The prediction is a set of coloured seals, and you have to get rid of them. **Fewest penalty points wins.**
 
@@ -119,6 +123,8 @@ The official spin-off by Stefan Dorra. **You predict how many tricks you win and
 
 ### EX2 · Extra colours: white and black (~8 h)
 
+> **Built 4 Nov 2026** (D-041): Pearl (white) and Onyx (black), experimental and off by default.
+
 The host adds **0, 1 or 2** extra colours (white, black) to the deck. They behave exactly like the four normal colours: they can be led, must be followed, and can be the trump when turned up. More cards means more possible rounds: by default `floor(deck / players)`, and the **host can choose to play fewer rounds**.
 
 - *Example:* 4 players, both colours added, 13 cards per colour: 6 × 13 + 4 Wizards + 4 Jesters = 86 cards → up to 21 rounds.
@@ -126,6 +132,8 @@ The host adds **0, 1 or 2** extra colours (white, black) to the deck. They behav
 **Code:** `SUITS` is a fixed 4-tuple used throughout. `DeckSpec` needs a suit list (or `extraSuits`), and these must follow it: `createDeck`, `SUIT_LETTER` / `cardLabel` symbols, `sortHand`, `deckSize` (currently `4 * maxRank`), `balancedExpandedDeck` (divides by 4), `chooseTrump` validation, and the trump picker in `table.tsx`. **Card id clash:** white would get the letter `W`, but Wizards already use `W1`–`W4` (see [Owner decisions](#owner-decisions-before-coding)). `config.rounds` becomes host-selectable (1 to `floor(deck / players)`). The "no turn-up in the final round" rule in `determineTrump` stays.
 
 ### EX3 · Cards per colour (~4 h)
+
+> **Built 4 Nov 2026** (D-041), together with a choice of fewer rounds for any game.
 
 The host sets how many cards each colour has (today it is 13), with the same round rule as EX2: default `floor(deck / players)`, and the host may pick fewer. It stacks with EX2.
 
@@ -135,6 +143,8 @@ The host sets how many cards each colour has (today it is 13), with the same rou
 
 ### EX4 · Half-blind bidding (~12 h)
 
+> **Built 4 Nov 2026** (D-036), ahead of the scope gate at Martin's request; off by default. It brought the shared mode UI (header badge, a seat `extra` slot, `MiniCard`, face-down cards in the hand) that EX5–EX8 can reuse.
+
 During bidding, **you can't see half your hand, but you can see the hidden half of everyone else's**. In round *r*, each player has `floor(r / 2)` cards hidden at random. Your visible cards are sorted on the left, and your hidden cards lie face down on the right. The other players see your hidden cards (and you see theirs). After the last bet, the other players' cards disappear, your hidden cards are revealed, and your hand is sorted again.
 
 - **Edge cases:** in round 1 nothing is hidden and you see no one's cards. In odd rounds the extra card stays visible (round 3: 2 visible, 1 hidden; round 5: 3 visible, 2 hidden).
@@ -143,6 +153,8 @@ During bidding, **you can't see half your hand, but you can see the hidden half 
 **Code:** add `hidden: Record<PlayerId, string[]>` to `GameState`, chosen at deal time with a separate RNG stream. In `getPlayerView`, your own hidden cards become face-down placeholders (`hand` needs a hidden-card variant, or add a separate `hiddenCount`), and add `othersHidden: Record<PlayerId, Card[]>` while the phase is `bidding`. In `table.tsx`, call `sortHand` on the visible cards only and add the face-down cards on the right, unsorted. Clear `hidden` when the reveal step runs.
 
 ### EX5 · Bonus side bet (~10 h)
+
+> **Built 4 Nov 2026** (D-038), experimental and off by default. Bots don't side bet.
 
 When you bid, you may also **bet on how many tricks one other player will win**. You choose accept or decline, then the player, then the number. Side bets are **secret until the round summary**. Your own bid scores exactly as now. The side bet scores with the same formula (exact: 20 + 10 per trick, otherwise −10 per trick of difference). **Both exact: +20 bonus.**
 
@@ -155,6 +167,8 @@ When you bid, you may also **bet on how many tricks one other player will win**.
 
 ### EX6 · Teams (~6 h)
 
+> **Built 4 Nov 2026** (D-037), experimental and off by default. Tied teams: all their players play the dice duel.
+
 **Even player counts only.** You play with the player sitting opposite you: seat *i* is paired with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6). Everyone still bids and scores individually. **The team score is the sum, and the highest team wins.** Partners can't see each other's cards.
 
 - *Example:* P1 scores +20 and P3 scores −10 → team +10.
@@ -162,6 +176,8 @@ When you bid, you may also **bet on how many tricks one other player will win**.
 **Code:** add `teams: boolean` to the config, and make `createConfig` reject odd player counts. Add `team` to `PublicPlayer` in `view.ts`. Add team totals to `RoundResult` / the scoreboard, and rank the final screen by team. **Decided:** with half-blind on, you see your partner's hidden cards like everyone else's.
 
 ### EX7 · Double-edged sword (~12 h)
+
+> **Built 4 Nov 2026** (D-040), experimental and off by default. Bots always decline.
 
 After all bids are placed, each player in bidding order may **change one other player's bid by any amount *k*, which changes their own bid by 2*k*** (in the same direction). They can also decline. The host picks the targeting rule in the lobby: a player can be **targeted any number of times**, or **at most once per round**. Each change is checked against the bids as they stand at that moment.
 
@@ -172,6 +188,8 @@ After all bids are placed, each player in bidding order may **change one other p
 **Code:** new phase `adjustBids` between `bidding` and `playing`. Actions: `adjustBid { target, delta }` and `skipAdjust`. A setting `doubleEdgeTargets: 'unlimited' | 'oncePerTarget'`. Keep `originalBids` next to `bids` so the summary shows both. `table.tsx` gets an accept/decline button, a player picker and a ±k stepper that only allows valid values.
 
 ### EX8 · Absolute chaos (~10 h)
+
+> **Built 4 Nov 2026** (D-040), experimental and off by default. With side bets, "your bid exact" means the holder of your cards hit it.
 
 You bid on your own cards. Then **every hand passes to the left**: you play the cards of the player on your right, and **the bid goes with the cards**. Who scores depends on how the new holder did against the original bid:
 
@@ -205,4 +223,20 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-01 | fixes | Playtest fixes: sound menu (no more accidental 0 %, "tap anywhere for sound" hint, louder music), lobby names (same-name players must rename) and an **I'm ready** step before the host can start, solo names no longer leak into online play, and the "Colour after a Wizard lead" house rule with a "Follow ⟨colour⟩" marker on the table (D-025…D-027). 80 engine + 20 server tests |
 | 2026-11-01 | fixes | Music now starts on the first click anywhere (it stayed at 0 until a slider moved). New font **Alagard** for all text, sizes raised for readability, checked on desktop and phone (D-028, D-029) |
 | 2026-11-03 | B02 | Solo mode: the next round starts when you press **Next round** instead of after a countdown (D-030) |
-| 2026-11-03 | F06 | Dice duel for a tie for first place: closest guess to a d20 wins, repeat on equal distance; bots, stand-ins, solo and online; average 1.02 throws for 2 tied players (D-031) |
+| 2026-11-03 | F04 | Score sheet: a button on the table opens the full round-by-round history (bid / won, points, running total, trump suit); it opens by itself at game over. Checked in solo on desktop and phone |
+| 2026-11-03 | F06 | Dice duel for ties for first place: guesses 1–20 in turn, a seeded d20, rotating first guesser, winner only (D-031); bots and stand-ins guess too. 85 engine + 20 server tests; a forced 3-way duel checked in the browser on desktop and phone |
+| 2026-11-03 | H01 | Durable rooms: every room is saved to a JSON file a moment after each change and reloaded on start; players resume with their token (D-032). 25 server tests; a hard-killed server came back with the same room, the same views and a playable game |
+| 2026-11-03 | Q02 | Browser tests (Playwright) in CI: an online game with two browsers and a bot, a server crash and automatic reconnect mid-game, solo at 320 px. Before that, a manual run of everything built so far (online game, restart, full practice game) found no bugs |
+| 2026-11-04 | D02/O02 | Keyboard play check: focus now follows your turn for keyboard players (D-034), clearer card focus ring, a keyboard-only browser test; the server logs rejected moves. All tests run muted (Chrome `--mute-audio` plus the game's own sound off). 85 engine + 26 server + 3 browser tests |
+| 2026-11-04 | X02 | 7–12 players on a phone: compact seat chips, small trick cards and a one-line trump panel, so a 12-player table fits one 375 px screen down to your hand (D-035). Checked at 320 px, 375 px and desktop, through a full round with its summary; new browser test |
+| 2026-11-04 | EX4 | Half-blind bidding built as the first experimental modifier, with a shared UI for special modes: header badge, per-seat extras with mini cards (the cards that player can't see), face-down cards in your hand that flip on reveal; works on phone chips (D-036). 92 engine + 27 server + 5 browser tests |
+| 2026-11-04 | EX5/EX6 | Side bets and teams built as experimental modifiers on the shared mode UI: team badges and a team score strip, a side-bet picker in the bid panel with a marker on the target's seat and a summary column (D-037, D-038). Fixed a wide round summary spilling out of the table on phones. 98 engine + 27 server + 6 browser tests |
+| 2026-11-04 | EX0/EX7/EX8 | Round flow refactored (bids → double-edged sword → reveal → hands pass → play); double-edged sword and absolute chaos built with their own panels, seat labels and summary columns; every modifier combines (bots play whole games with all of them on) (D-039, D-040). 109 engine + 27 server + 7 browser tests |
+| 2026-11-04 | EX2/EX3 | Owner decisions answered (Wizard/Jester ids Z/N; colours in the deck spec; custom deck only with the modifier). Extra colours Pearl and Onyx with new suit art, cards per colour, fewer rounds for any game; How-to-play gained the dice duel and the special modes (D-041). 114 engine + 28 server + 8 browser tests |
+| 2026-11-04 | X03 | Playtest metrics from the design notes: computed by the engine, one anonymous line per finished game in `metrics.jsonl` (with pacing), and a bot comparison of six deck configurations. Bots suggest Wizards decide about half the tricks at 12 players (two thirds with "more specials"); try "fewer specials" with people first (D-042, `docs/BALANCE.md`). 118 engine + 30 server tests |
+| 2026-11-04 | D01 | Figures for ranks 14–30, from Griffin to Titan, with fitting voices and effects; the placeholder is gone from the 12-player decks (D-043) |
+| 2026-11-04 | EX1 | Wizard Extreme playable solo against 2–4 bots: seals, white jokers, black seals, the black magician, penalties; own table and home-page entry (D-044). 128 engine tests, 9 browser tests |
+| 2026-11-04 | EX1/O02 | Wizard Extreme in online rooms: game choice in the lobby; bots, stand-ins, reconnects and restarts work as in the classic game. Uncaught browser errors now reach the server log (D-045). 128 engine + 34 server + 10 browser tests |
+| 2026-11-04 | EX1 | Wizard Extreme on phones (compact seats, the seal picker on the first screen) and with the keyboard (focus follows your turn: Take, give back, play) |
+| 2026-11-04 | F06 | Merged `tie-diceroll` into the latest work: the spot-on dice duel stays, the closest-number variant is dropped; the duel now uses real dice sounds (D-046) |
+| 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

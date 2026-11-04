@@ -10,8 +10,8 @@ import {
   getPlayerView,
 } from '@wizard/game-engine';
 import type { BotLevel, GameState, TrumpRule } from '@wizard/game-engine';
-import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
-import type { ClientAction } from '@wizard/shared-types';
+import { MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
+import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
@@ -32,18 +32,13 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
   const game = solo?.game;
 
   // Bots take their turns after a short, readable pause (the same pacing as online).
-  const turnKey = game
-    ? `${game.round}|${game.phase}|${currentPlayerId(game)}|${game.completedTricks.length}|${game.currentTrick.length}|${game.tieBreak?.rolls.length ?? 0}|${Object.keys(game.tieBreak?.guesses ?? {}).length}`
-    : '';
+  const key = game ? turnKey(game, currentPlayerId(game)) : '';
   useEffect(() => {
     if (!solo) return;
     const g = solo.game;
     const id = currentPlayerId(g);
-    if (!id || id === YOU || (g.phase !== 'bidding' && g.phase !== 'playing' && g.phase !== 'chooseTrump' && g.phase !== 'tieBreak')) return;
-    let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : g.phase === 'tieBreak' ? BOT_DELAY.guess : BOT_DELAY.chooseTrump;
-    if (g.phase === 'tieBreak' && Object.keys(g.tieBreak?.guesses ?? {}).length === 0) delay += BOT_DELAY.afterRoll;
-    if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
-    if (g.phase !== 'playing' && Object.values(g.bids).every((b) => b === null)) delay += BOT_DELAY.afterDeal;
+    if (!id || id === YOU || !awaitsMove(g)) return;
+    const delay = botDelay(g);
     const t = setTimeout(() => {
       setSolo((s) => {
         if (!s || currentPlayerId(s.game) !== id) return s;
@@ -53,7 +48,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
       });
     }, delay);
     return () => clearTimeout(t);
-  }, [turnKey]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!solo || !game) return <SoloSetup onStart={setSolo} onExit={onExit} onRules={onRules} />;
 
@@ -112,6 +107,15 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   const [mayTrump, setMayTrump] = useState(true);
   const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
   const [afterWizard, setAfterWizard] = useState(true);
+  const [halfBlind, setHalfBlind] = useState(false);
+  const [teams, setTeams] = useState(false);
+  const [sideBets, setSideBets] = useState(false);
+  const [doubleEdge, setDoubleEdge] = useState(false);
+  const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
+  const [chaos, setChaos] = useState(false);
+  const [extraColours, setExtraColours] = useState(0);
+  const [cardsPerColour, setCardsPerColour] = useState<number | null>(null);
+  const [rounds, setRounds] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const count = bots + 1;
 
@@ -130,6 +134,8 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         trumpRule,
         mayTrumpInsteadOfFollowing: mayTrump,
         colourAfterWizardLead: afterWizard,
+        ...deckOptions({ extraColours, cardsPerColour, rounds }),
+        modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });
@@ -172,8 +178,26 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         setTrumpRule={setTrumpRule}
         afterWizard={afterWizard}
         setAfterWizard={setAfterWizard}
+        halfBlind={halfBlind}
+        setHalfBlind={setHalfBlind}
+        teams={teams}
+        setTeams={setTeams}
+        sideBets={sideBets}
+        setSideBets={setSideBets}
+        doubleEdge={doubleEdge}
+        setDoubleEdge={setDoubleEdge}
+        doubleEdgeOnce={doubleEdgeOnce}
+        setDoubleEdgeOnce={setDoubleEdgeOnce}
+        chaos={chaos}
+        setChaos={setChaos}
+        extraColours={extraColours}
+        setExtraColours={setExtraColours}
+        cardsPerColour={cardsPerColour}
+        setCardsPerColour={setCardsPerColour}
+        rounds={rounds}
+        setRounds={setRounds}
       />
-      <DeckInfo playerCount={count} preset={preset} />
+      <DeckInfo playerCount={count} preset={preset} extraColours={extraColours} cardsPerColour={cardsPerColour} rounds={rounds} />
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>

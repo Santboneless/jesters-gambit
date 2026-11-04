@@ -1,11 +1,12 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
 import { useEffect, useRef, useState } from 'react';
-import type { PlayerView, TrumpRule } from '@wizard/game-engine';
+import type { TrumpRule } from '@wizard/game-engine';
 import { MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
-import type { ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
+import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { GameConnection, loadName, loadSession, saveName, saveSession } from './connection.ts';
 import type { ConnectionStatus } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
+import { ExtremeTable } from './extreme.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import type { BotLevel } from '@wizard/game-engine';
 import { GameTable } from './table.tsx';
@@ -16,9 +17,9 @@ import type { Card } from '@wizard/game-engine';
 
 const SHOWCASE: Card[] = [
   { id: 'H13', kind: 'number', suit: 'hearts', rank: 13 },
-  { id: 'W1', kind: 'wizard' },
+  { id: 'Z1', kind: 'wizard' },
   { id: 'S12', kind: 'number', suit: 'spades', rank: 12 },
-  { id: 'J1', kind: 'jester' },
+  { id: 'N1', kind: 'jester' },
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
@@ -38,7 +39,7 @@ function setUrlRoom(code: string | null): void {
 export function Online({ onPractice, onSolo, onRules }: { onPractice: () => void; onSolo: () => void; onRules: () => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
-  const [view, setView] = useState<PlayerView | null>(null);
+  const [view, setView] = useState<AnyView | null>(null);
   /** Local time at which the server will deal the next round (during a round break). */
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -118,7 +119,31 @@ export function Online({ onPractice, onSolo, onRules }: { onPractice: () => void
     room.players.flatMap((p) => (p.bot ? [[p.id, botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : [])),
   );
 
-  if (room.status === 'inGame' && view) {
+  const endGame = isHost && (
+    <button onClick={() => confirm('End the game for everyone and return to the lobby?') && send({ t: 'backToLobby' })}>End game</button>
+  );
+  const afterGame = isHost ? (
+    <button className="primary" onClick={() => send({ t: 'backToLobby' })}>Back to lobby</button>
+  ) : (
+    <p className="muted">Waiting for the host to start another game…</p>
+  );
+  if (room.status === 'inGame' && view?.kind === 'extreme') {
+    return (
+      <>
+        {banner}
+        <ExtremeTable
+          view={view}
+          onAction={(a) => a.type !== 'startNextRound' && act(a)}
+          error={error}
+          seatTags={seatTags}
+          headerExtra={<><span className="muted">Room {room.code}</span>{endGame}</>}
+          roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
+          gameOverExtra={afterGame}
+        />
+      </>
+    );
+  }
+  if (room.status === 'inGame' && view && view.kind !== 'extreme') {
     return (
       <>
         {banner}
@@ -130,23 +155,8 @@ export function Online({ onPractice, onSolo, onRules }: { onPractice: () => void
           nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}
-          headerExtra={
-            <>
-              <span className="muted">Room {room.code}</span>
-              {isHost && (
-                <button onClick={() => confirm('End the game for everyone and return to the lobby?') && send({ t: 'backToLobby' })}>
-                  End game
-                </button>
-              )}
-            </>
-          }
-          gameOverExtra={
-            isHost ? (
-              <button className="primary" onClick={() => send({ t: 'backToLobby' })}>Back to lobby</button>
-            ) : (
-              <p className="muted">Waiting for the host to start another game…</p>
-            )
-          }
+          headerExtra={<><span className="muted">Room {room.code}</span>{endGame}</>}
+          gameOverExtra={afterGame}
         />
       </>
     );
@@ -234,7 +244,12 @@ function Home({ send, error, connected, onPractice, onSolo, onRules }: {
       <section className="panel solo-panel">
         <h2>Play against bots</h2>
         <p className="muted">No friends around? Play solo against easy, medium or hard computer players.</p>
-        <button onClick={onSolo}>Play vs bots</button>
+        <div className="row">
+          <button onClick={onSolo}>Play vs bots</button>
+          <button onClick={() => (location.hash = 'extreme')} title="The seal-collecting spin-off: predict your tricks by colour; fewest points win">
+            Wizard Extreme (experimental)
+          </button>
+        </div>
       </section>
 
       {error && <p className="error">{error}</p>}
@@ -344,6 +359,32 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
 
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
+        <div className="deck-row" role="radiogroup" aria-label="Game">
+          <span className="deck-label">Game</span>
+          {([['classic', 'Classic'], ['extreme', 'Wizard Extreme (3–5 players)']] as const).map(([value, label]) => (
+            <label key={value} className={`chip ${(s.game ?? 'classic') === value ? 'on' : ''}`}>
+              <input type="radio" name="game" checked={(s.game ?? 'classic') === value} disabled={!isHost} onChange={() => update({ game: value })} />
+              {label}
+            </label>
+          ))}
+        </div>
+        {s.game === 'extreme' ? (
+          <>
+            <p className="muted">
+              Predict your tricks by colour with seals; every trick you win lets you give one back; seals left cost
+              points, and the fewest points win. Crimson is always trump. See "How to play".
+            </p>
+            <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
+              <input type="checkbox" checked={s.magicianStart5 ?? false} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
+              <span className="rule-text">
+                <b>Black magician starts at 5</b>
+                <span className="rule-desc">{s.magicianStart5 ? 'Variant: 5 minus the black seals the others took.' : 'Standard: 4 minus the black seals the others took.'}</span>
+              </span>
+            </label>
+            <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Wizard Extreme needs 3 to 5 players.'}</p>
+          </>
+        ) : (
+        <>
         <SettingsFields
           playerCount={n}
           preset={s.preset}
@@ -351,6 +392,15 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           mayTrump={s.mayTrumpInsteadOfFollowing}
           trumpRule={s.trumpRule}
           afterWizard={s.colourAfterWizardLead ?? true}
+          halfBlind={s.halfBlind ?? false}
+          teams={s.teams ?? false}
+          sideBets={s.sideBets ?? false}
+          doubleEdge={s.doubleEdge ?? false}
+          doubleEdgeOnce={s.doubleEdgeOnce ?? false}
+          chaos={s.chaos ?? false}
+          extraColours={s.extraColours ?? 0}
+          cardsPerColour={s.cardsPerColour ?? null}
+          rounds={s.rounds ?? null}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
@@ -358,10 +408,21 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 setMayTrump: (v: boolean) => update({ mayTrumpInsteadOfFollowing: v }),
                 setTrumpRule: (trumpRule: TrumpRule) => update({ trumpRule }),
                 setAfterWizard: (v: boolean) => update({ colourAfterWizardLead: v }),
+                setHalfBlind: (v: boolean) => update({ halfBlind: v }),
+                setTeams: (v: boolean) => update({ teams: v }),
+                setSideBets: (v: boolean) => update({ sideBets: v }),
+                setDoubleEdge: (v: boolean) => update({ doubleEdge: v }),
+                setDoubleEdgeOnce: (v: boolean) => update({ doubleEdgeOnce: v }),
+                setChaos: (v: boolean) => update({ chaos: v }),
+                setExtraColours: (v: number) => update({ extraColours: v }),
+                setCardsPerColour: (v: number | null) => update({ cardsPerColour: v }),
+                setRounds: (v: number | null) => update({ rounds: v }),
               }
             : {})}
         />
-        <DeckInfo playerCount={n} preset={s.preset} />
+        <DeckInfo playerCount={n} preset={s.preset} extraColours={s.extraColours ?? 0} cardsPerColour={s.cardsPerColour ?? null} rounds={s.rounds ?? null} />
+        </>
+        )}
       </section>
 
       {error && <p className="error">{error}</p>}

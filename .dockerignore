@@ -1,0 +1,14 @@
+**/node_modules
+**/dist
+.git
+.github
+.idea
+.vscode
+.claude
+apps/server/data
+docs
+tools
+sounds-incoming
+fonts-incoming
+**/*.log
+**/test

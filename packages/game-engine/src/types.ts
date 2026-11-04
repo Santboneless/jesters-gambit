@@ -3,8 +3,14 @@
 // Only "erasable" TypeScript syntax is used (no enums / namespaces), so the
 // source runs directly under Node's built-in type stripping.
 
+/** The four standard colours. */
 export const SUITS = ['hearts', 'diamonds', 'clubs', 'spades'] as const;
-export type Suit = (typeof SUITS)[number];
+/** Extra colours (EX2): white and black, added by the host. They play exactly like the four. */
+export const EXTRA_SUITS = ['white', 'black'] as const;
+export type ExtraSuit = (typeof EXTRA_SUITS)[number];
+export type Suit = (typeof SUITS)[number] | ExtraSuit;
+/** Every colour in display order; a game uses the subset in its deck (see `deckSuits`). */
+export const ALL_SUITS: readonly Suit[] = [...SUITS, ...EXTRA_SUITS];
 
 export type NumberCard = { id: string; kind: 'number'; suit: Suit; rank: number };
 export type WizardCard = { id: string; kind: 'wizard' };
@@ -17,8 +23,42 @@ export type Player = { id: PlayerId; name: string };
 
 export type GameMode = 'original' | 'expanded';
 
-/** Deck composition. Ranks run 1..maxRank in each of the four suits. */
-export type DeckSpec = { maxRank: number; wizards: number; jesters: number };
+/**
+ * Experimental modifiers (ROADMAP "Experimental features"): optional rules the host switches on.
+ * - halfBlind (EX4): while bidding, ⌊round / 2⌋ of your cards are face down for you, but the
+ *   others can see them (and you see theirs). They are revealed once the last bid is in.
+ * - teams (EX6): even player counts only; seat i plays with seat i + n/2. Everyone scores alone,
+ *   the team total decides the winner.
+ * - sideBets (EX5): with your bid you may bet how many tricks one other player wins. Secret until
+ *   the round ends; scored like a bid, and +20 more when your bid and your side bet are both exact.
+ * - doubleEdge (EX7): from round 3, after the bids each player in bidding order may change one other
+ *   player's bid by k, which changes their own bid by 2k (same direction), or decline.
+ *   doubleEdgeOnce: each player can be targeted at most once per round (else any number of times).
+ * - chaos (EX8): after the bids every hand (with its bid) passes to the left; see `chaosScores`.
+ *
+ * Round order with modifiers: deal → hide (half-blind) → bids + side bets → double edge →
+ * reveal (half-blind) → hands pass left (chaos) → play → score.
+ */
+export type Modifiers = {
+  halfBlind: boolean;
+  teams: boolean;
+  sideBets: boolean;
+  doubleEdge: boolean;
+  doubleEdgeOnce: boolean;
+  chaos: boolean;
+};
+
+/** Double-edged sword (EX7): one change, "by changed target's bid by delta (and their own by 2 × delta)". */
+export type BidChange = { by: PlayerId; target: PlayerId; delta: number };
+export type AdjustState = { order: PlayerId[]; index: number; changes: BidChange[] };
+
+/** Side bets (EX5): "`target` wins exactly `tricks` tricks this round". */
+export type SideBet = { target: PlayerId; tricks: number };
+/** Side bets (EX5): how a side bet scored, in the round result. */
+export type SideBetResult = SideBet & { points: number; bonus: number };
+
+/** Deck composition. Ranks run 1..maxRank in each colour: the four, plus any extra colours (EX2). */
+export type DeckSpec = { maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[] };
 
 export type GameConfig = {
   mode: GameMode;
@@ -49,6 +89,8 @@ export type GameConfig = {
   colourAfterWizardLead: boolean;
   /** Seat index of the dealer in round 1. */
   firstDealer: number;
+  /** Optional for games saved before modifiers existed (read as all off). */
+  modifiers?: Modifiers;
 };
 
 /**
@@ -85,26 +127,40 @@ export type RoundResult = {
   tricksWon: Record<PlayerId, number>;
   scoreDelta: Record<PlayerId, number>;
   totals: Record<PlayerId, number>;
+  /** Side bets (EX5): each player's side bet and its points (included in scoreDelta). Made public here. */
+  sideBets?: Record<PlayerId, SideBetResult>;
+  /** Double-edged sword (EX7): the bids before any change, and the changes, when there were any. */
+  originalBids?: Record<PlayerId, number>;
+  bidChanges?: BidChange[];
+  /** Chaos (EX8): whose hand each player held, and each player's points as bidder and as holder. */
+  handFrom?: Record<PlayerId, PlayerId>;
+  chaos?: Record<PlayerId, { asBidder: number; asHolder: number }>;
+  /** Metrics (X03): how this round's tricks were won. */
+  trickWins?: { wizard: number; trump: number; lead: number; jester: number };
 };
 
-/** `tieBreak`: the game is over but several players share the top score: dice duel (RULES.md §8). */
-export type Phase = 'chooseTrump' | 'bidding' | 'playing' | 'roundOver' | 'tieBreak' | 'gameOver';
+/** Faces of the die used in the tie-break duel. */
+export const DUEL_DIE = 20;
 
-/** Faces of the tie-break die. */
-export const DIE_SIDES = 20;
+/** One roll of the duel: the guesses before it, the number that came up, and who guessed it. */
+export type DuelRoll = { guesses: Record<PlayerId, number>; result: number; winner: PlayerId | null };
 
-/** One throw of the tie-break die: everyone's guess, the result, and who was closest. */
-export type DiceRoll = { guesses: Record<PlayerId, number>; roll: number; closest: PlayerId[] };
-
-export type TieBreak = {
-  /** Players still in the duel (seat order). */
+/**
+ * Tie-break for first place (RULES.md §8, D-021): the tied players each guess a different number,
+ * then a d20 is rolled; whoever guessed it wins the game, otherwise everyone guesses again.
+ */
+export type DuelState = {
+  /** The tied leaders, in seat order. */
   players: PlayerId[];
-  /** Guessing order for the current throw (the first guesser changes every throw). */
+  /** Guessing order for the current roll; it rotates by one player every roll. */
   order: PlayerId[];
-  /** Guesses for the current throw so far (public: each player sees the earlier ones). */
+  /** Guesses for the current roll so far. Public: a taken number cannot be picked again. */
   guesses: Record<PlayerId, number>;
-  rolls: DiceRoll[];
+  rolls: DuelRoll[];
+  winner: PlayerId | null;
 };
+
+export type Phase = 'chooseTrump' | 'bidding' | 'adjustBids' | 'playing' | 'roundOver' | 'duel' | 'gameOver';
 
 export type GameState = {
   config: GameConfig;
@@ -129,17 +185,31 @@ export type GameState = {
   completedTricks: CompletedTrick[];
   scores: Record<PlayerId, number>;
   history: RoundResult[];
-  /** Dice duel for a tie for first place; null otherwise. */
-  tieBreak: TieBreak | null;
-  /** Set when the game is over: the top scorer, or the dice duel's winner. */
-  winner: PlayerId | null;
+  /** Set when the game ends with a tie for first place. */
+  duel: DuelState | null;
+  /**
+   * Half-blind (EX4): card ids each player can't see in their own hand, until the last bid.
+   * Secret from their owner; visible to everyone else. Empty when the modifier is off.
+   */
+  hidden?: Record<PlayerId, string[]>;
+  /** Side bets (EX5): secret until the round ends; each player sees only their own. */
+  sideBets?: Record<PlayerId, SideBet>;
+  /** Double-edged sword (EX7): the bids as placed, and whose turn it is to change one. */
+  originalBids?: Record<PlayerId, number>;
+  adjust?: AdjustState | null;
+  /** Double-edged sword (EX7): the changes of this round, kept for the round result. */
+  lastBidChanges?: BidChange[];
+  /** Chaos (EX8): holder → bidder, once the hands have passed left (empty before that). */
+  handFrom?: Record<PlayerId, PlayerId>;
 };
 
 export type Action =
   | { type: 'chooseTrump'; playerId: PlayerId; suit: Suit }
-  | { type: 'bid'; playerId: PlayerId; bid: number }
+  | { type: 'bid'; playerId: PlayerId; bid: number; sideBet?: SideBet | null }
   | { type: 'play'; playerId: PlayerId; cardId: string }
-  | { type: 'guess'; playerId: PlayerId; number: number }
+  | { type: 'duelGuess'; playerId: PlayerId; guess: number }
+  | { type: 'adjustBid'; playerId: PlayerId; target: PlayerId; delta: number }
+  | { type: 'skipAdjust'; playerId: PlayerId }
   | { type: 'startNextRound' };
 
 export type ErrorCode =
@@ -152,7 +222,11 @@ export type ErrorCode =
   | 'CARD_NOT_IN_HAND'
   | 'MUST_FOLLOW_SUIT'
   | 'INVALID_GUESS'
-  | 'NUMBER_TAKEN'
+  | 'INVALID_SIDE_BET'
+  | 'INVALID_ADJUST'
+  | 'INVALID_PREDICTION'
+  | 'INVALID_SEAL'
+  | 'GUESS_TAKEN'
   | 'INVALID_ACTION';
 
 export type EngineError = { code: ErrorCode; message: string };

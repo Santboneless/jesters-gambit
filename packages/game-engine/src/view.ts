@@ -2,18 +2,20 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { currentPlayerId, legalPlaysInState } from './game.ts';
+import { currentPlayerId, gameWinner, legalPlaysInState, teamOfSeat, teamTotals, winningTeam } from './game.ts';
 import type {
   Card,
   CompletedTrick,
+  DuelState,
   GameConfig,
   GameState,
   Phase,
   PlayedCard,
   Player,
   PlayerId,
+  AdjustState,
   RoundResult,
-  TieBreak,
+  SideBet,
   TrumpState,
 } from './types.ts';
 
@@ -24,9 +26,17 @@ export type PublicPlayer = Player & {
   tricksWon: number;
   score: number;
   isDealer: boolean;
+  /** Teams (EX6): team number (0, 1, …); null when teams are off. */
+  team: number | null;
+  /** The bid this player is playing for: their own, or under chaos (EX8) the bid that came with their cards. */
+  playBid: number | null;
+  /** Chaos (EX8): whose cards this player holds, once the hands have passed. */
+  holdsHandOf: PlayerId | null;
 };
 
 export type PlayerView = {
+  /** The classic game (Wizard Extreme views say `kind: 'extreme'`). */
+  kind: 'classic';
   config: GameConfig;
   you: PlayerId | null;
   phase: Phase;
@@ -37,26 +47,52 @@ export type PlayerView = {
   trump: TrumpState;
   currentTrick: PlayedCard[];
   lastTrick: CompletedTrick | null;
+  /** Your cards. Half-blind: only the ones you can see; the others are counted in `hiddenCount`. */
   hand: Card[];
+  /** Half-blind (EX4): how many of your cards are face down for you (0 when the modifier is off or after bidding). */
+  hiddenCount: number;
+  /** Half-blind (EX4): the other players' hidden cards, which you can see while they can't. */
+  othersHidden: Record<PlayerId, Card[]>;
+  /** Side bets (EX5): your own side bet this round (the others' stay secret until the round result). */
+  mySideBet: SideBet | null;
+  /** Double-edged sword (EX7): the bids as placed, and the changes so far (public). */
+  originalBids: Record<PlayerId, number>;
+  adjust: AdjustState | null;
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
-  /** Dice duel for a tie for first place (public). */
-  tieBreak: TieBreak | null;
-  /** Set once the game is over. */
+  /** The tie-break dice duel, if the game ended in a tie for first place. Entirely public. */
+  duel: DuelState | null;
+  /** Set at game over. */
   winner: PlayerId | null;
+  /** Teams (EX6): each team's total score by team number, and the winning team at game over. */
+  teamScores: number[] | null;
+  winnerTeam: number | null;
 };
 
 /** Pass `null` for a spectator view (no private hand). */
 export function getPlayerView(state: GameState, viewer: PlayerId | null): PlayerView {
   const toAct = currentPlayerId(state);
-  const hand = viewer ? (state.hands[viewer] ?? []) : [];
+  const teams = !!state.config.modifiers?.teams;
+  const hidden = state.hidden ?? {};
+  const mine = new Set(viewer ? (hidden[viewer] ?? []) : []);
+  const fullHand = viewer ? (state.hands[viewer] ?? []) : [];
+  const hand = fullHand.filter((c) => !mine.has(c.id));
+  const othersHidden: Record<PlayerId, Card[]> = {};
+  if (viewer) {
+    for (const p of state.players) {
+      if (p.id === viewer || !hidden[p.id]?.length) continue;
+      const ids = new Set(hidden[p.id]);
+      othersHidden[p.id] = (state.hands[p.id] ?? []).filter((c) => ids.has(c.id));
+    }
+  }
   const legal =
     viewer && state.phase === 'playing' && toAct === viewer
       ? legalPlaysInState(state, viewer).map((c) => c.id)
       : [];
 
   return clone({
+    kind: 'classic' as const,
     config: state.config,
     you: viewer,
     phase: state.phase,
@@ -70,15 +106,25 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
       tricksWon: state.tricksWon[p.id] ?? 0,
       score: state.scores[p.id] ?? 0,
       isDealer: seat === state.dealerIndex,
+      team: teams ? teamOfSeat(seat, state.players.length) : null,
+      playBid: state.bids[state.handFrom?.[p.id] ?? p.id] ?? null,
+      holdsHandOf: state.handFrom?.[p.id] ?? null,
     })),
     currentPlayer: toAct,
     trump: state.trump,
     currentTrick: state.currentTrick,
     lastTrick: state.completedTricks.at(-1) ?? null,
     hand,
+    hiddenCount: fullHand.length - hand.length,
+    othersHidden,
+    mySideBet: (viewer && state.sideBets?.[viewer]) || null,
+    originalBids: state.originalBids ?? {},
+    adjust: state.adjust ?? null,
     legalCardIds: legal,
     history: state.history,
-    tieBreak: state.tieBreak ?? null,
-    winner: state.winner ?? null,
+    duel: state.duel ?? null,
+    winner: gameWinner(state),
+    teamScores: teams ? teamTotals(state) : null,
+    winnerTeam: winningTeam(state),
   });
 }
