@@ -100,6 +100,8 @@ export function createConfig(options: ConfigOptions): GameConfig {
   if (options.trumpRule !== undefined && options.trumpRule !== 'leadEachTrick' && options.trumpRule !== 'standard') {
     throw new Error('trumpRule must be "leadEachTrick" or "standard"');
   }
+  const teams = options.modifiers?.teams ?? false;
+  if (teams && playerCount % 2 !== 0) throw new Error('teams need an even number of players');
   const firstDealer = options.firstDealer ?? 0;
   if (!Number.isInteger(firstDealer) || firstDealer < 0 || firstDealer >= playerCount) {
     throw new Error('firstDealer must be a seat index');
@@ -117,7 +119,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
     colourAfterWizardLead: options.colourAfterWizardLead ?? true,
     firstDealer,
-    modifiers: { halfBlind: options.modifiers?.halfBlind ?? false },
+    modifiers: { halfBlind: options.modifiers?.halfBlind ?? false, teams, sideBets: options.modifiers?.sideBets ?? false },
   };
 }
 

@@ -409,7 +409,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
-        modifiers: { halfBlind: room.settings.halfBlind },
+        modifiers: { halfBlind: room.settings.halfBlind, teams: room.settings.teams, sideBets: room.settings.sideBets },
         firstDealer: randomInt(n),
       });
       room.game = createGame({
@@ -767,6 +767,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       // Older clients don't send this field: fall back to the default.
       const colourAfterWizardLead = typeof s.colourAfterWizardLead === 'boolean' ? s.colourAfterWizardLead : DEFAULT_SETTINGS.colourAfterWizardLead;
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
+      const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
+      const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
       return {
         t: 'settings',
         settings: {
@@ -776,6 +778,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
           colourAfterWizardLead,
           halfBlind,
+          teams,
+          sideBets,
         },
       };
     }
@@ -784,7 +788,13 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const a = o.action as Record<string, unknown> | undefined;
       if (!a || typeof a !== 'object') return null;
       let action: ClientAction | null = null;
-      if (a.type === 'bid' && typeof a.bid === 'number') action = { type: 'bid', bid: a.bid };
+      if (a.type === 'bid' && typeof a.bid === 'number') {
+        const sb = a.sideBet as Record<string, unknown> | null | undefined;
+        if (sb === undefined || sb === null) action = { type: 'bid', bid: a.bid };
+        else if (typeof sb === 'object' && isStr(sb.target, 40) && typeof sb.tricks === 'number') {
+          action = { type: 'bid', bid: a.bid, sideBet: { target: sb.target, tricks: sb.tricks } };
+        }
+      }
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
       else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
       else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };

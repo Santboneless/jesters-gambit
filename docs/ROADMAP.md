@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-036), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-038), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · figures for ranks 14–27 (D01).
 
@@ -146,6 +146,8 @@ During bidding, **you can't see half your hand, but you can see the hidden half 
 
 ### EX5 · Bonus side bet (~10 h)
 
+> **Built 4 Nov 2026** (D-038), experimental and off by default. Bots don't side bet.
+
 When you bid, you may also **bet on how many tricks one other player will win**. You choose accept or decline, then the player, then the number. Side bets are **secret until the round summary**. Your own bid scores exactly as now. The side bet scores with the same formula (exact: 20 + 10 per trick, otherwise −10 per trick of difference). **Both exact: +20 bonus.**
 
 - *Example, round 3:* you bid 1 for yourself and 0 on Anna.
@@ -156,6 +158,8 @@ When you bid, you may also **bet on how many tricks one other player will win**.
 **Code:** extend the `bid` action with an optional `sideBet: { target, tricks }` (engine `Action`, `ClientAction`, `parseMessage`). Add `sideBets` to `GameState`. `getPlayerView` shows only your own side bet until `roundOver`. Validate: target ≠ you, 0 ≤ tricks ≤ round. `finishRound` adds the side-bet score and bonus to the breakdown. The bid panel in `table.tsx` gets an accept/decline step, a player picker and number buttons.
 
 ### EX6 · Teams (~6 h)
+
+> **Built 4 Nov 2026** (D-037), experimental and off by default. Tied teams: all their players play the dice duel.
 
 **Even player counts only.** You play with the player sitting opposite you: seat *i* is paired with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6). Everyone still bids and scores individually. **The team score is the sum, and the highest team wins.** Partners can't see each other's cards.
 
@@ -214,4 +218,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | D02/O02 | Keyboard play check: focus now follows your turn for keyboard players (D-034), clearer card focus ring, a keyboard-only browser test; the server logs rejected moves. All tests run muted (Chrome `--mute-audio` plus the game's own sound off). 85 engine + 26 server + 3 browser tests |
 | 2026-11-04 | X02 | 7–12 players on a phone: compact seat chips, small trick cards and a one-line trump panel, so a 12-player table fits one 375 px screen down to your hand (D-035). Checked at 320 px, 375 px and desktop, through a full round with its summary; new browser test |
 | 2026-11-04 | EX4 | Half-blind bidding built as the first experimental modifier, with a shared UI for special modes: header badge, per-seat extras with mini cards (the cards that player can't see), face-down cards in your hand that flip on reveal; works on phone chips (D-036). 92 engine + 27 server + 5 browser tests |
+| 2026-11-04 | EX5/EX6 | Side bets and teams built as experimental modifiers on the shared mode UI: team badges and a team score strip, a side-bet picker in the bid panel with a marker on the target's seat and a summary column (D-037, D-038). Fixed a wide round summary spilling out of the table on phones. 98 engine + 27 server + 6 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

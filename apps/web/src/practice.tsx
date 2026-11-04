@@ -68,6 +68,8 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
   const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
   const [afterWizard, setAfterWizard] = useState(true);
   const [halfBlind, setHalfBlind] = useState(false);
+  const [teams, setTeams] = useState(false);
+  const [sideBets, setSideBets] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const options = {
@@ -77,7 +79,7 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
     trumpRule,
     mayTrumpInsteadOfFollowing: mayTrump,
     colourAfterWizardLead: afterWizard,
-    modifiers: { halfBlind },
+    modifiers: { halfBlind, teams, sideBets },
   };
 
   const start = () => {
@@ -115,6 +117,10 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
         setAfterWizard={setAfterWizard}
         halfBlind={halfBlind}
         setHalfBlind={setHalfBlind}
+        teams={teams}
+        setTeams={setTeams}
+        sideBets={sideBets}
+        setSideBets={setSideBets}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}
@@ -141,6 +147,10 @@ type SettingsProps = {
   setAfterWizard?: (v: boolean) => void;
   halfBlind: boolean;
   setHalfBlind?: (v: boolean) => void;
+  teams: boolean;
+  setTeams?: (v: boolean) => void;
+  sideBets: boolean;
+  setSideBets?: (v: boolean) => void;
 };
 
 function RuleToggle(props: {
@@ -214,6 +224,22 @@ export function SettingsFields(p: SettingsProps) {
           onChange={(v) => p.setHalfBlind?.(v)}
           on="While bidding, half your cards (rounded down) lie face down for you, but everyone else can see them, and you see theirs. All cards turn over once the last bid is in."
           off="Off: you see your whole hand while bidding."
+        />
+        <RuleToggle
+          title="Teams"
+          checked={p.teams}
+          disabled={ro}
+          onChange={(v) => p.setTeams?.(v)}
+          on={`You play with the player sitting opposite you (seat 1 with seat ${Math.max(2, p.playerCount / 2 + 1)}, …). Everyone still bids and scores alone; the team with the highest total wins.${p.playerCount % 2 ? ` Needs an even number of players (now ${p.playerCount}).` : ''}`}
+          off="Off: everyone plays for themselves."
+        />
+        <RuleToggle
+          title="Side bets"
+          checked={p.sideBets}
+          disabled={ro}
+          onChange={(v) => p.setSideBets?.(v)}
+          on="With your bid you may also bet how many tricks one other player wins. It stays secret until the round ends and scores like a bid (exact: 20 + 10 per trick, else −10 per trick off). Bid and side bet both exact: +20 more."
+          off="Off: just your own bid."
         />
       </fieldset>
       {p.playerCount === 12 && (

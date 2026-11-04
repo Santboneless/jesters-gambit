@@ -126,6 +126,20 @@ Optional rules the host ticks under **Experimental modifiers** (lobby, solo and 
 4. Bots bid on the cards they can see, count each hidden card as an average card, and use the other players' hidden cards as known cards.
 5. The hidden cards come from their own random stream of the game seed, so the deal itself is the same with the modifier on or off.
 
+**Teams (EX6, built 2026-11-04).**
+1. Even player counts only (the game won't start otherwise). You play with the player sitting **opposite** you: seat *i* with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6).
+2. Everyone still bids, plays and scores alone; partners can't see each other's cards (with half-blind, you see your partner's hidden cards like everyone else's).
+3. The **team total** (sum of the partners' scores) decides: the highest team wins.
+4. If two or more teams tie for first, **all players of those teams** play the dice duel (§8); the team of the player whose number comes up wins.
+
+**Side bets (EX5, built 2026-11-04).**
+1. With your bid you may also bet how many tricks **one other player** wins this round, or choose "No bet".
+2. Side bets are **secret** until the round ends; then the summary shows them.
+3. A side bet scores like a bid on that player's tricks: exact = 20 + 10 per trick, otherwise −10 per trick off.
+4. If your own bid **and** your side bet are both exact: **+20 bonus**.
+5. *Example, round 3:* you bid 1 and bet 0 on Anna. You win 2, Anna 0: −10 + 20 = **+10**. You win 1, Anna 0: 30 + 20 + 20 = **+70**. You win 0, Anna 1: −10 − 10 = **−20**.
+6. Bots never make side bets.
+
 ## Decided questions
 
 | # | Question | Decision (2026-11-01) |

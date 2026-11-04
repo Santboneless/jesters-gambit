@@ -9,6 +9,8 @@ import {
   getPlayerView,
   legalPlays,
   legalPlaysInState,
+  scoreForRound,
+  scoreSideBet,
 } from '../src/index.ts';
 import type { Action, GameState } from '../src/index.ts';
 import { players } from './helpers.ts';
@@ -581,5 +583,107 @@ describe('half-blind bidding (EX4)', () => {
     const s = simulate(5, 77, blind);
     assert.equal(s.phase, 'gameOver');
     assert.equal(s.history.length, s.config.rounds);
+  });
+});
+
+describe('teams (EX6)', () => {
+  const teams = { modifiers: { teams: true } };
+
+  test('need an even number of players', () => {
+    assert.throws(() => createConfig({ playerCount: 5, ...teams }), /even number/);
+    assert.equal(createConfig({ playerCount: 6, ...teams }).modifiers?.teams, true);
+  });
+
+  test('seat i plays with seat i + n/2; team totals are the sum of the partners', () => {
+    const s = simulateUntil(6, 4, (g) => g.round === 3 && g.phase === 'bidding', teams);
+    const v = getPlayerView(s, 'p0');
+    assert.deepEqual(v.players.map((p) => p.team), [0, 1, 2, 0, 1, 2]);
+    assert.deepEqual(v.teamScores, [0, 1, 2].map((t) => s.scores[`p${t}`]! + s.scores[`p${t + 3}`]!));
+    assert.equal(getPlayerView(simulateUntil(4, 4, (g) => g.round === 2, {}), 'p0').teamScores, null);
+  });
+
+  test('the best team wins; a tie between teams goes to a dice duel of their players', () => {
+    let untied: GameState | null = null;
+    let tied: GameState | null = null;
+    for (let seed = 1; seed < 600 && !(untied && tied); seed++) {
+      const s = simulateUntil(4, seed, (g) => g.phase === 'duel' || g.phase === 'gameOver', teams);
+      if (s.phase === 'gameOver' && !untied) untied = s;
+      if (s.phase === 'duel' && !tied) tied = s;
+    }
+    assert.ok(untied && tied, 'need one untied and one tied game');
+
+    const totals = getPlayerView(untied, 'p0').teamScores!;
+    const v = getPlayerView(untied, 'p0');
+    assert.equal(v.winnerTeam, totals.indexOf(Math.max(...totals)));
+    assert.equal(v.players.find((p) => p.id === v.winner)!.team, v.winnerTeam);
+
+    // Both teams tied: all four players are in the duel (individual scores may differ).
+    const tv = getPlayerView(tied, 'p0');
+    assert.equal(tv.teamScores![0], tv.teamScores![1]);
+    assert.deepEqual(tied.duel!.players, ['p0', 'p1', 'p2', 'p3']);
+    let s = tied;
+    while (s.phase === 'duel') s = must(s, { type: 'duelGuess', playerId: currentPlayerId(s)!, guess: freeGuess(s) });
+    const end = getPlayerView(s, 'p0');
+    assert.equal(end.winnerTeam, end.players.find((p) => p.id === s.duel!.winner)!.team);
+  });
+});
+
+describe('side bets (EX5)', () => {
+  const bets = { modifiers: { sideBets: true } };
+  const atBidding = (opts: object, seed = 5) => simulateUntil(4, seed, (g) => g.round === 3 && g.phase === 'bidding', opts);
+
+  test('scoring examples from the roadmap (round 3: bid 1 for yourself, 0 on Anna)', () => {
+    const total = (won: number, annaWon: number) => {
+      const { points, bonus } = scoreSideBet(1, won, 0, annaWon);
+      return scoreForRound(1, won) + points + bonus;
+    };
+    assert.equal(total(2, 0), 10); // −10 + 20
+    assert.equal(total(1, 0), 70); // +30 + 20 + 20 bonus
+    assert.equal(total(0, 1), -20); // −10 − 10
+  });
+
+  test('invalid side bets are refused: modifier off, on yourself, unknown player, too many tricks', () => {
+    const off = atBidding({});
+    const me = currentPlayerId(off)!;
+    const other = off.players.find((p) => p.id !== me)!.id;
+    const code = (s: GameState, sideBet: { target: string; tricks: number }) => {
+      const r = applyAction(s, { type: 'bid', playerId: currentPlayerId(s)!, bid: 0, sideBet });
+      return !r.ok && r.error.code;
+    };
+    assert.equal(code(off, { target: other, tricks: 1 }), 'INVALID_SIDE_BET');
+    const on = atBidding(bets);
+    const actor = currentPlayerId(on)!;
+    const target = on.players.find((p) => p.id !== actor)!.id;
+    assert.equal(code(on, { target: actor, tricks: 1 }), 'INVALID_SIDE_BET');
+    assert.equal(code(on, { target: 'nobody', tricks: 1 }), 'INVALID_SIDE_BET');
+    assert.equal(code(on, { target, tricks: 4 }), 'INVALID_SIDE_BET');
+    assert.ok(applyAction(on, { type: 'bid', playerId: actor, bid: 0, sideBet: { target, tricks: 3 } }).ok);
+  });
+
+  test('secret until the round ends, then scored and shown in the round result', () => {
+    let s = atBidding(bets);
+    const bettor = currentPlayerId(s)!;
+    const target = s.players.find((p) => p.id !== bettor)!.id;
+    s = must(s, { type: 'bid', playerId: bettor, bid: 1, sideBet: { target, tricks: 1 } });
+    assert.deepEqual(getPlayerView(s, bettor).mySideBet, { target, tricks: 1 });
+    for (const p of s.players.filter((p) => p.id !== bettor)) {
+      const v = getPlayerView(s, p.id);
+      assert.equal(v.mySideBet, null);
+      assert.ok(!JSON.stringify(v).includes(`"tricks":1`), 'no one else sees the side bet');
+    }
+    while (s.phase !== 'roundOver') {
+      const pid = currentPlayerId(s)!;
+      if (s.phase === 'bidding') s = applyAction(s, { type: 'bid', playerId: pid, bid: 0 }).ok ? must(s, { type: 'bid', playerId: pid, bid: 0 }) : must(s, { type: 'bid', playerId: pid, bid: 1 });
+      else if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: pid, suit: 'clubs' });
+      else s = must(s, { type: 'play', playerId: pid, cardId: legalPlaysInState(s, pid)[0]!.id });
+    }
+    const r = s.history.at(-1)!;
+    const bet = r.sideBets![bettor]!;
+    const expected = scoreSideBet(1, r.tricksWon[bettor]!, 1, r.tricksWon[target]!);
+    assert.deepEqual(bet, { target, tricks: 1, ...expected });
+    assert.equal(r.scoreDelta[bettor], scoreForRound(1, r.tricksWon[bettor]!) + expected.points + expected.bonus);
+    // Players without a side bet score as usual, and the next round starts with no side bets.
+    for (const p of s.players.filter((p) => p.id !== bettor)) assert.equal(r.scoreDelta[p.id], scoreForRound(r.bids[p.id]!, r.tricksWon[p.id]!));
+    assert.deepEqual(must(s, { type: 'startNextRound' }).sideBets, {});
   });
 });

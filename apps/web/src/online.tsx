@@ -352,6 +352,8 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           trumpRule={s.trumpRule}
           afterWizard={s.colourAfterWizardLead ?? true}
           halfBlind={s.halfBlind ?? false}
+          teams={s.teams ?? false}
+          sideBets={s.sideBets ?? false}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
@@ -360,6 +362,8 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 setTrumpRule: (trumpRule: TrumpRule) => update({ trumpRule }),
                 setAfterWizard: (v: boolean) => update({ colourAfterWizardLead: v }),
                 setHalfBlind: (v: boolean) => update({ halfBlind: v }),
+                setTeams: (v: boolean) => update({ teams: v }),
+                setSideBets: (v: boolean) => update({ sideBets: v }),
               }
             : {})}
         />

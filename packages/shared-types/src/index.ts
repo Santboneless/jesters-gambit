@@ -2,7 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import type { BotLevel, GameState, PlayerView, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
 export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
@@ -73,6 +73,10 @@ export type GameSettings = {
   colourAfterWizardLead: boolean;
   /** Experimental modifier EX4: half your cards are face down for you while bidding; the others see them. */
   halfBlind: boolean;
+  /** Experimental modifier EX6: partners sit opposite each other; the team total wins (even player counts). */
+  teams: boolean;
+  /** Experimental modifier EX5: with your bid, optionally bet on another player's tricks. */
+  sideBets: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -82,6 +86,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   mayTrumpInsteadOfFollowing: true,
   colourAfterWizardLead: true,
   halfBlind: false,
+  teams: false,
+  sideBets: false,
 };
 
 export type RoomView = {
@@ -94,7 +100,7 @@ export type RoomView = {
 /** A game action as sent by a client. The server adds the playerId from the session. */
 export type ClientAction =
   | { type: 'chooseTrump'; suit: Suit }
-  | { type: 'bid'; bid: number }
+  | { type: 'bid'; bid: number; sideBet?: SideBet | null }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
 

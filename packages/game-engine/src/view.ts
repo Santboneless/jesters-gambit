@@ -2,7 +2,7 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { currentPlayerId, gameWinner, legalPlaysInState } from './game.ts';
+import { currentPlayerId, gameWinner, legalPlaysInState, teamOfSeat, teamTotals, winningTeam } from './game.ts';
 import type {
   Card,
   CompletedTrick,
@@ -14,6 +14,7 @@ import type {
   Player,
   PlayerId,
   RoundResult,
+  SideBet,
   TrumpState,
 } from './types.ts';
 
@@ -24,6 +25,8 @@ export type PublicPlayer = Player & {
   tricksWon: number;
   score: number;
   isDealer: boolean;
+  /** Teams (EX6): team number (0, 1, …); null when teams are off. */
+  team: number | null;
 };
 
 export type PlayerView = {
@@ -43,6 +46,8 @@ export type PlayerView = {
   hiddenCount: number;
   /** Half-blind (EX4): the other players' hidden cards, which you can see while they can't. */
   othersHidden: Record<PlayerId, Card[]>;
+  /** Side bets (EX5): your own side bet this round (the others' stay secret until the round result). */
+  mySideBet: SideBet | null;
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
@@ -50,11 +55,15 @@ export type PlayerView = {
   duel: DuelState | null;
   /** Set at game over. */
   winner: PlayerId | null;
+  /** Teams (EX6): each team's total score by team number, and the winning team at game over. */
+  teamScores: number[] | null;
+  winnerTeam: number | null;
 };
 
 /** Pass `null` for a spectator view (no private hand). */
 export function getPlayerView(state: GameState, viewer: PlayerId | null): PlayerView {
   const toAct = currentPlayerId(state);
+  const teams = !!state.config.modifiers?.teams;
   const hidden = state.hidden ?? {};
   const mine = new Set(viewer ? (hidden[viewer] ?? []) : []);
   const fullHand = viewer ? (state.hands[viewer] ?? []) : [];
@@ -86,6 +95,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
       tricksWon: state.tricksWon[p.id] ?? 0,
       score: state.scores[p.id] ?? 0,
       isDealer: seat === state.dealerIndex,
+      team: teams ? teamOfSeat(seat, state.players.length) : null,
     })),
     currentPlayer: toAct,
     trump: state.trump,
@@ -94,9 +104,12 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     hand,
     hiddenCount: fullHand.length - hand.length,
     othersHidden,
+    mySideBet: (viewer && state.sideBets?.[viewer]) || null,
     legalCardIds: legal,
     history: state.history,
     duel: state.duel ?? null,
     winner: gameWinner(state),
+    teamScores: teams ? teamTotals(state) : null,
+    winnerTeam: winningTeam(state),
   });
 }

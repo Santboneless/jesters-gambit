@@ -347,6 +347,9 @@ describe('input validation', () => {
       '{"t":"settings","settings":{"preset":"x","forbidBidSumEqualsHandSize":false,"trumpRule":"standard"}}']) {
       assert.equal(parseMessage(bad), null, bad);
     }
+    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":"p_1","tricks":0}}}'),
+      { t: 'action', actionId: 'x', action: { type: 'bid', bid: 1, sideBet: { target: 'p_1', tricks: 0 } } });
+    assert.equal(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":5}}}'), null);
     assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":7}}'),
       { t: 'action', actionId: 'x', action: { type: 'duelGuess', guess: 7 } });
     const c = new FakeClient();

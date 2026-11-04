@@ -201,3 +201,34 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
   await expect(page.locator('.hand button.cardbtn')).toHaveCount(2);
   await expect(page.locator('.seat-hidden')).toHaveCount(0);
 });
+
+test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Teams', { exact: true }).click();
+  await page.getByText('Side bets', { exact: true }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText(['Side bets', 'Teams']);
+
+  // Four players: two teams of two, and a team score strip.
+  await expect(page.locator('.seat .team-badge')).toHaveText(['Team A', 'Team B', 'Team A', 'Team B']);
+  await expect(page.locator('.team-strip .team-score')).toHaveCount(2);
+
+  // Your turn to bid: the bids wait until a side bet is complete (or "No bet").
+  const picker = page.getByRole('group', { name: 'Side bet' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  const target = picker.locator('.sb-btn').nth(1);
+  const targetName = (await target.textContent())!;
+  await target.click();
+  await expect(page.locator('.prompt button.bid').first()).toBeDisabled();
+  await picker.locator('.sb-btn.num').first().click();
+  await page.locator('.prompt button.bid:enabled').first().click();
+  await expect(page.locator('.seat', { hasText: targetName }).locator('.sb-marker')).toHaveText('your bet: 0');
+
+  // Round 1 ends (one card each): the summary shows the side bet and its points.
+  await autoplay(page, 2);
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 30_000 });
+  await stopAutoplay(page);
+  await expect(page.locator('.summary th', { hasText: 'Side bet' })).toBeVisible();
+  await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName })).toContainText(/[+-]\d+/);
+});

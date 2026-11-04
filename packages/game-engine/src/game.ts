@@ -19,6 +19,7 @@ import type {
   Player,
   PlayerId,
   RoundResult,
+  SideBet,
   TrumpState,
 } from './types.ts';
 
@@ -83,6 +84,7 @@ function startRound(prev: GameState): GameState {
   s.stock = deck.slice(next);
 
   s.bids = Object.fromEntries(s.players.map((p) => [p.id, null]));
+  s.sideBets = {};
   s.tricksWon = Object.fromEntries(s.players.map((p) => [p.id, 0]));
   s.currentTrick = [];
   s.completedTricks = [];
@@ -147,7 +149,7 @@ export function applyAction(state: GameState, action: Action): ActionResult {
     case 'chooseTrump':
       return chooseTrump(state, action.playerId, action.suit);
     case 'bid':
-      return placeBid(state, action.playerId, action.bid);
+      return placeBid(state, action.playerId, action.bid, action.sideBet ?? null);
     case 'play':
       return playCard(state, action.playerId, action.cardId);
     case 'duelGuess':
@@ -181,12 +183,22 @@ function chooseTrump(state: GameState, playerId: PlayerId, suit: unknown): Actio
   return { ok: true, state: s };
 }
 
-function placeBid(state: GameState, playerId: PlayerId, bid: unknown): ActionResult {
+function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: SideBet | null): ActionResult {
   if (state.phase !== 'bidding') return fail('WRONG_PHASE', 'not in bidding phase');
   const err = checkTurn(state, playerId);
   if (err) return { ok: false, error: err };
   if (typeof bid !== 'number' || !Number.isInteger(bid) || bid < 0 || bid > state.round) {
     return fail('INVALID_BID', `bid must be an integer from 0 to ${state.round}`);
+  }
+  if (sideBet) {
+    if (!state.config.modifiers?.sideBets) return fail('INVALID_SIDE_BET', 'side bets are not on in this game');
+    const { target, tricks } = sideBet;
+    if (target === playerId || !state.players.some((p) => p.id === target)) {
+      return fail('INVALID_SIDE_BET', 'a side bet is on another player at the table');
+    }
+    if (typeof tricks !== 'number' || !Number.isInteger(tricks) || tricks < 0 || tricks > state.round) {
+      return fail('INVALID_SIDE_BET', `a side bet is a number of tricks from 0 to ${state.round}`);
+    }
   }
 
   const placed = Object.values(state.bids).filter((b): b is number => b !== null);
@@ -200,6 +212,7 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown): ActionRes
 
   const s = clone(state);
   s.bids[playerId] = bid;
+  if (sideBet) s.sideBets = { ...s.sideBets, [playerId]: { target: sideBet.target, tricks: sideBet.tricks } };
   if (isLastBidder) {
     s.hidden = {}; // half-blind: everyone sees their whole hand again
     s.phase = 'playing';
@@ -260,7 +273,14 @@ function finishRound(s: GameState): void {
   };
   for (const { id } of s.players) {
     const bid = s.bids[id] as number;
-    const delta = scoreForRound(bid, s.tricksWon[id] ?? 0);
+    let delta = scoreForRound(bid, s.tricksWon[id] ?? 0);
+    // Side bet (EX5): scored like a bid on the target's tricks; both exact earns a bonus.
+    const bet = s.sideBets?.[id];
+    if (bet) {
+      const { points, bonus } = scoreSideBet(bid, s.tricksWon[id] ?? 0, bet.tricks, s.tricksWon[bet.target] ?? 0);
+      (result.sideBets ??= {})[id] = { ...bet, points, bonus };
+      delta += points + bonus;
+    }
     result.bids[id] = bid;
     result.scoreDelta[id] = delta;
     s.scores[id] = (s.scores[id] ?? 0) + delta;
@@ -271,9 +291,13 @@ function finishRound(s: GameState): void {
     s.phase = 'roundOver';
     return;
   }
-  const best = Math.max(...s.players.map((p) => s.scores[p.id] ?? 0));
-  const tied = s.players.filter((p) => s.scores[p.id] === best).map((p) => p.id);
-  if (tied.length < 2) {
+  // Teams: the best team total wins; tied teams send all their players to the dice duel.
+  const totals = s.config.modifiers?.teams ? teamTotals(s) : null;
+  const scoreOf = (seat: number) => (totals ? totals[teamOfSeat(seat, s.players.length)]! : (s.scores[s.players[seat]!.id] ?? 0));
+  const best = Math.max(...s.players.map((_, seat) => scoreOf(seat)));
+  const tied = s.players.filter((_, seat) => scoreOf(seat) === best).map((p) => p.id);
+  const tiedSides = totals ? totals.filter((t) => t === best).length : tied.length;
+  if (tiedSides < 2) {
     s.phase = 'gameOver';
     return;
   }
@@ -282,12 +306,40 @@ function finishRound(s: GameState): void {
   s.turnIndex = seatOf(s, tied[0] as PlayerId);
 }
 
-/** The game's winner: the duel winner, else the only player with the highest total. Null before the end. */
+/**
+ * The game's winner: the duel winner, else the only player with the highest total. Null before the end.
+ * Teams: the winning team's first player (see `winningTeam`).
+ */
 export function gameWinner(state: GameState): PlayerId | null {
   if (state.phase !== 'gameOver') return null;
   if (state.duel) return state.duel.winner;
+  if (state.config.modifiers?.teams) {
+    const team = winningTeam(state);
+    return state.players.find((_, seat) => teamOfSeat(seat, state.players.length) === team)?.id ?? null;
+  }
   const best = Math.max(...state.players.map((p) => state.scores[p.id] ?? 0));
   return state.players.find((p) => state.scores[p.id] === best)?.id ?? null;
+}
+
+/** Teams (EX6): seat i plays with seat i + n/2, so team = seat mod n/2 (teams 0 … n/2 − 1). */
+export function teamOfSeat(seat: number, playerCount: number): number {
+  return seat % (playerCount / 2);
+}
+
+/** Teams (EX6): each team's total score, by team number. */
+export function teamTotals(state: GameState): number[] {
+  const totals = Array.from({ length: state.players.length / 2 }, () => 0);
+  state.players.forEach((p, seat) => (totals[teamOfSeat(seat, state.players.length)]! += state.scores[p.id] ?? 0));
+  return totals;
+}
+
+/** Teams (EX6): the winning team at game over (after a duel: the duel winner's team), else null. */
+export function winningTeam(state: GameState): number | null {
+  if (state.phase !== 'gameOver' || !state.config.modifiers?.teams) return null;
+  const n = state.players.length;
+  if (state.duel?.winner) return teamOfSeat(seatOf(state, state.duel.winner), n);
+  const totals = teamTotals(state);
+  return totals.indexOf(Math.max(...totals));
 }
 
 function duelGuess(state: GameState, playerId: PlayerId, guess: unknown): ActionResult {
@@ -325,6 +377,14 @@ function duelGuess(state: GameState, playerId: PlayerId, guess: unknown): Action
 
 function seatOf(s: GameState, id: PlayerId): number {
   return s.players.findIndex((p) => p.id === id);
+}
+
+/** Side bets (EX5): extra points when your bid and your side bet are both exact. */
+export const SIDE_BET_BONUS = 20;
+
+/** Side bets (EX5): the side bet scores like a bid on the target's tricks; both exact adds the bonus. */
+export function scoreSideBet(bid: number, won: number, betTricks: number, targetWon: number): { points: number; bonus: number } {
+  return { points: scoreForRound(betTricks, targetWon), bonus: bid === won && betTricks === targetWon ? SIDE_BET_BONUS : 0 };
 }
 
 function fail(code: ErrorCode, message: string): ActionResult {

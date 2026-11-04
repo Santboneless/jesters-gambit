@@ -21,8 +21,17 @@ export type GameMode = 'original' | 'expanded';
  * Experimental modifiers (ROADMAP "Experimental features"): optional rules the host switches on.
  * - halfBlind (EX4): while bidding, ⌊round / 2⌋ of your cards are face down for you, but the
  *   others can see them (and you see theirs). They are revealed once the last bid is in.
+ * - teams (EX6): even player counts only; seat i plays with seat i + n/2. Everyone scores alone,
+ *   the team total decides the winner.
+ * - sideBets (EX5): with your bid you may bet how many tricks one other player wins. Secret until
+ *   the round ends; scored like a bid, and +20 more when your bid and your side bet are both exact.
  */
-export type Modifiers = { halfBlind: boolean };
+export type Modifiers = { halfBlind: boolean; teams: boolean; sideBets: boolean };
+
+/** Side bets (EX5): "`target` wins exactly `tricks` tricks this round". */
+export type SideBet = { target: PlayerId; tricks: number };
+/** Side bets (EX5): how a side bet scored, in the round result. */
+export type SideBetResult = SideBet & { points: number; bonus: number };
 
 /** Deck composition. Ranks run 1..maxRank in each of the four suits. */
 export type DeckSpec = { maxRank: number; wizards: number; jesters: number };
@@ -94,6 +103,8 @@ export type RoundResult = {
   tricksWon: Record<PlayerId, number>;
   scoreDelta: Record<PlayerId, number>;
   totals: Record<PlayerId, number>;
+  /** Side bets (EX5): each player's side bet and its points (included in scoreDelta). Made public here. */
+  sideBets?: Record<PlayerId, SideBetResult>;
 };
 
 /** Faces of the die used in the tie-break duel. */
@@ -149,11 +160,13 @@ export type GameState = {
    * Secret from their owner; visible to everyone else. Empty when the modifier is off.
    */
   hidden?: Record<PlayerId, string[]>;
+  /** Side bets (EX5): secret until the round ends; each player sees only their own. */
+  sideBets?: Record<PlayerId, SideBet>;
 };
 
 export type Action =
   | { type: 'chooseTrump'; playerId: PlayerId; suit: Suit }
-  | { type: 'bid'; playerId: PlayerId; bid: number }
+  | { type: 'bid'; playerId: PlayerId; bid: number; sideBet?: SideBet | null }
   | { type: 'play'; playerId: PlayerId; cardId: string }
   | { type: 'duelGuess'; playerId: PlayerId; guess: number }
   | { type: 'startNextRound' };
@@ -168,6 +181,7 @@ export type ErrorCode =
   | 'CARD_NOT_IN_HAND'
   | 'MUST_FOLLOW_SUIT'
   | 'INVALID_GUESS'
+  | 'INVALID_SIDE_BET'
   | 'GUESS_TAKEN'
   | 'INVALID_ACTION';
 
