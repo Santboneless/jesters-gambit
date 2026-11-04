@@ -6,6 +6,8 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | File | What |
 |---|---|
 | `sprites.py` | 16×16 figures for ranks 1–13, Wizard, Jester, 9×9 suit icons, card-back emblem, palettes |
+| `figures_high.py` | 16×16 figures for ranks 14–30 (Griffin … Titan), merged into `sprites.FIGURES` |
+| `preview.py` | Renders all figures, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14 30` |
 | `scenery.py` | Castle tower generator, score shield + 3×5 pixel digits (also used for the design canvas) |
 | `export_ts.py` | Writes `apps/web/src/art/data.ts` |
 | `textures.py` | Writes `apps/web/src/art/textures.css` (parchment edge, paper speckles, stars, battlements) |

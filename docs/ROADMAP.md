@@ -33,9 +33,9 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-042), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-043), backlog, hosting guide |
 
-**Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · figures for ranks 14–27 (D01).
+**Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`).
 
 ## Gates, in order
 
@@ -47,7 +47,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | **M3 · Complete match** | 3–6 guests finish a full match online with bidding, trumps, specials and score history | 🟢 full games played with friends over the tunnel; their feedback led to the animations, pacing and sound work. Score history (F04) and the tie-break dice duel (F06) done on 3 Nov. Remaining: play one full game with friends on the new build |
 | **M4 · Reliability** | Reconnect, timeouts, invalid/duplicate action handling, automated browser test | 🟢 reconnect, seat reclaim, duplicate handling, server-run round breaks and misclick guards done (15 server tests). Bot stand-in for absent players done (B01). Browser tests in CI done (Q02): online game with a bot, a server crash + reconnect, solo at 320 px |
 | **M5 · Original beta** | Friends play full 3–6-player games on a hosted build; P0 bugs fixed | 🟡 H01 (durable rooms) done; H02 is ready to deploy (Dockerfile, `fly.toml`, `docs/DEPLOY.md`): needs the Fly account and the first `fly deploy`. **Scope gate**: if late, the 7–12 mode waits |
-| **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | 🟡 the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Phone layout for 7–12 done (X02, D-035). Balance metrics logged per game and a bot comparison (X03, `docs/BALANCE.md`). Remaining: ranks 14–27 art; playtests with people |
+| **M6 · Expanded alpha** | 7–12 presets playable; adaptive table; balance metrics logged | 🟡 the engine and the lobby already support 7–12 players and the three 12-player decks, playable in practice. Phone layout for 7–12 done (X02, D-035). Balance metrics logged per game and a bot comparison (X03, `docs/BALANCE.md`). Figures for ranks 14–30 done (D01). Remaining: playtests with people |
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
 | **M8 · Experimental modifiers** | The modifiers in [Experimental features](#experimental-features-after-m5) can be switched on in the lobby, combine as listed, and have engine tests | ⚪ ideas only. Same scope gate: nothing here starts before M5 |
 
@@ -232,4 +232,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | EX0/EX7/EX8 | Round flow refactored (bids → double-edged sword → reveal → hands pass → play); double-edged sword and absolute chaos built with their own panels, seat labels and summary columns; every modifier combines (bots play whole games with all of them on) (D-039, D-040). 109 engine + 27 server + 7 browser tests |
 | 2026-11-04 | EX2/EX3 | Owner decisions answered (Wizard/Jester ids Z/N; colours in the deck spec; custom deck only with the modifier). Extra colours Pearl and Onyx with new suit art, cards per colour, fewer rounds for any game; How-to-play gained the dice duel and the special modes (D-041). 114 engine + 28 server + 8 browser tests |
 | 2026-11-04 | X03 | Playtest metrics from the design notes: computed by the engine, one anonymous line per finished game in `metrics.jsonl` (with pacing), and a bot comparison of six deck configurations. Bots suggest Wizards decide about half the tricks at 12 players (two thirds with "more specials"); try "fewer specials" with people first (D-042, `docs/BALANCE.md`). 118 engine + 30 server tests |
+| 2026-11-04 | D01 | Figures for ranks 14–30, from Griffin to Titan, with fitting voices and effects; the placeholder is gone from the 12-player decks (D-043) |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

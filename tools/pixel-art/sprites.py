@@ -262,6 +262,10 @@ FIGURES = {
  ]),
 }
 
+# Ranks 14-30 (D01) live in their own file.
+from figures_high import FIGURES_HIGH  # noqa: E402
+FIGURES.update(FIGURES_HIGH)
+
 SPECIALS = {
  'wizard': ('Wizard', [
   "........KK......",

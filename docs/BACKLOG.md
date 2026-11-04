@@ -7,7 +7,7 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | ID | Work package | Role | Hours | Depends on | Gate | Status | Acceptance criteria |
 |---|---|---|---|---|---|---|---|
 | P01 | Scope + rules checklist | D | 10 | – | M0 | ✅ | Q1–Q6 answered on 2026-11-01 (RULES.md "Decided questions", D-019…D-022). Name chosen: Jester's Gambit (D-023). 3-way ties: the duel decides only the winner (D-031) |
-| D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | 🟡 | Pixel card set, castle table and score shields designed on the design canvas and built into the game (D-014). Remaining: figures for ranks 14–27, a more compact 12-player phone layout |
+| D01 | Wireframes + base design tokens | D | 18 | P01 | M0 | ✅ | Pixel card set, castle table and score shields designed on the design canvas and built into the game (D-014). Figures for ranks 14–30 (Griffin, Golem, Minotaur, Hydra, Basilisk, Kraken, Phoenix, Lich, Giant, Unicorn, Cyclops, Sphinx, Siren, Archmage, Angel, Demon, Titan; D-043) and the compact 12-player phone layout (X02) are done |
 | E01 | Deal/trump/trick/scoring core | A | 28 | P01 | M1 | ✅ | `packages/game-engine`; RULES.md reference cases R1–R12 pass |
 | E02 | Legal moves + state-transition guards | A | 20 | E01 | M1 | ✅ | R13: every illegal action rejected with a code; input state never mutated |
 | Q01 | Unit tests / rule edge matrix | A+D | 18 | E02 | M1 | 🟡 | 68 engine tests: deck, specials, follow-suit, trump (both house rules), bidding/scoring rows of the test matrix covered. Remaining: review, plus extra cases found while playtesting |

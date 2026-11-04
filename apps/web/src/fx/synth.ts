@@ -190,8 +190,14 @@ function jesterVoice(a: A) {
 
 /** Ranks above 13 (12-player decks) reuse the five strongest voices, climbing in pitch. */
 export function voiceRank(rank: number): number {
-  return rank <= 13 ? rank : 9 + ((rank - 14) % 5);
+  return rank <= 13 ? rank : (HIGH_VOICE[rank] ?? 9 + ((rank - 14) % 5));
 }
+/**
+ * Figures 14–30 (D01) borrow the voice and effect of a figure 1–13 that suits them: heavy ones shake the
+ * table like the Troll, fiery ones burn like the Dragon, dark magic sounds like the Necromancer.
+ * The others cycle through the strongest voices (9–13), a little higher in pitch for higher ranks.
+ */
+const HIGH_VOICE: Record<number, number> = { 15: 9, 16: 9, 20: 13, 21: 10, 22: 9, 27: 6, 28: 5, 29: 10, 30: 13 };
 
 /** The card's own little sound. */
 export function cardVoice(card: Card) {
