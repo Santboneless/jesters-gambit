@@ -1,0 +1,150 @@
+// The in-game Menu button (top right of the table). One button instead of a row of them:
+// Resume, New game (solo only, same settings), Scoreboard, Sound, How to play, Main menu
+// (and End game for everyone, for an online host). Anything that loses a game asks first.
+import { useEffect, useState } from 'react';
+import type { ReactNode } from 'react';
+import { ConfirmDialog, Modal } from './dialog.tsx';
+import { SoundPanel } from './fx/SoundControl.tsx';
+import { play } from './fx/audio.ts';
+
+export type MenuOptions = {
+  /** Shown at the top of the menu, e.g. "Solo vs bots" or "Room ABCD". */
+  title: string;
+  /** Solo only: start again with the same players and settings. */
+  onNewGame?: () => void;
+  onRules?: () => void;
+  onMainMenu: () => void;
+  /** What leaving means (asked before leaving). No message: leave without asking (e.g. after the game). */
+  leaveMessage?: ReactNode;
+  /** Online host: end the game for everyone and go back to the lobby. */
+  onEndForAll?: () => void;
+  /** Called when the menu opens or closes (solo pauses the bots while it is open). */
+  onOpenChange?: (open: boolean) => void;
+};
+
+type View = 'main' | 'scores' | 'sound' | 'new' | 'leave' | 'end';
+
+function MenuIcon() {
+  return (
+    <svg viewBox="0 0 10 10" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M1 2h8v1H1zM1 4.5h8v1H1zM1 7h8v1H1z" fill="currentColor" />
+    </svg>
+  );
+}
+
+export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreboard: ReactNode }) {
+  const [view, setView] = useState<View | null>(null);
+  const open = view !== null;
+  const { onOpenChange } = options;
+  useEffect(() => {
+    onOpenChange?.(open);
+  }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
+  // In a game the corner speaker is hidden: Sound lives in this menu.
+  useEffect(() => {
+    document.body.classList.add('in-game');
+    return () => document.body.classList.remove('in-game');
+  }, []);
+
+  const close = () => setView(null);
+  const go = (v: View) => {
+    play('page');
+    setView(v);
+  };
+  const leave = () => {
+    if (options.leaveMessage) go('leave');
+    else {
+      close();
+      options.onMainMenu();
+    }
+  };
+
+  return (
+    <>
+      <button className="menu-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => go('main')}>
+        <MenuIcon /> Menu
+      </button>
+
+      {view === 'main' && (
+        <Modal title="Menu" onClose={close} className="game-menu">
+          <p className="menu-sub muted">{options.title}</p>
+          <nav className="menu-list" aria-label="Game menu">
+            <button className="primary" data-autofocus onClick={close}>Resume game</button>
+            {options.onNewGame && <button onClick={() => go('new')}>New game</button>}
+            <button onClick={() => go('scores')}>Scoreboard</button>
+            <button onClick={() => go('sound')}>Sound</button>
+            {options.onRules && (
+              <button onClick={() => {
+                close();
+                options.onRules!();
+              }}>How to play</button>
+            )}
+            {options.onEndForAll && <button onClick={() => go('end')}>End game for everyone</button>}
+            <button onClick={leave}>Main menu</button>
+          </nav>
+        </Modal>
+      )}
+
+      {view === 'scores' && (
+        <Modal title="Scoreboard" onClose={close} className="game-menu wide">
+          {scoreboard ?? <p className="muted">No round has finished yet. The scores of every round appear here.</p>}
+          <div className="modal-actions">
+            <button onClick={() => go('main')}>Back</button>
+            <button className="primary" data-autofocus onClick={close}>Resume game</button>
+          </div>
+        </Modal>
+      )}
+
+      {view === 'sound' && (
+        <Modal title="Sound" onClose={close} className="game-menu">
+          <SoundPanel />
+          <div className="modal-actions">
+            <button onClick={() => go('main')}>Back</button>
+            <button className="primary" onClick={close}>Resume game</button>
+          </div>
+        </Modal>
+      )}
+
+      {view === 'new' && (
+        <ConfirmDialog
+          title="Start a new game?"
+          message="Same players and the same rules, freshly shuffled. This game's scores are lost."
+          confirmLabel="New game"
+          cancelLabel="Keep playing"
+          onCancel={() => go('main')}
+          onConfirm={() => {
+            close();
+            options.onNewGame?.();
+          }}
+        />
+      )}
+
+      {view === 'leave' && (
+        <ConfirmDialog
+          title="Leave to the main menu?"
+          message={options.leaveMessage}
+          confirmLabel="Leave"
+          cancelLabel="Keep playing"
+          onCancel={() => go('main')}
+          onConfirm={() => {
+            close();
+            options.onMainMenu();
+          }}
+        />
+      )}
+
+      {view === 'end' && (
+        <ConfirmDialog
+          title="End the game for everyone?"
+          message="Every player goes back to the lobby, and this game's scores are lost."
+          confirmLabel="End game"
+          cancelLabel="Keep playing"
+          onCancel={() => go('main')}
+          onConfirm={() => {
+            close();
+            options.onEndForAll?.();
+          }}
+        />
+      )}
+    </>
+  );
+}

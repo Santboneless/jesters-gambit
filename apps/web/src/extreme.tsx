@@ -23,6 +23,8 @@ import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
+import { GameMenu } from './menu.tsx';
+import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -31,59 +33,78 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: () => void }) {
-  const [game, setGame] = useState<ExtremeState | null>(null);
+type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
+
+export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: (page?: 'experimental') => void }) {
+  const [solo, setSolo] = useState<ExtremeSolo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The bots wait while the menu is open. */
+  const [paused, setPaused] = useState(false);
+  const game = solo?.game ?? null;
+  const setGame = (f: (g: ExtremeState) => ExtremeState) => setSolo((s) => (s ? { ...s, game: f(s.game) } : s));
 
   // Bots move after a readable pause, like in the other modes.
   const actor = game ? extremeCurrentPlayer(game) : null;
   const key = game ? `${game.round}|${game.phase}|${actor}|${game.currentTrick.length}|${game.players.map((p) => game.tricksWon[p.id]).join(',')}` : '';
   useEffect(() => {
-    if (!game || !actor || actor === YOU) return;
+    if (!game || !actor || actor === YOU || paused) return;
     const delay = game.phase === 'predict' ? BOT_DELAY.bid : game.phase === 'returnSeal' ? BOT_DELAY.bid : game.currentTrick.length === 0 && game.lastTrick ? BOT_DELAY.play + BOT_DELAY.afterTrick : BOT_DELAY.play;
     const t = setTimeout(() => {
       setGame((g) => {
-        if (!g || extremeCurrentPlayer(g) !== actor) return g;
+        if (extremeCurrentPlayer(g) !== actor) return g;
         const move = chooseExtremeBotMove(getExtremeView(g, actor));
         const r = move && applyExtremeAction(g, { ...move, playerId: actor } as ExtremeAction);
         return r && r.ok ? r.state : g;
       });
     }, delay);
     return () => clearTimeout(t);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     setMusicScene('game');
     return () => setMusicScene('menu');
   }, []);
 
-  if (!game) return <ExtremeSetup onStart={setGame} onExit={onExit} onRules={onRules} />;
+  const start = (setup: ExtremeSolo['setup']) => {
+    setError(null);
+    setSolo({ setup, game: createExtremeGame({ ...setup, seed: randomSeed() }) });
+  };
+  if (!solo || !game) return <ExtremeSetup onStart={start} onExit={onExit} onRules={onRules} />;
   const act = (a: ExtremeAction) => {
     const r = applyExtremeAction(game, a);
     if (r.ok) {
       setError(null);
-      setGame(r.state);
+      setGame(() => r.state);
     } else setError(r.error.message);
   };
+  const over = game.phase === 'gameOver';
   return (
     <ExtremeTable
       view={getExtremeView(game, YOU)}
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}
-      headerExtra={<button onClick={() => confirm('Leave this game and set up a new one?') && setGame(null)}>New game</button>}
+      menu={{
+        title: 'Wizard Extreme, solo vs bots',
+        onNewGame: () => start(solo.setup),
+        onRules: () => onRules('experimental'),
+        onMainMenu: onExit,
+        ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
+        onOpenChange: setPaused,
+      }}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={() => act({ type: 'startNextRound' })}>Next round</button>
       }
       gameOverExtra={
         <div className="row center">
-          <button className="primary" onClick={() => setGame(null)}>Play again</button>
-          <button onClick={onExit}>Back to the menu</button>
+          <button className="primary" onClick={() => start(solo.setup)}>Play again</button>
+          <button onClick={() => setSolo(null)}>Change settings</button>
+          <button onClick={onExit}>Main menu</button>
         </div>
       }
     />
   );
 }
 
-function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (g: ExtremeState) => void; onExit: () => void; onRules: () => void }) {
+function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onExit: () => void; onRules: (page?: 'experimental') => void }) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -92,7 +113,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (g: ExtremeState)
     const others = BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i + 1}`, name: n }));
     const seats = [...others];
     seats.splice(Math.floor(Math.random() * (bots + 1)), 0, me);
-    onStart(createExtremeGame({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? 5 : 4), seed: randomSeed() }));
+    onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? 5 : 4) });
   };
   const cfg = createExtremeConfig(bots + 1);
   return (
@@ -124,7 +145,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (g: ExtremeState)
       </p>
       <div className="row">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
-        <button className="rules-btn" onClick={onRules}>How to play</button>
+        <button className="rules-btn" onClick={() => onRules('experimental')}>How to play</button>
         <button onClick={onExit}>Back</button>
       </div>
     </div>
@@ -132,7 +153,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (g: ExtremeState)
 }
 
 /** One seal: a coloured disc, a white joker or a black penalty seal, with a count. */
-function Seal({ kind, n }: { kind: string; n: number }) {
+export function Seal({ kind, n }: { kind: string; n: number }) {
   const label = kind === 'white' ? 'white seal' : kind === 'black-seal' ? 'black seal' : `${SUIT_NAME[kind as keyof typeof SUIT_NAME]} seal`;
   return (
     <span className={`xseal ${kind === 'white' ? 'white' : kind === 'black-seal' ? 'penalty' : ''}`}
@@ -152,11 +173,12 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtra, gameOverExtra, seatTags }: {
+export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
-  headerExtra?: ReactNode;
+  /** What the Menu button offers (Resume, New game, Scoreboard, Sound, Main menu…). */
+  menu: MenuOptions;
   /** Shown under the round summary: "Next round" (solo) or the countdown (online). */
   roundOverExtra?: ReactNode;
   gameOverExtra?: ReactNode;
@@ -203,7 +225,9 @@ export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtr
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
         <span className="mod-badge">Wizard Extreme</span>
-        <div className="bar-extra">{headerExtra}</div>
+        <div className="bar-extra">
+          <GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />
+        </div>
       </header>
 
       <section className="xseats" aria-label="Players">
@@ -317,5 +341,39 @@ export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtr
         </section>
       )}
     </div>
+  );
+}
+
+/** Scoreboard for the menu: every finished round's penalty points and the running totals (fewest win). */
+function ExtremeSheet({ view }: { view: ExtremeView }) {
+  const lastRound = view.history.at(-1)?.round;
+  return (
+    <section className="sheet-wrap" id="score-sheet" aria-label="Score sheet">
+      <table className="sheet">
+        <thead>
+          <tr>
+            <th scope="col">Round</th>
+            {view.players.map((p) => <th key={p.id} scope="col" className={p.id === view.you ? 'me' : undefined}>{p.id === view.you ? 'You' : p.name}</th>)}
+          </tr>
+        </thead>
+        <tbody>
+          {view.history.map((r) => (
+            <tr key={r.round} className={r.round === lastRound ? 'latest' : undefined}>
+              <th scope="row">{r.round}</th>
+              {view.players.map((p) => (
+                <td key={p.id} className={p.id === view.you ? 'me' : undefined}>
+                  <span className="sheet-total">{r.totals[p.id]}</span>
+                  <span className="sheet-detail">
+                    {r.magician === p.id ? 'magician ' : `won ${r.tricksWon[p.id]} `}
+                    <span className={r.penalty[p.id] ? 'neg' : 'pos'}>{r.penalty[p.id] ? `+${r.penalty[p.id]}` : '0'}</span>
+                  </span>
+                </td>
+              ))}
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p className="muted small">Each cell: penalty total, then tricks won and the penalty points that round. Fewest points win.</p>
+    </section>
   );
 }

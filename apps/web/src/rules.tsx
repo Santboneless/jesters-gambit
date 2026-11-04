@@ -1,11 +1,13 @@
 // "How to play": an illustrated rules guide. Every example is drawn with the real game
 // components (cards, shields, trump panel), so it always matches what players see in a game.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Card, Suit } from '@wizard/game-engine';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { MiniCard, PixelCard, SPECIAL_LETTERS } from './art/PixelCard.tsx';
 import { FIGURES } from './art/data.ts';
+import { Seal } from './extreme.tsx';
+import { play } from './fx/audio.ts';
 
 let uid = 0;
 const n = (suit: Suit, rank: number): Card => ({ id: `r${uid++}-${suit}${rank}`, kind: 'number', suit, rank });
@@ -81,40 +83,91 @@ const CHAPTERS = [
   ['winning', 'Who wins a trick'],
   ['scoring', 'Scoring'],
   ['ties', 'Ties: the dice duel'],
-  ['modes', 'Special modes'],
   ['online', 'Playing online'],
 ] as const;
 
-export function Rules({ onClose }: { onClose: () => void }) {
+const EXP_CHAPTERS = [
+  ['about', 'How they work'],
+  ['big', 'Big tables: 7 to 12 players'],
+  ['deck', 'Deck and length'],
+  ['halfblind', 'Half-blind bidding'],
+  ['teams', 'Teams'],
+  ['sidebets', 'Side bets'],
+  ['sword', 'Double-edged sword'],
+  ['chaos', 'Absolute chaos'],
+  ['combine', 'Combining modes'],
+  ['extreme', 'Wizard Extreme'],
+] as const;
+
+export type RulesPage = 'base' | 'experimental';
+
+export function Rules({ onClose, page: initialPage = 'base' }: { onClose: () => void; page?: RulesPage }) {
+  const [page, setPage] = useState<RulesPage>(initialPage);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
-    top.current?.focus();
-    window.scrollTo({ top: 0 });
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
   }, [onClose]);
+  useEffect(() => {
+    top.current?.focus();
+    window.scrollTo({ top: 0 });
+  }, [page]);
 
   const jump = (id: string) => document.getElementById(`rules-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+  const chapters = page === 'base' ? CHAPTERS : EXP_CHAPTERS;
+  const switchTo = (p: RulesPage) => {
+    if (p === page) return;
+    play('page');
+    setPage(p);
+  };
 
   return (
     <div className="rules" ref={top} tabIndex={-1} aria-labelledby="rules-title">
       <div className="rules-head">
-        <h1 id="rules-title">How to play</h1>
+        <h1 id="rules-title">{page === 'base' ? 'How to play' : 'Experimental modes'}</h1>
         <button className="primary" onClick={onClose}>Back to the game</button>
       </div>
-      <p className="rules-lead">
-        A trick-taking game for 3 to 6 players (7 to 12 in the experimental mode). Each round you predict exactly how many
-        tricks you will win. Guess right and you score; miss and you lose points.
-      </p>
+      <div className="rules-tabs" role="tablist" aria-label="Rules">
+        <button role="tab" aria-selected={page === 'base'} className={page === 'base' ? 'on' : ''} onClick={() => switchTo('base')}>The game</button>
+        <button role="tab" aria-selected={page === 'experimental'} className={page === 'experimental' ? 'on' : ''} onClick={() => switchTo('experimental')}>
+          Experimental rules and modes
+        </button>
+      </div>
+      {page === 'base' ? (
+        <p className="rules-lead">
+          A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right
+          and you score; miss and you lose points.
+        </p>
+      ) : (
+        <p className="rules-lead">
+          Extra rules, bigger tables and a different game that we are still trying out. They are all off unless you switch
+          them on, so you only need this page if your table wants to try something new.
+        </p>
+      )}
       <nav className="rules-toc" aria-label="Chapters">
-        {CHAPTERS.map(([id, title], i) => (
+        {chapters.map(([id, title], i) => (
           <button key={id} className="chip" onClick={() => jump(id)}>
             {i + 1}. {title}
           </button>
         ))}
       </nav>
 
+      {page === 'base' ? <BaseRules onExperimental={() => switchTo('experimental')} /> : <ExperimentalRules />}
+
+      <div className="rules-foot">
+        {page === 'base'
+          ? <button onClick={() => switchTo('experimental')}>Experimental rules and modes</button>
+          : <button onClick={() => switchTo('base')}>The base game</button>}
+        <button className="primary" onClick={onClose}>Back to the game</button>
+      </div>
+    </div>
+  );
+}
+
+function BaseRules({ onExperimental }: { onExperimental: () => void }) {
+  return (
+    <>
       <Section id="goal" n={1} title="The goal">
         <p>
           Before each round, every player <b>bids</b>: how many tricks they think they will win. You only score when you hit
@@ -169,8 +222,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
           dealt. The dealer moves one seat to the left each round.
         </p>
         <table className="rules-table">
-          <thead><tr><th>Players</th><th>3</th><th>4</th><th>5</th><th>6</th><th>7–12</th></tr></thead>
-          <tbody><tr><th>Rounds</th><td>20</td><td>15</td><td>12</td><td>10</td><td>10 (bigger deck)</td></tr></tbody>
+          <thead><tr><th>Players</th><th>3</th><th>4</th><th>5</th><th>6</th></tr></thead>
+          <tbody><tr><th>Rounds</th><td>20</td><td>15</td><td>12</td><td>10</td></tr></tbody>
         </table>
         <Shot caption="Each new round is announced and the cards are dealt into your hand.">
           <div className="herald still">
@@ -195,7 +248,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </div>
         <div className="house">
           <b>House rule (default):</b> when there is no fixed trump, nobody chooses one. In each trick, the colour of the first
-          card played is the colour to beat. <span className="muted">The host can switch to the official rule in the lobby: if a Wizard is turned
+          card played is the colour to beat. <span className="muted">You can switch to the official rule when setting up a game: if a Wizard is turned
           up, the dealer chooses the trump suit.</span>
         </div>
       </Section>
@@ -326,51 +379,23 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </p>
       </Section>
 
-      <Section id="modes" n={10} title="Special modes">
-        <p>
-          The host can switch on <b>experimental modifiers</b> in the lobby (also in solo and practice). They are off unless
-          ticked, a badge in the game's header shows which are on, and they can be combined.
-        </p>
-        <dl className="modes-list">
-          <dt>Half-blind bidding</dt>
-          <dd>
-            While bidding, half your cards (rounded down) lie face down for you, but everyone else sees them, and you see
-            theirs under their seats. All cards turn over when the last bid is in.
-            <span className="modes-example" aria-label="Example: under Ben's seat you see the two cards he can't see">
-              <span className="seat-hidden-label">Ben can't see</span>
-              <MiniCard card={{ id: 'x1', kind: 'number', suit: 'hearts', rank: 12 }} />
-              <MiniCard card={{ id: 'x2', kind: 'wizard' }} />
-            </span>
-          </dd>
-          <dt>Teams</dt>
-          <dd>Even player counts. You play with the player sitting opposite you; everyone still scores alone and the team with the higher total wins.</dd>
-          <dt>Side bets</dt>
-          <dd>With your bid, you may also bet how many tricks one other player wins. It stays secret until the round ends and scores like a bid, with 20 more points if your bid and your side bet are both exact.</dd>
-          <dt>Double-edged sword</dt>
-          <dd>From round 3, after the bids each player may change one other player's bid by any amount; their own bid moves twice as far in the same direction. Or they decline.</dd>
-          <dt>Absolute chaos</dt>
-          <dd>After the bids every hand passes to the left, with its bid: you play your right neighbour's cards. Exact: both of you score. Too few tricks: the bidder loses points; too many: the player holding the cards does.</dd>
-          <dt>Wizard Extreme</dt>
-          <dd>A separate game (choose it in a room's lobby, or play it against bots from the home page): predict your tricks by colour with seals, give one back for every trick you win, and keep your penalty points low. Crimson is always trump; the fewest points win.</dd>
-          <dt>Deck and length</dt>
-          <dd>Add the colours <b>Pearl</b> (white) and <b>Onyx</b> (black), change the number of cards per colour, or play fewer rounds. Extra colours play exactly like the other four.</dd>
-        </dl>
-      </Section>
-
-      <Section id="online" n={11} title="Playing online">
+      <Section id="online" n={10} title="Playing online">
         <ul className="rules-list">
           <li>One player creates a room and shares the <b>invite link</b> (or the 4-letter room code).</li>
           <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
-          <li>Want to play alone? <b>Play vs bots</b> on the home page, or <b>Practice on one screen</b> to try the rules.</li>
+          <li>Want to play alone, or try the rules first? <b>Play vs bots</b> on the home page.</li>
+          <li>In a game, the <b>Menu</b> button (top right) has the scoreboard, the sound settings and the way out.</li>
         </ul>
       </Section>
 
-      <div className="rules-foot">
-        <button className="primary" onClick={onClose}>Back to the game</button>
+      <div className="house">
+        <b>Want something different?</b> Bigger tables (7 to 12 players), extra colours, team play, side bets and Wizard
+        Extreme are under <b>Experimental game modes</b> in the setup screens.{' '}
+        <button className="link" onClick={onExperimental}>Read the experimental rules</button>
       </div>
-    </div>
+    </>
   );
 }
 
@@ -382,5 +407,250 @@ function Section({ id, n: num, title, children }: { id: string; n: number; title
       </h2>
       {children}
     </section>
+  );
+}
+
+/** The second page of the guide: every experimental option, with examples. */
+function ExperimentalRules() {
+  const pearl = n('white', 7);
+  const onyx = n('black', 11);
+  return (
+    <>
+      <Section id="about" n={1} title="How they work">
+        <p>
+          When you set up a game (solo, or the host in an online lobby), press <b>Experimental game modes</b> to see them. The
+          panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.
+        </p>
+        <ul className="rules-list">
+          <li>Everything here is <b>off unless ticked</b>, and the modes can be <b>combined</b> (see chapter 9).</li>
+          <li>In the game, a <b>badge</b> next to the round number shows each mode that is on.</li>
+          <li>Everything else follows the normal rules and your house rules.</li>
+          <li>Bots play every mode. They never make side bets and always decline the double-edged sword.</li>
+        </ul>
+        <Shot caption="The header of a game with two modes on.">
+          <div className="bar">
+            <span className="round">Round 4 / 15</span>
+            <span className="mod-badge">Side bets</span>
+            <span className="mod-badge">Teams</span>
+          </div>
+        </Shot>
+      </Section>
+
+      <Section id="big" n={2} title="Big tables: 7 to 12 players">
+        <p>
+          With more than 6 players the 60-card deck is too small, so the game switches to the <b>expanded mode</b>: a bigger
+          deck with higher numbers and more Wizards and Jesters, and always <b>10 rounds</b> (round 10 deals 10 cards to
+          everyone). In solo, pick the size under <b>Big table</b>; online, just have 7 to 12 players (or bots) in the room.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>Players</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
+          <tbody>
+            <tr><th>Numbers</th><td>1–15</td><td>1–18</td><td>1–20</td><td>1–23</td><td>1–25</td><td>1–27</td></tr>
+            <tr><th>Wizards / Jesters</th><td>5</td><td>5</td><td>5</td><td>5</td><td>6</td><td>6</td></tr>
+            <tr><th>Deck</th><td>70</td><td>82</td><td>90</td><td>102</td><td>112</td><td>120</td></tr>
+          </tbody>
+        </table>
+        <p>
+          With 12 players you can also compare three decks: <b>Balanced</b> (1–27, 6 Wizards, 6 Jesters), <b>More
+          specials</b> (1–26, 8 and 8) and <b>Fewer specials</b> (1–28, 4 and 4).
+        </p>
+        <p className="muted">
+          Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as
+          usual. On a phone, the seats become small chips so your cards still fit on the screen.
+        </p>
+      </Section>
+
+      <Section id="deck" n={3} title="Deck and length">
+        <p>
+          <b>Extra colours</b> add one or two suits: <b style={suitVars('white')} className="suit-word">Pearl</b> (white,
+          a pearl) and <b style={suitVars('black')} className="suit-word">Onyx</b> (black, a tower). They play exactly like the
+          other four: they can be led, must be followed and can be trump.
+        </p>
+        <div className="shots-row">
+          <Shot caption="Pearl 7: a fifth colour.">
+            <Played who="Pearl" card={pearl} />
+          </Shot>
+          <Shot caption="Onyx 11: a sixth colour.">
+            <Played who="Onyx" card={onyx} />
+          </Shot>
+          <Shot caption="Onyx can be trump, like any colour.">
+            <TrumpBox card={n('black', 4)} label="Onyx" suit="black" />
+          </Shot>
+        </div>
+        <p>
+          <b>Cards per colour</b> (5 to 30) makes every suit shorter or longer. With either option the game lasts as many
+          rounds as the deck allows: the deck size divided by the number of players, rounded down. <b>Rounds</b> lets you
+          stop earlier; the last round played still has no trump card.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>Players</th><th>Deck</th><th>Cards</th><th>Rounds</th></tr></thead>
+          <tbody>
+            <tr><td>4</td><td>+ Pearl &amp; Onyx</td><td>6 × 13 + 8 = 86</td><td>21</td></tr>
+            <tr><td>3</td><td>10 per colour</td><td>4 × 10 + 8 = 48</td><td>16</td></tr>
+            <tr><td>5</td><td>standard, Rounds: 6</td><td>60</td><td>6 (of 12)</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">The line under the settings always shows the deck and the number of rounds you will get.</p>
+      </Section>
+
+      <Section id="halfblind" n={4} title="Half-blind bidding">
+        <p>
+          After the deal, half of every hand (rounded down) lies <b>face down for its owner</b>, but face up for everybody
+          else. You bid without seeing those cards, while you can see the cards the others can't see. When the last bid
+          is in, all cards turn over and the round is played as usual.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>Round</th><th>1</th><th>2–3</th><th>4–5</th><th>6–7</th><th>…</th></tr></thead>
+          <tbody><tr><th>Hidden from you</th><td>0</td><td>1</td><td>2</td><td>3</td><td>…</td></tr></tbody>
+        </table>
+        <Shot caption="Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Wizard; you do.">
+          <div className="seat-hidden">
+            <span className="seat-hidden-label">Ben can't see</span>
+            <MiniCard card={{ id: 'x1', kind: 'number', suit: 'hearts', rank: 12 }} />
+            <MiniCard card={{ id: 'x2', kind: 'wizard' }} />
+          </div>
+        </Shot>
+        <p className="muted">Tip: the others' hidden cards are known cards. A Wizard you can see under someone's seat can't be in your hand.</p>
+      </Section>
+
+      <Section id="teams" n={5} title="Teams">
+        <p>
+          For an even number of players. You play with the player sitting <b>opposite</b> you. Everyone still bids, plays and
+          scores alone, and you can't see your partner's cards, but at the end the <b>team total</b> (both scores added) decides.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>Players</th><th>Teams</th></tr></thead>
+          <tbody>
+            <tr><td>4</td><td>seats 1 &amp; 3, 2 &amp; 4</td></tr>
+            <tr><td>6</td><td>1 &amp; 4, 2 &amp; 5, 3 &amp; 6</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">
+          Example: Ana 120 and Cleo 40 make Team A 160; Ben 90 and Dan 80 make Team B 170. Team B wins, even though Ana
+          has the best score. A tie between teams goes to the dice duel, with all players of the tied teams.
+        </p>
+      </Section>
+
+      <Section id="sidebets" n={6} title="Side bets">
+        <p>
+          With your bid you may also bet how many tricks <b>one other player</b> wins this round (or choose "No bet"). Side
+          bets stay <b>secret</b> until the round ends. A side bet scores like a bid: exact = 20 + 10 per trick, otherwise
+          −10 per trick off. Your bid <b>and</b> your side bet both exact: <b>+20 bonus</b>.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th colSpan={2}>Round 3: you bid 1 and bet that Anna wins 0</th><th>Points</th></tr></thead>
+          <tbody>
+            <tr><td>You win 1</td><td>Anna wins 0</td><td className="pos">30 + 20 + 20 = +70</td></tr>
+            <tr><td>You win 2</td><td>Anna wins 0</td><td className="pos">−10 + 20 = +10</td></tr>
+            <tr><td>You win 0</td><td>Anna wins 1</td><td className="neg">−10 − 10 = −20</td></tr>
+          </tbody>
+        </table>
+      </Section>
+
+      <Section id="sword" n={7} title="Double-edged sword">
+        <p>
+          From <b>round 3</b>, after all bids are in, each player in bidding order may change <b>one other player's bid</b> by
+          any amount <i>k</i>. Their <b>own</b> bid then changes by <b>2<i>k</i></b> in the same direction. Or they decline. No
+          bid may go below 0 or above the cards in hand (the game only offers the changes that are allowed).
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>Round</th><th>Before</th><th>Change</th><th>After</th></tr></thead>
+          <tbody>
+            <tr><td>4</td><td>Ana 0 · Ben 1 · Cleo 2</td><td>Ana gives Ben +1</td><td>Ana 2 · Ben 2 · Cleo 2</td></tr>
+            <tr><td>5</td><td>Ana 3 · Ben 2</td><td>Ana gives Ben −1</td><td>Ana 1 · Ben 1</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">
+          Seats show the earlier bid ("was 1"). The host can also choose that each player may be targeted at most once per
+          round. "Bids can't add up" only applies to the bids as first placed.
+        </p>
+      </Section>
+
+      <Section id="chaos" n={8} title="Absolute chaos">
+        <p>
+          You bid on your own cards. Then <b>every hand passes to the left</b>, and its bid goes with it: you play your right
+          neighbour's cards, trying to win exactly their bid. Everyone scores twice each round, as <b>bidder</b> and as{' '}
+          <b>holder</b>:
+        </p>
+        <ul className="rules-list">
+          <li><b>Exact:</b> the bidder and the holder both get 20 + 10 per trick.</li>
+          <li><b>Too few</b> tricks: the bidder gets −10 per missing trick, the holder nothing.</li>
+          <li><b>Too many</b> tricks: the holder gets −10 per extra trick, the bidder nothing.</li>
+        </ul>
+        <table className="rules-table">
+          <thead><tr><th colSpan={2}>Round 2: Ana bids 1, then Ben plays Ana's cards</th><th>Ana</th><th>Ben</th></tr></thead>
+          <tbody>
+            <tr><td colSpan={2}>Ben wins 0</td><td className="neg">−10</td><td>0</td></tr>
+            <tr><td colSpan={2}>Ben wins 1</td><td className="pos">+30</td><td className="pos">+30</td></tr>
+            <tr><td colSpan={2}>Ben wins 2</td><td>0</td><td className="neg">−10</td></tr>
+          </tbody>
+        </table>
+      </Section>
+
+      <Section id="combine" n={9} title="Combining modes">
+        <p>All modes can be switched on together (teams still need an even number of players). A round then goes:</p>
+        <ol className="rules-list">
+          <li>Deal, and half-blind hides cards.</li>
+          <li>Bids, with side bets.</li>
+          <li>Double-edged sword (from round 3).</li>
+          <li>Half-blind cards turn over.</li>
+          <li>Chaos passes every hand to the left.</li>
+          <li>Play, then scoring.</li>
+        </ol>
+        <p className="muted">With chaos on, "your bid exact" for the side-bet bonus means that whoever played your cards won exactly your bid.</p>
+      </Section>
+
+      <Section id="extreme" n={10} title="Wizard Extreme">
+        <p>
+          A <b>different game</b> for 3 to 5 players, after the official spin-off. Play it against bots (in solo, under
+          Experimental game modes) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
+          <b>and in which colours</b>, and the <b>fewest penalty points</b> win.
+        </p>
+        <ul className="rules-list">
+          <li>
+            <b>Cards:</b> five colours of 1–9 (3 players), 1–12 (4) or 1–15 (5), no Wizards or Jesters; everyone gets 15 cards.{' '}
+            <b style={suitVars('hearts')} className="suit-word">Crimson</b> is always trump.
+          </li>
+          <li><b>Rounds:</b> as many as players (6 with 3 players).</li>
+          <li>
+            <b>Predict:</b> in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson,
+            3 of each other colour). No seals means you expect none. Or become the <b>black magician</b> (one per round): no seals.
+          </li>
+          <li>
+            <b>Empty pool:</b> the seal is taken from the player holding the most of that colour, who gets a <b>white seal</b>{' '}
+            (a joker) instead.
+          </li>
+          <li><b>Play:</b> follow the colour if you can; otherwise play anything, Crimson trumps.</li>
+          <li>
+            <b>Give back:</b> win a trick, return one seal of the led colour (a Crimson that trumped: Crimson or the led
+            colour; a white seal fits any trick). No fitting seal: you take a <b>black seal</b> (at most 6 per round).
+          </li>
+        </ul>
+        <div className="shots-row">
+          <Shot caption="Seals: coloured, white (joker) and black (penalty).">
+            <span className="xseals">
+              <Seal kind="hearts" n={2} />
+              <Seal kind="diamonds" n={1} />
+              <Seal kind="white" n={1} />
+              <Seal kind="black-seal" n={1} />
+            </span>
+          </Shot>
+        </div>
+        <table className="rules-table">
+          <thead><tr><th>Left at the end of a round</th><th>Penalty</th></tr></thead>
+          <tbody>
+            <tr><td>each coloured seal</td><td>2</td></tr>
+            <tr><td>each black seal</td><td>3</td></tr>
+            <tr><td>each white seal</td><td>4</td></tr>
+            <tr><td>black magician</td><td>4 minus the black seals the others took (never below 0; variant: 5)</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">
+          Example: you take 2 Crimson and 1 Gold. You win a Crimson trick and a Gold trick and give back one of each; one
+          Crimson seal is left: 2 penalty points. Had you also won an Azure trick with no Azure seal, you would take a black
+          seal: 2 + 3 = 5.
+        </p>
+      </Section>
+    </>
   );
 }

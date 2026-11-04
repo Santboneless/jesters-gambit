@@ -34,7 +34,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 
 ## 2. Round flow
 
-1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. In online games a random player deals round 1 (seat 0 in practice mode), and the deal moves one seat left each round.
+1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. In online and solo games a random player deals round 1, and the deal moves one seat left each round.
 2. **Trump.**
    - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.)
    - A **number card** turned up → its suit is trump.
@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online (and in practice), the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
+5. **Score**, then the next round starts. Online, the scores stay on screen for 5 seconds and the next round is dealt automatically; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
 
 ## 3. Playing a card
 
@@ -117,7 +117,7 @@ Built (F06, 3 Nov). If two or more players share the highest total at the end:
 
 ## 9. Experimental modifiers (off by default)
 
-Optional rules the host ticks under **Experimental modifiers** (lobby, solo and practice). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
+Optional rules ticked under **Experimental game modes** (solo setup and lobby; the in-app guide has a page with examples for each). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
 
 **Half-blind bidding (EX4, built 2026-11-04).**
 1. After the deal, ⌊round / 2⌋ random cards of every hand are **face down for their owner** (round 1: none; rounds 2–3: one; rounds 4–5: two; …).

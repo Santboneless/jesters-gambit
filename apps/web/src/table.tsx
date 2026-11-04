@@ -1,4 +1,4 @@
-// The game table, driven only by a PlayerView. Used by the online game and by practice mode.
+// The game table, driven only by a PlayerView. Used by the online game and by solo mode.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
@@ -11,16 +11,19 @@ import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts'
 import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
+import { GameMenu } from './menu.tsx';
+import type { MenuOptions } from './menu.tsx';
 
 type Props = {
   view: PlayerView;
   onAction: (a: ClientAction) => void;
   /** Player ids currently offline (online games only). */
   offline?: Set<string>;
-  /** Practice mode: the viewer is always whoever must act. */
+  /** One-screen play: the viewer is always whoever must act (not used by any screen at the moment). */
   hotseat?: boolean;
   disabled?: boolean;
-  headerExtra?: ReactNode;
+  /** What the Menu button offers (Resume, New game, Scoreboard, Sound, Main menu…). */
+  menu: MenuOptions;
   gameOverExtra?: ReactNode;
   error?: string | null;
   /** Local time at which the next round is dealt automatically (round break), if known. */
@@ -63,7 +66,7 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -165,12 +168,6 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     : view.winnerTeam !== null && view.teamScores
       ? `${teamLabel(view, view.winnerTeam)} wins with ${view.teamScores[view.winnerTeam]} points`
       : `${top.name} wins with ${top.score} points`;
-
-  // ---- score sheet: every round so far; opens by itself when the game ends -----------------
-  const [sheetOpen, setSheetOpen] = useState(false);
-  useEffect(() => {
-    if (view.phase === 'gameOver') setSheetOpen(true);
-  }, [view.phase]);
 
   const dealing = usePulse(view.round, 1600, true);
 
@@ -319,19 +316,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           </span>
         )}
         <div className="bar-extra">
-          {view.history.length > 0 && (
-            <button aria-expanded={sheetOpen} aria-controls="score-sheet" onClick={() => {
-              play('page');
-              setSheetOpen((o) => !o);
-            }}>
-              {sheetOpen ? 'Hide scores' : 'Score sheet'}
-            </button>
-          )}
-          {headerExtra}
+          <GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />
         </div>
       </header>
 
-      {sheetOpen && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
+      {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
+      {view.phase === 'gameOver' && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
 
       {/* 7–12 players: on phones the seats become compact chips (X02); see .many-players in styles.css. */}
       <section className="shields" aria-label="Scoreboard">

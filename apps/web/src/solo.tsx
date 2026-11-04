@@ -9,32 +9,35 @@ import {
   currentPlayerId,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { BotLevel, GameState, TrumpRule } from '@wizard/game-engine';
-import { MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
-import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
+import type { BotLevel, GameConfig, GameState } from '@wizard/game-engine';
+import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
+import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DeckInfo, SettingsFields } from './practice.tsx';
+import { DeckInfo, ExperimentalFields, ExperimentalPanel, HouseRules, experimentalActive } from './settings.tsx';
 import { GameTable } from './table.tsx';
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
 
-type Solo = { game: GameState; levels: Record<string, BotLevel> };
+/** A running solo game, and what is needed to start the same game again ("New game"). */
+type Solo = { game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };
 
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () => void }) {
+export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: (page?: 'experimental') => void }) {
   const [solo, setSolo] = useState<Solo | null>(null);
   const [error, setError] = useState<string | null>(null);
+  /** The bots wait while the menu is open. */
+  const [paused, setPaused] = useState(false);
   const game = solo?.game;
 
   // Bots take their turns after a short, readable pause (the same pacing as online).
   const key = game ? turnKey(game, currentPlayerId(game)) : '';
   useEffect(() => {
-    if (!solo) return;
+    if (!solo || paused) return;
     const g = solo.game;
     const id = currentPlayerId(g);
     if (!id || id === YOU || !awaitsMove(g)) return;
@@ -48,7 +51,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
       });
     }, delay);
     return () => clearTimeout(t);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (!solo || !game) return <SoloSetup onStart={setSolo} onExit={onExit} onRules={onRules} />;
 
@@ -60,7 +63,14 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
       setSolo({ ...solo, game: r.state });
     } else setError(r.error.message);
   };
+  // Same players, same rules, a new shuffle and a new first dealer.
+  const restart = () => {
+    setError(null);
+    const config = { ...solo.config, firstDealer: Math.floor(Math.random() * solo.players.length) };
+    setSolo({ ...solo, config, game: createGame({ players: solo.players, config, seed: randomSeed() }) });
+  };
   const tags = Object.fromEntries(Object.entries(solo.levels).map(([id, l]) => [id, botTag(l)]));
+  const over = game.phase === 'gameOver';
 
   return (
     <GameTable
@@ -68,6 +78,14 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
       onAction={act}
       error={error}
       seatTags={tags}
+      menu={{
+        title: `Solo vs ${solo.players.length - 1} bots`,
+        onNewGame: restart,
+        onRules: () => onRules(),
+        onMainMenu: onExit,
+        ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
+        onOpenChange: setPaused,
+      }}
       roundOverExtra={
         // Solo: you decide when to move on (online, the server deals after a short countdown).
         <button
@@ -81,65 +99,52 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: () 
           Next round: deal {game.round + 1} {game.round + 1 === 1 ? 'card' : 'cards'}
         </button>
       }
-      headerExtra={
-        <>
-          <span className="muted">Solo vs bots</span>
-          <button onClick={() => confirm('Leave this game and set up a new one?') && setSolo(null)}>New game</button>
-        </>
-      }
       gameOverExtra={
         <div className="row center">
-          <button className="primary" onClick={() => setSolo(null)}>Play again</button>
-          <button onClick={onExit}>Back to the menu</button>
+          <button className="primary" onClick={restart}>Play again</button>
+          <button onClick={() => setSolo(null)}>Change settings</button>
+          <button onClick={onExit}>Main menu</button>
         </div>
       }
     />
   );
 }
 
-function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; onExit: () => void; onRules: () => void }) {
+function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; onExit: () => void; onRules: (page?: 'experimental') => void }) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
+  /** Experimental: 7 to 12 players (expanded mode); null = the opponents chosen above (3–6 players). */
+  const [bigTable, setBigTable] = useState<number | null>(null);
   const [level, setLevel] = useState<BotLevel>('medium');
-  const [preset, setPreset] = useState('balanced');
-  const [hook, setHook] = useState(false);
-  const [mayTrump, setMayTrump] = useState(true);
-  const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
-  const [afterWizard, setAfterWizard] = useState(true);
-  const [halfBlind, setHalfBlind] = useState(false);
-  const [teams, setTeams] = useState(false);
-  const [sideBets, setSideBets] = useState(false);
-  const [doubleEdge, setDoubleEdge] = useState(false);
-  const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
-  const [chaos, setChaos] = useState(false);
-  const [extraColours, setExtraColours] = useState(0);
-  const [cardsPerColour, setCardsPerColour] = useState<number | null>(null);
-  const [rounds, setRounds] = useState<number | null>(null);
+  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
   const [error, setError] = useState<string | null>(null);
-  const count = bots + 1;
+  const count = bigTable ?? bots + 1;
+  const botCount = count - 1;
+  const change = (patch: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...patch }));
+  const s = settings;
 
   const start = () => {
     try {
       const me = name.trim().slice(0, MAX_NAME_LENGTH) || 'You';
-      const names = [...BOT_NAMES].sort(() => Math.random() - 0.5).slice(0, bots);
+      const names = [...BOT_NAMES].sort(() => Math.random() - 0.5).slice(0, botCount);
       const botPlayers = names.map((n, i) => ({ id: `bot${i + 1}`, name: n }));
       // You sit at a random seat among the bots.
       const seats = [...botPlayers];
-      seats.splice(Math.floor(Math.random() * (bots + 1)), 0, { id: YOU, name: me });
+      seats.splice(Math.floor(Math.random() * count), 0, { id: YOU, name: me });
       const config = createConfig({
         playerCount: count,
-        ...(count === 12 ? { preset } : {}),
-        forbidBidSumEqualsHandSize: hook,
-        trumpRule,
-        mayTrumpInsteadOfFollowing: mayTrump,
-        colourAfterWizardLead: afterWizard,
-        ...deckOptions({ extraColours, cardsPerColour, rounds }),
-        modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
+        ...(count === 12 ? { preset: s.preset } : {}),
+        forbidBidSumEqualsHandSize: s.forbidBidSumEqualsHandSize,
+        trumpRule: s.trumpRule,
+        mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
+        colourAfterWizardLead: s.colourAfterWizardLead,
+        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: s.rounds }),
+        modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });
-      onStart({ game, levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
+      onStart({ game, players: seats, config, levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -157,53 +162,35 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
       </label>
       <label>
         Opponents
-        <select value={bots} onChange={(e) => setBots(Number(e.target.value))}>
-          {Array.from({ length: 10 }, (_, i) => i + 2).map((n) => (
-            <option key={n} value={n}>
-              {n} bots ({n + 1} players{n + 1 >= 7 ? ', expanded, experimental' : ''})
-            </option>
-          ))}
+        <select value={bots} disabled={bigTable !== null} onChange={(e) => setBots(Number(e.target.value))}>
+          {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} bots ({n + 1} players)</option>)}
         </select>
+        {bigTable !== null && <span className="muted small">Big table: {bigTable - 1} bots ({bigTable} players), set under Experimental game modes.</span>}
       </label>
       <BotLevelPicker value={level} onChange={setLevel} name="solo-level" />
-      <SettingsFields
-        playerCount={count}
-        preset={preset}
-        setPreset={setPreset}
-        hook={hook}
-        setHook={setHook}
-        mayTrump={mayTrump}
-        setMayTrump={setMayTrump}
-        trumpRule={trumpRule}
-        setTrumpRule={setTrumpRule}
-        afterWizard={afterWizard}
-        setAfterWizard={setAfterWizard}
-        halfBlind={halfBlind}
-        setHalfBlind={setHalfBlind}
-        teams={teams}
-        setTeams={setTeams}
-        sideBets={sideBets}
-        setSideBets={setSideBets}
-        doubleEdge={doubleEdge}
-        setDoubleEdge={setDoubleEdge}
-        doubleEdgeOnce={doubleEdgeOnce}
-        setDoubleEdgeOnce={setDoubleEdgeOnce}
-        chaos={chaos}
-        setChaos={setChaos}
-        extraColours={extraColours}
-        setExtraColours={setExtraColours}
-        cardsPerColour={cardsPerColour}
-        setCardsPerColour={setCardsPerColour}
-        rounds={rounds}
-        setRounds={setRounds}
-      />
-      <DeckInfo playerCount={count} preset={preset} extraColours={extraColours} cardsPerColour={cardsPerColour} rounds={rounds} />
+      <HouseRules settings={s} onChange={change} />
+      <ExperimentalPanel active={experimentalActive(s, count)} onRules={onRules}>
+        <label className="deck-row">
+          <span className="deck-label">Big table</span>
+          <select aria-label="Big table" value={bigTable ?? ''} onChange={(e) => setBigTable(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Off (3 to 6 players)</option>
+            {[7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n} players ({n - 1} bots)</option>)}
+          </select>
+        </label>
+        <ExperimentalFields settings={s} onChange={change} playerCount={count} />
+        <div className="exp-game">
+          <b>Wizard Extreme</b>
+          <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
+          <button onClick={() => (location.hash = 'extreme')}>Play Wizard Extreme instead</button>
+        </div>
+      </ExperimentalPanel>
+      <DeckInfo playerCount={count} settings={s} />
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>
-          Start: you vs {bots} {BOT_LEVEL_INFO[level].title.toLowerCase()} bots
+          Start: you vs {botCount} {BOT_LEVEL_INFO[level].title.toLowerCase()} bots
         </button>
-        <button className="rules-btn" onClick={onRules}>How to play</button>
+        <button className="rules-btn" onClick={() => onRules()}>How to play</button>
         <button onClick={onExit}>Back</button>
       </div>
     </div>
