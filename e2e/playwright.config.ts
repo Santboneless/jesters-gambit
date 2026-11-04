@@ -10,5 +10,6 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: '../playwright-report' }]] : 'list',
   outputDir: '../test-results',
-  use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure' },
+  // Tests run silently: the browser is muted (and the game's own sound setting is off, see game.spec.ts).
+  use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure', launchOptions: { args: ['--mute-audio'] } },
 });

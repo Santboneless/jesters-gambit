@@ -1,6 +1,6 @@
 // End-to-end: real browsers against the real server and the built web app.
 import { expect, test } from '@playwright/test';
-import type { Page } from '@playwright/test';
+import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 
@@ -11,6 +11,14 @@ test.beforeEach(async ({}, info) => {
 test.afterEach(async () => {
   await server.stop();
 });
+
+/** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
+async function openPage(browser: Browser, opts: BrowserContextOptions = {}): Promise<Page> {
+  const ctx = await browser.newContext(opts);
+  await ctx.addInitScript(() =>
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
+  return ctx.newPage();
+}
 
 /**
  * Plays this page's turns through the UI until the given round starts: the lowest allowed bid,
@@ -33,8 +41,8 @@ const handOf = (page: Page) => page.getByRole('region', { name: 'Your hand' }).g
 
 test('two players and a bot play online; the game survives a server crash', async ({ browser }) => {
   // Two separate browser profiles, like two friends on two computers.
-  const ana = await (await browser.newContext()).newPage();
-  const ben = await (await browser.newContext()).newPage();
+  const ana = await openPage(browser);
+  const ben = await openPage(browser);
 
   await ana.goto(server.url);
   await ana.getByPlaceholder('e.g. Sam').fill('Ana');
@@ -89,7 +97,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
 });
 
 test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
-  const page = await (await browser.newContext({ viewport: { width: 320, height: 700 }, hasTouch: true })).newPage();
+  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true });
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play vs bots' }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -107,4 +115,40 @@ test('solo against bots on a phone: round 1, then "Next round"', async ({ browse
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await stopAutoplay(page);
+});
+
+test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  const focused = () => page.evaluate(() => {
+    const e = document.activeElement as HTMLButtonElement | null;
+    return e && e !== document.body ? `${e.className}|${e.textContent?.trim()}|${e.disabled}` : '';
+  });
+
+  // Tab to the start button and press Enter.
+  for (let i = 0; i < 20 && !(await focused()).includes('Start: you vs'); i++) await page.keyboard.press('Tab');
+  expect(await focused()).toContain('Start: you vs');
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+
+  // From here on only Enter: on each of your turns focus moves to your first possible move by itself.
+  const actionFocused = () =>
+    page.waitForFunction(() => {
+      const e = document.activeElement as HTMLButtonElement | null;
+      return !!e && !e.disabled && e.matches('.prompt button.bid, .hand .cardbtn.legal, .next-round-btn');
+    }, null, { timeout: 30_000 });
+  for (let presses = 0; !(await page.getByText('Round 2 / 15').isVisible()); presses++) {
+    expect(presses, 'too many turns for round 1').toBeLessThan(5);
+    await actionFocused();
+    await page.keyboard.press('Enter');
+    await page.waitForTimeout(300);
+  }
+  // Round 2: Tab picks another bid, and focus stays where you put it.
+  await actionFocused();
+  await page.keyboard.press('Tab');
+  expect(await focused()).toMatch(/^bid\|1\|false$/);
+  await page.waitForTimeout(1500);
+  expect(await focused()).toMatch(/^bid\|1\|false$/);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.seat').filter({ has: page.locator('.seat-name', { hasText: /^You/ }) }).locator('.seat-stats')).toContainText('bid 1');
 });

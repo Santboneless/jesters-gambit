@@ -32,7 +32,7 @@ const fireTimers = () => {
   for (const t of due) t.fn();
   return due.length;
 };
-const newManager = (opts: { onChange?: () => void } = {}) =>
+const newManager = (opts: { onChange?: () => void; log?: (msg: string) => void } = {}) =>
   new RoomManager({
     now: () => clock,
     schedule: (fn, ms) => {
@@ -296,6 +296,22 @@ describe('game over the wire', () => {
 });
 
 describe('input validation', () => {
+  test('a rejected move is answered with its error code and written to the server log', () => {
+    const logs: string[] = [];
+    timers = [];
+    const mgr = newManager({ log: (m) => logs.push(m) });
+    const clients = [new FakeClient(), new FakeClient(), new FakeClient()];
+    mgr.handle(clients[0]!, { t: 'create', name: 'Ana' });
+    const code = clients[0]!.last('joined')!.code;
+    mgr.handle(clients[1]!, { t: 'join', code, name: 'Ben' });
+    mgr.handle(clients[2]!, { t: 'join', code, name: 'Cy' });
+    startGame(mgr, clients);
+    const waiting = clients.find((c) => c.me !== c.view!.currentPlayer)!;
+    act(mgr, waiting, { type: 'bid', bid: 0 });
+    assert.equal(waiting.last('error')!.code, 'NOT_YOUR_TURN');
+    assert.ok(logs.some((l) => l.includes(`rejected bid from ${waiting.room.players.find((p) => p.id === waiting.me)!.name}: NOT_YOUR_TURN`)));
+  });
+
   test('rejects malformed messages', () => {
     for (const bad of ['{', 'null', '{"t":"nope"}', '{"t":"action","actionId":"x","action":{"type":"bid","bid":"1"}}',
       '{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":"7"}}',

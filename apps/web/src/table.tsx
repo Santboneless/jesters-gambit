@@ -35,6 +35,13 @@ type Props = {
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 
+/** True while the player uses the keyboard (Tab, arrows, Enter, Space); a click or tap turns it off. */
+let keyboardMode = false;
+window.addEventListener('keydown', (e) => {
+  if (['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) keyboardMode = true;
+}, true);
+window.addEventListener('pointerdown', () => (keyboardMode = false), true);
+
 export function GameTable({ view, onAction, offline, hotseat, disabled, headerExtra, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -206,6 +213,23 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   };
   // 3. Bids wait until the cards have been dealt.
   const bidLocked = dealing || sending;
+
+  // ---- keyboard play (D02) -------------------------------------------------------------------
+  // The button you pressed disappears with your move, so focus would fall back to the page and
+  // you'd have to Tab in from the top every turn. For keyboard players, focus jumps to your first
+  // possible move on your turn whenever it is lost (on the page itself, or on a button that just got
+  // locked, e.g. during the deal); Tab moves to the next move. Focus you put somewhere yourself
+  // (another bid or card, header buttons, sound menu, score sheet) is left alone.
+  useEffect(() => {
+    if (!keyboardMode || !myTurn) return;
+    const active = document.activeElement;
+    const lost = !active || active === document.body || (active as HTMLButtonElement).disabled;
+    if (!lost) return;
+    // Still locked (dealing, trick on the table): nothing matches, and the unlock re-renders.
+    tableRef.current
+      ?.querySelector<HTMLButtonElement>('.duel-picks button:enabled, .prompt .suit-btn:enabled, .prompt button.bid:enabled, .hand .cardbtn.legal:enabled')
+      ?.focus();
+  });
 
   return (
     <div className="table" ref={tableRef}>
@@ -405,7 +429,7 @@ function Seat(props: {
       </span>
       <span className="seat-name">
         {name}
-        {you && <span className="you"> (you)</span>}
+        {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
         {dealer && <span className="dealer" title="Dealer">D</span>}
       </span>
       <span className="seat-stats">

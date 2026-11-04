@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-033), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-034), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · the 12-player table on phones (X02) and figures for ranks 14–27 (D01).
 
@@ -209,4 +209,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-03 | F06 | Dice duel for ties for first place: guesses 1–20 in turn, a seeded d20, rotating first guesser, winner only (D-031); bots and stand-ins guess too. 85 engine + 20 server tests; a forced 3-way duel checked in the browser on desktop and phone |
 | 2026-11-03 | H01 | Durable rooms: every room is saved to a JSON file a moment after each change and reloaded on start; players resume with their token (D-032). 25 server tests; a hard-killed server came back with the same room, the same views and a playable game |
 | 2026-11-03 | Q02 | Browser tests (Playwright) in CI: an online game with two browsers and a bot, a server crash and automatic reconnect mid-game, solo at 320 px. Before that, a manual run of everything built so far (online game, restart, full practice game) found no bugs |
+| 2026-11-04 | D02/O02 | Keyboard play check: focus now follows your turn for keyboard players (D-034), clearer card focus ring, a keyboard-only browser test; the server logs rejected moves. All tests run muted (Chrome `--mute-audio` plus the game's own sound off). 85 engine + 26 server + 3 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

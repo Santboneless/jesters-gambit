@@ -221,7 +221,9 @@ button.bid { min-width: 48px; font-size: 24px; }
 .hand .cardbtn, .hand .cardbtn:hover, .hand .cardbtn:active { background: none; box-shadow: none; }
 .hand .cardbtn:disabled { opacity: 1; cursor: default; }
 .hand .cardbtn.illegal { opacity: 0.45; }
-.cardbtn:focus-visible { outline: 4px solid #1b3f80; outline-offset: 4px; }
+/* Cards are drawn scaled down, so the keyboard focus ring is drawn thicker; the focused card lifts like on hover. */
+.cardbtn:focus-visible { outline: 7px solid #1b3f80; outline-offset: 6px; }
+.cardbtn.legal:focus-visible { transform: translateY(-26px); }
 .hand.many { gap: 0; }
 .hand.many .cardbtn + .cardbtn { margin-left: -56px; }
 @media (prefers-reduced-motion: reduce) { .cardbtn { transition: none; } }

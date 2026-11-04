@@ -452,7 +452,11 @@ export class RoomManager {
 
     const full: Action = { ...action, playerId: seat.id };
     const result = applyAction(room.game, full);
-    if (!result.ok) return sendError(client, result.error.code, result.error.message, actionId);
+    if (!result.ok) {
+      // Rejected moves are normal now and then (a late click); many in a row point to a client bug.
+      this.log(`[${room.code}] rejected ${action.type} from ${seat.name}: ${result.error.code}`);
+      return sendError(client, result.error.code, result.error.message, actionId);
+    }
     room.game = result.state;
     if (room.game.phase === 'roundOver') this.startRoundBreak(room);
     this.broadcastGame(room);
