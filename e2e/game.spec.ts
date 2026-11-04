@@ -158,7 +158,7 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
   await page.goto(`${server.url}/#practice`);
-  await page.getByRole('combobox').selectOption('12');
+  await page.getByLabel('Players').selectOption('12');
   await page.getByRole('button', { name: 'Start practice game' }).click();
   await expect(page.getByText('Round 1 / 10')).toBeVisible();
 
@@ -269,4 +269,24 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
   await stopAutoplay(page);
   await expect(page.locator('.summary th', { hasText: 'Bidder / holder' })).toBeVisible();
   await expect(page.locator('.summary td', { hasText: '(was ' }).first()).toBeVisible();
+});
+
+test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('+ Pearl & Onyx (black)').click();
+  await page.getByLabel('Cards per colour').selectOption('8');
+  await page.getByLabel('Rounds').selectOption('3');
+  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 3')).toBeVisible();
+
+  // Play the whole short game: it ends after round 3.
+  for (const next of [2, 3]) {
+    await autoplay(page, next);
+    await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
+  }
+  await autoplay(page, 99);
+  await expect(page.locator('.ribbon')).toContainText('Game over', { timeout: 40_000 });
+  await stopAutoplay(page);
 });

@@ -686,6 +686,23 @@ button.sb-btn.on { background: #4a3a7a; color: #f3e6c8; }
 button.sb-btn.num { min-width: 40px; }
 .sb-cell { white-space: nowrap; font-size: 0.9em; }
 @media (max-width: 640px) { .sb-cell { white-space: normal; min-width: 96px; font-size: 0.8em; } }
+/* How to play: special modes */
+.modes-list { margin: 0; display: grid; gap: 4px 0; font-size: 20px; line-height: 1.45; }
+.modes-list dt { font-weight: 700; color: #4a3a7a; margin-top: 8px; }
+.modes-list dd { margin: 0; }
+.modes-example { display: flex; align-items: center; gap: 4px; margin-top: 6px; }
+.modes-example .seat-hidden-label { width: auto; margin-right: 6px; }
+
+/* Deck and length options (EX2, EX3, rounds) in the setup screens */
+.deck-options { display: grid; gap: 8px; }
+.deck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 400; }
+.deck-row select { width: auto; min-width: 120px; font-size: 18px; padding: 4px 8px; }
+.deck-label { font-weight: 700; min-width: 140px; }
+.deck-row .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 2px solid var(--edge); background: var(--paper-light); font-size: 17px; cursor: pointer; }
+.deck-row .chip.on { background: #f6e3a6; border-color: var(--ink); }
+.deck-row .chip input { width: 16px; height: 16px; margin: 0; accent-color: var(--wood); }
+.deck-row .chip:has(input:focus-visible) { outline: 3px solid #1b3f80; outline-offset: 2px; }
+
 .chaos-marker, .de-marker {
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; padding: 0 6px; border: 1px solid var(--ink);
 }

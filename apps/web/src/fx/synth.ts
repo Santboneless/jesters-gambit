@@ -79,7 +79,7 @@ function noise(a: A, o: NoiseOpts) {
 const semi = (f: number, n: number) => f * Math.pow(2, n / 12);
 
 /** Each suit sings in its own key, so the same rank sounds a little different per colour. */
-const SUIT_SHIFT: Record<Suit, number> = { hearts: 0, spades: -3, clubs: 2, diamonds: 5 };
+const SUIT_SHIFT: Record<Suit, number> = { hearts: 0, spades: -3, clubs: 2, diamonds: 5, white: 7, black: -5 };
 
 /** Voices for ranks 1–13 (index = rank). `k` is the suit's pitch multiplier. */
 const VOICES: Record<number, (a: A, k: number) => void> = {

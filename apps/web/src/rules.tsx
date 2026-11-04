@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Card, Suit } from '@wizard/game-engine';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
-import { PixelCard, SPECIAL_LETTERS } from './art/PixelCard.tsx';
+import { MiniCard, PixelCard, SPECIAL_LETTERS } from './art/PixelCard.tsx';
 import { FIGURES } from './art/data.ts';
 
 let uid = 0;
@@ -13,7 +13,7 @@ const W = (): Card => ({ id: `r${uid++}-W`, kind: 'wizard' });
 const J = (): Card => ({ id: `r${uid++}-J`, kind: 'jester' });
 
 const SUIT_ORDER: Suit[] = ['hearts', 'spades', 'clubs', 'diamonds'];
-const SYMBOL_NAME: Record<Suit, string> = { hearts: 'sword', spades: 'shield', clubs: 'leaf', diamonds: 'crown' };
+const SYMBOL_NAME: Record<Suit, string> = { hearts: 'sword', spades: 'shield', clubs: 'leaf', diamonds: 'crown', white: 'pearl', black: 'tower' };
 
 function Shot({ caption, children, className = '' }: { caption: string; children: ReactNode; className?: string }) {
   return (
@@ -80,6 +80,8 @@ const CHAPTERS = [
   ['playing', 'Playing a trick'],
   ['winning', 'Who wins a trick'],
   ['scoring', 'Scoring'],
+  ['ties', 'Ties: the dice duel'],
+  ['modes', 'Special modes'],
   ['online', 'Playing online'],
 ] as const;
 
@@ -316,7 +318,44 @@ export function Rules({ onClose }: { onClose: () => void }) {
         </Shot>
       </Section>
 
-      <Section id="online" n={9} title="Playing online">
+      <Section id="ties" n={9} title="Ties: the dice duel">
+        <p>
+          If two or more players share the highest total at the end, they settle it with a <b>20-sided die</b>. One after
+          another they each pick a different number from 1 to 20, then the die is rolled: the player whose number comes up
+          <b> wins the game</b>. Nobody picked it? Everyone picks again, and the first to pick changes every roll.
+        </p>
+      </Section>
+
+      <Section id="modes" n={10} title="Special modes">
+        <p>
+          The host can switch on <b>experimental modifiers</b> in the lobby (also in solo and practice). They are off unless
+          ticked, a badge in the game's header shows which are on, and they can be combined.
+        </p>
+        <dl className="modes-list">
+          <dt>Half-blind bidding</dt>
+          <dd>
+            While bidding, half your cards (rounded down) lie face down for you, but everyone else sees them, and you see
+            theirs under their seats. All cards turn over when the last bid is in.
+            <span className="modes-example" aria-label="Example: under Ben's seat you see the two cards he can't see">
+              <span className="seat-hidden-label">Ben can't see</span>
+              <MiniCard card={{ id: 'x1', kind: 'number', suit: 'hearts', rank: 12 }} />
+              <MiniCard card={{ id: 'x2', kind: 'wizard' }} />
+            </span>
+          </dd>
+          <dt>Teams</dt>
+          <dd>Even player counts. You play with the player sitting opposite you; everyone still scores alone and the team with the higher total wins.</dd>
+          <dt>Side bets</dt>
+          <dd>With your bid, you may also bet how many tricks one other player wins. It stays secret until the round ends and scores like a bid, with 20 more points if your bid and your side bet are both exact.</dd>
+          <dt>Double-edged sword</dt>
+          <dd>From round 3, after the bids each player may change one other player's bid by any amount; their own bid moves twice as far in the same direction. Or they decline.</dd>
+          <dt>Absolute chaos</dt>
+          <dd>After the bids every hand passes to the left, with its bid: you play your right neighbour's cards. Exact: both of you score. Too few tricks: the bidder loses points; too many: the player holding the cards does.</dd>
+          <dt>Deck and length</dt>
+          <dd>Add the colours <b>Pearl</b> (white) and <b>Onyx</b> (black), change the number of cards per colour, or play fewer rounds. Extra colours play exactly like the other four.</dd>
+        </dl>
+      </Section>
+
+      <Section id="online" n={11} title="Playing online">
         <ul className="rules-list">
           <li>One player creates a room and shares the <b>invite link</b> (or the 4-letter room code).</li>
           <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>

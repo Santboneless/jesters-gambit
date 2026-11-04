@@ -10,10 +10,10 @@
 // In simulated 4-player games: easy hits its bid ~25% of rounds, medium ~55%, hard ~65%.
 // Pure and stateless: the caller passes randomness (default Math.random) and the played cards.
 
-import { createDeck } from './deck.ts';
+import { createDeck, deckSuits } from './deck.ts';
 import { legalPlays, ledSuit, scoreForRound, trickWinnerIndex } from './rules.ts';
 import type { Card, GameState, PlayedCard, Suit } from './types.ts';
-import { DUEL_DIE, SUITS } from './types.ts';
+import { DUEL_DIE } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 export const BOT_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -45,7 +45,7 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
   const ctx = new Knowledge(view, level === 'hard' ? (opts.seen ?? []) : []);
   switch (view.phase) {
     case 'chooseTrump':
-      return { type: 'chooseTrump', suit: bestSuit(view.hand, level === 'easy' ? rng : null) };
+      return { type: 'chooseTrump', suit: bestSuit(view.hand, deckSuits(view.config.deck), level === 'easy' ? rng : null) };
     case 'bidding':
       return { type: 'bid', bid: chooseBid(view, level, ctx, rng) };
     case 'playing': {
@@ -135,11 +135,11 @@ function winChance(card: Card, trick: readonly PlayedCard[], view: PlayerView, k
 
 // ---- trump choice (standard rule, Wizard turned up) -----------------------------------------
 
-function bestSuit(hand: readonly Card[], rng: (() => number) | null): Suit {
-  if (rng) return SUITS[Math.floor(rng() * SUITS.length)]!;
-  let best: Suit = SUITS[0];
+function bestSuit(hand: readonly Card[], suits: readonly Suit[], rng: (() => number) | null): Suit {
+  if (rng) return suits[Math.floor(rng() * suits.length)]!;
+  let best: Suit = suits[0]!;
   let bestScore = -1;
-  for (const s of SUITS) {
+  for (const s of suits) {
     const score = hand.reduce((a, c) => a + (c.kind === 'number' && c.suit === s ? 4 + c.rank : 0), 0);
     if (score > bestScore) {
       bestScore = score;

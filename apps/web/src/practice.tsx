@@ -1,8 +1,8 @@
 // Practice mode: pass-and-play on one screen, no server. Shows the hand of whoever must act.
 import { useEffect, useState } from 'react';
-import { applyAction, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, applyAction, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import type { Action, GameState, TrumpRule } from '@wizard/game-engine';
-import { ROUND_BREAK_MS } from '@wizard/shared-types';
+import { ROUND_BREAK_MS, deckOptions } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { GameTable } from './table.tsx';
 
@@ -73,6 +73,9 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
   const [doubleEdge, setDoubleEdge] = useState(false);
   const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
   const [chaos, setChaos] = useState(false);
+  const [extraColours, setExtraColours] = useState(0);
+  const [cardsPerColour, setCardsPerColour] = useState<number | null>(null);
+  const [rounds, setRounds] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const options = {
@@ -82,6 +85,7 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
     trumpRule,
     mayTrumpInsteadOfFollowing: mayTrump,
     colourAfterWizardLead: afterWizard,
+    ...deckOptions({ extraColours, cardsPerColour, rounds }),
     modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
   };
 
@@ -130,8 +134,14 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
         setDoubleEdgeOnce={setDoubleEdgeOnce}
         chaos={chaos}
         setChaos={setChaos}
+        extraColours={extraColours}
+        setExtraColours={setExtraColours}
+        cardsPerColour={cardsPerColour}
+        setCardsPerColour={setCardsPerColour}
+        rounds={rounds}
+        setRounds={setRounds}
       />
-      <DeckInfo playerCount={count} preset={preset} />
+      <DeckInfo playerCount={count} preset={preset} extraColours={extraColours} cardsPerColour={cardsPerColour} rounds={rounds} />
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>Start practice game</button>
@@ -166,6 +176,12 @@ type SettingsProps = {
   setDoubleEdgeOnce?: (v: boolean) => void;
   chaos: boolean;
   setChaos?: (v: boolean) => void;
+  extraColours: number;
+  setExtraColours?: (v: number) => void;
+  cardsPerColour: number | null;
+  setCardsPerColour?: (v: number | null) => void;
+  rounds: number | null;
+  setRounds?: (v: number | null) => void;
 };
 
 function RuleToggle(props: {
@@ -196,6 +212,17 @@ const DECKS = [
 /** Shared rule settings (practice + online lobby). Every rule is a tick box; read-only when setters are omitted. */
 export function SettingsFields(p: SettingsProps) {
   const ro = !p.setTrumpRule;
+  // How many rounds the chosen deck allows (for the "Rounds" choice).
+  let maxRounds: number | null = null;
+  try {
+    maxRounds = createConfig({
+      playerCount: p.playerCount,
+      ...(p.playerCount === 12 ? { preset: p.preset } : {}),
+      ...deckOptions({ extraColours: p.extraColours, cardsPerColour: p.cardsPerColour, rounds: null }),
+    }).rounds;
+  } catch {
+    /* not a valid game yet (e.g. too few players) */
+  }
   return (
     <div className="rule-list">
       <RuleToggle
@@ -283,6 +310,37 @@ export function SettingsFields(p: SettingsProps) {
           off="Off: you play your own cards."
         />
       </fieldset>
+      <fieldset className="rule-choice modifiers deck-options">
+        <legend>Deck and length (experimental)</legend>
+        <div className="deck-row" role="radiogroup" aria-label="Extra colours">
+          <span className="deck-label">Extra colours</span>
+          {['None', '+ Pearl (white)', '+ Pearl & Onyx (black)'].map((label, n) => (
+            <label key={n} className={`chip ${p.extraColours === n ? 'on' : ''}`}>
+              <input type="radio" name="extra-colours" checked={p.extraColours === n} disabled={ro} onChange={() => p.setExtraColours?.(n)} />
+              {label}
+            </label>
+          ))}
+        </div>
+        <label className="deck-row">
+          <span className="deck-label">Cards per colour</span>
+          <select value={p.cardsPerColour ?? ''} disabled={ro}
+            onChange={(e) => p.setCardsPerColour?.(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">Standard</option>
+            {Array.from({ length: MAX_CARDS_PER_COLOUR - MIN_CARDS_PER_COLOUR + 1 }, (_, i) => i + MIN_CARDS_PER_COLOUR).map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+        <label className="deck-row">
+          <span className="deck-label">Rounds</span>
+          <select value={p.rounds ?? ''} disabled={ro} onChange={(e) => p.setRounds?.(e.target.value === '' ? null : Number(e.target.value))}>
+            <option value="">All ({maxRounds ?? '–'})</option>
+            {Array.from({ length: Math.max(0, (maxRounds ?? 1) - 1) }, (_, i) => i + 1).map((n) => (
+              <option key={n} value={n}>{n}</option>
+            ))}
+          </select>
+        </label>
+      </fieldset>
       {p.playerCount === 12 && (
         <fieldset className="rule-choice">
           <legend>12-player deck (pick one)</legend>
@@ -308,16 +366,22 @@ export function SettingsFields(p: SettingsProps) {
   );
 }
 
-export function DeckInfo({ playerCount, preset }: { playerCount: number; preset: string }) {
+export function DeckInfo(p: { playerCount: number; preset: string; extraColours?: number; cardsPerColour?: number | null; rounds?: number | null }) {
+  const { playerCount, preset } = p;
   try {
-    const cfg = createConfig({ playerCount, ...(playerCount === 12 ? { preset } : {}) });
+    const cfg = createConfig({
+      playerCount,
+      ...(playerCount === 12 ? { preset } : {}),
+      ...deckOptions({ extraColours: p.extraColours ?? 0, cardsPerColour: p.cardsPerColour ?? null, rounds: p.rounds ?? null }),
+    });
+    const colours = 4 + (cfg.deck.extraSuits?.length ?? 0);
     return (
       <p className="muted">
-        {playerCount} players: {cfg.deckSize}-card deck (ranks 1–{cfg.deck.maxRank}, {cfg.deck.wizards} Wizards,{' '}
+        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {cfg.deck.wizards} Wizards,{' '}
         {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds{cfg.mode === 'expanded' ? ' · experimental mode' : ''}
       </p>
     );
-  } catch {
-    return <p className="muted">Games need 3 to 12 players.</p>;
+  } catch (e) {
+    return <p className="muted">{playerCount < 3 ? 'Games need 3 to 12 players.' : (e as Error).message}</p>;
   }
 }

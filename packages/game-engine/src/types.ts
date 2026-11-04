@@ -3,8 +3,14 @@
 // Only "erasable" TypeScript syntax is used (no enums / namespaces), so the
 // source runs directly under Node's built-in type stripping.
 
+/** The four standard colours. */
 export const SUITS = ['hearts', 'diamonds', 'clubs', 'spades'] as const;
-export type Suit = (typeof SUITS)[number];
+/** Extra colours (EX2): white and black, added by the host. They play exactly like the four. */
+export const EXTRA_SUITS = ['white', 'black'] as const;
+export type ExtraSuit = (typeof EXTRA_SUITS)[number];
+export type Suit = (typeof SUITS)[number] | ExtraSuit;
+/** Every colour in display order; a game uses the subset in its deck (see `deckSuits`). */
+export const ALL_SUITS: readonly Suit[] = [...SUITS, ...EXTRA_SUITS];
 
 export type NumberCard = { id: string; kind: 'number'; suit: Suit; rank: number };
 export type WizardCard = { id: string; kind: 'wizard' };
@@ -51,8 +57,8 @@ export type SideBet = { target: PlayerId; tricks: number };
 /** Side bets (EX5): how a side bet scored, in the round result. */
 export type SideBetResult = SideBet & { points: number; bonus: number };
 
-/** Deck composition. Ranks run 1..maxRank in each of the four suits. */
-export type DeckSpec = { maxRank: number; wizards: number; jesters: number };
+/** Deck composition. Ranks run 1..maxRank in each colour: the four, plus any extra colours (EX2). */
+export type DeckSpec = { maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[] };
 
 export type GameConfig = {
   mode: GameMode;

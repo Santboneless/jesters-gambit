@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-040), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-041), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · figures for ranks 14–27 (D01).
 
@@ -102,9 +102,9 @@ Order inside a round when several are on: deal → hide (half-blind) → bids + 
 
 > **Owner check:** whoever implements these modifiers decides each point below *before* starting the matching feature. Tick the box, write the choice and log it in `docs/DECISIONS.md`.
 
-- [ ] **Card id clash (EX2).** White would use `W`, but Wizards already have the ids `W1`–`W4`. Choice: ______ (e.g. another letter for white, or rename the Wizard/Jester ids).
-- [ ] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: ______ (e.g. make the suit list part of `DeckSpec`, or keep `SUITS` and add a separate extended list).
-- [ ] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: ______ (e.g. allow it only when EX2/EX3 is on, or treat a custom deck as its own mode).
+- [x] **Card id clash (EX2).** White would use `W`, but Wizards already have the ids `W1`–`W4`. Choice: **rename Wizard/Jester ids to Z/N; white W, black B** (Martin, 4 Nov, D-041).
+- [x] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: **the suit list is part of `DeckSpec` (`extraSuits`, `deckSuits`)** (Martin, 4 Nov, D-041).
+- [x] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: **allowed only when EX2/EX3 is on** (Martin, 4 Nov, D-041).
 
 ### EX1 · Wizard Extreme (official rules), separate mode (~30 h)
 
@@ -121,6 +121,8 @@ The official spin-off by Stefan Dorra. **You predict how many tricks you win and
 
 ### EX2 · Extra colours: white and black (~8 h)
 
+> **Built 4 Nov 2026** (D-041): Pearl (white) and Onyx (black), experimental and off by default.
+
 The host adds **0, 1 or 2** extra colours (white, black) to the deck. They behave exactly like the four normal colours: they can be led, must be followed, and can be the trump when turned up. More cards means more possible rounds: by default `floor(deck / players)`, and the **host can choose to play fewer rounds**.
 
 - *Example:* 4 players, both colours added, 13 cards per colour: 6 × 13 + 4 Wizards + 4 Jesters = 86 cards → up to 21 rounds.
@@ -128,6 +130,8 @@ The host adds **0, 1 or 2** extra colours (white, black) to the deck. They behav
 **Code:** `SUITS` is a fixed 4-tuple used throughout. `DeckSpec` needs a suit list (or `extraSuits`), and these must follow it: `createDeck`, `SUIT_LETTER` / `cardLabel` symbols, `sortHand`, `deckSize` (currently `4 * maxRank`), `balancedExpandedDeck` (divides by 4), `chooseTrump` validation, and the trump picker in `table.tsx`. **Card id clash:** white would get the letter `W`, but Wizards already use `W1`–`W4` (see [Owner decisions](#owner-decisions-before-coding)). `config.rounds` becomes host-selectable (1 to `floor(deck / players)`). The "no turn-up in the final round" rule in `determineTrump` stays.
 
 ### EX3 · Cards per colour (~4 h)
+
+> **Built 4 Nov 2026** (D-041), together with a choice of fewer rounds for any game.
 
 The host sets how many cards each colour has (today it is 13), with the same round rule as EX2: default `floor(deck / players)`, and the host may pick fewer. It stacks with EX2.
 
@@ -226,4 +230,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | EX4 | Half-blind bidding built as the first experimental modifier, with a shared UI for special modes: header badge, per-seat extras with mini cards (the cards that player can't see), face-down cards in your hand that flip on reveal; works on phone chips (D-036). 92 engine + 27 server + 5 browser tests |
 | 2026-11-04 | EX5/EX6 | Side bets and teams built as experimental modifiers on the shared mode UI: team badges and a team score strip, a side-bet picker in the bid panel with a marker on the target's seat and a summary column (D-037, D-038). Fixed a wide round summary spilling out of the table on phones. 98 engine + 27 server + 6 browser tests |
 | 2026-11-04 | EX0/EX7/EX8 | Round flow refactored (bids → double-edged sword → reveal → hands pass → play); double-edged sword and absolute chaos built with their own panels, seat labels and summary columns; every modifier combines (bots play whole games with all of them on) (D-039, D-040). 109 engine + 27 server + 7 browser tests |
+| 2026-11-04 | EX2/EX3 | Owner decisions answered (Wizard/Jester ids Z/N; colours in the deck spec; custom deck only with the modifier). Extra colours Pearl and Onyx with new suit art, cards per colour, fewer rounds for any game; How-to-play gained the dice duel and the special modes (D-041). 114 engine + 28 server + 8 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

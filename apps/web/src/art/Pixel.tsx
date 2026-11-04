@@ -6,17 +6,46 @@ import { DIGITS, PALETTE, SUIT_COLOURS, SUIT_ICONS } from './data.ts';
 import type { Grid } from './data.ts';
 
 /** Engine suits (neutral ids) → visual suits of the pixel card set. */
-export const ART_SUIT: Record<Suit, 'crimson' | 'azure' | 'verdant' | 'gold'> = {
+export const ART_SUIT: Record<Suit, 'crimson' | 'azure' | 'verdant' | 'gold' | 'pearl' | 'onyx'> = {
   hearts: 'crimson',
   spades: 'azure',
   clubs: 'verdant',
   diamonds: 'gold',
+  white: 'pearl',
+  black: 'onyx',
 };
-export const SUIT_NAME: Record<Suit, string> = { hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold' };
+export const SUIT_NAME: Record<Suit, string> = {
+  hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', white: 'Pearl', black: 'Onyx',
+};
+
+/**
+ * Extra colours (EX2): Pearl (white, a pearl) and Onyx (black, a tower). Kept here rather than in the
+ * generated data.ts. Same 9×9 grid and letters as the other suit icons (S main, s dark, L light, K ink).
+ */
+const EXTRA_ICONS: Record<string, { name: string; rows: Grid }> = {
+  pearl: {
+    name: 'Pearl',
+    rows: ['.........', '...KKK...', '..KLLSK..', '.KLWLSSK.', '.KLLSSSK.', '.KSSSSsK.', '..KSssK..', '...KKK...', '.........'],
+  },
+  onyx: {
+    name: 'Tower',
+    rows: ['.........', '.KK.K.KK.', '.KSKSKSK.', '.KSSSSSK.', '..KSLSK..', '..KSLSK..', '..KSSSK..', '.KSSSSSK.', '.KKKKKKK.'],
+  },
+};
+const EXTRA_COLOURS: Record<string, { main: string; dark: string; light: string; tint: string }> = {
+  pearl: { main: '#a9b3bf', dark: '#5c6672', light: '#e9eef3', tint: '#eef1f5' },
+  onyx: { main: '#4a4256', dark: '#17131c', light: '#9a92a6', tint: '#dcd8e0' },
+};
+const ICONS = { ...SUIT_ICONS, ...EXTRA_ICONS };
+const COLOURS = { ...SUIT_COLOURS, ...EXTRA_COLOURS };
+/** A suit's colours (main, dark, light, tint), for card frames, sprites and particles. */
+export function suitColours(suit: Suit) {
+  return COLOURS[ART_SUIT[suit]]!;
+}
 
 /** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint). */
 export function suitVars(suit: Suit): CSSProperties {
-  const c = SUIT_COLOURS[ART_SUIT[suit]]!;
+  const c = suitColours(suit);
   return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint } as CSSProperties;
 }
 
@@ -84,7 +113,7 @@ export function Sprite({ rows, size, palette = PALETTE, label, className, style 
 }
 
 export function SuitIcon({ suit, size = 16, label }: { suit: Suit; size?: number; label?: string }) {
-  return <Sprite rows={SUIT_ICONS[ART_SUIT[suit]]!.rows} size={size} {...(label ? { label } : {})} />;
+  return <Sprite rows={ICONS[ART_SUIT[suit]]!.rows} size={size} {...(label ? { label } : {})} />;
 }
 
 // ---- score shields ----------------------------------------------------------------

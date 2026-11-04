@@ -18,7 +18,7 @@
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { BOT_LEVELS, applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import { ALL_SUITS, BOT_LEVELS, applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import type { Action, BotLevel, GameState, Suit } from '@wizard/game-engine';
 import {
   DEFAULT_SETTINGS,
@@ -27,6 +27,7 @@ import {
   MIN_PLAYERS,
   awaitsMove,
   botDelay,
+  deckOptions,
   turnKey,
   ROUND_BREAK_MS,
   STAND_IN_AFTER_MS,
@@ -45,7 +46,6 @@ export const LOBBY_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const SUITS: readonly Suit[] = ['hearts', 'diamonds', 'clubs', 'spades'];
 const PRESETS = ['balanced', 'proportional', 'conservative'];
 
 /** Anything that can receive server messages (a WebSocket in production, a stub in tests). */
@@ -409,6 +409,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
+        ...deckOptions({ extraColours: room.settings.extraColours ?? 0, cardsPerColour: room.settings.cardsPerColour ?? null, rounds: room.settings.rounds ?? null }),
         modifiers: {
           halfBlind: room.settings.halfBlind,
           teams: room.settings.teams,
@@ -777,6 +778,11 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
       const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
+      const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
+      if (s.extraColours !== undefined && int(s.extraColours, 2) === null) return null;
+      if (s.cardsPerColour !== undefined && s.cardsPerColour !== null && int(s.cardsPerColour, 99) === null) return null;
+      if (s.rounds !== undefined && s.rounds !== null && int(s.rounds, 99) === null) return null;
       return {
         t: 'settings',
         settings: {
@@ -791,6 +797,9 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           doubleEdge: flag('doubleEdge'),
           doubleEdgeOnce: flag('doubleEdgeOnce'),
           chaos: flag('chaos'),
+          extraColours: (s.extraColours as number | undefined) ?? 0,
+          cardsPerColour: (s.cardsPerColour as number | null | undefined) ?? null,
+          rounds: (s.rounds as number | null | undefined) ?? null,
         },
       };
     }
@@ -810,7 +819,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
       else if (a.type === 'adjustBid' && isStr(a.target, 40) && typeof a.delta === 'number') action = { type: 'adjustBid', target: a.target, delta: a.delta };
       else if (a.type === 'skipAdjust') action = { type: 'skipAdjust' };
-      else if (a.type === 'chooseTrump' && SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
+      else if (a.type === 'chooseTrump' && ALL_SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }
     default:

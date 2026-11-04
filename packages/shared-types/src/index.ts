@@ -84,6 +84,12 @@ export type GameSettings = {
   doubleEdgeOnce: boolean;
   /** Experimental modifier EX8: after the bids every hand, with its bid, passes to the left. */
   chaos: boolean;
+  /** EX2: 0 = the four colours, 1 = + white, 2 = + white and black. */
+  extraColours: number;
+  /** EX3: cards per colour, or null for the mode's default. */
+  cardsPerColour: number | null;
+  /** Fewer rounds than the deck allows, or null for all of them. */
+  rounds: number | null;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -98,7 +104,19 @@ export const DEFAULT_SETTINGS: GameSettings = {
   doubleEdge: false,
   doubleEdgeOnce: false,
   chaos: false,
+  extraColours: 0,
+  cardsPerColour: null,
+  rounds: null,
 };
+
+/** The deck options of the lobby settings, in the shape `createConfig` takes. */
+export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'rounds'>) {
+  return {
+    ...(s.extraColours > 0 ? { extraSuits: (['white', 'black'] as const).slice(0, s.extraColours) as ('white' | 'black')[] } : {}),
+    ...(s.cardsPerColour !== null ? { cardsPerColour: s.cardsPerColour } : {}),
+    ...(s.rounds !== null ? { rounds: s.rounds } : {}),
+  };
+}
 
 export type RoomView = {
   code: RoomCode;

@@ -1,7 +1,7 @@
 // The game table, driven only by a PlayerView. Used by the online game and by practice mode.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { DUEL_DIE, SUITS, ledSuit, sortHand } from '@wizard/game-engine';
+import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
@@ -442,7 +442,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
         {myTurn && view.phase === 'chooseTrump' && (
           <div className="row center">
-            {SUITS.map((s) => (
+            {deckSuits(view.config.deck).map((s) => (
               <button key={s} className="suit-btn" style={suitVars(s)} onClick={() => {
                 play('select');
                 send({ type: 'chooseTrump', suit: s });

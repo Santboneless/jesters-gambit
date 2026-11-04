@@ -10,7 +10,7 @@ import {
   getPlayerView,
 } from '@wizard/game-engine';
 import type { BotLevel, GameState, TrumpRule } from '@wizard/game-engine';
-import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
+import { MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
@@ -113,6 +113,9 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   const [doubleEdge, setDoubleEdge] = useState(false);
   const [doubleEdgeOnce, setDoubleEdgeOnce] = useState(false);
   const [chaos, setChaos] = useState(false);
+  const [extraColours, setExtraColours] = useState(0);
+  const [cardsPerColour, setCardsPerColour] = useState<number | null>(null);
+  const [rounds, setRounds] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
   const count = bots + 1;
 
@@ -131,6 +134,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         trumpRule,
         mayTrumpInsteadOfFollowing: mayTrump,
         colourAfterWizardLead: afterWizard,
+        ...deckOptions({ extraColours, cardsPerColour, rounds }),
         modifiers: { halfBlind, teams, sideBets, doubleEdge, doubleEdgeOnce, chaos },
         firstDealer: Math.floor(Math.random() * count),
       });
@@ -186,8 +190,14 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         setDoubleEdgeOnce={setDoubleEdgeOnce}
         chaos={chaos}
         setChaos={setChaos}
+        extraColours={extraColours}
+        setExtraColours={setExtraColours}
+        cardsPerColour={cardsPerColour}
+        setCardsPerColour={setCardsPerColour}
+        rounds={rounds}
+        setRounds={setRounds}
       />
-      <DeckInfo playerCount={count} preset={preset} />
+      <DeckInfo playerCount={count} preset={preset} extraColours={extraColours} cardsPerColour={cardsPerColour} rounds={rounds} />
       {error && <p className="error">{error}</p>}
       <div className="row">
         <button className="primary" onClick={start}>

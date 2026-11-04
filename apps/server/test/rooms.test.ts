@@ -6,6 +6,7 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOBBY_GRACE_MS, RoomManager, cleanName, parseMessage } from '../src/rooms.ts';
+import { DEFAULT_SETTINGS } from '@wizard/shared-types';
 import { FileStore } from '../src/store.ts';
 import type { Client } from '../src/rooms.ts';
 
@@ -137,6 +138,19 @@ describe('lobby', () => {
     assert.equal(clients[1]!.room.settings.trumpRule, 'standard');
     assert.equal(clients[1]!.room.settings.mayTrumpInsteadOfFollowing, false);
     assert.equal(clients[1]!.room.settings.halfBlind, false, 'older clients without the field get the default');
+  });
+
+  test('deck options (EX2, EX3): extra colours, cards per colour and rounds reach the game', () => {
+    const { mgr, clients } = setup(4);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, extraColours: 2, cardsPerColour: 8, rounds: 5 } });
+    assert.deepEqual([clients[1]!.room.settings.extraColours, clients[1]!.room.settings.cardsPerColour, clients[1]!.room.settings.rounds], [2, 8, 5]);
+    startGame(mgr, clients);
+    const cfg = clients[2]!.view!.config;
+    assert.deepEqual(cfg.deck.extraSuits, ['white', 'black']);
+    assert.equal(cfg.deck.maxRank, 8);
+    assert.equal(cfg.deckSize, 56);
+    assert.equal(cfg.rounds, 5);
+    assert.equal(parseMessage({ t: 'settings', settings: { ...DEFAULT_SETTINGS, extraColours: 3 } }), null);
   });
 
   test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {

@@ -4,10 +4,10 @@
 // { ok: false, error } so the server can reject the action and keep the room intact.
 
 import { clone } from './clone.ts';
-import { createDeck } from './deck.ts';
+import { createDeck, deckSuits } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
-import { DUEL_DIE, SUITS } from './types.ts';
+import { DUEL_DIE } from './types.ts';
 import type {
   Action,
   Card,
@@ -20,6 +20,7 @@ import type {
   PlayerId,
   RoundResult,
   SideBet,
+  Suit,
   TrumpState,
 } from './types.ts';
 
@@ -181,10 +182,10 @@ function chooseTrump(state: GameState, playerId: PlayerId, suit: unknown): Actio
   if (state.phase !== 'chooseTrump') return fail('WRONG_PHASE', 'trump is not being chosen');
   const err = checkTurn(state, playerId);
   if (err) return { ok: false, error: err };
-  if (!(SUITS as readonly unknown[]).includes(suit)) return fail('INVALID_SUIT', 'unknown suit');
+  if (!(deckSuits(state.config.deck) as unknown[]).includes(suit)) return fail('INVALID_SUIT', 'that colour is not in this deck');
 
   const s = clone(state);
-  s.trump = { card: s.trump.card, suit: suit as (typeof SUITS)[number], decidedBy: 'dealer', eachTrickLead: false };
+  s.trump = { card: s.trump.card, suit: suit as Suit, decidedBy: 'dealer', eachTrickLead: false };
   s.phase = 'bidding';
   s.turnIndex = (s.dealerIndex + 1) % s.players.length;
   return { ok: true, state: s };

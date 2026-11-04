@@ -156,6 +156,13 @@ Optional rules the host ticks under **Experimental modifiers** (lobby, solo and 
 3. So everyone scores twice each round: as bidder and as holder. The summary shows both ("Bidder / holder").
 4. *Example, round 2:* P1 bids 1 and P2 plays P1's cards. P2 wins 0 → P1 −10. P2 wins 1 → P1 +30 and P2 +30. P2 wins 2 → P2 −10, P1 0.
 
+**Deck and length (EX2, EX3, built 2026-11-04).**
+1. **Extra colours:** the host adds 0, 1 or 2 colours: **Pearl** (white, a pearl) and **Onyx** (black, a tower). They play exactly like the four: they can be led, must be followed, and can be trump (turned up, or chosen by the dealer).
+2. **Cards per colour:** 5 to 30 instead of the standard (13 in original mode; the deck formula in expanded mode).
+3. With either of them, the game has as many rounds as the deck allows: ⌊deck / players⌋. *Examples:* 4 players with both extra colours: 6 × 13 + 8 = 86 cards → 21 rounds. 3 players with 10 cards per colour: 4 × 10 + 8 = 48 cards → 16 rounds.
+4. **Rounds:** in any game the host may choose to play fewer rounds than the deck allows. The last round still has no turned-up card.
+5. Original mode only uses a different deck when extra colours or cards per colour are switched on.
+
 **Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
 
 ## Decided questions

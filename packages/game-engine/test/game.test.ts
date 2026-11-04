@@ -9,6 +9,7 @@ import {
   getPlayerView,
   legalPlays,
   chaosScores,
+  createDeck,
   legalPlaysInState,
   scoreForRound,
   scoreSideBet,
@@ -819,5 +820,52 @@ describe('absolute chaos (EX8)', () => {
       assert.equal(g.history.length, g.config.rounds);
       for (const p of g.players) assert.equal(g.scores[p.id], g.history.reduce((a, r) => a + r.scoreDelta[p.id]!, 0));
     }
+  });
+});
+
+describe('extra colours (EX2), cards per colour (EX3) and fewer rounds', () => {
+  test('both extra colours with 4 players: 6 × 13 + 4 + 4 = 86 cards, up to 21 rounds (roadmap example)', () => {
+    const c = createConfig({ playerCount: 4, extraSuits: ['white', 'black'] });
+    assert.equal(c.mode, 'original');
+    assert.equal(c.preset, 'custom');
+    assert.equal(c.deckSize, 86);
+    assert.equal(c.rounds, 21);
+  });
+
+  test('3 players, 10 cards per colour: 4 × 10 + 8 = 48 cards, up to 16 rounds (roadmap example)', () => {
+    const c = createConfig({ playerCount: 3, cardsPerColour: 10 });
+    assert.equal(c.deckSize, 48);
+    assert.equal(c.rounds, 16);
+  });
+
+  test('the host may play fewer rounds, never more than the deck allows', () => {
+    assert.equal(createConfig({ playerCount: 4, rounds: 5 }).rounds, 5);
+    assert.throws(() => createConfig({ playerCount: 4, rounds: 16 }), /from 1 to 15/);
+    assert.throws(() => createConfig({ playerCount: 4, cardsPerColour: 3 }), /cards per colour/);
+    assert.throws(() => createConfig({ playerCount: 4, extraSuits: ['red' as never] }), /white/);
+    // Without the modifiers original mode still refuses a different deck.
+    assert.throws(() => createConfig({ playerCount: 4, preset: 'balanced' }), /fixed 60-card deck/);
+  });
+
+  test('the extra colours are dealt and can be led, followed and chosen as trump', () => {
+    const opts = { extraSuits: ['white', 'black'] as ('white' | 'black')[], trumpRule: 'standard' as const };
+    const s = simulate(4, 12, opts);
+    assert.equal(s.phase, 'gameOver');
+    const seen = new Set(s.history.length ? createDeck(s.config.deck).map((c) => c.id) : []);
+    assert.ok(seen.has('W1') && seen.has('B13') && seen.has('Z1') && seen.has('N4'));
+    // A dealer may name an extra colour as trump; a colour that is not in the deck is refused.
+    const wizardUp = seedWhere(4, (g) => g.phase === 'chooseTrump', opts);
+    const dealer = currentPlayerId(wizardUp)!;
+    assert.ok(applyAction(wizardUp, { type: 'chooseTrump', playerId: dealer, suit: 'black' }).ok);
+    const plain = seedWhere(4, (g) => g.phase === 'chooseTrump', { trumpRule: 'standard' });
+    const r = applyAction(plain, { type: 'chooseTrump', playerId: currentPlayerId(plain)!, suit: 'white' });
+    assert.equal(!r.ok && r.error.code, 'INVALID_SUIT');
+  });
+
+  test('expanded mode with an extra colour: the balanced deck spreads over five colours', () => {
+    const c = createConfig({ playerCount: 8, extraSuits: ['white'] });
+    assert.equal(c.deck.extraSuits?.length, 1);
+    assert.ok(c.deckSize >= 8 * c.rounds);
+    assert.equal(simulate(8, 3, { extraSuits: ['white'] }).phase, 'gameOver');
   });
 });

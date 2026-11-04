@@ -16,9 +16,9 @@ import type { Card } from '@wizard/game-engine';
 
 const SHOWCASE: Card[] = [
   { id: 'H13', kind: 'number', suit: 'hearts', rank: 13 },
-  { id: 'W1', kind: 'wizard' },
+  { id: 'Z1', kind: 'wizard' },
   { id: 'S12', kind: 'number', suit: 'spades', rank: 12 },
-  { id: 'J1', kind: 'jester' },
+  { id: 'N1', kind: 'jester' },
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
@@ -357,6 +357,9 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           doubleEdge={s.doubleEdge ?? false}
           doubleEdgeOnce={s.doubleEdgeOnce ?? false}
           chaos={s.chaos ?? false}
+          extraColours={s.extraColours ?? 0}
+          cardsPerColour={s.cardsPerColour ?? null}
+          rounds={s.rounds ?? null}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
@@ -370,10 +373,13 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 setDoubleEdge: (v: boolean) => update({ doubleEdge: v }),
                 setDoubleEdgeOnce: (v: boolean) => update({ doubleEdgeOnce: v }),
                 setChaos: (v: boolean) => update({ chaos: v }),
+                setExtraColours: (v: number) => update({ extraColours: v }),
+                setCardsPerColour: (v: number | null) => update({ cardsPerColour: v }),
+                setRounds: (v: number | null) => update({ rounds: v }),
               }
             : {})}
         />
-        <DeckInfo playerCount={n} preset={s.preset} />
+        <DeckInfo playerCount={n} preset={s.preset} extraColours={s.extraColours ?? 0} cardsPerColour={s.cardsPerColour ?? null} rounds={s.rounds ?? null} />
       </section>
 
       {error && <p className="error">{error}</p>}
