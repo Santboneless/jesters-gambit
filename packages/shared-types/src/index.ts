@@ -71,6 +71,8 @@ export type GameSettings = {
   mayTrumpInsteadOfFollowing: boolean;
   /** House rule: after a Wizard (or Jester) lead, the first coloured card sets the colour to follow. */
   colourAfterWizardLead: boolean;
+  /** Experimental modifier EX4: half your cards are face down for you while bidding; the others see them. */
+  halfBlind: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -79,6 +81,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   trumpRule: 'leadEachTrick',
   mayTrumpInsteadOfFollowing: true,
   colourAfterWizardLead: true,
+  halfBlind: false,
 };
 
 export type RoomView = {

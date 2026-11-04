@@ -107,6 +107,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   const [mayTrump, setMayTrump] = useState(true);
   const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
   const [afterWizard, setAfterWizard] = useState(true);
+  const [halfBlind, setHalfBlind] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const count = bots + 1;
 
@@ -125,6 +126,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         trumpRule,
         mayTrumpInsteadOfFollowing: mayTrump,
         colourAfterWizardLead: afterWizard,
+        modifiers: { halfBlind },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });
@@ -167,6 +169,8 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         setTrumpRule={setTrumpRule}
         afterWizard={afterWizard}
         setAfterWizard={setAfterWizard}
+        halfBlind={halfBlind}
+        setHalfBlind={setHalfBlind}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}

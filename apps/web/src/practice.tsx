@@ -67,6 +67,7 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
   const [mayTrump, setMayTrump] = useState(true);
   const [trumpRule, setTrumpRule] = useState<TrumpRule>('leadEachTrick');
   const [afterWizard, setAfterWizard] = useState(true);
+  const [halfBlind, setHalfBlind] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const options = {
@@ -76,6 +77,7 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
     trumpRule,
     mayTrumpInsteadOfFollowing: mayTrump,
     colourAfterWizardLead: afterWizard,
+    modifiers: { halfBlind },
   };
 
   const start = () => {
@@ -111,6 +113,8 @@ function PracticeSetup({ onStart, onExit, onRules }: { onStart: (g: GameState) =
         setTrumpRule={setTrumpRule}
         afterWizard={afterWizard}
         setAfterWizard={setAfterWizard}
+        halfBlind={halfBlind}
+        setHalfBlind={setHalfBlind}
       />
       <DeckInfo playerCount={count} preset={preset} />
       {error && <p className="error">{error}</p>}
@@ -135,6 +139,8 @@ type SettingsProps = {
   setTrumpRule?: (r: TrumpRule) => void;
   afterWizard: boolean;
   setAfterWizard?: (v: boolean) => void;
+  halfBlind: boolean;
+  setHalfBlind?: (v: boolean) => void;
 };
 
 function RuleToggle(props: {
@@ -199,6 +205,17 @@ export function SettingsFields(p: SettingsProps) {
         on="The last bidder may not make the bids add up to the number of cards, so someone is sure to miss."
         off="Any bid is allowed."
       />
+      <fieldset className="rule-choice modifiers">
+        <legend>Experimental modifiers</legend>
+        <RuleToggle
+          title="Half-blind bidding"
+          checked={p.halfBlind}
+          disabled={ro}
+          onChange={(v) => p.setHalfBlind?.(v)}
+          on="While bidding, half your cards (rounded down) lie face down for you, but everyone else can see them, and you see theirs. All cards turn over once the last bid is in."
+          off="Off: you see your whole hand while bidding."
+        />
+      </fieldset>
       {p.playerCount === 12 && (
         <fieldset className="rule-choice">
           <legend>12-player deck (pick one)</legend>

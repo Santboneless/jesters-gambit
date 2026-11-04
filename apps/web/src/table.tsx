@@ -6,7 +6,7 @@ import type { CompletedTrick, PlayerView } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClientAction } from '@wizard/shared-types';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
-import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
@@ -216,6 +216,20 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   // 3. Bids wait until the cards have been dealt.
   const bidLocked = dealing || sending;
 
+  // ---- half-blind: the face-down cards flip over when the last bid is in -----------------------
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
+  const before = useRef({ hidden: view.hiddenCount, ids: view.hand.map((c) => c.id), round: view.round });
+  useEffect(() => {
+    const prev = before.current;
+    before.current = { hidden: view.hiddenCount, ids: view.hand.map((c) => c.id), round: view.round };
+    if (prev.round !== view.round || prev.hidden === 0 || view.hiddenCount > 0) return;
+    const fresh = new Set(view.hand.map((c) => c.id).filter((id) => !prev.ids.includes(id)));
+    if (fresh.size === 0) return;
+    setRevealed(fresh);
+    play('page');
+    later(() => setRevealed(new Set()), 900);
+  }, [view.hiddenCount, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
+
   // ---- keyboard play (D02) -------------------------------------------------------------------
   // The button you pressed disappears with your move, so focus would fall back to the page and
   // you'd have to Tab in from the top every turn. For keyboard players, focus jumps to your first
@@ -244,6 +258,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
+        {view.config.modifiers?.halfBlind && (
+          <span className="mod-badge" title="Half-blind bidding: while bidding, half your cards are face down for you, but the others see them">
+            Half-blind
+          </span>
+        )}
         <div className="bar-extra">
           {view.history.length > 0 && (
             <button aria-expanded={sheetOpen} aria-controls="score-sheet" onClick={() => {
@@ -276,6 +295,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
             deltaKey={last?.round ?? 0}
             tag={seatTags?.[p.id] ?? null}
+            extra={
+              view.othersHidden[p.id]?.length ? (
+                <span className="seat-hidden" aria-label={`${p.name} can't see:`}>
+                  <span className="seat-hidden-label" aria-hidden="true">can't see</span>
+                  {view.othersHidden[p.id]!.map((c) => <MiniCard key={c.id} card={c} />)}
+                </span>
+              ) : null
+            }
           />
         ))}
       </section>
@@ -322,6 +349,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
           <h2>{holding ? (myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…') : prompt}</h2>
         )}
         {hint && <p className="muted">{hint}</p>}
+        {view.hiddenCount > 0 && (
+          <p className="mod-hint">
+            Half-blind: {view.hiddenCount === 1 ? '1 of your cards is' : `${view.hiddenCount} of your cards are`} face down
+            until every bid is in. On the other seats you see the cards those players can't.
+          </p>
+        )}
         {error && <p className="error">{error}</p>}
 
         {myTurn && view.phase === 'chooseTrump' && (
@@ -375,9 +408,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
         )}
       </section>
 
-      {hand.length > 0 && (
+      {hand.length + view.hiddenCount > 0 && (
         <section
-          className={`hand ${hand.length > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''}`}
+          className={`hand ${hand.length + view.hiddenCount > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''}`}
           aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
         >
           {hand.map((c, i) => {
@@ -386,7 +419,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
             return (
               <button
                 key={c.id}
-                className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''}`}
+                className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''}`}
                 style={{ '--i': i } as CSSProperties}
                 disabled={!legal}
                 onClick={() => send({ type: 'play', cardId: c.id })}
@@ -396,6 +429,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
               </button>
             );
           })}
+          {/* Half-blind: your hidden cards lie face down on the right, unsorted, until the last bid. */}
+          {Array.from({ length: view.hiddenCount }, (_, i) => (
+            <span key={`hidden-${i}`} className="cardbtn facedown" style={{ '--i': hand.length + i } as CSSProperties}
+              role="img" aria-label="Face-down card: you'll see it once every bid is in">
+              <CardBack />
+            </span>
+          ))}
         </section>
       )}
     </div>
@@ -415,8 +455,10 @@ function Seat(props: {
   delta: number | null;
   deltaKey: number;
   tag: string | null;
+  /** Mode-specific extras under the seat (half-blind: the cards this player can't see). */
+  extra?: ReactNode;
 }) {
-  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey } = props;
+  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey, extra } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
   return (
@@ -450,6 +492,7 @@ function Seat(props: {
         )}
       </span>
       {tag && <span className="seat-tag">{tag}</span>}
+      {extra && <span className="seat-extra">{extra}</span>}
     </div>
   );
 }

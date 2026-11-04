@@ -522,3 +522,64 @@ describe('tie-break dice duel (RULES.md §8)', () => {
     assert.deepEqual(play(), play());
   });
 });
+
+describe('half-blind bidding (EX4)', () => {
+  const blind = { modifiers: { halfBlind: true } };
+  /** The state at the start of bidding in round `r` (round 1 = after createGame). */
+  const atRound = (r: number, opts: object = blind, seed = 9) =>
+    simulateUntil(4, seed, (s) => s.round === r && s.phase !== 'roundOver', opts);
+
+  test('is off by default: nothing hidden', () => {
+    const s = atRound(4, {});
+    assert.deepEqual(s.hidden, {});
+    assert.equal(getPlayerView(s, 'p0').hiddenCount, 0);
+  });
+
+  test('hides ⌊round / 2⌋ of each hand: none in round 1, one in rounds 2–3, two in rounds 4–5', () => {
+    for (const [round, count] of [[1, 0], [2, 1], [3, 1], [4, 2], [5, 2]] as const) {
+      const s = atRound(round);
+      for (const p of s.players) {
+        const ids = s.hidden?.[p.id] ?? [];
+        assert.equal(ids.length, count, `round ${round}`);
+        for (const id of ids) assert.ok(s.hands[p.id]!.some((c) => c.id === id));
+      }
+    }
+  });
+
+  test('you see the others\' hidden cards but not your own', () => {
+    const s = atRound(5);
+    const v = getPlayerView(s, 'p1');
+    const own = s.hidden!['p1']!;
+    assert.equal(v.hiddenCount, 2);
+    assert.equal(v.hand.length, 3);
+    assert.ok(!JSON.stringify(v).includes(`"${own[0]}"`) && !JSON.stringify(v).includes(`"${own[1]}"`));
+    assert.deepEqual(Object.keys(v.othersHidden).sort(), ['p0', 'p2', 'p3']);
+    for (const id of ['p0', 'p2', 'p3']) assert.deepEqual(v.othersHidden[id]!.map((c) => c.id).sort(), [...s.hidden![id]!].sort());
+  });
+
+  test('everything is revealed once the last bid is in', () => {
+    let s = atRound(4);
+    while (s.phase === 'bidding' || s.phase === 'chooseTrump') {
+      const pid = currentPlayerId(s)!;
+      s = s.phase === 'chooseTrump'
+        ? must(s, { type: 'chooseTrump', playerId: pid, suit: 'hearts' })
+        : applyAction(s, { type: 'bid', playerId: pid, bid: 0 }).ok ? must(s, { type: 'bid', playerId: pid, bid: 0 }) : must(s, { type: 'bid', playerId: pid, bid: 1 });
+    }
+    assert.equal(s.phase, 'playing');
+    assert.deepEqual(s.hidden, {});
+    const v = getPlayerView(s, 'p2');
+    assert.equal(v.hiddenCount, 0);
+    assert.equal(v.hand.length, 4);
+    assert.deepEqual(v.othersHidden, {});
+  });
+
+  test('the deal is the same with or without the modifier', () => {
+    assert.deepEqual(atRound(6, blind, 21).hands, atRound(6, {}, 21).hands);
+  });
+
+  test('a whole game with the modifier ends consistently', () => {
+    const s = simulate(5, 77, blind);
+    assert.equal(s.phase, 'gameOver');
+    assert.equal(s.history.length, s.config.rounds);
+  });
+});

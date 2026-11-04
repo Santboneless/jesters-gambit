@@ -173,3 +173,31 @@ test('12 players on a phone: compact seats, and your move is on the first screen
   expect(box.y + box.height).toBeLessThanOrEqual(812);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
+
+test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByText('Half-blind bidding').click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText('Half-blind');
+
+  // Round 1: one card each, nothing hidden.
+  await expect(page.locator('.hand .facedown')).toHaveCount(0);
+  await autoplay(page, 2);
+  await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 30_000 });
+  await stopAutoplay(page);
+
+  // Round 2: one of your two cards is face down; each bot's seat shows the card it can't see.
+  await expect(page.getByText('Round 2 / 15')).toBeVisible();
+  await expect(page.locator('.hand .facedown')).toHaveCount(1);
+  await expect(page.locator('.hand button.cardbtn')).toHaveCount(1);
+  await expect(page.locator('.seat-hidden')).toHaveCount(3);
+  await expect(page.locator('.seat-hidden .mcard')).toHaveCount(3);
+  await expect(page.locator('.mod-hint')).toContainText('1 of your cards is face down');
+
+  // Once every bid is in, both cards are yours to see.
+  await page.locator('.prompt button.bid:enabled').first().click({ timeout: 30_000 });
+  await expect(page.locator('.hand .facedown')).toHaveCount(0, { timeout: 30_000 });
+  await expect(page.locator('.hand button.cardbtn')).toHaveCount(2);
+  await expect(page.locator('.seat-hidden')).toHaveCount(0);
+});

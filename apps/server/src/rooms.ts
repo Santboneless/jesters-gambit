@@ -409,6 +409,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
+        modifiers: { halfBlind: room.settings.halfBlind },
         firstDealer: randomInt(n),
       });
       room.game = createGame({
@@ -765,6 +766,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       if (typeof s.mayTrumpInsteadOfFollowing !== 'boolean') return null;
       // Older clients don't send this field: fall back to the default.
       const colourAfterWizardLead = typeof s.colourAfterWizardLead === 'boolean' ? s.colourAfterWizardLead : DEFAULT_SETTINGS.colourAfterWizardLead;
+      const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       return {
         t: 'settings',
         settings: {
@@ -773,6 +775,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           trumpRule: s.trumpRule,
           mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
           colourAfterWizardLead,
+          halfBlind,
         },
       };
     }

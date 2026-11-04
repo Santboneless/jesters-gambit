@@ -37,7 +37,12 @@ export type PlayerView = {
   trump: TrumpState;
   currentTrick: PlayedCard[];
   lastTrick: CompletedTrick | null;
+  /** Your cards. Half-blind: only the ones you can see; the others are counted in `hiddenCount`. */
   hand: Card[];
+  /** Half-blind (EX4): how many of your cards are face down for you (0 when the modifier is off or after bidding). */
+  hiddenCount: number;
+  /** Half-blind (EX4): the other players' hidden cards, which you can see while they can't. */
+  othersHidden: Record<PlayerId, Card[]>;
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
@@ -50,7 +55,18 @@ export type PlayerView = {
 /** Pass `null` for a spectator view (no private hand). */
 export function getPlayerView(state: GameState, viewer: PlayerId | null): PlayerView {
   const toAct = currentPlayerId(state);
-  const hand = viewer ? (state.hands[viewer] ?? []) : [];
+  const hidden = state.hidden ?? {};
+  const mine = new Set(viewer ? (hidden[viewer] ?? []) : []);
+  const fullHand = viewer ? (state.hands[viewer] ?? []) : [];
+  const hand = fullHand.filter((c) => !mine.has(c.id));
+  const othersHidden: Record<PlayerId, Card[]> = {};
+  if (viewer) {
+    for (const p of state.players) {
+      if (p.id === viewer || !hidden[p.id]?.length) continue;
+      const ids = new Set(hidden[p.id]);
+      othersHidden[p.id] = (state.hands[p.id] ?? []).filter((c) => ids.has(c.id));
+    }
+  }
   const legal =
     viewer && state.phase === 'playing' && toAct === viewer
       ? legalPlaysInState(state, viewer).map((c) => c.id)
@@ -76,6 +92,8 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     currentTrick: state.currentTrick,
     lastTrick: state.completedTricks.at(-1) ?? null,
     hand,
+    hiddenCount: fullHand.length - hand.length,
+    othersHidden,
     legalCardIds: legal,
     history: state.history,
     duel: state.duel ?? null,

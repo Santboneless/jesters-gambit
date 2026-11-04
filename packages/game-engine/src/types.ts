@@ -17,6 +17,13 @@ export type Player = { id: PlayerId; name: string };
 
 export type GameMode = 'original' | 'expanded';
 
+/**
+ * Experimental modifiers (ROADMAP "Experimental features"): optional rules the host switches on.
+ * - halfBlind (EX4): while bidding, ⌊round / 2⌋ of your cards are face down for you, but the
+ *   others can see them (and you see theirs). They are revealed once the last bid is in.
+ */
+export type Modifiers = { halfBlind: boolean };
+
 /** Deck composition. Ranks run 1..maxRank in each of the four suits. */
 export type DeckSpec = { maxRank: number; wizards: number; jesters: number };
 
@@ -49,6 +56,8 @@ export type GameConfig = {
   colourAfterWizardLead: boolean;
   /** Seat index of the dealer in round 1. */
   firstDealer: number;
+  /** Optional for games saved before modifiers existed (read as all off). */
+  modifiers?: Modifiers;
 };
 
 /**
@@ -135,6 +144,11 @@ export type GameState = {
   history: RoundResult[];
   /** Set when the game ends with a tie for first place. */
   duel: DuelState | null;
+  /**
+   * Half-blind (EX4): card ids each player can't see in their own hand, until the last bid.
+   * Secret from their owner; visible to everyone else. Empty when the modifier is off.
+   */
+  hidden?: Record<PlayerId, string[]>;
 };
 
 export type Action =

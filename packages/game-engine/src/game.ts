@@ -56,6 +56,7 @@ export function createGame({ players, config, seed }: CreateGameOptions): GameSt
     scores: zero(),
     history: [],
     duel: null,
+    hidden: {},
   };
   return startRound(base);
 }
@@ -87,6 +88,7 @@ function startRound(prev: GameState): GameState {
   s.completedTricks = [];
   s.leaderIndex = (s.dealerIndex + 1) % n;
 
+  s.hidden = hideCards(s);
   s.trump = determineTrump(s);
   if (s.trump.card?.kind === 'wizard' && s.config.trumpRule === 'standard') {
     s.phase = 'chooseTrump';
@@ -96,6 +98,19 @@ function startRound(prev: GameState): GameState {
     s.turnIndex = (s.dealerIndex + 1) % n;
   }
   return s;
+}
+
+/**
+ * Half-blind (EX4): in round r each player gets ⌊r / 2⌋ random cards hidden from themselves.
+ * Uses its own random stream, so the deal of a seed is the same with or without the modifier.
+ */
+function hideCards(s: GameState): Record<PlayerId, string[]> {
+  const count = Math.floor(s.round / 2);
+  if (!s.config.modifiers?.halfBlind || count === 0) return {};
+  const rng = createRng(roundSeed(roundSeed(s.seed, 0xb11d), s.round));
+  return Object.fromEntries(
+    s.players.map((p) => [p.id, shuffle((s.hands[p.id] ?? []).map((c) => c.id), rng).slice(0, count)]),
+  );
 }
 
 /**
@@ -186,6 +201,7 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown): ActionRes
   const s = clone(state);
   s.bids[playerId] = bid;
   if (isLastBidder) {
+    s.hidden = {}; // half-blind: everyone sees their whole hand again
     s.phase = 'playing';
     s.turnIndex = s.leaderIndex;
   } else {

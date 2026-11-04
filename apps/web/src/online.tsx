@@ -351,6 +351,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           mayTrump={s.mayTrumpInsteadOfFollowing}
           trumpRule={s.trumpRule}
           afterWizard={s.colourAfterWizardLead ?? true}
+          halfBlind={s.halfBlind ?? false}
           {...(isHost
             ? {
                 setPreset: (preset: string) => update({ preset }),
@@ -358,6 +359,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 setMayTrump: (v: boolean) => update({ mayTrumpInsteadOfFollowing: v }),
                 setTrumpRule: (trumpRule: TrumpRule) => update({ trumpRule }),
                 setAfterWizard: (v: boolean) => update({ colourAfterWizardLead: v }),
+                setHalfBlind: (v: boolean) => update({ halfBlind: v }),
               }
             : {})}
         />

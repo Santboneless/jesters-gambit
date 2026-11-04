@@ -3,7 +3,7 @@
 // Expanded (experimental, see docs/RULES.md): 7–12 players, 10 rounds, deck from
 // the formula in the design notes, or one of the named 12-player presets.
 
-import type { DeckSpec, GameConfig, GameMode, TrumpRule } from './types.ts';
+import type { DeckSpec, GameConfig, GameMode, Modifiers, TrumpRule } from './types.ts';
 
 export const ORIGINAL_DECK: DeckSpec = { maxRank: 13, wizards: 4, jesters: 4 };
 export const EXPANDED_ROUNDS = 10;
@@ -51,6 +51,8 @@ export type ConfigOptions = {
   /** Defaults to true (house rule). */
   colourAfterWizardLead?: boolean;
   firstDealer?: number;
+  /** Experimental modifiers; all off by default. */
+  modifiers?: Partial<Modifiers>;
 };
 
 export function createConfig(options: ConfigOptions): GameConfig {
@@ -115,6 +117,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,
     colourAfterWizardLead: options.colourAfterWizardLead ?? true,
     firstDealer,
+    modifiers: { halfBlind: options.modifiers?.halfBlind ?? false },
   };
 }
 

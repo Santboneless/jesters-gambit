@@ -76,7 +76,8 @@ class Knowledge {
   readonly unseen: number;
   readonly hiddenWizards: number;
   constructor(view: PlayerView, seen: readonly Card[]) {
-    const all: Card[] = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card)];
+    // Half-blind: the others' hidden cards are visible to this bot, so they count as known.
+    const all: Card[] = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card), ...Object.values(view.othersHidden ?? {}).flat()];
     if (view.trump.card) all.push(view.trump.card);
     for (const c of all) if (c.kind === 'number') this.known.add(`${c.suit}:${c.rank}`);
     this.maxRank = view.config.deck.maxRank;
@@ -157,7 +158,9 @@ export function rawTrickEstimate(view: PlayerView): number {
 
 function estimateTricks(view: PlayerView, k: Knowledge): number {
   // Each card is judged as if it were led into an empty trick with everyone else still to play.
-  return view.hand.reduce((sum, c) => sum + winChance(c, [], view, k, view.round), 0);
+  // Half-blind: a card you can't see counts as an average card (a fair share of a trick).
+  const unseen = (view.hiddenCount ?? 0) / playerCount(view);
+  return view.hand.reduce((sum, c) => sum + winChance(c, [], view, k, view.round), 0) + unseen;
 }
 
 function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number): number {

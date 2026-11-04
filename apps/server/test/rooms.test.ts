@@ -136,6 +136,35 @@ describe('lobby', () => {
     mgr.handle(clients[0]!, { t: 'settings', settings: { preset: 'balanced', forbidBidSumEqualsHandSize: true, trumpRule: 'standard', mayTrumpInsteadOfFollowing: false } });
     assert.equal(clients[1]!.room.settings.trumpRule, 'standard');
     assert.equal(clients[1]!.room.settings.mayTrumpInsteadOfFollowing, false);
+    assert.equal(clients[1]!.room.settings.halfBlind, false, 'older clients without the field get the default');
+  });
+
+  test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, halfBlind: true } });
+    assert.equal(clients[2]!.room.settings.halfBlind, true);
+    startGame(mgr, clients);
+    // Play round 1 (nothing hidden) so round 2 hides one card each.
+    const byId = new Map(clients.map((c) => [c.me, c]));
+    while (clients[0]!.view!.round === 1) {
+      const v = clients[0]!.view!;
+      if (v.phase === 'roundOver') { fireTimers(); continue; }
+      const c = byId.get(v.currentPlayer!)!;
+      if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    for (const c of clients) {
+      const v = c.view!;
+      assert.equal(v.config.modifiers?.halfBlind, true);
+      assert.equal(v.hiddenCount, 1);
+      assert.equal(v.hand.length, 1);
+      // Each other player's hidden card is shown to me, and it is never in that player's own messages.
+      for (const other of clients.filter((o) => o !== c)) {
+        const card = v.othersHidden[other.me]![0]!;
+        assert.ok(!JSON.stringify(other.last('game')).includes(`"${card.id}"`));
+      }
+    }
   });
 
   test('host leaving hands host to the next player', () => {

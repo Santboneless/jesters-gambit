@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-035), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-036), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`) · figures for ranks 14–27 (D01).
 
@@ -135,6 +135,8 @@ The host sets how many cards each colour has (today it is 13), with the same rou
 
 ### EX4 · Half-blind bidding (~12 h)
 
+> **Built 4 Nov 2026** (D-036), ahead of the scope gate at Martin's request; off by default. It brought the shared mode UI (header badge, a seat `extra` slot, `MiniCard`, face-down cards in the hand) that EX5–EX8 can reuse.
+
 During bidding, **you can't see half your hand, but you can see the hidden half of everyone else's**. In round *r*, each player has `floor(r / 2)` cards hidden at random. Your visible cards are sorted on the left, and your hidden cards lie face down on the right. The other players see your hidden cards (and you see theirs). After the last bet, the other players' cards disappear, your hidden cards are revealed, and your hand is sorted again.
 
 - **Edge cases:** in round 1 nothing is hidden and you see no one's cards. In odd rounds the extra card stays visible (round 3: 2 visible, 1 hidden; round 5: 3 visible, 2 hidden).
@@ -211,4 +213,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-03 | Q02 | Browser tests (Playwright) in CI: an online game with two browsers and a bot, a server crash and automatic reconnect mid-game, solo at 320 px. Before that, a manual run of everything built so far (online game, restart, full practice game) found no bugs |
 | 2026-11-04 | D02/O02 | Keyboard play check: focus now follows your turn for keyboard players (D-034), clearer card focus ring, a keyboard-only browser test; the server logs rejected moves. All tests run muted (Chrome `--mute-audio` plus the game's own sound off). 85 engine + 26 server + 3 browser tests |
 | 2026-11-04 | X02 | 7–12 players on a phone: compact seat chips, small trick cards and a one-line trump panel, so a 12-player table fits one 375 px screen down to your hand (D-035). Checked at 320 px, 375 px and desktop, through a full round with its summary; new browser test |
+| 2026-11-04 | EX4 | Half-blind bidding built as the first experimental modifier, with a shared UI for special modes: header badge, per-seat extras with mini cards (the cards that player can't see), face-down cards in your hand that flip on reveal; works on phone chips (D-036). 92 engine + 27 server + 5 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

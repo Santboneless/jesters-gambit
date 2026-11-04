@@ -115,6 +115,17 @@ Built (F06, 3 Nov). If two or more players share the highest total at the end:
 - The first roll starts with the tied player in the lowest seat. Bots guess a random free number. The die has its own random stream from the secret game seed, so it can't be predicted and doesn't change any deal.
 - With 2 tied players a duel takes about 10 rolls on average; each roll animates for about 1.5 s.
 
+## 9. Experimental modifiers (off by default)
+
+Optional rules the host ticks under **Experimental modifiers** (lobby, solo and practice). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
+
+**Half-blind bidding (EX4, built 2026-11-04).**
+1. After the deal, ⌊round / 2⌋ random cards of every hand are **face down for their owner** (round 1: none; rounds 2–3: one; rounds 4–5: two; …).
+2. Everyone else **can see** those cards: they are shown on that player's seat ("can't see"). So you see the other players' hidden cards, and they see yours.
+3. This lasts through choosing trump (standard trump rule) and bidding. When the **last bid** is in, every card turns face up and play goes on as usual.
+4. Bots bid on the cards they can see, count each hidden card as an average card, and use the other players' hidden cards as known cards.
+5. The hidden cards come from their own random stream of the game seed, so the deal itself is the same with the modifier on or off.
+
 ## Decided questions
 
 | # | Question | Decision (2026-11-01) |
