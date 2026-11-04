@@ -5,10 +5,10 @@ import type { RoomView, ServerMessage } from '@wizard/shared-types';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOBBY_GRACE_MS, RoomManager, cleanName, parseMessage } from '../src/rooms.ts';
+import { LOBBY_GRACE_MS, RoomManager, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
 import { DEFAULT_SETTINGS } from '@wizard/shared-types';
 import { FileStore } from '../src/store.ts';
-import type { Client } from '../src/rooms.ts';
+import type { Client, GameRecord } from '../src/rooms.ts';
 
 class FakeClient implements Client {
   inbox: ServerMessage[] = [];
@@ -33,7 +33,8 @@ const fireTimers = () => {
   for (const t of due) t.fn();
   return due.length;
 };
-const newManager = (opts: { onChange?: () => void; log?: (msg: string) => void } = {}) =>
+type ManagerOpts = { onChange?: () => void; log?: (msg: string) => void; onGameOver?: (r: GameRecord) => void };
+const newManager = (opts: ManagerOpts = {}) =>
   new RoomManager({
     now: () => clock,
     schedule: (fn, ms) => {
@@ -43,9 +44,9 @@ const newManager = (opts: { onChange?: () => void; log?: (msg: string) => void }
     },
     ...opts,
   });
-const setup = (n: number) => {
+const setup = (n: number, opts: ManagerOpts = {}) => {
   timers = [];
-  const mgr = newManager();
+  const mgr = newManager(opts);
   const clients = Array.from({ length: n }, () => new FakeClient());
   mgr.handle(clients[0]!, JSON.stringify({ t: 'create', name: 'Ana' }));
   const code = clients[0]!.last('joined')!.code;
@@ -412,6 +413,41 @@ describe('bots', () => {
     // A human can't be removed with removeBot.
     mgr.handle(clients[0]!, { t: 'removeBot', playerId: clients[1]!.me });
     assert.equal(clients[1]!.room.players.length, 3);
+  });
+
+  test('metrics (X03): a finished game is recorded once, without names, with its pacing', () => {
+    const records: GameRecord[] = [];
+    const { mgr, clients } = setup(1, { onGameOver: (r) => records.push(r) });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    startGame(mgr, clients);
+    clock += 1000;
+    playOut(mgr, [clients[0]!]);
+    assert.equal(records.length, 1);
+    const r = records[0]!;
+    assert.equal(r.humans, 1);
+    assert.equal(r.bots, 2);
+    assert.equal(r.metrics.players, 3);
+    assert.equal(r.metrics.bidCount, 3 * 20);
+    // One bid and one card per player and round (plus dice-duel guesses if the game ended in a tie).
+    const regular = 3 * 20 + 3 * ((20 * 21) / 2);
+    assert.ok(r.pacing.moves >= regular && r.pacing.moves <= regular + 60);
+    assert.ok(r.pacing.botMoves >= (2 / 3) * regular);
+    assert.ok(!JSON.stringify(r).includes('Ana') && !JSON.stringify(r).includes('p_'), 'no names or ids');
+  });
+
+  test('pacing: time per move and per round, and a human\'s wait between their own moves', () => {
+    const ev = (t: number, seat: number, round: number, by: 'human' | 'bot' = 'human') => ({ t, seat, round, by });
+    const p = pacingSummary({
+      startedAt: 0, disconnects: 1, restored: false, recorded: false,
+      events: [ev(1000, 0, 1), ev(3000, 1, 1, 'bot'), ev(4000, 0, 1), ev(20_000, 0, 2), ev(21_000, 1, 2, 'bot')],
+    }, 30_000);
+    assert.equal(p.durationMs, 30_000);
+    assert.equal(p.avgMoveMs, Math.round((2000 + 1000 + 1000) / 3)); // gaps within a round only
+    assert.equal(p.avgRoundMs, Math.round((3000 + 1000) / 2));
+    assert.equal(p.avgDowntimeMs, 3000); // seat 0: 1000 → 4000 in round 1
+    assert.equal(p.botMoves, 2);
+    assert.equal(p.disconnects, 1);
   });
 
   test('one human plus two bots play a whole game; bots wait a readable moment', () => {

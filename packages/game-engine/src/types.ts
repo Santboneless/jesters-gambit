@@ -135,6 +135,8 @@ export type RoundResult = {
   /** Chaos (EX8): whose hand each player held, and each player's points as bidder and as holder. */
   handFrom?: Record<PlayerId, PlayerId>;
   chaos?: Record<PlayerId, { asBidder: number; asHolder: number }>;
+  /** Metrics (X03): how this round's tricks were won. */
+  trickWins?: { wizard: number; trump: number; lead: number; jester: number };
 };
 
 /** Faces of the die used in the tie-break duel. */

@@ -37,6 +37,7 @@ docs/
   BACKLOG.md        Work packages (P01…X03) with acceptance criteria
   PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
   DEPLOY.md         Permanent hosting on Fly.io (Dockerfile + fly.toml in the root)
+  BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison
   planning/         Original roadmap + 7–12 player design notes (.docx)
 tools/
   pixel-art/        Sprite sources and the generator for art/data.ts

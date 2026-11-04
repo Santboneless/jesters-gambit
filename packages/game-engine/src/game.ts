@@ -6,6 +6,7 @@
 import { clone } from './clone.ts';
 import { createDeck, deckSuits } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
+import { countTrickWins } from './metrics.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
 import { DUEL_DIE } from './types.ts';
 import type {
@@ -276,6 +277,7 @@ function finishRound(s: GameState): void {
     tricksWon: { ...s.tricksWon },
     scoreDelta: {},
     totals: {},
+    trickWins: countTrickWins(s.completedTricks, s.trump.suit),
   };
   // Chaos (EX8): each player scores as bidder (their bid, played by the left neighbour) and as holder.
   const chaos = s.config.modifiers?.chaos && Object.keys(s.handFrom ?? {}).length ? s.handFrom! : null;

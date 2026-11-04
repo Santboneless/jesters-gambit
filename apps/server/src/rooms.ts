@@ -18,8 +18,8 @@
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { ALL_SUITS, BOT_LEVELS, applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
-import type { Action, BotLevel, GameState, Suit } from '@wizard/game-engine';
+import { ALL_SUITS, BOT_LEVELS, applyAction, gameMetrics, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import type { Action, BotLevel, GameMetrics, GameState, Suit } from '@wizard/game-engine';
 import {
   DEFAULT_SETTINGS,
   MAX_NAME_LENGTH,
@@ -84,7 +84,59 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
+  pace: Pace | null;
 };
+
+type PaceEvent = { t: number; seat: number; round: number; by: 'human' | 'bot' | 'standIn' };
+type Pace = { startedAt: number; events: PaceEvent[]; disconnects: number; restored: boolean; recorded: boolean };
+
+/** Pacing of one game (design notes §9: time per action, per round and for the game; downtime). */
+export type PacingSummary = {
+  durationMs: number;
+  moves: number;
+  botMoves: number;
+  standInMoves: number;
+  disconnects: number;
+  avgMoveMs: number;
+  avgRoundMs: number;
+  /** Average time a human waits between two of their own moves in a round. */
+  avgDowntimeMs: number;
+  /** The server restarted during the game, so the timings only cover the part after it. */
+  partial: boolean;
+};
+
+/** One finished game, as written to the metrics file: no names, seats only. */
+export type GameRecord = { finishedAt: string; humans: number; bots: number; metrics: GameMetrics; pacing: PacingSummary };
+
+export function pacingSummary(pace: Pace, endAt: number): PacingSummary {
+  const ev = pace.events;
+  const avg = (xs: number[]) => (xs.length ? Math.round(xs.reduce((a, b) => a + b, 0) / xs.length) : 0);
+  const moveGaps: number[] = [];
+  const rounds = new Map<number, { first: number; last: number }>();
+  const lastBySeat = new Map<number, PaceEvent>();
+  const downtime: number[] = [];
+  ev.forEach((e, i) => {
+    const prev = ev[i - 1];
+    if (prev && prev.round === e.round) moveGaps.push(e.t - prev.t);
+    const r = rounds.get(e.round);
+    rounds.set(e.round, r ? { first: r.first, last: e.t } : { first: e.t, last: e.t });
+    const mine = lastBySeat.get(e.seat);
+    if (e.by === 'human' && mine && mine.round === e.round) downtime.push(e.t - mine.t);
+    lastBySeat.set(e.seat, e);
+  });
+  return {
+    durationMs: endAt - pace.startedAt,
+    moves: ev.length,
+    botMoves: ev.filter((e) => e.by === 'bot').length,
+    standInMoves: ev.filter((e) => e.by === 'standIn').length,
+    disconnects: pace.disconnects,
+    avgMoveMs: avg(moveGaps),
+    avgRoundMs: avg([...rounds.values()].map((r) => r.last - r.first)),
+    avgDowntimeMs: avg(downtime),
+    partial: pace.restored,
+  };
+}
 
 /** What is saved of a room (H01): everything except live connections and pending timers. */
 export type RoomSnapshot = {
@@ -116,6 +168,7 @@ export class RoomManager {
   private schedule: Scheduler;
   private roundBreakMs: number;
   private onChange: () => void;
+  private onGameOver: (record: GameRecord) => void;
 
   constructor(
     opts: {
@@ -125,6 +178,8 @@ export class RoomManager {
       roundBreakMs?: number;
       /** Called after any change worth saving (see `snapshot`). */
       onChange?: () => void;
+      /** Metrics (X03): called once when a game ends, with its anonymous record. */
+      onGameOver?: (record: GameRecord) => void;
     } = {},
   ) {
     this.now = opts.now ?? Date.now;
@@ -132,6 +187,7 @@ export class RoomManager {
     this.schedule = opts.schedule ?? realScheduler;
     this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
     this.onChange = opts.onChange ?? (() => {});
+    this.onGameOver = opts.onGameOver ?? (() => {});
   }
 
   /** Every room, ready to be saved. */
@@ -174,6 +230,7 @@ export class RoomManager {
         cancelBot: null,
         turnKey: '',
         turnSince: t,
+        pace: snap.status === 'inGame' ? { startedAt: t, events: [], disconnects: 0, restored: true, recorded: false } : null,
       };
       this.rooms.set(room.code, room);
       for (const seat of room.seats) if (!seat.bot) this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
@@ -225,6 +282,7 @@ export class RoomManager {
     ctx.seat.clients.delete(client);
     if (ctx.seat.clients.size === 0) {
       ctx.seat.disconnectedAt = this.now();
+      if (ctx.room.status === 'inGame' && ctx.room.pace) ctx.room.pace.disconnects += 1;
       this.log(`[${ctx.room.code}] ${ctx.seat.name} disconnected`);
     }
     this.touchEmpty(ctx.room);
@@ -268,6 +326,7 @@ export class RoomManager {
       cancelBot: null,
       turnKey: '',
       turnSince: 0,
+      pace: null,
     };
     this.rooms.set(code, room);
     this.log(`[${code}] created by ${name}`);
@@ -429,6 +488,7 @@ export class RoomManager {
       return sendError(client, 'BAD_MESSAGE', (e as Error).message);
     }
     room.status = 'inGame';
+    room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
     this.log(`[${room.code}] game started with ${n} players`);
     this.broadcastRoom(room);
     this.broadcastGame(room);
@@ -466,9 +526,32 @@ export class RoomManager {
       this.log(`[${room.code}] rejected ${action.type} from ${seat.name}: ${result.error.code}`);
       return sendError(client, result.error.code, result.error.message, actionId);
     }
-    room.game = result.state;
-    if (room.game.phase === 'roundOver') this.startRoundBreak(room);
+    this.moved(room, seat, 'human', result.state);
+  }
+
+  /** A move was accepted: store the new state, note it for the metrics, and tell everyone. */
+  private moved(room: Room, seat: Seat, by: PaceEvent['by'], next: GameState): void {
+    const round = room.game?.round ?? next.round;
+    room.game = next;
+    room.pace?.events.push({ t: this.now(), seat: room.seats.indexOf(seat), round, by });
+    if (next.phase === 'roundOver') this.startRoundBreak(room);
+    if (next.phase === 'gameOver') this.recordGame(room);
     this.broadcastGame(room);
+  }
+
+  /** Metrics (X03): one anonymous record per finished game. */
+  private recordGame(room: Room): void {
+    if (!room.game || !room.pace || room.pace.recorded) return;
+    room.pace.recorded = true;
+    const bots = room.seats.filter((s) => s.bot).length;
+    this.onGameOver({
+      finishedAt: new Date(this.now()).toISOString(),
+      humans: room.seats.length - bots,
+      bots,
+      metrics: gameMetrics(room.game),
+      pacing: pacingSummary(room.pace, this.now()),
+    });
+    this.log(`[${room.code}] game over; metrics recorded`);
   }
 
   // ---- bots -----------------------------------------------------------------
@@ -524,9 +607,7 @@ export class RoomManager {
       this.log(`[${room.code}] a bot is playing for ${seat.name}`);
       this.broadcastRoom(room);
     }
-    room.game = result.state;
-    if (room.game.phase === 'roundOver') this.startRoundBreak(room);
-    this.broadcastGame(room);
+    this.moved(room, seat, seat.bot ? 'bot' : 'standIn', result.state);
   }
 
   /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */

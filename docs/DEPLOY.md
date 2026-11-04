@@ -50,6 +50,7 @@ Games in progress continue: the server saves the rooms on shutdown, the new vers
 | `fly logs` | Live server log (rooms created, joins, disconnects) |
 | `fly status` | Is the machine running or sleeping |
 | `fly ssh console -C "cat /data/rooms.json"` | Look at the saved rooms (contains hidden cards and tokens: don't share) |
+| `fly ssh console -C "cat /data/metrics.jsonl"` | Playtest metrics, one line per finished game, no names (see `docs/BALANCE.md`) |
 | `fly scale count 1` | Keep exactly one machine. **Never run two**: rooms live in a single server process |
 | `fly certs add game.example.com` | Use your own domain (then add the DNS records it prints) |
 
