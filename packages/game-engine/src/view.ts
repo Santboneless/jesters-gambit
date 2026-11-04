@@ -35,6 +35,8 @@ export type PublicPlayer = Player & {
 };
 
 export type PlayerView = {
+  /** The classic game (Wizard Extreme views say `kind: 'extreme'`). */
+  kind: 'classic';
   config: GameConfig;
   you: PlayerId | null;
   phase: Phase;
@@ -90,6 +92,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
       : [];
 
   return clone({
+    kind: 'classic' as const,
     config: state.config,
     you: viewer,
     phase: state.phase,

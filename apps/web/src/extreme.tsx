@@ -1,8 +1,9 @@
-// Wizard Extreme (EX1): the seal-collecting spin-off, solo against bots in the browser (D-044).
+// Wizard Extreme (EX1): the seal-collecting spin-off, solo against bots in the browser and in online
+// rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
 import { useEffect, useState } from 'react';
-import type { CSSProperties } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import {
   EXTREME_COLOURS,
   EXTREME_TRUMP,
@@ -12,8 +13,8 @@ import {
   createExtremeGame,
   extremeCurrentPlayer,
   getExtremeView,
-  sealSources,
   sortHand,
+  viewSealSources,
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
@@ -62,7 +63,23 @@ export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: 
       setGame(r.state);
     } else setError(r.error.message);
   };
-  return <ExtremeTable view={getExtremeView(game, YOU)} state={game} act={act} error={error} onNewGame={() => setGame(null)} onExit={onExit} />;
+  return (
+    <ExtremeTable
+      view={getExtremeView(game, YOU)}
+      onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
+      error={error}
+      headerExtra={<button onClick={() => confirm('Leave this game and set up a new one?') && setGame(null)}>New game</button>}
+      roundOverExtra={
+        <button className="primary next-round-btn" autoFocus onClick={() => act({ type: 'startNextRound' })}>Next round</button>
+      }
+      gameOverExtra={
+        <div className="row center">
+          <button className="primary" onClick={() => setGame(null)}>Play again</button>
+          <button onClick={onExit}>Back to the menu</button>
+        </div>
+      }
+    />
+  );
 }
 
 function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (g: ExtremeState) => void; onExit: () => void; onRules: () => void }) {
@@ -134,30 +151,34 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-function ExtremeTable({ view, state, act, error, onNewGame, onExit }: {
+export function ExtremeTable({ view, onAction, error, headerExtra, roundOverExtra, gameOverExtra, seatTags }: {
   view: ExtremeView;
-  state: ExtremeState;
-  act: (a: ExtremeAction) => void;
+  onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
-  onNewGame: () => void;
-  onExit: () => void;
+  headerExtra?: ReactNode;
+  /** Shown under the round summary: "Next round" (solo) or the countdown (online). */
+  roundOverExtra?: ReactNode;
+  gameOverExtra?: ReactNode;
+  /** Small label per seat, e.g. "BOT" or "BOT PLAYING". */
+  seatTags?: Record<string, string>;
 }) {
-  const nameOf = (id: string | null) => (id === YOU ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
-  const myTurn = view.currentPlayer === YOU;
+  const me = view.you;
+  const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
+  const myTurn = me !== null && view.currentPlayer === me;
   const [want, setWant] = useState<Record<string, number>>({});
   useEffect(() => setWant({}), [view.round]);
   const total = Object.values(want).reduce((a, b) => a + b, 0);
-  const possible = sealSources(state, YOU, want) !== null;
-  const canAdd = (c: string) => total < 15 && sealSources(state, YOU, { ...want, [c]: (want[c] ?? 0) + 1 }) !== null;
+  const possible = viewSealSources(view, want) !== null;
+  const canAdd = (c: string) => total < 15 && viewSealSources(view, { ...want, [c]: (want[c] ?? 0) + 1 }) !== null;
   const send = (a: ExtremeBotMove) => {
     play('select');
-    act({ ...a, playerId: YOU } as ExtremeAction);
+    onAction(a);
   };
   const last = view.history.at(-1);
   const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
 
   let prompt = '';
-  if (view.phase === 'gameOver') prompt = `Game over: ${view.winners.map(nameOf).join(' and ')} ${view.winners.length > 1 || view.winners[0] === YOU ? 'win' : 'wins'}`;
+  if (view.phase === 'gameOver') prompt = `Game over: ${view.winners.map(nameOf).join(' and ')} ${view.winners.length > 1 || view.winners[0] === me ? 'win' : 'wins'}`;
   else if (view.phase === 'roundOver') prompt = `Round ${view.round} complete`;
   else if (!myTurn) prompt = `Waiting for ${nameOf(view.currentPlayer)} to ${view.phase === 'predict' ? 'predict' : view.phase === 'returnSeal' ? 'give back a seal' : 'play'}…`;
   else if (view.phase === 'predict') prompt = 'Your turn: which tricks will you win?';
@@ -170,18 +191,17 @@ function ExtremeTable({ view, state, act, error, onNewGame, onExit }: {
       <header className="bar">
         <span className="round">Round {view.round} / {view.config.rounds}</span>
         <span className="mod-badge">Wizard Extreme</span>
-        <div className="bar-extra">
-          <button onClick={() => confirm('Leave this game and set up a new one?') && onNewGame()}>New game</button>
-        </div>
+        <div className="bar-extra">{headerExtra}</div>
       </header>
 
       <section className="xseats" aria-label="Players">
         {view.players.map((p) => (
           <div key={p.id} className={`xseat ${p.id === view.currentPlayer ? 'active' : ''}`}>
             <span className="xname">
-              {p.id === YOU ? 'You' : p.name}
+              {p.id === me ? 'You' : p.name}
               {p.isDealer && <span className="dealer" title="Dealer">D</span>}
             </span>
+            {seatTags?.[p.id] && <span className="seat-tag">{seatTags[p.id]}</span>}
             <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
             {view.magician === p.id ? <span className="xmagician">Black magician</span> : <Seals seals={p.seals} />}
             <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
@@ -256,7 +276,7 @@ function ExtremeTable({ view, state, act, error, onNewGame, onExit }: {
               <tbody>
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
-                    <td>{p.id === YOU ? 'You' : p.name}</td>
+                    <td>{p.id === me ? 'You' : p.name}</td>
                     <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
                     <td>{last.tricksWon[p.id]}</td>
                     <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
@@ -266,14 +286,7 @@ function ExtremeTable({ view, state, act, error, onNewGame, onExit }: {
                 ))}
               </tbody>
             </table>
-            {view.phase === 'roundOver' ? (
-              <button className="primary next-round-btn" autoFocus onClick={() => act({ type: 'startNextRound' })}>Next round</button>
-            ) : (
-              <div className="row center">
-                <button className="primary" onClick={onNewGame}>Play again</button>
-                <button onClick={onExit}>Back to the menu</button>
-              </div>
-            )}
+            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
           </div>
         )}
       </section>

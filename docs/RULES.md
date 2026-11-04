@@ -165,7 +165,7 @@ Optional rules the host ticks under **Experimental modifiers** (lobby, solo and 
 
 **Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
 
-## 10. Wizard Extreme (EX1, built 2026-11-04; solo against bots for now)
+## 10. Wizard Extreme (EX1, built 2026-11-04; solo against bots and in online rooms)
 
 A separate game, after the official spin-off. **You predict how many tricks you win and in which colours**, and the fewest penalty points win.
 

@@ -167,9 +167,24 @@ export function extremeLegalPlays(s: ExtremeState, playerId: PlayerId): Card[] {
  * Returns null when there are not enough seals of some colour at the table.
  */
 export function sealSources(s: ExtremeState, playerId: PlayerId, want: Record<string, number>): { colour: string; from: PlayerId }[] | null {
+  return sealSourcesAt(s.players.map((p) => ({ id: p.id, seals: s.seals[p.id]! })), s.pool, playerId, want);
+}
+
+/** The same check from what every player can see (seals and pool are public): for the seal picker. */
+export function viewSealSources(v: ExtremeView, want: Record<string, number>): { colour: string; from: PlayerId }[] | null {
+  return v.you ? sealSourcesAt(v.players, v.pool, v.you, want) : null;
+}
+
+function sealSourcesAt(
+  players: readonly { id: PlayerId; seals: SealSet }[],
+  pool: Record<string, number>,
+  playerId: PlayerId,
+  want: Record<string, number>,
+): { colour: string; from: PlayerId }[] | null {
+  const s = { players, pool };
   const n = s.players.length;
   const me = s.players.findIndex((p) => p.id === playerId);
-  const held = Object.fromEntries(s.players.map((p) => [p.id, { ...s.seals[p.id]!.colours }]));
+  const held = Object.fromEntries(s.players.map((p) => [p.id, { ...p.seals.colours }]));
   const takes: { colour: string; from: PlayerId }[] = [];
   for (const colour of EXTREME_COLOURS) {
     let need = Math.max(0, (want[colour] ?? 0) - (s.pool[colour] ?? 0));

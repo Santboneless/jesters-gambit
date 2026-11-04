@@ -4,7 +4,7 @@ import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
-import type { ClientAction } from '@wizard/shared-types';
+import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';

@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import type { PlayerView } from '@wizard/game-engine';
+import type { ExtremeView, PlayerView } from '@wizard/game-engine';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -20,7 +20,9 @@ class FakeClient implements Client {
     return undefined;
   }
   get room(): RoomView { return this.last('room')!.room; }
-  get view(): PlayerView | null { return this.last('game')?.view ?? null; }
+  get view(): PlayerView | null { return (this.last('game')?.view as PlayerView | null) ?? null; }
+  /** Wizard Extreme rooms send this view instead. */
+  get xview(): ExtremeView | null { return (this.last('game')?.view as ExtremeView | null) ?? null; }
   get me(): string { return this.last('joined')!.playerId; }
 }
 
@@ -584,5 +586,78 @@ describe('durable rooms (H01)', () => {
     assert.deepEqual(new FileStore(path, { log: (m) => logs.push(m) }).load(), []);
     assert.equal(logs.length, 1);
     assert.ok(readdirSync(join(dir, 'sub')).some((f) => f.startsWith('rooms.json.bad-')));
+  });
+});
+
+describe('Wizard Extreme rooms (EX1)', () => {
+  /** Plays the humans' turns (no seals, first legal card, first seal option) and the bots' timers. */
+  const playExtreme = (mgr: RoomManager, humans: FakeClient[], until: () => boolean) => {
+    const byId = new Map(humans.map((c) => [c.me, c]));
+    for (let guard = 0; !until(); guard++) {
+      assert.ok(guard < 20_000, 'game does not finish');
+      const v = humans[0]!.xview!;
+      const human = v.currentPlayer ? byId.get(v.currentPlayer) : undefined;
+      if (human && v.phase !== 'roundOver') {
+        const mine = human.xview!;
+        if (mine.phase === 'predict') act(mgr, human, { type: 'predict', seals: {} });
+        else if (mine.phase === 'returnSeal') act(mgr, human, { type: 'returnSeal', seal: mine.returnOptions[0] });
+        else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
+      } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
+    }
+  };
+
+  test('two humans and a bot play a whole game; each sees only their own hand', () => {
+    const { mgr, clients } = setup(2);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme' } });
+    assert.equal(clients[1]!.room.settings.game, 'extreme');
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'medium' });
+    startGame(mgr, clients);
+    const [a, b] = [clients[0]!.xview!, clients[1]!.xview!];
+    assert.equal(a.kind, 'extreme');
+    assert.equal(a.hand.length, 15);
+    assert.ok(a.hand.every((c) => !b.hand.some((d) => d.id === c.id)));
+    playExtreme(mgr, clients, () => clients[0]!.xview!.phase === 'gameOver');
+    const end = clients[1]!.xview!;
+    assert.equal(end.history.length, 6, '3 players play 6 rounds');
+    assert.ok(end.winners.length >= 1);
+  });
+
+  test('needs 3 to 5 players', () => {
+    const { mgr, clients } = setup(6);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme' } });
+    startGame(mgr, clients);
+    assert.match(clients[0]!.last('error')!.message, /3 to 5 players/);
+    assert.equal(clients[0]!.room.status, 'lobby');
+  });
+
+  test('survives a server restart in the middle of a round', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, game: 'extreme', magicianStart5: true } });
+    startGame(mgr, clients);
+    playExtreme(mgr, clients, () => clients[0]!.xview!.phase === 'playing' && clients[0]!.xview!.currentTrick.length === 1);
+    const hand = clients[2]!.xview!.hand.map((c) => c.id);
+    timers = [];
+    const next = newManager();
+    next.restore(JSON.parse(JSON.stringify(mgr.snapshot())));
+    const back = clients.map((c) => {
+      const n = new FakeClient();
+      next.handle(n, { t: 'resume', token: c.last('joined')!.token });
+      return n;
+    });
+    assert.equal(back[2]!.xview!.kind, 'extreme');
+    assert.deepEqual(back[2]!.xview!.hand.map((c) => c.id), hand);
+    assert.equal(back[0]!.xview!.config.magicianStart, 5);
+    assert.equal(back[0]!.xview!.currentTrick.length, 1);
+  });
+});
+
+describe('error reporting (O02)', () => {
+  test('a client error lands in the server log with the room and player, at most 5 per connection', () => {
+    const logs: string[] = [];
+    const { mgr, clients, code } = setup(1, { log: (m) => logs.push(m) });
+    for (let i = 0; i < 8; i++) mgr.handle(clients[0]!, { t: 'report', message: `boom ${i}\nnext line` });
+    const reports = logs.filter((l) => l.startsWith('[client error]'));
+    assert.equal(reports.length, 5);
+    assert.equal(reports[0], `[client error] [${code}] Ana: boom 0 next line`);
   });
 });

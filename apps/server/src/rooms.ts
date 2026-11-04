@@ -18,13 +18,31 @@
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
-import { ALL_SUITS, BOT_LEVELS, applyAction, gameMetrics, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
-import type { Action, BotLevel, GameMetrics, GameState, Suit } from '@wizard/game-engine';
+import {
+  ALL_SUITS,
+  BOT_LEVELS,
+  applyAction,
+  applyExtremeAction,
+  cardsPlayedThisRound,
+  chooseBotMove,
+  chooseExtremeBotMove,
+  createConfig,
+  createExtremeConfig,
+  createExtremeGame,
+  createGame,
+  currentPlayerId,
+  extremeCurrentPlayer,
+  gameMetrics,
+  getExtremeView,
+  getPlayerView,
+} from '@wizard/game-engine';
+import type { Action, BotLevel, EngineError, ExtremeAction, ExtremeState, GameMetrics, GameState, Suit } from '@wizard/game-engine';
 import {
   DEFAULT_SETTINGS,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
+  BOT_DELAY,
   awaitsMove,
   botDelay,
   deckOptions,
@@ -45,6 +63,8 @@ import type {
 export const LOBBY_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
+/** Error reports logged per connection; more are ignored. */
+export const MAX_REPORTS = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const PRESETS = ['balanced', 'proportional', 'conservative'];
 
@@ -74,7 +94,7 @@ type Room = {
   hostId: string;
   status: 'lobby' | 'inGame';
   settings: GameSettings;
-  game: GameState | null;
+  game: AnyGame | null;
   emptySince: number | null;
   /** When the next round is dealt automatically (during a round break). */
   nextRoundAt: number | null;
@@ -144,11 +164,29 @@ export type RoomSnapshot = {
   hostId: string;
   status: 'lobby' | 'inGame';
   settings: GameSettings;
-  game: GameState | null;
+  game: AnyGame | null;
   /** The round break was running: the next round is dealt again after a fresh break. */
   roundBreak: boolean;
   seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[] }[];
 };
+
+// ---- either game: the classic one or Wizard Extreme (EX1) --------------------------------------
+// The room logic (turns, bots, round breaks, saving) is the same for both; these few functions pick
+// the right engine.
+type AnyGame = GameState | ExtremeState;
+const isExtreme = (g: AnyGame): g is ExtremeState => (g as ExtremeState).kind === 'extreme';
+const viewOf = (g: AnyGame, id: string) => (isExtreme(g) ? getExtremeView(g, id) : getPlayerView(g, id));
+const actorOf = (g: AnyGame) => (isExtreme(g) ? extremeCurrentPlayer(g) : currentPlayerId(g));
+function applyAny(g: AnyGame, a: Action | ExtremeAction): { ok: true; state: AnyGame } | { ok: false; error: EngineError } {
+  return isExtreme(g) ? applyExtremeAction(g, a as ExtremeAction) : applyAction(g, a as Action);
+}
+const extremeMoves = (g: ExtremeState) => g.phase === 'predict' || g.phase === 'playing' || g.phase === 'returnSeal';
+function extremeDelay(g: ExtremeState): number {
+  if (g.phase !== 'playing') return BOT_DELAY.bid;
+  return g.currentTrick.length === 0 && g.lastTrick ? BOT_DELAY.play + BOT_DELAY.afterTrick : BOT_DELAY.play;
+}
+const extremeKey = (g: ExtremeState, id: string | null) =>
+  `x|${g.round}|${g.phase}|${id}|${g.currentTrick.length}|${Object.values(g.tricksWon).reduce((a, b) => a + b, 0)}`;
 
 /** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
 export type Scheduler = (fn: () => void, ms: number) => () => void;
@@ -163,6 +201,7 @@ export class RoomManager {
   private rooms = new Map<string, Room>();
   private byToken = new Map<string, Session>();
   private byClient = new Map<Client, Session>();
+  private reports = new WeakMap<Client, number>();
   private now: () => number;
   private log: (msg: string) => void;
   private schedule: Scheduler;
@@ -217,7 +256,7 @@ export class RoomManager {
         hostId: snap.hostId,
         status: snap.status,
         settings: { ...DEFAULT_SETTINGS, ...snap.settings },
-        game: snap.game ? { ...snap.game, duel: snap.game.duel ?? null } : null,
+        game: snap.game ? (isExtreme(snap.game) ? snap.game : { ...snap.game, duel: snap.game.duel ?? null }) : null,
         seats: snap.seats.map((s) => ({
           ...s,
           clients: new Set<Client>(),
@@ -272,7 +311,18 @@ export class RoomManager {
         return this.addBot(client, msg.level);
       case 'removeBot':
         return this.removeBot(client, msg.playerId);
+      case 'report':
+        return this.report(client, msg.message);
     }
+  }
+
+  /** Error reporting (O02): log a client's uncaught error, at most a few per connection. */
+  private report(client: Client, message: string): void {
+    const n = (this.reports.get(client) ?? 0) + 1;
+    this.reports.set(client, n);
+    if (n > MAX_REPORTS) return;
+    const ctx = this.context(client);
+    this.log(`[client error]${ctx ? ` [${ctx.room.code}] ${ctx.seat.name}:` : ''} ${message.replace(/[ -]/g, ' ')}`);
   }
 
   disconnect(client: Client): void {
@@ -461,6 +511,13 @@ export class RoomManager {
     const waiting = room.seats.filter((s) => !s.bot && !s.ready);
     if (waiting.length > 0) return sendError(client, 'NOT_READY', `waiting for ${waiting.map((s) => s.name).join(', ')} to be ready`);
     try {
+      if (room.settings.game === 'extreme') {
+        room.game = createExtremeGame({
+          players: room.seats.map((s) => ({ id: s.id, name: s.name })),
+          config: createExtremeConfig(n, room.settings.magicianStart5 ? 5 : 4),
+          seed: randomInt(2 ** 32),
+        });
+      } else {
       const config = createConfig({
         playerCount: n,
         ...(n === 12 ? { preset: room.settings.preset } : {}),
@@ -484,6 +541,7 @@ export class RoomManager {
         config,
         seed: randomInt(2 ** 32),
       });
+      }
     } catch (e) {
       return sendError(client, 'BAD_MESSAGE', (e as Error).message);
     }
@@ -519,8 +577,7 @@ export class RoomManager {
     seat.recentActionIds.push(actionId);
     if (seat.recentActionIds.length > 50) seat.recentActionIds.shift();
 
-    const full: Action = { ...action, playerId: seat.id };
-    const result = applyAction(room.game, full);
+    const result = applyAny(room.game, { ...action, playerId: seat.id } as Action | ExtremeAction);
     if (!result.ok) {
       // Rejected moves are normal now and then (a late click); many in a row point to a client bug.
       this.log(`[${room.code}] rejected ${action.type} from ${seat.name}: ${result.error.code}`);
@@ -530,7 +587,7 @@ export class RoomManager {
   }
 
   /** A move was accepted: store the new state, note it for the metrics, and tell everyone. */
-  private moved(room: Room, seat: Seat, by: PaceEvent['by'], next: GameState): void {
+  private moved(room: Room, seat: Seat, by: PaceEvent['by'], next: AnyGame): void {
     const round = room.game?.round ?? next.round;
     room.game = next;
     room.pace?.events.push({ t: this.now(), seat: room.seats.indexOf(seat), round, by });
@@ -541,7 +598,8 @@ export class RoomManager {
 
   /** Metrics (X03): one anonymous record per finished game. */
   private recordGame(room: Room): void {
-    if (!room.game || !room.pace || room.pace.recorded) return;
+    // Metrics cover the classic game (design notes §9); Wizard Extreme has its own measures, not defined yet.
+    if (!room.game || isExtreme(room.game) || !room.pace || room.pace.recorded) return;
     room.pace.recorded = true;
     const bots = room.seats.filter((s) => s.bot).length;
     this.onGameOver({
@@ -565,11 +623,11 @@ export class RoomManager {
     room.cancelBot?.();
     room.cancelBot = null;
     const g = room.game;
-    if (room.status !== 'inGame' || !g || !awaitsMove(g)) return;
-    const id = currentPlayerId(g);
+    if (room.status !== 'inGame' || !g || !(isExtreme(g) ? extremeMoves(g) : awaitsMove(g))) return;
+    const id = actorOf(g);
     const seat = room.seats.find((s) => s.id === id);
     if (!id || !seat) return;
-    const key = turnKey(g, id);
+    const key = isExtreme(g) ? extremeKey(g, id) : turnKey(g, id);
     if (key !== room.turnKey) {
       room.turnKey = key;
       room.turnSince = this.now();
@@ -578,7 +636,7 @@ export class RoomManager {
     if (!seat.bot && !away) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back.
     if (!room.seats.some((s) => s.clients.size > 0)) return;
-    let delay = botDelay(g);
+    let delay = isExtreme(g) ? extremeDelay(g) : botDelay(g);
     if (away && !seat.standIn) {
       const since = Math.max(room.turnSince, seat.disconnectedAt ?? 0);
       delay = Math.max(delay, since + STAND_IN_AFTER_MS - this.now());
@@ -591,13 +649,15 @@ export class RoomManager {
 
   private botMove(room: Room, playerId: string): void {
     const g = room.game;
-    if (!g || currentPlayerId(g) !== playerId || !this.rooms.has(room.code)) return;
+    if (!g || actorOf(g) !== playerId || !this.rooms.has(room.code)) return;
     const seat = room.seats.find((s) => s.id === playerId);
     if (!seat) return;
     const away = !seat.bot && seat.clients.size === 0;
     if (!seat.bot && !away) return;
-    const move = chooseBotMove(getPlayerView(g, playerId), seat.bot ?? STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
-    const result = move && applyAction(g, { ...move, playerId });
+    const move = isExtreme(g)
+      ? chooseExtremeBotMove(getExtremeView(g, playerId))
+      : chooseBotMove(getPlayerView(g, playerId), seat.bot ?? STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
+    const result = move && applyAny(g, { ...move, playerId } as Action | ExtremeAction);
     if (!result || !result.ok) {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
@@ -618,7 +678,7 @@ export class RoomManager {
       room.cancelNextRound = null;
       room.nextRoundAt = null;
       if (!room.game || room.game.phase !== 'roundOver' || !this.rooms.has(room.code)) return;
-      const r = applyAction(room.game, { type: 'startNextRound' });
+      const r = applyAny(room.game, { type: 'startNextRound' });
       if (!r.ok) return;
       room.game = r.state;
       this.broadcastGame(room);
@@ -644,7 +704,7 @@ export class RoomManager {
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
-    const view = room.game ? getPlayerView(room.game, seat.id) : null;
+    const view = room.game ? viewOf(room.game, seat.id) : null;
     client.send(room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view });
     this.scheduleBot(room); // cancels a pending stand-in move for this player
   }
@@ -738,7 +798,7 @@ export class RoomManager {
   private broadcastGame(room: Room): void {
     for (const seat of room.seats) {
       if (seat.clients.size === 0) continue;
-      const view = room.game ? getPlayerView(room.game, seat.id) : null;
+      const view = room.game ? viewOf(room.game, seat.id) : null;
       const msg: ServerMessage =
         room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view };
       for (const c of seat.clients) c.send(msg);
@@ -842,6 +902,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       return BOT_LEVELS.includes(o.level as BotLevel) ? { t: 'addBot', level: o.level as BotLevel } : null;
     case 'removeBot':
       return isStr(o.playerId, 40) ? { t: 'removeBot', playerId: o.playerId } : null;
+    case 'report':
+      return typeof o.message === 'string' ? { t: 'report', message: o.message.slice(0, 300) } : null;
     case 'rename':
       return isStr(o.name) ? { t: 'rename', name: o.name } : null;
     case 'ready':
@@ -858,7 +920,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
-      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      if (s.game !== undefined && s.game !== 'classic' && s.game !== 'extreme') return null;
       // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
       const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
       if (s.extraColours !== undefined && int(s.extraColours, 2) === null) return null;
@@ -878,6 +941,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           doubleEdge: flag('doubleEdge'),
           doubleEdgeOnce: flag('doubleEdgeOnce'),
           chaos: flag('chaos'),
+          game: (s.game as 'classic' | 'extreme' | undefined) ?? 'classic',
+          magicianStart5: flag('magicianStart5'),
           extraColours: (s.extraColours as number | undefined) ?? 0,
           cardsPerColour: (s.cardsPerColour as number | null | undefined) ?? null,
           rounds: (s.rounds as number | null | undefined) ?? null,
@@ -900,6 +965,15 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
       else if (a.type === 'adjustBid' && isStr(a.target, 40) && typeof a.delta === 'number') action = { type: 'adjustBid', target: a.target, delta: a.delta };
       else if (a.type === 'skipAdjust') action = { type: 'skipAdjust' };
+      // Wizard Extreme (EX1)
+      else if (a.type === 'takeMagician') action = { type: 'takeMagician' };
+      else if (a.type === 'returnSeal' && isStr(a.seal, 10)) action = { type: 'returnSeal', seal: a.seal };
+      else if (a.type === 'predict' && a.seals && typeof a.seals === 'object') {
+        const seals = a.seals as Record<string, unknown>;
+        if (Object.keys(seals).length <= 6 && Object.entries(seals).every(([k, v]) => isStr(k, 10) && typeof v === 'number')) {
+          action = { type: 'predict', seals: seals as Record<string, number> };
+        }
+      }
       else if (a.type === 'chooseTrump' && ALL_SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
       return action ? { t: 'action', actionId: o.actionId, action } : null;
     }

@@ -2,7 +2,10 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import type { BotLevel, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
+
+/** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
+export type AnyView = PlayerView | ExtremeView;
 
 export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
@@ -90,6 +93,10 @@ export type GameSettings = {
   cardsPerColour: number | null;
   /** Fewer rounds than the deck allows, or null for all of them. */
   rounds: number | null;
+  /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
+  game: 'classic' | 'extreme';
+  /** Wizard Extreme variant: the black magician starts at 5 instead of 4. */
+  magicianStart5: boolean;
 };
 
 export const DEFAULT_SETTINGS: GameSettings = {
@@ -107,6 +114,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   extraColours: 0,
   cardsPerColour: null,
   rounds: null,
+  game: 'classic',
+  magicianStart5: false,
 };
 
 /** The deck options of the lobby settings, in the shape `createConfig` takes. */
@@ -126,13 +135,21 @@ export type RoomView = {
 };
 
 /** A game action as sent by a client. The server adds the playerId from the session. */
-export type ClientAction =
+/** A move in the classic game, as a client sends it (the server adds the playerId). */
+export type ClassicClientAction =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number; sideBet?: SideBet | null }
   | { type: 'adjustBid'; target: string; delta: number }
   | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
+/** A move in Wizard Extreme (EX1); `play` has the same shape as in the classic game. */
+export type ExtremeClientAction =
+  | { type: 'predict'; seals: Record<string, number> }
+  | { type: 'takeMagician' }
+  | { type: 'returnSeal'; seal: string }
+  | { type: 'play'; cardId: string };
+export type ClientAction = ClassicClientAction | ExtremeClientAction;
 
 export type ClientMessage =
   | { t: 'create'; name: string }
@@ -153,6 +170,8 @@ export type ClientMessage =
   /** Host only, in the lobby: add a computer player / remove one. */
   | { t: 'addBot'; level: BotLevel }
   | { t: 'removeBot'; playerId: string }
+  /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
+  | { t: 'report'; message: string }
   /** `actionId` is unique per action so the server can drop duplicates. */
   | { t: 'action'; actionId: string; action: ClientAction };
 
@@ -178,7 +197,7 @@ export type ServerMessage =
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
    */
-  | { t: 'game'; view: PlayerView | null; nextRoundInMs?: number }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }

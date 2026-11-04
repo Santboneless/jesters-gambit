@@ -351,7 +351,7 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <dt>Absolute chaos</dt>
           <dd>After the bids every hand passes to the left, with its bid: you play your right neighbour's cards. Exact: both of you score. Too few tricks: the bidder loses points; too many: the player holding the cards does.</dd>
           <dt>Wizard Extreme</dt>
-          <dd>A separate game (home page, against bots): predict your tricks by colour with seals, give one back for every trick you win, and keep your penalty points low. Crimson is always trump; the fewest points win.</dd>
+          <dd>A separate game (choose it in a room's lobby, or play it against bots from the home page): predict your tricks by colour with seals, give one back for every trick you win, and keep your penalty points low. Crimson is always trump; the fewest points win.</dd>
           <dt>Deck and length</dt>
           <dd>Add the colours <b>Pearl</b> (white) and <b>Onyx</b> (black), change the number of cards per colour, or play fewer rounds. Extra colours play exactly like the other four.</dd>
         </dl>

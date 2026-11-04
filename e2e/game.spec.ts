@@ -320,3 +320,32 @@ test('Wizard Extreme (EX1): from the home page, predict with seals, play a trick
   await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
 });
+
+test('Wizard Extreme online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await page.getByText('Wizard Extreme (3–5 players)').click();
+  await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await expect(page.getByText('3 players: five colours of 1–9, 15 cards each · 6 rounds')).toBeVisible();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+
+  await expect(page.getByText('Round 1 / 6')).toBeVisible();
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+  await expect(page.locator('.xseat .seat-tag').first()).toBeVisible(); // the bots are labelled
+
+  const picker = page.getByRole('group', { name: 'Your prediction' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.getByRole('button', { name: 'Take no seals (0 tricks)' }).click();
+  for (let i = 0; i < 20 && (await page.locator('.trick figure.won').count()) === 0; i++) {
+    const card = page.locator('.hand .cardbtn.legal').first();
+    if (await card.isVisible()) await card.click();
+    await page.waitForTimeout(700);
+  }
+  await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+});

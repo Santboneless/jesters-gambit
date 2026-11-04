@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, applyAction, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import type { Action, GameState, TrumpRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, deckOptions } from '@wizard/shared-types';
-import type { ClientAction } from '@wizard/shared-types';
+import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { GameTable } from './table.tsx';
 
 function randomSeed(): number {

@@ -11,7 +11,7 @@ import {
 } from '@wizard/game-engine';
 import type { BotLevel, GameState, TrumpRule } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
-import type { ClientAction } from '@wizard/shared-types';
+import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, SettingsFields } from './practice.tsx';
