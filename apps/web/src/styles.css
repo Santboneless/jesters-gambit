@@ -297,6 +297,8 @@ button.bid { min-width: 48px; font-size: 24px; }
   .setup h1 { font-size: 32px; }
   .split { grid-template-columns: 1fr; }
   .bar { justify-content: center; }
+  .bar-extra { justify-content: center; gap: 8px; }
+  .bar-extra button { font-size: 16px; padding: 6px 10px; min-height: 40px; }
   .round { font-size: 22px; }
   .shields { gap: 6px 4px; }
   .seat { width: 76px; gap: 3px; }
@@ -637,4 +639,40 @@ button.bid { min-width: 48px; font-size: 24px; }
 @media (max-width: 640px) {
   .seat-stats { display: flex; flex-direction: column; align-items: center; line-height: 1.1; }
   .seat-stats .sep { display: none; }
+}
+
+/* ---- 7–12 players on a phone (X02) -------------------------------------------------------
+   Twelve shields fill a whole phone screen, so each seat becomes a small chip: name and score
+   on top, bid · won below. The player to act gets a red frame. The trick uses smaller cards,
+   about six to a row, and the trump panel shrinks to one line. */
+.seat-score { display: none; }
+@media (max-width: 640px) {
+  .many-players .shields { display: grid; grid-template-columns: repeat(auto-fill, minmax(104px, 1fr)); gap: 4px; width: 100%; }
+  .many-players .shields .seat {
+    width: auto; min-width: 0; display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center;
+    gap: 0 4px; padding: 3px 6px; text-align: left;
+    background: rgba(29, 22, 34, 0.06); border: 2px solid var(--edge);
+  }
+  .many-players .shields .seat.active { border-color: #7e1d18; background: rgba(232, 182, 74, 0.35); }
+  .many-players .shields .turn-flag, .many-players .shields .shield-frame { display: none; }
+  .many-players .shields .seat-name { grid-column: 1; grid-row: 1; flex-wrap: nowrap; justify-content: start; gap: 3px; min-width: 0; font-size: 15px; }
+  /* Only the name is shortened; the dealer mark stays visible. */
+  .many-players .shields .seat-name-text { min-width: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .many-players .shields .seat-name .dealer { flex: none; width: 15px; height: 15px; font-size: 11px; }
+  .many-players .shields .seat-score { display: block; grid-column: 2; grid-row: 1; font-size: 18px; font-weight: 700; }
+  .many-players .shields .seat-stats { grid-column: 1 / -1; grid-row: 2; display: block; font-size: 13px; line-height: 1.2; }
+  .many-players .shields .seat-stats .sep { display: inline; }
+  .many-players .shields .seat-tag { grid-column: 1 / -1; grid-row: 3; justify-self: start; }
+
+  .many-players .trump-panel { flex-wrap: nowrap; padding: 4px 8px; }
+  .many-players .trump-title { width: auto; }
+  .many-players .trump-card { zoom: 0.26; }
+  .many-players .trump-empty { width: 34px; height: 48px; font-size: 0; }
+  .many-players .trump-name { font-size: 18px; }
+  .many-players .trump-why { display: none; }
+
+  .many-players .trick-cards { gap: 6px 8px; }
+  .many-players .trick-cards .cardwrap { zoom: 0.34; }
+  .many-players .trick-cards figcaption { max-width: 54px; font-size: 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .many-players .trick-cards figure.won figcaption::after { content: none; }
 }

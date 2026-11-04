@@ -152,3 +152,24 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
   await page.keyboard.press('Enter');
   await expect(page.locator('.seat').filter({ has: page.locator('.seat-name', { hasText: /^You/ }) }).locator('.seat-stats')).toContainText('bid 1');
 });
+
+test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
+  await page.goto(`${server.url}/#practice`);
+  await page.getByRole('combobox').selectOption('12');
+  await page.getByRole('button', { name: 'Start practice game' }).click();
+  await expect(page.getByText('Round 1 / 10')).toBeVisible();
+
+  // Seats are chips with the score as text; the big shields are hidden.
+  const seats = page.getByRole('region', { name: 'Scoreboard' }).locator('.seat');
+  await expect(seats).toHaveCount(12);
+  await expect(seats.first().locator('.seat-score')).toBeVisible();
+  await expect(seats.first().locator('.shield-frame')).toBeHidden();
+
+  // Without scrolling, the bid buttons are on screen, and nothing sticks out sideways.
+  const bid = page.locator('.prompt button.bid').first();
+  await expect(bid).toBeEnabled();
+  const box = (await bid.boundingBox())!;
+  expect(box.y + box.height).toBeLessThanOrEqual(812);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+});

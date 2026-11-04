@@ -178,9 +178,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
     view.players.forEach((p, i) => {
       const d = last.scoreDelta[p.id] ?? 0;
       later(() => {
+        // Compact seats (many players on a phone) have no shield: the coins rise from the score.
         const el = tableRef.current?.querySelector(`[data-seat="${p.id}"] .shield-frame`);
-        if (!el) return;
-        const r = el.getBoundingClientRect();
+        const box = el?.getBoundingClientRect().width ? el : tableRef.current?.querySelector(`[data-seat="${p.id}"] .seat-score`);
+        if (!box) return;
+        const r = box.getBoundingClientRect();
         scoreEffect(r.left + r.width / 2, r.top + r.height * 0.4, d >= 0);
         if (d > 0) play('chip', { volume: 0.5, rate: 0.9 + i * 0.05 });
       }, 500 + i * 120);
@@ -232,7 +234,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
   });
 
   return (
-    <div className="table" ref={tableRef}>
+    <div className={`table ${view.players.length > 6 ? 'many-players' : ''}`} ref={tableRef}>
       {herald && (
         <div className="herald" key={herald.id} aria-hidden="true">
           <span className="herald-title">{herald.title}</span>
@@ -257,6 +259,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, headerEx
 
       {sheetOpen && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
 
+      {/* 7–12 players: on phones the seats become compact chips (X02); see .many-players in styles.css. */}
       <section className="shields" aria-label="Scoreboard">
         {view.players.map((p) => (
           <Seat
@@ -427,9 +430,12 @@ function Seat(props: {
         )}
         <ScoreShield score={shown} offline={away} label={`${name}: ${score} points`} />
       </span>
-      <span className="seat-name">
-        {name}
-        {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
+      <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
+      <span className="seat-name" title={name}>
+        <span className="seat-name-text">
+          {name}
+          {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
+        </span>
         {dealer && <span className="dealer" title="Dealer">D</span>}
       </span>
       <span className="seat-stats">
