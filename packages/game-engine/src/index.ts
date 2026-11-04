@@ -7,3 +7,4 @@ export * from './game.ts';
 export * from './view.ts';
 export * from './bot.ts';
 export * from './metrics.ts';
+export * from './extreme.ts';

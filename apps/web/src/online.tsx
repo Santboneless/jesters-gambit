@@ -234,7 +234,12 @@ function Home({ send, error, connected, onPractice, onSolo, onRules }: {
       <section className="panel solo-panel">
         <h2>Play against bots</h2>
         <p className="muted">No friends around? Play solo against easy, medium or hard computer players.</p>
-        <button onClick={onSolo}>Play vs bots</button>
+        <div className="row">
+          <button onClick={onSolo}>Play vs bots</button>
+          <button onClick={() => (location.hash = 'extreme')} title="The seal-collecting spin-off: predict your tricks by colour; fewest points win">
+            Wizard Extreme (experimental)
+          </button>
+        </div>
       </section>
 
       {error && <p className="error">{error}</p>}

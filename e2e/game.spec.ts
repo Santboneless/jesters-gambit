@@ -290,3 +290,33 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   await expect(page.locator('.ribbon')).toContainText('Game over', { timeout: 40_000 });
   await stopAutoplay(page);
 });
+
+test('Wizard Extreme (EX1): from the home page, predict with seals, play a trick', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Wizard Extreme (experimental)' }).click();
+  await page.getByLabel('Opponents').selectOption('2');
+  await expect(page.getByText('five colours of 1–9')).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
+  await expect(page.getByText('Round 1 / 6')).toBeVisible();
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+
+  // Your turn to predict: one Crimson seal.
+  const picker = page.getByRole('group', { name: 'Your prediction' });
+  await expect(picker).toBeVisible({ timeout: 30_000 });
+  await picker.getByRole('button', { name: 'One Crimson seal more' }).click();
+  await picker.getByRole('button', { name: 'Take 1 seal' }).click();
+  const mySeat = page.locator('.xseat', { has: page.locator('.xname', { hasText: /^You/ }) });
+  await expect(mySeat.getByRole('img', { name: '1 Crimson seal' })).toBeVisible();
+
+  // Play cards until the first trick has a winner.
+  for (let i = 0; i < 20 && (await page.locator('.trick figure.won').count()) === 0; i++) {
+    const card = page.locator('.hand .cardbtn.legal').first();
+    const give = page.locator('.prompt .sb-btn', { hasText: 'seal' }).first();
+    if (await give.isVisible()) await give.click();
+    else if (await card.isVisible()) await card.click();
+    await page.waitForTimeout(700);
+  }
+  await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+});

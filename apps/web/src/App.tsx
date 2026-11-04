@@ -2,13 +2,15 @@ import { useCallback, useEffect, useState } from 'react';
 import { Online } from './online.tsx';
 import { Practice } from './practice.tsx';
 import { SoloMode } from './solo.tsx';
+import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
 
 /**
- * "#practice" opens the one-screen practice mode, "#solo" the game against bots; everything else is online play.
+ * "#practice" opens the one-screen practice mode, "#solo" the game against bots, "#extreme" Wizard Extreme
+ * against bots; everything else is online play.
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
@@ -62,6 +64,8 @@ export function App() {
           <Practice onExit={() => (location.hash = '')} onRules={openRules} />
         ) : mode === '#solo' ? (
           <SoloMode onExit={() => (location.hash = '')} onRules={openRules} />
+        ) : mode === '#extreme' ? (
+          <ExtremeMode onExit={() => (location.hash = '')} onRules={openRules} />
         ) : (
           <Online onPractice={() => (location.hash = 'practice')} onSolo={() => (location.hash = 'solo')} onRules={openRules} />
         )}

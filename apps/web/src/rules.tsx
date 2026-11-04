@@ -350,6 +350,8 @@ export function Rules({ onClose }: { onClose: () => void }) {
           <dd>From round 3, after the bids each player may change one other player's bid by any amount; their own bid moves twice as far in the same direction. Or they decline.</dd>
           <dt>Absolute chaos</dt>
           <dd>After the bids every hand passes to the left, with its bid: you play your right neighbour's cards. Exact: both of you score. Too few tricks: the bidder loses points; too many: the player holding the cards does.</dd>
+          <dt>Wizard Extreme</dt>
+          <dd>A separate game (home page, against bots): predict your tricks by colour with seals, give one back for every trick you win, and keep your penalty points low. Crimson is always trump; the fewest points win.</dd>
           <dt>Deck and length</dt>
           <dd>Add the colours <b>Pearl</b> (white) and <b>Onyx</b> (black), change the number of cards per colour, or play fewer rounds. Extra colours play exactly like the other four.</dd>
         </dl>

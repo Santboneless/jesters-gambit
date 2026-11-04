@@ -33,7 +33,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | Illustrated "How to play" guide with 9 chapters and 14 live examples, reachable from home, lobby and practice |
 | Practice | Pass-and-play on one screen for 3–12 players, same rules and table |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-043), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-044), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`).
 
@@ -107,6 +107,8 @@ Order inside a round when several are on: deal → hide (half-blind) → bids + 
 - [x] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: **allowed only when EX2/EX3 is on** (Martin, 4 Nov, D-041).
 
 ### EX1 · Wizard Extreme (official rules), separate mode (~30 h)
+
+> **Built 4 Nov 2026 for solo play** (D-044): engine, bots and table; online rooms still to do.
 
 The official spin-off by Stefan Dorra. **You predict how many tricks you win and in which colours.** The prediction is a set of coloured seals, and you have to get rid of them. **Fewest penalty points wins.**
 
@@ -233,4 +235,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | EX2/EX3 | Owner decisions answered (Wizard/Jester ids Z/N; colours in the deck spec; custom deck only with the modifier). Extra colours Pearl and Onyx with new suit art, cards per colour, fewer rounds for any game; How-to-play gained the dice duel and the special modes (D-041). 114 engine + 28 server + 8 browser tests |
 | 2026-11-04 | X03 | Playtest metrics from the design notes: computed by the engine, one anonymous line per finished game in `metrics.jsonl` (with pacing), and a bot comparison of six deck configurations. Bots suggest Wizards decide about half the tricks at 12 players (two thirds with "more specials"); try "fewer specials" with people first (D-042, `docs/BALANCE.md`). 118 engine + 30 server tests |
 | 2026-11-04 | D01 | Figures for ranks 14–30, from Griffin to Titan, with fitting voices and effects; the placeholder is gone from the 12-player decks (D-043) |
+| 2026-11-04 | EX1 | Wizard Extreme playable solo against 2–4 bots: seals, white jokers, black seals, the black magician, penalties; own table and home-page entry (D-044). 128 engine tests, 9 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |

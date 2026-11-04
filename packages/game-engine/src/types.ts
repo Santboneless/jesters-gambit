@@ -224,6 +224,8 @@ export type ErrorCode =
   | 'INVALID_GUESS'
   | 'INVALID_SIDE_BET'
   | 'INVALID_ADJUST'
+  | 'INVALID_PREDICTION'
+  | 'INVALID_SEAL'
   | 'GUESS_TAKEN'
   | 'INVALID_ACTION';
 

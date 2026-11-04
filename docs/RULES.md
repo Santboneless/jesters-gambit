@@ -165,6 +165,21 @@ Optional rules the host ticks under **Experimental modifiers** (lobby, solo and 
 
 **Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
 
+## 10. Wizard Extreme (EX1, built 2026-11-04; solo against bots for now)
+
+A separate game, after the official spin-off. **You predict how many tricks you win and in which colours**, and the fewest penalty points win.
+
+1. **Cards:** five colours, no Wizards or Jesters. **Crimson is always trump**; the others are Gold, Azure, Verdant and Onyx (the spin-off's purple). 3 players use 1–9 of each colour, 4 players 1–12, 5 players 1–15, so everyone gets **15 cards**.
+2. **Rounds:** as many as players, except 6 with 3 players. The dealer moves on each round.
+3. **Prediction**, clockwise from the dealer's left: take seals in the colours of the tricks you expect to win (pool: 5 Crimson, 3 of each other colour), or become the **black magician** (one player per round, takes no seals). Taking nothing means you expect no tricks.
+4. **Empty pool:** if a colour runs out, the seal comes from the other player holding the most of it (the nearest to your left on a tie), who gets a **white joker seal** instead.
+5. **Play:** follow the led colour if you can; otherwise discard or trump with Crimson. Highest Crimson wins, else the highest card of the led colour.
+6. **Giving back:** the trick's winner returns one seal of the led colour. Crimson led: a Crimson seal. A Crimson card that trumped another colour: Crimson or the led colour. A white seal fits any trick. With more than one option, the winner chooses.
+7. **Black seals:** a winner with no fitting seal takes a black seal, at most 6 per round (after that, nobody does). The black magician gives back nothing and never takes a black seal.
+8. **Penalties at the end of a round:** each coloured seal left 2, black 3, white 4. The black magician scores 4 minus all the black seals the others took (never below 0); variant: start at 5.
+9. **Winner:** the fewest penalty points. Players tied on the fewest share the win.
+10. Bots predict a seal for each strong card (high Crimson, the top cards of other colours) and become the black magician when they expect almost nothing.
+
 ## Decided questions
 
 | # | Question | Decision (2026-11-01) |
