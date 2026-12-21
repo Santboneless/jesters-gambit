@@ -313,6 +313,8 @@ export class RoomManager {
         return this.removeBot(client, msg.playerId);
       case 'report':
         return this.report(client, msg.message);
+      case 'pong':
+        return; // keep-alive (B1): the message itself is the point, nothing to do
     }
   }
 
@@ -897,6 +899,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'leave':
     case 'start':
     case 'backToLobby':
+    case 'pong':
       return { t: o.t };
     case 'addBot':
       return BOT_LEVELS.includes(o.level as BotLevel) ? { t: 'addBot', level: o.level as BotLevel } : null;
