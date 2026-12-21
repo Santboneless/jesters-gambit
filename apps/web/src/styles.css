@@ -169,6 +169,55 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .dot.on { background: #2f8f45; }
 .dot.off { background: transparent; border-color: var(--red); }
 
+/* ---- home: a hero, then the two ways to play side by side ----------------------------------- */
+.setup.home { max-width: 880px; gap: var(--sp-4); }
+.hero { display: grid; justify-items: center; gap: var(--sp-2); text-align: center; }
+.hero h1 { justify-content: center; font-size: var(--fs-display-l); }
+.hero .showcase .cardwrap { zoom: 0.42; }
+.hero-line { margin: 0; font-size: var(--fs-m); color: var(--muted); }
+.choices { display: grid; grid-template-columns: 1fr 1fr; gap: var(--sp-4); align-items: stretch; }
+.panel.choice {
+  display: flex; flex-direction: column; gap: var(--sp-3); padding: var(--sp-4) var(--sp-4) var(--sp-5);
+  background: var(--paper-light); box-shadow: var(--shadow-drop);
+}
+.panel.choice h2 { font-size: 28px; }
+.panel.choice > p { margin: 0; }
+.panel.choice > button { font-size: 22px; min-height: 52px; }
+.choice-art { flex: 1; display: grid; place-items: center; min-height: 72px; }
+.join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
+.join-row button { min-width: 88px; }
+.home-foot { display: flex; justify-content: center; }
+.home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
+
+/* ---- setup screens (solo, lobby): two columns on wide screens ------------------------------- */
+.setup.setup-wide { max-width: 960px; }
+.setup-head { display: grid; gap: var(--sp-2); }
+.setup-head p { margin: 0; }
+.setup-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
+.setup-col { display: grid; gap: var(--sp-3); align-content: start; min-width: 0; }
+.col-title { margin: 0; font-size: var(--fs-l); }
+.setup-actions { padding: var(--sp-2) 0; }
+@media (max-width: 860px) {
+  .setup-cols { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 640px) {
+  .choices { grid-template-columns: 1fr; }
+  .hero h1 { font-size: var(--fs-display-s); }
+  .hero .showcase .cardwrap { zoom: 0.32; }
+  .hero-line { font-size: 18px; }
+  .choice-art { display: none; }
+  /* The Start button stays at the bottom of the screen while you scroll the settings. */
+  .setup-actions {
+    position: sticky; bottom: 0; z-index: 5; margin: 0 -8px; padding: var(--sp-2) 8px;
+    background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
+    border-top: 3px solid var(--ink); box-shadow: 0 -4px 0 rgba(29, 22, 34, 0.12);
+    gap: 6px 8px;
+  }
+  .setup-actions .primary { flex: 1 1 100%; }
+  .setup-actions button:not(.primary) { min-height: 44px; padding: 4px 12px; font-size: 17px; }
+  .setup-actions > p { margin: 0; flex: 1 1 100%; }
+}
+
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ---------------- */
 .cardwrap { display: inline-block; line-height: 0; }
 .pcard {

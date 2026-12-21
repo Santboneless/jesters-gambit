@@ -107,7 +107,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} onSolo={onSolo} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={false} onSolo={onSolo} onRules={onRules} />
         )}
       </>
     );
@@ -178,10 +178,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   );
 }
 
-function Home({ send, error, connected, onSolo, onRules }: {
+function Home({ send, error, connected, waking, onSolo, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
+  /** No connection yet after a few seconds: a free host is probably starting up (B4). */
+  waking: boolean;
   onSolo: () => void;
   onRules: (page?: 'experimental') => void;
 }) {
@@ -201,60 +203,62 @@ function Home({ send, error, connected, onSolo, onRules }: {
   };
 
   return (
-    <div className="setup">
-      <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
-      <div className="showcase" aria-hidden="true">
-        {SHOWCASE.map((c) => (
-          <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
-        ))}
+    <div className="setup home">
+      <header className="hero">
+        <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
+        <div className="showcase" aria-hidden="true">
+          {SHOWCASE.map((c) => (
+            <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
+          ))}
+        </div>
+        <p className="hero-line">Bid exactly the tricks you'll win. Wizards always win, Jesters never do.</p>
+      </header>
+
+      <div className="choices">
+        <section className="panel choice" aria-labelledby="choice-friends">
+          <h2 id="choice-friends">Play with friends</h2>
+          <p className="muted">Create a room and send the link, or join with a code.</p>
+          <label>
+            Your name
+            <input
+              value={name}
+              maxLength={20}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
+              placeholder="e.g. Sam"
+            />
+          </label>
+          <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
+          <div className="join-row">
+            <label>
+              Room code
+              <input
+                value={code}
+                maxLength={4}
+                className="code-input"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                onKeyDown={(e) => e.key === 'Enter' && ok && code.length === 4 && join()}
+                placeholder="ABCD"
+              />
+            </label>
+            <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
+          </div>
+          {!connected && <p className="muted small">{waking ? 'Waking up the server… (free hosting can take up to a minute)' : 'Connecting to the server…'}</p>}
+        </section>
+        <section className="panel choice" aria-labelledby="choice-bots">
+          <h2 id="choice-bots">Play against bots</h2>
+          <p className="muted">Solo, right here: easy, medium or hard computer players.</p>
+          <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={72} /></div>
+          <button className="primary" onClick={onSolo}>Play vs bots</button>
+        </section>
       </div>
-      <div className="rules-callout">
-        <span>New to the game, or need a reminder?</span>
+
+      <div className="home-foot">
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={22} /> How to play
         </button>
       </div>
-      <label>
-        Your name
-        <input
-          value={name}
-          maxLength={20}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
-          placeholder="e.g. Sam"
-        />
-      </label>
-
-      <div className="split">
-        <section className="panel">
-          <h2>Join a room</h2>
-          <label>
-            Room code
-            <input
-              value={code}
-              maxLength={4}
-              className="code-input"
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-              placeholder="ABCD"
-            />
-          </label>
-          <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
-        </section>
-        <section className="panel">
-          <h2>Start a new room</h2>
-          <p className="muted">You'll get a link to send to your friends.</p>
-          <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
-        </section>
-      </div>
-
-      <section className="panel solo-panel">
-        <h2>Play against bots</h2>
-        <p className="muted">No friends around? Play solo against easy, medium or hard computer players.</p>
-        <div className="row">
-          <button onClick={onSolo}>Play vs bots</button>
-        </div>
-      </section>
 
       {error && <p className="error">{error}</p>}
     </div>
@@ -302,13 +306,16 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
   };
 
   return (
-    <div className="setup lobby">
-      <h1>Room <span className="room-code">{room.code}</span></h1>
-      <div className="invite">
-        <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
-        <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
-      </div>
+    <div className="setup setup-wide lobby">
+      <header className="setup-head">
+        <h1>Room <span className="room-code">{room.code}</span></h1>
+        <div className="invite">
+          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+          <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
+        </div>
+      </header>
 
+      <div className="setup-cols">
       <section className="panel">
         <h2>Players ({n})</h2>
         <ul className="plist">
@@ -402,9 +409,10 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           <DeckInfo playerCount={n} settings={s} />
         )}
       </section>
+      </div>
 
       {error && <p className="error">{error}</p>}
-      <div className="row">
+      <div className="row setup-actions">
         {isHost ? (
           <button className="primary" disabled={!canStart} onClick={() => send({ t: 'start' })}>
             Start game with {n} players
