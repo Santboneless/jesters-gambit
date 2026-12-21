@@ -1,0 +1,96 @@
+# Design notes: the "tavern table" layout (D-053)
+
+The look stays the same (pixel-art cards, Alagard, parchment, wood and ink, sounds, particles, the turn
+wheel); this is about layout, hierarchy and spacing. Code: `apps/web/src/shell.tsx` (shared pieces),
+`table.tsx` (classic), `extreme.tsx` (Wizard Extreme), `styles.css` (the "GAME SCREEN" section at the end).
+
+## The game screen: one viewport
+
+While a table is mounted, `useGameScreen()` puts `game-screen` on `<body>`: the page stops scrolling,
+the parchment fills the viewport (`100dvh`, thin edge) and the castle towers are hidden below 1600 px.
+The table is a CSS grid with one column and four rows:
+
+```
+┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · Menu
+│ arena: seats around an oval table, the trick inside   │  minmax(0, 1fr): takes what is left
+├ action bar ───────────────────────────────────────────┤  auto: [turn wheel] [prompt + controls] [help]
+└ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
+```
+
+- **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
+  Menu stay usable. The action bar hides while it shows (except during the dice duel, which lives there).
+- **Turn wheel**: in the action bar's left cell; it only exists while someone has to bid, play, choose
+  trump or adjust bids, so it never shows over a summary or the duel. On phones it sits on the table's
+  bottom edge (inside the felt, which keeps that strip free) and stays away when the table is too short
+  (container query on `.arena .trick`).
+- **Hand dock**: cards are scaled with `--hand-zoom` and overlap just enough to fit:
+  `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
+  `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
+  cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
+- **The connection banner** floats over the game instead of pushing it down.
+
+## Tokens (`:root` in styles.css)
+
+| Group | Tokens |
+|---|---|
+| Colours | `--ink` `--muted` `--paper` `--paper-light` `--cream` `--edge` `--gold` `--gold-light` `--gold-dark` `--wood` `--wood-hover` `--wood-dark` `--felt` `--felt-dark` `--plum` `--plum-light` `--night` `--red` `--crimson-dark` `--green` `--focus` |
+| Spacing | `--sp-1` … `--sp-7` = 4 / 8 / 12 / 16 / 24 / 32 / 48 px |
+| Shape | `--radius: 0` (pixel look); shadows `--shadow-drop`, `--shadow-drop-s`, `--shadow-soft` (hard, no blur) |
+| Type | UI `--fs-s` 16, `--fs-m` 20, `--fs-l` 24 px; display `--fs-display-s` 32, `--fs-display-l` 44 px. Labels under 16 px use Pixelify Sans (Alagard is unreadable that small). |
+| Stacking | `--z-table` 1 · `--z-hand` 10 · `--z-overlay` 30 · `--z-herald` 40 · `--z-modal` 80 · `--z-toast` 90 |
+| Game sizes | `--hand-zoom`, `--trick-zoom` (on `.table.game`), `--seat-hw` / `--seat-hh` (half a plaque, on `.arena`) |
+
+Buttons: `.primary` (gold, one per screen area) > default (wood) > `.ghost` (text-like); `.danger`.
+On touch screens every control is at least 44 × 44 px.
+
+## Seat placement
+
+Seat `i` of `n`, with you at index `me`: `k = (i − me) mod n` (0 = you, 1 = the next player …),
+angle `a = 90° + k · 360° / n`. Screen y grows downwards, so 90° is the bottom and growing angles go
+clockwise: the next player sits on your left, as at a real table. `seatVars()` passes `--cos`, `--sin`
+and `--k`; CSS does the rest:
+
+```
+seat:   left = 50% + cos · (50% − seat-hw)          top = 50% + sin · (50% − seat-hh)
+card:   left = 50% + cos · (50% − seat-hw) · 0.5     top = 50% + sin · max(0, 50% − 2·seat-hh − card-hh)
+```
+
+The seat ellipse is inset by half a plaque, so plaques never leave the arena whatever its size; cards
+lie on an inner ellipse that clears the top and bottom plaques, tilted −7°…7° (steady per card id).
+A card slides in from its player's seat (`card-from-seat`) and a finished trick is swept to the
+winner's seat (`sweep-to-winner`, using the winner's `--wcos` / `--wsin`). The felt oval is inset by
+the same half-plaque, so the plaques sit on its rim. 7–12 players: smaller plaques, bids as "won/bid".
+
+Plaques show: shield with the score, name (ellipsis), dealer coin, bot icon (level in its label),
+team colour (left border + badge), bid/won pips (■ won toward the bid, □ still needed, red ✕ beyond
+the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the mode extras (half-blind
+cards, side bet, chaos, double-edged sword). The active seat has a gold outline that pulses
+(still with reduced motion); offline seats are dimmed with "offline".
+
+## Breakpoints
+
+| Width / height | Layout |
+|---|---|
+| ≥ 1500 × 950 | bigger cards (`--hand-zoom` 0.8, `--trick-zoom` 0.62) |
+| ≥ 700 wide | oval table with plaques; action bar in three cells (wheel · prompt · help) |
+| height ≤ 700 (and ≥ 700 wide) | smaller cards (0.52 / 0.44) |
+| < 700 wide **or** ≤ 520 high (`COMPACT_QUERY`) | seats become one scrolling strip of chips in turn order from the player after you (you last; the active chip scrolls into view); the trick is a centred row on the felt; top bar: round, trump and Menu first, badges collapse into "+N" |
+| ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
+| ≤ 360 wide | smallest cards (0.4 / 0.38) |
+
+Menus keep the castle frame. Home: hero, then "Play with friends" and "Play against bots" side by
+side (stacked below 640 px). Solo setup and lobby: two columns down to 860 px; on phones the Start row
+sticks to the bottom of the screen.
+
+## Future ideas (not done)
+
+- Hover a seat to see that player's bids and points per round (a mini score sheet).
+- Animate the pips when a trick is won (a pip filling in), and the bid meter when the last bid lands.
+- A "last trick" peek button while playing (the previous trick is only named, not shown).
+- Landscape phones get the compact layout; a dedicated landscape layout (seats on the sides) would use
+  the width better.
+- Plaques could grow with the arena on very large screens (they are fixed-size now).
+- 12 players on a 1366 × 768 screen: the cards of neighbouring seats can overlap a little; a smaller
+  inner ellipse or two card rings would help.
+- Remember the trump popover state and add a keyboard shortcut for it.
+- A felt colour per room (or per mode) and a seat-order preview in the lobby.

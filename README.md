@@ -36,6 +36,7 @@ docs/
   ROADMAP.md        Milestone gates, solo plan, progress log
   BACKLOG.md        Work packages (P01…X03) with acceptance criteria
   PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
+  DESIGN.md         Game-screen layout, design tokens, seat placement maths, breakpoints
   DEPLOY_FREE.md    Free hosting on Render (render.yaml in the root) or Koyeb, step by step in the browser
   DEPLOY.md         Permanent hosting on Fly.io (Dockerfile + fly.toml in the root)
   BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison
