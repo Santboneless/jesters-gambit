@@ -62,7 +62,7 @@ export function App() {
 
   return (
     <Castle>
-      <div hidden={rules}>
+      <div className="screen" hidden={rules}>
         {mode === '#solo' ? (
           <SoloMode onExit={() => (location.hash = '')} onRules={openRules} />
         ) : mode === '#extreme' ? (
