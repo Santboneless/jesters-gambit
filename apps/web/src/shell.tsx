@@ -20,6 +20,28 @@ export function useGameScreen(): void {
   }, []);
 }
 
+/** The page title as the app sets it (index.html). */
+const BASE_TITLE = typeof document !== 'undefined' ? document.title : "Jester's Gambit";
+
+/**
+ * Online: while it is your turn and the tab is in the background, the tab title says so
+ * ("● Your turn — Jester's Gambit"); it goes back as soon as you look or the turn passes.
+ */
+export function useTurnTitle(myTurn: boolean, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => {
+      document.title = myTurn && document.hidden ? `● Your turn — ${BASE_TITLE}` : BASE_TITLE;
+    };
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      document.title = BASE_TITLE;
+    };
+  }, [myTurn, enabled]);
+}
+
 // ---- seat placement -------------------------------------------------------------------------
 // Seats sit on an ellipse around the table centre: you at the bottom centre, the others clockwise in
 // turn order (the player after you on your left, as at a real table). The ellipse is inset by half

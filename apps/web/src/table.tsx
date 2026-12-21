@@ -13,7 +13,7 @@ import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen } from './shell.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -34,6 +34,8 @@ type Props = {
   roundOverExtra?: ReactNode;
   /** Small label under a player's name, e.g. "BOT · HARD" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Online: say "Your turn" in the tab title while the tab is in the background. */
+  turnTitle?: boolean;
 };
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
@@ -68,7 +70,7 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle }: Props) {
   useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -314,6 +316,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     view.config.modifiers?.halfBlind && { label: 'Half-blind', title: 'Half-blind bidding: while bidding, half your cards are face down for you, but the others see them' },
   ].filter((b): b is { label: string; title: string } => !!b);
 
+  useTurnTitle(myTurn && turnPhase, !!turnTitle && !hotseat);
   const handCount = hand.length + view.hiddenCount;
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
@@ -483,8 +486,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               {Array.from({ length: view.round + 1 }, (_, b) => (
                 <button
                   key={b}
-                  className="bid"
+                  className={b === forbiddenBid ? 'bid forbidden' : 'bid'}
                   disabled={b === forbiddenBid || bidLocked || betIncomplete}
+                  aria-describedby={b === forbiddenBid ? 'forbidden-bid-note' : undefined}
                   title={b === forbiddenBid ? 'House rule: bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
                   onClick={() => {
                     play('select');
@@ -495,6 +499,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
                 </button>
               ))}
             </div>
+          )}
+          {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.round && (
+            <p className="muted small forbid-note" id="forbidden-bid-note">
+              {forbiddenBid} is not allowed: the bids may not add up to {view.round} (house rule).
+            </p>
           )}
 
           {view.phase === 'adjustBids' && view.adjust && (

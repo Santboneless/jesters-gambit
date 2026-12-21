@@ -427,3 +427,24 @@ test('round summary: an overlay over the table; no turn wheel while it shows (D-
   await expect(page.getByText('Round 2 / 15')).toBeVisible();
   await expect(page.locator('.table-overlay')).toHaveCount(0);
 });
+
+test('online: while it is your turn and the tab is in the background, the tab title says so', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+  await expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+
+  const setHidden = (hidden: boolean) => page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await setHidden(true);
+  await expect(page).toHaveTitle("● Your turn — Jester's Gambit");
+  await setHidden(false);
+  await expect(page).toHaveTitle("Jester's Gambit");
+});

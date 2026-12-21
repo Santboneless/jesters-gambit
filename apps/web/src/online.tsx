@@ -144,6 +144,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
           onAction={(a) => a.type !== 'startNextRound' && act(a)}
           error={error}
           seatTags={seatTags}
+          turnTitle
           menu={menu}
           roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
           gameOverExtra={afterGame}
@@ -160,6 +161,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
           onAction={act}
           offline={offline}
           seatTags={seatTags}
+          turnTitle
           nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}

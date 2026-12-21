@@ -25,7 +25,7 @@ import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen } from './shell.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -175,7 +175,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags }: {
+export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -186,6 +186,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   gameOverExtra?: ReactNode;
   /** Small label per seat, e.g. "BOT" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Online: say "Your turn" in the tab title while the tab is in the background. */
+  turnTitle?: boolean;
 }) {
   useGameScreen();
   const me = view.you;
@@ -231,6 +233,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
+  useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
     <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>

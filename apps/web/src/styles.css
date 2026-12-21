@@ -1172,6 +1172,11 @@ button.mod-more {
 .actionbar h2 { margin: 0; font-size: 26px; }
 .actionbar .follow-note { margin: 0; }
 .actionbar .bids { gap: 6px 8px; }
+.actionbar button.bid.forbidden:disabled {
+  opacity: 1; color: var(--muted); background: repeating-linear-gradient(-45deg, var(--paper-light) 0 6px, var(--edge) 6px 9px);
+  text-decoration: line-through; text-decoration-thickness: 3px; box-shadow: none;
+}
+.forbid-note { margin: 0; }
 .wheel-slot { grid-column: 1; grid-row: 1; position: relative; align-self: stretch; min-height: 80px; pointer-events: none; }
 .wheel-slot .turn-wheel {
   left: 50%; top: 50%; bottom: auto; translate: -50% -50%; transform: none; zoom: 0.75;
@@ -1326,4 +1331,10 @@ button.mod-more {
   .xpick { gap: 4px 8px; }
   .xpick-name { font-size: 14px; }
   .actionbar .xpool { font-size: 14px; gap: 4px; }
+}
+
+/* Everything that moves on the game screen stays still with "reduce motion". */
+@media (prefers-reduced-motion: reduce) {
+  .arena .trick figure, .arena .trick-cards.sweep figure, .arena .seat.active, .wheel-slot .turn-wheel, .wheel-edge .turn-wheel,
+  .table-overlay, .hand.dock .cardbtn { animation: none !important; transition: none !important; }
 }
