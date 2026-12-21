@@ -21,54 +21,53 @@ export function useGameScreen(): void {
 }
 
 // ---- seat placement -------------------------------------------------------------------------
-// Seats sit on an ellipse around the table centre, in % of the arena: you at the bottom centre,
-// the others clockwise in turn order (the player after you on your left, as at a real table).
-/** Horizontal and vertical radius of the seat ellipse, in % of the arena. */
-export const SEAT_RX = 41;
-export const SEAT_RY = 38;
-/** A played card lies this far from the centre toward its player's seat (0 = centre, 1 = seat). */
-export const TRICK_PULL = 0.5;
+// Seats sit on an ellipse around the table centre: you at the bottom centre, the others clockwise in
+// turn order (the player after you on your left, as at a real table). The ellipse is inset by half
+// a plaque, so a plaque never leaves the table area whatever its size (CSS, see .arena .seat).
+// A played card lies part of the way from the centre toward its player's seat.
 
 export type Spot = {
   /** Seats after you in turn order: 0 = you, 1 = next, … */
   k: number;
-  /** Seat centre, % of the arena. */
-  x: number;
-  y: number;
-  /** Where this player's card lies in the trick, % of the arena. */
-  tx: number;
-  ty: number;
+  /** Direction from the table centre: cos and sin of the seat's angle (y grows downwards). */
+  cos: number;
+  sin: number;
 };
 
 export function seatSpot(index: number, me: number, n: number): Spot {
   const k = (((index - me) % n) + n) % n;
-  // 90° is straight down on screen (y grows downwards); adding angle goes clockwise on screen.
+  // 90° is straight down on screen; adding angle goes clockwise on screen.
   const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
-  const cos = Math.cos(a);
-  const sin = Math.sin(a);
-  const r = (v: number) => Math.round(v * 10) / 10;
-  return {
-    k,
-    x: r(50 + SEAT_RX * cos),
-    y: r(50 + SEAT_RY * sin),
-    tx: r(50 + SEAT_RX * TRICK_PULL * cos),
-    ty: r(50 + SEAT_RY * TRICK_PULL * sin),
-  };
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { k, cos: r(Math.cos(a)), sin: r(Math.sin(a)) };
 }
 
-/** Every player's spot, by id. `me` is your index (or 0 when watching / one-screen play). */
+/** Every player's spot, by id. `meId` is you (or nobody: the first seat sits at the bottom). */
 export function seatSpots(ids: string[], meId: string | null): Map<string, Spot> {
   const me = Math.max(0, ids.indexOf(meId ?? ''));
   return new Map(ids.map((id, i) => [id, seatSpot(i, me, ids.length)]));
 }
 
 /**
- * CSS variables for a seat: its place on the ellipse (desktop) and its order in the chip strip
+ * CSS variables for a seat: its direction on the table (desktop) and its order in the chip strip
  * (phones: turn order starting with the player after you, you last).
  */
 export function seatVars(spot: Spot | undefined, n: number): CSSProperties {
   if (!spot) return {};
-  return { '--x': `${spot.x}%`, '--y': `${spot.y}%`, '--k': spot.k === 0 ? n : spot.k } as CSSProperties;
+  return { '--cos': spot.cos, '--sin': spot.sin, '--k': spot.k === 0 ? n : spot.k } as CSSProperties;
+}
+
+/** Phones and short screens: seats as a strip of chips (keep in step with styles.css). */
+export const COMPACT_QUERY = '(max-width: 699px), (max-height: 520px)';
+export function useCompactLayout(): boolean {
+  const [compact, setCompact] = useState(() => matchMedia(COMPACT_QUERY).matches);
+  useEffect(() => {
+    const mq = matchMedia(COMPACT_QUERY);
+    const on = () => setCompact(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return compact;
 }
 
 /** On phones the seats are a scrolling strip: keep the active chip in view. */
@@ -239,12 +238,10 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
 }) {
   const w = winner ? spots.get(winner) : undefined;
   return (
-    <div className={`trick-cards ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wx': `${w.x}%`, '--wy': `${w.y}%` } as CSSProperties) : undefined}>
+    <div className={`trick-cards ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
       {cards.map((pc) => {
         const s = spots.get(pc.playerId);
-        const style = s
-          ? ({ '--tx': `${s.tx}%`, '--ty': `${s.ty}%`, '--sx': `${s.x}%`, '--sy': `${s.y}%`, '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties)
-          : undefined;
+        const style = s ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties) : undefined;
         return (
           <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
             <span className="cardwrap">

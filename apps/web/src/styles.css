@@ -961,7 +961,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 }
 .trump-chip-wrap.open .trump-pop, .trump-chip:focus-visible + .trump-pop { display: flex; }
 @media (hover: hover) { .trump-chip-wrap:hover .trump-pop { display: flex; } }
-.trump-pop .trump-card { zoom: 0.62; }
+.trump-pop .trump-card { zoom: 0.62; animation: none; }
 .trump-pop-name { display: inline-flex; align-items: center; gap: 6px; font-size: 20px; color: var(--sd, var(--ink)); }
 .trump-pop .trump-why { max-width: 170px; }
 
@@ -987,16 +987,24 @@ button.mod-more {
 }
 
 /* ---- arena: the oval table with seats around it ---- */
-.arena { position: relative; min-height: 0; }
+.arena {
+  /* Half a plaque (+ a margin): seats sit on an ellipse this far inside the arena's edges. */
+  --seat-hw: 112px;
+  --seat-hh: 36px;
+  --card-hh: calc(108px * var(--trick-zoom) + 10px);
+  position: relative; min-height: 0;
+}
 .felt {
-  position: absolute; left: 17%; right: 17%; top: 19%; bottom: 19%; border-radius: 50%;
+  position: absolute; inset: calc(var(--seat-hh) + 4px) calc(var(--seat-hw) + 8px); border-radius: 50%;
   background-color: var(--felt); background-image: var(--tex-speckle); background-size: 192px 192px;
   border: 12px solid var(--wood);
   box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink), inset 0 0 0 9px var(--felt-dark), 0 10px 0 rgba(29, 22, 34, 0.3);
 }
 .arena .seats { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .arena .seat {
-  position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; pointer-events: auto;
+  position: absolute; translate: -50% -50%; pointer-events: auto;
+  left: calc(50% + var(--cos) * (50% - var(--seat-hw)));
+  top: calc(50% + var(--sin) * (50% - var(--seat-hh)));
   width: 212px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px;
   padding: 5px 8px 6px 6px; text-align: left;
   background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop);
@@ -1052,7 +1060,10 @@ button.mod-more {
 .arena .trick { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
 .arena .trick-cards { position: absolute; inset: 0; }
 .arena .trick figure {
-  position: absolute; left: var(--tx); top: var(--ty); translate: -50% -50%; rotate: var(--rot);
+  position: absolute; translate: -50% -50%; rotate: var(--rot);
+  /* part of the way toward the seat, clear of the plaques at the top and bottom */
+  left: calc(50% + var(--cos) * (50% - var(--seat-hw)) * 0.5);
+  top: calc(50% + var(--sin) * max(0px, 50% - 2 * var(--seat-hh) - var(--card-hh)));
   margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
 }
@@ -1066,8 +1077,12 @@ button.mod-more {
 .arena .trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; animation: won-glow 0.9s ease-in-out 0.25s 2; }
 .arena .trick figure.won figcaption { background: var(--gold); color: var(--ink); }
 .arena .trick-cards.sweep figure { animation: sweep-to-winner 0.45s ease-in forwards; }
-@keyframes card-from-seat { from { left: var(--sx); top: var(--sy); opacity: 0; scale: 0.7; } }
-@keyframes sweep-to-winner { to { left: var(--wx); top: var(--wy); opacity: 0; scale: 0.45; } }
+@keyframes card-from-seat {
+  from { left: calc(50% + var(--cos) * (50% - var(--seat-hw))); top: calc(50% + var(--sin) * (50% - var(--seat-hh))); opacity: 0; scale: 0.7; }
+}
+@keyframes sweep-to-winner {
+  to { left: calc(50% + var(--wcos) * (50% - var(--seat-hw))); top: calc(50% + var(--wsin) * (50% - var(--seat-hh))); opacity: 0; scale: 0.45; }
+}
 .table-note {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 4; margin: 0; white-space: nowrap;
   padding: 2px 12px; font-size: 18px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: var(--shadow-drop-s);
@@ -1076,7 +1091,8 @@ button.mod-more {
 .next-trick { font-size: 18px; }
 .table-note { color: var(--muted); }
 
-.arena .team-strip { position: absolute; left: 0; top: 0; z-index: 4; flex-direction: column; align-items: flex-start; gap: 4px; }
+.topbar .team-strip { gap: 6px; }
+.topbar .team-score { font-size: 16px; padding: 1px 8px; }
 .arena .herald { top: 34%; z-index: var(--z-herald); }
 
 /* round summary / game over: a panel over the table area */
@@ -1126,9 +1142,12 @@ button.mod-more {
 .hand.dock:empty { display: none; }
 .hand.dock .cardbtn { zoom: 1; flex: none; position: relative; scroll-snap-align: start; border-radius: 6px; }
 .hand.dock .cardbtn > .pcard { zoom: var(--hand-zoom); }
-/* Overlap just enough for every card to fit; at most ~70% of a card is covered (then the dock scrolls). */
+/* Overlap just enough for every card to fit; at most ~70% of a card is covered (55% on touch
+   screens, so every card stays a fair target), beyond that the dock scrolls sideways. */
+.hand.dock { --max-overlap: 0.7; }
+@media (pointer: coarse) { .hand.dock { --max-overlap: 0.55; } }
 .hand.dock .cardbtn + .cardbtn {
-  margin-left: clamp(calc(var(--cw) * -0.7), calc((100% - var(--n) * var(--cw)) / (var(--n) - 1)), 10px);
+  margin-left: clamp(calc(var(--cw) * -1 * var(--max-overlap)), calc((100% - var(--n) * var(--cw)) / (var(--n) - 1)), 10px);
 }
 .hand.dock .cardbtn.illegal { opacity: 1; filter: saturate(0.3) brightness(0.72); }
 .hand.dock .cardbtn.legal { transform: translateY(-10px); }
@@ -1139,6 +1158,7 @@ button.mod-more {
 
 /* ---- 7–12 players on a big screen: smaller plaques, bids as numbers ---- */
 .game.many-players { --trick-zoom: 0.4; }
+.game.many-players .arena { --seat-hw: 84px; --seat-hh: 28px; }
 .game.many-players .arena .seat { width: 158px; padding: 3px 6px 4px 4px; gap: 1px 6px; }
 .game.many-players .arena .seat .shield-svg { width: 30px; height: 33px; }
 .game.many-players .arena .seat .seat-name { font-size: 16px; }
@@ -1184,7 +1204,15 @@ button.mod-more {
   .arena .seat.active { border-color: var(--crimson-dark); background: #f6dc95; box-shadow: 0 0 0 2px var(--gold); animation: none; }
   .pip { width: 9px; height: 9px; }
 
-  .arena .team-strip { position: static; flex-direction: row; justify-content: center; }
+  .topbar .team-members { display: none; }
+  .topbar .team-score { font-size: 14px; gap: 4px; }
+  /* Top bar on phones: round, trump and Menu on the first line; the meter and badges below. */
+  .game .topbar .round { order: 0; }
+  .game .topbar .trump-chip-wrap { order: 1; }
+  .game .topbar .bar-extra { order: 2; }
+  .game .topbar .bid-meter { order: 3; }
+  .game .topbar .mod-badges { order: 4; }
+  .game .topbar .team-strip { order: 5; }
   .arena .trick {
     position: relative; inset: auto; flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px;
@@ -1203,16 +1231,28 @@ button.mod-more {
   .action-aside { grid-column: 1; grid-row: auto; text-align: center; font-size: 13px; gap: 2px; }
   .actionbar h2 { font-size: 20px; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
-  /* The wheel sits just above the bar, on the table's bottom edge, which the trick keeps free for it. */
-  .wheel-slot { position: absolute; left: 0; right: 0; bottom: calc(100% + 12px); height: 0; min-height: 0; z-index: 6; }
-  .wheel-slot .turn-wheel { top: auto; bottom: 0; translate: -50% 0; zoom: 0.7; }
-  .arena .trick { padding-bottom: 76px; }
+  /* The turn wheel sits on the table's bottom edge, which the trick keeps free for it; on a table
+     too short for both, the wheel stays away (the active chip in the strip shows whose turn it is). */
+  .wheel-slot { display: none; }
+  .arena .trick { container-type: size; }
+  .wheel-edge { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 6; }
+  .wheel-edge .turn-wheel { top: auto; bottom: 0; translate: -50% 0; transform: none; zoom: 0.7; animation-name: tw-in-slot; }
+  .wheel-edge .turn-wheel.out { transform: translateY(6px); }
+  @container (min-height: 200px) {
+    .wheel-edge { display: block; }
+    .arena .trick-cards { margin-bottom: 64px; }
+  }
+  .actionbar .mod-hint { font-size: 15px; }
 
   .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }
   .overlay-panel { padding: var(--sp-3) var(--sp-2); gap: var(--sp-2); }
   .overlay-panel .summary { font-size: 16px; min-width: 0; }
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
+}
+@media (max-width: 400px) {
+  .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .game .bar-extra .menu-btn { padding: 4px 8px; }
 }
 @media (max-width: 360px) {
   .table.game { --hand-zoom: 0.4; --trick-zoom: 0.38; }

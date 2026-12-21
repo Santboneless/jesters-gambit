@@ -13,7 +13,7 @@ import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useGameScreen } from './shell.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -315,6 +315,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   ].filter((b): b is { label: string; title: string } => !!b);
 
   const handCount = hand.length + view.hiddenCount;
+  // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
+  const compact = useCompactLayout();
+  const wheel = !hotseat && turnPhase ? (
+    <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
+  ) : null;
   return (
     <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}>
       <TopBar
@@ -325,6 +330,17 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       >
         <ClassicTrump view={view} />
         {(view.phase === 'bidding' || view.phase === 'playing' || view.phase === 'adjustBids' || view.phase === 'chooseTrump') && <BidMeter view={view} />}
+        {view.teamScores && (
+          <section className="team-strip" aria-label="Team scores">
+            {view.teamScores.map((score, team) => (
+              <span key={team} className={`team-score ${view.winnerTeam === team ? 'won' : ''}`}>
+                <TeamBadge team={team} />
+                <span className="team-members">{view.players.filter((p) => p.team === team).map((p) => p.name).join(' & ')}</span>
+                <b>{score}</b>
+              </span>
+            ))}
+          </section>
+        )}
       </TopBar>
 
       <section className="arena">
@@ -380,18 +396,6 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           ))}
         </section>
 
-        {view.teamScores && (
-          <section className="team-strip" aria-label="Team scores">
-            {view.teamScores.map((score, team) => (
-              <span key={team} className={`team-score ${view.winnerTeam === team ? 'won' : ''}`}>
-                <TeamBadge team={team} />
-                <span className="team-members">{view.players.filter((p) => p.team === team).map((p) => p.name).join(' & ')}</span>
-                <b>{score}</b>
-              </span>
-            ))}
-          </section>
-        )}
-
         <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
@@ -402,6 +406,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} spots={spots} winner={winner} sweeping={!!held?.sweeping && trickMode === 'held'} nameOf={nameOf} />
           )}
+          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {herald && (
@@ -437,11 +442,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
-        <div className="wheel-slot" aria-hidden="true">
-          {!hotseat && turnPhase && (
-            <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
-          )}
-        </div>
+        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
         <div className="action-main">
           {holding && winner ? (
             <>

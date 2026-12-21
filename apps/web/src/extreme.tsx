@@ -25,7 +25,7 @@ import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useGameScreen } from './shell.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -230,6 +230,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const turnPhase = !roundOver;
   useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
   const hand = sortHand(view.hand);
+  const compact = useCompactLayout();
+  const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
     <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>
       <TopBar
@@ -266,6 +268,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
           )}
+          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {roundOver && last && (
@@ -297,9 +300,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </section>
 
       <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite">
-        <div className="wheel-slot" aria-hidden="true">
-          {turnPhase && <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} />}
-        </div>
+        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
         <div className="action-main">
           {!roundOver && <h2>{prompt}</h2>}
           {error && <p className="error">{error}</p>}

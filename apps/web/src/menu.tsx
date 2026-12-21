@@ -61,7 +61,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
   return (
     <>
       <button className="menu-btn" aria-haspopup="dialog" aria-expanded={open} onClick={() => go('main')}>
-        <MenuIcon /> Menu
+        <MenuIcon /> <span className="menu-label">Menu</span>
       </button>
 
       {view === 'main' && (
