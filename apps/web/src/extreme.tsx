@@ -24,6 +24,7 @@ import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
+import { TurnWheel } from './turnwheel.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -266,6 +267,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </section>
 
       <section className="prompt" aria-live="polite">
+        <TurnWheel players={view.players} actor={roundOver ? null : view.currentPlayer} you={me} wait={false} />
         <h2>{prompt}</h2>
         {error && <p className="error">{error}</p>}
 

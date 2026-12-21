@@ -875,3 +875,46 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .rules-tabs button.on { background: #2f2350; color: var(--gold); }
 .rules-foot { gap: 10px; flex-wrap: wrap; }
 .rules .bar { justify-content: flex-start; }
+
+/* ---- turn wheel (turnwheel.tsx): previous · current · next, over the top of the prompt ------- */
+.prompt { position: relative; }
+.turn-wheel {
+  --tw-r: 230px;
+  position: absolute; left: 50%; bottom: calc(100% + 4px); z-index: 15; width: min(400px, calc(100vw - 24px)); height: 104px;
+  transform: translateX(-50%); overflow: hidden; pointer-events: none;
+  animation: tw-in 0.25s ease-out;
+  /* the strip fades out at both ends, so only the three nearest names read clearly */
+  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
+}
+.turn-wheel.out { opacity: 0; transform: translateX(-50%) translateY(6px); transition: opacity 0.35s, transform 0.35s; }
+/* The rim: a big wooden ring whose top arc shows; its spokes turn with the names. */
+.tw-rim {
+  position: absolute; left: calc(50% - var(--tw-r)); top: 30px; width: calc(2 * var(--tw-r)); height: calc(2 * var(--tw-r));
+  border-radius: 50%; border: 10px solid var(--wood); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
+  background: rgba(47, 35, 80, 0.12);
+}
+.tw-spoke { position: absolute; left: calc(50% - 2px); top: -10px; width: 4px; height: 10px; background: var(--gold); transform-origin: 2px var(--tw-r); }
+.tw-pointer {
+  position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 0; height: 0;
+  border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 10px solid var(--red);
+  filter: drop-shadow(0 2px 0 var(--ink));
+}
+.tw-name {
+  position: absolute; left: 50%; top: 40px; transform-origin: 50% 0;
+  display: flex; flex-direction: column; align-items: center; line-height: 1;
+  padding: 3px 10px 4px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
+  background: var(--paper-light); color: var(--ink); border: 3px solid var(--ink); font-size: 18px;
+}
+.tw-name small {
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #6b5a40;
+}
+.tw-name.now { background: #2f2350; color: var(--gold); box-shadow: 0 0 0 2px var(--gold); font-size: 21px; }
+.tw-name.me.now { background: var(--red); color: #f3e6c8; }
+@keyframes tw-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
+@media (max-width: 640px) {
+  .turn-wheel { width: min(340px, calc(100vw - 24px)); height: 98px; }
+  .tw-name { font-size: 16px; max-width: 120px; }
+  .tw-name.now { font-size: 18px; }
+}
+@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } }

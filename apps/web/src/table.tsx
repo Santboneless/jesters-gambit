@@ -12,6 +12,7 @@ import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
+import { TurnWheel } from './turnwheel.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -413,6 +414,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       </section>
 
       <section className="prompt" aria-live="polite">
+        {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play). */}
+        {!hotseat && (
+          <TurnWheel
+            players={view.players}
+            actor={['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase) ? actor : null}
+            you={view.you}
+            wait={dealing || holding || herald !== null}
+          />
+        )}
         {roundOver && view.phase !== 'duel' ? (
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {prompt}
