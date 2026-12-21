@@ -18,7 +18,7 @@ npm test            # engine + server tests
 npm run online      # build + start the game at http://localhost:3001
 ```
 
-**Play with friends over the internet:** see [docs/PLAY_ONLINE.md](docs/PLAY_ONLINE.md) (Cloudflare Tunnel, about 5 minutes). For a permanent address, see [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io).
+**Play with friends over the internet:** see [docs/PLAY_ONLINE.md](docs/PLAY_ONLINE.md) (Cloudflare Tunnel, about 5 minutes). For a permanent address, see [docs/DEPLOY_FREE.md](docs/DEPLOY_FREE.md) (free: Render or Koyeb, browser only) or [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io, always quick to wake).
 
 ## Structure
 
@@ -36,6 +36,7 @@ docs/
   ROADMAP.md        Milestone gates, solo plan, progress log
   BACKLOG.md        Work packages (P01…X03) with acceptance criteria
   PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
+  DEPLOY_FREE.md    Free hosting on Render (render.yaml in the root) or Koyeb, step by step in the browser
   DEPLOY.md         Permanent hosting on Fly.io (Dockerfile + fly.toml in the root)
   BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison
   planning/         Original roadmap + 7–12 player design notes (.docx)
