@@ -24,6 +24,9 @@ const SHOWCASE: Card[] = [
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
+/** No connection after this long on first load: probably a sleeping free server waking up (B4). */
+const WAKE_HINT_AFTER_MS = 4000;
+
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -96,8 +99,23 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   };
   const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action });
 
+  // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
+  // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps
+  // retrying by itself (connection.ts).
+  const [everOpen, setEverOpen] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
+  useEffect(() => {
+    if (status === 'open') setEverOpen(true);
+  }, [status]);
+  useEffect(() => {
+    const t = setTimeout(() => setSlowStart(true), WAKE_HINT_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const waking = !everOpen && slowStart && status !== 'open';
   const banner = status !== 'open' && (
-    <div className="banner" role="status">{status === 'connecting' ? 'Connecting…' : 'Connection lost, reconnecting…'}</div>
+    <div className="banner" role="status">
+      {waking ? 'Waking up the server… (free hosting can take up to a minute)' : !everOpen ? 'Connecting…' : 'Connection lost, reconnecting…'}
+    </div>
   );
 
   if (!room || !me) {
@@ -107,7 +125,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} waking={false} onSolo={onSolo} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} />
         )}
       </>
     );
@@ -246,7 +264,11 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
             </label>
             <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
           </div>
-          {!connected && <p className="muted small">{waking ? 'Waking up the server… (free hosting can take up to a minute)' : 'Connecting to the server…'}</p>}
+          {!connected && (
+            <p className="muted small" role="status">
+              {waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+            </p>
+          )}
         </section>
         <section className="panel choice" aria-labelledby="choice-bots">
           <h2 id="choice-bots">Play against bots</h2>

@@ -448,3 +448,19 @@ test('online: while it is your turn and the tab is in the background, the tab ti
   await setHidden(false);
   await expect(page).toHaveTitle("Jester's Gambit");
 });
+
+test('cold start (B4): no connection after 4 s reads as a server waking up, and it keeps trying', async ({ browser }) => {
+  const page = await openPage(browser);
+  let attempts = 0;
+  // A sleeping free host: every WebSocket attempt fails for now.
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    attempts++;
+    ws.close();
+  });
+  await page.goto(server.url);
+  await expect(page.getByRole('status').filter({ hasText: 'Connecting…' })).toBeVisible();
+  await expect(page.getByText('Waking up the server… (free hosting can take up to a minute)')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Connection lost, reconnecting…')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create room' })).toBeDisabled();
+  expect(attempts).toBeGreaterThan(1);
+});
