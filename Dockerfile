@@ -2,6 +2,8 @@
 #   docker build -t jesters-gambit .
 #   docker run -p 8080:8080 -v jg-data:/data jesters-gambit      → http://localhost:8080
 # Rooms are saved to /data/rooms.json (H01): mount a volume there so games survive redeploys.
+# Hosts that pick the port themselves (Render sets PORT=10000) override PORT at run time; the server
+# reads PORT and HOST from the environment. Without a disk (Render free), set ROOMS_FILE=/tmp/rooms.json.
 
 # ---- build: install everything and build the web app ----------------------------------------
 FROM node:22-alpine AS build

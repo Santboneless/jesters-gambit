@@ -1,0 +1,28 @@
+# Render Blueprint (B2): free hosting for Jester's Gambit. See docs/DEPLOY_FREE.md.
+# Render → New → Blueprint → pick this repository: it creates one free web service from the Dockerfile.
+#
+# Free web services sleep after 15 minutes without inbound traffic and wake in about a minute.
+# An open game keeps the service awake (the browser answers the server's ping every 25 s).
+# The free plan has no disk: saved rooms (rooms.json) live in /tmp and are lost when the
+# service sleeps or redeploys, which only matters for games nobody is playing any more.
+services:
+  - type: web
+    name: jesters-gambit
+    runtime: docker
+    plan: free
+    # Frankfurt is closest to Switzerland; the region can't be changed after the service is created.
+    region: frankfurt
+    # The branch Render deploys. Change it here (or later in the service's Settings) to deploy another branch.
+    branch: main
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    # Deploy automatically on every push to the branch above ("off": only when you click Deploy).
+    # (Render's newer name for the old `autoDeploy: true`.)
+    autoDeployTrigger: commit
+    envVars:
+      # Render sets PORT (10000) itself; the server reads it and listens on all interfaces.
+      - key: HOST
+        value: 0.0.0.0
+      - key: ROOMS_FILE
+        value: /tmp/rooms.json
