@@ -24,6 +24,8 @@ import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
+import { TurnWheel } from './turnwheel.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -173,7 +175,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags }: {
+export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -184,7 +186,10 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   gameOverExtra?: ReactNode;
   /** Small label per seat, e.g. "BOT" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Online: say "Your turn" in the tab title while the tab is in the background. */
+  turnTitle?: boolean;
 }) {
+  useGameScreen();
   const me = view.you;
   const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
   const myTurn = me !== null && view.currentPlayer === me;
@@ -220,126 +225,151 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   else prompt = 'Your turn: play a card';
 
   const trickCards = view.currentTrick.length ? view.currentTrick : (view.lastTrick?.cards ?? []);
+  const trickWinner = !view.currentTrick.length ? (view.lastTrick?.winner ?? null) : null;
+  const n = view.players.length;
+  const spots = seatSpots(view.players.map((p) => p.id), me);
+  const seatsRef = useRef<HTMLElement>(null);
+  const turnPhase = !roundOver;
+  useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
+  const hand = sortHand(view.hand);
+  const compact = useCompactLayout();
+  useTurnTitle(myTurn && turnPhase, !!turnTitle);
+  const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
-    <div className="table extreme" ref={root}>
-      <header className="bar">
-        <span className="round">Round {view.round} / {view.config.rounds}</span>
-        <span className="mod-badge">Wizard Extreme</span>
-        <div className="bar-extra">
-          <GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />
-        </div>
-      </header>
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>
+      <TopBar
+        round={view.round}
+        rounds={view.config.rounds}
+        badges={[{ label: 'Wizard Extreme', title: 'Wizard Extreme: predict your tricks by colour with seals; the fewest points win' }]}
+        menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
+      >
+        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Wizard Extreme" roundKey={view.round} />
+      </TopBar>
 
-      <section className="xseats" aria-label="Players">
-        {view.players.map((p) => (
-          <div key={p.id} className={`xseat ${p.id === view.currentPlayer ? 'active' : ''}`}>
-            <span className="xname">
-              {p.id === me ? 'You' : p.name}
-              {p.isDealer && <span className="dealer" title="Dealer">D</span>}
-            </span>
-            {seatTags?.[p.id] && <span className="seat-tag">{seatTags[p.id]}</span>}
-            <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
-            {view.magician === p.id ? <span className="xmagician">Black magician</span> : <Seals seals={p.seals} />}
-            <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
-          </div>
-        ))}
-      </section>
+      <section className="arena">
+        <div className="felt" aria-hidden="true" />
+        <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
+          {view.players.map((p) => (
+            <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n)}
+              className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''}`}>
+              <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
+              <span className="xname" title={p.name}>
+                <span className="seat-name-text">{p.id === me ? 'You' : p.name}</span>
+                {p.isDealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+                {seatTags?.[p.id] && <BotBadge tag={seatTags[p.id]!} />}
+              </span>
+              <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
+              <span className="xseat-seals">
+                {view.magician === p.id ? <span className="xmagician">Black magician</span> : <Seals seals={p.seals} />}
+                <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
+              </span>
+            </div>
+          ))}
+        </section>
 
-      <section className="xpool" aria-label="Seal pool">
-        <span className="muted">Pool:</span>
-        {EXTREME_COLOURS.map((c) => <Seal key={c} kind={c} n={view.pool[c] ?? 0} />)}
-        <span className="muted">· black seals left: {view.blackLeft}</span>
-        <span className="muted">· trump: <b style={suitVars(EXTREME_TRUMP)} className="suit-word">{SUIT_NAME[EXTREME_TRUMP]}</b></span>
-      </section>
+        <section className="trick" aria-label="Trick">
+          {trickCards.length > 0 && (
+            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
+          )}
+          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+        </section>
 
-      <section className="trick" aria-label="Trick">
-        {trickCards.length > 0 && (
-          <div className="trick-cards">
-            {trickCards.map((pc) => (
-              <figure key={pc.card.id} className={!view.currentTrick.length && view.lastTrick?.winner === pc.playerId ? 'won' : ''}>
-                <span className="cardwrap"><PixelCard card={pc.card} /></span>
-                <figcaption>{nameOf(pc.playerId)}</figcaption>
-              </figure>
-            ))}
-          </div>
+        {roundOver && last && (
+          <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
+            <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+              {view.phase === 'gameOver' ? 'Game over' : prompt}
+              <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
+            </h2>
+            <div className="summary-wrap">
+              <table className="summary">
+                <thead><tr><th>Player</th><th>Took</th><th>Won</th><th>Left</th><th>Points</th><th>Total</th></tr></thead>
+                <tbody>
+                  {view.players.map((p, i) => (
+                    <tr key={p.id} style={{ '--i': i } as CSSProperties}>
+                      <td>{p.id === me ? 'You' : p.name}</td>
+                      <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
+                      <td>{last.tricksWon[p.id]}</td>
+                      <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
+                      <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
+                      <td>{last.totals[p.id]}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+              {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
+            </div>
+          </TableOverlay>
         )}
       </section>
 
-      <section className="prompt" aria-live="polite">
-        <h2>{prompt}</h2>
-        {error && <p className="error">{error}</p>}
+      <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite">
+        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        <div className="action-main">
+          {!roundOver && <h2>{prompt}</h2>}
+          {error && <p className="error">{error}</p>}
+          {!roundOver && (
+            <p className="xpool" aria-label="Seal pool">
+              <span className="muted">Pool:</span>
+              {EXTREME_COLOURS.map((c) => <Seal key={c} kind={c} n={view.pool[c] ?? 0} />)}
+              <span className="muted">· black seals left: {view.blackLeft}</span>
+            </p>
+          )}
 
-        {myTurn && view.phase === 'predict' && (
-          <div className="xpredict" role="group" aria-label="Your prediction">
-            <p className="muted">One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
-            <div className="xpick">
-              {EXTREME_COLOURS.map((c) => (
-                <span key={c} className="xpick-row" style={suitVars(c)}>
-                  <Seal kind={c} n={1} /> <b className="suit-word">{SUIT_NAME[c]}</b>
-                  <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal fewer`} disabled={!want[c]} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) - 1 })}>−</button>
-                  <b className="xcount">{want[c] ?? 0}</b>
-                  <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal more`} disabled={!canAdd(c)} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) + 1 })}>+</button>
-                </span>
+          {myTurn && view.phase === 'predict' && (
+            <div className="xpredict" role="group" aria-label="Your prediction">
+              <div className="xpick">
+                {EXTREME_COLOURS.map((c) => (
+                  <span key={c} className="xpick-unit" style={suitVars(c)}>
+                    <span className="xpick-name"><Seal kind={c} n={1} /> <b className="suit-word">{SUIT_NAME[c]}</b></span>
+                    <span className="xpick-ctl">
+                      <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal fewer`} disabled={!want[c]} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) - 1 })}>−</button>
+                      <b className="xcount">{want[c] ?? 0}</b>
+                      <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal more`} disabled={!canAdd(c)} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) + 1 })}>+</button>
+                    </span>
+                  </span>
+                ))}
+              </div>
+              <div className="row center">
+                <button className="primary" disabled={!possible} onClick={() => send({ type: 'predict', seals: want })}>
+                  {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
+                </button>
+                {!view.magician && <button onClick={() => send({ type: 'takeMagician' })}>Be the black magician</button>}
+              </div>
+            </div>
+          )}
+
+          {myTurn && view.phase === 'returnSeal' && (
+            <div className="row center">
+              {view.returnOptions.map((o) => (
+                <button key={o} className="sb-btn" onClick={() => send({ type: 'returnSeal', seal: o })}>
+                  {o === 'white' ? 'White seal' : `${SUIT_NAME[o as keyof typeof SUIT_NAME]} seal`}
+                </button>
               ))}
             </div>
-            <div className="row center">
-              <button className="primary" disabled={!possible} onClick={() => send({ type: 'predict', seals: want })}>
-                {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
-              </button>
-              {!view.magician && <button onClick={() => send({ type: 'takeMagician' })}>Be the black magician</button>}
-            </div>
-            <p className="muted small">
+          )}
+        </div>
+        {myTurn && view.phase === 'predict' && (
+          <aside className="action-aside muted small">
+            <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
+            <p>
               When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The black
               magician takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
             </p>
-          </div>
-        )}
-
-        {myTurn && view.phase === 'returnSeal' && (
-          <div className="row center">
-            {view.returnOptions.map((o) => (
-              <button key={o} className="sb-btn" onClick={() => send({ type: 'returnSeal', seal: o })}>
-                {o === 'white' ? 'White seal' : `${SUIT_NAME[o as keyof typeof SUIT_NAME]} seal`}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {roundOver && last && (
-          <div className="summary-wrap">
-            <table className="summary">
-              <thead><tr><th>Player</th><th>Took</th><th>Won</th><th>Left</th><th>Points</th><th>Total</th></tr></thead>
-              <tbody>
-                {view.players.map((p, i) => (
-                  <tr key={p.id} style={{ '--i': i } as CSSProperties}>
-                    <td>{p.id === me ? 'You' : p.name}</td>
-                    <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
-                    <td>{last.tricksWon[p.id]}</td>
-                    <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
-                    <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
-                    <td>{last.totals[p.id]}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
-          </div>
+          </aside>
         )}
       </section>
 
-      {view.hand.length > 0 && (
-        <section className={`hand ${view.hand.length > 7 ? 'many' : ''}`} aria-label="Your hand">
-          {sortHand(view.hand).map((c) => {
-            const legal = myTurn && view.phase === 'playing' && view.legalCardIds.includes(c.id);
-            return (
-              <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${myTurn && view.phase === 'playing' && !legal ? 'illegal' : ''}`}
-                disabled={!legal} aria-label={cardName(c)} onClick={() => send({ type: 'play', cardId: c.id })}>
-                <PixelCard card={c} />
-              </button>
-            );
-          })}
-        </section>
-      )}
+      <section className={`hand dock ${myTurn && view.phase === 'playing' ? 'your-turn' : ''}`} style={{ '--n': Math.max(1, hand.length) } as CSSProperties} aria-label="Your hand">
+        {hand.map((c) => {
+          const legal = myTurn && view.phase === 'playing' && view.legalCardIds.includes(c.id);
+          return (
+            <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${myTurn && view.phase === 'playing' && !legal ? 'illegal' : ''}`}
+              disabled={!legal} aria-label={cardName(c)} onClick={() => send({ type: 'play', cardId: c.id })}>
+              <PixelCard card={c} />
+            </button>
+          );
+        })}
+      </section>
     </div>
   );
 }

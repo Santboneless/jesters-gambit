@@ -172,6 +172,11 @@ export type ClientMessage =
   | { t: 'removeBot'; playerId: string }
   /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
   | { t: 'report'; message: string }
+  /**
+   * Keep-alive reply to the server's `ping`. Free hosts (Render) only count *inbound* traffic as
+   * activity, so an open game must send something back to keep the service awake. Ignored by the server.
+   */
+  | { t: 'pong' }
   /** `actionId` is unique per action so the server can drop duplicates. */
   | { t: 'action'; actionId: string; action: ClientAction };
 

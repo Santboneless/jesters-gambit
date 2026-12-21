@@ -24,6 +24,9 @@ const SHOWCASE: Card[] = [
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
+/** No connection after this long on first load: probably a sleeping free server waking up (B4). */
+const WAKE_HINT_AFTER_MS = 4000;
+
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
@@ -96,8 +99,23 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   };
   const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action });
 
+  // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
+  // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps
+  // retrying by itself (connection.ts).
+  const [everOpen, setEverOpen] = useState(false);
+  const [slowStart, setSlowStart] = useState(false);
+  useEffect(() => {
+    if (status === 'open') setEverOpen(true);
+  }, [status]);
+  useEffect(() => {
+    const t = setTimeout(() => setSlowStart(true), WAKE_HINT_AFTER_MS);
+    return () => clearTimeout(t);
+  }, []);
+  const waking = !everOpen && slowStart && status !== 'open';
   const banner = status !== 'open' && (
-    <div className="banner" role="status">{status === 'connecting' ? 'Connecting…' : 'Connection lost, reconnecting…'}</div>
+    <div className="banner" role="status">
+      {waking ? 'Waking up the server… (free hosting can take up to a minute)' : !everOpen ? 'Connecting…' : 'Connection lost, reconnecting…'}
+    </div>
   );
 
   if (!room || !me) {
@@ -107,7 +125,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} onSolo={onSolo} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} />
         )}
       </>
     );
@@ -144,6 +162,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
           onAction={(a) => a.type !== 'startNextRound' && act(a)}
           error={error}
           seatTags={seatTags}
+          turnTitle
           menu={menu}
           roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
           gameOverExtra={afterGame}
@@ -160,6 +179,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
           onAction={act}
           offline={offline}
           seatTags={seatTags}
+          turnTitle
           nextRoundAt={nextRoundAt}
           disabled={status !== 'open'}
           error={error}
@@ -178,10 +198,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   );
 }
 
-function Home({ send, error, connected, onSolo, onRules }: {
+function Home({ send, error, connected, waking, onSolo, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
+  /** No connection yet after a few seconds: a free host is probably starting up (B4). */
+  waking: boolean;
   onSolo: () => void;
   onRules: (page?: 'experimental') => void;
 }) {
@@ -201,60 +223,66 @@ function Home({ send, error, connected, onSolo, onRules }: {
   };
 
   return (
-    <div className="setup">
-      <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
-      <div className="showcase" aria-hidden="true">
-        {SHOWCASE.map((c) => (
-          <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
-        ))}
+    <div className="setup home">
+      <header className="hero">
+        <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
+        <div className="showcase" aria-hidden="true">
+          {SHOWCASE.map((c) => (
+            <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
+          ))}
+        </div>
+        <p className="hero-line">Bid exactly the tricks you'll win. Wizards always win, Jesters never do.</p>
+      </header>
+
+      <div className="choices">
+        <section className="panel choice" aria-labelledby="choice-friends">
+          <h2 id="choice-friends">Play with friends</h2>
+          <p className="muted">Create a room and send the link, or join with a code.</p>
+          <label>
+            Your name
+            <input
+              value={name}
+              maxLength={20}
+              autoFocus
+              onChange={(e) => setName(e.target.value)}
+              onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
+              placeholder="e.g. Sam"
+            />
+          </label>
+          <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
+          <div className="join-row">
+            <label>
+              Room code
+              <input
+                value={code}
+                maxLength={4}
+                className="code-input"
+                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                onKeyDown={(e) => e.key === 'Enter' && ok && code.length === 4 && join()}
+                placeholder="ABCD"
+              />
+            </label>
+            <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
+          </div>
+          {!connected && (
+            <p className="muted small" role="status">
+              {waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+            </p>
+          )}
+        </section>
+        <section className="panel choice" aria-labelledby="choice-bots">
+          <h2 id="choice-bots">Play against bots</h2>
+          <p className="muted">Solo, right here: easy, medium or hard computer players.</p>
+          <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={72} /></div>
+          <button className="primary" onClick={onSolo}>Play vs bots</button>
+        </section>
       </div>
-      <div className="rules-callout">
-        <span>New to the game, or need a reminder?</span>
+
+      <div className="home-foot">
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={22} /> How to play
         </button>
       </div>
-      <label>
-        Your name
-        <input
-          value={name}
-          maxLength={20}
-          autoFocus
-          onChange={(e) => setName(e.target.value)}
-          onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
-          placeholder="e.g. Sam"
-        />
-      </label>
-
-      <div className="split">
-        <section className="panel">
-          <h2>Join a room</h2>
-          <label>
-            Room code
-            <input
-              value={code}
-              maxLength={4}
-              className="code-input"
-              onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-              placeholder="ABCD"
-            />
-          </label>
-          <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
-        </section>
-        <section className="panel">
-          <h2>Start a new room</h2>
-          <p className="muted">You'll get a link to send to your friends.</p>
-          <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
-        </section>
-      </div>
-
-      <section className="panel solo-panel">
-        <h2>Play against bots</h2>
-        <p className="muted">No friends around? Play solo against easy, medium or hard computer players.</p>
-        <div className="row">
-          <button onClick={onSolo}>Play vs bots</button>
-        </div>
-      </section>
 
       {error && <p className="error">{error}</p>}
     </div>
@@ -302,13 +330,16 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
   };
 
   return (
-    <div className="setup lobby">
-      <h1>Room <span className="room-code">{room.code}</span></h1>
-      <div className="invite">
-        <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
-        <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
-      </div>
+    <div className="setup setup-wide lobby">
+      <header className="setup-head">
+        <h1>Room <span className="room-code">{room.code}</span></h1>
+        <div className="invite">
+          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+          <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
+        </div>
+      </header>
 
+      <div className="setup-cols">
       <section className="panel">
         <h2>Players ({n})</h2>
         <ul className="plist">
@@ -402,9 +433,10 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           <DeckInfo playerCount={n} settings={s} />
         )}
       </section>
+      </div>
 
       {error && <p className="error">{error}</p>}
-      <div className="row">
+      <div className="row setup-actions">
         {isHost ? (
           <button className="primary" disabled={!canStart} onClick={() => send({ t: 'start' })}>
             Start game with {n} players

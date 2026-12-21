@@ -151,42 +151,50 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   };
 
   return (
-    <div className="setup">
-      <h1>Play against bots <span className="tag">solo</span></h1>
-      <p className="muted">
-        You against computer players, right here in your browser. Bots only see what a player in their seat would see.
-      </p>
-      <label>
-        Your name
-        <input value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Opponents
-        <select value={bots} disabled={bigTable !== null} onChange={(e) => setBots(Number(e.target.value))}>
-          {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} bots ({n + 1} players)</option>)}
-        </select>
-        {bigTable !== null && <span className="muted small">Big table: {bigTable - 1} bots ({bigTable} players), set under Experimental game modes.</span>}
-      </label>
-      <BotLevelPicker value={level} onChange={setLevel} name="solo-level" />
-      <HouseRules settings={s} onChange={change} />
-      <ExperimentalPanel active={experimentalActive(s, count)} onRules={onRules}>
-        <label className="deck-row">
-          <span className="deck-label">Big table</span>
-          <select aria-label="Big table" value={bigTable ?? ''} onChange={(e) => setBigTable(e.target.value === '' ? null : Number(e.target.value))}>
-            <option value="">Off (3 to 6 players)</option>
-            {[7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n} players ({n - 1} bots)</option>)}
-          </select>
-        </label>
-        <ExperimentalFields settings={s} onChange={change} playerCount={count} />
-        <div className="exp-game">
-          <b>Wizard Extreme</b>
-          <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
-          <button onClick={() => (location.hash = 'extreme')}>Play Wizard Extreme instead</button>
+    <div className="setup setup-wide">
+      <header className="setup-head">
+        <h1>Play against bots <span className="tag">solo</span></h1>
+        <p className="muted">Right here in your browser. Bots only see what a player in their seat would see.</p>
+      </header>
+      <div className="setup-cols">
+        <div className="setup-col">
+          <h2 className="col-title">Players</h2>
+          <label>
+            Your name
+            <input value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
+          </label>
+          <label>
+            Opponents
+            <select value={bots} disabled={bigTable !== null} onChange={(e) => setBots(Number(e.target.value))}>
+              {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} bots ({n + 1} players)</option>)}
+            </select>
+            {bigTable !== null && <span className="muted small">Big table: {bigTable - 1} bots ({bigTable} players), set under Experimental game modes.</span>}
+          </label>
+          <BotLevelPicker value={level} onChange={setLevel} name="solo-level" />
         </div>
-      </ExperimentalPanel>
-      <DeckInfo playerCount={count} settings={s} />
+        <div className="setup-col">
+          <h2 className="col-title">Rules</h2>
+          <HouseRules settings={s} onChange={change} />
+          <ExperimentalPanel active={experimentalActive(s, count)} onRules={onRules}>
+            <label className="deck-row">
+              <span className="deck-label">Big table</span>
+              <select aria-label="Big table" value={bigTable ?? ''} onChange={(e) => setBigTable(e.target.value === '' ? null : Number(e.target.value))}>
+                <option value="">Off (3 to 6 players)</option>
+                {[7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n} players ({n - 1} bots)</option>)}
+              </select>
+            </label>
+            <ExperimentalFields settings={s} onChange={change} playerCount={count} />
+            <div className="exp-game">
+              <b>Wizard Extreme</b>
+              <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
+              <button onClick={() => (location.hash = 'extreme')}>Play Wizard Extreme instead</button>
+            </div>
+          </ExperimentalPanel>
+          <DeckInfo playerCount={count} settings={s} />
+        </div>
+      </div>
       {error && <p className="error">{error}</p>}
-      <div className="row">
+      <div className="row setup-actions">
         <button className="primary" onClick={start}>
           Start: you vs {botCount} {BOT_LEVEL_INFO[level].title.toLowerCase()} bots
         </button>

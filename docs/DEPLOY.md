@@ -1,5 +1,7 @@
 # Permanent hosting on Fly.io (H02)
 
+> **Free alternative (no payment card):** [DEPLOY_FREE.md](DEPLOY_FREE.md) (Render or Koyeb; the server sleeps when nobody plays).
+
 This puts the game on a fixed address such as `https://jesters-gambit.fly.dev`, running all the time, without your PC. The tunnel setup in [PLAY_ONLINE.md](PLAY_ONLINE.md) still works for quick local games.
 
 **What runs:** one small machine in Frankfurt with the [Dockerfile](../Dockerfile) image. It serves the web app and the game server on one port. Saved rooms (H01) live on a 1 GB volume at `/data`, so games survive deploys and restarts. The machine sleeps when nobody is connected and wakes on the next visit (a few seconds). Configuration: [fly.toml](../fly.toml).

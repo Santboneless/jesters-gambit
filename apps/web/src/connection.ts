@@ -92,11 +92,16 @@ export class GameConnection {
       if (session) this.send({ t: 'resume', token: session.token });
     };
     ws.onmessage = (ev) => {
+      let msg: ServerMessage;
       try {
-        this.onMessage(JSON.parse(String(ev.data)) as ServerMessage);
+        msg = JSON.parse(String(ev.data)) as ServerMessage;
       } catch {
-        /* ignore malformed */
+        return; // ignore malformed
       }
+      // Keep-alive (B1): answer the server's ping, so free hosts that only count inbound
+      // messages (Render) see an open game as activity and don't put the server to sleep.
+      if (msg.t === 'ping') this.send({ t: 'pong' });
+      this.onMessage(msg);
     };
     ws.onclose = () => {
       if (this.stopped) return;

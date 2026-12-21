@@ -307,6 +307,8 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await page.getByRole('button', { name: 'Play vs bots' }).click();
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
+  // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
+  await expect(page.getByRole('heading', { name: /^Wizard Extreme/ })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
   await expect(page.getByText('five colours of 1–9')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
@@ -361,4 +363,104 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
   }
   await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+});
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
+    await page.goto(`${server.url}/#solo`);
+    await page.getByLabel('Opponents').selectOption('4');
+    await page.getByRole('button', { name: /^Start: you vs 4/ }).click();
+    await expect(page.getByText('Round 1 / 12')).toBeVisible();
+    for (const next of [2, 3]) {
+      await autoplay(page, next);
+      await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
+      await stopAutoplay(page);
+    }
+    await expect(page.getByText('Round 3 / 12')).toBeVisible();
+    await expect(page.locator('.prompt button.bid').first()).toBeEnabled({ timeout: 30_000 });
+
+    const inView = async (sel: string) => {
+      const boxes = await page.locator(sel).evaluateAll((els) => els.map((e) => {
+        const r = e.getBoundingClientRect();
+        return { top: r.top, bottom: r.bottom, left: r.left, right: r.right };
+      }));
+      expect(boxes.length, sel).toBeGreaterThan(0);
+      for (const b of boxes) {
+        expect(b.top, sel).toBeGreaterThanOrEqual(0);
+        expect(b.bottom, sel).toBeLessThanOrEqual(h);
+      }
+      return boxes;
+    };
+    await inView('.topbar');
+    await inView('.prompt h2');
+    await inView('.prompt button.bid');
+    await inView('.hand .cardbtn');
+    // Every seat is on screen (on phones the chip strip scrolls sideways, so only the height counts).
+    expect(await inView('.seat')).toHaveLength(5);
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // The turn wheel lives in the action bar: it never covers the trick.
+    const wheel = page.locator('.turn-wheel');
+    if (await wheel.count()) {
+      const [wb, tb] = [await wheel.boundingBox(), await page.locator('.trick').boundingBox()];
+      if (wb && tb && w >= 700) expect(wb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 1);
+    }
+  });
+}
+
+test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  await page.goto(`${server.url}/#solo`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await autoplay(page, 2);
+  const next = page.getByRole('button', { name: /^Next round/ });
+  await expect(next).toBeVisible({ timeout: 30_000 });
+  await stopAutoplay(page);
+  // The summary floats over the table area; the Menu button stays usable.
+  await expect(page.locator('.table-overlay .summary')).toBeVisible();
+  await expect(page.locator('.turn-wheel')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await expect(page.getByRole('button', { name: 'Resume game' })).toBeVisible();
+  await page.getByRole('button', { name: 'Resume game' }).click();
+  await next.click();
+  await expect(page.getByText('Round 2 / 15')).toBeVisible();
+  await expect(page.locator('.table-overlay')).toHaveCount(0);
+});
+
+test('online: while it is your turn and the tab is in the background, the tab title says so', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: 'Add medium bot' }).click();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+  await expect(page.locator('.prompt h2')).toContainText('Your turn', { timeout: 30_000 });
+
+  const setHidden = (hidden: boolean) => page.evaluate((h) => {
+    Object.defineProperty(document, 'hidden', { value: h, configurable: true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  }, hidden);
+  await setHidden(true);
+  await expect(page).toHaveTitle("● Your turn — Jester's Gambit");
+  await setHidden(false);
+  await expect(page).toHaveTitle("Jester's Gambit");
+});
+
+test('cold start (B4): no connection after 4 s reads as a server waking up, and it keeps trying', async ({ browser }) => {
+  const page = await openPage(browser);
+  let attempts = 0;
+  // A sleeping free host: every WebSocket attempt fails for now.
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    attempts++;
+    ws.close();
+  });
+  await page.goto(server.url);
+  await expect(page.getByRole('status').filter({ hasText: 'Connecting…' })).toBeVisible();
+  await expect(page.getByText('Waking up the server… (free hosting can take up to a minute)')).toBeVisible({ timeout: 10_000 });
+  await expect(page.getByText('Connection lost, reconnecting…')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Create room' })).toBeDisabled();
+  expect(attempts).toBeGreaterThan(1);
 });

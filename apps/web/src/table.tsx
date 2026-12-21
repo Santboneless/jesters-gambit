@@ -12,6 +12,8 @@ import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
+import { TurnWheel } from './turnwheel.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -32,6 +34,8 @@ type Props = {
   roundOverExtra?: ReactNode;
   /** Small label under a player's name, e.g. "BOT · HARD" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Online: say "Your turn" in the tab title while the tab is in the background. */
+  turnTitle?: boolean;
 };
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
@@ -66,7 +70,8 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle }: Props) {
+  useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -295,239 +300,263 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       ?.focus();
   });
 
+  // ---- layout: seats around the table, the trick between them ------------------------------------
+  const n = view.players.length;
+  const spots = seatSpots(view.players.map((p) => p.id), hotseat ? actor : view.you);
+  const seatsRef = useRef<HTMLElement>(null);
+  useActiveChipInView(seatsRef, actor);
+  const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
+  const yourMove = myTurn && turnPhase && !holding;
+
+  const badges = [
+    view.config.modifiers?.chaos && { label: 'Chaos', title: 'Absolute chaos: after the bids every hand passes to the left, with its bid' },
+    view.config.modifiers?.doubleEdge && { label: 'Double edge', title: "Double-edged sword: from round 3, change another player's bid by k and your own by 2k" },
+    view.config.modifiers?.sideBets && { label: 'Side bets', title: "Side bets: with your bid you may bet on another player's tricks" },
+    view.config.modifiers?.teams && { label: 'Teams', title: 'Teams: partners sit opposite each other; the team total wins' },
+    view.config.modifiers?.halfBlind && { label: 'Half-blind', title: 'Half-blind bidding: while bidding, half your cards are face down for you, but the others see them' },
+  ].filter((b): b is { label: string; title: string } => !!b);
+
+  useTurnTitle(myTurn && turnPhase, !!turnTitle && !hotseat);
+  const handCount = hand.length + view.hiddenCount;
+  // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
+  const compact = useCompactLayout();
+  const wheel = !hotseat && turnPhase ? (
+    <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
+  ) : null;
   return (
-    <div className={`table ${view.players.length > 6 ? 'many-players' : ''}`} ref={tableRef}>
-      {herald && (
-        <div className="herald" key={herald.id} aria-hidden="true">
-          <span className="herald-title">{herald.title}</span>
-          {herald.sub && <span className="herald-sub">{herald.sub}</span>}
-        </div>
-      )}
-
-      <header className="bar">
-        <span className="round">Round {view.round} / {view.config.rounds}</span>
-        {view.config.modifiers?.chaos && <span className="mod-badge" title="Absolute chaos: after the bids every hand passes to the left, with its bid">Chaos</span>}
-        {view.config.modifiers?.doubleEdge && <span className="mod-badge" title="Double-edged sword: from round 3, change another player's bid by k and your own by 2k">Double edge</span>}
-        {view.config.modifiers?.sideBets && <span className="mod-badge" title="Side bets: with your bid you may bet on another player's tricks">Side bets</span>}
-        {view.config.modifiers?.teams && <span className="mod-badge" title="Teams: partners sit opposite each other; the team total wins">Teams</span>}
-        {view.config.modifiers?.halfBlind && (
-          <span className="mod-badge" title="Half-blind bidding: while bidding, half your cards are face down for you, but the others see them">
-            Half-blind
-          </span>
+    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}>
+      <TopBar
+        round={view.round}
+        rounds={view.config.rounds}
+        badges={badges}
+        menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
+      >
+        <ClassicTrump view={view} />
+        {(view.phase === 'bidding' || view.phase === 'playing' || view.phase === 'adjustBids' || view.phase === 'chooseTrump') && <BidMeter view={view} />}
+        {view.teamScores && (
+          <section className="team-strip" aria-label="Team scores">
+            {view.teamScores.map((score, team) => (
+              <span key={team} className={`team-score ${view.winnerTeam === team ? 'won' : ''}`}>
+                <TeamBadge team={team} />
+                <span className="team-members">{view.players.filter((p) => p.team === team).map((p) => p.name).join(' & ')}</span>
+                <b>{score}</b>
+              </span>
+            ))}
+          </section>
         )}
-        <div className="bar-extra">
-          <GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />
-        </div>
-      </header>
+      </TopBar>
 
-      {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
-      {view.phase === 'gameOver' && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
-
-      {/* 7–12 players: on phones the seats become compact chips (X02); see .many-players in styles.css. */}
-      <section className="shields" aria-label="Scoreboard">
-        {view.players.map((p) => (
-          <Seat
-            key={p.id}
-            id={p.id}
-            name={p.name}
-            score={p.score}
-            bid={p.holdsHandOf ? p.playBid : p.bid}
-            won={p.tricksWon}
-            dealer={p.isDealer}
-            active={p.id === actor}
-            away={offline?.has(p.id) ?? false}
-            you={!hotseat && p.id === view.you}
-            delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
-            deltaKey={last?.round ?? 0}
-            tag={seatTags?.[p.id] ?? null}
-            extra={
-              p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.id) !== null ? (
-                <>
-                  {p.team !== null && <TeamBadge team={p.team} />}
-                  {p.holdsHandOf && (
-                    <span className="chaos-marker" title={`Plays ${whose(p.holdsHandOf).toLowerCase()} cards and bid`}>
-                      {whose(p.holdsHandOf)} cards
-                    </span>
-                  )}
-                  {bidWas(p.id) !== null && (
-                    <span className="de-marker" title="Changed by the double-edged sword">
-                      {p.holdsHandOf ? 'own bid ' : ''}was {bidWas(p.id)}
-                    </span>
-                  )}
-                  {view.mySideBet?.target === p.id && (
-                    <span className="sb-marker" title="Your secret side bet on this player">
-                      your bet: {view.mySideBet.tricks}
-                    </span>
-                  )}
-                  {view.othersHidden[p.id]?.length ? (
-                    <span className="seat-hidden" aria-label={`${p.name} can't see:`}>
-                      <span className="seat-hidden-label" aria-hidden="true">can't see</span>
-                      {view.othersHidden[p.id]!.map((c) => <MiniCard key={c.id} card={c} />)}
-                    </span>
-                  ) : null}
-                </>
-              ) : null
-            }
-          />
-        ))}
-      </section>
-
-      {view.teamScores && (
-        <section className="team-strip" aria-label="Team scores">
-          {view.teamScores.map((score, team) => (
-            <span key={team} className={`team-score ${view.winnerTeam === team ? 'won' : ''}`}>
-              <TeamBadge team={team} />
-              <span className="team-members">{view.players.filter((p) => p.team === team).map((p) => p.name).join(' & ')}</span>
-              <b>{score}</b>
-            </span>
+      <section className="arena">
+        <div className="felt" aria-hidden="true" />
+        {/* Desktop: plaques around the oval. Phones (and 7–12 players on phones, X02): a strip of chips. */}
+        <section className="shields seats" aria-label="Scoreboard" ref={seatsRef}>
+          {view.players.map((p) => (
+            <Seat
+              key={p.id}
+              id={p.id}
+              name={p.name}
+              score={p.score}
+              bid={p.holdsHandOf ? p.playBid : p.bid}
+              won={p.tricksWon}
+              dealer={p.isDealer}
+              active={p.id === actor && turnPhase}
+              away={offline?.has(p.id) ?? false}
+              you={!hotseat && p.id === view.you}
+              delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
+              deltaKey={last?.round ?? 0}
+              tag={seatTags?.[p.id] ?? null}
+              team={p.team}
+              style={seatVars(spots.get(p.id), n)}
+              extra={
+                p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.id) !== null ? (
+                  <>
+                    {p.team !== null && <TeamBadge team={p.team} />}
+                    {p.holdsHandOf && (
+                      <span className="chaos-marker" title={`Plays ${whose(p.holdsHandOf).toLowerCase()} cards and bid`}>
+                        {whose(p.holdsHandOf)} cards
+                      </span>
+                    )}
+                    {bidWas(p.id) !== null && (
+                      <span className="de-marker" title="Changed by the double-edged sword">
+                        {p.holdsHandOf ? 'own bid ' : ''}was {bidWas(p.id)}
+                      </span>
+                    )}
+                    {view.mySideBet?.target === p.id && (
+                      <span className="sb-marker" title="Your secret side bet on this player">
+                        your bet: {view.mySideBet.tricks}
+                      </span>
+                    )}
+                    {view.othersHidden[p.id]?.length ? (
+                      <span className="seat-hidden" aria-label={`${p.name} can't see:`}>
+                        <span className="seat-hidden-label" aria-hidden="true">can't see</span>
+                        {view.othersHidden[p.id]!.map((c) => <MiniCard key={c.id} card={c} />)}
+                      </span>
+                    ) : null}
+                  </>
+                ) : null
+              }
+            />
           ))}
         </section>
-      )}
 
-      <section className="center">
-        <TrumpPanel view={view} />
         <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
-          {trickMode === 'held' && winner && <p className="trick-note">{nameOf(winner)} wins the trick</p>}
+          {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
+            <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
+          )}
+          {trickMode === 'none' && !view.lastTrick && view.phase === 'playing' && (
+            <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
+          )}
+          {trickCards.length > 0 && (
+            <TrickCards cards={trickCards} spots={spots} winner={winner} sweeping={!!held?.sweeping && trickMode === 'held'} nameOf={nameOf} />
+          )}
+          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+        </section>
+
+        {herald && (
+          <div className="herald" key={herald.id} aria-hidden="true">
+            <span className="herald-title">{herald.title}</span>
+            {herald.sub && <span className="herald-sub">{herald.sub}</span>}
+          </div>
+        )}
+
+        {roundOver && last && (
+          <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
+            {view.phase !== 'duel' && (
+              <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+                {prompt}
+                <span className="ribbon-sub">
+                  {view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
+                </span>
+              </h2>
+            )}
+            <RoundSummary view={view}>
+              {view.phase === 'duel'
+                ? null
+                : view.phase === 'roundOver'
+                ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
+                : gameOverExtra}
+            </RoundSummary>
+            {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
+            {view.phase === 'gameOver' && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
+          </TableOverlay>
+        )}
+      </section>
+
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
+        {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
+            It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
+        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        <div className="action-main">
+          {holding && winner ? (
+            <>
+              <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
+              <p className="muted next-trick">{myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}</p>
+            </>
+          ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
           {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
-          {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
-            <p className="muted">Last trick won by {nameOf(view.lastTrick.winner)}</p>
+          {hint && <p className="muted">{hint}</p>}
+          {view.hiddenCount > 0 && (
+            <p className="mod-hint">
+              Half-blind: {view.hiddenCount === 1 ? '1 of your cards is' : `${view.hiddenCount} of your cards are`} face down
+              until every bid is in. On the other seats you see the cards those players can't.
+            </p>
           )}
-          {trickMode === 'none' && !view.lastTrick && view.phase === 'playing' && (
-            <p className="muted">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
-          )}
-          {trickCards.length > 0 && (
-            <div className={`trick-cards ${held?.sweeping && trickMode === 'held' ? 'sweep' : ''}`}>
-              {trickCards.map((pc) => (
-                <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''}>
-                  <span className="cardwrap">
-                    <PixelCard card={pc.card} />
-                  </span>
-                  <figcaption>{nameOf(pc.playerId)}</figcaption>
-                </figure>
+          {error && <p className="error">{error}</p>}
+
+          {myTurn && view.phase === 'chooseTrump' && (
+            <div className="row center">
+              {deckSuits(view.config.deck).map((s) => (
+                <button key={s} className="suit-btn" style={suitVars(s)} onClick={() => {
+                  play('select');
+                  send({ type: 'chooseTrump', suit: s });
+                }}>
+                  <SuitIcon suit={s} size={22} /> {SUIT_NAME[s]}
+                </button>
               ))}
             </div>
           )}
-        </section>
-      </section>
 
-      <section className="prompt" aria-live="polite">
-        {roundOver && view.phase !== 'duel' ? (
-          <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
-            {prompt}
-            <span className="ribbon-sub">
-              {view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
-            </span>
-          </h2>
-        ) : (
-          <h2>{holding ? (myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…') : prompt}</h2>
-        )}
-        {hint && <p className="muted">{hint}</p>}
-        {view.hiddenCount > 0 && (
-          <p className="mod-hint">
-            Half-blind: {view.hiddenCount === 1 ? '1 of your cards is' : `${view.hiddenCount} of your cards are`} face down
-            until every bid is in. On the other seats you see the cards those players can't.
-          </p>
-        )}
-        {error && <p className="error">{error}</p>}
+          {myTurn && view.phase === 'bidding' && view.config.modifiers?.sideBets && (
+            <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} />
+          )}
+          {myTurn && view.phase === 'bidding' && (
+            <div className="row center bids">
+              {Array.from({ length: view.round + 1 }, (_, b) => (
+                <button
+                  key={b}
+                  className={b === forbiddenBid ? 'bid forbidden' : 'bid'}
+                  disabled={b === forbiddenBid || bidLocked || betIncomplete}
+                  aria-describedby={b === forbiddenBid ? 'forbidden-bid-note' : undefined}
+                  title={b === forbiddenBid ? 'House rule: bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
+                  onClick={() => {
+                    play('select');
+                    send({ type: 'bid', bid: b, ...(bet && bet.tricks !== null ? { sideBet: { target: bet.target, tricks: bet.tricks } } : {}) });
+                  }}
+                >
+                  {b}
+                </button>
+              ))}
+            </div>
+          )}
+          {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.round && (
+            <p className="muted small forbid-note" id="forbidden-bid-note">
+              {forbiddenBid} is not allowed: the bids may not add up to {view.round} (house rule).
+            </p>
+          )}
 
-        {myTurn && view.phase === 'chooseTrump' && (
-          <div className="row center">
-            {deckSuits(view.config.deck).map((s) => (
-              <button key={s} className="suit-btn" style={suitVars(s)} onClick={() => {
-                play('select');
-                send({ type: 'chooseTrump', suit: s });
-              }}>
-                <SuitIcon suit={s} size={22} /> {SUIT_NAME[s]}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {myTurn && view.phase === 'bidding' && view.config.modifiers?.sideBets && (
-          <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} />
-        )}
-        {myTurn && view.phase === 'bidding' && (
-          <div className="row center">
-            {Array.from({ length: view.round + 1 }, (_, b) => (
-              <button
-                key={b}
-                className="bid"
-                disabled={b === forbiddenBid || bidLocked || betIncomplete}
-                title={b === forbiddenBid ? 'House rule: bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
-                onClick={() => {
-                  play('select');
-                  send({ type: 'bid', bid: b, ...(bet && bet.tricks !== null ? { sideBet: { target: bet.target, tricks: bet.tricks } } : {}) });
-                }}
-              >
-                {b}
-              </button>
-            ))}
-          </div>
-        )}
-
-        {view.phase === 'adjustBids' && view.adjust && (
-          <DoubleEdgePanel view={view} actor={actor} myTurn={myTurn && !sending} nameOf={nameOf} onAction={(a) => {
-            play('select');
-            send(a);
-          }} />
-        )}
-        {view.phase === 'playing' && me?.holdsHandOf && (
-          <p className="mod-hint">
-            Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
-          </p>
-        )}
-
-        {view.duel && (
-          <DiceDuel view={view} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
-            onGuess={(guess) => {
+          {view.phase === 'adjustBids' && view.adjust && (
+            <DoubleEdgePanel view={view} actor={actor} myTurn={myTurn && !sending} nameOf={nameOf} onAction={(a) => {
               play('select');
-              send({ type: 'duelGuess', guess });
+              send(a);
             }} />
-        )}
+          )}
+          {view.phase === 'playing' && me?.holdsHandOf && (
+            <p className="mod-hint">
+              Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
+            </p>
+          )}
 
-        {roundOver && (
-          <RoundSummary view={view}>
-            {view.phase === 'duel'
-              ? null
-              : view.phase === 'roundOver'
-              ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
-              : gameOverExtra}
-          </RoundSummary>
-        )}
+          {view.duel && (
+            <DiceDuel view={view} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
+              onGuess={(guess) => {
+                play('select');
+                send({ type: 'duelGuess', guess });
+              }} />
+          )}
+        </div>
       </section>
 
-      {hand.length + view.hiddenCount > 0 && (
-        <section
-          className={`hand ${hand.length + view.hiddenCount > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''}`}
-          aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
-        >
-          {hand.map((c, i) => {
-            const playing = myTurn && view.phase === 'playing' && !holding && !sending;
-            const legal = playing && view.legalCardIds.includes(c.id);
-            return (
-              <button
-                key={c.id}
-                className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''}`}
-                style={{ '--i': i } as CSSProperties}
-                disabled={!legal}
-                onClick={() => send({ type: 'play', cardId: c.id })}
-                aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')}
-              >
-                <PixelCard card={c} />
-              </button>
-            );
-          })}
-          {/* Half-blind: your hidden cards lie face down on the right, unsorted, until the last bid. */}
-          {Array.from({ length: view.hiddenCount }, (_, i) => (
-            <span key={`hidden-${i}`} className="cardbtn facedown" style={{ '--i': hand.length + i } as CSSProperties}
-              role="img" aria-label="Face-down card: you'll see it once every bid is in">
-              <CardBack />
-            </span>
-          ))}
-        </section>
-      )}
+      <section
+        className={`hand dock ${handCount > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''} ${yourMove ? 'your-turn' : ''}`}
+        style={{ '--n': Math.max(1, handCount) } as CSSProperties}
+        aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
+      >
+        {hand.map((c, i) => {
+          const playing = myTurn && view.phase === 'playing' && !holding && !sending;
+          const legal = playing && view.legalCardIds.includes(c.id);
+          return (
+            <button
+              key={c.id}
+              className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''}`}
+              style={{ '--i': i } as CSSProperties}
+              disabled={!legal}
+              onClick={() => send({ type: 'play', cardId: c.id })}
+              aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')}
+            >
+              <PixelCard card={c} />
+            </button>
+          );
+        })}
+        {/* Half-blind: your hidden cards lie face down on the right, unsorted, until the last bid. */}
+        {Array.from({ length: view.hiddenCount }, (_, i) => (
+          <span key={`hidden-${i}`} className="cardbtn facedown" style={{ '--i': hand.length + i } as CSSProperties}
+            role="img" aria-label="Face-down card: you'll see it once every bid is in">
+            <CardBack />
+          </span>
+        ))}
+      </section>
     </div>
   );
 }
@@ -545,14 +574,18 @@ function Seat(props: {
   delta: number | null;
   deltaKey: number;
   tag: string | null;
+  team: number | null;
+  style: CSSProperties;
   /** Mode-specific extras under the seat (half-blind: the cards this player can't see). */
   extra?: ReactNode;
 }) {
-  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey, extra } = props;
+  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey, extra, team, style } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
+  const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : null;
   return (
-    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''}`} data-seat={id}>
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${teamColour ? 'teamed' : ''}`} data-seat={id}
+      style={teamColour ? ({ ...style, '--team': teamColour } as CSSProperties) : style}>
       <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
       <span className={`shield-frame ${counting ? 'counting' : ''}`}>
         {delta !== null && (
@@ -562,26 +595,18 @@ function Seat(props: {
         )}
         <ScoreShield score={shown} offline={away} label={`${name}: ${score} points`} />
       </span>
-      <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
       <span className="seat-name" title={name}>
         <span className="seat-name-text">
           {name}
           {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
         </span>
-        {dealer && <span className="dealer" title="Dealer">D</span>}
+        {dealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+        {tag && <BotBadge tag={tag} />}
       </span>
+      <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
       <span className="seat-stats">
-        {away ? (
-          'offline'
-        ) : (
-          <>
-            <span>bid {bid ?? '-'}</span>
-            <span className="sep"> · </span>
-            <span>won {won}</span>
-          </>
-        )}
+        {away ? <span className="seat-away">offline</span> : <BidPips bid={bid} won={won} />}
       </span>
-      {tag && <span className="seat-tag">{tag}</span>}
       {extra && <span className="seat-extra">{extra}</span>}
     </div>
   );
@@ -630,35 +655,42 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
   );
 }
 
-function TrumpPanel({ view }: { view: PlayerView }) {
+/** Trump in the top bar: a chip with the turned-up card; the full card on hover, focus or tap. */
+function ClassicTrump({ view }: { view: PlayerView }) {
   const t = view.trump;
-  let label: ReactNode;
-  if (t.suit) {
-    label = (
-      <span className="trump-name" style={suitVars(t.suit)}>
-        <SuitIcon suit={t.suit} size={18} /> {SUIT_NAME[t.suit]}
-      </span>
-    );
-  } else if (t.eachTrickLead) label = <span className="trump-name">Each trick's lead colour</span>;
-  else label = <span className="trump-name">No trump</span>;
   const why =
     t.card?.kind === 'wizard' ? (t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
     : t.card?.kind === 'jester' ? 'Jester turned up'
     : !t.card ? 'Last round · no card turned up'
     : null;
   return (
-    <aside className="trump-panel" aria-label="Trump">
-      <span className="trump-title">Trump</span>
-      {t.card ? (
-        <span className="cardwrap trump-card" key={`${view.round}-${t.card.id}`} title={cardName(t.card)}>
-          <PixelCard card={t.card} />
-        </span>
-      ) : (
-        <span className="trump-empty" key={`${view.round}-none`}>No card</span>
-      )}
-      {label}
-      {why && <span className="trump-why">{why}</span>}
-    </aside>
+    <TrumpChip suit={t.suit} card={t.card} label={t.eachTrickLead ? 'Lead colour' : 'No trump'}
+      why={t.eachTrickLead ? `${why ? `${why} · ` : ''}each trick's lead colour is trump` : why} roundKey={view.round} />
+  );
+}
+
+/**
+ * "Bids 3 · Cards 4 · 1 under": the sum of the bids against the cards in hand (a standard Wizard
+ * aid). Under: tricks nobody wants; over: a fight for tricks; even: everyone can make it.
+ */
+function BidMeter({ view }: { view: PlayerView }) {
+  const bids = view.players.map((p) => p.bid).filter((b): b is number => b !== null);
+  if (bids.length === 0) return null;
+  const sum = bids.reduce((a, b) => a + b, 0);
+  const diff = sum - view.round;
+  const all = bids.length === view.players.length;
+  const verdict = diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
+  const kind = diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
+  const title = `${sum} tricks bid for ${view.round} ${view.round === 1 ? 'card' : 'cards'} each` +
+    (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
+  return (
+    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.round}, ${verdict}${all ? '' : ' so far'}`}>
+      <span>Bids <b>{sum}</b></span>
+      <span className="sep" aria-hidden="true">·</span>
+      <span>Cards <b>{view.round}</b></span>
+      <span className="sep" aria-hidden="true">·</span>
+      <span className="bid-verdict">{verdict}</span>
+    </span>
   );
 }
 

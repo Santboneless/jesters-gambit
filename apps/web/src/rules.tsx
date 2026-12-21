@@ -387,6 +387,7 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
           <li>Want to play alone, or try the rules first? <b>Play vs bots</b> on the home page.</li>
           <li>In a game, the <b>Menu</b> button (top right) has the scoreboard, the sound settings and the way out.</li>
+          <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
         </ul>
       </Section>
 

@@ -1,0 +1,289 @@
+// The in-game screen layout shared by the classic table (table.tsx) and Wizard Extreme (extreme.tsx):
+//
+//   top bar     round · trump chip · bid meter · mode badges · Menu
+//   arena       seats around an oval table, the trick in the middle (phones: a strip of seat chips)
+//   action bar  turn wheel + prompt + controls
+//   hand dock   your cards in one overlapping row
+//
+// The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { CSSProperties, ReactNode, RefObject } from 'react';
+import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
+import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
+import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
+
+/** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
+export function useGameScreen(): void {
+  useLayoutEffect(() => {
+    document.body.classList.add('game-screen');
+    return () => document.body.classList.remove('game-screen');
+  }, []);
+}
+
+/** The page title as the app sets it (index.html). */
+const BASE_TITLE = typeof document !== 'undefined' ? document.title : "Jester's Gambit";
+
+/**
+ * Online: while it is your turn and the tab is in the background, the tab title says so
+ * ("● Your turn — Jester's Gambit"); it goes back as soon as you look or the turn passes.
+ */
+export function useTurnTitle(myTurn: boolean, enabled: boolean): void {
+  useEffect(() => {
+    if (!enabled) return;
+    const update = () => {
+      document.title = myTurn && document.hidden ? `● Your turn — ${BASE_TITLE}` : BASE_TITLE;
+    };
+    update();
+    document.addEventListener('visibilitychange', update);
+    return () => {
+      document.removeEventListener('visibilitychange', update);
+      document.title = BASE_TITLE;
+    };
+  }, [myTurn, enabled]);
+}
+
+// ---- seat placement -------------------------------------------------------------------------
+// Seats sit on an ellipse around the table centre: you at the bottom centre, the others clockwise in
+// turn order (the player after you on your left, as at a real table). The ellipse is inset by half
+// a plaque, so a plaque never leaves the table area whatever its size (CSS, see .arena .seat).
+// A played card lies part of the way from the centre toward its player's seat.
+
+export type Spot = {
+  /** Seats after you in turn order: 0 = you, 1 = next, … */
+  k: number;
+  /** Direction from the table centre: cos and sin of the seat's angle (y grows downwards). */
+  cos: number;
+  sin: number;
+};
+
+export function seatSpot(index: number, me: number, n: number): Spot {
+  const k = (((index - me) % n) + n) % n;
+  // 90° is straight down on screen; adding angle goes clockwise on screen.
+  const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
+  const r = (v: number) => Math.round(v * 1000) / 1000;
+  return { k, cos: r(Math.cos(a)), sin: r(Math.sin(a)) };
+}
+
+/** Every player's spot, by id. `meId` is you (or nobody: the first seat sits at the bottom). */
+export function seatSpots(ids: string[], meId: string | null): Map<string, Spot> {
+  const me = Math.max(0, ids.indexOf(meId ?? ''));
+  return new Map(ids.map((id, i) => [id, seatSpot(i, me, ids.length)]));
+}
+
+/**
+ * CSS variables for a seat: its direction on the table (desktop) and its order in the chip strip
+ * (phones: turn order starting with the player after you, you last).
+ */
+export function seatVars(spot: Spot | undefined, n: number): CSSProperties {
+  if (!spot) return {};
+  return { '--cos': spot.cos, '--sin': spot.sin, '--k': spot.k === 0 ? n : spot.k } as CSSProperties;
+}
+
+/** Phones and short screens: seats as a strip of chips (keep in step with styles.css). */
+export const COMPACT_QUERY = '(max-width: 699px), (max-height: 520px)';
+export function useCompactLayout(): boolean {
+  const [compact, setCompact] = useState(() => matchMedia(COMPACT_QUERY).matches);
+  useEffect(() => {
+    const mq = matchMedia(COMPACT_QUERY);
+    const on = () => setCompact(mq.matches);
+    mq.addEventListener('change', on);
+    return () => mq.removeEventListener('change', on);
+  }, []);
+  return compact;
+}
+
+/** On phones the seats are a scrolling strip: keep the active chip in view. */
+export function useActiveChipInView(strip: RefObject<HTMLElement | null>, activeId: string | null): void {
+  useEffect(() => {
+    const el = strip.current;
+    if (!el || !activeId || el.scrollWidth <= el.clientWidth + 1) return;
+    const chip = el.querySelector<HTMLElement>(`[data-seat="${CSS.escape(activeId)}"]`);
+    if (!chip) return;
+    const left = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+    el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+  }, [strip, activeId]);
+}
+
+// ---- top bar ---------------------------------------------------------------------------------
+
+export function TopBar({ round, rounds, children, badges, menu }: {
+  round: number;
+  rounds: number;
+  /** Chips after the round: trump, bid meter, … */
+  children?: ReactNode;
+  badges?: { label: string; title: string }[];
+  /** The Menu button (GameMenu). */
+  menu: ReactNode;
+}) {
+  return (
+    <header className="bar topbar">
+      <span className="round">Round {round} / {rounds}</span>
+      {children}
+      {badges && badges.length > 0 && <ModeBadges badges={badges} />}
+      <div className="bar-extra">{menu}</div>
+    </header>
+  );
+}
+
+/** The special modes in play. Phones show the first one and a "+N" chip that opens the rest. */
+function ModeBadges({ badges }: { badges: { label: string; title: string }[] }) {
+  const [open, setOpen] = useState(false);
+  return (
+    <span className={`mod-badges ${open ? 'open' : ''}`}>
+      {badges.map((b) => (
+        <span key={b.label} className="mod-badge" title={b.title}>{b.label}</span>
+      ))}
+      {badges.length > 1 && (
+        <button className="mod-more" aria-expanded={open} aria-label={open ? 'Show fewer modes' : `Show all ${badges.length} modes`}
+          onClick={() => setOpen(!open)}>
+          {open ? '−' : `+${badges.length - 1}`}
+        </button>
+      )}
+    </span>
+  );
+}
+
+/**
+ * Trump as a small chip (mini card + suit name). Hover, focus or tap shows the whole card and why
+ * it is trump.
+ */
+export function TrumpChip({ suit, card, label, why, roundKey }: {
+  suit: Suit | null;
+  card: Card | null;
+  /** Shown instead of a suit name, e.g. "No trump". */
+  label?: string;
+  why?: string | null;
+  roundKey: string | number;
+}) {
+  const [open, setOpen] = useState(false);
+  const ref = useRef<HTMLSpanElement>(null);
+  useEffect(() => {
+    if (!open) return;
+    const away = (e: PointerEvent) => {
+      if (!ref.current?.contains(e.target as Node)) setOpen(false);
+    };
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
+    document.addEventListener('pointerdown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('pointerdown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  }, [open]);
+  useEffect(() => setOpen(false), [roundKey]);
+  const name = suit ? SUIT_NAME[suit] : (label ?? 'No trump');
+  return (
+    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref}>
+      <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
+        style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
+        <span className="trump-chip-label" aria-hidden="true">Trump</span>
+        {card ? <MiniCard key={`${roundKey}-${card.id}`} card={card} /> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
+        {suit && <SuitIcon suit={suit} size={16} />}
+        <span className="trump-name">{name}</span>
+      </button>
+      <span className="trump-pop" role="tooltip">
+        {card ? (
+          <span className="cardwrap trump-card" title={cardName(card)}><PixelCard card={card} /></span>
+        ) : (
+          <span className="trump-empty">No card</span>
+        )}
+        <span className="trump-pop-name" style={suit ? suitVars(suit) : undefined}>
+          {suit && <SuitIcon suit={suit} size={18} />} {name}
+        </span>
+        {why && <span className="trump-why">{why}</span>}
+      </span>
+    </span>
+  );
+}
+
+// ---- seats -----------------------------------------------------------------------------------
+
+const BOT_ICON = ['...Y...', '...K...', 'KKKKKKK', 'KMMMMMK', 'KMRMRMK', 'KMMMMMK', 'KMKKKMK', 'KKKKKKK'];
+
+/** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
+export function BotBadge({ tag }: { tag: string }) {
+  const standIn = /PLAYING/i.test(tag);
+  return (
+    <span className={`seat-tag ${standIn ? 'stand-in' : ''}`} role="img" aria-label={tag} title={tag}>
+      <Sprite rows={BOT_ICON} />
+      {standIn && <span aria-hidden="true">bot</span>}
+    </span>
+  );
+}
+
+/**
+ * Bid and tricks as pips: ● won (toward the bid), ○ still needed, ✕ won beyond the bid.
+ * More than six: "won/bid" as text. Screen readers get "bid 2 · won 1".
+ */
+export function BidPips({ bid, won }: { bid: number | null; won: number }) {
+  const text = <span className="sr-only">bid {bid ?? '-'} · won {won}</span>;
+  if (bid === null) {
+    return <span className="pips">{text}<span className="pips-wait" aria-hidden="true">{won ? `won ${won}` : 'bidding…'}</span></span>;
+  }
+  const n = Math.max(bid, won);
+  const many = n > 6;
+  return (
+    <span className={`pips ${many ? 'many' : ''}`} title={`Bid ${bid}, won ${won}`}>
+      {text}
+      <span className="pips-num" aria-hidden="true">{won}/{bid}</span>
+      {!many && (
+        <span className="pips-row" aria-hidden="true">
+          {n === 0 ? <span className="pips-zero">bid 0</span> : Array.from({ length: n }, (_, i) => (
+            <i key={i} className={`pip ${i < Math.min(bid, won) ? 'won' : i < bid ? 'need' : 'over'}`} />
+          ))}
+        </span>
+      )}
+    </span>
+  );
+}
+
+// ---- trick -----------------------------------------------------------------------------------
+
+/** A small, steady tilt per card (−7° … 7°), so the pile looks dropped rather than lined up. */
+function tilt(id: string): number {
+  let h = 0;
+  for (const ch of id) h = (h * 31 + ch.charCodeAt(0)) | 0;
+  return (Math.abs(h) % 15) - 7;
+}
+
+/**
+ * The played cards. On the oval table each card lies between the centre and its player's seat
+ * (and slides in from that seat); a finished trick is swept toward the winner's seat.
+ * On phones they are a simple centred row.
+ */
+export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
+  cards: PlayedCard[];
+  spots: Map<string, Spot>;
+  winner: string | null;
+  sweeping: boolean;
+  nameOf: (id: string) => string;
+}) {
+  const w = winner ? spots.get(winner) : undefined;
+  return (
+    <div className={`trick-cards ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
+      {cards.map((pc) => {
+        const s = spots.get(pc.playerId);
+        const style = s ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties) : undefined;
+        return (
+          <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
+            <span className="cardwrap">
+              <PixelCard card={pc.card} />
+            </span>
+            <figcaption>{nameOf(pc.playerId)}</figcaption>
+          </figure>
+        );
+      })}
+    </div>
+  );
+}
+
+// ---- overlay -----------------------------------------------------------------------------------
+
+/** A panel over the table area (round summary, game over). The top bar and its Menu stay usable. */
+export function TableOverlay({ children, label }: { children: ReactNode; label: string }) {
+  return (
+    <div className="table-overlay">
+      <section className="overlay-panel" aria-label={label}>{children}</section>
+    </div>
+  );
+}

@@ -661,3 +661,22 @@ describe('error reporting (O02)', () => {
     assert.equal(reports[0], `[client error] [${code}] Ana: boom 0 next line`);
   });
 });
+
+describe('keep-alive (B1)', () => {
+  test('a pong is accepted silently: no reply, no error, no log line, and the game is unaffected', () => {
+    const logs: string[] = [];
+    const { mgr, clients } = setup(3, { log: (m) => logs.push(m) });
+    startGame(mgr, clients);
+    const before = clients.map((c) => c.inbox.length);
+    const logsBefore = logs.length;
+    for (let i = 0; i < 50; i++) mgr.handle(clients[0]!, JSON.stringify({ t: 'pong' }));
+    mgr.handle(new FakeClient(), { t: 'pong' }); // not in a room yet: still fine
+    assert.deepEqual(clients.map((c) => c.inbox.length), before);
+    assert.equal(logs.length, logsBefore);
+    assert.deepEqual(parseMessage('{"t":"pong"}'), { t: 'pong' });
+    // The player can still act normally afterwards.
+    const view = clients.find((c) => c.view!.currentPlayer === c.me)!;
+    mgr.handle(view, { t: 'action', actionId: 'a1', action: { type: 'bid', bid: 0 } });
+    assert.equal(view.last('error'), undefined);
+  });
+});
