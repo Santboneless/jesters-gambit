@@ -1138,6 +1138,8 @@ button.mod-more {
 .arena .seat.teamed { border-left: 8px solid var(--team); }
 .arena .seat .shield-frame { grid-row: 1 / span 2; padding: 0; }
 .arena .seat .shield-svg { width: 40px; height: 44px; }
+/* The round's +/- points sit on the plaque's top edge (like the turn tab), clear of the name. */
+.arena .seat .delta { left: -8px; top: -30px; transform: none; font-size: 18px; line-height: 1.15; }
 .arena .seat .seat-name {
   grid-column: 2; display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 4px;
   min-width: 0; font-size: 18px; overflow-wrap: normal;
@@ -1393,6 +1395,10 @@ button.mod-more {
 }
 @media (max-width: 360px) {
   .table.game { --hand-zoom: calc(0.43 * var(--hand-boost, 1)); --trick-zoom: 0.38; } /* cards stay ≥ 64 px wide */
+  /* Round, trump and Menu stay on one line (a long "Lead colour" no longer pushes Menu down). */
+  .game .round { font-size: 18px; }
+  .trump-chip .trump-name { max-width: 6em; }
+  .trump-chip .mcard { display: none; } /* the turned-up card is one tap away (the chip's pop-up) */
 }
 
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
