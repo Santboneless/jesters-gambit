@@ -25,7 +25,7 @@ import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -234,6 +234,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
+  const trickRef = useRef<HTMLElement>(null);
+  const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
     <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>
@@ -267,11 +269,11 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           ))}
         </section>
 
-        <section className="trick" aria-label="Trick">
+        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
           )}
-          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {roundOver && last && (
@@ -303,7 +305,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </section>
 
       <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite">
-        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {!roundOver && <h2>{prompt}</h2>}
           {error && <p className="error">{error}</p>}

@@ -92,6 +92,26 @@ export function useCompactLayout(): boolean {
   return compact;
 }
 
+/** A trick area at least this tall (phones) keeps its bottom edge free for the turn wheel. */
+const WHEEL_EDGE_MIN_PX = 200;
+/**
+ * Where the turn wheel goes: 'bar' (centred above the prompt: desktop, tablet, and phones whose
+ * table is too short) or 'edge' (phones: on the table's bottom edge, which the trick keeps free).
+ */
+export function useWheelPlace(trick: RefObject<HTMLElement | null>, compact: boolean): 'bar' | 'edge' {
+  const [tall, setTall] = useState(true);
+  useLayoutEffect(() => {
+    const el = trick.current;
+    if (!compact || !el) return;
+    const check = () => setTall(el.clientHeight >= WHEEL_EDGE_MIN_PX);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [trick, compact]);
+  return compact && tall ? 'edge' : 'bar';
+}
+
 /** On phones the seats are a scrolling strip: keep the active chip in view. */
 export function useActiveChipInView(strip: RefObject<HTMLElement | null>, activeId: string | null): void {
   useEffect(() => {

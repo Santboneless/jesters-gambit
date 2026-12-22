@@ -13,7 +13,7 @@ import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -320,6 +320,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const handCount = hand.length + view.hiddenCount;
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
+  const trickRef = useRef<HTMLElement>(null);
+  const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
   ) : null;
@@ -399,7 +401,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           ))}
         </section>
 
-        <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
+        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef}
+          aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
           )}
@@ -409,7 +412,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} spots={spots} winner={winner} sweeping={!!held?.sweeping && trickMode === 'held'} nameOf={nameOf} />
           )}
-          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {herald && (
@@ -445,7 +448,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
-        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {holding && winner ? (
             <>

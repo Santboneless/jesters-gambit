@@ -895,48 +895,49 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .rules-foot { gap: 10px; flex-wrap: wrap; }
 .rules .bar { justify-content: flex-start; }
 
-/* ---- turn wheel (turnwheel.tsx): previous · current · next, over the top of the prompt ------- */
+/* ---- turn wheel (turnwheel.tsx): before · NOW · next in three fixed slots (D-054) ----------------
+   The slots are shares of the wheel's width (turnwheel.tsx: SIDE, CENTRE, GAP, MARGIN); every name is
+   fitted to its slot (largest font from --tw-font-now / --tw-font-side down to 12 px, then "…"). */
 .prompt { position: relative; }
 .turn-wheel {
-  --tw-r: 230px;
-  position: absolute; left: 50%; bottom: calc(100% + 4px); z-index: 15; width: min(400px, calc(100vw - 24px)); height: 104px;
-  transform: translateX(-50%); overflow: hidden; pointer-events: none;
+  --tw-font-now: var(--fs-l);
+  --tw-font-side: var(--fs-m);
+  position: relative; width: min(520px, 100%); height: 74px; margin: 0 auto; overflow: hidden; pointer-events: none;
   animation: tw-in 0.25s ease-out;
-  /* the strip fades out at both ends, so only the three nearest names read clearly */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
-.turn-wheel.out { opacity: 0; transform: translateX(-50%) translateY(6px); transition: opacity 0.35s, transform 0.35s; }
+.turn-wheel.out { opacity: 0; transform: translateY(6px); transition: opacity 0.35s, transform 0.35s; }
 /* The rim: a big wooden ring whose top arc shows; its spokes turn with the names. */
 .tw-rim {
-  position: absolute; left: calc(50% - var(--tw-r)); top: 30px; width: calc(2 * var(--tw-r)); height: calc(2 * var(--tw-r));
-  border-radius: 50%; border: 10px solid var(--wood); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
+  position: absolute; left: 50%; top: 10px; width: calc(2 * var(--tw-r, 300px)); height: calc(2 * var(--tw-r, 300px));
+  border-radius: 50%; border: 8px solid var(--wood); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
   background: rgba(47, 35, 80, 0.12);
 }
-.tw-spoke { position: absolute; left: calc(50% - 2px); top: -10px; width: 4px; height: 10px; background: var(--gold); transform-origin: 2px var(--tw-r); }
+.tw-spoke { position: absolute; left: calc(50% - 2px); top: -8px; width: 4px; height: 8px; background: var(--gold); transform-origin: 2px var(--tw-r, 300px); }
 .tw-pointer {
-  position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 0; height: 0;
+  position: absolute; left: 50%; top: 3px; z-index: 2; transform: translateX(-50%); width: 0; height: 0;
   border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 10px solid var(--red);
   filter: drop-shadow(0 2px 0 var(--ink));
 }
+/* A name chip; left, width, font size and transform come from turnwheel.tsx. */
 .tw-name {
-  position: absolute; left: 50%; top: 40px; transform-origin: 50% 0;
+  position: absolute; top: 15px; transform-origin: 50% 50%; pointer-events: auto;
   display: flex; flex-direction: column; align-items: center; line-height: 1;
-  padding: 3px 10px 4px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
-  background: var(--paper-light); color: var(--ink); border: 3px solid var(--ink); font-size: 18px;
+  padding: 3px 7px 4px; white-space: nowrap; overflow: hidden;
+  background: var(--paper-light); color: var(--ink); border: 3px solid var(--ink);
 }
+.tw-text { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; }
 .tw-name small {
-  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #6b5a40;
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #6b5a40;
 }
-.tw-name.now { background: var(--plum); color: var(--gold); box-shadow: 0 0 0 2px var(--gold); font-size: 21px; }
+.tw-name.now { z-index: 1; background: var(--plum); color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 .tw-name.me.now { background: var(--red); color: var(--cream); }
-@keyframes tw-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
-@media (max-width: 640px) {
-  .turn-wheel { width: min(340px, calc(100vw - 24px)); height: 98px; }
-  .tw-name { font-size: 16px; max-width: 120px; }
-  .tw-name.now { font-size: 18px; }
+@keyframes tw-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 699px), (max-height: 520px) {
+  .turn-wheel { --tw-font-now: var(--fs-m); --tw-font-side: var(--fs-s); width: min(400px, 100%); height: 64px; }
+  .tw-name { top: 13px; padding-top: 2px; padding-bottom: 3px; }
+  .tw-name small { font-size: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } .turn-wheel.out { transform: none; } }
 
 /* =================================================================================================
    GAME SCREEN (shell.tsx; table.tsx and extreme.tsx). One viewport, no page scroll:
@@ -1162,12 +1163,12 @@ button.mod-more {
 /* ---- action bar: turn wheel · prompt and controls ---- */
 .actionbar {
   position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px);
-  align-items: center; gap: var(--sp-2); min-height: 84px; text-align: center;
+  align-items: center; gap: 0 var(--sp-2); min-height: 84px; text-align: center;
 }
-.action-main { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.action-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .action-main:empty { display: none; }
 .actionbar.idle { display: none; }
-.action-aside { grid-column: 3; grid-row: 1; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
+.action-aside { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
 .action-aside p { margin: 0; }
 .actionbar h2 { margin: 0; font-size: 26px; }
 .actionbar .follow-note { margin: 0; }
@@ -1177,13 +1178,9 @@ button.mod-more {
   text-decoration: line-through; text-decoration-thickness: 3px; box-shadow: none;
 }
 .forbid-note { margin: 0; }
-.wheel-slot { grid-column: 1; grid-row: 1; position: relative; align-self: stretch; min-height: 80px; pointer-events: none; }
-.wheel-slot .turn-wheel {
-  left: 50%; top: 50%; bottom: auto; translate: -50% -50%; transform: none; zoom: 0.75;
-  width: 400px; animation-name: tw-in-slot;
-}
-.wheel-slot .turn-wheel.out { transform: translateY(6px); }
-@keyframes tw-in-slot { from { opacity: 0; transform: translateY(8px); } }
+/* The wheel sits centred directly above the prompt; its row is kept while turns are played, so
+   nothing jumps when it comes and goes. */
+.wheel-slot { grid-column: 2; grid-row: 1; position: relative; height: 74px; min-width: 0; pointer-events: none; }
 
 /* ---- hand dock: one row of overlapping cards, always on screen ---- */
 .hand.dock {
@@ -1286,16 +1283,11 @@ button.mod-more {
   .actionbar h2 { font-size: 20px; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
   /* The turn wheel sits on the table's bottom edge, which the trick keeps free for it; on a table
-     too short for both, the wheel stays away (the active chip in the strip shows whose turn it is). */
-  .wheel-slot { display: none; }
-  .arena .trick { container-type: size; }
-  .wheel-edge { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 6; }
-  .wheel-edge .turn-wheel { top: auto; bottom: 0; translate: -50% 0; transform: none; zoom: 0.7; animation-name: tw-in-slot; }
-  .wheel-edge .turn-wheel.out { transform: translateY(6px); }
-  @container (min-height: 200px) {
-    .wheel-edge { display: block; }
-    .arena .trick-cards { margin-bottom: 64px; }
-  }
+     too short for both it sits above the prompt instead (useWheelPlace in shell.tsx). */
+  .action-main { grid-row: auto; }
+  .wheel-slot { grid-column: 1; grid-row: auto; height: 64px; }
+  .wheel-edge { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 6; pointer-events: none; }
+  .arena .trick.wheel-on-edge .trick-cards { margin-bottom: 66px; }
   .actionbar .mod-hint { font-size: 15px; }
 
   .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }

@@ -18,7 +18,7 @@ import { DeckInfo, ExperimentalFields, ExperimentalPanel, HouseRules, experiment
 import { GameTable } from './table.tsx';
 
 const YOU = 'you';
-const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
+const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Nell the Necromancer', 'Queen Maud the Fair', 'King Ralf'];
 
 /** A running solo game, and what is needed to start the same game again ("New game"). */
 type Solo = { game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };

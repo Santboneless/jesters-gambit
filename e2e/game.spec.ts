@@ -409,6 +409,61 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
+for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
+  test(`turn wheel with long names at ${w}x${h}: three names that never overlap and stay inside the wheel (D-054)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
+    await page.goto(`${server.url}/#solo`);
+    await page.getByLabel('Your name').fill('Maximilian the Magni'); // 20 characters, the longest allowed
+    await page.getByRole('button', { name: /Experimental game modes/ }).click();
+    await page.getByLabel('Big table', { exact: true }).selectOption('12'); // every bot, "Nell the Necromancer" too
+    await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
+    await expect(page.getByText('Round 1 / 10')).toBeVisible();
+    await autoplay(page, 3);
+
+    // Look at the wheel many times while the turn passes round the table (mid-spin too).
+    const seen = new Set<string>();
+    const longBot = () => [...seen].some((t) => t.length >= 19 && t !== 'Maximilian the Magni');
+    let samples = 0;
+    for (let i = 0; i < 600 && (samples < 12 || !longBot()); i++) {
+      await page.waitForTimeout(50);
+      const snap = await page.evaluate(() => {
+        const wheel = document.querySelector('.turn-wheel:not(.out)');
+        if (!wheel) return null;
+        const box = (e: Element) => {
+          const r = e.getBoundingClientRect();
+          return { l: r.left, r: r.right, t: r.top, b: r.bottom };
+        };
+        const names = [...wheel.querySelectorAll<HTMLElement>('.tw-name')].filter((e) => Number(getComputedStyle(e).opacity) > 0.05);
+        return { wheel: box(wheel), names: names.map((e) => ({ ...box(e), title: e.title })) };
+      });
+      if (!snap || snap.names.length < 2) continue;
+      samples++;
+      const { wheel, names } = snap;
+      expect(wheel.l).toBeGreaterThanOrEqual(0);
+      expect(wheel.r).toBeLessThanOrEqual(w);
+      expect(wheel.t).toBeGreaterThanOrEqual(0);
+      expect(wheel.b).toBeLessThanOrEqual(h);
+      for (const n of names) {
+        seen.add(n.title);
+        expect(n.l, n.title).toBeGreaterThanOrEqual(wheel.l - 0.5);
+        expect(n.r, n.title).toBeLessThanOrEqual(wheel.r + 0.5);
+        expect(n.t, n.title).toBeGreaterThanOrEqual(wheel.t - 0.5);
+        expect(n.b, n.title).toBeLessThanOrEqual(wheel.b + 0.5);
+      }
+      for (let a = 0; a < names.length; a++) {
+        for (let b = a + 1; b < names.length; b++) {
+          const [x, y] = [names[a]!, names[b]!];
+          const overlap = Math.min(x.r, y.r) - Math.max(x.l, y.l) > 0.5 && Math.min(x.b, y.b) - Math.max(x.t, y.t) > 0.5;
+          expect(overlap, `${x.title} / ${y.title}`).toBe(false);
+        }
+      }
+    }
+    await stopAutoplay(page);
+    expect(samples).toBeGreaterThanOrEqual(12);
+    expect(longBot(), [...seen].join(', ')).toBe(true);
+  });
+}
+
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   await page.goto(`${server.url}/#solo`);
