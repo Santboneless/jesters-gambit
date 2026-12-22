@@ -297,7 +297,9 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
     await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
   }
   await autoplay(page, 99);
-  await expect(page.locator('.ribbon')).toContainText('Game over', { timeout: 40_000 });
+  // A tie for first place goes to a dice duel, which can take many rolls: that is the end of the game too.
+  const end = page.locator('.ribbon', { hasText: 'Game over' }).or(page.getByRole('region', { name: 'Dice duel' }));
+  await expect(end.first()).toBeVisible({ timeout: 40_000 });
   await stopAutoplay(page);
 });
 
