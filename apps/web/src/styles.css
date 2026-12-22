@@ -1138,8 +1138,9 @@ button.mod-more {
 .arena .seat .seat-extra { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 3px; }
 .arena .seat-score { display: none; }
 .arena .seat .turn-flag { display: none; }
+/* The turn tab sits on the plaque's top edge like a file tab, so it never covers the name. */
 .arena .seat.active .turn-flag {
-  display: block; position: absolute; left: 50%; top: -13px; translate: -50% 0; min-height: 0; white-space: nowrap;
+  display: block; position: absolute; left: -3px; bottom: calc(100% + 1px); z-index: 1; min-height: 0; white-space: nowrap;
   padding: 0 6px; font-size: 11px; line-height: 18px; background: var(--crimson-dark); color: var(--cream); border: 2px solid var(--ink);
 }
 .arena .seat.active {
