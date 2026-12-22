@@ -4,8 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Card, Suit } from '@wizard/game-engine';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
-import { MiniCard, PixelCard, SPECIAL_LETTERS } from './art/PixelCard.tsx';
-import { FIGURES } from './art/data.ts';
+import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
 
@@ -198,7 +197,7 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
         <Shot caption="Ranks 1 to 13: the stronger the creature, the higher the card." className="wide">
           <div className="ladder">
             {Array.from({ length: 13 }, (_, i) => i + 1).map((r) => (
-              <span key={r} className="cardwrap" title={`${r}: ${FIGURES[r]?.name}`}>
+              <span key={r} className="cardwrap" title={`${r}: ${figureName(r)}`}>
                 <PixelCard card={n(SUIT_ORDER[r % 4]!, r)} />
               </span>
             ))}
@@ -454,7 +453,7 @@ function ExperimentalRules() {
         <Shot caption="Above the Dragon: Griffin (14) to Titan (30). Frames show the tier: silver 14–19, gold 20–25, iridescent 26–30." className="wide">
           <div className="ladder">
             {[14, 17, 19, 20, 22, 25, 26, 27, 30].map((r) => (
-              <span key={r} className="cardwrap" title={`${r}: ${FIGURES[r]?.name}`}>
+              <span key={r} className="cardwrap" title={`${r}: ${figureName(r)}`}>
                 <PixelCard card={n(SUIT_ORDER[r % 4]!, r)} />
               </span>
             ))}

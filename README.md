@@ -6,7 +6,7 @@ A browser-based, real-time, room-code multiplayer trick-taking game that follows
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · two original music loops · an illustrated "How to play" guide with a page of experimental modes · an in-game menu.
+**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · an original theme in two arrangements (menu and table), played by recorded instruments · an illustrated "How to play" guide with a page of experimental modes · an in-game menu.
 
 ## Quick start
 
@@ -44,7 +44,7 @@ docs/
 tools/
   pixel-art/        Sprite sources and the generator for art/data.ts
   sounds/           How the Kenney sounds were picked and converted
-  music/            compose.py (menu) and compose_thinking.py (table) generate the music loops
+  music/            compose.py writes and mixes the music (both arrangements)
 ```
 
 ## Engine in 10 lines

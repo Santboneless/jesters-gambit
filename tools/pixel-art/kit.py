@@ -1,20 +1,29 @@
-"""Drawing kit for the 32x32 card illustrations.
+"""Drawing kit for the card illustrations.
 
 Shapes (masks) are painted as volumes: every part gets five tones of its material from a light at the
 top left, a contour in the material's own darkest tone where it overlaps something, and the finished
-figure gets one ink outline. Coordinates are pixels, 0..32, continuous (pixel x covers x..x+1)."""
+figure gets one ink outline.
+
+Coordinates are units: 0..32 is the width of a card. A unit is 1.5 pixels (a card is 48 pixels wide), and the
+canvas goes on for M units past the card's left, top and right edge: what is drawn there is hidden in the
+card and shows when the character leaps out of it."""
 import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-Z, N = 8, 32
+Z, S, M = 6, 1.5, 9            # supersampling, pixels per unit, margin in units
+W, H = int((32+2*M)*S), int((34+M)*S)
+def px(v): return int(np.floor((v+M)*S+1e-6))
 def mix(a, b, t):
     p = [int(a[i:i+2], 16) for i in (1, 3, 5)]; q = [int(b[i:i+2], 16) for i in (1, 3, 5)]
     return '#%02x%02x%02x' % tuple(round(x+(y-x)*t) for x, y in zip(p, q))
-SUIT_LETTERS = 'αβγδεζη'
+SUIT_LETTERS = 'αβγδεζηθικλμν'
 def suit_tones(main, dark, light, tint):
-    """The suit's letters: 0-4 figure tones (deep .. highlight), 5-6 background tones. Same maths as suitVars() in Pixel.tsx."""
-    return dict(zip(SUIT_LETTERS, (mix(dark, '#140c22', .5), dark, main, mix(main, light, .55), mix(light, '#ffffff', .25), mix(tint, main, .22), mix(tint, main, .42))))
+    """The suit's letters: 0-4 figure tones (deep .. highlight), 5-6 pale glow, 7-12 the 'air' of the scenes
+    (night .. haze). Same maths as suitTones() in apps/web/src/art/cardart.ts."""
+    return dict(zip(SUIT_LETTERS, (
+        mix(dark, '#140c22', .5), dark, main, mix(main, light, .55), mix(light, '#ffffff', .25), mix(tint, main, .22), mix(tint, main, .42),
+        mix(dark, '#0c0818', .72), mix(dark, '#120c20', .42), mix(dark, main, .3), mix(main, tint, .28), mix(main, tint, .58), mix(main, tint, .84))))
 RAMPS = {  # deep, shade, main, light, highlight: hues drift from cool shadows to warm lights
  'skin':   ('#6b3436', '#b26a4c', '#e09e72', '#f5c99c', '#ffe9cc'),
  'bone':   ('#4b4254', '#8b8077', '#c8bb9b', '#eadec0', '#fffaea'),
@@ -41,6 +50,7 @@ for r, cols in RAMPS.items():
     for t, h in enumerate(cols):
         ch = next(POOL); LET[r, t] = ch; PAL[ch] = h
 for t in range(7): LET['suit', t] = SUIT_LETTERS[t]
+for t in range(6): LET['air', t] = SUIT_LETTERS[7+t]
 TONE = {v: k for k, v in LET.items() if k[0] != 'ink'}
 # letters for stamping small details: (material, tone)
 ST = {'K': ('ink', 0), 'W': ('white', 4), 'w': ('white', 2), 'V': ('white', 3), 'v': ('white', 1), 'S': ('suit', 2), 's': ('suit', 1), 'L': ('suit', 4), 'l': ('suit', 3), 'z': ('suit', 0),
@@ -48,20 +58,23 @@ ST = {'K': ('ink', 0), 'W': ('white', 4), 'w': ('white', 2), 'V': ('white', 3), 
       'h': ('skin', 1), 'k': ('skin', 2), 'j': ('skin', 3), 'a': ('skin', 4), 'H': ('skin', 0), 'E': ('bone', 4), 'e': ('bone', 2), 'x': ('bone', 1), 'M': ('steel', 4), 'm': ('steel', 2), 'n': ('steel', 1),
       'B': ('brown', 2), 'b': ('brown', 1), 'c': ('brown', 0), 'D': ('dark', 2), 'd': ('dark', 1), 'f': ('dark', 3), 'T': ('green', 4), 't': ('green', 2), 'U': ('green', 1), 'A': ('arc', 3), 'i': ('arc', 2), 'I': ('arc', 1), 'u': ('teal', 3), 'P': ('purple', 3)}
 
-def _img(): im = Image.new('L', (N*Z, N*Z)); return im, ImageDraw.Draw(im)
-def _m(im): return np.asarray(im.resize((N, N), Image.BOX)) > 127
+def _img(): im = Image.new('L', (W*Z, H*Z)); return im, ImageDraw.Draw(im)
+def _m(im): return np.asarray(im.resize((W, H), Image.BOX)) > 127
+def _q(x, y): return (x+M)*S*Z, (y+M)*S*Z
 def el(cx, cy, rx, ry, a=0):
-    y, x = np.mgrid[0:N*4, 0:N*4]/4+.125; t = np.radians(a); u = (x-cx)*np.cos(t)+(y-cy)*np.sin(t); v = -(x-cx)*np.sin(t)+(y-cy)*np.cos(t)
-    return ((u/rx)**2+(v/ry)**2 <= 1).reshape(N, 4, N, 4).mean((1, 3)) > .5
-def po(*p): im, d = _img(); d.polygon([(x*Z, y*Z) for x, y in p], fill=255); return _m(im)
-def re(x0, y0, x1, y1): m = np.zeros((N, N), bool); m[max(0, y0):max(0, y1), max(0, x0):max(0, x1)] = True; return m
-def _path(P, w, w2, im=None):
+    y, x = (np.mgrid[0:H*4, 0:W*4]/4+.125)/S-M; t = np.radians(a); u = (x-cx)*np.cos(t)+(y-cy)*np.sin(t); v = -(x-cx)*np.sin(t)+(y-cy)*np.cos(t)
+    return ((u/rx)**2+(v/ry)**2 <= 1).reshape(H, 4, W, 4).mean((1, 3)) > .5
+def po(*p): im, d = _img(); d.polygon([_q(x, y) for x, y in p], fill=255); return _m(im)
+def re(x0, y0, x1, y1):
+    """Rectangle; an edge on the card's border (0 or 32) goes on to the end of the canvas."""
+    m = np.zeros((H, W), bool); m[0 if y0 <= 0 else px(y0):H if y1 >= 32 else px(y1), 0 if x0 <= 0 else px(x0):W if x1 >= 32 else px(x1)] = True; return m
+def _path(P, w, w2):
     im, d = _img(); n = len(P)
     for i, q in enumerate(P):
-        r = (w+(w2-w)*i/max(1, n-1))/2; d.ellipse([(q[0]-r)*Z, (q[1]-r)*Z, (q[0]+r)*Z-1, (q[1]+r)*Z-1], fill=255)
+        r = (w+(w2-w)*i/max(1, n-1))/2*S*Z; x, y = _q(*q); d.ellipse([x-r, y-r, x+r-1, y+r-1], fill=255)
     return _m(im)
 def ln(w, *p, w2=None):
-    P = [np.array(a)+(np.array(b)-np.array(a))*t for a, b in zip(p, p[1:]) for t in np.linspace(0, 1, 40)]
+    P = [np.array(a)+(np.array(b)-np.array(a))*t for a, b in zip(p, p[1:]) for t in np.linspace(0, 1, 60)]
     return _path(P, w, w if w2 is None else w2)
 def spline(p, n=40):
     P = [np.array(q, float) for q in p]; P = [2*P[0]-P[1]]+P+[2*P[-1]-P[-2]]; out = []
@@ -72,24 +85,29 @@ def spline(p, n=40):
 def cv(w, *p, w2=None): return _path(spline(p), w, w if w2 is None else w2)
 def bl(*p):
     """A smooth closed blob through the points."""
-    P = list(p); q = spline([P[-1]]+P+P[:2])[40:-40]; im, d = _img(); d.polygon([(x*Z, y*Z) for x, y in q], fill=255); return _m(im)
-def sh(m, dx, dy): return nd.shift(m.astype(int), (dy, dx), order=0, cval=0) > 0
+    P = list(p); q = spline([P[-1]]+P+P[:2])[40:-40]; im, d = _img(); d.polygon([_q(x, y) for x, y in q], fill=255); return _m(im)
+def sh(m, dx, dy): return nd.shift(m.astype(int), (round(dy*S), round(dx*S)), order=0, cval=0) > 0
 def ring(m): return nd.binary_dilation(m) & ~m
 def mir(m, ax=16): return m | flip(m, ax)
 def flip(m, ax=16):
-    o = np.zeros_like(m)
-    for x in range(N):
-        s = 2*ax-1-x
-        if 0 <= s < N: o[:, x] = m[:, s]
+    o = np.zeros_like(m); c = round(2*(ax+M)*S)-1
+    for x in range(W):
+        if 0 <= c-x < W: o[:, x] = m[:, c-x]
     return o
 
+def wave(y, f, p=0, amp=1.1):
+    """Everything below a wavy line at height y."""
+    m = np.zeros((H, W), bool)
+    for i in range(W): m[px(y+amp*np.sin((i/S-M)*f+p)):, i] = True
+    return m
+
 class Art:
-    def __init__(s): s.g = np.full((N, N), '.', '<U1'); s.glow = np.zeros((N, N), bool); s.bg = np.zeros((N, N), bool)
+    def __init__(s): s.g = np.full((H, W), '.', '<U1'); s.glow = np.zeros((H, W), bool); s.bg = np.zeros((H, W), bool); s.other = None; s.back = False
     def p(s, m, mat, d=3, k=2.2, b=0, line=True, lo=0, hi=4, clip=None, L=(-.62, -.78)):
         """Paint a volume. d: how deep the edge rounds off (px); k: contrast; b: brighter (+) or darker (-); line: contour over what is behind."""
         if clip is not None: m = m & clip
         if not m.any(): return m
-        pad = np.pad(m, 6); h = np.minimum(nd.distance_transform_edt(pad), d); h = nd.gaussian_filter(h, .8)
+        pad = np.pad(m, 6); h = np.minimum(nd.distance_transform_edt(pad), d*1.35); h = nd.gaussian_filter(h, 1)
         gy, gx = np.gradient(h); nx, ny = -gx, -gy; ln_ = np.sqrt(nx**2+ny**2+.55); v = (nx*L[0]+ny*L[1])/ln_
         t = np.clip(np.round(2.15+b+k*v[6:-6, 6:-6]), max(1, lo), hi).astype(int)
         if line: s.g[ring(m) & (s.g != '.') & ~s.bg] = LET[mat, 0]
@@ -108,19 +126,26 @@ class Art:
         for y, x in zip(*np.nonzero(m)):
             r = TONE.get(s.g[y, x])
             if r and r[1] < 5 and (not on or r[0] in on): s.g[y, x] = LET[r[0], min(4, max(0, r[1]-by))]
-    def b(s, m, tone=5):
-        """Background in the suit's pale tones, only where nothing is painted yet; no outline."""
-        m = m & (s.g == '.'); s.g[m] = LET['suit', tone]; s.bg |= m
     def t(s, x, y, *rows, glow=False):
         for j, r in enumerate(rows):
             for i, c in enumerate(r):
-                if c in '. ' or not (0 <= x+i < N and 0 <= y+j < N): continue
-                s.g[y+j, x+i] = LET[ST[c]]; s.glow[y+j, x+i] = glow; s.bg[y+j, x+i] = False
+                if c in '. ': continue
+                q = np.s_[max(0, px(y+j)):px(y+j+1), max(0, px(x+i)):px(x+i+1)]; s.g[q] = LET[ST[c]]; s.glow[q] = glow; s.bg[q] = False
+    def limb(s, on=True, back=False):
+        """What follows is drawn on a layer of its own (an arm, a weapon, a wing) that swings freely in the
+        animation, in front of the body or behind it (`back`); limb(False) goes on with the body."""
+        if s.other is None: s.other = [np.full((H, W), '.', '<U1'), np.zeros((H, W), bool), np.zeros((H, W), bool)]; s.back = back
+        cur = [s.g, s.glow, s.bg]; s.g, s.glow, s.bg = s.other; s.other = cur; s.on = on
+    def layers(s):
+        """(body rows, limb rows or None)"""
+        if s.other is None: return s.rows(), None
+        if s.on: s.limb(False)
+        body = s.rows(); s.limb(True); return body, s.rows()
     def rows(s):
         solid = (s.g != '.') & ~s.glow & ~s.bg; free = (s.g == '.') | s.bg
         s.g[ring(solid) & free] = INK
         return [''.join(r) for r in s.g]
 FIG = {}
 def fig(k, name):
-    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.rows()); return fn
+    def w(fn): a = Art(); fn(a); body, limb = a.layers(); FIG[k] = (name, body, limb, a.back); return fn
     return w

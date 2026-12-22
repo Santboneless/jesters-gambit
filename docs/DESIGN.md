@@ -49,14 +49,21 @@ chip's own font; below 12 px it is cut with "…" and the full name is the chip'
 (phones 400 px), never wider than its slot; the rim and spokes turn with the reel as decoration.
 "You" for yourself; gold-on-plum (red for you) for the player to act.
 
-## High cards 14–30: tiers (D-055)
+## The cards (D-061, D-062)
 
-`PixelCard` sets `data-tier` on ranks 14–30; everything else is CSS. **legendary** 14–19: silver pixel
-filigree in the four corners; **mythic** 20–25: gold corners, and on the table a slow shimmer and a gold
-glow; **divine** 26–30: pearl corners and an iridescent ring inside the suit ring that slowly cycles on
-the table. The ornaments are generated 24×24 pixel SVGs (`textures.css`) on the suit ring, under the rank and suit (which
-stay on top). In the hand they are still; on the table a played high card also lifts and glows once
-(stronger by tier). Nothing moves with reduced motion.
+One picture fills the card (48×70 art pixels): a scene, and the character in front of it across the full width. On top:
+a pennant in the suit's colour with the number and the suit icon (top left, so it shows in a fanned hand) and a ribbon
+with the name. The sky and mist of a scene take the suit's colour (`air` tones), its props keep their own, and a light
+haze sets it back behind the character. Everything is colour-swapped, so one drawing serves all six suits.
+
+**Tiers.** `PixelCard` sets `data-tier` on ranks 14–30; the rest is CSS. A metal frame replaces the suit's: legendary
+14–19 silver, mythic 20–25 gold (a shimmer sweeps over it on the table), divine 26–30 iridescent (its colours turn on the
+table). A played high card lands with a small lift and a glow, stronger by tier.
+
+**Coming to life.** `LivingCard` plays a 1.2 s show as a card lands: out of the card (16%), the action, back in (last 16%).
+The strike comes at `STRIKE_MS`; sparks, shaking and sounds follow it. Moves are data in `art/moves.ts`: `bones` bend
+parts of the body, `limb` swings the separate layer, `body` leaps, charges or shivers, `pop` is the size outside the card
+(1.3 for low cards up to 1.44 for the Wizard). The name ribbon and the pennant stay in front. Nothing moves with reduced motion.
 
 ## Tokens (`:root` in styles.css)
 

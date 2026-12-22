@@ -11,7 +11,7 @@ import { ExtremeTable } from './extreme.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import type { BotLevel } from '@wizard/game-engine';
 import { GameTable } from './table.tsx';
-import { PixelCard } from './art/PixelCard.tsx';
+import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
 import type { Card } from '@wizard/game-engine';
@@ -211,6 +211,12 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const [code, setCode] = useState(roomFromUrl);
   const invited = roomFromUrl() !== '';
+  // The cards on show come to life one after another.
+  const [cue, setCue] = useState(0);
+  useEffect(() => {
+    const t = setInterval(() => setCue((n) => n + 1), 2600);
+    return () => clearInterval(t);
+  }, []);
   const ok = name.trim().length > 0 && connected;
 
   const create = () => {
@@ -227,8 +233,8 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
       <header className="hero">
         <h1>Jester's Gambit <span className="tag">friends beta</span></h1>
         <div className="showcase" aria-hidden="true">
-          {SHOWCASE.map((c) => (
-            <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>
+          {SHOWCASE.map((c, i) => (
+            <span key={c.id} className="cardwrap"><LivingCard card={c} cue={cue % SHOWCASE.length === i ? cue : -1} /></span>
           ))}
         </div>
         <p className="hero-line">Bid exactly the tricks you'll win. Wizards always win, Jesters never do.</p>

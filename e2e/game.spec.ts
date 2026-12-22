@@ -409,6 +409,33 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
+test('a played card comes to life: its character leaves the card and goes back in (D-062)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  await page.goto(`${server.url}/#solo`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await autoplay(page, 2);
+  const show = page.locator('.trick-cards .pc-show').first();
+  await expect(show).toBeVisible({ timeout: 40_000 });
+  // The stage is wider than the card, never takes clicks, and is not empty.
+  const { wider, clicks, painted } = await show.evaluate((c: HTMLCanvasElement) => ({
+    wider: c.getBoundingClientRect().width > c.parentElement!.getBoundingClientRect().width * 1.5,
+    clicks: getComputedStyle(c).pointerEvents,
+    painted: c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0),
+  }));
+  expect({ wider, clicks, painted }).toEqual({ wider: true, clicks: 'none', painted: true });
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.pc-show')).toHaveCount(0);
+
+  // With reduced motion the characters stay in their cards.
+  const calm = await openPage(browser, { viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
+  await calm.goto(`${server.url}/#solo`);
+  await calm.getByRole('button', { name: /^Start: you vs/ }).click();
+  await autoplay(calm, 2);
+  await expect(calm.locator('.trick-cards figure').first()).toBeVisible({ timeout: 40_000 });
+  await calm.waitForTimeout(800);
+  await expect(calm.locator('.pc-show')).toHaveCount(0);
+});
+
 for (const players of [4, 6, 12]) {
   test(`${players} players on a laptop: no played card covers another, and no seat hides a card's rank (D-059)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });

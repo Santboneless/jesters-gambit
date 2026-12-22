@@ -70,9 +70,10 @@ let musicBus: GainNode | null = null;
 let musicGain: GainNode | null = null;
 
 // ---- background music ---------------------------------------------------------------------
-// Two original loops (tools/music): a groovy one for the menus and a calm "thinking" one for the
-// game table. Each file is a 90 s loop with 0.5 s of wrap-around padding on each side, so we loop
-// between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
+// One theme in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
+// game table, with the same bars and chords at the same time. So a change of scene fades into the other
+// arrangement at the same spot, on the beat. Each file is a 90 s loop with 0.5 s of wrap-around padding on
+// each side; we loop between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
 //
 // Keeping the music out of the way of the sound effects:
 // - it has its own path to the speakers, so it never pushes the effects into the limiter;
@@ -80,15 +81,15 @@ let musicGain: GainNode | null = null;
 // - it ducks (dips briefly) under every card played and under the round jingles.
 export type MusicScene = 'menu' | 'game';
 const TRACKS: Record<MusicScene, { file: string; level: number }> = {
-  menu: { file: 'music-loop', level: 0.45 },
-  game: { file: 'music-game', level: 0.55 },
+  menu: { file: 'music-loop', level: 0.8 },
+  game: { file: 'music-game', level: 1 },
 };
 const MUSIC_PAD = 0.5;
 const MUSIC_LOOP = 90;
-const FADE = 1.2;
+const FADE = 1.8;
 
 let scene: MusicScene = 'menu';
-let playing: { scene: MusicScene; src: AudioBufferSourceNode; gain: GainNode } | null = null;
+let playing: { scene: MusicScene; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
 let starting: MusicScene | null = null;
 let ducked = 1;
 let duckTimer: ReturnType<typeof setTimeout> | null = null;
@@ -126,8 +127,11 @@ async function startScene() {
   gain.gain.setValueAtTime(0, ctx.currentTime);
   gain.gain.setTargetAtTime(TRACKS[want].level, ctx.currentTime, FADE / 3);
   src.connect(gain).connect(musicGain);
-  src.start(ctx.currentTime + 0.05, MUSIC_PAD);
-  playing = { scene: want, src, gain };
+  // `since`: when the loop's first bar was (or would have been) played, shared by both arrangements.
+  const at = ctx.currentTime + 0.05;
+  const since = old ? old.since : at;
+  src.start(at, MUSIC_PAD + ((at - since) % MUSIC_LOOP));
+  playing = { scene: want, src, gain, since };
 }
 
 /** Switches between the menu music and the game-table music (cross-fade). */
