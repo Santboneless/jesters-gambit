@@ -302,10 +302,19 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .trick .pcard[data-tier='divine']::after { animation: tier-iris 5s linear infinite; }
 .trick .pcard[data-tier='mythic'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 14px 2px rgba(247, 211, 107, 0.55); }
 .trick .pcard[data-tier='divine'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 16px 3px rgba(195, 154, 245, 0.55); }
+/* A played high card lands with a small lift and a glow, stronger by tier (H3). */
+.trick .pcard[data-tier='legendary'] { animation: tier-in 0.5s ease-out 0.3s backwards; --lift: -6px; --pop: 1.04; --glow: rgba(228, 233, 239, 0.9); }
+.trick .pcard[data-tier='mythic'] { animation: tier-in 0.6s ease-out 0.3s backwards; --lift: -9px; --pop: 1.07; --glow: rgba(247, 211, 107, 0.95); }
+.trick .pcard[data-tier='divine'] { animation: tier-in 0.75s ease-out 0.3s backwards; --lift: -12px; --pop: 1.1; --glow: rgba(255, 248, 232, 1); }
+@keyframes tier-in {
+  0% { translate: 0 0; scale: 1; filter: none; }
+  35% { translate: 0 var(--lift); scale: var(--pop); filter: brightness(1.2) drop-shadow(0 0 10px var(--glow)); }
+  100% { translate: 0 0; scale: 1; filter: none; }
+}
 @keyframes tier-shimmer { 0%, 35% { background-position: 100% 0; } 75%, 100% { background-position: 0 0; } }
 @keyframes tier-iris { to { filter: hue-rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .trick .pcard[data-tier]::after { animation: none !important; }
+  .trick .pcard[data-tier], .trick .pcard[data-tier]::after { animation: none !important; }
   .trick .pcard[data-tier='mythic']::after { opacity: 0; }
 }
 

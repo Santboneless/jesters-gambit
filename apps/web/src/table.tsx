@@ -41,6 +41,8 @@ type Props = {
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
+/** A played card slides in from its seat for 0.4 s (styles.css: card-from-seat); its effect starts as it lands. */
+const CARD_LAND_MS = 360;
 
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
@@ -193,13 +195,16 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       later(() => {
         play('play');
         cardVoice(pc.card);
+      }, 60 + i * 200);
+      // The effect bursts where the card lands, once it has slid in from its seat.
+      later(() => {
         const el = tableRef.current?.querySelector(`.trick-cards [data-card="${pc.card.id}"] .cardwrap`);
         if (!el) return;
         const r = el.getBoundingClientRect();
         const quake = cardEffect(pc.card, r.left + r.width / 2, r.top + r.height / 2);
         if (quake) shake(tableRef.current, quake === 2);
         if (pc.card.kind !== 'number') impact(el, pc.card.kind);
-      }, 60 + i * 200);
+      }, CARD_LAND_MS + i * 200);
     });
   }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
