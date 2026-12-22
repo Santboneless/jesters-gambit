@@ -11,6 +11,7 @@ import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
 import { BOT_ICON } from './art/data.ts';
+import { LivingCard } from './art/LivingCard.tsx';
 import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
@@ -313,6 +314,9 @@ function tilt(id: string): number {
  * With 4 players the far card and yours shift apart sideways (a pinwheel); with 6 or more, the cards lie
  * in two rows (trickRows). On phones they are a simple centred row.
  */
+/** A played card has slid in from its seat after this long; then its character comes to life. */
+export const CARD_LAND_MS = 360;
+
 export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
   cards: PlayedCard[];
   spots: Map<string, Spot>;
@@ -333,7 +337,7 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
         return (
           <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
             <span className="cardwrap">
-              <PixelCard card={pc.card} />
+              <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} />
             </span>
             <figcaption>{nameOf(pc.playerId)}</figcaption>
           </figure>

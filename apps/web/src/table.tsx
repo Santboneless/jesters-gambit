@@ -11,10 +11,11 @@ import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
+import { STRIKE_MS } from './art/moves.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
+import { BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -42,8 +43,6 @@ type Props = {
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
-/** A played card slides in from its seat for 0.4 s (styles.css: card-from-seat); its effect starts as it lands. */
-const CARD_LAND_MS = 360;
 /** The round's last trick stays this long before it is swept and the round summary shows. */
 const END_HOLD_MS = 1200;
 
@@ -212,11 +211,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     const fresh = trickCards.filter((pc) => !seenIds.current.has(pc.card.id));
     seenIds.current = new Set(trickCards.map((pc) => pc.card.id));
     fresh.forEach((pc, i) => {
-      later(() => {
-        play('play');
-        cardVoice(pc.card);
-      }, 60 + i * 200);
-      // The effect bursts where the card lands, once it has slid in from its seat.
+      later(() => play('play'), 60 + i * 200);
+      // It lands and its character comes out (LivingCard, D-062): its voice, then sparks and shaking as it strikes.
+      later(() => cardVoice(pc.card), CARD_LAND_MS + 80 + i * 200);
       later(() => {
         const el = tableRef.current?.querySelector(`.trick-cards [data-card="${pc.card.id}"] .cardwrap`);
         if (!el) return;
@@ -224,7 +221,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         const quake = cardEffect(pc.card, r.left + r.width / 2, r.top + r.height / 2);
         if (quake) shake(tableRef.current, quake === 2);
         if (pc.card.kind !== 'number') impact(el, pc.card.kind);
-      }, CARD_LAND_MS + i * 200);
+      }, CARD_LAND_MS - 60 + STRIKE_MS + i * 200);
     });
   }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
 

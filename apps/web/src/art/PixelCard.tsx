@@ -1,13 +1,16 @@
 // Card faces of the pixel card set. Size is 150x216 design px; scale with the CSS `zoom` of a parent.
 import type { Card } from '@wizard/game-engine';
-import { EMBLEM, FIGURES, JESTER_SPRITE, PLACEHOLDER_SPRITE, WIZARD_SPRITE } from './data.ts';
+import type { ReactNode } from 'react';
+import { cardURL, hasArt, sceneURL } from './cardart.ts';
+import { CARDS } from './cards.ts';
+import { EMBLEM, PLACEHOLDER_SPRITE } from './data.ts';
 import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
 
 /** Letters on the special cards. The group calls them Z (Zauberer) and N (Narr). */
 export const SPECIAL_LETTERS = { wizard: 'Z', jester: 'N' } as const;
 
 export function figureName(rank: number): string {
-  return FIGURES[rank]?.name ?? `Rank ${rank}`;
+  return CARDS[rank]?.name ?? `Rank ${rank}`;
 }
 
 /** Accessible name, e.g. "Crimson 13, Dragon" or "Wizard". */
@@ -22,34 +25,27 @@ export function cardTier(rank: number): 'legendary' | 'mythic' | 'divine' | unde
   return rank >= 26 ? 'divine' : rank >= 20 ? 'mythic' : rank >= 14 ? 'legendary' : undefined;
 }
 
-export function PixelCard({ card }: { card: Card }) {
-  if (card.kind === 'wizard') {
-    return (
-      <span className="pcard wizard">
-        <span className="pc-letter tl">{SPECIAL_LETTERS.wizard}</span>
-        <span className="pc-art"><Sprite rows={WIZARD_SPRITE} className="pc-sprite" /></span>
-        <span className="pc-name">Wizard</span>
-        <span className="pc-letter br">{SPECIAL_LETTERS.wizard}</span>
-      </span>
-    );
-  }
-  if (card.kind === 'jester') {
-    return (
-      <span className="pcard jester">
-        <span className="pc-letter tl">{SPECIAL_LETTERS.jester}</span>
-        <span className="pc-art"><Sprite rows={JESTER_SPRITE} className="pc-sprite" /></span>
-        <span className="pc-name">Jester</span>
-        <span className="pc-letter br">{SPECIAL_LETTERS.jester}</span>
-      </span>
-    );
-  }
-  const fig = FIGURES[card.rank];
+/**
+ * A card face: the character in its scene fills the card (D-061), the number hangs on a pennant in the suit's
+ * colour, the name is on a ribbon. `show`: the character is out of the card (LivingCard), only the scene is left.
+ */
+export function PixelCard({ card, show }: { card: Card; show?: ReactNode }) {
+  const special = card.kind !== 'number';
+  const art = hasArt(card);
   return (
-    <span className={`pcard ${fig ? '' : 'unknown'}`} style={suitVars(card.suit)} data-tier={cardTier(card.rank)}>
-      <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
-      <span className="pc-art"><Sprite rows={fig?.rows ?? PLACEHOLDER_SPRITE} className="pc-sprite" /></span>
-      <span className="pc-name">{fig?.name ?? `Rank ${card.rank}`}</span>
-      <span className="pc-corner br"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
+    <span
+      className={`pcard ${special ? card.kind : art ? '' : 'unknown'} ${show ? 'alive' : ''}`}
+      style={special ? undefined : suitVars(card.suit)}
+      data-tier={special ? undefined : cardTier(card.rank)}
+    >
+      {art ? <img className="pc-scene" src={show ? sceneURL(card) : cardURL(card)} alt="" draggable={false} /> : <Sprite rows={PLACEHOLDER_SPRITE} className="pc-sprite" />}
+      {show}
+      {special ? (
+        <span className="pc-corner pc-letter tl"><b>{SPECIAL_LETTERS[card.kind]}</b></span>
+      ) : (
+        <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
+      )}
+      <span className="pc-name">{card.kind === 'wizard' ? 'Wizard' : card.kind === 'jester' ? 'Jester' : figureName(card.rank)}</span>
     </span>
   );
 }

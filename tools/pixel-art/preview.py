@@ -1,38 +1,36 @@
-"""Renders the card figures to one PNG sheet for review: one row per suit, 5x scale.
+"""Renders whole cards (character in its scene) to one PNG sheet for review: one row per suit.
 
-  python3 tools/pixel-art/preview.py [out.png] [first_rank] [last_rank]
+  python3 tools/pixel-art/preview.py [out.png] [rank,rank,... | all] [scale]
 """
-import os
-import sys
-
-from PIL import Image, ImageDraw
+import os, sys
+from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import sprites as S  # noqa: E402
 import figures32 as F  # noqa: E402
 import kit  # noqa: E402
+import scenes as C  # noqa: E402
 
-TINT = {'crimson': '#f4d6cc', 'azure': '#d6e2f5', 'verdant': '#d4ead7', 'gold': '#f6e7bd'}
+# main, dark, light, tint: as in data.ts and Pixel.tsx
+SUITS = {'crimson': ('#c8352a', '#7e1d18', '#ef8a74', '#f4d6cc'), 'azure': ('#2f6fd0', '#1b3f80', '#8fb6ef', '#d6e2f5'), 'verdant': ('#2f8f45', '#1a5428', '#8fd19a', '#d4ead7'),
+         'gold': ('#e8b231', '#9a6d12', '#f7dc8c', '#f6e7bd'), 'pearl': ('#a9b3bf', '#5c6672', '#e9eef3', '#eef1f5'), 'onyx': ('#4a4256', '#17131c', '#9a92a6', '#dcd8e0')}
+FIG_ROW, HAZE = 16, .2  # as in apps/web/src/art/cardart.ts
+rgb = lambda h: tuple(int(h[j:j+2], 16) for j in (1, 3, 5))
 
-out = sys.argv[1] if len(sys.argv) > 1 else 'figures.png'
-first = int(sys.argv[2]) if len(sys.argv) > 2 else 1
-last = int(sys.argv[3]) if len(sys.argv) > 3 else 30
-ranks = [r for r in range(first, last + 1) if r in F.FIG]
-SCALE, PAD = 5, 20
-cell = 32 * SCALE + PAD
-img = Image.new('RGB', (cell * len(ranks) + PAD, cell * len(S.SUITS) + PAD + 16), '#f3e6c8')
-draw = ImageDraw.Draw(img)
-for col, rank in enumerate(ranks):
-    name, rows = F.FIG[rank]
-    draw.text((PAD + col * cell, 4), f'{rank} {name}', fill='#1d1622')
-    for row, suit in enumerate(S.SUITS):
-        pal = {**kit.PAL, **kit.suit_tones(*S.SUITS[suit], TINT[suit])}
-        ox, oy = PAD + col * cell, PAD + 16 + row * cell
-        draw.rectangle([ox, oy, ox + 32 * SCALE - 1, oy + 32 * SCALE - 1], fill=TINT[suit])
-        for y, line in enumerate(rows):
-            for x, ch in enumerate(line):
-                if ch != '.':
-                    draw.rectangle([ox + x * SCALE, oy + y * SCALE, ox + (x + 1) * SCALE - 1, oy + (y + 1) * SCALE - 1],
-                                   fill=pal[ch])
-img.save(out)
-print(out, img.size)
+def card(k, suit):
+    pal = {c: rgb(h) for c, h in {**kit.PAL, **kit.suit_tones(*SUITS[suit])}.items()}; name, body, limb, back = F.FIG[k]
+    over = pal[kit.SUIT_LETTERS[8]] if isinstance(k, int) else rgb('#2a1a4a'); im = Image.new('RGB', (C.W, C.H)); o = kit.px(0)
+    for y in range(C.H):
+        for x in range(C.W):
+            p = tuple(round(a+(b-a)*HAZE) for a, b in zip(pal[C.SCENE[k][y][x]], over)); fy = y-FIG_ROW+o
+            for layer in ([limb, body] if back else [body, limb]):
+                if layer and 0 <= fy < kit.H and layer[fy][x+o] != '.': p = pal[layer[fy][x+o]]
+            im.putpixel((x, y), p)
+    return im
+
+if __name__ == '__main__':
+    out = sys.argv[1] if len(sys.argv) > 1 else 'cards.png'; want = sys.argv[2] if len(sys.argv) > 2 else 'all'; s = int(sys.argv[3]) if len(sys.argv) > 3 else 3
+    keys = [k for k in F.FIG if want == 'all' or str(k) in want.split(',')]; w, h = C.W*s+8, C.H*s+8
+    img = Image.new('RGB', (len(keys)*w, len(SUITS)*h), '#2f4a3c')
+    for i, k in enumerate(keys):
+        for j, suit in enumerate(SUITS): img.paste(card(k, suit).resize((C.W*s, C.H*s), 0), (i*w+4, j*h+4))
+    img.save(out); print(out, img.size)

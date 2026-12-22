@@ -220,74 +220,68 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
 
-/* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ---------------- */
+/* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ----------------
+   The picture (48x70 pixels: scene and character) fills the card; the number hangs on a pennant. */
 .cardwrap { display: inline-block; line-height: 0; }
 .pcard {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
-  width: 150px; height: 216px; padding-top: 42px; line-height: normal;
+  position: relative; display: block; width: 150px; height: 216px; line-height: normal;
   background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 8px;
-  box-shadow: inset 0 0 0 4px var(--s, #7a55b0), 0 6px 0 #0f0b09;
+  box-shadow: 0 6px 0 #0f0b09;
 }
-.pc-corner { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.pc-corner b { font-size: 32px; line-height: 1; font-weight: 700; color: var(--sd); }
-.pc-corner svg { width: 22px; height: 22px; display: block; }
-.pcard .tl { top: 9px; left: 11px; }
-.pcard .br { bottom: 9px; right: 11px; transform: rotate(180deg); }
-.pcard .pc-corner.br { flex-direction: row; align-items: flex-start; gap: 5px; } /* beside the rank, clear of the name */
-.pcard .pc-corner.br b { font-size: 26px; }
-.pc-art {
-  width: 108px; height: 108px; flex: none; display: flex; align-items: center; justify-content: center;
-  background: var(--st, #e6dcf2); border: 3px solid var(--ink);
+.pc-scene { position: absolute; inset: 0; width: 100%; height: 100%; display: block; border-radius: 4px; image-rendering: pixelated; user-select: none; }
+.pc-show { position: absolute; z-index: 1; max-width: none; pointer-events: none; image-rendering: pixelated; }
+/* a thin frame in the suit's colour */
+.pcard:not(.back)::before { content: ''; position: absolute; z-index: 1; inset: 0; border-radius: 4px; pointer-events: none; box-shadow: inset 0 0 0 3px var(--s, #7a55b0); }
+.pc-corner {
+  position: absolute; z-index: 2; top: -4px; left: 7px; width: 40px; padding: 9px 0 17px; display: flex; flex-direction: column; align-items: center; gap: 2px;
+  background: linear-gradient(90deg, var(--sl) 0 3px, var(--s) 3px 33px, var(--sd) 33px);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% calc(100% - 11px), 0 100%);
 }
-.pc-sprite { width: 102px; height: 102px; display: block; } /* the illustration fills its frame */
-.pc-name { font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
-.pc-letter { position: absolute; font-size: 36px; line-height: 1; font-weight: 700; }
-.pcard.wizard { background: var(--plum); color: var(--gold); box-shadow: inset 0 0 0 4px var(--gold), 0 6px 0 #0f0b09; }
-.pcard.wizard .pc-art { background: var(--plum-light); }
-.pcard.jester { box-shadow: inset 0 0 0 4px #7a55b0, 0 6px 0 #0f0b09; }
-.pcard.jester .pc-letter { color: #6a4699; }
-.pcard.jester .pc-art { background: #e6dcf2; }
+.pc-corner b {
+  font-size: 34px; line-height: 0.95; font-weight: 700; color: #fff8e6; letter-spacing: -0.02em;
+  text-shadow: 2px 0 0 var(--s0), -2px 0 0 var(--s0), 0 2px 0 var(--s0), 0 -2px 0 var(--s0), 2px 2px 0 var(--s0), -2px 2px 0 var(--s0), 2px -2px 0 var(--s0), -2px -2px 0 var(--s0);
+}
+.pc-corner svg { width: 24px; height: 24px; display: block; filter: drop-shadow(0 0 0 var(--s0)) drop-shadow(1px 1px 0 var(--s0)); }
+.pc-name {
+  position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 25px; padding-top: 3px; border-radius: 0 0 4px 4px; text-align: center; white-space: nowrap;
+  font-size: 17px; line-height: 20px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #fff3d2;
+  background: var(--s0, #2a1a4a); border-top: 3px solid var(--s, #7a55b0);
+}
+.pcard.wizard { --s: var(--gold); --sl: #fff2b0; --sd: #a3621b; --s0: #2a1546; }
+.pcard.jester { --s: #7a55b0; --sl: #cfb3f3; --sd: #3a2566; --s0: #241540; }
+.pcard .pc-letter b { font-size: 40px; }
 .pcard.unknown { background: #e9e1cf; }
-.pcard.unknown .pc-art { background: none; border-style: dashed; border-color: #8a8072; }
-.pcard.unknown .pc-sprite { width: 64px; height: 64px; }
+.pcard.unknown .pc-sprite { position: absolute; left: 39px; top: 76px; width: 64px; height: 64px; }
 .pcard.back {
-  justify-content: center; padding: 0;
+  display: flex; align-items: center; justify-content: center;
   background-color: #263350; background-image: var(--tex-cardback); background-size: 48px 48px; background-position: center;
   box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 0 8px var(--ink), 0 6px 0 #0f0b09;
 }
+.pc-emblem .pc-sprite { width: 102px; height: 102px; display: block; }
 .pc-emblem { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; background: #23304a; border: 3px solid var(--gold); }
 
-/* ---- tier frames of the high cards 14–30 (D-055), keyed by data-tier on .pcard ----------------
-   legendary 14–19: silver filigree corners · mythic 20–25: gold corners and a slow shimmer ·
-   divine 26–30: pearl corners and an iridescent edge that slowly cycles. The corners sit on the
-   suit ring, clear of the rank and suit; in the hand they stay still, on the table they move. */
-/* The corner ornaments (--tier-tl … --tier-br, 24x24 pixels per tier) are generated: art/textures.css. */
-.pcard[data-tier] { --c: 28px; }
-.pcard[data-tier] .pc-corner { z-index: 2; } /* rank and suit stay above the ornaments and the shimmer */
+/* ---- tier frames of the high cards 14–30 (D-055, D-061), keyed by data-tier on .pcard ----------------
+   A metal frame instead of the suit's: legendary 14–19 silver · mythic 20–25 gold, with a slow shimmer on
+   the table · divine 26–30 iridescent, its colours turn on the table. */
 .pcard[data-tier]::before {
-  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
-  background: var(--tier-tl) left top / var(--c) var(--c), var(--tier-tr) right top / var(--c) var(--c),
-    var(--tier-bl) left bottom / var(--c) var(--c), var(--tier-br) right bottom / var(--c) var(--c);
-  background-repeat: no-repeat; image-rendering: pixelated;
+  box-shadow: none; border: 5px solid transparent; border-radius: 0;
+  border-image: var(--metal) 1;
 }
+.pcard[data-tier='legendary'] { --metal: linear-gradient(135deg, #ffffff, #aab4c4 22%, #eef3f8 38%, #7d889c 58%, #dfe6ee 76%, #8f9aad); }
+.pcard[data-tier='mythic'] { --metal: linear-gradient(135deg, #fff6c8, #e0a52c 22%, #ffe98f 38%, #b2741a 58%, #ffdc6b 76%, #c98a1b); }
+.pcard[data-tier='divine'] { --metal: linear-gradient(135deg, #ff5fc1, #ffd23f, #3fe0a0, #3fb2ff, #9b6bff, #ff5fc1); }
+.pcard[data-tier] .pc-name { left: 5px; right: 5px; bottom: 5px; height: 22px; padding-top: 1px; border-radius: 0; }
 /* mythic: a band of light sweeps across now and then (table only) */
 .pcard[data-tier='mythic']::after {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 4px; opacity: 0;
   background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, 0.5) 47%, rgba(255, 255, 255, 0.7) 50%, transparent 62%) no-repeat;
   background-size: 300% 100%;
 }
-/* divine: an iridescent ring just inside the suit ring */
-.pcard[data-tier='divine']::after {
-  content: ''; position: absolute; inset: 4px; z-index: 1; pointer-events: none;
-  border: 4px solid transparent;
-  border-image: linear-gradient(135deg, #ff5fc1, #ffd23f, #3fe0a0, #3fb2ff, #9b6bff, #ff5fc1) 1;
-}
-/* On the table: thicker corners, the shimmer and the slow colour cycle, and a soft glow. */
-.trick .pcard[data-tier] { --c: 34px; }
+/* On the table: the shimmer and the slow colour cycle, and a soft glow. */
 .trick .pcard[data-tier='mythic']::after { opacity: 1; animation: tier-shimmer 3.6s ease-in-out infinite; }
-.trick .pcard[data-tier='divine']::after { animation: tier-iris 5s linear infinite; }
-.trick .pcard[data-tier='mythic'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 14px 2px rgba(247, 211, 107, 0.55); }
-.trick .pcard[data-tier='divine'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 16px 3px rgba(195, 154, 245, 0.55); }
+.trick .pcard[data-tier='divine']::before { animation: tier-iris 5s linear infinite; }
+.trick .pcard[data-tier='mythic'] { box-shadow: 0 6px 0 #0f0b09, 0 0 14px 2px rgba(247, 211, 107, 0.55); }
+.trick .pcard[data-tier='divine'] { box-shadow: 0 6px 0 #0f0b09, 0 0 16px 3px rgba(195, 154, 245, 0.55); }
 /* A played high card lands with a small lift and a glow, stronger by tier (H3). */
 .trick .pcard[data-tier='legendary'] { animation: tier-in 0.5s ease-out 0.3s backwards; --lift: -6px; --pop: 1.04; --glow: rgba(228, 233, 239, 0.9); }
 .trick .pcard[data-tier='mythic'] { animation: tier-in 0.6s ease-out 0.3s backwards; --lift: -9px; --pop: 1.07; --glow: rgba(247, 211, 107, 0.95); }
@@ -300,7 +294,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 @keyframes tier-shimmer { 0%, 35% { background-position: 100% 0; } 75%, 100% { background-position: 0 0; } }
 @keyframes tier-iris { to { filter: hue-rotate(360deg); } }
 @media (prefers-reduced-motion: reduce) {
-  .trick .pcard[data-tier], .trick .pcard[data-tier]::after { animation: none !important; }
+  .trick .pcard[data-tier], .trick .pcard[data-tier]::before, .trick .pcard[data-tier]::after { animation: none !important; }
   .trick .pcard[data-tier='mythic']::after { opacity: 0; }
 }
 
@@ -1195,6 +1189,7 @@ button.mod-more {
   background: var(--ink); color: var(--cream);
 }
 .arena .trick figure.won { z-index: 2; }
+.arena .trick figure:has(.alive) { z-index: 3; } /* a character that is out of its card stands in front of the others */
 .arena .trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; animation: won-glow 0.9s ease-in-out 0.25s 2; }
 .arena .trick figure.won figcaption { background: var(--gold); color: var(--ink); }
 .arena .trick-cards.sweep figure { animation: sweep-to-winner 0.45s ease-in forwards; }
