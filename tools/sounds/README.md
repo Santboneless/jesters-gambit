@@ -22,14 +22,13 @@ To add a new sound name, add the file to `convert.sh`, then add the name to `FIL
 
 ## Background music
 
-"The Jester's Gambit": one original theme in two arrangements, written and mixed by `tools/music/compose.py`
-(Python 3 with numpy + scipy, plus ffmpeg). It plays recorded instruments from the VSCO 2 Community Edition (CC0),
-downloaded on first use into `tools/music/.samples`.
+"Tavern of Tricks": one original tune in two arrangements, synthesised by `tools/music/compose.py`
+(Python 3 with numpy + scipy, plus ffmpeg). No samples.
 
 | File | Plays | Arrangement |
 |---|---|---|
-| `music-loop.mp3` | home, lobby, solo setup | `menu()`: a lively tavern band |
-| `music-game.mp3` | at the game table | `game()`: the same tune, calm and sparse |
+| `music-loop.mp3` | home, lobby, solo setup | `menu()`: swung drums, walking bass, electric piano, lute, a warbling synth lead |
+| `music-game.mp3` | at the game table | `table()`: soft pads, harp, tick-tock, deep bass, a music box with bits of the tune |
 
 ```
 pip install numpy scipy
@@ -39,29 +38,29 @@ python tools/music/compose.py --wav DIR   # also writes WAV files to listen to
 
 Both have the same bars and chords at the same time, so the game fades from one to the other on the beat. How loud the
 music is next to the effects, and how much it ducks under each effect, is set in `TRACKS` and `DUCK` in
-`apps/web/src/fx/audio.ts`. Chords: `PROG`/`CH`; tune: `TUNE_A`, `TUNE_B`, `SONG_C`, `TURN`; how loud each instrument is:
-`gain` in the two functions and `LOUD`. Keep 36 bars at 96 BPM = 90 s (or change `MUSIC_LOOP` in `audio.ts`).
+`apps/web/src/fx/audio.ts`. Chords: `PROG`/`CHORDS`; tune: `MELODY`; how loud each instrument is: the numbers in `menu()`
+and `table()`. Keep 36 bars at 96 BPM = 90 s (or change `MUSIC_LOOP` in `audio.ts`).
 
-## Rank voices and particles
+## Rank voices
 
-Each card rank also has a short generated chiptune "voice" (`apps/web/src/fx/synth.ts`) and a pixel particle effect (`apps/web/src/fx/particles.ts`). Both are plain code, so tune them there:
+Each card rank also has a short generated chiptune "voice" (`apps/web/src/fx/synth.ts`), timed to its move. It is plain code, so tune it there. The effects that go with the moves are in `apps/web/src/fx/cardfx.ts` (see `docs/DESIGN.md`).
 
-| Rank | Voice | Particles |
-|---|---|---|
-| 1 Gnome | two tiny squeaks | dirt puff |
-| 2 Goblin | cackle | green sparks |
-| 3 Peasant | soft thud | straw |
-| 4 Archer | bowstring + whoosh | arrow streaks |
-| 5 Monk | temple bell | golden halo |
-| 6 Witch | wobbly falling spell | purple bubbles |
-| 7 Knight | steel clank | metal sparks |
-| 8 Crusader | heraldic call | white cross flash |
-| 9 Troll | growl + stomp | dust clouds, table shakes |
-| 10 Necromancer | eerie sinking chord | dark wisps |
-| 11 Queen | sparkling arpeggio | gems |
-| 12 King | brass fanfare | gold coins |
-| 13 Dragon | roar + fiery hiss | fire burst, table shakes hard |
-| Wizard (Z) | thunderclap, rising spell, shimmering chord | screen flash, lightning from the sky, spinning magic circle, starburst, "WIZARD!"; the card swells and glows |
-| Jester (N) | slide whistle, hat bells, wah-wah, honk | confetti cannons from both corners, juggling balls, rainbow rings, "HA HA!"; the card wobbles |
+| Rank | Voice |
+|---|---|
+| 1 Gnome | two tiny squeaks |
+| 2 Goblin | cackle |
+| 3 Peasant | soft thud |
+| 4 Archer | bowstring + whoosh |
+| 5 Monk | temple bell |
+| 6 Witch | wobbly falling spell |
+| 7 Knight | steel clank |
+| 8 Crusader | heraldic call |
+| 9 Troll | growl + stomp |
+| 10 Necromancer | eerie sinking chord |
+| 11 Queen | sparkling arpeggio |
+| 12 King | brass fanfare |
+| 13 Dragon | roar + fiery hiss |
+| Wizard (Z) | thunderclap, rising spell, shimmering chord |
+| Jester (N) | slide whistle, hat bells, wah-wah, honk |
 
 Each suit shifts the voice to its own key and tints the effect. Ranks 14–27 (12-player decks) reuse the Troll…Dragon effects at a higher pitch.

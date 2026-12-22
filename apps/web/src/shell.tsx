@@ -337,7 +337,7 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
         return (
           <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
             <span className="cardwrap">
-              <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} />
+              <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
             <figcaption>{nameOf(pc.playerId)}</figcaption>
           </figure>

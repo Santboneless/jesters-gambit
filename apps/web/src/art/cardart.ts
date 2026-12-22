@@ -3,6 +3,7 @@
 import type { Card } from '@wizard/game-engine';
 import { mix, suitColours } from './Pixel.tsx';
 import { CARDS, CODES, FIG, FIXED, SCENE } from './cards.ts';
+import type { Part } from './cards.ts';
 
 /** The row of the card where a character picture's unit 0 lies: the sky above stays free for the scene. */
 export const FIG_ROW = 16;
@@ -46,6 +47,20 @@ function decode(code: string, size: number): Uint8Array {
   return out;
 }
 
+/** How many pixels a run-length string stands for. */
+function lengthOf(code: string): number {
+  let n = 0;
+  let run = 0;
+  for (const ch of code) {
+    if (ch >= '0' && ch <= '9') run = run * 10 + Number(ch);
+    else {
+      n += run || 1;
+      run = 0;
+    }
+  }
+  return n;
+}
+
 function canvas(w: number, h: number): HTMLCanvasElement {
   const c = document.createElement('canvas');
   c.width = w;
@@ -78,12 +93,15 @@ function paint(card: Card, code: string, w: number, h: number, haze: number): Im
   return img;
 }
 
-/** The character alone, FIG.w x FIG.h pixels, with the parts that reach past the card's edge: the body, and
- *  the arm, weapon or wing that swings on its own (in front of the body, or behind it: `back`). */
-export const figurePixels = memo((card) => {
-  const c = CARDS[artKey(card)]!;
-  return { body: paint(card, c.fig, FIG.w, FIG.h, 0), limb: c.limb ? paint(card, c.limb, FIG.w, FIG.h, 0) : null, back: !!c.limbBack };
-});
+/** A character's parts, painted for its suit, back to front. */
+export type Limb = Omit<Part, 'px'> & { h: number; data: ImageData; image: HTMLCanvasElement };
+export const limbs = memo((card): Limb[] => CARDS[artKey(card)]!.parts.map(({ px, ...p }) => {
+  const h = lengthOf(px) / p.w;
+  const data = paint(card, px, p.w, h, 0);
+  const image = canvas(p.w, h);
+  image.getContext('2d')!.putImageData(data, 0, 0);
+  return { ...p, h, data, image };
+}));
 
 const sceneCanvas = memo((card) => {
   const c = canvas(SCENE.w, SCENE.h);
@@ -93,17 +111,11 @@ const sceneCanvas = memo((card) => {
 /** The empty scene, as an image address (while its character is out of the card). */
 export const sceneURL = memo((card) => sceneCanvas(card).toDataURL());
 
-/** The whole picture: the character in its scene. */
+/** The whole picture: the character in its scene, at rest. */
 export const cardURL = memo((card) => {
-  const { body, limb, back } = figurePixels(card);
   const c = canvas(SCENE.w, SCENE.h);
   const g = c.getContext('2d')!;
   g.drawImage(sceneCanvas(card), 0, 0);
-  for (const layer of back ? [limb, body] : [body, limb]) {
-    if (!layer) continue;
-    const fig = canvas(FIG.w, FIG.h);
-    fig.getContext('2d')!.putImageData(layer, 0, 0);
-    g.drawImage(fig, -FIG.x0, FIG_ROW - FIG.y0);
-  }
+  for (const p of limbs(card)) if (!p.alt) g.drawImage(p.image, p.x0 - FIG.o, p.y0 - FIG.o + FIG_ROW);
   return c.toDataURL();
 });

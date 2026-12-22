@@ -11,7 +11,7 @@ import numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage as nd
 
-Z, S, M = 6, 1.5, 9            # supersampling, pixels per unit, margin in units
+Z, S, M = 6, 1.5, 14           # supersampling, pixels per unit, margin in units
 W, H = int((32+2*M)*S), int((34+M)*S)
 def px(v): return int(np.floor((v+M)*S+1e-6))
 def mix(a, b, t):
@@ -102,7 +102,14 @@ def wave(y, f, p=0, amp=1.1):
     return m
 
 class Art:
-    def __init__(s): s.g = np.full((H, W), '.', '<U1'); s.glow = np.zeros((H, W), bool); s.bg = np.zeros((H, W), bool); s.other = None; s.back = False
+    """A character as a puppet: parts drawn one over the other, each with a joint it turns around."""
+    def __init__(s): s.parts = {}
+    def part(s, name, x=None, y=None, on='body', tip=None, alt=False):
+        """What follows is drawn on this part. New: jointed at (x, y) to the part `on`; `tip`: the far end, for parts
+        that bend (a neck, a tail, hair); `alt`: only shown when a move turns it on (an open mouth, a drawn fan).
+        A known name goes on with that part."""
+        if name not in s.parts: s.parts[name] = dict(name=name, x=x, y=y, on=on if name != "body" else "", tip=tip, alt=alt, g=np.full((H, W), '.', '<U1'), glow=np.zeros((H, W), bool), bg=np.zeros((H, W), bool))
+        q = s.parts[name]; s.g, s.glow, s.bg = q['g'], q['glow'], q['bg']
     def p(s, m, mat, d=3, k=2.2, b=0, line=True, lo=0, hi=4, clip=None, L=(-.62, -.78)):
         """Paint a volume. d: how deep the edge rounds off (px); k: contrast; b: brighter (+) or darker (-); line: contour over what is behind."""
         if clip is not None: m = m & clip
@@ -131,21 +138,22 @@ class Art:
             for i, c in enumerate(r):
                 if c in '. ': continue
                 q = np.s_[max(0, px(y+j)):px(y+j+1), max(0, px(x+i)):px(x+i+1)]; s.g[q] = LET[ST[c]]; s.glow[q] = glow; s.bg[q] = False
-    def limb(s, on=True, back=False):
-        """What follows is drawn on a layer of its own (an arm, a weapon, a wing) that swings freely in the
-        animation, in front of the body or behind it (`back`); limb(False) goes on with the body."""
-        if s.other is None: s.other = [np.full((H, W), '.', '<U1'), np.zeros((H, W), bool), np.zeros((H, W), bool)]; s.back = back
-        cur = [s.g, s.glow, s.bg]; s.g, s.glow, s.bg = s.other; s.other = cur; s.on = on
-    def layers(s):
-        """(body rows, limb rows or None)"""
-        if s.other is None: return s.rows(), None
-        if s.on: s.limb(False)
-        body = s.rows(); s.limb(True); return body, s.rows()
     def rows(s):
+        """The current grid, with its ink outline."""
         solid = (s.g != '.') & ~s.glow & ~s.bg; free = (s.g == '.') | s.bg
         s.g[ring(solid) & free] = INK
         return [''.join(r) for r in s.g]
+    def out(s):
+        """The finished parts, cut to size: (x0, y0) is where a part's rows start on the canvas."""
+        res = []
+        for n, q in s.parts.items():
+            s.part(n); g = np.array([list(r) for r in s.rows()]); ys, xs = np.nonzero(g != '.')
+            if not len(ys): raise ValueError(f'empty part {n}')
+            y0, y1, x0, x1 = ys.min(), ys.max()+1, xs.min(), xs.max()+1
+            res.append(dict(name=n, x=q['x'], y=q['y'], on=q['on'], tip=q['tip'], alt=q['alt'], x0=int(x0), y0=int(y0), rows=[''.join(r) for r in g[y0:y1, x0:x1]]))
+        return res
 FIG = {}
 def fig(k, name):
-    def w(fn): a = Art(); fn(a); body, limb = a.layers(); FIG[k] = (name, body, limb, a.back); return fn
+    """Registers a character: FIG[k] = (name, parts), back to front."""
+    def w(fn): a = Art(); fn(a); FIG[k] = (name, a.out()); return fn
     return w
