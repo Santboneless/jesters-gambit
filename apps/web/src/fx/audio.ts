@@ -37,6 +37,9 @@ const LEVEL: Partial<Record<SampleName, number>> = {
   'round-good': 0.65, 'round-bad': 0.65, 'round-start': 0.6, 'game-over': 0.7, 'trick-won': 0.6,
 };
 
+/** The recordings of a card being played: when the slap comes (seconds), and a gain that makes them equally loud. */
+const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
+
 /** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop. */
 export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number };
 const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6 };
@@ -299,8 +302,11 @@ if (typeof window !== 'undefined') {
   });
 }
 
+/** `land`: instead of a delay, the moment (ms from now) at which a played card touches the table. */
+type PlayOpts = { volume?: number; rate?: number; delay?: number; land?: number };
+
 /** Plays a recorded sound. Silently does nothing when muted, locked or not loaded yet. */
-export function play(name: SampleName, opts: { volume?: number; rate?: number; delay?: number } = {}) {
+export function play(name: SampleName, opts: PlayOpts = {}) {
   const a = audio();
   if (!a || settings.muted) return;
   const files = FILES[name];
@@ -310,21 +316,22 @@ export function play(name: SampleName, opts: { volume?: number; rate?: number; d
     // Still downloading (e.g. the very first shuffle right after the first click): play it if it arrives quickly.
     const asked = performance.now();
     void fetchBuffer(file).then((b) => {
-      if (b && performance.now() - asked < 600) start(a, name, b, opts);
+      if (b && performance.now() - asked < 600) start(a, name, file, b, opts);
     });
     return;
   }
-  start(a, name, buf, opts);
+  start(a, name, file, buf, opts);
 }
 
-function start(a: { ctx: AudioContext; out: AudioNode }, name: SampleName, buf: AudioBuffer, opts: { volume?: number; rate?: number; delay?: number }) {
+function start(a: { ctx: AudioContext; out: AudioNode }, name: SampleName, file: string, buf: AudioBuffer, opts: PlayOpts) {
   const src = a.ctx.createBufferSource();
   src.buffer = buf;
   src.playbackRate.value = opts.rate ?? 1;
   const g = a.ctx.createGain();
-  g.gain.value = (LEVEL[name] ?? 0.8) * (opts.volume ?? 1);
+  g.gain.value = (LEVEL[name] ?? 0.8) * (opts.volume ?? 1) * (SLAP[file]?.[1] ?? 1);
   src.connect(g).connect(a.out);
-  src.start(a.ctx.currentTime + (opts.delay ?? 0) / 1000);
+  const wait = opts.land === undefined ? (opts.delay ?? 0) / 1000 : opts.land / 1000 - (SLAP[file]?.[0] ?? 0);
+  src.start(a.ctx.currentTime + Math.max(0, wait), Math.max(0, -wait));
   const d = DUCK[name];
   if (d) setTimeout(() => duckMusic(d[0], (d[1] ?? buf.duration) + 0.3), opts.delay ?? 0);
 }

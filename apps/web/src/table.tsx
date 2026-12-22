@@ -10,8 +10,9 @@ import { D20 } from './art/data.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
-import { cardVoice, scoreTone } from './fx/synth.ts';
-import { hitMs } from './art/moves.ts';
+import { scoreTone } from './fx/synth.ts';
+import { hitMs, showMs } from './art/moves.ts';
+import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
@@ -45,6 +46,11 @@ const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 /** The round's last trick stays this long before it is swept and the round summary shows. */
 const END_HOLD_MS = 1200;
+/** …but never less than the last card needs to land, play its show and be back in its card (up to 2.3 s, D-067). */
+function holdFor(trick: CompletedTrick, least: number): number {
+  const last = trick.cards.at(-1);
+  return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
+}
 
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
@@ -120,19 +126,22 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       return;
     }
     const key = lastKey;
+    const hold = holdFor(view.lastTrick, TRICK_HOLD_MS);
     setHeld({ key, trick: view.lastTrick, sweeping: false });
-    if (!hotseat && view.lastTrick.winner === view.you) play('trick-won', { delay: 350 });
+    if (!hotseat && view.lastTrick.winner === view.you) play('trick-won', { delay: hold - 300 }); // as the last character goes back in
     later(() => {
       setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h));
       play('sweep', { volume: 0.7 });
-    }, TRICK_HOLD_MS);
-    later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_HOLD_MS + TRICK_SWEEP_MS);
+    }, hold);
+    later(() => setHeld((h) => (h?.key === key ? null : h)), hold + TRICK_SWEEP_MS);
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- end of a round: the last trick is held and swept like any other, then the summary shows ----
   // (only when the round ends while you watch; after a reload the summary shows at once)
   const [endHold, setEndHold] = useState<'hold' | 'sweep' | 'done' | null>(null);
   const prevPhase = useRef(view.phase);
+  /** How long the round's last trick is held (0: the round was already over): the score sounds and coins wait for it. */
+  const endHoldMs = useRef(0);
   // A layout effect: the summary must not flash for one frame before the hold starts.
   useLayoutEffect(() => {
     const was = prevPhase.current;
@@ -140,9 +149,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     const ended = view.phase === 'roundOver' || view.phase === 'gameOver' || view.phase === 'duel';
     if (was === 'playing' && ended && view.lastTrick) {
       setEndHold('hold');
-      later(() => setEndHold(reducedMotion() ? 'done' : 'sweep'), END_HOLD_MS);
-      later(() => setEndHold('done'), END_HOLD_MS + TRICK_SWEEP_MS);
-    } else if (!ended) setEndHold(null);
+      const hold = holdFor(view.lastTrick, END_HOLD_MS);
+      endHoldMs.current = hold;
+      later(() => setEndHold(reducedMotion() ? 'done' : 'sweep'), hold);
+      later(() => setEndHold('done'), hold + TRICK_SWEEP_MS);
+    } else {
+      endHoldMs.current = 0;
+      if (!ended) setEndHold(null);
+    }
   }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
   const endHolding = roundOver && (endHold === 'hold' || endHold === 'sweep');
 
@@ -154,6 +168,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       trickCards = held.trick.cards;
       trickMode = 'held';
       winner = held.trick.winner;
+    } else if (view.phase === 'playing' && view.lastTrick && lastKey !== prevLastKey.current) {
+      // Just finished, and not held yet (the effect above runs after this render). Without this the cards would be
+      // gone for a moment and come back as new ones, and every character would play its show again.
+      trickCards = view.lastTrick.cards;
+      trickMode = 'held';
+      winner = view.lastTrick.winner;
     } else if (roundOver && view.lastTrick && endHold !== 'done') {
       trickCards = view.lastTrick.cards;
       trickMode = 'last';
@@ -201,6 +221,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // At the table the calmer "thinking" music plays; leaving the table goes back to the menu music.
   useEffect(() => {
     setMusicScene('game');
+    warmUp();
     return () => setMusicScene('menu');
   }, []);
   const tableRef = useRef<HTMLDivElement>(null);
@@ -211,9 +232,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     const fresh = trickCards.filter((pc) => !seenIds.current.has(pc.card.id));
     seenIds.current = new Set(trickCards.map((pc) => pc.card.id));
     fresh.forEach((pc, i) => {
-      later(() => play('play'), 60 + i * 200);
-      // It lands and its character comes out with its effects (LivingCard, D-064): its voice, then the table shakes at the blow.
-      later(() => cardVoice(pc.card), CARD_LAND_MS + 80 + i * 200);
+      later(() => play('play', { land: CARD_LAND_MS }), i * 200);
+      // It lands, and its character comes out with its effects and its sound (LivingCard); the table shakes at the blow.
       const force = quake(pc.card);
       if (force) later(() => shake(tableRef.current, force === 2), CARD_LAND_MS - 60 + hitMs(pc.card));
     });
@@ -232,13 +252,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     if (!roundOver || !last) return;
     // A duel just ended: the round's coins were already shown when it began.
     if (view.phase === 'gameOver' && view.duel) return void play('game-over', { delay: 2200 });
+    const wait = Math.max(0, endHoldMs.current - 300);
     const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
-    if (view.phase === 'gameOver') play('game-over', { delay: 300 });
-    else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 });
+    if (view.phase === 'gameOver') play('game-over', { delay: 300 + wait });
+    else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 + wait });
     if (mine === null || mine >= 0) {
-      play('coins', { delay: 700 });
-      scoreTone(true);
-    } else scoreTone(false);
+      play('coins', { delay: 700 + wait });
+      scoreTone(true, wait);
+    } else scoreTone(false, wait);
     view.players.forEach((p, i) => {
       const d = last.scoreDelta[p.id] ?? 0;
       later(() => {
@@ -249,7 +270,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         const r = box.getBoundingClientRect();
         scoreEffect(r.left + r.width / 2, r.top + r.height * 0.4, d >= 0);
         if (d > 0) play('chip', { volume: 0.5, rate: 0.9 + i * 0.05 });
-      }, 500 + i * 120);
+      }, 500 + wait + i * 120);
     });
   }, [roundOver, view.phase, last?.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -382,7 +403,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               active={p.id === actor && turnPhase}
               away={offline?.has(p.id) ?? false}
               you={!hotseat && p.id === view.you}
-              delta={roundOver && last ? (last.scoreDelta[p.id] ?? null) : null}
+              delta={roundOver && last && endHold !== 'hold' ? (last.scoreDelta[p.id] ?? null) : null}
               deltaKey={last?.round ?? 0}
               tag={seatTags?.[p.id] ?? null}
               team={p.team}

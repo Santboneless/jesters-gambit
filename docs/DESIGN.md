@@ -30,7 +30,7 @@ The table is a CSS grid with one column and four rows:
   `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
 - **The connection banner** floats over the game instead of pushing it down.
-- **End of a round**: the last trick is held 1.2 s ("Ana wins the trick · Round 3 results in a moment…")
+- **End of a round**: the last trick is held until its last character is back in the card (1.7–2.3 s) ("Ana wins the trick · Round 3 results in a moment…")
   and swept like any other, then the summary pops in opaque (only the backdrop fades). After a reload it
   shows at once.
 
@@ -63,13 +63,17 @@ table). A played high card lands with a small lift and a glow, stronger by tier.
 **Coming to life.** `LivingCard` plays a show of 1.4–1.9 s as a card lands: the character steps out of the card, does the
 one thing only it does, and goes back in. Each is a puppet of separate parts (head, jaw, arms, weapon, wings, tail) with
 joints; `art/moves.ts` holds its move as keyframes per part: wind up slowly, strike fast (`!`), settle. No two characters
-share a move: the King rises and points at you, the Queen snaps her fan open. The name ribbon and the pennant stay in
-front. Nothing moves with reduced motion.
+share a move: the King rises and points at you, the Queen snaps her fan open. In the card it is behind the number and
+the name; out of it, it stands in front of the number (D-067). Nothing moves with reduced motion.
 
 **Effects.** `fx/cardfx.ts` has one scripted effect per character, timed to its move (`hit` is the blow). Rules: same pixel
 size as the character; ink outline, flat colours that cool down with age; start at the mouth, blade or hoof that causes it;
 flashes, rings and explosions go *behind* the character, so its face stays readable. Fewer pieces on phones. Heavy hits
 shake the table (`QUAKE`).
+
+**Sound.** `fx/cardsounds.ts` has one score per character on the same clock as the move and the effects: what you see is
+what you hear (the Hydra's three bites, the Archer's string and then the arrow hitting something off to the right). See
+`tools/sounds/README.md`.
 
 ## Tokens (`:root` in styles.css)
 

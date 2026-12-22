@@ -41,26 +41,16 @@ music is next to the effects, and how much it ducks under each effect, is set in
 `apps/web/src/fx/audio.ts`. Chords: `PROG`/`CHORDS`; tune: `MELODY`; how loud each instrument is: the numbers in `menu()`
 and `table()`. Keep 36 bars at 96 BPM = 90 s (or change `MUSIC_LOOP` in `audio.ts`).
 
-## Rank voices
+## The cards' sounds
 
-Each card rank also has a short generated chiptune "voice" (`apps/web/src/fx/synth.ts`), timed to its move. It is plain code, so tune it there. The effects that go with the moves are in `apps/web/src/fx/cardfx.ts` (see `docs/DESIGN.md`).
+Every character has its own sound, written as a small score in `apps/web/src/fx/cardsounds.ts` and made on the spot with
+Web Audio (no files). Moves (`art/moves.ts`), effects (`fx/cardfx.ts`) and sound start together and use the same times:
+`s.hit` is the blow and `s.f(0.3)` is 30 % of the show, so if you retime a move, the blow of its sound moves with it.
 
-| Rank | Voice |
-|---|---|
-| 1 Gnome | two tiny squeaks |
-| 2 Goblin | cackle |
-| 3 Peasant | soft thud |
-| 4 Archer | bowstring + whoosh |
-| 5 Monk | temple bell |
-| 6 Witch | wobbly falling spell |
-| 7 Knight | steel clank |
-| 8 Crusader | heraldic call |
-| 9 Troll | growl + stomp |
-| 10 Necromancer | eerie sinking chord |
-| 11 Queen | sparkling arpeggio |
-| 12 King | brass fanfare |
-| 13 Dragon | roar + fiery hiss |
-| Wizard (Z) | thunderclap, rising spell, shimmering chord |
-| Jester (N) | slide whistle, hat bells, wah-wah, honk |
-
-Each suit shifts the voice to its own key and tints the effect. Ranks 14–27 (12-player decks) reuse the Troll…Dragon effects at a higher pitch.
+- **Toolbox:** `voice` (a throat with vowels, size and growl), `laugh`, `thud`, `debris`, `metal`, `bell`, `whoosh`, `fire`,
+  `splash`, `bubbles`, `flap`, `zap`, `thunder`, `creak`, `choir`, `brass`, `run`, `glitter`, `coin`, `knock`, `noise`, `tone`.
+- **Notes** are tuned to the music (D minor): `s.maj` and `s.min` are the roots of a chord that fits, a different one per suit.
+- **Loudness:** `LEVEL` evens the cards out as a small speaker plays them (measured above 220 Hz): the Titan is about 5 dB
+  louder than the Gnome, the Wizard loudest. The music dips while a card acts.
+- The recorded slap of a played card is lined up with its landing (`SLAP` in `audio.ts`: when the slap comes in each file).
+- With reduced motion the character stays in the card, but its sound still plays.
