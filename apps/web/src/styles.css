@@ -1288,7 +1288,8 @@ button.mod-more {
 
 /* ---- phones and short screens: a strip of seat chips, the trick as a row ---- */
 @media (max-width: 699px), (max-height: 520px) {
-  .table.game { --hand-zoom: 0.44; --trick-zoom: 0.5; gap: 6px; }
+  /* --hand-boost (table.tsx): bigger cards when you hold only a few, so the dock fills its row. */
+  .table.game { --hand-zoom: calc(0.44 * var(--hand-boost, 1)); --trick-zoom: 0.5; gap: 6px; }
   .game.many-players { --trick-zoom: 0.36; }
   .game .topbar { gap: 6px 8px; padding-bottom: 6px; }
   .game .round { font-size: 20px; }
@@ -1370,7 +1371,7 @@ button.mod-more {
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }
 @media (max-width: 360px) {
-  .table.game { --hand-zoom: 0.4; --trick-zoom: 0.38; }
+  .table.game { --hand-zoom: calc(0.43 * var(--hand-boost, 1)); --trick-zoom: 0.38; } /* cards stay ≥ 64 px wide */
 }
 
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */

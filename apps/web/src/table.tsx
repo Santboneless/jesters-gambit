@@ -330,8 +330,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const wheel = !hotseat && turnPhase ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
   ) : null;
+  const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}>
+    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}
+      style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
@@ -567,6 +569,19 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       </section>
     </div>
   );
+}
+
+/**
+ * Phones: with only a few cards in your hand they are shown bigger (up to 1.6x), as long as the row
+ * fits the screen's width; the table gives up the height. Short screens grow them less.
+ */
+function phoneHandBoost(cards: number): number {
+  if (cards <= 0 || cards > 5) return 1;
+  const byCount = [1.6, 1.6, 1.5, 1.35, 1.22, 1.1][cards]!;
+  const base = window.innerWidth <= 360 ? 0.43 : 0.44;
+  const fits = (window.innerWidth - 40) / (cards * 150 * base);
+  const tall = window.innerHeight >= 720 ? 1.6 : 1.3;
+  return Math.round(Math.max(1, Math.min(byCount, fits, tall)) * 100) / 100;
 }
 
 function Seat(props: {
