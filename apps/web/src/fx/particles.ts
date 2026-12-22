@@ -36,9 +36,11 @@ let last = 0;
 let dpr = 1;
 
 const small = () => typeof window !== 'undefined' && (window.innerWidth < 640 || matchMedia('(pointer: coarse)').matches);
-const cap = () => (small() ? 160 : 450);
-/** Particle count multiplier (phones get about half). */
-const density = () => (small() ? 0.5 : 1);
+const cap = () => (small() ? 220 : 620);
+/** Particle count multiplier (phones get half). */
+const density = () => (small() ? 0.7 : 1.4);
+/** Loose pixels and streaks are drawn finer than their nominal size, to match the 32-px art (D-057). */
+const FINE = 0.68;
 
 function ensureCanvas(): boolean {
   if (typeof document === 'undefined') return false;
@@ -70,7 +72,12 @@ const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.lengt
 
 function add(p: Partial<P> & { x: number; y: number }) {
   if (parts.length >= cap()) return;
-  parts.push({ vx: 0, vy: 0, g: 0, drag: 0, life: 0, max: 0.8, size: 3, grow: 0, color: '#fff', shape: 'px', ...p });
+  const q: P = { vx: 0, vy: 0, g: 0, drag: 0, life: 0, max: 0.8, size: 3, grow: 0, color: '#fff', shape: 'px', ...p };
+  if (q.shape === 'px' || q.shape === 'streak') {
+    q.size *= FINE;
+    q.grow *= FINE;
+  }
+  parts.push(q);
 }
 
 /** Adds a particle that appears after `wait` seconds. */

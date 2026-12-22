@@ -18,7 +18,7 @@ import {
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
-import { SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
@@ -161,7 +161,7 @@ export function Seal({ kind, n }: { kind: string; n: number }) {
     <span className={`xseal ${kind === 'white' ? 'white' : kind === 'black-seal' ? 'penalty' : ''}`}
       style={kind !== 'white' && kind !== 'black-seal' ? suitVars(kind as Parameters<typeof suitVars>[0]) : undefined}
       role="img" aria-label={`${n} ${label}${n === 1 ? '' : 's'}`} title={label}>
-      {kind !== 'white' && kind !== 'black-seal' && <SuitIcon suit={kind as Parameters<typeof SuitIcon>[0]['suit']} size={12} />}
+      {kind !== 'white' && kind !== 'black-seal' && <SuitIcon suit={kind as Parameters<typeof SuitIcon>[0]['suit']} size={14} />}
       {n > 1 && <b>{n}</b>}
     </span>
   );
@@ -257,7 +257,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
                 <span className="seat-name-text">{p.id === me ? 'You' : p.name}</span>
-                {p.isDealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+                {p.isDealer && <DealerCoin />}
                 {seatTags?.[p.id] && <BotBadge tag={seatTags[p.id]!} />}
               </span>
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>

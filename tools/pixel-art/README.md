@@ -5,20 +5,22 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 
 | File | What |
 |---|---|
-| `sprites.py` | 16×16 figures for ranks 1–13, Wizard, Jester, 9×9 suit icons, card-back emblem, palettes |
-| `figures_high.py` | 16×16 figures for ranks 14–30 (Griffin … Titan), merged into `sprites.FIGURES` |
-| `preview.py` | Renders all figures, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14 30` |
-| `kit32.py`, `figures32.py` | 32×32 preview set: a small drawing kit (shapes, automatic ink lines and shading) and all 32 figures drawn with it. `export_ts.py` uses it; `export_ts.py --16` goes back to the 16×16 set |
-| `scenery.py` | Castle tower generator, score shield + 3×5 pixel digits (also used for the design canvas) |
+| `kit32.py` | Small drawing kit: shapes (ellipse, polygon, line, curve) to a letter grid, with automatic ink lines and light from the top left |
+| `figures32.py` | The 32×32 card figures: ranks 1–30, Wizard, Jester |
+| `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, d20, bot and dealer badges, castle tower |
+| `textures.py` | Writes `apps/web/src/art/textures.css`: parchment, paper grain, felt, stars, battlements, card back, corner ornaments of the high cards |
 | `export_ts.py` | Writes `apps/web/src/art/data.ts` |
-| `textures.py` | Writes `apps/web/src/art/textures.css` (parchment edge, paper speckles, stars, battlements) |
+| `preview.py` | Renders the figures, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14 30` |
+| `sprites.py`, `figures_high.py` | The palette and suit colours (in use), and the original 16×16 figures (archive, no longer exported) |
 
-Edit a sprite in `sprites.py` (rows must keep the same length), then run:
+Needs Python with `numpy` and `Pillow`. After changing a drawing, run:
 
 ```sh
 python3 tools/pixel-art/export_ts.py
 python3 tools/pixel-art/textures.py   # only if you changed textures
 ```
+
+Materials (light / main / dark letters) are in `RAMP` in `kit32.py`.
 
 Palette letters: `S`/`s`/`L` = suit main/dark/light (recoloured per suit), `K` outline, `k`/`h` skin,
 `W` white, `Y`/`y` gold, `B`/`b` brown, `M`/`m` metal, `G`/`g` goblin green, `T`/`t` troll, `P`/`p` purple,

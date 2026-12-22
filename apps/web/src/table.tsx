@@ -5,7 +5,8 @@ import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
-import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { D20 } from './art/data.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
@@ -646,7 +647,7 @@ function Seat(props: {
           {name}
           {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
         </span>
-        {dealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+        {dealer && <DealerCoin />}
         {tag && <BotBadge tag={tag} />}
       </span>
       <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
@@ -742,6 +743,8 @@ function BidMeter({ view }: { view: PlayerView }) {
 
 const ROLL_MS = 1400;
 
+const D20_PALETTE = { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y: '#b8862b', u: '#8a5f14' };
+
 /**
  * Tie for first place (RULES.md §8): the tied players guess a number in turn, then the server rolls
  * a d20. The newest roll tumbles for a moment before its number shows, and guessing waits for it.
@@ -798,6 +801,7 @@ function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
       <p className="duel-who">{names.slice(0, -1).join(', ')} and {names.at(-1)}</p>
       <div className="duel-row">
         <div className={`d20 ${rolling ? 'rolling' : ''} ${lastRoll?.winner && !rolling ? 'hit' : ''}`} aria-hidden="true">
+          <Sprite rows={D20} palette={D20_PALETTE} smooth />
           <span>{rolling ? face : (lastRoll?.result ?? '?')}</span>
         </div>
         <ul className="duel-guesses">

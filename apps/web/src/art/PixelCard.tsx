@@ -66,7 +66,7 @@ export function MiniCard({ card }: { card: Card }) {
   return (
     <span className="mcard" style={suitVars(card.suit)} role="img" aria-label={name} title={name}>
       <b>{card.rank}</b>
-      <SuitIcon suit={card.suit} size={12} />
+      <SuitIcon suit={card.suit} size={14} />
     </span>
   );
 }

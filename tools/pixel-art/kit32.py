@@ -1,8 +1,12 @@
-"""Tiny drawing kit for 32x32 figures: shapes -> letter grid, with automatic ink lines and shading.
-Coordinates are in pixels, 0..32, continuous (pixel x covers x..x+1)."""
+"""Tiny drawing kit: shapes -> letter grid, with automatic ink lines and shading. 32x32 by default;
+`canvas(w, h)` changes the size (icons, shields). Coordinates are in pixels, continuous
+(pixel x covers x..x+1)."""
 import numpy as np
 from PIL import Image, ImageDraw
 Z = 8
+SIZE = [32, 32]  # width, height
+
+def canvas(w=32, h=32): SIZE[:] = [w, h]
 RAMP = {  # material: (light, main, dark)
  'suit': 'LSs', 'skin': 'akh', 'white': 'WWw', 'gold': 'FYy', 'brown': 'xBb', 'metal': 'VMm', 'green': 'iGg',
  'troll': 'jTt', 'purple': 'lPp', 'dark': 'fDd', 'stone': 'INn', 'teal': 'uQq', 'bone': 'HEe', 'fur': 'zCc',
@@ -11,14 +15,14 @@ EXTRA = {'a': '#ffe2c4', 'x': '#b27c46', 'V': '#f4f8fc', 'i': '#b8de6c', 'j': '#
          'I': '#cdc8ba', 'u': '#7bd3ca', 'H': '#fbf5df', 'z': '#e9c08a', 'r': '#9c2417'}
 
 def _img(): 
-    im = Image.new('L', (32*Z, 32*Z)); return im, ImageDraw.Draw(im)
-def _mask(im): return np.asarray(im.resize((32, 32), Image.BOX)) > 127
+    im = Image.new('L', (SIZE[0]*Z, SIZE[1]*Z)); return im, ImageDraw.Draw(im)
+def _mask(im): return np.asarray(im.resize(tuple(SIZE), Image.BOX)) > 127
 def el(cx, cy, rx, ry):
     im, d = _img(); d.ellipse([(cx-rx)*Z, (cy-ry)*Z, (cx+rx)*Z-1, (cy+ry)*Z-1], fill=255); return _mask(im)
 def po(*p):
     im, d = _img(); d.polygon([(x*Z, y*Z) for x, y in p], fill=255); return _mask(im)
 def re(x0, y0, x1, y1):
-    m = np.zeros((32, 32), bool); m[y0:y1, x0:x1] = True; return m
+    m = np.zeros((SIZE[1], SIZE[0]), bool); m[y0:y1, x0:x1] = True; return m
 def ln(w, *p):
     im, d = _img(); q = [(x*Z, y*Z) for x, y in p]; d.line(q, fill=255, width=int(w*Z))
     for x, y in q: d.ellipse([x-w*Z/2, y-w*Z/2, x+w*Z/2-1, y+w*Z/2-1], fill=255)
@@ -35,12 +39,12 @@ def cv(w, *p, w2=None, n=28):
     return _mask(im)
 def mir(m): return m | m[:, ::-1]
 def sh(m, dx, dy):
-    o = np.zeros_like(m); H = 32
-    o[max(0,dy):H+min(0,dy), max(0,dx):H+min(0,dx)] = m[max(0,-dy):H+min(0,-dy), max(0,-dx):H+min(0,-dx)]; return o
+    o = np.zeros_like(m); H, W = m.shape
+    o[max(0,dy):H+min(0,dy), max(0,dx):W+min(0,dx)] = m[max(0,-dy):H+min(0,-dy), max(0,-dx):W+min(0,-dx)]; return o
 def ring(m): return (sh(m,1,0)|sh(m,-1,0)|sh(m,0,1)|sh(m,0,-1)) & ~m
 
 class Art:
-    def __init__(s): s.g = np.full((32, 32), '.', dtype='<U1')
+    def __init__(s): s.g = np.full((SIZE[1], SIZE[0]), '.', dtype='<U1')
     def p(s, m, mat, ink=True, light=1, dark=2, clip=None):
         """Paint a part: ink line around it, lit from the top left, shaded bottom right."""
         if clip is not None: m = m & clip
@@ -58,7 +62,7 @@ class Art:
         """Stamp letters ('.' = leave)."""
         for j, r in enumerate(rows):
             for i, c in enumerate(r):
-                if c != '.' and 0 <= x+i < 32 and 0 <= y+j < 32: s.g[y+j, x+i] = c
+                if c != '.' and 0 <= x+i < SIZE[0] and 0 <= y+j < SIZE[1]: s.g[y+j, x+i] = c
     def eyes(s, x1, x2, y, ch='K', glint='W'):
         for x in (x1, x2): s.t(x, y, glint+ch, ch+ch)
     def rows(s): return [''.join(r) for r in s.g]

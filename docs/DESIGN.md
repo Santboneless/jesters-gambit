@@ -54,7 +54,7 @@ chip's own font; below 12 px it is cut with "…" and the full name is the chip'
 `PixelCard` sets `data-tier` on ranks 14–30; everything else is CSS. **legendary** 14–19: silver pixel
 filigree in the four corners; **mythic** 20–25: gold corners, and on the table a slow shimmer and a gold
 glow; **divine** 26–30: pearl corners and an iridescent ring inside the suit ring that slowly cycles on
-the table. The ornaments are generated 12×12 pixel SVGs on the suit ring, under the rank and suit (which
+the table. The ornaments are generated 24×24 pixel SVGs (`textures.css`) on the suit ring, under the rank and suit (which
 stay on top). In the hand they are still; on the table a played high card also lifts and glows once
 (stronger by tier). Nothing moves with reduced motion.
 

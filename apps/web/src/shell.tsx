@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
+import { BOT_ICON } from './art/data.ts';
 import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
@@ -245,14 +246,12 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
 
 // ---- seats -----------------------------------------------------------------------------------
 
-const BOT_ICON = ['...Y...', '...K...', 'KKKKKKK', 'KMMMMMK', 'KMRMRMK', 'KMMMMMK', 'KMKKKMK', 'KKKKKKK'];
-
 /** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
 export function BotBadge({ tag }: { tag: string }) {
   const standIn = /PLAYING/i.test(tag);
   return (
     <span className={`seat-tag ${standIn ? 'stand-in' : ''}`} role="img" aria-label={tag} title={tag}>
-      <Sprite rows={BOT_ICON} />
+      <Sprite rows={BOT_ICON} smooth />
       {standIn && <span aria-hidden="true">bot</span>}
     </span>
   );

@@ -273,14 +273,14 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
         <section className="panel choice" aria-labelledby="choice-bots">
           <h2 id="choice-bots">Play against bots</h2>
           <p className="muted">Solo, right here: easy, medium or hard computer players.</p>
-          <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={72} /></div>
+          <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={96} /></div>
           <button className="primary" onClick={onSolo}>Play vs bots</button>
         </section>
       </div>
 
       <div className="home-foot">
         <button className="rules-btn" onClick={() => onRules()}>
-          <Sprite rows={EMBLEM} size={22} /> How to play
+          <Sprite rows={EMBLEM} size={26} smooth /> How to play
         </button>
       </div>
 
