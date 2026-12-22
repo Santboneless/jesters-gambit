@@ -13,21 +13,50 @@ The table is a CSS grid with one column and four rows:
 ```
 ┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · Menu
 │ arena: seats around an oval table, the trick inside   │  minmax(0, 1fr): takes what is left
-├ action bar ───────────────────────────────────────────┤  auto: [turn wheel] [prompt + controls] [help]
+├ action bar ───────────────────────────────────────────┤  auto: turn wheel above [prompt + controls] · [help]
 └ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
 ```
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
   Menu stay usable. The action bar hides while it shows (except during the dice duel, which lives there).
-- **Turn wheel**: in the action bar's left cell; it only exists while someone has to bid, play, choose
+- **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
+  kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
   trump or adjust bids, so it never shows over a summary or the duel. On phones it sits on the table's
-  bottom edge (inside the felt, which keeps that strip free) and stays away when the table is too short
-  (container query on `.arena .trick`).
-- **Hand dock**: cards are scaled with `--hand-zoom` and overlap just enough to fit:
+  bottom edge when the trick area is at least 200 px tall (the trick keeps that strip free), else above
+  the prompt (`useWheelPlace` in `shell.tsx`). See "Turn wheel" below.
+- **Hand dock**: cards are scaled with `--hand-zoom` (phones: × `--hand-boost`, up to 1.6 with five
+  cards or fewer, never wider than the row; at least 64 px wide) and overlap just enough to fit:
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
   `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
 - **The connection banner** floats over the game instead of pushing it down.
+- **End of a round**: the last trick is held 1.2 s ("Ana wins the trick · Round 3 results in a moment…")
+  and swept like any other, then the summary pops in opaque (only the backdrop fades). After a reload it
+  shows at once.
+
+## Turn wheel (`turnwheel.tsx`, D-054)
+
+Three fixed slots, as shares of the wheel's width: margin 2% · before 26% · gap 3% · **now 38%** · gap 3% ·
+next 26% · margin 2%. The wheel is a reel: every seat sits on a strip in turn order at one slot pitch
+(38/2 + 3 + 26/2 = 35% of the width), and the strip slides so names pass through the slots; a name's chip
+width and font interpolate between the slot sizes, and past a side slot it shrinks into the rim with its
+outer edge fixed, so no two chips ever overlap and none leaves the wheel (an e2e test checks this at
+1366×768, 390×844 and 320×700 with 20-character names). Names tilt at most 5°.
+
+Fitting: each name gets the largest font that fits its slot, from `--tw-font-now` (`--fs-l`, phones
+`--fs-m`) or `--tw-font-side` (`--fs-m`, phones `--fs-s`) down to 12 px, measured on a canvas with the
+chip's own font; below 12 px it is cut with "…" and the full name is the chip's title. Width 520 px
+(phones 400 px), never wider than its slot; the rim and spokes turn with the reel as decoration.
+"You" for yourself; gold-on-plum (red for you) for the player to act.
+
+## High cards 14–30: tiers (D-055)
+
+`PixelCard` sets `data-tier` on ranks 14–30; everything else is CSS. **legendary** 14–19: silver pixel
+filigree in the four corners; **mythic** 20–25: gold corners, and on the table a slow shimmer and a gold
+glow; **divine** 26–30: pearl corners and an iridescent ring inside the suit ring that slowly cycles on
+the table. The ornaments are generated 12×12 pixel SVGs on the suit ring, under the rank and suit (which
+stay on top). In the hand they are still; on the table a played high card also lifts and glows once
+(stronger by tier). Nothing moves with reduced motion.
 
 ## Tokens (`:root` in styles.css)
 
@@ -52,7 +81,8 @@ and `--k`; CSS does the rest:
 
 ```
 seat:   left = 50% + cos · (50% − seat-hw)          top = 50% + sin · (50% − seat-hh)
-card:   left = 50% + cos · (50% − seat-hw) · 0.5     top = 50% + sin · max(0, 50% − 2·seat-hh − card-hh)
+card:   left = 50% + cos · min((50% − seat-hw) · 0.5, 50% − 2·seat-hw − card-hw)
+        top  = 50% + sin · max(0, 50% − 2·seat-hh − card-hh)
 ```
 
 The seat ellipse is inset by half a plaque, so plaques never leave the arena whatever its size; cards
@@ -60,6 +90,8 @@ lie on an inner ellipse that clears the top and bottom plaques, tilted −7°…
 A card slides in from its player's seat (`card-from-seat`) and a finished trick is swept to the
 winner's seat (`sweep-to-winner`, using the winner's `--wcos` / `--wsin`). The felt oval is inset by
 the same half-plaque, so the plaques sit on its rim. 7–12 players: smaller plaques, bids as "won/bid".
+The owner's name is drawn inside the card's bottom edge, at most as wide as the card (phones: below
+it, in the rows). The TURN tab and the round's +/− points sit on the plaque's top edge, like file tabs.
 
 Plaques show: shield with the score, name (ellipsis), dealer coin, bot icon (level in its label),
 team colour (left border + badge), bid/won pips (■ won toward the bid, □ still needed, red ✕ beyond
@@ -72,15 +104,17 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 | Width / height | Layout |
 |---|---|
 | ≥ 1500 × 950 | bigger cards (`--hand-zoom` 0.8, `--trick-zoom` 0.62) |
-| ≥ 700 wide | oval table with plaques; action bar in three cells (wheel · prompt · help) |
+| ≥ 700 wide | oval table with plaques; action bar: wheel above the prompt in a centre column at least 560 px wide, help on the right |
+| ≥ 700 wide, portrait, ≥ 900 high (tablets) | the table's height is capped at 76vw (a rounder table) and cards are bigger (0.8 / 0.56) |
 | height ≤ 700 (and ≥ 700 wide) | smaller cards (0.52 / 0.44) |
-| < 700 wide **or** ≤ 520 high (`COMPACT_QUERY`) | seats become one scrolling strip of chips in turn order from the player after you (you last; the active chip scrolls into view); the trick is a centred row on the felt; top bar: round, trump and Menu first, badges collapse into "+N" |
+| < 700 wide **or** ≤ 520 high (`COMPACT_QUERY`) | seats become one scrolling strip of chips in turn order from the player after you (you last); it snaps to whole chips, fades at an edge where more hide, and shows the active chip with its left neighbour; the trick is a centred row on the felt; top bar: round, trump and Menu first, badges collapse into "+N" |
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
-| ≤ 360 wide | smallest cards (0.4 / 0.38) |
+| ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
 Menus keep the castle frame. Home: hero, then "Play with friends" and "Play against bots" side by
 side (stacked below 640 px). Solo setup and lobby: two columns down to 860 px; on phones the Start row
-sticks to the bottom of the screen.
+sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
+come first, then the players and "Add a computer player", then the rules.
 
 ## Future ideas (not done)
 
@@ -90,7 +124,7 @@ sticks to the bottom of the screen.
 - Landscape phones get the compact layout; a dedicated landscape layout (seats on the sides) would use
   the width better.
 - Plaques could grow with the arena on very large screens (they are fixed-size now).
-- 12 players on a 1366 × 768 screen: the cards of neighbouring seats can overlap a little; a smaller
-  inner ellipse or two card rings would help.
+- 12 players on a 1366 × 768 screen: the cards of neighbouring seats on the sides still overlap (the
+  inner ellipse is flat there); two card rings or a row per side would help.
 - Remember the trump popover state and add a keyboard shortcut for it.
 - A felt colour per room (or per mode) and a seat-order preview in the lobby.
