@@ -26,8 +26,8 @@ type View = 'main' | 'scores' | 'sound' | 'new' | 'leave' | 'end';
 
 function MenuIcon() {
   return (
-    <svg viewBox="0 0 10 10" width="18" height="18" shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M1 2h8v1H1zM1 4.5h8v1H1zM1 7h8v1H1z" fill="currentColor" />
+    <svg viewBox="0 0 20 20" width="20" height="20" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M3 3h14v1h1v1h-1v1H3V5H2V4h1zM3 9h14v1h1v1h-1v1H3v-1H2v-1h1zM3 15h14v1h1v1h-1v1H3v-1H2v-1h1z" fill="currentColor" />
     </svg>
   );
 }

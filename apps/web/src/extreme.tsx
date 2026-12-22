@@ -18,14 +18,14 @@ import {
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
-import { SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
 import { play, setMusicScene } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
+import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 const YOU = 'you';
@@ -161,7 +161,7 @@ export function Seal({ kind, n }: { kind: string; n: number }) {
     <span className={`xseal ${kind === 'white' ? 'white' : kind === 'black-seal' ? 'penalty' : ''}`}
       style={kind !== 'white' && kind !== 'black-seal' ? suitVars(kind as Parameters<typeof suitVars>[0]) : undefined}
       role="img" aria-label={`${n} ${label}${n === 1 ? '' : 's'}`} title={label}>
-      {kind !== 'white' && kind !== 'black-seal' && <SuitIcon suit={kind as Parameters<typeof SuitIcon>[0]['suit']} size={12} />}
+      {kind !== 'white' && kind !== 'black-seal' && <SuitIcon suit={kind as Parameters<typeof SuitIcon>[0]['suit']} size={14} />}
       {n > 1 && <b>{n}</b>}
     </span>
   );
@@ -234,6 +234,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
+  const trickRef = useRef<HTMLElement>(null);
+  const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
     <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>
@@ -255,7 +257,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
                 <span className="seat-name-text">{p.id === me ? 'You' : p.name}</span>
-                {p.isDealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+                {p.isDealer && <DealerCoin />}
                 {seatTags?.[p.id] && <BotBadge tag={seatTags[p.id]!} />}
               </span>
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
@@ -267,11 +269,11 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           ))}
         </section>
 
-        <section className="trick" aria-label="Trick">
+        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
           )}
-          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {roundOver && last && (
@@ -303,7 +305,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </section>
 
       <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite">
-        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {!roundOver && <h2>{prompt}</h2>}
           {error && <p className="error">{error}</p>}

@@ -10,6 +10,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
+import { BOT_ICON } from './art/data.ts';
 import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
@@ -71,6 +72,21 @@ export function seatSpots(ids: string[], meId: string | null): Map<string, Spot>
 }
 
 /**
+ * Where the cards lie with 6 or more players: two rows, the far half of the table above and the near half
+ * below, each in the seats' left-to-right order and evenly spread. x runs from -1 (left) to 1 (right).
+ */
+export function trickRows(spots: Map<string, Spot>): Map<string, { x: number; y: -1 | 1; n: number }> {
+  // The seat straight to the left belongs to the near row, the one straight to the right to the far row.
+  const near = (s: Spot) => s.sin > 0.05 || (s.sin > -0.05 && s.cos < 0);
+  const out = new Map<string, { x: number; y: -1 | 1; n: number }>();
+  for (const y of [-1, 1] as const) {
+    const row = [...spots].filter(([, s]) => near(s) === (y === 1)).sort((a, b) => a[1].cos - b[1].cos);
+    row.forEach(([id], i) => out.set(id, { x: row.length > 1 ? (2 * i) / (row.length - 1) - 1 : 0, y, n: row.length }));
+  }
+  return out;
+}
+
+/**
  * CSS variables for a seat: its direction on the table (desktop) and its order in the chip strip
  * (phones: turn order starting with the player after you, you last).
  */
@@ -92,14 +108,61 @@ export function useCompactLayout(): boolean {
   return compact;
 }
 
-/** On phones the seats are a scrolling strip: keep the active chip in view. */
+/** A trick area at least this tall (phones) keeps its bottom edge free for the turn wheel. */
+const WHEEL_EDGE_MIN_PX = 200;
+/**
+ * Where the turn wheel goes: 'bar' (centred above the prompt: desktop, tablet, and phones whose
+ * table is too short) or 'edge' (phones: on the table's bottom edge, which the trick keeps free).
+ */
+export function useWheelPlace(trick: RefObject<HTMLElement | null>, compact: boolean): 'bar' | 'edge' {
+  const [tall, setTall] = useState(true);
+  useLayoutEffect(() => {
+    const el = trick.current;
+    if (!compact || !el) return;
+    const check = () => setTall(el.clientHeight >= WHEEL_EDGE_MIN_PX);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [trick, compact]);
+  return compact && tall ? 'edge' : 'bar';
+}
+
+/**
+ * On phones the seats are a scrolling strip of chips. It snaps to whole chips, fades at an edge
+ * where more chips hide, and keeps the active chip in view with its left neighbour before it, so
+ * the strip never starts with a chip cut in half.
+ */
 export function useActiveChipInView(strip: RefObject<HTMLElement | null>, activeId: string | null): void {
   useEffect(() => {
     const el = strip.current;
+    if (!el) return;
+    const edges = () => {
+      const more = el.scrollWidth > el.clientWidth + 1;
+      el.classList.toggle('more-left', more && el.scrollLeft > 2);
+      el.classList.toggle('more-right', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    edges();
+    el.addEventListener('scroll', edges, { passive: true });
+    const ro = new ResizeObserver(edges);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', edges);
+      ro.disconnect();
+    };
+  }, [strip]);
+  useEffect(() => {
+    const el = strip.current;
     if (!el || !activeId || el.scrollWidth <= el.clientWidth + 1) return;
-    const chip = el.querySelector<HTMLElement>(`[data-seat="${CSS.escape(activeId)}"]`);
+    // The chips' visual order (CSS order), left to right.
+    const chips = [...el.querySelectorAll<HTMLElement>('[data-seat]')].sort((a, b) => a.offsetLeft - b.offsetLeft);
+    const i = chips.findIndex((c) => c.dataset.seat === activeId);
+    const chip = chips[i];
     if (!chip) return;
-    const left = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+    const pad = chips[0]!.offsetLeft;
+    let left = (chips[i - 1] ?? chip).offsetLeft - pad;
+    if (chip.offsetLeft + chip.offsetWidth - left > el.clientWidth) left = chip.offsetLeft - pad;
+    left = Math.min(left, el.scrollWidth - el.clientWidth);
     el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [strip, activeId]);
 }
@@ -198,14 +261,12 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
 
 // ---- seats -----------------------------------------------------------------------------------
 
-const BOT_ICON = ['...Y...', '...K...', 'KKKKKKK', 'KMMMMMK', 'KMRMRMK', 'KMMMMMK', 'KMKKKMK', 'KKKKKKK'];
-
 /** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
 export function BotBadge({ tag }: { tag: string }) {
   const standIn = /PLAYING/i.test(tag);
   return (
     <span className={`seat-tag ${standIn ? 'stand-in' : ''}`} role="img" aria-label={tag} title={tag}>
-      <Sprite rows={BOT_ICON} />
+      <Sprite rows={BOT_ICON} smooth />
       {standIn && <span aria-hidden="true">bot</span>}
     </span>
   );
@@ -249,7 +310,8 @@ function tilt(id: string): number {
 /**
  * The played cards. On the oval table each card lies between the centre and its player's seat
  * (and slides in from that seat); a finished trick is swept toward the winner's seat.
- * On phones they are a simple centred row.
+ * With 4 players the far card and yours shift apart sideways (a pinwheel); with 6 or more, the cards lie
+ * in two rows (trickRows). On phones they are a simple centred row.
  */
 export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
   cards: PlayedCard[];
@@ -259,11 +321,15 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
   nameOf: (id: string) => string;
 }) {
   const w = winner ? spots.get(winner) : undefined;
+  const rows = spots.size > 5 ? trickRows(spots) : null;
   return (
-    <div className={`trick-cards ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
+    <div className={`trick-cards ${rows ? 'rows' : spots.size === 4 ? 'pinwheel' : ''} ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
       {cards.map((pc) => {
         const s = spots.get(pc.playerId);
-        const style = s ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties) : undefined;
+        const r = rows?.get(pc.playerId);
+        const style = s
+          ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg`, ...(r ? { '--tx': r.x, '--ty': r.y, '--tn': r.n } : {}) } as CSSProperties)
+          : undefined;
         return (
           <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
             <span className="cardwrap">

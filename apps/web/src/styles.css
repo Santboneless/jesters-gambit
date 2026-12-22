@@ -94,7 +94,7 @@ h1, h2 { line-height: 1.15; }
   margin: 0 auto 24px; padding: 32px 40px;
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   background-clip: padding-box;
-  border: 24px solid transparent; border-image: var(--tex-parchment-edge) 8 round;
+  border: 24px solid transparent; border-image: var(--tex-parchment-edge) 12 round;
 }
 @media (min-width: 1100px) {
   :root { --tower-w: clamp(150px, 14vw, 230px); }
@@ -216,26 +216,30 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   .setup-actions .primary { flex: 1 1 100%; }
   .setup-actions button:not(.primary) { min-height: 44px; padding: 4px 12px; font-size: 17px; }
   .setup-actions > p { margin: 0; flex: 1 1 100%; }
+  /* Whatever gets focus scrolls clear of the sticky Start bar. */
+  html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
 
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ---------------- */
 .cardwrap { display: inline-block; line-height: 0; }
 .pcard {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  width: 150px; height: 216px; padding-top: 50px; line-height: normal;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  width: 150px; height: 216px; padding-top: 42px; line-height: normal;
   background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 8px;
   box-shadow: inset 0 0 0 4px var(--s, #7a55b0), 0 6px 0 #0f0b09;
 }
-.pc-corner { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pc-corner { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pc-corner b { font-size: 32px; line-height: 1; font-weight: 700; color: var(--sd); }
-.pc-corner svg { width: 16px; height: 16px; display: block; }
+.pc-corner svg { width: 22px; height: 22px; display: block; }
 .pcard .tl { top: 9px; left: 11px; }
 .pcard .br { bottom: 9px; right: 11px; transform: rotate(180deg); }
+.pcard .pc-corner.br { flex-direction: row; align-items: flex-start; gap: 5px; } /* beside the rank, clear of the name */
+.pcard .pc-corner.br b { font-size: 26px; }
 .pc-art {
-  width: 92px; height: 92px; display: flex; align-items: center; justify-content: center;
+  width: 108px; height: 108px; flex: none; display: flex; align-items: center; justify-content: center;
   background: var(--st, #e6dcf2); border: 3px solid var(--ink);
 }
-.pc-sprite { width: 80px; height: 80px; display: block; }
+.pc-sprite { width: 102px; height: 102px; display: block; } /* the illustration fills its frame */
 .pc-name { font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .pc-letter { position: absolute; font-size: 36px; line-height: 1; font-weight: 700; }
 .pcard.wizard { background: var(--plum); color: var(--gold); box-shadow: inset 0 0 0 4px var(--gold), 0 6px 0 #0f0b09; }
@@ -248,10 +252,57 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .pcard.unknown .pc-sprite { width: 64px; height: 64px; }
 .pcard.back {
   justify-content: center; padding: 0;
-  background-color: #23304a; background-image: repeating-conic-gradient(#2c3c5d 0% 25%, #23304a 0% 50%); background-size: 16px 16px;
+  background-color: #263350; background-image: var(--tex-cardback); background-size: 48px 48px; background-position: center;
   box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 0 8px var(--ink), 0 6px 0 #0f0b09;
 }
 .pc-emblem { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; background: #23304a; border: 3px solid var(--gold); }
+
+/* ---- tier frames of the high cards 14–30 (D-055), keyed by data-tier on .pcard ----------------
+   legendary 14–19: silver filigree corners · mythic 20–25: gold corners and a slow shimmer ·
+   divine 26–30: pearl corners and an iridescent edge that slowly cycles. The corners sit on the
+   suit ring, clear of the rank and suit; in the hand they stay still, on the table they move. */
+/* The corner ornaments (--tier-tl … --tier-br, 24x24 pixels per tier) are generated: art/textures.css. */
+.pcard[data-tier] { --c: 28px; }
+.pcard[data-tier] .pc-corner { z-index: 2; } /* rank and suit stay above the ornaments and the shimmer */
+.pcard[data-tier]::before {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none;
+  background: var(--tier-tl) left top / var(--c) var(--c), var(--tier-tr) right top / var(--c) var(--c),
+    var(--tier-bl) left bottom / var(--c) var(--c), var(--tier-br) right bottom / var(--c) var(--c);
+  background-repeat: no-repeat; image-rendering: pixelated;
+}
+/* mythic: a band of light sweeps across now and then (table only) */
+.pcard[data-tier='mythic']::after {
+  content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 4px; opacity: 0;
+  background: linear-gradient(115deg, transparent 38%, rgba(255, 246, 214, 0.5) 47%, rgba(255, 255, 255, 0.7) 50%, transparent 62%) no-repeat;
+  background-size: 300% 100%;
+}
+/* divine: an iridescent ring just inside the suit ring */
+.pcard[data-tier='divine']::after {
+  content: ''; position: absolute; inset: 4px; z-index: 1; pointer-events: none;
+  border: 4px solid transparent;
+  border-image: linear-gradient(135deg, #ff5fc1, #ffd23f, #3fe0a0, #3fb2ff, #9b6bff, #ff5fc1) 1;
+}
+/* On the table: thicker corners, the shimmer and the slow colour cycle, and a soft glow. */
+.trick .pcard[data-tier] { --c: 34px; }
+.trick .pcard[data-tier='mythic']::after { opacity: 1; animation: tier-shimmer 3.6s ease-in-out infinite; }
+.trick .pcard[data-tier='divine']::after { animation: tier-iris 5s linear infinite; }
+.trick .pcard[data-tier='mythic'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 14px 2px rgba(247, 211, 107, 0.55); }
+.trick .pcard[data-tier='divine'] { box-shadow: inset 0 0 0 4px var(--s), 0 6px 0 #0f0b09, 0 0 16px 3px rgba(195, 154, 245, 0.55); }
+/* A played high card lands with a small lift and a glow, stronger by tier (H3). */
+.trick .pcard[data-tier='legendary'] { animation: tier-in 0.5s ease-out 0.3s backwards; --lift: -6px; --pop: 1.04; --glow: rgba(228, 233, 239, 0.9); }
+.trick .pcard[data-tier='mythic'] { animation: tier-in 0.6s ease-out 0.3s backwards; --lift: -9px; --pop: 1.07; --glow: rgba(247, 211, 107, 0.95); }
+.trick .pcard[data-tier='divine'] { animation: tier-in 0.75s ease-out 0.3s backwards; --lift: -12px; --pop: 1.1; --glow: rgba(255, 248, 232, 1); }
+@keyframes tier-in {
+  0% { translate: 0 0; scale: 1; filter: none; }
+  35% { translate: 0 var(--lift); scale: var(--pop); filter: brightness(1.2) drop-shadow(0 0 10px var(--glow)); }
+  100% { translate: 0 0; scale: 1; filter: none; }
+}
+@keyframes tier-shimmer { 0%, 35% { background-position: 100% 0; } 75%, 100% { background-position: 0 0; } }
+@keyframes tier-iris { to { filter: hue-rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) {
+  .trick .pcard[data-tier], .trick .pcard[data-tier]::after { animation: none !important; }
+  .trick .pcard[data-tier='mythic']::after { opacity: 0; }
+}
 
 /* ---- game table ------------------------------------------------------------------- */
 .bar { width: 100%; display: flex; flex-wrap: wrap; gap: 10px 16px; align-items: center; justify-content: space-between; }
@@ -267,8 +318,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .shield-svg { display: block; width: 80px; height: 88px; }
 .seat-name { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 4px 6px; font-size: 20px; font-weight: 700; overflow-wrap: anywhere; }
 .dealer {
-  display: inline-flex; width: 20px; height: 20px; align-items: center; justify-content: center;
-  background: var(--gold); border: 2px solid var(--ink); font-size: 16px; font-weight: 700;
+  display: inline-flex; width: 22px; height: 22px;
 }
 .seat-stats { font-size: 16px; color: var(--muted); }
 .seat.away { opacity: 0.6; }
@@ -332,14 +382,11 @@ button.bid { min-width: 48px; font-size: 24px; }
 .duel-who { font-size: 20px; font-weight: 700; }
 .duel-row { display: flex; align-items: center; justify-content: center; gap: 18px 28px; flex-wrap: wrap; }
 .d20 {
-  width: 108px; height: 120px; display: flex; align-items: center; justify-content: center; flex: none;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: var(--ink);
+  position: relative; width: 108px; height: 120px; display: flex; align-items: center; justify-content: center; flex: none;
 }
+.d20 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
 .d20 span {
-  width: 96px; height: 108px; display: flex; align-items: center; justify-content: center;
-  clip-path: polygon(50% 0, 100% 25%, 100% 75%, 50% 100%, 0 75%, 0 25%);
-  background: linear-gradient(160deg, var(--gold-light), var(--gold) 55%, #b98a1f); font-size: 44px; font-weight: 700; color: var(--ink);
+  position: relative; padding-top: 6px; font-size: 34px; font-weight: 700; color: var(--ink);
 }
 .d20.rolling { animation: d20-tumble 0.35s linear infinite; }
 .d20.hit { animation: d20-hit 0.6s ease-out 2; }
@@ -409,7 +456,7 @@ button.bid { min-width: 48px; font-size: 24px; }
   .duel { padding: 10px 8px; }
   .duel-picks { grid-template-columns: repeat(5, 48px); }
   .d20 { width: 86px; height: 96px; }
-  .d20 span { width: 76px; height: 86px; font-size: 34px; }
+  .d20 span { padding-top: 4px; font-size: 27px; }
   .sheet th, .sheet td { padding: 3px 6px; }
 }
 
@@ -462,7 +509,7 @@ button.bid { min-width: 48px; font-size: 24px; }
 
 .hand.dealing .cardbtn { animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards; animation-delay: calc(var(--i) * 70ms); }
 .trump-card, .trump-empty { animation: flip-in 0.6s ease-out 0.35s backwards; }
-.summary tbody tr { animation: row-in 0.35s ease-out backwards; animation-delay: calc(0.4s + var(--i) * 90ms); }
+.summary tbody tr { animation: row-in 0.3s ease-out backwards; animation-delay: calc(0.15s + var(--i) * 70ms); }
 .shield-frame { position: relative; }
 .shield-frame.counting .shield-svg { animation: shield-bump 0.35s ease-in-out infinite; }
 .delta {
@@ -697,7 +744,7 @@ h2.ribbon {
 .ready-mark.no { background: #e9dcc0; color: #6b5a44; }
 .plist li .ready-mark { margin-left: auto; }
 .badge.clash { background: #c8352a; color: #fff; }
-.you-box { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 2px dashed #b8a27a; }
+.you-box { display: grid; gap: 8px; }
 .you-box .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .you-box input { flex: 1 1 160px; }
 .ready-btn { justify-self: start; font-size: 22px; padding: 10px 18px; }
@@ -895,48 +942,49 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .rules-foot { gap: 10px; flex-wrap: wrap; }
 .rules .bar { justify-content: flex-start; }
 
-/* ---- turn wheel (turnwheel.tsx): previous · current · next, over the top of the prompt ------- */
+/* ---- turn wheel (turnwheel.tsx): before · NOW · next in three fixed slots (D-054) ----------------
+   The slots are shares of the wheel's width (turnwheel.tsx: SIDE, CENTRE, GAP, MARGIN); every name is
+   fitted to its slot (largest font from --tw-font-now / --tw-font-side down to 12 px, then "…"). */
 .prompt { position: relative; }
 .turn-wheel {
-  --tw-r: 230px;
-  position: absolute; left: 50%; bottom: calc(100% + 4px); z-index: 15; width: min(400px, calc(100vw - 24px)); height: 104px;
-  transform: translateX(-50%); overflow: hidden; pointer-events: none;
+  --tw-font-now: var(--fs-l);
+  --tw-font-side: var(--fs-m);
+  position: relative; width: min(520px, 100%); height: 74px; margin: 0 auto; overflow: hidden; pointer-events: none;
   animation: tw-in 0.25s ease-out;
-  /* the strip fades out at both ends, so only the three nearest names read clearly */
-  -webkit-mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
-  mask-image: linear-gradient(90deg, transparent, #000 12%, #000 88%, transparent);
 }
-.turn-wheel.out { opacity: 0; transform: translateX(-50%) translateY(6px); transition: opacity 0.35s, transform 0.35s; }
+.turn-wheel.out { opacity: 0; transform: translateY(6px); transition: opacity 0.35s, transform 0.35s; }
 /* The rim: a big wooden ring whose top arc shows; its spokes turn with the names. */
 .tw-rim {
-  position: absolute; left: calc(50% - var(--tw-r)); top: 30px; width: calc(2 * var(--tw-r)); height: calc(2 * var(--tw-r));
-  border-radius: 50%; border: 10px solid var(--wood); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
+  position: absolute; left: 50%; top: 10px; width: calc(2 * var(--tw-r, 300px)); height: calc(2 * var(--tw-r, 300px));
+  border-radius: 50%; border: 8px solid var(--wood); box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink);
   background: rgba(47, 35, 80, 0.12);
 }
-.tw-spoke { position: absolute; left: calc(50% - 2px); top: -10px; width: 4px; height: 10px; background: var(--gold); transform-origin: 2px var(--tw-r); }
+.tw-spoke { position: absolute; left: calc(50% - 2px); top: -8px; width: 4px; height: 8px; background: var(--gold); transform-origin: 2px var(--tw-r, 300px); }
 .tw-pointer {
-  position: absolute; left: 50%; top: 24px; transform: translateX(-50%); width: 0; height: 0;
+  position: absolute; left: 50%; top: 3px; z-index: 2; transform: translateX(-50%); width: 0; height: 0;
   border-left: 8px solid transparent; border-right: 8px solid transparent; border-top: 10px solid var(--red);
   filter: drop-shadow(0 2px 0 var(--ink));
 }
+/* A name chip; left, width, font size and transform come from turnwheel.tsx. */
 .tw-name {
-  position: absolute; left: 50%; top: 40px; transform-origin: 50% 0;
+  position: absolute; top: 15px; transform-origin: 50% 50%; pointer-events: auto;
   display: flex; flex-direction: column; align-items: center; line-height: 1;
-  padding: 3px 10px 4px; white-space: nowrap; max-width: 150px; overflow: hidden; text-overflow: ellipsis;
-  background: var(--paper-light); color: var(--ink); border: 3px solid var(--ink); font-size: 18px;
+  padding: 3px 7px 4px; white-space: nowrap; overflow: hidden;
+  background: var(--paper-light); color: var(--ink); border: 3px solid var(--ink);
 }
+.tw-text { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; line-height: 1.1; }
 .tw-name small {
-  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; letter-spacing: 0.06em; text-transform: uppercase; color: #6b5a40;
+  font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; letter-spacing: 0.06em; text-transform: uppercase; color: #6b5a40;
 }
-.tw-name.now { background: var(--plum); color: var(--gold); box-shadow: 0 0 0 2px var(--gold); font-size: 21px; }
+.tw-name.now { z-index: 1; background: var(--plum); color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 .tw-name.me.now { background: var(--red); color: var(--cream); }
-@keyframes tw-in { from { opacity: 0; transform: translateX(-50%) translateY(8px); } }
-@media (max-width: 640px) {
-  .turn-wheel { width: min(340px, calc(100vw - 24px)); height: 98px; }
-  .tw-name { font-size: 16px; max-width: 120px; }
-  .tw-name.now { font-size: 18px; }
+@keyframes tw-in { from { opacity: 0; transform: translateY(8px); } }
+@media (max-width: 699px), (max-height: 520px) {
+  .turn-wheel { --tw-font-now: var(--fs-m); --tw-font-side: var(--fs-s); width: min(400px, 100%); height: 64px; }
+  .tw-name { top: 13px; padding-top: 2px; padding-bottom: 3px; }
+  .tw-name small { font-size: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } .turn-wheel.out { transform: none; } }
 
 /* =================================================================================================
    GAME SCREEN (shell.tsx; table.tsx and extreme.tsx). One viewport, no page scroll:
@@ -978,6 +1026,13 @@ body.game-screen .banner {
 }
 @media (max-height: 700px) and (min-width: 700px) {
   .table.game { --hand-zoom: 0.52; --trick-zoom: 0.44; }
+}
+/* Tablets in portrait (e.g. 820x1180): the table would be a tall, narrow oval with the trick
+   spread far apart. Its height is capped near its width; the hand and the trick get bigger. */
+@media (min-width: 700px) and (orientation: portrait) and (min-height: 900px) {
+  .table.game { --hand-zoom: 0.8; --trick-zoom: 0.56; }
+  .game.many-players { --trick-zoom: 0.46; }
+  .table.game .arena { height: 100%; max-height: 76vw; align-self: center; }
 }
 
 /* ---- top bar ---- */
@@ -1041,11 +1096,12 @@ button.mod-more {
   --seat-hw: 112px;
   --seat-hh: 36px;
   --card-hh: calc(108px * var(--trick-zoom) + 10px);
+  --card-hw: calc(75px * var(--trick-zoom) + 8px);
   position: relative; min-height: 0;
 }
 .felt {
   position: absolute; inset: calc(var(--seat-hh) + 4px) calc(var(--seat-hw) + 8px); border-radius: 50%;
-  background-color: var(--felt); background-image: var(--tex-speckle); background-size: 192px 192px;
+  background-color: var(--felt); background-image: var(--tex-felt); background-size: 192px 192px;
   border: 12px solid var(--wood);
   box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink), inset 0 0 0 9px var(--felt-dark), 0 10px 0 rgba(29, 22, 34, 0.3);
 }
@@ -1062,18 +1118,22 @@ button.mod-more {
 .arena .seat.teamed { border-left: 8px solid var(--team); }
 .arena .seat .shield-frame { grid-row: 1 / span 2; padding: 0; }
 .arena .seat .shield-svg { width: 40px; height: 44px; }
+/* The round's +/- points sit on the plaque's top edge (like the turn tab), clear of the name. */
+.arena .seat .delta { left: -8px; top: -30px; transform: none; font-size: 18px; line-height: 1.15; }
 .arena .seat .seat-name {
   grid-column: 2; display: flex; flex-wrap: nowrap; justify-content: flex-start; align-items: center; gap: 4px;
   min-width: 0; font-size: 18px; overflow-wrap: normal;
 }
 .arena .seat-name-text { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.arena .seat .dealer { flex: none; width: 18px; height: 18px; border-radius: 50%; font-size: 12px; box-shadow: inset -2px -2px 0 var(--gold-dark); }
+.dealer svg { width: 100%; height: 100%; display: block; }
+.arena .seat .dealer { flex: none; width: 20px; height: 20px; }
 .arena .seat .seat-stats { grid-column: 2; font-size: 14px; color: var(--muted); }
 .arena .seat .seat-extra { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 3px; }
 .arena .seat-score { display: none; }
 .arena .seat .turn-flag { display: none; }
+/* The turn tab sits on the plaque's top edge like a file tab, so it never covers the name. */
 .arena .seat.active .turn-flag {
-  display: block; position: absolute; left: 50%; top: -13px; translate: -50% 0; min-height: 0; white-space: nowrap;
+  display: block; position: absolute; left: -3px; bottom: calc(100% + 1px); z-index: 1; min-height: 0; white-space: nowrap;
   padding: 0 6px; font-size: 11px; line-height: 18px; background: var(--crimson-dark); color: var(--cream); border: 2px solid var(--ink);
 }
 .arena .seat.active {
@@ -1087,7 +1147,7 @@ button.mod-more {
   display: inline-flex; align-items: center; gap: 2px; flex: none; padding: 0; line-height: 1;
   background: none; color: var(--muted); border: none;
 }
-.table.game .seat-tag svg { width: 14px; height: 16px; display: block; }
+.table.game .seat-tag svg { width: 18px; height: 18px; display: block; }
 .table.game .seat-tag.stand-in { font-size: 11px; font-weight: 700; }
 
 /* bid / won pips */
@@ -1110,15 +1170,27 @@ button.mod-more {
 .arena .trick-cards { position: absolute; inset: 0; }
 .arena .trick figure {
   position: absolute; translate: -50% -50%; rotate: var(--rot);
-  /* part of the way toward the seat, clear of the plaques at the top and bottom */
-  left: calc(50% + var(--cos) * (50% - var(--seat-hw)) * 0.5);
+  /* part of the way toward the seat, clear of the plaques at the sides, the top and the bottom */
+  left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)));
   top: calc(50% + var(--sin) * max(0px, 50% - 2 * var(--seat-hh) - var(--card-hh)));
   margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
 }
+/* 4 players: a pinwheel, the far card a little to the right and yours to the left, so the two never touch. */
+.arena .trick-cards.pinwheel figure { left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)) - var(--sin) * (var(--card-hw) + 4px)); }
+/* 6 or more players: two straight rows (the far seats above, the near ones below), so no card covers another. */
+.arena .trick-cards.rows figure {
+  /* clear of the plaques beside the rows, but never closer together than a card's width */
+  left: calc(50% + var(--tx) * max((50% - var(--seat-hw)) * 0.76 - var(--seat-hw) - var(--card-hw), (var(--tn) - 1) * (var(--card-hw) - 5px)));
+  top: calc(50% + var(--ty) * (var(--card-hh) - 6px));
+  rotate: calc(var(--rot) * 0.35);
+}
 .arena .trick .cardwrap { zoom: var(--trick-zoom); }
+/* The owner's name sits inside the card's bottom edge, at most as wide as the card, so a label
+   never runs over another card, another label or a plaque (phones: below the card, in rows). */
 .arena .trick figcaption {
-  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px;
+  position: absolute; left: 50%; bottom: 3px; translate: -50% 0; z-index: 2;
+  max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px;
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; line-height: 18px;
   background: var(--ink); color: var(--cream);
 }
@@ -1147,8 +1219,12 @@ button.mod-more {
 /* round summary / game over: a panel over the table area */
 .table-overlay {
   position: absolute; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
-  background: rgba(26, 29, 51, 0.42); animation: modal-fade 0.2s ease-out;
+  background: rgba(26, 29, 51, 0.42); animation: overlay-dim 0.15s ease-out;
 }
+/* The summary comes in opaque: only the backdrop fades; the panel pops in at full opacity. */
+@keyframes overlay-dim { from { background-color: rgba(26, 29, 51, 0); } }
+.table-overlay .overlay-panel { animation: overlay-pop 0.16s ease-out; }
+@keyframes overlay-pop { from { transform: translateY(8px) scale(0.98); } }
 .overlay-panel {
   width: min(780px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-5);
@@ -1157,17 +1233,17 @@ button.mod-more {
 }
 .overlay-panel h2.ribbon { margin: 0; }
 .overlay-panel .summary-wrap { width: 100%; }
-@media (prefers-reduced-motion: reduce) { .table-overlay, .arena .seat.active { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .table-overlay, .table-overlay .overlay-panel, .arena .seat.active { animation: none; } }
 
 /* ---- action bar: turn wheel · prompt and controls ---- */
 .actionbar {
-  position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px);
-  align-items: center; gap: var(--sp-2); min-height: 84px; text-align: center;
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 560px), 2fr) minmax(0, 1fr);
+  align-items: center; gap: 0 var(--sp-2); min-height: 84px; text-align: center;
 }
-.action-main { grid-column: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.action-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
 .action-main:empty { display: none; }
 .actionbar.idle { display: none; }
-.action-aside { grid-column: 3; grid-row: 1; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
+.action-aside { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
 .action-aside p { margin: 0; }
 .actionbar h2 { margin: 0; font-size: 26px; }
 .actionbar .follow-note { margin: 0; }
@@ -1177,13 +1253,9 @@ button.mod-more {
   text-decoration: line-through; text-decoration-thickness: 3px; box-shadow: none;
 }
 .forbid-note { margin: 0; }
-.wheel-slot { grid-column: 1; grid-row: 1; position: relative; align-self: stretch; min-height: 80px; pointer-events: none; }
-.wheel-slot .turn-wheel {
-  left: 50%; top: 50%; bottom: auto; translate: -50% -50%; transform: none; zoom: 0.75;
-  width: 400px; animation-name: tw-in-slot;
-}
-.wheel-slot .turn-wheel.out { transform: translateY(6px); }
-@keyframes tw-in-slot { from { opacity: 0; transform: translateY(8px); } }
+/* The wheel sits centred directly above the prompt; its row is kept while turns are played, so
+   nothing jumps when it comes and goes. */
+.wheel-slot { grid-column: 2; grid-row: 1; position: relative; height: 74px; min-width: 0; pointer-events: none; }
 
 /* ---- hand dock: one row of overlapping cards, always on screen ---- */
 .hand.dock {
@@ -1218,11 +1290,12 @@ button.mod-more {
 .game.many-players .arena .seat .seat-name { font-size: 16px; }
 .game.many-players .pips-row { display: none; }
 .game.many-players .pips-num { display: inline; }
-.game.many-players .arena .trick figcaption { font-size: 11px; max-width: 80px; }
+.game.many-players .arena .trick figcaption { font-size: 11px; line-height: 15px; }
 
 /* ---- phones and short screens: a strip of seat chips, the trick as a row ---- */
 @media (max-width: 699px), (max-height: 520px) {
-  .table.game { --hand-zoom: 0.44; --trick-zoom: 0.5; gap: 6px; }
+  /* --hand-boost (table.tsx): bigger cards when you hold only a few, so the dock fills its row. */
+  .table.game { --hand-zoom: calc(0.44 * var(--hand-boost, 1)); --trick-zoom: 0.5; gap: 6px; }
   .game.many-players { --trick-zoom: 0.36; }
   .game .topbar { gap: 6px 8px; padding-bottom: 6px; }
   .game .round { font-size: 20px; }
@@ -1239,8 +1312,15 @@ button.mod-more {
   .felt { display: none; }
   .arena .seats {
     position: relative; inset: auto; flex: none; display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: var(--sp-1); pointer-events: auto;
-    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x proximity; padding: 2px 2px 6px;
+    overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 2px 2px 6px;
+    scroll-padding-inline: 2px;
+    /* fades at an edge where more chips hide (shell.tsx sets more-left / more-right) */
+    --fl: #000; --fr: #000;
+    -webkit-mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr));
+    mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr));
   }
+  .arena .seats.more-left { --fl: transparent; }
+  .arena .seats.more-right { --fr: transparent; }
   .arena .seat {
     position: relative; left: auto; top: auto; translate: none; order: var(--k); flex: none; scroll-snap-align: start;
     width: auto; min-width: 88px; max-width: 140px; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px;
@@ -1270,13 +1350,14 @@ button.mod-more {
   .arena .trick {
     position: relative; inset: auto; flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px;
-    background-color: var(--felt); background-image: var(--tex-speckle); background-size: 192px 192px;
+    background-color: var(--felt); background-image: var(--tex-felt); background-size: 192px 192px;
     border: 6px solid var(--wood); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink);
   }
   .arena .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
+  .arena .trick-cards.rows figure { rotate: none; }
   .arena .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
   .arena .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
-  .arena .trick figcaption { max-width: 72px; font-size: 11px; line-height: 15px; }
+  .arena .trick figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }
   .table-note { position: static; translate: none; font-size: 16px; white-space: normal; text-align: center; }
   .arena .herald { top: 30%; }
 
@@ -1286,16 +1367,11 @@ button.mod-more {
   .actionbar h2 { font-size: 20px; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
   /* The turn wheel sits on the table's bottom edge, which the trick keeps free for it; on a table
-     too short for both, the wheel stays away (the active chip in the strip shows whose turn it is). */
-  .wheel-slot { display: none; }
-  .arena .trick { container-type: size; }
-  .wheel-edge { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: 0; z-index: 6; }
-  .wheel-edge .turn-wheel { top: auto; bottom: 0; translate: -50% 0; transform: none; zoom: 0.7; animation-name: tw-in-slot; }
-  .wheel-edge .turn-wheel.out { transform: translateY(6px); }
-  @container (min-height: 200px) {
-    .wheel-edge { display: block; }
-    .arena .trick-cards { margin-bottom: 64px; }
-  }
+     too short for both it sits above the prompt instead (useWheelPlace in shell.tsx). */
+  .action-main { grid-row: auto; }
+  .wheel-slot { grid-column: 1; grid-row: auto; height: 64px; }
+  .wheel-edge { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 6; pointer-events: none; }
+  .arena .trick.wheel-on-edge .trick-cards { margin-bottom: 66px; }
   .actionbar .mod-hint { font-size: 15px; }
 
   .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }
@@ -1309,7 +1385,11 @@ button.mod-more {
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }
 @media (max-width: 360px) {
-  .table.game { --hand-zoom: 0.4; --trick-zoom: 0.38; }
+  .table.game { --hand-zoom: calc(0.43 * var(--hand-boost, 1)); --trick-zoom: 0.38; } /* cards stay ≥ 64 px wide */
+  /* Round, trump and Menu stay on one line (a long "Lead colour" no longer pushes Menu down). */
+  .game .round { font-size: 18px; }
+  .trump-chip .trump-name { max-width: 6em; }
+  .trump-chip .mcard { display: none; } /* the turned-up card is one tap away (the chip's pop-up) */
 }
 
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */

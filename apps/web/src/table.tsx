@@ -1,11 +1,12 @@
 // The game table, driven only by a PlayerView. Used by the online game and by solo mode.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
-import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { D20 } from './art/data.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
@@ -13,7 +14,7 @@ import { cardVoice, scoreTone } from './fx/synth.ts';
 import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle } from './shell.tsx';
+import { BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -41,6 +42,10 @@ type Props = {
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
+/** A played card slides in from its seat for 0.4 s (styles.css: card-from-seat); its effect starts as it lands. */
+const CARD_LAND_MS = 360;
+/** The round's last trick stays this long before it is swept and the round summary shows. */
+const END_HOLD_MS = 1200;
 
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
@@ -125,6 +130,23 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_HOLD_MS + TRICK_SWEEP_MS);
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- end of a round: the last trick is held and swept like any other, then the summary shows ----
+  // (only when the round ends while you watch; after a reload the summary shows at once)
+  const [endHold, setEndHold] = useState<'hold' | 'sweep' | 'done' | null>(null);
+  const prevPhase = useRef(view.phase);
+  // A layout effect: the summary must not flash for one frame before the hold starts.
+  useLayoutEffect(() => {
+    const was = prevPhase.current;
+    prevPhase.current = view.phase;
+    const ended = view.phase === 'roundOver' || view.phase === 'gameOver' || view.phase === 'duel';
+    if (was === 'playing' && ended && view.lastTrick) {
+      setEndHold('hold');
+      later(() => setEndHold(reducedMotion() ? 'done' : 'sweep'), END_HOLD_MS);
+      later(() => setEndHold('done'), END_HOLD_MS + TRICK_SWEEP_MS);
+    } else if (!ended) setEndHold(null);
+  }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const endHolding = roundOver && (endHold === 'hold' || endHold === 'sweep');
+
   let trickCards = view.currentTrick;
   let trickMode: 'current' | 'held' | 'last' | 'none' = 'current';
   let winner: string | null = null;
@@ -133,7 +155,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       trickCards = held.trick.cards;
       trickMode = 'held';
       winner = held.trick.winner;
-    } else if (roundOver && view.lastTrick) {
+    } else if (roundOver && view.lastTrick && endHold !== 'done') {
       trickCards = view.lastTrick.cards;
       trickMode = 'last';
       winner = view.lastTrick.winner;
@@ -193,13 +215,16 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       later(() => {
         play('play');
         cardVoice(pc.card);
+      }, 60 + i * 200);
+      // The effect bursts where the card lands, once it has slid in from its seat.
+      later(() => {
         const el = tableRef.current?.querySelector(`.trick-cards [data-card="${pc.card.id}"] .cardwrap`);
         if (!el) return;
         const r = el.getBoundingClientRect();
         const quake = cardEffect(pc.card, r.left + r.width / 2, r.top + r.height / 2);
         if (quake) shake(tableRef.current, quake === 2);
         if (pc.card.kind !== 'number') impact(el, pc.card.kind);
-      }, 60 + i * 200);
+      }, CARD_LAND_MS + i * 200);
     });
   }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -320,11 +345,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const handCount = hand.length + view.hiddenCount;
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
+  const trickRef = useRef<HTMLElement>(null);
+  const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
   ) : null;
+  const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}>
+    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}
+      style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
@@ -399,7 +428,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           ))}
         </section>
 
-        <section className="trick" aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
+        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef}
+          aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
           )}
@@ -407,9 +437,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={winner} sweeping={!!held?.sweeping && trickMode === 'held'} nameOf={nameOf} />
+            <TrickCards cards={trickCards} spots={spots} winner={winner}
+              sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
-          {compact && wheel && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
+          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {herald && (
@@ -419,7 +450,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </div>
         )}
 
-        {roundOver && last && (
+        {roundOver && last && !endHolding && (
           <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
             {view.phase !== 'duel' && (
               <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
@@ -442,15 +473,18 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         )}
       </section>
 
-      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && !endHolding && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
-        <div className="wheel-slot" aria-hidden="true">{!compact && wheel}</div>
+        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
-          {holding && winner ? (
+          {(holding || endHolding) && winner ? (
             <>
               <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
-              <p className="muted next-trick">{myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}</p>
+              <p className="muted next-trick">
+                {endHolding ? `Round ${view.round} results in a moment…`
+                  : myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}
+              </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
           {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (
@@ -561,6 +595,19 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   );
 }
 
+/**
+ * Phones: with only a few cards in your hand they are shown bigger (up to 1.6x), as long as the row
+ * fits the screen's width; the table gives up the height. Short screens grow them less.
+ */
+function phoneHandBoost(cards: number): number {
+  if (cards <= 0 || cards > 5) return 1;
+  const byCount = [1.6, 1.6, 1.5, 1.35, 1.22, 1.1][cards]!;
+  const base = window.innerWidth <= 360 ? 0.43 : 0.44;
+  const fits = (window.innerWidth - 40) / (cards * 150 * base);
+  const tall = window.innerHeight >= 720 ? 1.6 : 1.3;
+  return Math.round(Math.max(1, Math.min(byCount, fits, tall)) * 100) / 100;
+}
+
 function Seat(props: {
   id: string;
   name: string;
@@ -600,7 +647,7 @@ function Seat(props: {
           {name}
           {you && name.toLowerCase() !== 'you' && <span className="you"> (you)</span>}
         </span>
-        {dealer && <span className="dealer" title="Dealer" aria-label="Dealer">D</span>}
+        {dealer && <DealerCoin />}
         {tag && <BotBadge tag={tag} />}
       </span>
       <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
@@ -696,6 +743,8 @@ function BidMeter({ view }: { view: PlayerView }) {
 
 const ROLL_MS = 1400;
 
+const D20_PALETTE = { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y: '#b8862b', u: '#8a5f14' };
+
 /**
  * Tie for first place (RULES.md §8): the tied players guess a number in turn, then the server rolls
  * a d20. The newest roll tumbles for a moment before its number shows, and guessing waits for it.
@@ -752,6 +801,7 @@ function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
       <p className="duel-who">{names.slice(0, -1).join(', ')} and {names.at(-1)}</p>
       <div className="duel-row">
         <div className={`d20 ${rolling ? 'rolling' : ''} ${lastRoll?.winner && !rolling ? 'hit' : ''}`} aria-hidden="true">
+          <Sprite rows={D20} palette={D20_PALETTE} smooth />
           <span>{rolling ? face : (lastRoll?.result ?? '?')}</span>
         </div>
         <ul className="duel-guesses">

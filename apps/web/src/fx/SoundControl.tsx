@@ -3,14 +3,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { play, setSoundSettings, useAudioReady, useSoundSettings } from './audio.ts';
 
-/** 12×12 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
+/** 24×24 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
 function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
   return (
-    <svg viewBox="0 0 12 12" width="22" height="22" shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M1 4h2v4H1zM3 4h1v4H3zM4 3h1v6H4zM5 2h1v8H5z" fill="currentColor" />
-      {waves === 0 && <path d="M7 4h1v1H7zM8 5h1v1H8zM9 6h1v1H9zM10 7h1v1h-1zM10 4h1v1h-1zM9 5h1v1H9zM8 6h1v1H8zM7 7h1v1H7z" fill="currentColor" />}
-      {waves >= 1 && <path d="M7 5h1v2H7z" fill="currentColor" />}
-      {waves >= 2 && <path d="M9 3h1v1H9zM10 4h1v4h-1zM9 8h1v1H9z" fill="currentColor" />}
+    <svg viewBox="0 0 24 24" width="24" height="24" shapeRendering="crispEdges" aria-hidden="true">
+      <path d="M2 9h4V8h2V7h1V6h1V5h1V4h2v16h-2v-1h-1v-1H9v-1H8v-1H6v-1H2z" fill="currentColor" />
+      {waves === 0 && <path d="M15 8h2v1h1v1h1v1h1v-1h1V9h1V8h2v2h-1v1h-1v1h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-2v-2h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z" fill="currentColor" />}
+      {waves >= 1 && <path d="M15 8h1v1h1v2h1v2h-1v2h-1v1h-1v-2h1v-4h-1z" fill="currentColor" />}
+      {waves >= 2 && <path d="M17 4h2v1h1v2h1v3h1v4h-1v3h-1v2h-1v1h-2v-1h1v-2h1v-3h1v-4h-1V7h-1V5h-1z" fill="currentColor" />}
     </svg>
   );
 }
