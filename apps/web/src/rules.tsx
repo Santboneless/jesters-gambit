@@ -451,6 +451,15 @@ function ExperimentalRules() {
             <tr><th>Deck</th><td>70</td><td>82</td><td>90</td><td>102</td><td>112</td><td>120</td></tr>
           </tbody>
         </table>
+        <Shot caption="Above the Dragon: Griffin (14) to Titan (30). Frames show the tier: silver 14–19, gold 20–25, iridescent 26–30." className="wide">
+          <div className="ladder">
+            {[14, 17, 19, 20, 22, 25, 26, 27, 30].map((r) => (
+              <span key={r} className="cardwrap" title={`${r}: ${FIGURES[r]?.name}`}>
+                <PixelCard card={n(SUIT_ORDER[r % 4]!, r)} />
+              </span>
+            ))}
+          </div>
+        </Shot>
         <p>
           With 12 players you can also compare three decks: <b>Balanced</b> (1–27, 6 Wizards, 6 Jesters), <b>More
           specials</b> (1–26, 8 and 8) and <b>Fewer specials</b> (1–28, 4 and 4).
