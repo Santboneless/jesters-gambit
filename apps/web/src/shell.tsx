@@ -112,14 +112,41 @@ export function useWheelPlace(trick: RefObject<HTMLElement | null>, compact: boo
   return compact && tall ? 'edge' : 'bar';
 }
 
-/** On phones the seats are a scrolling strip: keep the active chip in view. */
+/**
+ * On phones the seats are a scrolling strip of chips. It snaps to whole chips, fades at an edge
+ * where more chips hide, and keeps the active chip in view with its left neighbour before it, so
+ * the strip never starts with a chip cut in half.
+ */
 export function useActiveChipInView(strip: RefObject<HTMLElement | null>, activeId: string | null): void {
   useEffect(() => {
     const el = strip.current;
+    if (!el) return;
+    const edges = () => {
+      const more = el.scrollWidth > el.clientWidth + 1;
+      el.classList.toggle('more-left', more && el.scrollLeft > 2);
+      el.classList.toggle('more-right', more && el.scrollLeft + el.clientWidth < el.scrollWidth - 2);
+    };
+    edges();
+    el.addEventListener('scroll', edges, { passive: true });
+    const ro = new ResizeObserver(edges);
+    ro.observe(el);
+    return () => {
+      el.removeEventListener('scroll', edges);
+      ro.disconnect();
+    };
+  }, [strip]);
+  useEffect(() => {
+    const el = strip.current;
     if (!el || !activeId || el.scrollWidth <= el.clientWidth + 1) return;
-    const chip = el.querySelector<HTMLElement>(`[data-seat="${CSS.escape(activeId)}"]`);
+    // The chips' visual order (CSS order), left to right.
+    const chips = [...el.querySelectorAll<HTMLElement>('[data-seat]')].sort((a, b) => a.offsetLeft - b.offsetLeft);
+    const i = chips.findIndex((c) => c.dataset.seat === activeId);
+    const chip = chips[i];
     if (!chip) return;
-    const left = chip.offsetLeft - (el.clientWidth - chip.offsetWidth) / 2;
+    const pad = chips[0]!.offsetLeft;
+    let left = (chips[i - 1] ?? chip).offsetLeft - pad;
+    if (chip.offsetLeft + chip.offsetWidth - left > el.clientWidth) left = chip.offsetLeft - pad;
+    left = Math.min(left, el.scrollWidth - el.clientWidth);
     el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
   }, [strip, activeId]);
 }
