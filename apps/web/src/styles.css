@@ -1045,6 +1045,13 @@ body.game-screen .banner {
 @media (max-height: 700px) and (min-width: 700px) {
   .table.game { --hand-zoom: 0.52; --trick-zoom: 0.44; }
 }
+/* Tablets in portrait (e.g. 820x1180): the table would be a tall, narrow oval with the trick
+   spread far apart. Its height is capped near its width; the hand and the trick get bigger. */
+@media (min-width: 700px) and (orientation: portrait) and (min-height: 900px) {
+  .table.game { --hand-zoom: 0.8; --trick-zoom: 0.56; }
+  .game.many-players { --trick-zoom: 0.46; }
+  .table.game .arena { height: 100%; max-height: 76vw; align-self: center; }
+}
 
 /* ---- top bar ---- */
 .game .topbar {
@@ -1107,6 +1114,7 @@ button.mod-more {
   --seat-hw: 112px;
   --seat-hh: 36px;
   --card-hh: calc(108px * var(--trick-zoom) + 10px);
+  --card-hw: calc(75px * var(--trick-zoom) + 8px);
   position: relative; min-height: 0;
 }
 .felt {
@@ -1177,8 +1185,8 @@ button.mod-more {
 .arena .trick-cards { position: absolute; inset: 0; }
 .arena .trick figure {
   position: absolute; translate: -50% -50%; rotate: var(--rot);
-  /* part of the way toward the seat, clear of the plaques at the top and bottom */
-  left: calc(50% + var(--cos) * (50% - var(--seat-hw)) * 0.5);
+  /* part of the way toward the seat, clear of the plaques at the sides, the top and the bottom */
+  left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.5, 50% - 2 * var(--seat-hw) - var(--card-hw)));
   top: calc(50% + var(--sin) * max(0px, 50% - 2 * var(--seat-hh) - var(--card-hh)));
   margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
@@ -1231,7 +1239,7 @@ button.mod-more {
 
 /* ---- action bar: turn wheel · prompt and controls ---- */
 .actionbar {
-  position: relative; display: grid; grid-template-columns: minmax(0, 300px) minmax(0, 1fr) minmax(0, 300px);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 560px), 2fr) minmax(0, 1fr);
   align-items: center; gap: 0 var(--sp-2); min-height: 84px; text-align: center;
 }
 .action-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
