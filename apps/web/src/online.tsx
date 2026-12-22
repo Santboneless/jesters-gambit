@@ -340,6 +340,27 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
       </header>
 
       <div className="setup-cols">
+      {/* Your name and "I'm ready" first: the one thing everyone in the room has to do. */}
+      <div className="setup-col">
+        <section className="panel you-box" aria-label="You">
+          <label>
+            Your name
+            <span className="row">
+              <input value={newName} maxLength={20} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename()} />
+              <button disabled={!newName.trim() || newName.trim() === mine?.name} onClick={rename}>Change name</button>
+            </span>
+          </label>
+          {mine?.nameTaken && (
+            <p className="error">Someone in this room is already called {mine.name}. Change your name to get ready.</p>
+          )}
+          <button
+            className={`ready-btn ${mine?.ready ? 'on' : ''}`}
+            disabled={!mine || mine.nameTaken}
+            onClick={() => send({ t: 'ready', ready: !mine?.ready })}
+          >
+            {mine?.ready ? "✓ I'm ready (click to undo)" : "I'm ready"}
+          </button>
+        </section>
       <section className="panel">
         <h2>Players ({n})</h2>
         <ul className="plist">
@@ -371,27 +392,8 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
         <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
         {n > 6 && <p className="muted small">{n} players: the expanded deck for big tables is used (experimental, up to {MAX_PLAYERS}).</p>}
-
-        <div className="you-box">
-          <label>
-            Your name
-            <span className="row">
-              <input value={newName} maxLength={20} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename()} />
-              <button disabled={!newName.trim() || newName.trim() === mine?.name} onClick={rename}>Change name</button>
-            </span>
-          </label>
-          {mine?.nameTaken && (
-            <p className="error">Someone in this room is already called {mine.name}. Change your name to get ready.</p>
-          )}
-          <button
-            className={`ready-btn ${mine?.ready ? 'on' : ''}`}
-            disabled={!mine || mine.nameTaken}
-            onClick={() => send({ t: 'ready', ready: !mine?.ready })}
-          >
-            {mine?.ready ? "✓ I'm ready (click to undo)" : "I'm ready"}
-          </button>
-        </div>
       </section>
+      </div>
 
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
@@ -439,7 +441,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
       <div className="row setup-actions">
         {isHost ? (
           <button className="primary" disabled={!canStart} onClick={() => send({ t: 'start' })}>
-            Start game with {n} players
+            Start game with {n} {n === 1 ? 'player' : 'players'}
           </button>
         ) : (
           <p className="muted">{notReady.length === 0 && !clash ? 'Everyone is ready. Waiting for the host to start…' : 'The host can start once everyone is ready.'}</p>

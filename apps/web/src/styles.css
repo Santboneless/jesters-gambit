@@ -216,6 +216,8 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   .setup-actions .primary { flex: 1 1 100%; }
   .setup-actions button:not(.primary) { min-height: 44px; padding: 4px 12px; font-size: 17px; }
   .setup-actions > p { margin: 0; flex: 1 1 100%; }
+  /* Whatever gets focus scrolls clear of the sticky Start bar. */
+  html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
 
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ---------------- */
@@ -762,7 +764,7 @@ h2.ribbon {
 .ready-mark.no { background: #e9dcc0; color: #6b5a44; }
 .plist li .ready-mark { margin-left: auto; }
 .badge.clash { background: #c8352a; color: #fff; }
-.you-box { display: grid; gap: 8px; margin-top: 14px; padding-top: 12px; border-top: 2px dashed #b8a27a; }
+.you-box { display: grid; gap: 8px; }
 .you-box .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .you-box input { flex: 1 1 160px; }
 .ready-btn { justify-self: start; font-size: 22px; padding: 10px 18px; }
