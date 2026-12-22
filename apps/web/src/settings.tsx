@@ -3,7 +3,7 @@
 // deck and length, big tables (7–12 players) and Wizard Extreme. Everything is read-only without onChange.
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig } from '@wizard/game-engine';
+import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
 import { deckOptions } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
 
@@ -71,6 +71,7 @@ export function experimentalActive(s: GameSettings, playerCount: number): string
   if (s.game === 'extreme') return ['Wizard Extreme'];
   return [
     playerCount > 6 && `${playerCount} players`,
+    s.wild && "Jester's wheel",
     s.halfBlind && 'Half-blind',
     s.teams && 'Teams',
     s.sideBets && 'Side bets',
@@ -128,13 +129,13 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
   const ro = !onChange;
   const set = (patch: Partial<GameSettings>) => onChange?.(patch);
   // How many rounds the chosen deck allows (for the "Rounds" choice).
-  let maxRounds: number | null = null;
+  let limits: { standard: number; most: number } | null = null;
   try {
-    maxRounds = createConfig({
+    limits = roundLimits({
       playerCount,
       ...(playerCount === 12 ? { preset: s.preset } : {}),
       ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
-    }).rounds;
+    });
   } catch {
     /* not a valid game yet (e.g. too few players) */
   }
@@ -143,11 +144,19 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
       <fieldset className="rule-choice modifiers">
         <legend>Modifiers</legend>
         <RuleToggle
+          title="The Jester's wheel"
+          checked={s.wild}
+          disabled={ro}
+          onChange={(v) => set({ wild: v })}
+          on="From round 2, every round has one special rule, drawn when the cards are dealt: half-blind, side bets, the double-edged sword, chaos, or double points. A good way to try them all."
+          off="A different special rule every round. Start here to try them all in one game."
+        />
+        <RuleToggle
           title="Half-blind bidding"
           checked={s.halfBlind}
           disabled={ro}
           onChange={(v) => set({ halfBlind: v })}
-          on="While bidding, half your cards (rounded down) lie face down for you, but everyone else can see them, and you see theirs. All cards turn over once the last bid is in."
+          on="While bidding, half your cards (rounded down, at most 3) lie face down for you, but everyone else can see them, and you see theirs. All cards turn over once the last bid is in."
           off="Bid with half your hand face down, while the others see it."
         />
         <RuleToggle
@@ -163,7 +172,7 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
           checked={s.sideBets}
           disabled={ro}
           onChange={(v) => set({ sideBets: v })}
-          on="With your bid you may also bet how many tricks one other player wins. It stays secret until the round ends and scores like a bid (exact: 20 + 10 per trick, else −10 per trick off). Bid and side bet both exact: +20 more."
+          on="With your bid you may also bet how many tricks one other player wins. It stays secret until the round ends. Right: +10. Wrong: −10."
           off="With your bid, secretly bet on another player's tricks."
         />
         <RuleToggle
@@ -171,7 +180,7 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
           checked={s.doubleEdge}
           disabled={ro}
           onChange={(v) => set({ doubleEdge: v })}
-          on="From round 3, after the bids each player in turn may change one other player's bid by any amount, which changes their own bid by twice as much in the same direction (or decline). No bid may go below 0 or above the cards in hand."
+          on="From round 3, after the bids each player, last bidder first, may change one other player's bid by any amount, which changes their own bid by twice as much in the same direction (or decline). No bid may go below 0 or above the cards in hand."
           off="From round 3, change someone's bid by k and your own by 2k."
         />
         {s.doubleEdge && (
@@ -217,8 +226,8 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
         <label className="deck-row">
           <span className="deck-label">Rounds</span>
           <select value={s.rounds ?? ''} disabled={ro} onChange={(e) => set({ rounds: e.target.value === '' ? null : Number(e.target.value) })}>
-            <option value="">All ({maxRounds ?? '–'})</option>
-            {Array.from({ length: Math.max(0, (maxRounds ?? 1) - 1) }, (_, i) => i + 1).map((n) => (
+            <option value="">Standard ({limits?.standard ?? '–'})</option>
+            {Array.from({ length: limits?.most ?? 0 }, (_, i) => i + 1).filter((n) => n !== limits?.standard).map((n) => (
               <option key={n} value={n}>{n}</option>
             ))}
           </select>
@@ -242,6 +251,12 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
   );
 }
 
+/** A rough length: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds; to the nearest 5 minutes. */
+function minutes(players: number, rounds: number): number {
+  const tricks = (rounds * (rounds + 1)) / 2;
+  return Math.max(5, Math.round((rounds * players * 6 + tricks * players * 3 + tricks * 2.3 + rounds * 8) / 60 / 5) * 5);
+}
+
 /** One line under the settings: the deck and the number of rounds these settings give. */
 export function DeckInfo({ playerCount, settings: s }: { playerCount: number; settings: GameSettings }) {
   try {
@@ -254,7 +269,7 @@ export function DeckInfo({ playerCount, settings: s }: { playerCount: number; se
     return (
       <p className="muted">
         {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {cfg.deck.wizards} Wizards,{' '}
-        {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds{cfg.mode === 'expanded' ? ' · expanded mode (experimental)' : ''}
+        {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · expanded mode (experimental)' : ''}
       </p>
     );
   } catch (e) {

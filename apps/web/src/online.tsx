@@ -40,7 +40,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page?: 'experimental') => void }) {
+export function Online({ onSolo, onBosses, onRules }: { onSolo: () => void; onBosses: () => void; onRules: (page?: 'experimental') => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
@@ -125,7 +125,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onBosses={onBosses} onRules={onRules} />
         )}
       </>
     );
@@ -198,13 +198,14 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   );
 }
 
-function Home({ send, error, connected, waking, onSolo, onRules }: {
+function Home({ send, error, connected, waking, onSolo, onBosses, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
   /** No connection yet after a few seconds: a free host is probably starting up (B4). */
   waking: boolean;
   onSolo: () => void;
+  onBosses: () => void;
   onRules: (page?: 'experimental') => void;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
@@ -278,9 +279,10 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
         </section>
         <section className="panel choice" aria-labelledby="choice-bots">
           <h2 id="choice-bots">Play against bots</h2>
-          <p className="muted">Solo, right here: easy, medium or hard computer players.</p>
+          <p className="muted">Solo, right here: a normal game at three levels, or battles against nine bosses.</p>
           <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={96} /></div>
           <button className="primary" onClick={onSolo}>Play vs bots</button>
+          <button onClick={onBosses}>Boss battles</button>
         </section>
       </div>
 
@@ -424,7 +426,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
                 <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
                 <span className="rule-text">
                   <b>Black magician starts at 5</b>
-                  <span className="rule-desc">{s.magicianStart5 ? 'Variant: 5 minus the black seals the others took.' : 'Standard: 4 minus the black seals the others took.'}</span>
+                  <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
                 </span>
               </label>
             </>

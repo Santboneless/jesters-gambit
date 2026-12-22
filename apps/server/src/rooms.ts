@@ -28,6 +28,8 @@ import {
   chooseExtremeBotMove,
   createConfig,
   createExtremeConfig,
+  MAGICIAN_START,
+  MAGICIAN_START_LOW,
   createExtremeGame,
   createGame,
   currentPlayerId,
@@ -516,7 +518,7 @@ export class RoomManager {
       if (room.settings.game === 'extreme') {
         room.game = createExtremeGame({
           players: room.seats.map((s) => ({ id: s.id, name: s.name })),
-          config: createExtremeConfig(n, room.settings.magicianStart5 ? 5 : 4),
+          config: createExtremeConfig(n, room.settings.magicianStart5 ? MAGICIAN_START_LOW : MAGICIAN_START),
           seed: randomInt(2 ** 32),
         });
       } else {
@@ -535,6 +537,7 @@ export class RoomManager {
           doubleEdge: room.settings.doubleEdge,
           doubleEdgeOnce: room.settings.doubleEdgeOnce,
           chaos: room.settings.chaos,
+          wild: room.settings.wild ?? false,
         },
         firstDealer: randomInt(n),
       });
@@ -923,7 +926,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
-      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
       if (s.game !== undefined && s.game !== 'classic' && s.game !== 'extreme') return null;
       // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
       const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
@@ -944,6 +947,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           doubleEdge: flag('doubleEdge'),
           doubleEdgeOnce: flag('doubleEdgeOnce'),
           chaos: flag('chaos'),
+          wild: flag('wild'),
           game: (s.game as 'classic' | 'extreme' | undefined) ?? 'classic',
           magicianStart5: flag('magicianStart5'),
           extraColours: (s.extraColours as number | undefined) ?? 0,

@@ -2,7 +2,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
-import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
+import type { CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -37,6 +37,10 @@ type Props = {
   roundOverExtra?: ReactNode;
   /** Small label under a player's name, e.g. "BOT · HARD" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Boss battles: a strip under the top bar. `settled` is false while the round's last trick is still on the table. */
+  banner?: (settled: boolean) => ReactNode;
+  /** Boss battles: how it ended, instead of the winner on points. */
+  verdict?: { title: string; sub: string; won: boolean };
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
 };
@@ -51,6 +55,15 @@ function holdFor(trick: CompletedTrick, least: number): number {
   const last = trick.cards.at(-1);
   return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
 }
+
+/** What the Jester's wheel (EX9) can land on. */
+export const WILD_INFO: Record<WildRule, { name: string; short: string; text: string }> = {
+  halfBlind: { name: 'Half-blind', short: 'some of your cards are face down', text: 'half your cards are face down while you bid; the others see them' },
+  sideBets: { name: 'Side bets', short: "bet 10 on someone else's tricks", text: "with your bid you may bet on another player's tricks: +10 or −10" },
+  doubleEdge: { name: 'Sword', short: "change a bid, but yours moves twice as far", text: "after the bids, change another player's bid by k and your own by 2k" },
+  chaos: { name: 'Chaos', short: 'bid, then every hand moves on', text: 'after the bids every hand passes to the left, with its bid' },
+  doublePoints: { name: 'Double points', short: 'everything counts twice', text: 'every point in this round counts twice' },
+};
 
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
@@ -80,7 +93,7 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict }: Props) {
   useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -182,7 +195,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   }
 
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
-  const [herald, setHerald] = useState<{ id: number; title: string; sub: string } | null>(null);
+  const [herald, setHerald] = useState<{ id: number; title: string; sub: string; wheel?: boolean } | null>(null);
   const heraldId = useRef(0);
   // Double-edged sword: a seat's bid before the changes (null when unchanged).
   const bidWas = (id: string): number | null => {
@@ -205,8 +218,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   useEffect(() => {
     if (roundOver) return;
     const id = ++heraldId.current;
-    setHerald({ id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
-    later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
+    const rule = view.wild ? WILD_INFO[view.wild] : null;
+    setHerald(rule
+      ? { id, wheel: true, title: `${rule.name}!`, sub: `Round ${view.round} · ${rule.short}` }
+      : { id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
+    later(() => setHerald((h) => (h?.id === id ? null : h)), rule ? 3000 : 2300);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const top = view.players.find((p) => p.id === view.winner);
   const winnerText = !top
@@ -254,7 +270,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     if (view.phase === 'gameOver' && view.duel) return void play('game-over', { delay: 2200 });
     const wait = Math.max(0, endHoldMs.current - 300);
     const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
-    if (view.phase === 'gameOver') play('game-over', { delay: 300 + wait });
+    if (view.phase === 'gameOver') play(verdict && !verdict.won ? 'round-bad' : 'game-over', { delay: 300 + wait });
     else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 + wait });
     if (mine === null || mine >= 0) {
       play('coins', { delay: 700 + wait });
@@ -345,12 +361,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
   const yourMove = myTurn && turnPhase && !holding;
 
+  // The Jester's wheel: this round's rule comes first; it isn't listed again as a mode of its own.
+  const wheelRule = view.wild ? WILD_INFO[view.wild] : null;
   const badges = [
-    view.config.modifiers?.chaos && { label: 'Chaos', title: 'Absolute chaos: after the bids every hand passes to the left, with its bid' },
-    view.config.modifiers?.doubleEdge && { label: 'Double edge', title: "Double-edged sword: from round 3, change another player's bid by k and your own by 2k" },
-    view.config.modifiers?.sideBets && { label: 'Side bets', title: "Side bets: with your bid you may bet on another player's tricks" },
+    view.config.modifiers?.wild && { label: wheelRule ? `Wheel: ${wheelRule.name}` : "Jester's wheel", title: `The Jester's wheel: ${wheelRule?.text ?? 'every round from the second has a special rule of its own'}` },
+    view.wild !== 'chaos' && view.config.modifiers?.chaos && { label: 'Chaos', title: 'Absolute chaos: after the bids every hand passes to the left, with its bid' },
+    view.wild !== 'doubleEdge' && view.config.modifiers?.doubleEdge && { label: 'Double edge', title: "Double-edged sword: from round 3, change another player's bid by k and your own by 2k" },
+    view.wild !== 'sideBets' && view.config.modifiers?.sideBets && { label: 'Side bets', title: "Side bets: with your bid you may bet on another player's tricks" },
     view.config.modifiers?.teams && { label: 'Teams', title: 'Teams: partners sit opposite each other; the team total wins' },
-    view.config.modifiers?.halfBlind && { label: 'Half-blind', title: 'Half-blind bidding: while bidding, half your cards are face down for you, but the others see them' },
+    view.wild !== 'halfBlind' && view.config.modifiers?.halfBlind && { label: 'Half-blind', title: 'Half-blind bidding: while bidding, half your cards are face down for you, but the others see them' },
   ].filter((b): b is { label: string; title: string } => !!b);
 
   useTurnTitle(myTurn && turnPhase, !!turnTitle && !hotseat);
@@ -364,7 +383,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   ) : null;
   const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : ''} ${banner ? 'has-banner' : ''}`} ref={tableRef}
       style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
       <TopBar
         round={view.round}
@@ -386,6 +405,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </section>
         )}
       </TopBar>
+      {banner?.(!endHolding)}
 
       <section className="arena">
         <div className="felt" aria-hidden="true" />
@@ -456,7 +476,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         </section>
 
         {herald && (
-          <div className="herald" key={herald.id} aria-hidden="true">
+          <div className={`herald ${herald.wheel ? 'wheel' : ''}`} key={herald.id} aria-hidden="true">
             <span className="herald-title">{herald.title}</span>
             {herald.sub && <span className="herald-sub">{herald.sub}</span>}
           </div>
@@ -466,13 +486,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
             {view.phase !== 'duel' && (
               <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
-                {prompt}
+                {verdict ? verdict.title : prompt}
                 <span className="ribbon-sub">
-                  {view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
+                  {verdict ? verdict.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
                 </span>
               </h2>
             )}
-            <RoundSummary view={view}>
+            <RoundSummary view={view} plain={!!verdict}>
               {view.phase === 'duel'
                 ? null
                 : view.phase === 'roundOver'
@@ -480,7 +500,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
                 : gameOverExtra}
             </RoundSummary>
             {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
-            {view.phase === 'gameOver' && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
+            {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
           </TableOverlay>
         )}
       </section>
@@ -904,7 +924,7 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, onAction }: {
           )}
         </>
       ) : (
-        <p className="muted de-help">Each player in bidding order may change one bid, or decline.</p>
+        <p className="muted de-help">Each player may change one bid or decline, last bidder first.</p>
       )}
     </div>
   );
@@ -946,13 +966,12 @@ function SideBetPicker({ view, actor, bet, setBet }: {
   );
 }
 
-/** "Ben 1 ✓ +30 +20": the side bet, whether it was exact, its points and the bonus. */
+/** "Ben 1 +10": the side bet and what it won or lost. */
 function SideBetCell({ bet, view }: { bet: SideBetResult; view: PlayerView }) {
   const name = view.players.find((p) => p.id === bet.target)?.name ?? '?';
   return (
     <span title={`Bet: ${name} wins ${bet.tricks}`}>
       {name} {bet.tricks} <span className={bet.points >= 0 ? 'pos' : 'neg'}>{bet.points >= 0 ? `+${bet.points}` : bet.points}</span>
-      {bet.bonus > 0 && <span className="pos"> +{bet.bonus}★</span>}
     </span>
   );
 }
@@ -1000,7 +1019,7 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
   );
 }
 
-function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
+function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boolean; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
   const bets = last.sideBets && Object.keys(last.sideBets).length ? last.sideBets : null;
@@ -1035,7 +1054,8 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
           ))}
         </tbody>
       </table>
-      {view.phase === 'gameOver' && (
+      {last.wild && <p className="muted small wheel-note">The Jester's wheel: {WILD_INFO[last.wild].name}. {last.wild === 'doublePoints' ? 'All points counted twice.' : ''}</p>}
+      {view.phase === 'gameOver' && !plain && (
         <p className="winner">{view.winnerTeam !== null ? `${teamLabel(view, view.winnerTeam)} wins!` : `${ranking[0]?.name} wins!`}</p>
       )}
       {children}

@@ -140,7 +140,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
         mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: s.colourAfterWizardLead,
         ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: s.rounds }),
-        modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos },
+        modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });

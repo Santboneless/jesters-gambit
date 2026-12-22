@@ -156,12 +156,7 @@ describe('lobby', () => {
     assert.equal(parseMessage({ t: 'settings', settings: { ...DEFAULT_SETTINGS, extraColours: 3 } }), null);
   });
 
-  test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {
-    const { mgr, clients } = setup(3);
-    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, halfBlind: true } });
-    assert.equal(clients[2]!.room.settings.halfBlind, true);
-    startGame(mgr, clients);
-    // Play round 1 (nothing hidden) so round 2 hides one card each.
+  const playRoundOne = (mgr: RoomManager, clients: FakeClient[]) => {
     const byId = new Map(clients.map((c) => [c.me, c]));
     while (clients[0]!.view!.round === 1) {
       const v = clients[0]!.view!;
@@ -171,6 +166,26 @@ describe('lobby', () => {
       else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
       else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
     }
+  };
+
+  test("the Jester's wheel can be switched on, and round 2 draws a special rule", () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, wild: true } });
+    assert.equal(clients[1]!.room.settings.wild, true);
+    startGame(mgr, clients);
+    assert.equal(clients[0]!.view!.config.modifiers?.wild, true);
+    assert.equal(clients[0]!.view!.wild, null);
+    playRoundOne(mgr, clients);
+    assert.ok(clients[0]!.view!.wild);
+  });
+
+  test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, halfBlind: true } });
+    assert.equal(clients[2]!.room.settings.halfBlind, true);
+    startGame(mgr, clients);
+    // Nothing is hidden in round 1; round 2 hides one card each.
+    playRoundOne(mgr, clients);
     for (const c of clients) {
       const v = c.view!;
       assert.equal(v.config.modifiers?.halfBlind, true);
