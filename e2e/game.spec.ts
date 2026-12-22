@@ -409,6 +409,38 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
+for (const players of [4, 6, 12]) {
+  test(`${players} players on a laptop: no played card covers another, and no seat hides a card's rank (D-059)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+    await page.goto(`${server.url}/#solo`);
+    if (players > 6) {
+      await page.getByRole('button', { name: /Experimental game modes/ }).click();
+      await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
+    } else {
+      await page.getByLabel('Opponents').selectOption(String(players - 1));
+    }
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    await autoplay(page, 2);
+    // Round 1 is one trick; the finished trick stays on the table for a moment.
+    const problems = await page.waitForFunction((n) => {
+      const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards:not(.sweep) figure')];
+      if (cards.length < n || cards.some((c) => c.getAnimations().some((a) => a.playState === 'running'))) return null;
+      const out: string[] = [];
+      const box = cards.map((c) => c.getBoundingClientRect());
+      const seats = [...document.querySelectorAll('.arena .seat')].map((s) => s.getBoundingClientRect());
+      const hit = (a: DOMRect, b: DOMRect) =>
+        Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+      box.forEach((b, i) => {
+        for (let j = 0; j < i; j++) if (hit(b, box[j]!)) out.push(`cards ${j} and ${i} overlap`);
+        const rank = cards[i]!.querySelector('.tl, .pc-letter')?.querySelector('b')?.getBoundingClientRect();
+        if (rank && seats.some((s) => hit(rank, s))) out.push(`the rank of card ${i} is hidden`);
+      });
+      return { out };
+    }, players, { timeout: 45_000, polling: 100 });
+    expect((await problems.jsonValue())!.out).toEqual([]);
+  });
+}
+
 for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
   test(`turn wheel with long names at ${w}x${h}: three names that never overlap and stay inside the wheel (D-054)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });

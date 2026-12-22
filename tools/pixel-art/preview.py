@@ -10,7 +10,9 @@ from PIL import Image, ImageDraw
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import sprites as S  # noqa: E402
 import figures32 as F  # noqa: E402
-import kit32  # noqa: E402
+import kit  # noqa: E402
+
+TINT = {'crimson': '#f4d6cc', 'azure': '#d6e2f5', 'verdant': '#d4ead7', 'gold': '#f6e7bd'}
 
 out = sys.argv[1] if len(sys.argv) > 1 else 'figures.png'
 first = int(sys.argv[2]) if len(sys.argv) > 2 else 1
@@ -24,11 +26,13 @@ for col, rank in enumerate(ranks):
     name, rows = F.FIG[rank]
     draw.text((PAD + col * cell, 4), f'{rank} {name}', fill='#1d1622')
     for row, suit in enumerate(S.SUITS):
+        pal = {**kit.PAL, **kit.suit_tones(*S.SUITS[suit], TINT[suit])}
         ox, oy = PAD + col * cell, PAD + 16 + row * cell
+        draw.rectangle([ox, oy, ox + 32 * SCALE - 1, oy + 32 * SCALE - 1], fill=TINT[suit])
         for y, line in enumerate(rows):
             for x, ch in enumerate(line):
                 if ch != '.':
                     draw.rectangle([ox + x * SCALE, oy + y * SCALE, ox + (x + 1) * SCALE - 1, oy + (y + 1) * SCALE - 1],
-                                   fill=kit32.EXTRA.get(ch) or S.colour(ch, suit))
+                                   fill=pal[ch])
 img.save(out)
 print(out, img.size)

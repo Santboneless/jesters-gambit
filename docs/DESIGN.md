@@ -81,12 +81,15 @@ and `--k`; CSS does the rest:
 
 ```
 seat:   left = 50% + cos · (50% − seat-hw)          top = 50% + sin · (50% − seat-hh)
-card:   left = 50% + cos · min((50% − seat-hw) · 0.5, 50% − 2·seat-hw − card-hw)
+card:   left = 50% + cos · min((50% − seat-hw) · 0.44, 50% − 2·seat-hw − card-hw)
         top  = 50% + sin · max(0, 50% − 2·seat-hh − card-hh)
 ```
 
 The seat ellipse is inset by half a plaque, so plaques never leave the arena whatever its size; cards
 lie on an inner ellipse that clears the top and bottom plaques, tilted −7°…7° (steady per card id).
+With 4 players the far card shifts right and yours left (`.pinwheel`), so they don't touch. With 6–12
+players the cards lie in two evenly spread rows instead, the far seats above and the near seats below
+(`trickRows`, `.rows`; D-059).
 A card slides in from its player's seat (`card-from-seat`) and a finished trick is swept to the
 winner's seat (`sweep-to-winner`, using the winner's `--wcos` / `--wsin`). The felt oval is inset by
 the same half-plaque, so the plaques sit on its rim. 7–12 players: smaller plaques, bids as "won/bid".

@@ -223,22 +223,23 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ---------------- */
 .cardwrap { display: inline-block; line-height: 0; }
 .pcard {
-  position: relative; display: flex; flex-direction: column; align-items: center; gap: 10px;
-  width: 150px; height: 216px; padding-top: 50px; line-height: normal;
+  position: relative; display: flex; flex-direction: column; align-items: center; gap: 5px;
+  width: 150px; height: 216px; padding-top: 42px; line-height: normal;
   background: var(--cream); color: var(--ink); border: 4px solid var(--ink); border-radius: 8px;
   box-shadow: inset 0 0 0 4px var(--s, #7a55b0), 0 6px 0 #0f0b09;
 }
-.pc-corner { position: absolute; display: flex; flex-direction: column; align-items: center; gap: 4px; }
+.pc-corner { position: absolute; z-index: 1; display: flex; flex-direction: column; align-items: center; gap: 4px; }
 .pc-corner b { font-size: 32px; line-height: 1; font-weight: 700; color: var(--sd); }
 .pc-corner svg { width: 22px; height: 22px; display: block; }
 .pcard .tl { top: 9px; left: 11px; }
 .pcard .br { bottom: 9px; right: 11px; transform: rotate(180deg); }
-.pcard .pc-corner.br { flex-direction: row; gap: 5px; } /* beside the rank, clear of the name */
+.pcard .pc-corner.br { flex-direction: row; align-items: flex-start; gap: 5px; } /* beside the rank, clear of the name */
+.pcard .pc-corner.br b { font-size: 26px; }
 .pc-art {
-  width: 92px; height: 92px; display: flex; align-items: center; justify-content: center;
+  width: 108px; height: 108px; flex: none; display: flex; align-items: center; justify-content: center;
   background: var(--st, #e6dcf2); border: 3px solid var(--ink);
 }
-.pc-sprite { width: 86px; height: 86px; display: block; }
+.pc-sprite { width: 102px; height: 102px; display: block; } /* the illustration fills its frame */
 .pc-name { font-size: 16px; font-weight: 600; letter-spacing: 0.08em; text-transform: uppercase; }
 .pc-letter { position: absolute; font-size: 36px; line-height: 1; font-weight: 700; }
 .pcard.wizard { background: var(--plum); color: var(--gold); box-shadow: inset 0 0 0 4px var(--gold), 0 6px 0 #0f0b09; }
@@ -1170,10 +1171,19 @@ button.mod-more {
 .arena .trick figure {
   position: absolute; translate: -50% -50%; rotate: var(--rot);
   /* part of the way toward the seat, clear of the plaques at the sides, the top and the bottom */
-  left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.5, 50% - 2 * var(--seat-hw) - var(--card-hw)));
+  left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)));
   top: calc(50% + var(--sin) * max(0px, 50% - 2 * var(--seat-hh) - var(--card-hh)));
   margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
   animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+}
+/* 4 players: a pinwheel, the far card a little to the right and yours to the left, so the two never touch. */
+.arena .trick-cards.pinwheel figure { left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)) - var(--sin) * (var(--card-hw) + 4px)); }
+/* 6 or more players: two straight rows (the far seats above, the near ones below), so no card covers another. */
+.arena .trick-cards.rows figure {
+  /* clear of the plaques beside the rows, but never closer together than a card's width */
+  left: calc(50% + var(--tx) * max((50% - var(--seat-hw)) * 0.76 - var(--seat-hw) - var(--card-hw), (var(--tn) - 1) * (var(--card-hw) - 5px)));
+  top: calc(50% + var(--ty) * (var(--card-hh) - 6px));
+  rotate: calc(var(--rot) * 0.35);
 }
 .arena .trick .cardwrap { zoom: var(--trick-zoom); }
 /* The owner's name sits inside the card's bottom edge, at most as wide as the card, so a label
@@ -1344,6 +1354,7 @@ button.mod-more {
     border: 6px solid var(--wood); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink);
   }
   .arena .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
+  .arena .trick-cards.rows figure { rotate: none; }
   .arena .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
   .arena .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
   .arena .trick figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }

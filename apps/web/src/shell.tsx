@@ -72,6 +72,21 @@ export function seatSpots(ids: string[], meId: string | null): Map<string, Spot>
 }
 
 /**
+ * Where the cards lie with 6 or more players: two rows, the far half of the table above and the near half
+ * below, each in the seats' left-to-right order and evenly spread. x runs from -1 (left) to 1 (right).
+ */
+export function trickRows(spots: Map<string, Spot>): Map<string, { x: number; y: -1 | 1; n: number }> {
+  // The seat straight to the left belongs to the near row, the one straight to the right to the far row.
+  const near = (s: Spot) => s.sin > 0.05 || (s.sin > -0.05 && s.cos < 0);
+  const out = new Map<string, { x: number; y: -1 | 1; n: number }>();
+  for (const y of [-1, 1] as const) {
+    const row = [...spots].filter(([, s]) => near(s) === (y === 1)).sort((a, b) => a[1].cos - b[1].cos);
+    row.forEach(([id], i) => out.set(id, { x: row.length > 1 ? (2 * i) / (row.length - 1) - 1 : 0, y, n: row.length }));
+  }
+  return out;
+}
+
+/**
  * CSS variables for a seat: its direction on the table (desktop) and its order in the chip strip
  * (phones: turn order starting with the player after you, you last).
  */
@@ -295,7 +310,8 @@ function tilt(id: string): number {
 /**
  * The played cards. On the oval table each card lies between the centre and its player's seat
  * (and slides in from that seat); a finished trick is swept toward the winner's seat.
- * On phones they are a simple centred row.
+ * With 4 players the far card and yours shift apart sideways (a pinwheel); with 6 or more, the cards lie
+ * in two rows (trickRows). On phones they are a simple centred row.
  */
 export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
   cards: PlayedCard[];
@@ -305,11 +321,15 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
   nameOf: (id: string) => string;
 }) {
   const w = winner ? spots.get(winner) : undefined;
+  const rows = spots.size > 5 ? trickRows(spots) : null;
   return (
-    <div className={`trick-cards ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
+    <div className={`trick-cards ${rows ? 'rows' : spots.size === 4 ? 'pinwheel' : ''} ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
       {cards.map((pc) => {
         const s = spots.get(pc.playerId);
-        const style = s ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties) : undefined;
+        const r = rows?.get(pc.playerId);
+        const style = s
+          ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg`, ...(r ? { '--tx': r.x, '--ty': r.y, '--tn': r.n } : {}) } as CSSProperties)
+          : undefined;
         return (
           <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
             <span className="cardwrap">

@@ -29,13 +29,31 @@ export function suitColours(suit: Suit) {
   return COLOURS[ART_SUIT[suit]]!;
 }
 
-/** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint). */
-export function suitVars(suit: Suit): CSSProperties {
-  const c = suitColours(suit);
-  return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint } as CSSProperties;
+/** `a` with a share `t` of `b` (hex colours). */
+function mix(a: string, b: string, t: number): string {
+  const at = (hex: string, i: number) => parseInt(hex.slice(i, i + 2), 16);
+  return `#${[1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
-const SUIT_FILL: Record<string, string> = { S: 'var(--s)', s: 'var(--sd)', L: 'var(--sl)' };
+/**
+ * CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint) and the
+ * extra tones of the card illustrations: --s0 deep, --s3 lit, --s4 highlight, --s5 / --s6 background.
+ * Same maths as suit_tones() in tools/pixel-art/kit.py.
+ */
+export function suitVars(suit: Suit): CSSProperties {
+  const c = suitColours(suit);
+  return {
+    '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint,
+    '--s0': mix(c.dark, '#140c22', 0.5), '--s3': mix(c.main, c.light, 0.55), '--s4': mix(c.light, '#ffffff', 0.25),
+    '--s5': mix(c.tint, c.main, 0.22), '--s6': mix(c.tint, c.main, 0.42),
+  } as CSSProperties;
+}
+
+const SUIT_FILL: Record<string, string> = {
+  S: 'var(--s)', s: 'var(--sd)', L: 'var(--sl)',
+  // card illustrations: deep, shade, main, lit, highlight, two background tones
+  α: 'var(--s0)', β: 'var(--sd)', γ: 'var(--s)', δ: 'var(--s3)', ε: 'var(--s4)', ζ: 'var(--s5)', η: 'var(--s6)',
+};
 const pathCache = new WeakMap<Grid, { key: string; d: string }[]>();
 
 function toPaths(rows: Grid): { key: string; d: string }[] {
