@@ -1184,8 +1184,11 @@ button.mod-more {
   animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
 }
 .arena .trick .cardwrap { zoom: var(--trick-zoom); }
+/* The owner's name sits inside the card's bottom edge, at most as wide as the card, so a label
+   never runs over another card, another label or a plaque (phones: below the card, in rows). */
 .arena .trick figcaption {
-  max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 6px;
+  position: absolute; left: 50%; bottom: 3px; translate: -50% 0; z-index: 2;
+  max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px;
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; line-height: 18px;
   background: var(--ink); color: var(--cream);
 }
@@ -1281,7 +1284,7 @@ button.mod-more {
 .game.many-players .arena .seat .seat-name { font-size: 16px; }
 .game.many-players .pips-row { display: none; }
 .game.many-players .pips-num { display: inline; }
-.game.many-players .arena .trick figcaption { font-size: 11px; max-width: 80px; }
+.game.many-players .arena .trick figcaption { font-size: 11px; line-height: 15px; }
 
 /* ---- phones and short screens: a strip of seat chips, the trick as a row ---- */
 @media (max-width: 699px), (max-height: 520px) {
@@ -1339,7 +1342,7 @@ button.mod-more {
   .arena .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
   .arena .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
   .arena .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
-  .arena .trick figcaption { max-width: 72px; font-size: 11px; line-height: 15px; }
+  .arena .trick figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }
   .table-note { position: static; translate: none; font-size: 16px; white-space: normal; text-align: center; }
   .arena .herald { top: 30%; }
 
