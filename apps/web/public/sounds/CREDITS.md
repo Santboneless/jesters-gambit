@@ -29,13 +29,10 @@ The conversion commands are in `tools/sounds/README.md`.
 | game-over.mp3 | Music Jingles | 8-Bit jingles/jingles_NES13.ogg |
 | trick-won.mp3 | Music Jingles | Pizzicato jingles/jingles_PIZZI02.ogg |
 
-The music, "The Jester's Gambit", is original and made for this game; it belongs to the project. One theme in two
-arrangements, both written and mixed by `tools/music/compose.py`:
+The music, "Tavern of Tricks", is original and made for this game; it belongs to the project. One tune in two
+arrangements, both synthesised by `tools/music/compose.py` without samples:
 - `music-loop.mp3`: the menus
 - `music-game.mp3`: at the table
-
-It is played by recorded instruments from the **VSCO 2 Community Edition** (Versilian Studios; Sam Gossner, Simon
-Dalzell, Elan Hickler), released under **CC0**: https://github.com/sgossner/VSCO-2-CE. Thank you!
 
 The rank sounds (the chiptune "voice" of each card, from Gnome to Dragon, plus the Wizard and the Jester) are not files.
 They are generated live by our own small synth in `apps/web/src/fx/synth.ts`.

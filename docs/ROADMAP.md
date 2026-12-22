@@ -249,3 +249,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-22 | D01 | All 32 characters redrawn from scratch for 32×32, each with its own pose or scene (D-058); played cards no longer overlap at any table size (D-059), with a browser test |
 | 2026-12-22 | D01 | Ten characters redrawn after the owner's reference pictures: Goblin, Archer, Monk, Knight, Crusader, Queen, Griffin, Golem, Hydra, Phoenix (D-060) |
 | 2026-12-22 | D01 | Full-card art with a scene for every character (D-061); characters step out of the card and act when played (D-062); new music, one theme in two arrangements with recorded instruments (D-063). New browser test for the card show |
+| 2026-12-22 | D01 | All 32 characters rebuilt as puppets with a signature move each, a new Dragon (D-064); a new effects engine timed to the moves (D-065); music back in the original style with a matching table version (D-066) |

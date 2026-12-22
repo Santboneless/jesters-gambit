@@ -6,7 +6,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | File | What |
 |---|---|
 | `kit.py` | Drawing kit of the cards: shapes painted as volumes in five tones per material, light from the top left, coloured contours, one ink outline |
-| `figures32.py` | The characters: ranks 1–30, Wizard, Jester. `a.limb()` starts the arm, weapon or wing that swings on its own in the animation |
+| `characters.py` | The characters: ranks 1–30, Wizard, Jester, each a puppet of parts. `a.part(name, x, y)` starts a part with its joint; `on` is the part it hangs from, `tip` makes it bend (tails, hair, necks), `alt` draws something only a move shows (an open mouth, an opened fan) |
 | `scenes.py` | The place behind each character: full-card backgrounds, 48×70 |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes) |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
@@ -30,7 +30,8 @@ assigned automatically; the suit's tones are `α`–`ν` (0–6 for figures, `ai
 pose, a large head or action, and the suit colour on clothing, wings, mane or background.
 
 Coordinates are units: 0–32 is the width of a card, 1.5 pixels each. Draw wings and tails on past the edge: the card
-hides them until the character leaps out. How it moves is in `apps/web/src/art/moves.ts`, in the same units.
+hides them until the character leaps out. Parts used first lie at the back. How each one moves is in
+`apps/web/src/art/moves.ts`, by part name and in the same units; the sparks that go with it are in `apps/web/src/fx/cardfx.ts`.
 
 Scenery and the archived figures use fixed letters (light / main / dark in `RAMP` in `kit32.py`): `S`/`s`/`L` = suit main/dark/light (recoloured per suit), `K` outline, `k`/`h` skin,
 `W` white, `Y`/`y` gold, `B`/`b` brown, `M`/`m` metal, `G`/`g` goblin green, `T`/`t` troll, `P`/`p` purple,

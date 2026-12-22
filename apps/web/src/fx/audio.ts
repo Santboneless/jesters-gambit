@@ -81,8 +81,8 @@ let musicGain: GainNode | null = null;
 // - it ducks (dips briefly) under every card played and under the round jingles.
 export type MusicScene = 'menu' | 'game';
 const TRACKS: Record<MusicScene, { file: string; level: number }> = {
-  menu: { file: 'music-loop', level: 0.8 },
-  game: { file: 'music-game', level: 1 },
+  menu: { file: 'music-loop', level: 0.45 },
+  game: { file: 'music-game', level: 0.55 },
 };
 const MUSIC_PAD = 0.5;
 const MUSIC_LOOP = 90;

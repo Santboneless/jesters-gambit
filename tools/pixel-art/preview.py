@@ -6,7 +6,7 @@ import os, sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import figures32 as F  # noqa: E402
+import characters as F  # noqa: E402
 import kit  # noqa: E402
 import scenes as C  # noqa: E402
 
@@ -17,13 +17,13 @@ FIG_ROW, HAZE = 16, .2  # as in apps/web/src/art/cardart.ts
 rgb = lambda h: tuple(int(h[j:j+2], 16) for j in (1, 3, 5))
 
 def card(k, suit):
-    pal = {c: rgb(h) for c, h in {**kit.PAL, **kit.suit_tones(*SUITS[suit])}.items()}; name, body, limb, back = F.FIG[k]
+    pal = {c: rgb(h) for c, h in {**kit.PAL, **kit.suit_tones(*SUITS[suit])}.items()}; parts = F.FIG[k][1]
     over = pal[kit.SUIT_LETTERS[8]] if isinstance(k, int) else rgb('#2a1a4a'); im = Image.new('RGB', (C.W, C.H)); o = kit.px(0)
     for y in range(C.H):
         for x in range(C.W):
             p = tuple(round(a+(b-a)*HAZE) for a, b in zip(pal[C.SCENE[k][y][x]], over)); fy = y-FIG_ROW+o
-            for layer in ([limb, body] if back else [body, limb]):
-                if layer and 0 <= fy < kit.H and layer[fy][x+o] != '.': p = pal[layer[fy][x+o]]
+            for q in parts:
+                if not q.get('alt') and 0 <= fy-q['y0'] < len(q['rows']) and 0 <= x+o-q['x0'] < len(q['rows'][0]) and q['rows'][fy-q['y0']][x+o-q['x0']] != '.': p = pal[q['rows'][fy-q['y0']][x+o-q['x0']]]
             im.putpixel((x, y), p)
     return im
 

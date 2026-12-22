@@ -11,8 +11,8 @@ import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play, setMusicScene } from './fx/audio.ts';
 import { cardVoice, scoreTone } from './fx/synth.ts';
-import { STRIKE_MS } from './art/moves.ts';
-import { cardEffect, impact, scoreEffect, shake } from './fx/particles.ts';
+import { hitMs } from './art/moves.ts';
+import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
@@ -212,16 +212,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     seenIds.current = new Set(trickCards.map((pc) => pc.card.id));
     fresh.forEach((pc, i) => {
       later(() => play('play'), 60 + i * 200);
-      // It lands and its character comes out (LivingCard, D-062): its voice, then sparks and shaking as it strikes.
+      // It lands and its character comes out with its effects (LivingCard, D-064): its voice, then the table shakes at the blow.
       later(() => cardVoice(pc.card), CARD_LAND_MS + 80 + i * 200);
-      later(() => {
-        const el = tableRef.current?.querySelector(`.trick-cards [data-card="${pc.card.id}"] .cardwrap`);
-        if (!el) return;
-        const r = el.getBoundingClientRect();
-        const quake = cardEffect(pc.card, r.left + r.width / 2, r.top + r.height / 2);
-        if (quake) shake(tableRef.current, quake === 2);
-        if (pc.card.kind !== 'number') impact(el, pc.card.kind);
-      }, CARD_LAND_MS - 60 + STRIKE_MS + i * 200);
+      const force = quake(pc.card);
+      if (force) later(() => shake(tableRef.current, force === 2), CARD_LAND_MS - 60 + hitMs(pc.card));
     });
   }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
 

@@ -27,5 +27,5 @@ playwright-report/
 # Python bytecode (pixel-art tools)
 __pycache__/
 
-# Instrument recordings, downloaded by tools/music/compose.py
+# Instrument recordings an earlier version of tools/music/compose.py downloaded
 tools/music/.samples/

@@ -49,7 +49,7 @@ chip's own font; below 12 px it is cut with "…" and the full name is the chip'
 (phones 400 px), never wider than its slot; the rim and spokes turn with the reel as decoration.
 "You" for yourself; gold-on-plum (red for you) for the player to act.
 
-## The cards (D-061, D-062)
+## The cards (D-061, D-064, D-065)
 
 One picture fills the card (48×70 art pixels): a scene, and the character in front of it across the full width. On top:
 a pennant in the suit's colour with the number and the suit icon (top left, so it shows in a fanned hand) and a ribbon
@@ -60,10 +60,16 @@ haze sets it back behind the character. Everything is colour-swapped, so one dra
 14–19 silver, mythic 20–25 gold (a shimmer sweeps over it on the table), divine 26–30 iridescent (its colours turn on the
 table). A played high card lands with a small lift and a glow, stronger by tier.
 
-**Coming to life.** `LivingCard` plays a 1.2 s show as a card lands: out of the card (16%), the action, back in (last 16%).
-The strike comes at `STRIKE_MS`; sparks, shaking and sounds follow it. Moves are data in `art/moves.ts`: `bones` bend
-parts of the body, `limb` swings the separate layer, `body` leaps, charges or shivers, `pop` is the size outside the card
-(1.3 for low cards up to 1.44 for the Wizard). The name ribbon and the pennant stay in front. Nothing moves with reduced motion.
+**Coming to life.** `LivingCard` plays a show of 1.4–1.9 s as a card lands: the character steps out of the card, does the
+one thing only it does, and goes back in. Each is a puppet of separate parts (head, jaw, arms, weapon, wings, tail) with
+joints; `art/moves.ts` holds its move as keyframes per part: wind up slowly, strike fast (`!`), settle. No two characters
+share a move: the King rises and points at you, the Queen snaps her fan open. The name ribbon and the pennant stay in
+front. Nothing moves with reduced motion.
+
+**Effects.** `fx/cardfx.ts` has one scripted effect per character, timed to its move (`hit` is the blow). Rules: same pixel
+size as the character; ink outline, flat colours that cool down with age; start at the mouth, blade or hoof that causes it;
+flashes, rings and explosions go *behind* the character, so its face stays readable. Fewer pieces on phones. Heavy hits
+shake the table (`QUAKE`).
 
 ## Tokens (`:root` in styles.css)
 
