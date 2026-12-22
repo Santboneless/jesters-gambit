@@ -52,7 +52,7 @@ To stop, press `Ctrl+C` in both windows.
 - **Someone has to leave for good?** The host opens **Menu → End game for everyone** to return everyone to the lobby. Any player can leave with **Menu → Main menu**; a bot plays their seat until they rejoin with the same name.
 - **Two games:** in the lobby the host picks the house rules; everything else (modifiers, deck and length, and the **Wizard Extreme** game for 3–5 players) is under **Experimental game modes**.
 - **Restarting the server keeps the games.** Rooms are saved to `apps/server/data/rooms.json` (or the file named by `ROOMS_FILE`) a moment after every change and loaded again on start; the pages reconnect by themselves and everyone gets their seat back. Only the tunnel link changes if you restart the tunnel too. The file contains the hidden cards and session tokens, so don't share it.
-- **Rounds move on by themselves:** after each round the scores show for 5 seconds, then the server deals the next round. Nobody needs to click.
+- **Rounds move on by themselves:** 6 seconds after a round's last card the server deals the next round; in between you see the scores. Nobody needs to click.
 - **Sound and music:** the speaker button (top right, outside games; in a game it is **Menu → Sound**) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
 - **New players:** the **How to play** button (home, lobby and the in-game Menu) opens an illustrated rules guide without leaving the room.
 - **Practice alone:** *Play vs bots* on the home page.

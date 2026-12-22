@@ -415,7 +415,21 @@ test('a played card comes to life: its character leaves the card and goes back i
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   await page.goto(`${server.url}/#solo`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
-  await autoplay(page, 2);
+  // Every card acts once: a finished trick must not come back as new cards (D-067).
+  await page.evaluate(() => {
+    const w = window as unknown as { __shows: string[]; __errors: string[] };
+    w.__shows = [];
+    w.__errors = [];
+    window.addEventListener('error', (e) => w.__errors.push(e.message));
+    new MutationObserver((list) => {
+      for (const n of list.flatMap((m) => [...m.addedNodes])) {
+        const canvas = n instanceof Element ? (n.matches('.pc-show') ? n : n.querySelector('.pc-show')) : null;
+        const id = canvas?.closest<HTMLElement>('[data-card]')?.dataset.card;
+        if (id) w.__shows.push(`${document.querySelector('.round')?.textContent} ${id}`);
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await autoplay(page, 3);
   const show = page.locator('.trick-cards .pc-show').first();
   await expect(show).toBeVisible({ timeout: 40_000 });
   // The stage is wider than the card, never takes clicks, and is not empty.
@@ -425,8 +439,25 @@ test('a played card comes to life: its character leaves the card and goes back i
     painted: c.getContext('2d')!.getImageData(0, 0, c.width, c.height).data.some((v) => v > 0),
   }));
   expect({ wider, clicks, painted }).toEqual({ wider: true, clicks: 'none', painted: true });
+  // Out of the card it stands in front of the number (D-067).
+  await page.waitForFunction(() => {
+    const out = document.querySelector('.trick-cards .pc-show.out');
+    const corner = out?.parentElement?.querySelector('.pc-corner');
+    return !!out && !!corner && Number(getComputedStyle(out).zIndex) > Number(getComputedStyle(corner).zIndex);
+  }, undefined, { timeout: 40_000 });
   await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
+  // Round 2 has a trick that is followed by another one.
+  await page.getByRole('button', { name: /^Next round/ }).click();
+  await expect(page.getByText('Round 2 / 15')).toBeVisible();
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 60_000 });
   await expect(page.locator('.pc-show')).toHaveCount(0);
+  const { shows, errors } = await page.evaluate(() => {
+    const w = window as unknown as { __shows: string[]; __errors: string[] };
+    return { shows: w.__shows, errors: w.__errors };
+  });
+  expect(shows.length).toBe(12); // 4 cards, then 8
+  expect(new Set(shows).size).toBe(12);
+  expect(errors).toEqual([]);
 
   // With reduced motion the characters stay in their cards.
   const calm = await openPage(browser, { viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });

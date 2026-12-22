@@ -7,6 +7,7 @@ import { FIG_ROW, artKey, hasArt, limbs } from './cardart.ts';
 import type { Limb } from './cardart.ts';
 import { reducedMotion } from './motion.ts';
 import { cardShowFx } from '../fx/cardfx.ts';
+import { cardSound } from '../fx/cardsounds.ts';
 import { FOOT, MOVES, outOfCard, pose, showMs } from './moves.ts';
 import type { Move } from './moves.ts';
 import { PixelCard } from './PixelCard.tsx';
@@ -147,21 +148,30 @@ function Show({ card, fx, onEnd }: { card: Card; fx: boolean; onEnd: () => void 
   const end = useRef(onEnd);
   end.current = onEnd;
   useEffect(() => {
-    const g = ref.current?.getContext('2d');
-    if (!g) return;
+    const canvas = ref.current; // kept: React clears the ref before the last frame is cancelled
+    const g = canvas?.getContext('2d');
+    if (!canvas || !g) return;
     const total = showMs(card);
     const t0 = performance.now();
     let raf = 0;
+    let t = 0;
     const frame = (now: number) => {
-      const t = Math.max(0, now - t0) / total;
+      t = Math.max(0, now - t0) / total;
       if (t >= 1) return end.current();
       drawShow(g, card, t);
+      // Out of the card it stands in front of the number and the name as well; in the card it is behind them.
+      canvas.classList.toggle('out', outOfCard(t) > 0.4);
       raf = requestAnimationFrame(frame);
     };
     drawShow(g, card, 0);
-    if (fx) cardShowFx(card, ref.current!.parentElement!, ref.current!);
+    // Moves, effects and sound start together and share the move's timing.
+    const hush = fx ? cardSound(card, canvas.parentElement) : undefined;
+    if (fx) cardShowFx(card, canvas.parentElement!, canvas);
     raf = requestAnimationFrame(frame);
-    return () => cancelAnimationFrame(raf);
+    return () => {
+      cancelAnimationFrame(raf);
+      if (t < 0.9) hush?.(); // the card was taken away
+    };
   }, [card.id]); // eslint-disable-line react-hooks/exhaustive-deps
   const pct = (v: number, of: number) => `${(v / of) * 100}%`;
   return (
@@ -175,12 +185,15 @@ function Show({ card, fx, onEnd }: { card: Card; fx: boolean; onEnd: () => void 
   );
 }
 
-/** A card that plays its show `delay` ms after it appears, and again whenever `cue` changes; `fx`: with its effects. */
+/** A card that plays its show `delay` ms after it appears, and again whenever `cue` changes; `fx`: with its effects and sound. */
 export function LivingCard({ card, delay = 0, cue = 0, fx = false }: { card: Card; delay?: number; cue?: number; fx?: boolean }) {
   const [live, setLive] = useState(false);
   useEffect(() => {
-    if (cue < 0 || reducedMotion() || !hasArt(card) || !MOVES[artKey(card)]) return;
-    const t = setTimeout(() => setLive(true), delay);
+    if (cue < 0 || !hasArt(card) || !MOVES[artKey(card)]) return;
+    // With reduced motion only the sound is left.
+    const still = reducedMotion();
+    if (still && !fx) return;
+    const t = setTimeout(() => (still ? void cardSound(card) : setLive(true)), delay);
     return () => clearTimeout(t);
   }, [card.id, cue]); // eslint-disable-line react-hooks/exhaustive-deps
   return <PixelCard card={card} show={live ? <Show card={card} fx={fx} onEnd={() => setLive(false)} /> : undefined} />;

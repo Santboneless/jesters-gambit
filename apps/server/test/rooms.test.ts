@@ -220,8 +220,8 @@ describe('game over the wire', () => {
     }
     assert.equal(clients[0]!.view!.phase, 'roundOver');
     assert.equal(timers.length, 1);
-    assert.equal(timers[0]!.ms, 5000);
-    for (const c of clients) assert.equal(c.last('game')!.nextRoundInMs, 5000);
+    assert.equal(timers[0]!.ms, 6000);
+    for (const c of clients) assert.equal(c.last('game')!.nextRoundInMs, 6000);
     // The old "next round" action is no longer accepted.
     act(mgr, clients[1]!, { type: 'startNextRound' });
     assert.equal(clients[1]!.last('error')!.code, 'BAD_MESSAGE');
@@ -230,7 +230,7 @@ describe('game over the wire', () => {
     const again = new FakeClient();
     clock += 2000;
     mgr.handle(again, { t: 'resume', token: clients[2]!.last('joined')!.token });
-    assert.equal(again.last('game')!.nextRoundInMs, 3000);
+    assert.equal(again.last('game')!.nextRoundInMs, 4000);
     fireTimers();
     for (const c of clients) {
       assert.equal(c.view!.round, 2);

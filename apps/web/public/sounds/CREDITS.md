@@ -34,5 +34,5 @@ arrangements, both synthesised by `tools/music/compose.py` without samples:
 - `music-loop.mp3`: the menus
 - `music-game.mp3`: at the table
 
-The rank sounds (the chiptune "voice" of each card, from Gnome to Dragon, plus the Wizard and the Jester) are not files.
-They are generated live by our own small synth in `apps/web/src/fx/synth.ts`.
+The cards' own sounds (one per character, plus the Wizard and the Jester) are not files.
+They are generated live by `apps/web/src/fx/cardsounds.ts`.

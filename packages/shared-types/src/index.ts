@@ -11,8 +11,8 @@ export const WS_PATH = '/ws';
 export const MAX_PLAYERS = 12;
 export const MIN_PLAYERS = 3;
 export const MAX_NAME_LENGTH = 20;
-/** Pause after a round ends (scores on screen) before the server deals the next round by itself. */
-export const ROUND_BREAK_MS = 5000;
+/** Pause after a round ends (the last card's show, then the scores) before the server deals the next round by itself. */
+export const ROUND_BREAK_MS = 6000;
 
 export type RoomCode = string; // e.g. "K7QF"
 

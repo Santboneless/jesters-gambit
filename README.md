@@ -25,7 +25,7 @@ npm run online      # build + start the game at http://localhost:3001
 ```
 apps/
   web/              React + Vite client: home, lobby, solo, table, menu
-                    src/fx/ = sounds, rank voices, card effects · public/sounds/ = Kenney CC0 sounds
+                    src/fx/ = sounds, card sounds and effects · public/sounds/ = Kenney CC0 sounds
   server/           Node + ws server: rooms, sessions, reconnect; serves the built web app
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
