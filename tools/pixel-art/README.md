@@ -22,5 +22,12 @@ python3 tools/pixel-art/textures.py   # only if you changed textures
 Palette letters: `S`/`s`/`L` = suit main/dark/light (recoloured per suit), `K` outline, `k`/`h` skin,
 `W` white, `Y`/`y` gold, `B`/`b` brown, `M`/`m` metal, `G`/`g` goblin green, `T`/`t` troll, `P`/`p` purple,
 `D`/`d` dark cloth, `R` red, `O` orange, `.` transparent.
+Added for the high figures 14–30 (D-055): `N`/`n` stone, `F` fire yellow (glow), `Q`/`q` sea teal (water,
+scales), `E`/`e` bone and horn, `C`/`c` lion fur.
+
+Ranks 14–30 follow the same rules as 1–13: a readable silhouette at 16×16 first, natural colours for the
+body (fur, stone, scales, bone, fire, skin) and the suit colour on a clear secondary area of about 20–40%
+(clothing, mane, wing feathers, robe, rune, sash, crest), so the four suits stay distinct. For creatures
+with tricky outlines it helps to paint only the fills and add the `K` outline around them afterwards.
 
 Design canvas with all boards (cards, suits, table, scoreboard): "Wizard Online – Card Designs" in the owner's claude.ai artifacts.

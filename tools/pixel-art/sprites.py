@@ -15,6 +15,12 @@ PALETTE = {
     'P': '#7a55b0', 'p': '#4c3373',  # purple
     'D': '#3e3650', 'd': '#27212f',  # dark cloth
     'R': '#e0442b', 'O': '#f39a2b',  # red, orange (fire, eyes)
+    # added for ranks 14-30 (D-055): natural materials of the high figures
+    'N': '#a8a294', 'n': '#6f695f',  # stone
+    'F': '#ffe27a',                  # fire yellow, glow
+    'Q': '#3aa59c', 'q': '#1f6d68',  # sea teal, water
+    'E': '#ece0c0', 'e': '#b3a47c',  # bone, horn
+    'C': '#cf985a', 'c': '#94602f',  # lion fur, tan
 }
 
 SUITS = {
