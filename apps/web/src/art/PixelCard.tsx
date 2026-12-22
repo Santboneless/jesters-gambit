@@ -17,6 +17,11 @@ export function cardName(card: Card): string {
   return `${SUIT_NAME[card.suit]} ${card.rank}, ${figureName(card.rank)}`;
 }
 
+/** Frame tier of the high cards (D-055): 14–19 legendary, 20–25 mythic, 26–30 divine; none below. */
+export function cardTier(rank: number): 'legendary' | 'mythic' | 'divine' | undefined {
+  return rank >= 26 ? 'divine' : rank >= 20 ? 'mythic' : rank >= 14 ? 'legendary' : undefined;
+}
+
 export function PixelCard({ card }: { card: Card }) {
   if (card.kind === 'wizard') {
     return (
@@ -40,7 +45,7 @@ export function PixelCard({ card }: { card: Card }) {
   }
   const fig = FIGURES[card.rank];
   return (
-    <span className={`pcard ${fig ? '' : 'unknown'}`} style={suitVars(card.suit)}>
+    <span className={`pcard ${fig ? '' : 'unknown'}`} style={suitVars(card.suit)} data-tier={cardTier(card.rank)}>
       <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
       <span className="pc-art"><Sprite rows={fig?.rows ?? PLACEHOLDER_SPRITE} className="pc-sprite" /></span>
       <span className="pc-name">{fig?.name ?? `Rank ${card.rank}`}</span>
