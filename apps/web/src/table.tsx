@@ -1,5 +1,5 @@
 // The game table, driven only by a PlayerView. Used by the online game and by solo mode.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
 import type { CompletedTrick, PlayerView, SideBetResult } from '@wizard/game-engine';
@@ -43,6 +43,8 @@ const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 /** A played card slides in from its seat for 0.4 s (styles.css: card-from-seat); its effect starts as it lands. */
 const CARD_LAND_MS = 360;
+/** The round's last trick stays this long before it is swept and the round summary shows. */
+const END_HOLD_MS = 1200;
 
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
@@ -127,6 +129,23 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_HOLD_MS + TRICK_SWEEP_MS);
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // ---- end of a round: the last trick is held and swept like any other, then the summary shows ----
+  // (only when the round ends while you watch; after a reload the summary shows at once)
+  const [endHold, setEndHold] = useState<'hold' | 'sweep' | 'done' | null>(null);
+  const prevPhase = useRef(view.phase);
+  // A layout effect: the summary must not flash for one frame before the hold starts.
+  useLayoutEffect(() => {
+    const was = prevPhase.current;
+    prevPhase.current = view.phase;
+    const ended = view.phase === 'roundOver' || view.phase === 'gameOver' || view.phase === 'duel';
+    if (was === 'playing' && ended && view.lastTrick) {
+      setEndHold('hold');
+      later(() => setEndHold(reducedMotion() ? 'done' : 'sweep'), END_HOLD_MS);
+      later(() => setEndHold('done'), END_HOLD_MS + TRICK_SWEEP_MS);
+    } else if (!ended) setEndHold(null);
+  }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
+  const endHolding = roundOver && (endHold === 'hold' || endHold === 'sweep');
+
   let trickCards = view.currentTrick;
   let trickMode: 'current' | 'held' | 'last' | 'none' = 'current';
   let winner: string | null = null;
@@ -135,7 +154,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       trickCards = held.trick.cards;
       trickMode = 'held';
       winner = held.trick.winner;
-    } else if (roundOver && view.lastTrick) {
+    } else if (roundOver && view.lastTrick && endHold !== 'done') {
       trickCards = view.lastTrick.cards;
       trickMode = 'last';
       winner = view.lastTrick.winner;
@@ -417,7 +436,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={winner} sweeping={!!held?.sweeping && trickMode === 'held'} nameOf={nameOf} />
+            <TrickCards cards={trickCards} spots={spots} winner={winner}
+              sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
@@ -429,7 +449,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </div>
         )}
 
-        {roundOver && last && (
+        {roundOver && last && !endHolding && (
           <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
             {view.phase !== 'duel' && (
               <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
@@ -452,15 +472,18 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         )}
       </section>
 
-      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && !endHolding && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
         {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
-          {holding && winner ? (
+          {(holding || endHolding) && winner ? (
             <>
               <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
-              <p className="muted next-trick">{myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}</p>
+              <p className="muted next-trick">
+                {endHolding ? `Round ${view.round} results in a moment…`
+                  : myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}
+              </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
           {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (
