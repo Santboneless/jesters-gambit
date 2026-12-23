@@ -20,6 +20,12 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
    npm run dev:web     # web app with hot reload → http://localhost:5173
    ```
 
+### Browser tests, quickly
+
+- Only the tests you need, by a word from their name: `npm run test:e2e -- -g "tutorial"`.
+- Two tests run side by side; on a computer with more cores: `E2E_WORKERS=4 npm run test:e2e`.
+- Games against bots run in fast time (`FAST`, `SLOW` in `e2e/game.spec.ts`; how: `e2e/speed.ts`, D-090). A new test that only has to get through a game should ask for it: `openPage(browser, {}, FAST)`. Leave it out when the test is about timing or animation, and in online games. When only one moment has to be seen, `setSpeed(page, 1)` before it brings back real time.
+
 ## Where things live
 
 | Path | What | Role |
