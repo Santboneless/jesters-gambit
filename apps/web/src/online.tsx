@@ -15,6 +15,8 @@ import { GameTable } from './table.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
+import { say } from './art/theme.ts';
+import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
 import type { Card } from '@wizard/game-engine';
 
 const SHOWCASE: Card[] = [
@@ -218,6 +220,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const [code, setCode] = useState(roomFromUrl);
   const invited = roomFromUrl() !== '';
+  const [theme, setTheme] = useState(false);
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);
   useEffect(() => {
@@ -244,7 +247,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
             <span key={c.id} className="cardwrap"><LivingCard card={c} cue={cue % SHOWCASE.length === i ? cue : -1} /></span>
           ))}
         </div>
-        <p className="hero-line">Bid exactly the tricks you'll win. Wizards always win, Jesters never do.</p>
+        <p className="hero-line">{say("Bid exactly the tricks you'll win. Wizards always win, Jesters never do.")}</p>
       </header>
 
       <div className={`choices ${invited ? 'invited' : ''}`}>
@@ -295,7 +298,11 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={26} smooth /> How to play
         </button>
+        <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
+          <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
+        </button>
       </div>
+      {theme && <LookPicker onClose={() => setTheme(false)} />}
 
       {error && <p className="error">{error}</p>}
     </div>

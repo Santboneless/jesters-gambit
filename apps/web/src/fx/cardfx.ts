@@ -10,28 +10,28 @@ import { FOOT, moveOf } from '../art/moves.ts';
 
 const INK = '#1d1622';
 const TAU = Math.PI * 2;
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 const pick = <T,>(xs: readonly T[]): T => xs[Math.floor(Math.random() * xs.length)]!;
 const rad = (deg: number) => (deg * Math.PI) / 180;
 
 // ---- colours, from hot (or new) to cold (or old) ---------------------------------------------
-type Ramp = readonly string[];
-const FIRE: Ramp = ['#fffbe0', '#ffe65a', '#ffb52e', '#f7741f', '#d23a1c', '#7c1d22'];
+export type Ramp = readonly string[];
+export const FIRE: Ramp = ['#fffbe0', '#ffe65a', '#ffb52e', '#f7741f', '#d23a1c', '#7c1d22'];
 /** Darker fire, for behind someone who is on fire himself. */
-const EMBER: Ramp = ['#ffb52e', '#e8551c', '#b92f1c', '#7c1d22', '#4a1420'];
-const SMOKE: Ramp = ['#c9c3cc', '#9c95a6', '#6f6880', '#4b4560'];
-const SOOT: Ramp = ['#6f6880', '#4b4560', '#2f2a40'];
-const DUST: Ramp = ['#fff1d0', '#e6cfa2', '#c2a479', '#94795a'];
-const CLOUD: Ramp = ['#ffffff', '#e9ecf6', '#c5cbe0'];
-const WATER: Ramp = ['#ffffff', '#c9f1f5', '#7ec5d6', '#3c8cb4'];
+export const EMBER: Ramp = ['#ffb52e', '#e8551c', '#b92f1c', '#7c1d22', '#4a1420'];
+export const SMOKE: Ramp = ['#c9c3cc', '#9c95a6', '#6f6880', '#4b4560'];
+export const SOOT: Ramp = ['#6f6880', '#4b4560', '#2f2a40'];
+export const DUST: Ramp = ['#fff1d0', '#e6cfa2', '#c2a479', '#94795a'];
+export const CLOUD: Ramp = ['#ffffff', '#e9ecf6', '#c5cbe0'];
+export const WATER: Ramp = ['#ffffff', '#c9f1f5', '#7ec5d6', '#3c8cb4'];
 const VENOM: Ramp = ['#f6ffc8', '#c9f25a', '#7fcf3a', '#3f8f2c'];
-const HOLY: Ramp = ['#ffffff', '#fff6c8', '#ffe27a', '#f2b632'];
-const ARC: Ramp = ['#ffffff', '#c9f4ff', '#6fd0ff', '#3f7be0'];
+export const HOLY: Ramp = ['#ffffff', '#fff6c8', '#ffe27a', '#f2b632'];
+export const ARC: Ramp = ['#ffffff', '#c9f4ff', '#6fd0ff', '#3f7be0'];
 const RAINBOW: Ramp = ['#ff4f6d', '#ff9a2e', '#ffe14d', '#6fdc5a', '#4fc3ff', '#a06bff'];
-const PARTY: Ramp = ['#ff4f6d', '#ffd23f', '#4fd1ff', '#7bd34a', '#c77dff', '#ff8a1f'];
+export const PARTY: Ramp = ['#ff4f6d', '#ffd23f', '#4fd1ff', '#7bd34a', '#c77dff', '#ff8a1f'];
 
 // ---- little drawings that fly about -------------------------------------------------------------
-const SPRITES: Record<string, { rows: string[]; colours: Record<string, string> }> = {
+export const SPRITES: Record<string, { rows: string[]; colours: Record<string, string> }> = {
   coin: { rows: ['.KKKK.', 'KYYyyK', 'KYggyK', 'KYggyK', 'KYyyoK', '.KKKK.'], colours: { Y: '#fff2a0', y: '#f6c437', g: '#d99423', o: '#a86a1c' } },
   rock: { rows: ['..KKKK..', '.KaabbK.', 'KaabbbcK', 'KabbbccK', 'KbbbcccK', '.KKccKK.', '...KK...'], colours: { a: '#d8d4c8', b: '#a29e9f', c: '#66636f' } },
   chip: { rows: ['.KK.', 'KabK', 'KbcK', '.KK.'], colours: { a: '#d8d4c8', b: '#a29e9f', c: '#66636f' } },
@@ -364,7 +364,7 @@ function layer(g: CanvasRenderingContext2D, now: P[]) {
 
 // ---- the toolbox an effect is written with ------------------------------------------------------------
 type Fan = { v: readonly [number, number]; dir?: number; spread?: number };
-class Fx {
+export class Fx {
   readonly c: Suit;
   readonly magic: Ramp;
   /** The moment of the blow, and the whole show, in ms. */
@@ -470,7 +470,8 @@ class Fx {
 }
 
 // ---- one effect per character ----------------------------------------------------------------------------
-const EFFECTS: Record<string, (f: Fx) => void> = {
+/** By artKey(); other looks add theirs (themes/). */
+export const EFFECTS: Record<string, (f: Fx) => void> = {
   1: (f) => {
     f.at(f.hit, () => { f.behind(() => f.puffs(18, 0, 16, { v: [60, 150], r: [2, 4.6], ramp: CLOUD, drag: 4 })); f.ring(18, 0, 18, { ramp: ['#ffffff', '#ffe65a', f.c.light], w: 2.2, life: 0.35 }); f.throw('star', 18, 0, 9, { v: [80, 170], dir: -90, spread: 200, g: 150, size: 1.4 }); f.throw('shroom', 18, -2, 9, { v: [80, 170], dir: -90, spread: 130, g: 210, size: 1.6, life: [0.9, 1.3] }); });
     f.during(200, f.ms * 0.8, 130, () => { f.glow(3, 26, 13, '#ffd76a', { a: 0.55, life: 0.3 }); f.throw('leaf', 26, 26, 1, { v: [30, 70], dir: -70, spread: 90, g: 60, wob: 2 }); });
@@ -665,7 +666,7 @@ const EFFECTS: Record<string, (f: Fx) => void> = {
 };
 
 /** How hard the table shakes at the blow: 1 a little, 2 hard. */
-const QUAKE: Record<string, 1 | 2> = { 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
+export const QUAKE: Record<string, 1 | 2> = { 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
 export const quake = (card: Card): 0 | 1 | 2 => (reducedMotion() ? 0 : (QUAKE[artKey(card)] ?? 0));
 
 /** Plays the effects of a card's show, which starts now. `puppet` is the canvas its character moves on. */

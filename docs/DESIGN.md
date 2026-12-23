@@ -188,3 +188,10 @@ card; it changes 0.7 s after a card is played, once the card has landed and its 
 `s = min(width / 1180, height / 768)`, between 1 and 2.4 (1 below 1180 px wide or in portrait). Cards in the hand grow with s^1.2, cards on
 the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 1). At 1366 x 768 nothing changes. The table is at most
 2.15 times as wide as the window is high, so that on ultrawide screens the seats stay in sight of each other.
+
+## Themes (D-084)
+- `art/theme.ts` holds which look is worn (`jg-look` in localStorage, `<html data-look>`), loads a look's files on demand, and gives texts the right names (`say('a Wizard')`). `lookpicker.tsx` is the dialog.
+- `artKey(card)` is the key for everything about a character: `7` in the old kingdom, `clockwork:7` in the Clockwork Court. Pictures, moves, effects, sounds and loudness are looked up by it. No picture in the look: the old kingdom's key.
+- `useClassicLook()` keeps the old cast while a screen is open (rules, tutorial); `useClassicLook(true)` the old table and castle too (story mode).
+- A look's `look.css` changes colours and pictures only, under `[data-look='…']`. Sizes and places stay the game's, so the layout tests hold for every look.
+- New art: see `tools/pixel-art/README.md`.

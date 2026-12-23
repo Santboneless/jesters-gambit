@@ -41,6 +41,9 @@ RAMPS = {  # deep, shade, main, light, highlight: hues drift from cool shadows t
  'fire':   ('#7a1522', '#c5301f', '#f1701f', '#fcb935', '#fff3a6'),
  'red':    ('#480f1f', '#8a1c27', '#c83930', '#ec6f4f', '#ffb28d'),
  'water':  ('#17304f', '#245a85', '#3c8cb4', '#7ec5d6', '#dbf4f3'),
+ 'copper': ('#46191a', '#88382a', '#c2623c', '#e9995f', '#ffd6a6'),
+ 'iron':   ('#15161d', '#2b2e3a', '#474c5c', '#70778a', '#aab2c2'),
+ 'glow':   ('#1d5a56', '#2f9c86', '#6fe0b0', '#c4ffd8', '#ffffff'),
  'arc':    ('#2a3a86', '#3f7be0', '#62c0f5', '#b0efff', '#ffffff'),
 }
 INK = 'K'; INK_HEX = '#1d1622'
@@ -101,6 +104,17 @@ def wave(y, f, p=0, amp=1.1):
     for i in range(W): m[px(y+amp*np.sin((i/S-M)*f+p)):, i] = True
     return m
 
+def gear(cx, cy, r, n=8, a=0, tooth=1.3, hole=0):
+    """A cogwheel with n teeth, turned by a degrees."""
+    q = []
+    for i in range(n):
+        for d, rr in ((-.27, r-tooth), (-.2, r), (.2, r), (.27, r-tooth)):
+            t = np.radians(a)+(i+d)*2*np.pi/n; q.append((cx+rr*np.cos(t), cy+rr*np.sin(t)))
+    m = po(*q); return m & ~el(cx, cy, hole, hole) if hole else m
+def dots(*c, r=.75):
+    m = np.zeros((H, W), bool)
+    for x, y in c: m |= el(x, y, r, r)
+    return m
 class Art:
     """A character as a puppet: parts drawn one over the other, each with a joint it turns around."""
     def __init__(s): s.parts = {}

@@ -1,14 +1,15 @@
 """Renders whole cards (character in its scene) to one PNG sheet for review: one row per suit.
 
-  python3 tools/pixel-art/preview.py [out.png] [rank,rank,... | all] [scale]
+  python3 tools/pixel-art/preview.py [out.png] [rank,rank,... | all] [scale] [theme: medieval | clockwork]
 """
 import os, sys
 from PIL import Image
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-import characters as F  # noqa: E402
+THEME = sys.argv[4] if len(sys.argv) > 4 else 'medieval'
 import kit  # noqa: E402
-import scenes as C  # noqa: E402
+if THEME == 'clockwork': import clockwork as F, clockwork_scenes as C  # noqa: E401,E402
+else: import characters as F, scenes as C  # noqa: E401,E402
 
 # main, dark, light, tint: as in data.ts and Pixel.tsx
 SUITS = {'crimson': ('#c8352a', '#7e1d18', '#ef8a74', '#f4d6cc'), 'azure': ('#2f6fd0', '#1b3f80', '#8fb6ef', '#d6e2f5'), 'verdant': ('#2f8f45', '#1a5428', '#8fd19a', '#d4ead7'),

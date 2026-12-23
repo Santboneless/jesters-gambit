@@ -16,9 +16,9 @@ const MOUTH: Record<Vowel, readonly [number, number, number]> = {
 /** Major and minor chords that fit the music, one per suit: semitones from D. */
 const MAJOR: Record<Suit, number> = { hearts: 3, spades: -4, clubs: -2, diamonds: 3, white: -2, black: -4 };
 const MINOR: Record<Suit, number> = { hearts: 0, spades: -5, clubs: 0, diamonds: 5, white: 5, black: -5 };
-const D4 = 293.66;
-const semi = (f: number, n: number) => f * 2 ** (n / 12);
-const rnd = (a: number, b: number) => a + Math.random() * (b - a);
+export const D4 = 293.66;
+export const semi = (f: number, n: number) => f * 2 ** (n / 12);
+export const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 
 // ---- raw material: noise, crackle and a room, made once ------------------------------------------------
 type Stock = { white: AudioBuffer; crackle: AudioBuffer; room: AudioBuffer; warm: Float32Array<ArrayBuffer> };
@@ -57,13 +57,13 @@ type ToneOpts = { type?: OscillatorType; vol: number; env?: Curve; vib?: readonl
 type VoiceOpts = { vol: number; mouth?: readonly Vowel[]; size?: number; rough?: number; rate?: number; breath?: number; env?: Curve; vib?: readonly [number, number]; wet?: number; pan?: number };
 
 /** Struck and fading. */
-const FADE: Curve = [1, 0.42, 0.17, 0.06, 0];
+export const FADE: Curve = [1, 0.42, 0.17, 0.06, 0];
 /** Swelling up to its end, or in and out. */
-const RISE: Curve = [0, 0.08, 0.25, 0.55, 1, 0];
-const SWELL: Curve = [0, 0.7, 1, 0.8, 0.45, 0];
+export const RISE: Curve = [0, 0.08, 0.25, 0.55, 1, 0];
+export const SWELL: Curve = [0, 0.7, 1, 0.8, 0.45, 0];
 
 /** The toolbox a sound is written with. Times in ms of the show, frequencies in Hz. */
-class Snd {
+export class Snd {
   readonly ms: number;
   readonly hit: number;
   /** Roots of a major and a minor chord that fit the music, around 260–390 Hz. */
@@ -341,10 +341,10 @@ class Snd {
 }
 
 /** Evenly spread times between two shares of the show. */
-const beats = (s: Snd, a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => s.f(a + ((b - a) * i) / n));
+export const beats = (s: Snd, a: number, b: number, n: number) => Array.from({ length: n }, (_, i) => s.f(a + ((b - a) * i) / n));
 
 // ---- one score per character, beat for beat with moves.ts and cardfx.ts --------------------------------------
-const SCORES: Record<string, (s: Snd) => void> = {
+export const SCORES: Record<string, (s: Snd) => void> = {
   // Gnome: hop, hop, the hat slides up and pops off, tee-hee, and back on
   1: (s) => {
     s.tone(s.f(0.18), s.hit - s.f(0.18), [420, 560, 1150], { vol: 0.16, env: [0.2, 0.7, 1, 0] });
@@ -690,7 +690,7 @@ const SCORES: Record<string, (s: Snd) => void> = {
  * Balance between the cards, measured as a small speaker plays them (nothing below 220 Hz): from the Gnome up to the
  * Titan 5 dB louder, the Wizard loudest.
  */
-const LEVEL: Record<string, number> = { 1: 0.66, 2: 0.69, 3: 0.83, 4: 0.72, 5: 0.55, 6: 0.66, 7: 0.59, 8: 0.59, 9: 0.56, 10: 0.46, 11: 0.69, 12: 0.57, 13: 0.48, 14: 0.7, 15: 0.57, 16: 0.57, 17: 0.6, 18: 0.66, 19: 0.5, 20: 0.66, 21: 0.69, 22: 0.52, 23: 0.77, 24: 0.77, 25: 0.66, 26: 1.25, 27: 0.8, 28: 0.92, 29: 0.71, 30: 0.46, wizard: 0.67, jester: 0.77 };
+export const LEVEL: Record<string, number> = { 1: 0.66, 2: 0.69, 3: 0.83, 4: 0.72, 5: 0.55, 6: 0.66, 7: 0.59, 8: 0.59, 9: 0.56, 10: 0.46, 11: 0.69, 12: 0.57, 13: 0.48, 14: 0.7, 15: 0.57, 16: 0.57, 17: 0.6, 18: 0.66, 19: 0.5, 20: 0.66, 21: 0.69, 22: 0.52, 23: 0.77, 24: 0.77, 25: 0.66, 26: 1.25, 27: 0.8, 28: 0.92, 29: 0.71, 30: 0.46, wizard: 0.67, jester: 0.77 };
 
 /** Makes the noise, crackle and room ahead of time, so the first card doesn't have to wait for them. */
 export function warmUp() {

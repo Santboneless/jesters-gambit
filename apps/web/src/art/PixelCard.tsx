@@ -1,8 +1,9 @@
 // Card faces of the pixel card set. Size is 150x216 design px; scale with the CSS `zoom` of a parent.
 import type { Card } from '@wizard/game-engine';
 import type { ReactNode } from 'react';
-import { cardURL, hasArt, sceneURL } from './cardart.ts';
-import { CARDS } from './cards.ts';
+import { artName, cardURL, hasArt, sceneURL } from './cardart.ts';
+import { PACKS, useFrame, useLook } from './theme.ts';
+import type { LookId } from './theme.ts';
 import { EMBLEM, PLACEHOLDER_SPRITE } from './data.ts';
 import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
 
@@ -10,13 +11,12 @@ import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
 export const SPECIAL_LETTERS = { wizard: 'Z', jester: 'N' } as const;
 
 export function figureName(rank: number): string {
-  return CARDS[rank]?.name ?? `Rank ${rank}`;
+  return artName({ id: '', kind: 'number', suit: 'hearts', rank }) || `Rank ${rank}`;
 }
 
 /** Accessible name, e.g. "Crimson 13, Dragon" or "Wizard". */
 export function cardName(card: Card): string {
-  if (card.kind === 'wizard') return 'Wizard';
-  if (card.kind === 'jester') return 'Jester';
+  if (card.kind !== 'number') return artName(card);
   return `${SUIT_NAME[card.suit]} ${card.rank}, ${figureName(card.rank)}`;
 }
 
@@ -29,7 +29,8 @@ export function cardTier(rank: number): 'legendary' | 'mythic' | 'divine' | unde
  * A card face: the character in its scene fills the card (D-061), the number hangs on a pennant in the suit's
  * colour, the name is on a ribbon. `show`: the character is out of the card (LivingCard), only the scene is left.
  */
-export function PixelCard({ card, show }: { card: Card; show?: ReactNode }) {
+export function PixelCard({ card, show, look }: { card: Card; show?: ReactNode; /** Another look than the one worn now. */ look?: LookId }) {
+  useLook();
   const special = card.kind !== 'number';
   const art = hasArt(card);
   return (
@@ -38,14 +39,14 @@ export function PixelCard({ card, show }: { card: Card; show?: ReactNode }) {
       style={special ? undefined : suitVars(card.suit)}
       data-tier={special ? undefined : cardTier(card.rank)}
     >
-      {art ? <img className="pc-scene" src={show ? sceneURL(card) : cardURL(card)} alt="" draggable={false} /> : <Sprite rows={PLACEHOLDER_SPRITE} className="pc-sprite" />}
+      {art ? <img className="pc-scene" src={show ? sceneURL(card) : cardURL(card, look)} alt="" draggable={false} /> : <Sprite rows={PLACEHOLDER_SPRITE} className="pc-sprite" />}
       {show}
       {special ? (
         <span className="pc-corner pc-letter tl"><b>{SPECIAL_LETTERS[card.kind]}</b></span>
       ) : (
         <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} /></span>
       )}
-      <span className="pc-name">{card.kind === 'wizard' ? 'Wizard' : card.kind === 'jester' ? 'Jester' : figureName(card.rank)}</span>
+      <span className="pc-name">{artName(card, look) || (special ? '' : `Rank ${card.rank}`)}</span>
     </span>
   );
 }
@@ -55,6 +56,7 @@ export function PixelCard({ card, show }: { card: Card; show?: ReactNode }) {
  * cards shown on a seat (half-blind: the cards that player can't see).
  */
 export function MiniCard({ card }: { card: Card }) {
+  useLook();
   const name = cardName(card);
   if (card.kind !== 'number') {
     return <span className={`mcard ${card.kind}`} role="img" aria-label={name} title={name}>{SPECIAL_LETTERS[card.kind]}</span>;
@@ -68,9 +70,10 @@ export function MiniCard({ card }: { card: Card }) {
 }
 
 export function CardBack() {
+  const skin = PACKS[useFrame()]?.skin;
   return (
     <span className="pcard back">
-      <span className="pc-emblem"><Sprite rows={EMBLEM} className="pc-sprite" /></span>
+      <span className="pc-emblem">{skin ? <Sprite rows={skin.emblem} palette={skin.brass} className="pc-sprite" /> : <Sprite rows={EMBLEM} className="pc-sprite" />}</span>
     </span>
   );
 }

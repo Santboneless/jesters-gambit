@@ -1,11 +1,13 @@
 // The in-game Menu button (top right of the table). One button instead of a row of them:
-// Resume, New game (solo only, same settings), Scoreboard, Sound, How to play, Main menu
+// Resume, New game (solo only, same settings), Scoreboard, Sound, Theme, How to play, Main menu
 // (and End game for everyone, for an online host). Anything that loses a game asks first.
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog, Modal } from './dialog.tsx';
 import { SoundPanel } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
+import { isClassic } from './art/theme.ts';
+import { LookPicker } from './lookpicker.tsx';
 import { bodyClass } from './shell.tsx';
 
 export type MenuOptions = {
@@ -27,7 +29,7 @@ export type MenuOptions = {
   onOpenChange?: (open: boolean) => void;
 };
 
-type View = 'main' | 'scores' | 'sound' | 'new' | 'leave' | 'end';
+type View = 'main' | 'scores' | 'sound' | 'theme' | 'new' | 'leave' | 'end';
 
 function MenuIcon() {
   return (
@@ -89,6 +91,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
             {options.onNewGame && <button onClick={() => go('new')}>{options.again?.label ?? 'New game'}</button>}
             {!options.lesson && <button onClick={() => go('scores')}>Scoreboard</button>}
             <button onClick={() => go('sound')}>Sound</button>
+            {!isClassic() && <button onClick={() => go('theme')}>Theme</button>}
             <FullScreenButton />
             {options.onRules && (
               <button onClick={() => {
@@ -121,6 +124,8 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
           </div>
         </Modal>
       )}
+
+      {view === 'theme' && <LookPicker onClose={close} back={() => go('main')} />}
 
       {view === 'new' && (
         <ConfirmDialog
