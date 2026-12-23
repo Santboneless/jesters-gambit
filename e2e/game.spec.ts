@@ -282,9 +282,21 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
   const panel = page.getByRole('group', { name: 'Double-edged sword' });
   const targets = panel.locator('.sb-btn:enabled').filter({ hasNotText: 'Decline' });
   await expect(targets.first()).toBeVisible({ timeout: 30_000 });
+  await setSpeed(page, 1); // the bots after you may change bids too, but not at once
+  const target = (await targets.first().textContent())!.replace(/ \(\d+\)$/, '');
+  const markers = [target, 'You'].map((name) => page.locator('.seat', { has: page.locator(`.seat-name[title="${name}"]`) }).locator('.de-marker'));
   await targets.first().click();
-  await panel.locator('.sb-btn.num').first().click();
-  await expect(page.locator('.de-marker')).toHaveCount(2); // the target's bid and yours changed
+  const change = panel.locator('.sb-btn.num').first();
+  const [, his, mine] = (await change.locator('.de-result').textContent())!.match(/ (\d+), you (\d+)$/)!;
+  // The target's bid and yours changed: "was" and the first bid. Bots before you may have changed one of them already,
+  // so there may be a marker now, and your change may just bring the first bid back (then there is none).
+  const was = await Promise.all(markers.map(async (m) => ((await m.count()) ? (await m.textContent())!.replace(/\D/g, '') : null)));
+  await change.click();
+  for (const [i, now] of [his, mine].entries()) {
+    if (was[i] === now) await expect(markers[i]!).toHaveCount(0);
+    else await expect(markers[i]!).toHaveText(was[i] === null ? /was \d$/ : new RegExp(`was ${was[i]}$`));
+  }
+  await setSpeed(page, FAST);
 
   // After everyone has decided, every hand passes to the left.
   await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
