@@ -109,6 +109,8 @@ let cell = 2;
 let live: P[] = [];
 let raf = 0;
 let last = 0;
+/** Counts up when everything is cleared (stopCardFx). */
+let epoch = 0;
 
 function stage(size: number): boolean {
   if (!canvas) {
@@ -392,7 +394,7 @@ export class Fx {
   /** What `fn` makes goes behind the character. */
   behind(fn: () => void) { this.back = true; fn(); this.back = false; }
   /** Runs `fn` at `ms` of the show. */
-  at(ms: number, fn: () => void) { setTimeout(fn, Math.max(0, ms - (performance.now() - this.t0))); }
+  at(ms: number, fn: () => void) { const mine = epoch; setTimeout(() => { if (mine === epoch) fn(); }, Math.max(0, ms - (performance.now() - this.t0))); }
   /** Runs `fn` again and again between two times; it gets how far it is (0..1). */
   during(from: number, to: number, every: number, fn: (k: number) => void) {
     for (let t = from; t <= to; t += every) this.at(t, () => fn((t - from) / (to - from || 1)));
@@ -676,6 +678,13 @@ export function cardShowFx(card: Card, el: Element, puppet?: HTMLCanvasElement) 
   if (!make || reducedMotion() || !rect.width || !stage((rect.width / 48) * moveOf(card).pop)) return;
   if (puppet) shows.push({ el: puppet, until: performance.now() + moveOf(card).ms });
   make(new Fx(card, rect));
+}
+
+/** Clears the effects off the screen, and what they still had planned: the scene they belong to is gone. */
+export function stopCardFx() {
+  epoch++;
+  live = [];
+  shows = [];
 }
 
 /** Coins popping off a score shield (gain) or a puff of grey smoke (loss), at a spot on the screen. */

@@ -1,0 +1,97 @@
+/* Choosing a story boss, and you against it (bossentrance.tsx, D-086). Both lie over the page: nothing in it moves. */
+.be, .vs { position: fixed; inset: 0; z-index: 55; overflow: hidden; cursor: pointer; contain: strict; user-select: none; -webkit-user-select: none; }
+.be canvas.be-back, .be canvas.be-front, .vs-ground { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.be-words p, .vs p { margin: 0; }
+.be-back { opacity: var(--seen, 0); }
+.be-front { z-index: 3; pointer-events: none; }
+.be-card { position: absolute; left: 0; top: 0; z-index: 2; will-change: transform; }
+.be-card > .cardwrap { display: block; }
+.be-rear { display: none !important; }
+.be-card.turned .be-face { display: none; }
+.be-card.turned .be-rear { display: block !important; }
+.be-card .pcard { animation: none; }
+.boss-meet.arriving .boss-card { visibility: hidden; }
+
+/* The words lie over the effects of the character (their canvas is at 60). */
+.be-words {
+  position: fixed; left: 0; right: 0; top: 69vh; top: 69dvh; z-index: 61; padding: 0 12px; display: grid; justify-items: center; align-content: start; gap: 6px;
+  text-align: center; pointer-events: none; transition: opacity 0.14s, transform 0.14s;
+}
+.be-words.gone { opacity: 0; transform: translateY(24px); }
+.be-name {
+  display: flex; justify-content: center; line-height: 1; font-weight: 700; white-space: nowrap;
+  font-size: min(15vh, 132px, calc((100vw - 32px) / (var(--n) * 0.6)));
+  color: #fff6d8; -webkit-text-stroke: 0.14em #1d1622; paint-order: stroke fill; filter: drop-shadow(0 0.06em 0 var(--cd));
+}
+.stone.be-words .be-name { color: #ffe27a; }
+.brass.be-words .be-name { color: #ffd6a6; }
+.be-name > span { display: inline-block; animation: be-letter 0.26s cubic-bezier(0.3, 1.5, 0.5, 1) backwards; animation-delay: calc(var(--i) * 0.034s); }
+@keyframes be-letter { from { transform: translateY(-0.5em) scale(3.2); opacity: 0; } 55% { opacity: 1; } }
+.be-title, .vs-plate {
+  color: #fff2d0; background: var(--cd); border: 3px solid #1d1622; box-shadow: inset 0 0 0 2px #f4c542, 0 4px 0 rgba(13, 9, 20, 0.6);
+}
+.be-title { padding: 4px 22px 6px; font-size: clamp(20px, 3.2vh, 30px); line-height: 1.15; font-weight: 700; animation: be-plate 0.2s steps(4) backwards; }
+@keyframes be-plate { from { transform: scaleX(0.05); opacity: 0.4; } }
+/* Old kingdom: a torn ribbon. Clockwork: a riveted plate. */
+.stone.be-words .be-title { clip-path: polygon(0 0, 100% 0, calc(100% - 10px) 50%, 100% 100%, 0 100%, 10px 50%); padding-inline: 34px; }
+.brass.be-words .be-title, .brass .vs-plate {
+  color: #2c1710; background: radial-gradient(circle at 9px 9px, #fff2b0 0 2px, #5e3014 2px 4px, transparent 4px), radial-gradient(circle at calc(100% - 9px) 9px, #fff2b0 0 2px, #5e3014 2px 4px, transparent 4px),
+    radial-gradient(circle at 9px calc(100% - 9px), #fff2b0 0 2px, #5e3014 2px 4px, transparent 4px), radial-gradient(circle at calc(100% - 9px) calc(100% - 9px), #fff2b0 0 2px, #5e3014 2px 4px, transparent 4px),
+    linear-gradient(#f8d050 0 12%, #dc9b2a 12% 78%, #a3621b 78%);
+  box-shadow: inset 0 0 0 2px #7a4a1c, 0 4px 0 rgba(13, 9, 20, 0.6);
+}
+.be-line {
+  max-width: min(640px, 100%); padding: 7px 16px 8px; font-size: clamp(18px, 2.8vh, 24px); line-height: 1.3; color: #1d1622; background: #fffaf0; border: 3px solid #1d1622;
+  box-shadow: 0 4px 0 rgba(13, 9, 20, 0.6); animation: modal-pop 0.16s ease-out;
+}
+.be-words.short { top: 40vh; top: 40dvh; }
+.be-words.short .be-name > span { animation-duration: 0.16s; animation-delay: calc(var(--i) * 0.016s); }
+
+/* ---- you against the boss ---- */
+.vs-side { position: absolute; inset: 0; will-change: transform; --cut: 0.2; }
+.vs-side.you { clip-path: polygon(-70% 0, 60% 0, 40% 100%, -70% 100%); --cd: #6b3f14; }
+.vs-side.boss { clip-path: polygon(60% 0, 170% 0, 170% 100%, 40% 100%); --cd: #571414; }
+.vs-figure { position: absolute; image-rendering: pixelated; --p: min(1.04vh, 0.72vw); /* one pixel of the character */
+  width: calc(200 * var(--p)); height: calc(142 * var(--p)); left: calc(78.5% - 100 * var(--p)); top: calc(100% - 134 * var(--p)); }
+.vs-hand { position: absolute; left: 23%; top: 40%; }
+.vs-hand .cardwrap { position: absolute; zoom: calc(min(1vh, 0.62vw) / 5.4px); left: -75px; top: -108px; transform-origin: 50% 150%; transform: rotate(calc(var(--k) * 14deg)); animation: vs-fan 0.34s cubic-bezier(0.2, 1.3, 0.4, 1) 0.16s backwards; }
+@supports not (zoom: calc(1vh / 1px)) { .vs-hand .cardwrap { zoom: 1.2; } }
+@keyframes vs-fan { from { transform: translateY(160px) rotate(0deg); } }
+.vs-plate { position: absolute; bottom: 7vh; display: grid; gap: 4px; padding: 8px 22px 12px; min-width: min(300px, 38vw); max-width: 46vw; text-align: center; animation: vs-plate 0.24s cubic-bezier(0.2, 1.4, 0.4, 1) 0.2s backwards; }
+.you .vs-plate { left: 3vw; }
+.boss .vs-plate { right: 3vw; }
+@keyframes vs-plate { from { transform: translateY(150px); } }
+.vs-name { font-weight: 700; line-height: 1.05; white-space: nowrap; font-size: min(58px, calc(34vw / (var(--n) * 0.56))); }
+.vs-life { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
+.vs-life b { font-size: 26px; line-height: 1; }
+.vs-bar { height: 18px; background: #3a2b33; border: 3px solid #1d1622; }
+.vs-bar > span { display: block; height: 100%; background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); animation: vs-fill 0.5s steps(12) 0.3s backwards; }
+.boss .vs-bar > span { background: linear-gradient(#e2604c 0 45%, #b3281c 45%); margin-left: auto; }
+@keyframes vs-fill { from { width: 0; } }
+.vs-vs {
+  position: absolute; left: 50%; top: 50%; z-index: 3; display: flex; translate: -50% -54%; line-height: 0.9; font-weight: 700; font-size: min(40vh, 26vw, 330px); letter-spacing: -0.04em;
+  color: #ffe27a; -webkit-text-stroke: 0.1em #1d1622; paint-order: stroke fill; filter: drop-shadow(0 0.05em 0 #7a1522); animation: vs-slam 0.18s cubic-bezier(0.5, 0, 0.9, 0.6) backwards;
+}
+.brass .vs-vs { color: #ffd6a6; filter: drop-shadow(0 0.05em 0 #88382a); }
+.vs-vs span { padding: 0 0.06em; }
+.vs-vs span:first-child { translate: 0 -0.1em; }
+.vs-vs span:last-child { translate: -0.06em 0.12em; }
+@keyframes vs-slam { from { transform: scale(3.4); opacity: 0.2; } }
+.vs.s3 .vs-vs { animation: vs-gone 0.26s ease-in forwards; }
+@keyframes vs-gone { to { transform: scale(2.4); opacity: 0; } }
+
+@media (orientation: portrait) {
+  .be-words { top: 66vh; top: 66dvh; gap: 8px; }
+  .be-name { font-size: min(13vh, calc((100vw - 28px) / (var(--n) * 0.6))); }
+  .vs-side.you { clip-path: polygon(0 56%, 100% 44%, 100% 170%, 0 170%); }
+  .vs-side.boss { clip-path: polygon(0 -70%, 100% -70%, 100% 44%, 0 56%); }
+  .vs-figure { --p: min(0.54vh, 1.04vw); left: calc(50% - 100 * var(--p)); top: calc(53% - 134 * var(--p)); }
+  .vs-hand { left: 50%; top: 73%; }
+  .vs-hand .cardwrap { zoom: calc(min(0.62vh, 1.3vw) / 4.6px); }
+  .vs-plate { left: 5vw !important; right: 5vw !important; max-width: none; padding: 6px 18px 10px; }
+  .you .vs-plate { bottom: max(3vh, env(safe-area-inset-bottom)); }
+  .boss .vs-plate { bottom: auto; top: max(2.4vh, env(safe-area-inset-top)); animation-name: vs-plate-down; }
+  .vs-name { font-size: min(44px, calc(76vw / (var(--n) * 0.56))); }
+  .vs-vs { font-size: min(26vh, 44vw); }
+}
+@keyframes vs-plate-down { from { transform: translateY(-150px); } }
