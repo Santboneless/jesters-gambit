@@ -19,7 +19,7 @@ export function CardFan({ cards }: { cards: readonly Card[] }) {
 }
 
 export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onFree: () => void; onBack: () => void }) {
-  const { beaten, total, next, faces } = storySoFar();
+  const { beaten, total, next, faces, secret } = storySoFar();
   return (
     <div className="setup setup-wide solo-menu">
       <header className="setup-head">
@@ -30,8 +30,8 @@ export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onF
         <section className="panel choice" aria-labelledby="solo-story">
           <h2 id="solo-story">Story mode</h2>
           <CardFan cards={faces.map(bossCard)} />
-          <p>Nine bosses, each with its own tricks, and the Jester at the end of the road.</p>
-          <p className="muted small choice-note">{beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
+          <p>Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.</p>
+          <p className="muted small choice-note">{secret ? 'All nine beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
           <button className="primary" onClick={onStory}>{beaten === 0 ? 'Start the story' : 'Continue the story'}</button>
         </section>
         <section className="panel choice" aria-labelledby="solo-free">

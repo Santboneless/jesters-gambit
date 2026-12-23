@@ -188,15 +188,15 @@ A separate game, after the official spin-off. **You predict how many tricks you 
 Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards).
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
-2. Whoever runs out of life first loses. If both fall in the same round, the side with the greater share of its life left before that round wins. After the last round the greater share wins.
-3. **Stars:** one for winning, two with a third of your life left, three with two thirds.
-4. Beat a boss to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
+2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **dice duel** of §8 (D-074).
+3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the other two players help the boss. **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
+4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
 5. Bosses never see more than a player in their seat would.
 
 | # | Boss | How it plays | House rule |
 |---|---|---|---|
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
-| 2 | Wanda of the Bog | wants no tricks and hands hers to you | bids can't add up |
+| 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
 | 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
 | 4 | Szeth, the Basilisk | reads your hidden cards | half-blind bidding |
 | 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
@@ -204,6 +204,8 @@ Short games against one opponent with a character of its own, at a normal table 
 | 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
 | 8 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
 | 9 | The Jester | the strongest bidder | the Jester's wheel |
+
+**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Wizard**, the hardest of all. Two house rules: the deck holds **eight Wizards** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with half of it, and from then on every blow counts 1.5 times, both ways. If you fall in the round he rises in, you have lost.
 
 ## Decided questions
 

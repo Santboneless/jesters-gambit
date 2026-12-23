@@ -85,18 +85,21 @@ Before the changes of D-068: side bets were made in 91–97% of rounds and earne
 
 ## 4. Boss battles
 
-`node tools/balance/bosses.ts [fights] [ids]` lets an easy, a medium and a hard bot fight every boss. Most people play somewhere between the easy and the medium bot (in the first playtest the first two bosses already won most battles). Aim since D-072: the first bosses are won most of the time even by the easy bot, the last ones by the medium bot about two times in three.
+`node tools/balance/bosses.ts [fights] [ids] [difficulty]` lets an easy, a medium and a hard bot fight every boss. Most people play somewhere between the easy and the medium bot. Aims since D-074: on **Easy** the easy bot wins most battles; on **Medium** the first bosses fall most of the time; on **Hard** a medium bot wins three in four against the first and one in three against the last; on **Challenge** even a hard bot loses more often than not from the second boss on.
 
-| Boss | easy | medium | hard | rounds | medium before D-072 |
-|---|---|---|---|---|---|
-| Grik | 85% | 96% | 97% | 6.1 | 76% |
-| Wanda | 77% | 95% | 95% | 6.4 | 73% |
-| Sir Cole | 62% | 90% | 97% | 6.5 | 65% |
-| Szeth | 62% | 87% | 93% | 6.7 | 56% |
-| The Hydra | 55% | 88% | 95% | 6.8 | 54% |
-| Neferu | 53% | 86% | 88% | 6.4 | 48% |
-| Ignara | 46% | 80% | 81% | 6.7 | 43% |
-| Mortimer | 33% | 72% | 77% | 7.1 | 34% |
-| The Jester | 38% | 65% | 73% | 6.9 | 31% |
+Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a few points up or down are chance):
 
-(300 fights each, 150 for the hard bot; a few points up or down are chance.) If the group finds a boss too easy or too hard, change its `life` in `boss.ts`.
+| Boss | Easy: easy / medium bot | Medium: easy / medium bot | Hard: medium / hard bot | Challenge: medium / hard bot |
+|---|---|---|---|---|
+| Grik | 94% / 100% | 83% / 96% | 76% / 84% | 47% / 64% |
+| Wanda | 85% / 99% | 75% / 91% | 74% / 73% | 38% / 45% |
+| Sir Cole | 84% / 100% | 74% / 93% | 63% / 61% | 41% / 48% |
+| Szeth | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
+| The Hydra | 75% / 94% | 53% / 90% | 68% / 69% | 38% / 43% |
+| Neferu | 70% / 90% | 60% / 89% | 56% / 75% | 28% / 30% |
+| Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
+| Mortimer | 63% / 93% | 28% / 72% | 40% / 60% | 21% / 35% |
+| The Jester | 62% / 84% | 36% / 68% | 39% / 55% | 15% / 16% |
+| The Wizard | 54% / 83% | 28% / 61% | 32% / 30% | 11% / 15% |
+
+Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.

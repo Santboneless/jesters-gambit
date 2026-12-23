@@ -1,8 +1,8 @@
 // Boss tuning: bots of each level stand in for the player and fight every boss, to set the life totals so that the
 // bosses get harder one after another. Most people play somewhere between an easy and a medium bot (D-072).
 //
-//   node tools/balance/bosses.ts [fights=100] [boss id]
-import { BOSSES, applyAction, battleBot, battlePlayers, battleStars, battleState, cardsPlayedThisRound, chooseBotMove, createBattle, createRng, currentPlayerId, getPlayerView, YOU_ID } from '@wizard/game-engine';
+//   node tools/balance/bosses.ts [fights=100] [boss ids] [difficulty=medium]
+import { BOSSES, BOSS_ID, DIFFICULTIES, applyAction, battleBot, battlePlayers, battleStars, battleState, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createRng, currentPlayerId, getPlayerView, YOU_ID } from '@wizard/game-engine';
 import type { Boss, BotLevel, GameState } from '@wizard/game-engine';
 
 export function fight(boss: Boss, you: BotLevel, seed: number) {
@@ -13,6 +13,7 @@ export function fight(boss: Boss, you: BotLevel, seed: number) {
     if (s.history.length) history.push(...s.history.splice(0));
     const b = battleState(boss, history);
     if (b.winner) return b;
+    if (b.draw) return battleState(boss, history, rng() < 0.5 ? YOU_ID : BOSS_ID); // the dice
     if (s.phase === 'roundOver') {
       const r = applyAction(s, { type: 'startNextRound' });
       if (!r.ok) throw new Error(r.error.message);
@@ -31,7 +32,8 @@ export function fight(boss: Boss, you: BotLevel, seed: number) {
 if (process.argv[1]?.endsWith('bosses.ts')) {
   const fights = Number(process.argv[2] ?? 100);
   console.log('| Boss | easy wins | medium wins | hard wins | rounds (med) | knock-outs (med) | stars when medium wins | hits per round you / boss |\n|---|---|---|---|---|---|---|---|');
-  for (const boss of BOSSES) {
+  const difficulty = DIFFICULTIES.find((d) => d === process.argv[4]) ?? 'medium';
+  for (const boss of BOSSES.map((b) => bossAt(b, difficulty))) {
     if (process.argv[3] && !process.argv[3].split(',').includes(boss.id)) continue;
     const res = (['easy', 'medium', 'hard'] as const).map((l) => Array.from({ length: l === 'hard' ? Math.ceil(fights / 2) : fights }, (_, i) => fight(boss, l, 1000 + i)));
     const win = (r: (typeof res)[number]) => `${Math.round((100 * r.filter((b) => b.winner === 'you').length) / r.length)}%`;

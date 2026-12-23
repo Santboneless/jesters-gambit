@@ -29,6 +29,9 @@ import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
+import type { RuleTip } from './ruletips.tsx';
+
+const EXTREME_TIP: RuleTip = { title: 'Wizard Extreme', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -244,7 +247,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
-        badges={[{ label: 'Wizard Extreme', title: 'Wizard Extreme: predict your tricks by colour with seals; the fewest points win' }]}
+        badges={[{ label: 'Wizard Extreme', tips: [EXTREME_TIP] }]}
         menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
         <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Wizard Extreme" roundKey={view.round} />

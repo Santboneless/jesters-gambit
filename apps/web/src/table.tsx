@@ -1,4 +1,6 @@
 // The game table, driven only by a PlayerView. Used by the online game and by solo mode.
+import { ruleBadges, rulesInPlay } from './ruletips.tsx';
+import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
@@ -41,6 +43,11 @@ type Props = {
   banner?: (settled: boolean) => ReactNode;
   /** Boss battles: how it ended, instead of the winner on points. */
   verdict?: { title: string; sub: string; won: boolean };
+  /** Boss battles: the boss's own rules, as chips in the top bar, and what comes first in the Rules pop-up. */
+  house?: readonly Badge[];
+  first?: readonly RuleTip[];
+  /** Boss battles: why there is a dice duel, instead of the tie on points. */
+  drawText?: string;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
 };
@@ -57,12 +64,12 @@ function holdFor(trick: CompletedTrick, least: number): number {
 }
 
 /** What the Jester's wheel (EX9) can land on. */
-export const WILD_INFO: Record<WildRule, { name: string; short: string; text: string }> = {
-  halfBlind: { name: 'Half-blind', short: 'some of your cards are face down', text: 'half your cards are face down while you bid; the others see them' },
-  sideBets: { name: 'Side bets', short: "bet 10 on someone else's tricks", text: "with your bid you may bet on another player's tricks: +10 or −10" },
-  doubleEdge: { name: 'Sword', short: "change a bid, but yours moves twice as far", text: "after the bids, change another player's bid by k and your own by 2k" },
-  chaos: { name: 'Chaos', short: 'bid, then every hand moves on', text: 'after the bids every hand passes to the left, with its bid' },
-  doublePoints: { name: 'Double points', short: 'everything counts twice', text: 'every point in this round counts twice' },
+export const WILD_INFO: Record<WildRule, { name: string; short: string }> = {
+  halfBlind: { name: 'Half-blind', short: 'some of your cards are face down' },
+  sideBets: { name: 'Side bets', short: "bet 10 on someone else's tricks" },
+  doubleEdge: { name: 'Sword', short: "change a bid, but yours moves twice as far" },
+  chaos: { name: 'Chaos', short: 'bid, then every hand moves on' },
+  doublePoints: { name: 'Double points', short: 'everything counts twice' },
 };
 
 /** Teams (EX6): a letter and a colour per team. */
@@ -93,7 +100,7 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText }: Props) {
   useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -171,7 +178,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       if (!ended) setEndHold(null);
     }
   }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  const endHolding = roundOver && (endHold === 'hold' || endHold === 'sweep');
+  // The round has ended just now and the layout effect above hasn't run yet: already holding. (Without this the results
+  // were there for one render and gone again, and in boss battles the last round's blow was shown a second time.)
+  const justEnded = roundOver && endHold === null && prevPhase.current === 'playing' && !!view.lastTrick;
+  const endHolding = roundOver && (justEnded || endHold === 'hold' || endHold === 'sweep');
 
   let trickCards = view.currentTrick;
   let trickMode: 'current' | 'held' | 'last' | 'none' = 'current';
@@ -361,17 +371,6 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
   const yourMove = myTurn && turnPhase && !holding;
 
-  // The Jester's wheel: this round's rule comes first; it isn't listed again as a mode of its own.
-  const wheelRule = view.wild ? WILD_INFO[view.wild] : null;
-  const badges = [
-    view.config.modifiers?.wild && { label: wheelRule ? `Wheel: ${wheelRule.name}` : "Jester's wheel", title: `The Jester's wheel: ${wheelRule?.text ?? 'every round from the second has a special rule of its own'}` },
-    view.wild !== 'chaos' && view.config.modifiers?.chaos && { label: 'Chaos', title: 'Absolute chaos: after the bids every hand passes to the left, with its bid' },
-    view.wild !== 'doubleEdge' && view.config.modifiers?.doubleEdge && { label: 'Double edge', title: "Double-edged sword: from round 3, change another player's bid by k and your own by 2k" },
-    view.wild !== 'sideBets' && view.config.modifiers?.sideBets && { label: 'Side bets', title: "Side bets: with your bid you may bet on another player's tricks" },
-    view.config.modifiers?.teams && { label: 'Teams', title: 'Teams: partners sit opposite each other; the team total wins' },
-    view.wild !== 'halfBlind' && view.config.modifiers?.halfBlind && { label: 'Half-blind', title: 'Half-blind bidding: while bidding, half your cards are face down for you, but the others see them' },
-  ].filter((b): b is { label: string; title: string } => !!b);
-
   useTurnTitle(myTurn && turnPhase, !!turnTitle && !hotseat);
   const handCount = hand.length + view.hiddenCount;
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
@@ -388,7 +387,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
-        badges={badges}
+        badges={[...(house ?? []), ...ruleBadges(view)]}
+        rules={rulesInPlay(view, first)}
+        onRulesOpen={menu.onOpenChange}
         menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
         <ClassicTrump view={view} />
@@ -585,7 +586,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
 
           {view.duel && (
-            <DiceDuel view={view} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
+            <DiceDuel view={view} {...(drawText ? { why: drawText } : {})} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
               onGuess={(guess) => {
                 play('select');
                 send({ type: 'duelGuess', guess });
@@ -781,8 +782,9 @@ const D20_PALETTE = { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y:
  * Tie for first place (RULES.md §8): the tied players guess a number in turn, then the server rolls
  * a d20. The newest roll tumbles for a moment before its number shows, and guessing waits for it.
  */
-function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
+function DiceDuel({ view, why, hotseat, myTurn, locked, nameOf, onGuess }: {
   view: PlayerView;
+  why?: string;
   hotseat: boolean;
   myTurn: boolean;
   locked: boolean;
@@ -819,11 +821,11 @@ function DiceDuel({ view, hotseat, myTurn, locked, nameOf, onGuess }: {
   const label = (id: string) => (!hotseat && id === view.you ? 'You' : nameOf(id));
   const names = duel.players.map(label);
 
-  let news = teamTie
+  let news = why ?? (teamTie
     ? `Teams tied at ${score} points! Every player of the tied teams picks a different number; the d20 decides which team wins.`
-    : `Tie for first at ${score} points! Everyone picks a different number, and the d20 decides.`;
+    : `Tie for first at ${score} points! Everyone picks a different number, and the d20 decides.`);
   if (rolling) news = 'Rolling the d20…';
-  else if (lastRoll?.winner) news = `Roll ${duel.rolls.length}: ${lastRoll.result}! ${label(lastRoll.winner)} ${label(lastRoll.winner) === 'You' ? 'win' : 'wins'} the game.`;
+  else if (lastRoll?.winner) news = `Roll ${duel.rolls.length}: ${lastRoll.result}! ${label(lastRoll.winner)} ${label(lastRoll.winner) === 'You' ? 'win' : 'wins'} the ${why ? 'battle' : 'game'}.`;
   else if (lastRoll) news = `Roll ${duel.rolls.length}: ${lastRoll.result}, nobody had it. Guess again!`;
   const misses = duel.rolls.slice(0, rolling ? -1 : undefined).filter((r) => !r.winner).map((r) => r.result);
 
