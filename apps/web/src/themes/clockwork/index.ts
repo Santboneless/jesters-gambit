@@ -4,6 +4,7 @@ import type { Pack } from '../../art/theme.ts';
 import { MOVES } from '../../art/moves.ts';
 import { EFFECTS, QUAKE, SPRITES } from '../../fx/cardfx.ts';
 import { LEVEL, SCORES } from '../../fx/cardsounds.ts';
+import { BOSSES, STORY } from './bosses.ts';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import * as fx from './effects.ts';
 import { CLOCKWORK_MOVES } from './moves.ts';
@@ -19,4 +20,4 @@ Object.assign(QUAKE, named(fx.CLOCKWORK_QUAKE));
 Object.assign(SCORES, named(SOUNDS));
 Object.assign(LEVEL, named(LEVELS));
 
-export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, brass: BRASS } };
+export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, brass: BRASS } };

@@ -137,6 +137,44 @@ export const SOUNDS: Record<string, (s: Snd) => void> = {
     s.fire(s.hit, s.f(0.38), 0.5);
     for (let i = 0; i < 10; i++) { const t = s.hit + 70 + i * 62; s.noise(t, 60, { f: [1100, 500], q: 0.8, vol: 0.28, env: [0.8, 1, 0] }); s.knock(t, 190, 0.16, i % 2 ? 0.5 : -0.5); }
   },
+  // Triplets: the fuse fizzes, pop goes the first, pop goes the second, a long breath in, and the big one
+  17: (s) => {
+    s.noise(40, s.hit - 60, { kind: 'highpass', f: [3600, 5200], vol: 0.16, env: [0.7, 1, 0.8, 1, 0] }); s.noise(40, s.hit - 60, { from: 'crackle', kind: 'highpass', f: [2600], vol: 0.3, env: [1, 1, 1, 0] });
+    const pop = (at: number, p: number, pan: number) => { s.voice(at - 150, 130, [p * 0.9, p * 1.3], { vol: 0.24, mouth: ['e', 'a'], size: 0.8, rough: 0.3, pan }); s.noise(at, 50, { kind: 'highpass', f: [1100], vol: 0.7, pan }); s.thud(at, 0.8, 0.46); s.metal(at + 10, p * 2.2, 260, 0.13, pan); };
+    pop(s.f(0.3), 330, -0.6); pop(s.f(0.44), 390, 0.6);
+    s.voice(s.f(0.49), s.hit - s.f(0.5), [90, 120, 190], { vol: 0.34, mouth: ['u', 'u', 'o'], size: 1.3, breath: 0.6, rough: 0.3, env: RISE }); ratchet(s, s.f(0.48), s.hit - 20, 9, 0.1, 0.7);
+    s.noise(s.hit, 70, { kind: 'highpass', f: [900], vol: 1 }); s.thud(s.hit, 2.2, 0.85); s.thunder(s.hit, 0.8, 0.4); s.metal(s.hit, 190, 800, 0.28); s.debris(s.hit + 120, 420, 0.16);
+    s.metal(s.f(0.78), 520, 240, 0.16); s.thud(s.f(0.78), 0.6, 0.3);
+  },
+  // Pipe Viper: the valve squeaks round, a hiss that will not stop, the hood clangs open, and it strikes
+  18: (s) => {
+    for (const [i, t] of beats(s, 0.07, 0.4, 5).entries()) s.tone(t, 100, [900 + i * 90, 1300 + i * 110, 1000 + i * 90], { type: 'triangle', vol: 0.09, env: [0.4, 1, 0], pan: 0.2 });
+    s.noise(s.f(0.1), s.hit - s.f(0.1), { kind: 'highpass', f: [2600, 5600], vol: 0.3, env: RISE }); s.tone(s.f(0.14), s.hit - s.f(0.14), [110, 165, 330], { type: 'sawtooth', vol: 0.12, env: RISE, low: [300, 1600], vib: [9, 30] });
+    for (let i = 0; i < 14; i++) s.knock(s.f(0.24) + i * 24, 1500 + i * 40, 0.03 + i * 0.005, i % 2 ? 0.4 : -0.4);
+    s.metal(s.f(0.46), 460, 420, 0.24); s.thud(s.hit, 1.1, 0.5); s.metal(s.hit, 260, 600, 0.2); hiss(s, s.hit, 820, 0.62);
+    s.voice(s.hit - 20, s.f(0.3), [150, 118, 96, 84], { vol: 0.3, mouth: ['e', 'i'], rough: 0.8, rate: 47, breath: 0.9, size: 1.1 });
+    for (const n of [0, 6]) s.tone(s.hit, s.f(0.34), [semi(s.min, n), semi(s.min, n)], { type: 'sawtooth', vol: 0.07, env: [1, 0.8, 0.6, 0], low: [500, 2000, 700], vib: [8, 30], wet: 0.3 });
+    hiss(s, s.f(0.82), 240, 0.2);
+  },
+  // Echo: the needle drops, a crackling waltz, and then one long note that comes back
+  21: (s) => {
+    s.noise(0, s.f(0.94), { from: 'crackle', kind: 'highpass', f: [2200], vol: 0.3, env: [0.4, 1, 1, 0.8, 0] }); s.knock(s.f(0.15), 340, 0.2, 0.3); s.noise(s.f(0.15), 90, { f: [1800, 900], q: 1.4, vol: 0.3 });
+    [0, 7, 7, -5, 7, 7].forEach((n, i) => s.tone(s.f(0.18) + i * 88, i % 3 ? 70 : 130, semi(s.min, n + (i % 3 ? 3 : -12)), { type: 'triangle', vol: i % 3 ? 0.09 : 0.18, wet: 0.3 }));
+    const note = (at: number, vol: number, pan: number) => { s.voice(at, 620, [s.min * 1.88, s.min * 2, s.min * 2, s.min * 1.98], { vol, mouth: ['u', 'a', 'a', 'o'], size: 0.84, vib: [5.6, 34], breath: 0.12, wet: 0.6, pan, env: [0, 0.8, 1, 0.9, 0.5, 0] }); s.tone(at, 620, [s.min * 3.8, s.min * 4, s.min * 4], { vol: vol * 0.16, vib: [5.6, 34], env: SWELL, wet: 0.6, pan }); };
+    note(s.hit - 40, 0.52, 0); note(s.hit + 170, 0.24, -0.6); note(s.hit + 330, 0.13, 0.6);
+    s.choir(s.hit, s.f(0.42), s.min, [0, 3, 7, 12], 0.07, { mouth: ['u', 'o'] }); s.thud(s.hit, 0.5, 0.26);
+    for (let i = 0; i < 8; i++) s.tone(s.hit + 150 + i * 62, 150, rnd(2800, 5400), { type: 'triangle', vol: 0.05, pan: rnd(-0.7, 0.7) });
+    s.tone(s.f(0.9), 170, [s.min * 2, s.min * 1.1], { type: 'triangle', vol: 0.08, env: [0.6, 1, 0] });
+  },
+  // Timekeeper: tick, tick, faster, and then nothing at all. Bong. Everything you missed comes at once
+  25: (s) => {
+    ratchet(s, s.f(0.03), s.f(0.375), 26, 0.19, 0.62); s.tone(s.f(0.1), s.f(0.28), [160, 240, 480], { type: 'triangle', vol: 0.13, env: RISE });
+    s.metal(s.f(0.38), 1300, 90, 0.2); s.tone(s.f(0.39), s.f(0.2), [2349, 2349], { vol: 0.035, env: SWELL, wet: 0.5 });
+    s.bell(s.hit, s.maj / 2, 1300, 0.6); s.bell(s.hit + 6, s.maj, 1000, 0.3); s.thud(s.hit, 1.9, 0.72); s.noise(s.hit, 420, { f: [2400, 800, 350], q: 0.5, vol: 0.5, env: FADE, wet: 0.4 });
+    s.choir(s.hit, s.f(0.36), s.maj, [-12, 0, 7, 12], 0.09, { mouth: ['a', 'o'] });
+    ratchet(s, s.hit + 40, s.f(0.9), 34, 0.13, 1.35); for (let i = 0; i < 9; i++) s.metal(s.hit + 50 + i * 48, rnd(600, 1900), 120, 0.07, rnd(-0.7, 0.7));
+    s.bell(s.f(0.8), s.maj, 600, 0.18); tick(s, s.f(0.93), 0.22); tick(s, s.f(0.98), 0.18, false);
+  },
   // Inventor: four arms click into place, the sphere hums higher and higher, and it works
   wizard: (s) => {
     for (const [i, a] of [0.24, 0.27, 0.3, 0.33].entries()) { s.metal(s.f(a), 700 + i * 180, 170, 0.14, i % 2 ? 0.5 : -0.5); hiss(s, s.f(a), 90, 0.16, i % 2 ? 0.5 : -0.5); }
@@ -165,4 +203,4 @@ export const SOUNDS: Record<string, (s: Snd) => void> = {
   },
 };
 /** Balanced like the old cast (see LEVEL in cardsounds.ts): from the Mouse up to the Locomotive louder, the Inventor loudest. */
-export const LEVELS: Record<string, number> = { 1: 0.75, 2: 0.71, 3: 0.47, 4: 0.48, 5: 0.43, 6: 0.5, 7: 1.01, 8: 0.74, 9: 0.31, 10: 1.38, 11: 0.91, 12: 0.39, 13: 0.26, wizard: 0.62, jester: 0.56 };
+export const LEVELS: Record<string, number> = { 1: 0.75, 2: 0.71, 3: 0.47, 4: 0.48, 5: 0.43, 6: 0.5, 7: 1.01, 8: 0.74, 9: 0.31, 10: 1.38, 11: 0.91, 12: 0.39, 13: 0.26, 17: 0.37, 18: 0.34, 21: 1.46, 25: 0.46, wizard: 0.62, jester: 0.56 };

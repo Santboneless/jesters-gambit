@@ -879,7 +879,7 @@ test('a big window is filled by the table: no towers, bigger cards than on a lap
   await expect.poll(width).toBeLessThan(big * 0.85);
 });
 
-test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; the bosses and the rules keep the old cast', async ({ browser }) => {
+test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; its own story bosses; the rules keep the old cast', async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
@@ -905,10 +905,15 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await page.locator('.rules-head button').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
-  // Story mode wears the theme too; its bosses are guests from the old kingdom.
+  // Story mode has bosses of its own in the theme, all ten of them.
+  const ids = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
+  await page.evaluate((all) => {
+    localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
+    localStorage.setItem('jg-wizard-seen', '1');
+  }, ids);
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-card, .cardwrap .pc-name').first()).toBeVisible();
-  await expect(page.locator('.cardwrap .pc-name').first()).toHaveText('Goblin');
+  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Chemist', 'Diver', 'Pipe Viper', 'Triplets', 'Timekeeper', 'Locomotive', 'Echo', 'Automaton', 'Inventor']);
+  await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Professor Nil', 'Captain Brine', 'Hissandra', 'The Triplets', 'Meridian', 'Number Thirteen', 'Miss Echo', 'The Automaton', 'The Inventor']);
   expect(await look()).toBe('clockwork');
 
   // In a game: the hand changes with the theme, and the game goes on.
