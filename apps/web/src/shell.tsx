@@ -9,6 +9,8 @@
 import { Tip } from './ruletips.tsx';
 import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { phoneLayout, ringLayout, tableEllipse } from './tablelayout.ts';
+import type { Ellipse, Place } from './tablelayout.ts';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
@@ -26,8 +28,7 @@ export function useGameScreen(): void {
       const css = document.documentElement.style;
       css.setProperty('--s', s.toFixed(3));
       css.setProperty('--s-hand', (s ** 1.2).toFixed(3)); // the cards get more of the extra room than the words
-      css.setProperty('--s-trick', (s ** 1.35).toFixed(3));
-      css.setProperty('--s-text', (1 + (s - 1) * 0.72).toFixed(3));
+      css.setProperty('--s-text', textScale(s).toFixed(3));
     };
     fit();
     window.addEventListener('resize', fit);
@@ -43,6 +44,9 @@ export function tableScale(width: number, height: number): number {
   if (width < 1180 || height > width) return 1;
   return Math.min(2.4, Math.max(1, Math.min(width / 1180, height / 768)));
 }
+
+/** Words and plates grow less than cards. */
+const textScale = (s: number) => 1 + (s - 1) * 0.72;
 
 // The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
 // when the last one leaves.
@@ -83,55 +87,62 @@ export function useTurnTitle(myTurn: boolean, enabled: boolean): void {
 }
 
 // ---- seat placement -------------------------------------------------------------------------
-// Seats sit on an ellipse around the table centre: you at the bottom centre, the others clockwise in
-// turn order (the player after you on your left, as at a real table). The ellipse is inset by half
-// a plaque, so a plaque never leaves the table area whatever its size (CSS, see .arena .seat).
-// A played card lies part of the way from the centre toward its player's seat.
+// Who sits where, in turn order from you: the player after you is on your left, as at a real table. The places
+// themselves, in px, come from tablelayout.ts.
 
 export type Spot = {
   /** Seats after you in turn order: 0 = you, 1 = next, … */
   k: number;
-  /** Direction from the table centre: cos and sin of the seat's angle (y grows downwards). */
-  cos: number;
-  sin: number;
 };
-
-export function seatSpot(index: number, me: number, n: number): Spot {
-  const k = (((index - me) % n) + n) % n;
-  // 90° is straight down on screen; adding angle goes clockwise on screen.
-  const a = Math.PI / 2 + (k * 2 * Math.PI) / n;
-  const r = (v: number) => Math.round(v * 1000) / 1000;
-  return { k, cos: r(Math.cos(a)), sin: r(Math.sin(a)) };
-}
 
 /** Every player's spot, by id. `meId` is you (or nobody: the first seat sits at the bottom). */
 export function seatSpots(ids: string[], meId: string | null): Map<string, Spot> {
   const me = Math.max(0, ids.indexOf(meId ?? ''));
-  return new Map(ids.map((id, i) => [id, seatSpot(i, me, ids.length)]));
+  return new Map(ids.map((id, i) => [id, { k: (i - me + ids.length) % ids.length }]));
 }
 
-/**
- * Where the cards lie with 6 or more players: two rows, the far half of the table above and the near half
- * below, each in the seats' left-to-right order and evenly spread. x runs from -1 (left) to 1 (right).
- */
-export function trickRows(spots: Map<string, Spot>): Map<string, { x: number; y: -1 | 1; n: number }> {
-  // The seat straight to the left belongs to the near row, the one straight to the right to the far row.
-  const near = (s: Spot) => s.sin > 0.05 || (s.sin > -0.05 && s.cos < 0);
-  const out = new Map<string, { x: number; y: -1 | 1; n: number }>();
-  for (const y of [-1, 1] as const) {
-    const row = [...spots].filter(([, s]) => near(s) === (y === 1)).sort((a, b) => a[1].cos - b[1].cos);
-    row.forEach(([id], i) => out.set(id, { x: row.length > 1 ? (2 * i) / (row.length - 1) - 1 : 0, y, n: row.length }));
-  }
-  return out;
-}
-
-/**
- * CSS variables for a seat: its direction on the table (desktop) and its order in the chip strip
- * (phones: turn order starting with the player after you, you last).
- */
-export function seatVars(spot: Spot | undefined, n: number): CSSProperties {
+/** CSS variables for a seat: its place at the table (useSeating) and its order in the chip strip (phones). */
+export function seatVars(spot: Spot | undefined, n: number, place?: Place): CSSProperties {
   if (!spot) return {};
-  return { '--cos': spot.cos, '--sin': spot.sin, '--k': spot.k === 0 ? n : spot.k } as CSSProperties;
+  return { '--k': spot.k === 0 ? n : spot.k, ...(place ? { '--x': `${place.x}px`, '--y': `${place.y}px` } : {}) } as CSSProperties;
+}
+
+export type Seating = {
+  /** Null: no places around the table (phones with 6 or more players: a strip of chips, the cards in rows). */
+  places: Map<string, Place> | null;
+  table: Ellipse | null;
+  /** The plates' size on phones, for the style sheet. */
+  vars?: CSSProperties;
+};
+/** Who sits where, measured from the arena; it changes only with the window and the number of players. */
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
+  const [box, setBox] = useState<{ w: number; h: number; below: number; s: number } | null>(null);
+  useLayoutEffect(() => {
+    const el = arena.current;
+    if (!el) return;
+    const measure = () => {
+      const game = el.closest<HTMLElement>('.table.game')!;
+      const next = { w: el.clientWidth, h: el.clientHeight, below: game.offsetHeight - el.offsetTop - el.offsetHeight + 12, s: tableScale(window.innerWidth, window.innerHeight) };
+      setBox((b) => (b && b.w === next.w && b.h === next.h && b.below === next.below && b.s === next.s ? b : next));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [arena, spots.size, compact]);
+  const ids = [...spots].sort((a, b) => a[1].k - b[1].k).map(([id]) => id);
+  if (!box || !box.w) return { places: null, table: null };
+  const n = ids.length;
+  const of = (l: { places: Place[] }) => new Map(ids.map((id, i) => [id, l.places[i]!]));
+  if (!compact) {
+    const l = ringLayout(n, box.w, box.h, box.below, { w: plate.w * textScale(box.s), h: plate.h * textScale(box.s) }, box.s);
+    return { places: of(l), table: l.table };
+  }
+  if (n <= 5 && box.w < 700 && box.h >= 300) {
+    const l = phoneLayout(n, box.w, box.h, box.below, plate.phone);
+    return { places: of(l), table: l.table, vars: { '--plate-w': `${l.plateW}px`, '--plate-h': `${plate.phone}px` } as CSSProperties };
+  }
+  return { places: null, table: tableEllipse(box.w, box.h, box.below, 60, box.w < 700) };
 }
 
 /** Phones and short screens: seats as a strip of chips (keep in step with styles.css). */
@@ -372,36 +383,42 @@ function tilt(id: string): number {
 }
 
 /**
- * The played cards. On the oval table each card lies between the centre and its player's seat
- * (and slides in from that seat); a finished trick is swept toward the winner's seat.
- * With 4 players the far card and yours shift apart sideways (a pinwheel); with 6 or more, the cards lie
- * in two rows (trickRows). On phones they are a simple centred row.
+ * The played cards. Each stands beside its player's name plate, in front of the table, and is as big as it is near.
+ * It flies in from its player (yours from your hand) and, when the trick is over, away to the winner: into the distance
+ * or towards you. Without places (phones, many players) they are centred rows with names.
  */
 /** A played card has slid in from its seat after this long; then its character comes to life. */
-export const CARD_LAND_MS = 360;
+export const CARD_LAND_MS = 420;
 
-export function TrickCards({ cards, spots, winner, leading, sweeping, nameOf }: {
+export function TrickCards({ cards, places, you, winner, leading, sweeping, nameOf }: {
   cards: PlayedCard[];
-  spots: Map<string, Spot>;
+  places: Map<string, Place> | null;
+  /** Your seat: it is the one in front. */
+  you: string | null;
   winner: string | null;
   /** Whose card would win if the trick ended now: it carries the "Winning" tag. */
   leading: string | null;
   sweeping: boolean;
   nameOf: (id: string) => string;
 }) {
-  const w = winner ? spots.get(winner) : undefined;
-  const rows = spots.size > 5 ? trickRows(spots) : null;
+  const w = winner ? places?.get(winner) : undefined;
   const best = useLeadingCard(cards.find((c) => c.playerId === leading)?.card.id ?? null, cards.length);
   return (
-    <div className={`trick-cards ${rows ? 'rows' : spots.size === 4 ? 'pinwheel' : ''} ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
+    <div className={`trick-cards ${places ? 'placed' : ''} ${sweeping ? 'sweep' : ''}`}>
       {cards.map((pc) => {
-        const s = spots.get(pc.playerId);
-        const r = rows?.get(pc.playerId);
+        const s = places?.get(pc.playerId);
+        const mine = pc.playerId === you;
         const style = s
-          ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg`, ...(r ? { '--tx': r.x, '--ty': r.y, '--tn': r.n } : {}) } as CSSProperties)
-          : undefined;
+          ? ({
+              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': s.z, '--rot': `${tilt(pc.card.id) * 0.3}deg`, zIndex: Math.round(s.cy),
+              // Where it comes from: its player, small and far away; yours, big, from your hand.
+              '--fx': mine ? '0px' : `${(s.x - s.cx) * 0.9}px`, '--fy': mine ? `${216 * s.z * 1.15}px` : `${s.y - s.cy - 34 * s.z}px`, '--fs': mine ? 1.5 : 0.34,
+              ...(w ? { '--wx': `${w.x - s.cx}px`, '--wy': `${(winner === you ? w.cy + 60 : w.y) - s.cy}px`, '--ws': winner === you ? 1.25 : 0.28 } : {}),
+            } as CSSProperties)
+          : ({ '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties);
         return (
-          <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} style={style}>
+          <figure key={pc.card.id} data-card={pc.card.id} data-by={pc.playerId} className={`${winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} ${mine ? 'mine' : ''}`} style={style}>
+            <span className="card-shadow" aria-hidden="true" />
             <span className="cardwrap">
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
@@ -416,7 +433,7 @@ export function TrickCards({ cards, spots, winner, leading, sweeping, nameOf }: 
 
 /** The card that is ahead, as the table should show it: a new one only once it has landed and struck. */
 function useLeadingCard(id: string | null, count: number): string | null {
-  const [best, setBest] = useState(id);
+  const [best, setBest] = useState<string | null>(null);
   useEffect(() => {
     if (id === best) return;
     const t = setTimeout(() => setBest(id), CARD_LAND_MS + (count > 1 ? 380 : 120));
@@ -435,6 +452,14 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
     const target = box?.querySelector<HTMLElement>(`[data-card="${card}"] .cardwrap`);
     if (!el || !box || !target) return;
     const place = () => {
+      const fig = target.closest<HTMLElement>('figure')!;
+      if (box.classList.contains('placed')) {
+        // Where the card will stand, also while it is still in the air (its place is its middle).
+        el.style.left = `${fig.offsetLeft}px`;
+        el.style.top = `${fig.offsetTop - fig.offsetHeight / 2}px`;
+        el.classList.toggle('small', fig.offsetWidth < 66);
+        return;
+      }
       const b = box.getBoundingClientRect();
       const t = target.getBoundingClientRect();
       if (!t.width) return;

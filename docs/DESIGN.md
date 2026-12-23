@@ -12,13 +12,13 @@ The table is a CSS grid with one column and four rows:
 
 ```
 ┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · Menu
-│ arena: seats around an oval table, the trick inside   │  minmax(0, 1fr): takes what is left
-├ action bar ───────────────────────────────────────────┤  auto: turn wheel above [prompt + controls] · [help]
+│ arena: plates along the table's far edge, the trick   │  minmax(0, 1fr): takes what is left
+├ action bar ───────────────────────────────────────────┤  fixed (D-085): turn wheel above [prompt + controls] · [help]
 └ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
 ```
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
-  Menu stay usable. The action bar hides while it shows (except during the dice duel, which lives there).
+  Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
 - **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
   kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
   trump or adjust bids, so it never shows over a summary or the duel. On phones it sits on the table's
@@ -109,27 +109,24 @@ On touch screens every control is at least 44 × 44 px.
 
 ## Seat placement
 
-Seat `i` of `n`, with you at index `me`: `k = (i − me) mod n` (0 = you, 1 = the next player …),
-angle `a = 90° + k · 360° / n`. Screen y grows downwards, so 90° is the bottom and growing angles go
-clockwise: the next player sits on your left, as at a real table. `seatVars()` passes `--cos`, `--sin`
-and `--k`; CSS does the rest:
+You sit at the near side of a big round table seen in perspective (D-089). `tablelayout.ts` has all the numbers, in px of
+the arena; `useSeating()` in `shell.tsx` measures the arena and hands out a `Place` per player: the middle of the plate,
+the middle of the card, and the card's zoom.
 
-```
-seat:   left = 50% + cos · (50% − seat-hw)          top = 50% + sin · (50% − seat-hh)
-card:   left = 50% + cos · min((50% − seat-hw) · 0.44, 50% − 2·seat-hw − card-hw)
-        top  = 50% + sin · max(0, 50% − 2·seat-hh − card-hh)
-```
-
-The seat ellipse is inset by half a plaque, so plaques never leave the arena whatever its size; cards
-lie on an inner ellipse that clears the top and bottom plaques, tilted −7°…7° (steady per card id).
-With 4 players the far card shifts right and yours left (`.pinwheel`), so they don't touch. With 6–12
-players the cards lie in two evenly spread rows instead, the far seats above and the near seats below
-(`trickRows`, `.rows`; D-059).
-A card slides in from its player's seat (`card-from-seat`) and a finished trick is swept to the
-winner's seat (`sweep-to-winner`, using the winner's `--wcos` / `--wsin`). The felt oval is inset by
-the same half-plaque, so the plaques sit on its rim. 7–12 players: smaller plaques, bids as "won/bid".
-The owner's name is drawn inside the card's bottom edge, at most as wide as the card (phones: below
-it, in the rows). The TURN tab and the round's +/− points sit on the plaque's top edge, like file tabs.
+- **One rule:** a player's card stands right beside that player's plate, on the side towards the middle (phones: below it).
+  A browser test checks that every card's nearest plate is its owner's.
+- Turn order goes clockwise: up the left side, along the back, down the right side (`SIDES`: how many sit at each side).
+- **Depth:** what is nearer is bigger. The back row is smallest, then the sides, then your card.
+- `ringLayout()` makes the cards smaller until none touches another card or a plate, so every window size works.
+- Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players, or a phone on its side: a strip of
+  seat chips and the cards in rows with names (`.arena.strip`).
+- `tablescene.tsx` paints the table and the floor on a canvas behind everything: one ellipse for the rim, and for the
+  weave, the planks and the emblem the real projection of a flat table, in pixels of 3 px (2 on phones). A look brings its
+  own `TableLook` (cloth, weave, rim, floor). It is painted once per size and theme, not per frame.
+- Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your
+  hand; an arc, and down onto the shadow. The whole trick leaves for the winner's plate, or towards you.
+- `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in
+  front of everything on it.
 
 Plaques show: shield with the score, name (ellipsis), dealer coin, bot icon (level in its label),
 team colour (left border + badge), bid/won pips (■ won toward the bid, □ still needed, red ✕ beyond

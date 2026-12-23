@@ -3,7 +3,7 @@ import { add, ease, flips, k, osc, pair, shake, toss } from '../../art/movekit.t
 import type { Move, Track } from '../../art/movekit.ts';
 
 /** A machine that gets faster: back and forth between two times, slowly at first. */
-const chug = (from: number, to: number, n: number, a: number, phase = 0): Track => (t) => (t > from && t < to ? a * Math.sin(((t - from) / (to - from)) ** 1.7 * n * 2 * Math.PI + phase) : 0);
+export const chug = (from: number, to: number, n: number, a: number, phase = 0): Track => (t) => (t > from && t < to ? a * Math.sin(((t - from) / (to - from)) ** 1.7 * n * 2 * Math.PI + phase) : 0);
 
 export const CLOCKWORK_MOVES: Record<string, Move> = {
   // Mouse: the key turns three times, it trembles, and off it goes in all directions

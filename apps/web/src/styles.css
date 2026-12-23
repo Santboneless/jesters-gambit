@@ -1021,7 +1021,6 @@ body.game-screen .tower { display: none; }
 .table.game {
   /* --s…: how much bigger than on a 1366 x 768 laptop (tableScale in shell.tsx; 1 on small screens) */
   --hand-zoom: calc(0.62 * var(--s-hand, 1));
-  --trick-zoom: calc(0.5 * var(--s-trick, 1));
   position: relative; height: 100%; min-height: 0;
   /* The action bar has a fixed height (D-085): nothing that happens in a round makes the table bigger or smaller. */
   --wheel-h: calc(74px * var(--t, 1)); --line-h: calc(52px * var(--t, 1)); --more-h: 0px;
@@ -1039,20 +1038,18 @@ body.game-screen .tower { display: none; }
 .table.game.has-duel { --bar-h: auto; }
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
-/* Two rows of cards (6 and more players) have to fit between the seats. */
-.table.game.six-players { --trick-zoom: calc(0.5 * var(--s, 1)); }
 @media (max-height: 700px) and (min-width: 700px) {
-  .table.game { --hand-zoom: 0.52; --trick-zoom: 0.44; }
+  .table.game { --hand-zoom: 0.52; }
 }
 /* Tablets in portrait (e.g. 820x1180): the table would be a tall, narrow oval with the trick
    spread far apart. Its height is capped near its width; the hand and the trick get bigger. */
 @media (min-width: 700px) and (orientation: portrait) and (min-height: 900px) {
-  .table.game { --hand-zoom: 0.8; --trick-zoom: 0.56; }
-  .game.many-players { --trick-zoom: 0.46; }
+  .table.game { --hand-zoom: 0.8; }
   .table.game .arena { height: 100%; max-height: 76vw; align-self: center; }
 }
 
 /* ---- top bar ---- */
+.game .topbar, .battle-bar { background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px; }
 .game .topbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); justify-content: flex-start;
   padding-bottom: var(--sp-2); border-bottom: 3px solid var(--edge);
@@ -1076,8 +1073,9 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 /* The turned-up card itself, small. On laptops it hangs from the top bar over the empty corner of the table. */
 .trump-chip .trump-pic { display: block; flex: none; zoom: calc(0.44 * var(--s-text, 1)); margin: -8px 4px -128px 0; position: relative; z-index: 2; }
 .trump-pic .pcard { box-shadow: 0 8px 0 #0f0b09, 0 0 0 5px var(--sd, var(--ink)); }
-/* No empty corner: under the life bars of a boss battle the bar grows instead. */
-.has-banner .trump-chip .trump-pic { margin: 6px 4px 12px 0; zoom: calc(0.3 * var(--s-text, 1)); }
+/* No empty corner: under the life bars of a boss battle, or with a full row of players there, the bar grows instead. */
+:is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 6px 4px 12px 0; zoom: calc(0.3 * var(--s-text, 1)); }
+@media (max-width: 960px) { .trump-chip-label { display: none; } } /* round, trump, bids, Rules and Menu fit one line */
 .trump-chip .mcard { width: 22px; height: 30px; font-size: 13px; }
 .mcard.none { color: var(--muted); border-style: dashed; animation: none; }
 .trump-pop {
@@ -1113,26 +1111,16 @@ button.mod-more {
   color: var(--gold); background: var(--plum); border-width: 2px; box-shadow: none;
 }
 
-/* ---- arena: the oval table with seats around it ---- */
+/* ---- arena: the table with everybody at it ---- */
 .arena {
-  /* Half a plaque (+ a margin): seats sit on an ellipse this far inside the arena's edges. */
-  --seat-hw: calc(112px * var(--s-text, 1));
-  --seat-hh: calc(36px * var(--s-text, 1));
-  --card-hh: calc(108px * var(--trick-zoom) + 10px);
-  --card-hw: calc(75px * var(--trick-zoom) + 8px);
   position: relative; min-height: 0;
 }
-.felt {
-  position: absolute; inset: calc(var(--seat-hh) + 4px) calc(var(--seat-hw) + 8px); border-radius: 50%;
-  background-color: var(--felt); background-image: var(--tex-felt); background-size: 192px 192px;
-  border: 12px solid var(--wood);
-  box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink), inset 0 0 0 9px var(--felt-dark), 0 10px 0 rgba(29, 22, 34, 0.3);
-}
+/* The table is a picture behind everything (tablescene.tsx): cards, name plates and words stand in front of it. */
+.table.game { isolation: isolate; }
+.table-scene { position: absolute; z-index: -1; display: block; image-rendering: pixelated; pointer-events: none; }
 .arena .seats { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .arena .seat {
-  position: absolute; translate: -50% -50%; pointer-events: auto;
-  left: calc(50% + var(--cos) * (50% - var(--seat-hw)));
-  top: calc(50% + var(--sin) * (50% - var(--seat-hh)));
+  position: absolute; translate: -50% -50%; pointer-events: auto; left: var(--x); top: var(--y); /* tablelayout.ts */
   width: 212px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px;
   padding: 5px 8px 6px 6px; text-align: left;
   background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop);
@@ -1188,45 +1176,48 @@ button.mod-more {
 .pips.many .pips-num { display: inline; }
 .pips-wait { font-style: italic; }
 
-/* the trick: each card between the centre and its player's seat */
-.arena .trick { position: absolute; inset: 0; z-index: 2; pointer-events: none; }
+/* the trick: each card beside its player's plate (places from tablelayout.ts), as big as it is near */
+.arena .trick { position: absolute; inset: 0; z-index: 5; pointer-events: none; } /* in front of plates and words: cards fly over them */
 .arena .trick-cards { position: absolute; inset: 0; }
 .arena .trick figure {
-  position: absolute; translate: -50% -50%; rotate: var(--rot);
-  /* part of the way toward the seat, clear of the plaques at the sides, the top and the bottom */
-  left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)));
-  top: calc(50% + var(--sin) * max(0px, 50% - 2 * var(--seat-hh) - var(--card-hh)));
-  margin: 0; display: flex; flex-direction: column; align-items: center; gap: 2px;
-  animation: card-from-seat 0.4s cubic-bezier(0.2, 0.9, 0.3, 1.15) backwards;
+  position: absolute; left: var(--x); top: var(--y); translate: -50% -50%; rotate: var(--rot); margin: 0;
+  display: flex; flex-direction: column; align-items: center; gap: 2px;
 }
-/* 4 players: a pinwheel, the far card a little to the right and yours to the left, so the two never touch. */
-.arena .trick-cards.pinwheel figure { left: calc(50% + var(--cos) * min((50% - var(--seat-hw)) * 0.44, 50% - 2 * var(--seat-hw) - var(--card-hw)) - var(--sin) * (var(--card-hw) + 4px)); }
-/* 6 or more players: two straight rows (the far seats above, the near ones below), so no card covers another. */
-.arena .trick-cards.rows figure {
-  /* clear of the plaques beside the rows, but never closer together than a card's width */
-  left: calc(50% + var(--tx) * max((50% - var(--seat-hw)) * 0.76 - var(--seat-hw) - var(--card-hw), (var(--tn) - 1) * (var(--card-hw) - 5px)));
-  top: calc(50% + var(--ty) * (var(--card-hh) - 6px));
-  rotate: calc(var(--rot) * 0.35);
+.arena .trick .cardwrap { zoom: var(--cz, var(--trick-zoom)); }
+.trick-cards.placed figure { animation: card-in-depth 0.44s cubic-bezier(0.3, 0.1, 0.4, 1) backwards; transform-origin: 50% 60%; }
+/* It stands on the table: its shadow lies there, and runs to meet it as it comes down. */
+.card-shadow { display: none; }
+.trick-cards.placed .card-shadow {
+  display: block; position: absolute; z-index: -1; left: -5%; right: -5%; bottom: calc(-26px * var(--cz)); height: calc(42px * var(--cz)); border-radius: 50%;
+  background: rgba(8, 6, 14, 0.5); animation: shadow-in 0.44s ease-in backwards;
 }
-.arena .trick .cardwrap { zoom: var(--trick-zoom); }
-/* The owner's name sits inside the card's bottom edge, at most as wide as the card, so a label
-   never runs over another card, another label or a plaque (phones: below the card, in rows). */
-.arena .trick figcaption {
+/* Up from its player, a short arc over the table, and down on its place. */
+@keyframes card-in-depth {
+  0% { transform: perspective(800px) translate(var(--fx), var(--fy)) scale(var(--fs)) rotateX(58deg); opacity: 0; }
+  12% { opacity: 1; }
+  68% { transform: perspective(800px) translate(calc(var(--fx) * 0.12), calc(var(--fy) * 0.08 - 26px)) scale(1.12) rotateX(-12deg); }
+  88% { transform: perspective(800px) translateY(2px) scale(0.985) rotateX(3deg); }
+  100% { transform: perspective(800px); }
+}
+@keyframes shadow-in { from { opacity: 0; transform: translateY(26px) scale(1.5, 1.7); } }
+/* Whose card it is: beside its player's plate that is plain to see; the name is written on it only where there is no plate. */
+.trick-cards.placed figcaption { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+.arena .trick-cards:not(.placed) figcaption {
   position: absolute; left: 50%; bottom: 3px; translate: -50% 0; z-index: 2;
   max-width: calc(100% - 4px); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 4px;
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; line-height: 18px;
   background: var(--ink); color: var(--cream);
 }
-.arena .trick figure.won { z-index: 2; }
-.arena .trick figure:has(.alive) { z-index: 3; } /* a character that is out of its card stands in front of the others */
+.arena .trick figure:has(.alive) { z-index: 999 !important; } /* a character that is out of its card stands in front of the others */
 .arena .trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; animation: won-glow 0.9s ease-in-out 0.25s 2; }
 .arena .trick figure.won figcaption { background: var(--gold); color: var(--ink); }
-.arena .trick-cards.sweep figure { animation: sweep-to-winner 0.45s ease-in forwards; }
-@keyframes card-from-seat {
-  from { left: calc(50% + var(--cos) * (50% - var(--seat-hw))); top: calc(50% + var(--sin) * (50% - var(--seat-hh))); opacity: 0; scale: 0.7; }
-}
-@keyframes sweep-to-winner {
-  to { left: calc(50% + var(--wcos) * (50% - var(--seat-hw))); top: calc(50% + var(--wsin) * (50% - var(--seat-hh))); opacity: 0; scale: 0.45; }
+/* Gathered up and away to the winner: small into the distance, or big towards you. */
+.arena .trick-cards.placed.sweep figure { animation: sweep-in-depth 0.5s cubic-bezier(0.5, 0, 0.9, 0.6) forwards; }
+.trick-cards.sweep .card-shadow { animation: none; opacity: 0; transition: opacity 0.15s; }
+@keyframes sweep-in-depth {
+  25% { transform: perspective(800px) translateY(-14px) scale(1.05) rotateX(-10deg); opacity: 1; }
+  85% { opacity: 1; }
+  100% { transform: perspective(800px) translate(var(--wx), var(--wy)) scale(var(--ws)) rotateX(56deg); opacity: 0; }
 }
 .table-note {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 4; margin: 0; white-space: nowrap;
@@ -1269,9 +1260,12 @@ button.mod-more {
   align-items: start; align-content: end; gap: 0 var(--sp-2); min-height: var(--bar-h); text-align: center;
   align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */
 }
-.actionbar.over {
-  padding-top: 8px; background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
-  border-top: 3px solid var(--ink); box-shadow: 0 -5px 0 rgba(29, 22, 34, 0.25);
+.actionbar.over { z-index: 6; } /* a panel over the edge of the table lies in front of the turn wheel too */
+/* The words lie on a sheet of their own, in front of the table. */
+.actionbar.coached .action-main { width: min(1130px, 100%); }
+.actionbar .action-main {
+  justify-self: center; width: fit-content; max-width: 100%; padding: 0 18px;
+  background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px; border: 3px solid var(--ink); box-shadow: 0 4px 0 #0f0b09;
 }
 /* Prompt, colour to follow and bids side by side in one line; panels get lines of their own. */
 .action-main { grid-column: 1 / -1; grid-row: 2; display: flex; flex-flow: row wrap; justify-content: center; align-items: center; align-content: flex-start; gap: 2px 18px; min-width: 0; }
@@ -1286,7 +1280,10 @@ button.mod-more {
 .extreme .actionbar:has(.xpredict) .action-main { grid-column: 2; }
 .action-main:empty { display: none; }
 .actionbar.idle { visibility: hidden; }
-.action-aside { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
+.action-aside {
+  grid-column: 3; grid-row: 1 / span 2; align-self: end; display: grid; gap: 6px; padding: 8px 12px; text-align: left; font-size: 15px; line-height: 1.3;
+  background-color: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 #0f0b09;
+}
 .action-aside p { margin: 0; }
 .actionbar h2 { margin: 0; font-size: 26px; }
 .actionbar .follow-note { margin: 0; }
@@ -1306,7 +1303,7 @@ button.mod-more {
   display: flex; flex-wrap: nowrap; justify-content: safe center; align-items: flex-end; gap: 0;
   padding: 18px var(--sp-2) var(--sp-1); min-height: calc(216px * var(--hand-zoom) + 28px);
   overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
-  border-top: 3px solid var(--edge); transition: box-shadow 0.3s, border-color 0.3s;
+  transition: filter 0.3s;
 }
 .hand.dock .cardbtn { zoom: 1; flex: none; position: relative; scroll-snap-align: start; border-radius: 6px; }
 .hand.dock .cardbtn > .pcard { zoom: var(--hand-zoom); }
@@ -1321,12 +1318,10 @@ button.mod-more {
 .hand.dock .cardbtn.legal { transform: translateY(-10px); }
 .hand.dock .cardbtn.legal:hover, .hand.dock .cardbtn.legal:focus-visible { transform: translateY(-18px); z-index: 2; }
 .hand.dock .cardbtn:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; z-index: 3; }
-.hand.dock.your-turn { border-top-color: var(--gold); box-shadow: inset 0 4px 0 -1px var(--gold), 0 -10px 16px -10px var(--gold); }
+.hand.dock.your-turn { background: radial-gradient(ellipse 46% 74% at 50% 100%, rgba(255, 214, 92, 0.42), transparent 72%); }
 @media (prefers-reduced-motion: reduce) { .hand.dock { transition: none; } }
 
 /* ---- 7–12 players on a big screen: smaller plaques, bids as numbers ---- */
-.game.many-players { --trick-zoom: calc(0.4 * var(--s, 1)); }
-.game.many-players .arena { --seat-hw: calc(84px * var(--s-text, 1)); --seat-hh: calc(28px * var(--s-text, 1)); }
 .game.many-players .arena .seat { width: 158px; padding: 3px 6px 4px 4px; gap: 1px 6px; }
 .game.many-players .arena .seat .shield-svg { width: 30px; height: 33px; }
 .game.many-players .arena .seat .seat-name { font-size: 16px; }
@@ -1343,7 +1338,7 @@ button.mod-more {
   .game .round { font-size: 20px; }
   .game .bar-extra .menu-btn { font-size: 16px; padding: 4px 10px; }
   .trump-chip-label { display: none; }
-  .trump-chip .trump-pic, .has-banner .trump-chip .trump-pic { zoom: 0.23; margin: 0 8px 0 0; }
+  .trump-chip .trump-pic, :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { zoom: 0.23; margin: 0 8px 0 0; }
   .trump-chip > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
   button.trump-chip { min-height: 36px; padding: 2px 8px 2px 4px; font-size: 16px; }
   .trump-chip .trump-name { font-size: 16px; max-width: 3.8em; white-space: normal; line-height: 1; text-align: left; }
@@ -1352,9 +1347,8 @@ button.mod-more {
   .mod-badges:not(.open) .mod-badge:nth-child(n + 2) { display: none; }
   button.mod-more { display: inline-flex; align-items: center; }
 
-  .arena { display: flex; flex-direction: column; gap: 6px; }
-  .felt { display: none; }
-  .arena .seats {
+  .arena.strip { display: flex; flex-direction: column; gap: 6px; }
+  .arena.strip .seats {
     position: relative; inset: auto; flex: none; display: flex; flex-wrap: nowrap; justify-content: flex-start; gap: var(--sp-1); pointer-events: auto;
     overflow-x: auto; overflow-y: hidden; overscroll-behavior-x: contain; scroll-snap-type: x mandatory; padding: 2px 2px 6px;
     scroll-padding-inline: 2px;
@@ -1365,17 +1359,25 @@ button.mod-more {
   }
   .arena .seats, .hand.dock { scrollbar-width: none; } /* the faded edge says that there is more */
   /* Chips that get a marker or face-down cards in the middle of a round have the room from its start. */
-  .seats-marked .arena .seats { min-height: 86px; }
-  .seats-chaos .arena .seats { min-height: 106px; }
-  .seats-blind .arena .seats { min-height: 88px; }
+  .seats-marked .arena.strip .seats { min-height: 86px; }
+  .seats-chaos .arena.strip .seats { min-height: 106px; }
+  .seats-blind .arena.strip .seats { min-height: 88px; }
   .bid-meter { min-width: 188px; }
-  .arena .seats.more-left { --fl: transparent; }
-  .arena .seats.more-right { --fr: transparent; }
-  .arena .seat {
+  .arena.strip .seats.more-left { --fl: transparent; }
+  .arena.strip .seats.more-right { --fr: transparent; }
+  .arena .seat { grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px; padding: 3px 6px; border-width: 2px; box-shadow: 0 3px 0 #0f0b09; }
+  .arena.strip .seat {
     position: relative; left: auto; top: auto; translate: none; order: var(--k); flex: none; scroll-snap-align: start;
-    width: auto; min-width: 88px; max-width: 140px; grid-template-columns: minmax(0, 1fr) auto; gap: 0 6px;
-    padding: 3px 6px; border-width: 2px; box-shadow: none;
+    width: auto; min-width: 88px; max-width: 140px; box-shadow: none;
   }
+  /* Up to 5 players sit around the table on phones too: a column each, the card below the plate. */
+  .arena.ring .seat { width: var(--plate-w); min-width: 0; max-width: none; min-height: var(--plate-h); translate: -50% calc(var(--plate-h) / -2); align-content: start; }
+  /* The name has the first line for itself. */
+  .arena.ring .seat .seat-name { grid-column: 1 / -1; font-size: 14px; line-height: 20px; }
+  .arena.ring .seat .seat-tag:not(.stand-in) { display: none; }
+  .arena.ring .seat .seat-stats { grid-column: 1; grid-row: 2; align-self: center; overflow: hidden; white-space: nowrap; }
+  .arena.ring .seat-score { grid-row: 2; line-height: 20px; }
+  .arena.ring .seat.me { width: 104px; }
   .arena .seat.teamed { border-left-width: 6px; }
   .arena .seat .shield-frame, .arena .seat.active .turn-flag { display: none; }
   .arena .seat .seat-name { grid-column: 1; grid-row: 1; font-size: 15px; gap: 3px; }
@@ -1397,22 +1399,21 @@ button.mod-more {
   .game .topbar .bid-meter { order: 3; }
   .game .topbar .mod-badges { order: 4; }
   .game .topbar .team-strip { order: 5; }
-  .arena .trick {
+  .arena.strip .trick {
     position: relative; inset: auto; flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px;
-    background-color: var(--felt); background-image: var(--tex-felt); background-size: 192px 192px;
-    border: 6px solid var(--wood); box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink);
   }
-  .arena .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
-  .arena .trick-cards.rows figure { rotate: none; }
-  .arena .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
-  .arena .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
-  .arena .trick figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }
-  .table-note { position: static; translate: none; font-size: 16px; white-space: normal; text-align: center; }
+  .arena.strip .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
+  .arena.strip .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
+  .arena.strip .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
+  .arena.strip .trick-cards figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }
+  .table-note { font-size: 16px; }
+  .strip .table-note { position: static; translate: none; white-space: normal; text-align: center; }
   .arena .herald { top: 30%; }
 
   /* The prompt on one line, what goes with it below. The wheel has its place on the table. */
-  .table.game { --wheel-h: 0px; --line-h: 82px; }
+  .table.game { --wheel-h: 0px; --line-h: 88px; }
+  .actionbar .action-main { padding: 3px 8px; }
   .table.game.wheel-in-bar { --wheel-h: 64px; }
   .table.game.extra-line { --more-h: 20px; }
   .table.game.has-coach { --line-h: 150px; }
@@ -1421,7 +1422,7 @@ button.mod-more {
   .action-main { grid-column: 1 !important; gap: 4px; }
   .action-main > h2 { flex: 0 0 100%; min-height: 26px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .action-main > .follow-note { min-height: 0; }
-  .action-aside { grid-column: 1; grid-row: auto; text-align: center; font-size: 13px; gap: 2px; }
+  .action-aside { grid-column: 1; grid-row: auto; text-align: center; font-size: 13px; gap: 2px; padding: 4px 6px; margin-bottom: 4px; }
   .actionbar h2 { font-size: clamp(15px, 4.4vw, 20px); }
   .actionbar .bids, .actionbar .bids.many { gap: 4px; }
   .actionbar .bids.many button.bid { min-width: 38px; }
@@ -1451,6 +1452,17 @@ button.mod-more {
   .trump-chip .trump-name { display: none; } /* the picture and the symbol say it; the name is one tap away */
 }
 
+/* Phones on their side: hardly any height, so one line of words and smaller cards. */
+@media (max-height: 520px) and (min-width: 560px) {
+  .table.game { --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.31; }
+  .game .topbar { padding-bottom: 3px; }
+  .actionbar .action-main { padding: 0 12px; }
+  .action-main > h2 { flex: 0 1 auto; }
+  .hand.dock { padding-top: 10px; min-height: calc(216px * var(--hand-zoom) + 14px); }
+  .wheel-slot { display: none; }
+  .table.game.wheel-in-bar { --wheel-h: 0px; }
+}
+
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
 .arena .seat.xseat { grid-template-columns: minmax(0, 1fr) auto; width: 190px; padding: 5px 8px 6px; }
 .arena .xseat .xname { grid-column: 1; min-width: 0; font-size: 18px; }
@@ -1463,7 +1475,11 @@ button.mod-more {
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-start; align-items: center; min-height: 24px; font-size: 14px; }
 .actionbar .xpool { font-size: 16px; }
 @media (max-width: 699px), (max-height: 520px) {
-  .arena .seat.xseat { width: auto; min-width: 120px; max-width: 170px; padding: 3px 6px; }
+  .arena.strip .seat.xseat { width: auto; min-width: 120px; max-width: 170px; }
+  .arena .seat.xseat { padding: 3px 6px; }
+  .arena.ring .seat.xseat { width: var(--plate-w); align-content: center; }
+  .arena.ring .xseat .xseat-seals { flex-wrap: wrap; gap: 0 4px; }
+  .arena.ring .xseat .xwon { font-size: 12px; }
   .arena .xseat .xname { font-size: 15px; }
   .arena .xseat .xpen { font-size: 14px; }
   .arena .xseat .xseal { min-width: 20px; height: 20px; font-size: 12px; }
@@ -1518,7 +1534,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 
 /* The life bars need room too: on laptops the hand and the action bar give it, so the cards on the table stay clear of the seats. */
 @media (min-width: 700px) and (max-height: 860px) {
-  .table.game.has-banner { --hand-zoom: 0.54; --trick-zoom: 0.41; --wheel-h: 66px; --line-h: 50px; }
+  .table.game.has-banner { --hand-zoom: 0.54; --wheel-h: 66px; --line-h: 50px; }
 }
 .table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) var(--bar-h) auto; }
 /* The bars take the room above the table: a tall seat at the top (half-blind) grows downwards instead. */
@@ -1790,7 +1806,6 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .bid-meter b { font-size: calc(20px * var(--t)); }
   .trump-chip-label { font-size: calc(11px * var(--t)); }
   .game .mod-badge { font-size: calc(14px * var(--t)); }
-  .felt { border-width: calc(12px * var(--t)); }
   .arena .seat { width: calc(212px * var(--t)); padding: calc(5px * var(--t)) calc(8px * var(--t)) calc(6px * var(--t)) calc(6px * var(--t)); }
   .arena .seat .shield-svg { width: calc(40px * var(--t)); height: calc(44px * var(--t)); }
   .arena .seat .seat-name { font-size: calc(18px * var(--t)); }

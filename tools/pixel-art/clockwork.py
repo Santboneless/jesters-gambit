@@ -358,3 +358,6 @@ def _(a):  # stops the clock; then everything happens at once
     a.part('big',16,10.4,on='head'); a.f(ln(1.7,(16,10.4),(9.6,13.6),w2=1),'ink',0)
     a.part('small',16,10.4,on='head'); a.f(ln(1.9,(16,10.4),(20.8,12.8),w2=1.2),'ink',0); a.p(el(16,10.4,1.7,1.7),'gold',d=1,b=.5)
     both(lambda F,s: (a.part('paw'+'LR'[s],24 if s else 8,29), a.p(F(cv(6,(8,26),(6.4,31),(6,36))),'copper',b=.3-.4*s), a.p(F(ln(6.8,(6.6,29.6),(6.5,30.4))),'gold',d=1,b=.3-.4*s), a.p(F(bl((1,34.6),(3.4,30.8),(9.6,30.8),(11.6,34.6),(6.4,37))),'copper',d=3,b=.6-.4*s), [a.p(F(po((x,33.6),(x+2,33.6),(x+.6,37))),'steel',d=1,b=.8) for x in (2,5.2,8.4)]))
+
+# the other high cards add themselves to FIG
+import clockwork_machines, clockwork_powers

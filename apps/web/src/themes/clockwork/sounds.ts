@@ -2,13 +2,13 @@
 import { D4, FADE, RISE, SWELL, beats, rnd, semi } from '../../fx/cardsounds.ts';
 import type { Snd } from '../../fx/cardsounds.ts';
 
-const tick = (s: Snd, at: number, vol: number, high = true, pan = 0) => { s.noise(at, 16, { f: [high ? 5200 : 3400], q: 3, vol: vol * 1.6, pan }); s.tone(at, 34, high ? 2350 : 1650, { type: 'triangle', vol: vol * 0.5, pan }); };
+export const tick = (s: Snd, at: number, vol: number, high = true, pan = 0) => { s.noise(at, 16, { f: [high ? 5200 : 3400], q: 3, vol: vol * 1.6, pan }); s.tone(at, 34, high ? 2350 : 1650, { type: 'triangle', vol: vol * 0.5, pan }); };
 /** A ratchet: clicks that come faster (or slower). */
-const ratchet = (s: Snd, from: number, to: number, n: number, vol: number, pow = 0.8, pan = 0) => { for (let i = 0; i < n; i++) tick(s, from + (to - from) * (i / n) ** pow, vol * rnd(0.8, 1.1), i % 2 === 0, pan); };
-const hiss = (s: Snd, at: number, dur: number, vol: number, pan = 0) => { s.noise(at, dur, { kind: 'highpass', f: [2600, 4200, 3200], vol, env: [0.6, 1, 0.6, 0.25, 0], pan }); s.noise(at, dur * 0.8, { f: [1500, 900], q: 0.6, vol: vol * 0.6, env: FADE, pan }); };
-const boing = (s: Snd, at: number, hz: number, dur: number, vol: number, pan = 0) => { s.tone(at, dur, [hz, hz * 1.9, hz * 1.5, hz * 1.7, hz * 1.55], { type: 'triangle', vol, vib: [17, 130], env: [1, 0.8, 0.5, 0.25, 0], pan }); s.tone(at, dur * 0.7, [hz * 2.7, hz * 3.4], { vol: vol * 0.3, vib: [21, 160], pan }); };
+export const ratchet = (s: Snd, from: number, to: number, n: number, vol: number, pow = 0.8, pan = 0) => { for (let i = 0; i < n; i++) tick(s, from + (to - from) * (i / n) ** pow, vol * rnd(0.8, 1.1), i % 2 === 0, pan); };
+export const hiss = (s: Snd, at: number, dur: number, vol: number, pan = 0) => { s.noise(at, dur, { kind: 'highpass', f: [2600, 4200, 3200], vol, env: [0.6, 1, 0.6, 0.25, 0], pan }); s.noise(at, dur * 0.8, { f: [1500, 900], q: 0.6, vol: vol * 0.6, env: FADE, pan }); };
+export const boing = (s: Snd, at: number, hz: number, dur: number, vol: number, pan = 0) => { s.tone(at, dur, [hz, hz * 1.9, hz * 1.5, hz * 1.7, hz * 1.55], { type: 'triangle', vol, vib: [17, 130], env: [1, 0.8, 0.5, 0.25, 0], pan }); s.tone(at, dur * 0.7, [hz * 2.7, hz * 3.4], { vol: vol * 0.3, vib: [21, 160], pan }); };
 /** A steam whistle: three pipes that take a moment to find their note. */
-const whistle = (s: Snd, at: number, dur: number, root: number, vol: number) => { for (const n of [0, 3, 7]) s.tone(at, dur, [semi(root, n - 1.4), semi(root, n), semi(root, n), semi(root, n - 0.6)], { type: 'square', vol: vol * 0.24, env: [0.2, 1, 0.95, 0.8, 0], low: [1800, 3200, 2600], vib: [6, 10], wet: 0.4 }); s.noise(at, dur, { f: [root * 5], q: 2, vol: vol * 0.5, env: SWELL, wet: 0.3 }); };
+export const whistle = (s: Snd, at: number, dur: number, root: number, vol: number) => { for (const n of [0, 3, 7]) s.tone(at, dur, [semi(root, n - 1.4), semi(root, n), semi(root, n), semi(root, n - 0.6)], { type: 'square', vol: vol * 0.24, env: [0.2, 1, 0.95, 0.8, 0], low: [1800, 3200, 2600], vib: [6, 10], wet: 0.4 }); s.noise(at, dur, { f: [root * 5], q: 2, vol: vol * 0.5, env: SWELL, wet: 0.3 }); };
 
 export const SOUNDS: Record<string, (s: Snd) => void> = {
   // Mouse: the key ratchets round, squeak, and a clockwork scurry that runs down

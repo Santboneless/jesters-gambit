@@ -9,6 +9,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `characters.py` | The characters: ranks 1–30, Wizard, Jester, each a puppet of parts. `a.part(name, x, y)` starts a part with its joint; `on` is the part it hangs from, `tip` makes it bend (tails, hair, necks), `alt` draws something only a move shows (an open mouth, an opened fan) |
 | `scenes.py` | The place behind each character: full-card backgrounds, 48×70 |
 | `clockwork.py`, `clockwork_scenes.py` | The Clockwork Court (D-084): characters and scenes of the steampunk theme, same kit |
+| `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
