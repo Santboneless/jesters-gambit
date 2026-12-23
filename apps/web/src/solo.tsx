@@ -14,7 +14,7 @@ import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, t
 import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DeckInfo, ExperimentalFields, ExperimentalPanel, HouseRules, experimentalActive } from './settings.tsx';
+import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
 
 const YOU = 'you';
@@ -28,7 +28,7 @@ function randomSeed(): number {
 }
 
 /** `onExit`: to the home page. `onBack`: to the solo page. */
-export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
+export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
   const [solo, setSolo] = useState<Solo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -82,7 +82,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
       menu={{
         title: `Free play vs ${solo.players.length - 1} bots`,
         onNewGame: restart,
-        onRules: () => onRules(),
+        onRules: () => onRules('base'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
@@ -111,11 +111,11 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
   );
 }
 
-function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
+function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
-  /** Experimental: 7 to 12 players (expanded mode); null = the opponents chosen above (3–6 players). */
+  /** Additional option: 7 to 12 players (expanded mode); null = the opponents chosen above (3–6 players). */
   const [bigTable, setBigTable] = useState<number | null>(null);
   const [level, setLevel] = useState<BotLevel>('medium');
   const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
@@ -155,7 +155,7 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
     <div className="setup setup-wide">
       <header className="setup-head">
         <h1>Free play <span className="tag">solo</span></h1>
-        <p className="muted">You against bots, with the rules you like. Bots only see what a player in their seat would see.</p>
+        <p className="muted">You against bots. Bots only see what a player in their seat would see.</p>
       </header>
       <div className="setup-cols">
         <div className="setup-col">
@@ -169,14 +169,14 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
             <select value={bots} disabled={bigTable !== null} onChange={(e) => setBots(Number(e.target.value))}>
               {[2, 3, 4, 5].map((n) => <option key={n} value={n}>{n} bots ({n + 1} players)</option>)}
             </select>
-            {bigTable !== null && <span className="muted small">Big table: {bigTable - 1} bots ({bigTable} players), set under Experimental game modes.</span>}
+            {bigTable !== null && <span className="muted small">Big table: {bigTable - 1} bots ({bigTable} players), set under Additional game modes and options.</span>}
           </label>
           <BotLevelPicker value={level} onChange={setLevel} name="solo-level" />
         </div>
         <div className="setup-col">
           <h2 className="col-title">Rules</h2>
-          <HouseRules settings={s} onChange={change} />
-          <ExperimentalPanel active={experimentalActive(s, count)} onRules={onRules}>
+          <BaseRules><DeckInfo playerCount={count} settings={s} /></BaseRules>
+          <OptionsPanel active={activeOptions(s, count)} onRules={onRules}>
             <label className="deck-row">
               <span className="deck-label">Big table</span>
               <select aria-label="Big table" value={bigTable ?? ''} onChange={(e) => setBigTable(e.target.value === '' ? null : Number(e.target.value))}>
@@ -184,14 +184,13 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
                 {[7, 8, 9, 10, 11, 12].map((n) => <option key={n} value={n}>{n} players ({n - 1} bots)</option>)}
               </select>
             </label>
-            <ExperimentalFields settings={s} onChange={change} playerCount={count} />
+            <OptionFields settings={s} onChange={change} playerCount={count} />
             <div className="exp-game">
               <b>Wizard Extreme</b>
               <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
               <button onClick={() => (location.hash = 'extreme')}>Play Wizard Extreme instead</button>
             </div>
-          </ExperimentalPanel>
-          <DeckInfo playerCount={count} settings={s} />
+          </OptionsPanel>
         </div>
       </div>
       {error && <p className="error">{error}</p>}

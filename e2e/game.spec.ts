@@ -1,6 +1,7 @@
 // End-to-end: real browsers against the real server and the built web app.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
+import { LESSONS } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 
@@ -164,7 +165,7 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByLabel('Big table', { exact: true }).selectOption('12');
   await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
   await expect(page.getByText('Round 1 / 10')).toBeVisible();
@@ -186,7 +187,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
 test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Half-blind bidding').click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.locator('.mod-badge')).toHaveText('Half-blind');
@@ -215,7 +216,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
 test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Teams', { exact: true }).click();
   await page.getByText('Side bets', { exact: true }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -247,7 +248,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
 test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Double-edged sword', { exact: true }).click();
   await page.getByText('Absolute chaos', { exact: true }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -284,7 +285,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
 test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('+ Pearl & Onyx (black)').click();
   await page.getByLabel('Cards per colour').selectOption('8');
   await page.getByLabel('Rounds').selectOption('3');
@@ -307,7 +308,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
 test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText("The Jester's wheel", { exact: true }).click();
   await expect(page.getByText(/rounds, about \d+ minutes/)).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -449,7 +450,7 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
   // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
   await expect(page.getByRole('heading', { name: /^Wizard Extreme/ })).toBeVisible();
@@ -484,7 +485,7 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
-  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Wizard Extreme (3–5 players)').click();
   await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
@@ -616,7 +617,7 @@ for (const players of [4, 6, 12]) {
     const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
     await page.goto(`${server.url}/#free`);
     if (players > 6) {
-      await page.getByRole('button', { name: /Experimental game modes/ }).click();
+      await page.getByRole('button', { name: /Additional game modes and options/ }).click();
       await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
     } else {
       await page.getByLabel('Opponents').selectOption(String(players - 1));
@@ -648,7 +649,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Your name').fill('Maximilian the Magni'); // 20 characters, the longest allowed
-    await page.getByRole('button', { name: /Experimental game modes/ }).click();
+    await page.getByRole('button', { name: /Additional game modes and options/ }).click();
     await page.getByLabel('Big table', { exact: true }).selectOption('12'); // every bot, "Nell the Necromancer" too
     await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
     await expect(page.getByText('Round 1 / 10')).toBeVisible();
@@ -752,4 +753,66 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   await expect(page.getByText('Connection lost, reconnecting…')).toHaveCount(0);
   await expect(page.getByRole('button', { name: 'Create room' })).toBeDisabled();
   expect(attempts).toBeGreaterThan(1);
+});
+
+test('tutorial: "How to play" teaches the game at the table, says why a move is wrong, and keeps your lobby seat', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: 'Start the tutorial' }).click();
+
+  const names: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
+  const label = (id: string) => (/[ZN]/.test(id) ? names[id[0]!]! : `${names[id[0]!]} ${id.slice(1)},`);
+  const say = page.locator('.coach-say');
+  for (const [i, lesson] of LESSONS.entries()) {
+    await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();
+    let erred = false;
+    for (const step of lesson.steps) {
+      if ('by' in step) continue;
+      await expect(say).toHaveText(step.say, { timeout: 20_000 });
+      if ('next' in step) {
+        await page.locator('.coach-next').click();
+        continue;
+      }
+      const right = 'bid' in step.you
+        ? page.locator('.bids .bid', { hasText: String(step.you.bid) })
+        : page.locator(`.hand .cardbtn.legal[aria-label^="${label(step.you.play)}"]`);
+      if (step.instead && !step.show && !erred) {
+        erred = true;
+        const other = 'bid' in step.you ? page.locator('.bids .bid').first() : page.locator(`.hand .cardbtn.legal:not([aria-label^="${label(step.you.play)}"])`).first();
+        await other.click();
+        await expect(say).toHaveText(step.instead);
+      }
+      await right.click();
+    }
+  }
+  // The last round is yours: any bid, any card.
+  const done = page.getByRole('button', { name: 'Finish the tutorial' });
+  await expect(async () => {
+    await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().click({ timeout: 300 }).catch(() => {});
+    await expect(done).toBeVisible({ timeout: 300 });
+  }).toPass({ timeout: 90_000 });
+  await done.click();
+  await expect(page.getByText('You know the game!')).toBeVisible();
+  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  // Still in the room.
+  await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
+  await expect(page.locator('body')).not.toHaveClass(/game-screen/);
+});
+
+test('setup: only the base game on show; everything else is behind one button and off', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}#free`);
+  await expect(page.locator('.base-rules li')).toHaveCount(3);
+  await expect(page.getByRole('checkbox')).toHaveCount(0);
+  const more = page.getByRole('button', { name: /Additional game modes and options/ });
+  await more.click();
+  await expect(page.getByRole('checkbox', { checked: true })).toHaveCount(0);
+  await page.getByRole('checkbox', { name: /Bids can't add up/ }).check();
+  await more.click();
+  await expect(page.locator('.exp-summary')).toHaveText("Bids can't add up");
 });

@@ -7,6 +7,7 @@ import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
+import { TutorialGame, TutorialPage } from './tutorial.tsx';
 
 let uid = 0;
 const n = (suit: Suit, rank: number): Card => ({ id: `r${uid++}-${suit}${rank}`, kind: 'number', suit, rank });
@@ -95,77 +96,82 @@ const EXP_CHAPTERS = [
   ['sidebets', 'Side bets'],
   ['sword', 'Double-edged sword'],
   ['chaos', 'Absolute chaos'],
+  ['base-changes', 'Changing a base rule'],
   ['combine', 'Combining modes'],
   ['extreme', 'Wizard Extreme'],
 ] as const;
 
-export type RulesPage = 'base' | 'experimental';
+export type RulesPage = 'tutorial' | 'base' | 'options';
+const TITLES: Record<RulesPage, string> = { tutorial: 'How to play', base: 'The rules', options: 'Additional modes and options' };
 
-export function Rules({ onClose, page: initialPage = 'base' }: { onClose: () => void; page?: RulesPage }) {
+export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: () => void; page?: RulesPage }) {
   const [page, setPage] = useState<RulesPage>(initialPage);
+  /** The tutorial's lesson at the table; null: the pages. */
+  const [lesson, setLesson] = useState<number | null>(null);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
+    if (lesson !== null) return; // the table has a menu of its own
     const onKey = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [onClose]);
+  }, [onClose, lesson]);
   useEffect(() => {
     top.current?.focus();
     window.scrollTo({ top: 0 });
-  }, [page]);
+  }, [page, lesson]);
 
   const jump = (id: string) => document.getElementById(`rules-${id}`)?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-  const chapters = page === 'base' ? CHAPTERS : EXP_CHAPTERS;
+  const chapters = page === 'base' ? CHAPTERS : page === 'options' ? EXP_CHAPTERS : [];
   const switchTo = (p: RulesPage) => {
     if (p === page) return;
     play('page');
     setPage(p);
   };
 
+  if (lesson !== null) return <TutorialGame at={lesson} onLesson={setLesson} onClose={() => { setPage('tutorial'); setLesson(null); }} />;
+
   return (
     <div className="rules" ref={top} tabIndex={-1} aria-labelledby="rules-title">
       <div className="rules-head">
-        <h1 id="rules-title">{page === 'base' ? 'How to play' : 'Experimental modes'}</h1>
-        <button className="primary" onClick={onClose}>Back to the game</button>
+        <h1 id="rules-title">{TITLES[page]}</h1>
+        <button className={page === 'tutorial' ? '' : 'primary'} onClick={onClose}>Back</button>
       </div>
       <div className="rules-tabs" role="tablist" aria-label="Rules">
-        <button role="tab" aria-selected={page === 'base'} className={page === 'base' ? 'on' : ''} onClick={() => switchTo('base')}>The game</button>
-        <button role="tab" aria-selected={page === 'experimental'} className={page === 'experimental' ? 'on' : ''} onClick={() => switchTo('experimental')}>
-          Experimental rules and modes
-        </button>
+        {([['tutorial', 'Tutorial'], ['base', 'The rules'], ['options', 'Additional modes and options']] as const).map(([id, name]) => (
+          <button key={id} role="tab" aria-selected={page === id} className={page === id ? 'on' : ''} onClick={() => switchTo(id)}>{name}</button>
+        ))}
       </div>
-      {page === 'base' ? (
+      {page === 'tutorial' ? <TutorialPage onPlay={(i) => { play('page'); setLesson(i); }} onRules={() => switchTo('base')} /> : page === 'base' ? (
         <p className="rules-lead">
           A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right
           and you score; miss and you lose points.
         </p>
       ) : (
         <p className="rules-lead">
-          Extra rules, bigger tables and a different game that we are still trying out. They are all off unless you switch
+          Extra rules, bigger tables, changes to the base rules and a different game. They are all off unless you switch
           them on, so you only need this page if your table wants to try something new.
         </p>
       )}
-      <nav className="rules-toc" aria-label="Chapters">
+      {chapters.length > 0 && <nav className="rules-toc" aria-label="Chapters">
         {chapters.map(([id, title], i) => (
           <button key={id} className="chip" onClick={() => jump(id)}>
             {i + 1}. {title}
           </button>
         ))}
-      </nav>
+      </nav>}
 
-      {page === 'base' ? <BaseRules onExperimental={() => switchTo('experimental')} /> : <ExperimentalRules />}
+      {page === 'base' ? <BaseRules onOptions={() => switchTo('options')} /> : page === 'options' ? <OptionRules /> : null}
 
       <div className="rules-foot">
-        {page === 'base'
-          ? <button onClick={() => switchTo('experimental')}>Experimental rules and modes</button>
-          : <button onClick={() => switchTo('base')}>The base game</button>}
-        <button className="primary" onClick={onClose}>Back to the game</button>
+        {page === 'base' && <button onClick={() => switchTo('options')}>Additional modes and options</button>}
+        {page === 'options' && <button onClick={() => switchTo('base')}>The rules</button>}
+        {page !== 'tutorial' && <button className="primary" onClick={onClose}>Back</button>}
       </div>
     </div>
   );
 }
 
-function BaseRules({ onExperimental }: { onExperimental: () => void }) {
+function BaseRules({ onOptions }: { onOptions: () => void }) {
   return (
     <>
       <Section id="goal" n={1} title="The goal">
@@ -247,9 +253,8 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
           </Shot>
         </div>
         <div className="house">
-          <b>House rule (default):</b> when there is no fixed trump, nobody chooses one. In each trick, the colour of the first
-          card played is the colour to beat. <span className="muted">You can switch to the official rule when setting up a game: if a Wizard is turned
-          up, the dealer chooses the trump suit.</span>
+          <b>No fixed trump?</b> Then nobody chooses one. In each trick, the colour of the first coloured card is the one to
+          beat, and only that colour (or a Wizard) can win.
         </div>
       </Section>
 
@@ -268,10 +273,6 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
             </div>
           </div>
         </Shot>
-        <p className="muted">
-          Optional house rule (off by default): the last bidder may not make the bids add up to the number of cards, so
-          someone is guaranteed to miss.
-        </p>
       </Section>
 
       <Section id="playing" n={6} title="Playing a trick">
@@ -282,7 +283,7 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
         <ul className="rules-list">
           <li>If you have the lead colour, you must play it…</li>
           <li>…or a Wizard or Jester (always allowed)…</li>
-          <li>…or, <b>house rule (default)</b>, a <b>trump</b>, even if you could follow.</li>
+          <li>…or a <b>trump</b>, even if you could follow.</li>
           <li>If you have neither the lead colour nor trump, play anything.</li>
         </ul>
         <Shot caption="Crimson was led and Azure is trump. You may play your Crimson cards, your Azure trump or your Jester. The Verdant Troll is greyed out: you can't play it now." className="wide">
@@ -345,7 +346,7 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
             </div>
           </Shot>
         </div>
-        <p className="muted">A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). With the "Colour after a Wizard lead" rule ticked off (official rules), nobody has to follow after a Wizard lead. The table always shows the colour to follow.</p>
+        <p className="muted">A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). The table always shows the colour to follow.</p>
       </Section>
 
       <Section id="scoring" n={8} title="Scoring">
@@ -385,16 +386,16 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
           <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
-          <li>Want to play alone, or try the rules first? <b>Play solo</b> on the home page.</li>
+          <li>Want to play alone, or try the rules first? <b>Solo</b> on the home page.</li>
           <li>In a game, the <b>Menu</b> button (top right) has the scoreboard, the sound settings and the way out.</li>
           <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
         </ul>
       </Section>
 
       <div className="house">
-        <b>Want something different?</b> Bigger tables (7 to 12 players), extra colours, team play, side bets and Wizard
-        Extreme are under <b>Experimental game modes</b> in the setup screens.{' '}
-        <button className="link" onClick={onExperimental}>Read the experimental rules</button>
+        <b>Want something different?</b> Bigger tables (7 to 12 players), extra colours, team play, side bets, changes to
+        the base rules and Wizard Extreme are under <b>Additional game modes and options</b> in the setup screens.{' '}
+        <button className="link" onClick={onOptions}>Read about them</button>
       </div>
     </>
   );
@@ -411,21 +412,21 @@ function Section({ id, n: num, title, children }: { id: string; n: number; title
   );
 }
 
-/** The second page of the guide: every experimental option, with examples. */
-function ExperimentalRules() {
+/** The page on every additional mode and option, with examples. */
+function OptionRules() {
   const pearl = n('white', 7);
   const onyx = n('black', 11);
   return (
     <>
       <Section id="about" n={1} title="How they work">
         <p>
-          When you set up a game (solo, or the host in an online lobby), press <b>Experimental game modes</b> to see them. The
+          When you set up a game (solo, or the host in an online lobby), press <b>Additional game modes and options</b> to see them. The
           panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.
         </p>
         <ul className="rules-list">
-          <li>Everything here is <b>off unless ticked</b>, and the modes can be <b>combined</b> (see chapter 10).</li>
+          <li>Everything here is <b>off unless ticked</b>, and the modes can be <b>combined</b> (see chapter 11).</li>
           <li>In the game, a <b>badge</b> next to the round number shows each mode that is on.</li>
-          <li>Everything else follows the normal rules and your house rules.</li>
+          <li>Everything else follows the normal rules.</li>
           <li>Bots play every mode: they make side bets, swing the sword and help their partner.</li>
         </ul>
         <Shot caption="The header of a game with two modes on.">
@@ -616,7 +617,20 @@ function ExperimentalRules() {
         </table>
       </Section>
 
-      <Section id="combine" n={10} title="Combining modes">
+      <Section id="base-changes" n={10} title="Changing a base rule">
+        <p>Used to playing it another way? Four base rules can be changed for a game:</p>
+        <table className="rules-table left">
+          <thead><tr><th>Option</th><th>Our game</th><th>With the option on</th></tr></thead>
+          <tbody>
+            <tr><td>The dealer picks trump</td><td>A Wizard is turned up: no fixed trump, the colour led is the one to beat</td><td>The dealer chooses the trump colour. Jester or last round: no trump</td></tr>
+            <tr><td>Trump only when you can't follow</td><td>You may always play trump</td><td>Trump only without a card of the colour that was led</td></tr>
+            <tr><td>Any card after a Wizard</td><td>The first colour after a Wizard must be followed</td><td>After a Wizard opened the trick, everyone plays what they like</td></tr>
+            <tr><td>Bids can't add up</td><td>Every bid is allowed</td><td>The last bidder may not make the bids add up to the number of cards, so someone always misses</td></tr>
+          </tbody>
+        </table>
+      </Section>
+
+      <Section id="combine" n={11} title="Combining modes">
         <p>All modes can be switched on together (teams still need an even number of players). A round then goes:</p>
         <ol className="rules-list">
           <li>Deal, and half-blind hides cards.</li>
@@ -628,10 +642,10 @@ function ExperimentalRules() {
         </ol>
       </Section>
 
-      <Section id="extreme" n={11} title="Wizard Extreme">
+      <Section id="extreme" n={12} title="Wizard Extreme">
         <p>
-          A <b>different game</b> for 3 to 5 players, after the official spin-off. Play it against bots (in solo, under
-          Experimental game modes) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
+          A <b>different game</b> for 3 to 5 players, after the spin-off of the same name. Play it against bots (in free play, under
+          Additional game modes and options) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
           <b>and in which colours</b>, and the <b>fewest penalty points</b> win.
         </p>
         <ul className="rules-list">

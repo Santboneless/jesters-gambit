@@ -4,21 +4,22 @@ import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
-import type { CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
+import type { Card, CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { D20 } from './art/data.ts';
+import { cardURL } from './art/cardart.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
-import { play, setMusicScene } from './fx/audio.ts';
+import { play } from './fx/audio.ts';
 import { scoreTone } from './fx/synth.ts';
 import { hitMs, showMs } from './art/moves.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -48,9 +49,31 @@ type Props = {
   first?: readonly RuleTip[];
   /** Boss battles: why there is a dice duel, instead of the tie on points. */
   drawText?: string;
+  /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt. */
+  coach?: Coach;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
 };
+
+export type Coach = {
+  /** Changes with everything he says (the hand unlocks again after a move he didn't accept). */
+  id: string;
+  text: string;
+  /** He explains something: go on with this button. The table waits, and a finished trick stays on it. */
+  button?: { label: string; go: () => void };
+  /** He holds the table (a word is coming, or being said). */
+  holds: boolean;
+  /** What he points at: a card id, a bid, or the trump chip. */
+  point?: string | number | 'trump';
+  /** He says no: the bubble shakes. */
+  no?: boolean;
+  /** "Lesson 2 / 7", in place of the round. */
+  label: string;
+  /** The Jester lets you play: the turn wheel and the colour to follow are there as in a real game. */
+  loose?: boolean;
+};
+
+const JESTER: Card = { id: 'coach', kind: 'jester' };
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
@@ -100,7 +123,7 @@ window.addEventListener('pointerdown', () => (keyboardMode = false), true);
 /** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
 export const usingKeyboard = () => keyboardMode;
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText, coach }: Props) {
   useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -125,7 +148,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
   else prompt = `${who}: play a card`;
 
-  // Optional house rule: the last bidder may not make the bids add up to the hand size.
+  // Option: the last bidder may not make the bids add up to the hand size.
   const placed = view.players.filter((p) => p.bid !== null);
   const isLastBidder = placed.length === view.players.length - 1;
   const forbiddenBid =
@@ -137,6 +160,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const lastKey = view.lastTrick ? `${view.round}:${view.lastTrick.cards.map((c) => c.card.id).join(',')}` : '';
   const [held, setHeld] = useState<{ key: string; trick: CompletedTrick; sweeping: boolean } | null>(null);
   const prevLastKey = useRef(lastKey);
+  const coachHolds = useRef(false);
+  coachHolds.current = !!coach?.holds;
   const later = useTimers();
   useEffect(() => {
     if (lastKey === prevLastKey.current) return;
@@ -149,11 +174,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     const hold = holdFor(view.lastTrick, TRICK_HOLD_MS);
     setHeld({ key, trick: view.lastTrick, sweeping: false });
     if (!hotseat && view.lastTrick.winner === view.you) play('trick-won', { delay: hold - 300 }); // as the last character goes back in
-    later(() => {
+    const sweep = () => {
+      if (coachHolds.current) return later(sweep, 150);
       setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h));
       play('sweep', { volume: 0.7 });
-    }, hold);
-    later(() => setHeld((h) => (h?.key === key ? null : h)), hold + TRICK_SWEEP_MS);
+      later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_SWEEP_MS);
+    };
+    later(sweep, hold);
   }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // ---- end of a round: the last trick is held and swept like any other, then the summary shows ----
@@ -246,9 +273,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // ---- sound + particles -------------------------------------------------------------------
   // At the table the calmer "thinking" music plays; leaving the table goes back to the menu music.
   useEffect(() => {
-    setMusicScene('game');
     warmUp();
-    return () => setMusicScene('menu');
+    return atTable();
   }, []);
   const tableRef = useRef<HTMLDivElement>(null);
   // A card that newly appears on the table: its sound, its rank's voice and its particle effect.
@@ -315,7 +341,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const holding = trickMode === 'held';
   // 2. After you send a move, the hand stays locked until the table updates (or 1.2 s pass).
   const duelKey = view.duel ? `${view.duel.rolls.length}:${Object.keys(view.duel.guesses).length}` : '';
-  const tableKey = `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${lastKey}|${duelKey}`;
+  const tableKey = `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${lastKey}|${duelKey}|${coach?.id ?? ''}`;
   const [sentAt, setSentAt] = useState<string | null>(null);
   const sending = sentAt === tableKey;
   const send = (a: ClientAction) => {
@@ -377,7 +403,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const compact = useCompactLayout();
   const trickRef = useRef<HTMLElement>(null);
   const wheelPlace = useWheelPlace(trickRef, compact);
-  const wheel = !hotseat && turnPhase ? (
+  const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
   ) : null;
   const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
@@ -387,12 +413,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
+        {...(coach ? { title: coach.label } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
         rules={rulesInPlay(view, first)}
         onRulesOpen={menu.onOpenChange}
         menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
-        <ClassicTrump view={view} />
+        {coach?.point === 'trump' ? <span className="pointed"><ClassicTrump view={view} /></span> : <ClassicTrump view={view} />}
         {(view.phase === 'bidding' || view.phase === 'playing' || view.phase === 'adjustBids' || view.phase === 'chooseTrump') && <BidMeter view={view} />}
         {view.teamScores && (
           <section className="team-strip" aria-label="Team scores">
@@ -506,12 +533,19 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         )}
       </section>
 
-      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && !endHolding && view.phase !== 'duel' && !error && !hint ? 'idle' : ''}`} aria-live="polite">
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite">
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
         {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
-          {(holding || endHolding) && winner ? (
+          {coach && (
+            <div className={`coach ${coach.no ? 'no' : ''}`} key={coach.id}>
+              <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER)} alt="" draggable={false} /></span>
+              <p className="coach-say">{coach.text}</p>
+              {coach.button && <button className="primary coach-next" autoFocus={keyboardMode} onClick={coach.button.go}>{coach.button.label}</button>}
+            </div>
+          )}
+          {coach ? null : (holding || endHolding) && winner ? (
             <>
               <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
               <p className="muted next-trick">
@@ -520,7 +554,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
-          {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (
+          {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (!coach || coach.loose) && (
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
@@ -553,10 +587,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               {Array.from({ length: view.round + 1 }, (_, b) => (
                 <button
                   key={b}
-                  className={b === forbiddenBid ? 'bid forbidden' : 'bid'}
+                  className={b === forbiddenBid ? 'bid forbidden' : coach?.point === b ? 'bid pointed' : 'bid'}
                   disabled={b === forbiddenBid || bidLocked || betIncomplete}
                   aria-describedby={b === forbiddenBid ? 'forbidden-bid-note' : undefined}
-                  title={b === forbiddenBid ? 'House rule: bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
+                  title={b === forbiddenBid ? 'Bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
                   onClick={() => {
                     play('select');
                     send({ type: 'bid', bid: b, ...(bet && bet.tricks !== null ? { sideBet: { target: bet.target, tricks: bet.tricks } } : {}) });
@@ -569,7 +603,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
           {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.round && (
             <p className="muted small forbid-note" id="forbidden-bid-note">
-              {forbiddenBid} is not allowed: the bids may not add up to {view.round} (house rule).
+              {forbiddenBid} is not allowed: the bids may not add up to {view.round}.
             </p>
           )}
 
@@ -606,7 +640,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           return (
             <button
               key={c.id}
-              className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''}`}
+              className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''} ${coach?.point === c.id ? 'pointed' : ''}`}
               style={{ '--i': i } as CSSProperties}
               disabled={!legal}
               onClick={() => send({ type: 'play', cardId: c.id })}

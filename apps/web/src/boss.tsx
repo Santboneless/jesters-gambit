@@ -10,6 +10,7 @@ import {
   applyAction,
   battleBot,
   battleDuel,
+  nextBattleRound,
   battlePlayers,
   battleStars,
   battleState,
@@ -144,7 +145,7 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
 
 // ---- the mode ---------------------------------------------------------------------------------
 /** `onExit`: to the home page. `onBack`: to the solo page. */
-type Props = { onExit: () => void; onRules: (page?: 'experimental') => void };
+type Props = { onExit: () => void; onRules: (page?: 'base' | 'options') => void };
 
 export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
   const [progress, setProgress] = useState(loadProgress);
@@ -231,11 +232,11 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
       'If you both fall in the same round, or are exactly even at the end, it is a draw: a dice duel between the two of you decides.',
       ...(boss.ganged && !boss.heads.length ? ['Challenge: the other two players help the boss and play against you.'] : []),
     ] },
-    ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `House rule: ${t.title}`, points: [t.text] })),
+    ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `Boss rule: ${t.title}`, points: [t.text] })),
   ];
 }
 
-/** Before the battle: who it is, how it plays, what its house rules do. */
+/** Before the battle: who it is, how it plays, what its own rules do. */
 function Meet({ boss, level, onLevel, stars, onFight, onBack, onSummon }: {
   boss: Boss; level: Difficulty; onLevel: (d: Difficulty) => void; stars: number; onFight: () => void; onBack: () => void;
   /** The Wizard: his entrance again. */
@@ -253,7 +254,7 @@ function Meet({ boss, level, onLevel, stars, onFight, onBack, onSummon }: {
         <h1>{boss.name} <span className="boss-title">{boss.title}</span></h1>
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
-        {boss.twists.map((t) => <p key={t.title}><b>House rule: {t.title}</b>{t.text}</p>)}
+        {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {t.title}</b>{t.text}</p>)}
         <p><b>Life</b>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</p>
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         <LevelPicker level={level} onChange={onLevel} />
@@ -329,7 +330,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     } else setError(r.error.message);
   };
   const nextRound = () => {
-    const r = applyAction(game, { type: 'startNextRound' });
+    const r = nextBattleRound(boss, game);
     if (r.ok) setGame(r.state);
   };
 
@@ -340,11 +341,11 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const by = dice ? ', by the dice' : '';
   const tips = battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
-  const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `House rule: ${t.title}`, points: [t.text] }] }));
+  const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${t.title}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);
   return (
     <>
-    {rise && <Summon mode="rise" cards={[]} quote="Half his life is back, and every blow now counts one and a half times." onDone={() => setRise(false)} />}
+    {rise && <Summon mode="rise" cards={[]} quote="Enough! From now on no hand stays where it was dealt, and every blow lands harder." onDone={() => setRise(false)} />}
     <GameTable
       view={view}
       onAction={act}
@@ -354,7 +355,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
         title: `Battle: ${boss.name}, ${LEVELS[level].name}`,
         again: { label: 'Restart battle', title: 'Restart this battle?', message: `You start again from round 1 against ${boss.name}, with full life and fresh cards. It doesn't count as a loss.` },
         onNewGame: onAgain,
-        onRules: () => onRules(),
+        onRules: () => onRules('base'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This battle ends and can't be continued." }),
         onOpenChange: setPaused,

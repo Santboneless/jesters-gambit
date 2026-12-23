@@ -100,6 +100,8 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 | Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
 | Mortimer | 63% / 93% | 28% / 72% | 40% / 60% | 21% / 35% |
 | The Jester | 62% / 84% | 36% / 68% | 39% / 55% | 15% / 16% |
-| The Wizard | 54% / 83% | 28% / 61% | 32% / 30% | 11% / 15% |
+| The Wizard (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
+
+Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Wizard is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
 Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.

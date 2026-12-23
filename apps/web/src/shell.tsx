@@ -14,14 +14,30 @@ import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
 import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
+import { setMusicScene } from './fx/audio.ts';
 import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
   useLayoutEffect(() => {
-    document.body.classList.add('game-screen');
-    return () => document.body.classList.remove('game-screen');
+    return bodyClass('game-screen');
   }, []);
+}
+
+// The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
+// when the last one leaves.
+const classCount: Record<string, number> = {};
+export function bodyClass(name: string): () => void {
+  classCount[name] = (classCount[name] ?? 0) + 1;
+  document.body.classList.add(name);
+  return () => { if (--classCount[name]! === 0) document.body.classList.remove(name); };
+}
+let tables = 0;
+/** At a table the calmer "thinking" music plays. Returns how to leave it. */
+export function atTable(): () => void {
+  tables++;
+  setMusicScene('game');
+  return () => { if (--tables === 0) setMusicScene('menu'); };
 }
 
 /** The page title as the app sets it (index.html). */
@@ -172,9 +188,11 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
 
 // ---- top bar ---------------------------------------------------------------------------------
 
-export function TopBar({ round, rounds, children, badges, rules, onRulesOpen, menu }: {
+export function TopBar({ round, rounds, title, children, badges, rules, onRulesOpen, menu }: {
   round: number;
   rounds: number;
+  /** Instead of "Round 3 / 20" (the tutorial). */
+  title?: string;
   /** Chips after the round: trump, bid meter, … */
   children?: ReactNode;
   badges?: readonly Badge[];
@@ -186,7 +204,7 @@ export function TopBar({ round, rounds, children, badges, rules, onRulesOpen, me
 }) {
   return (
     <header className="bar topbar">
-      <span className="round">Round {round} / {rounds}</span>
+      <span className="round">{title ?? `Round ${round} / ${rounds}`}</span>
       {children}
       {badges && badges.length > 0 && <ModeBadges badges={badges} />}
       <div className="bar-extra">

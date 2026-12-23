@@ -2,14 +2,14 @@
 
 The single source of truth for what the engine implements. **If the code and this file disagree, one of them is a bug.** Every rule here has a test in `packages/game-engine/test/`. Change a rule only by: (1) updating this file, (2) adding a decision to [DECISIONS.md](DECISIONS.md), (3) changing the test, then (4) the code.
 
-Status: **v0.2**. The trump house rule was confirmed by the owner on 2026-10-29. Other open questions are at the bottom.
+Status: **v0.3**. Since D-077 the group's own way of playing *is* the base game: these rules, without a "house rule" label. Four of them can be changed for a game under **Additional game modes and options** (marked *Option* below). Decided questions are at the bottom.
 
 ## 1. Modes and decks
 
 | Mode | Players | Deck | Rounds |
 |---|---|---|---|
 | Original | 3–6 | 60 cards: 4 suits × ranks 1–13, 4 Wizards, 4 Jesters | 60 ÷ P → 20 / 15 / 12 / 10 |
-| Expanded (experimental) | 7–12 | Preset (below) | Always 10 |
+| Expanded (big tables) | 7–12 | Preset (below) | Always 10 |
 
 Expanded "balanced" deck (design notes §3). This preset is a starting hypothesis, not a balanced game yet.
 
@@ -36,13 +36,13 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 
 1. **Deal.** The full deck is reshuffled every round. Round *r* deals *r* cards to each player, one at a time, starting left of the dealer. In online and solo games a random player deals round 1, and the deal moves one seat left each round.
 2. **Trump.**
-   - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this is a house rule, applied even when 2 cards stay undealt.)
+   - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this applies even when 2 cards stay undealt.)
    - A **number card** turned up → its suit is trump.
-   - A **Wizard or Jester** turned up, or **no card** (final round) → there is no trump suit yet. What happens next depends on the room setting `trumpRule`:
-     - **`leadEachTrick` (default, our house rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Wizards and/or Jesters, the first number card after them sets the colour (see §3 and `colourAfterWizardLead`).
-     - **`standard` (official rules):** Wizard → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
+   - A **Wizard or Jester** turned up, or **no card** (final round) → there is no trump suit yet. Setting `trumpRule`:
+     - **`leadEachTrick` (the rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Wizards and/or Jesters, the first number card after them sets the colour (see §3 and `colourAfterWizardLead`).
+     - *Option* "The dealer picks trump" (`standard`): Wizard → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
-   - *Optional house rule (off by default):* the dealer may not make the total of all bids equal the hand size.
+   - *Option* "Bids can't add up" (`forbidBidSumEqualsHandSize`): the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
 5. **Score**, then the next round starts. Online, the next round is dealt automatically 6 seconds after the last card; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
 
@@ -51,10 +51,10 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 - **Led suit** = the suit of the first *number* card in the trick.
   - Jesters played before it do not set a suit.
   - If a **Wizard** is played before any number card:
-    - **House rule `colourAfterWizardLead` (default on, D-025):** Wizards are skipped like Jesters, so the first coloured card played after any chain of Wizards and Jesters sets the colour everyone after it must follow. The first Wizard still wins the trick.
-    - **Off (official rules):** nobody has to follow suit for the rest of that trick.
+    - Wizards are skipped like Jesters, so the first coloured card played after any chain of Wizards and Jesters sets the colour everyone after it must follow. The first Wizard still wins the trick.
+    - *Option* "Any card after a Wizard" (`colourAfterWizardLead` off): nobody has to follow suit for the rest of that trick.
 - When a suit is led and you hold a card of that suit, you must play that suit **or** a Wizard or Jester. Wizards and Jesters are always allowed.
-  - **House rule `mayTrumpInsteadOfFollowing` (default on):** if the round has a trump colour, you may also play a **trump** instead of following, even though you hold the led colour. Other colours are still not allowed. Official Wizard rules (setting off): you may trump only when you have no card of the led colour.
+  - If the round has a trump colour, you may also play a **trump** instead of following, even though you hold the led colour. Other colours are still not allowed. *Option* "Trump only when you can't follow" (`mayTrumpInsteadOfFollowing` off): you may trump only when you have no card of the led colour.
 - When you have no card of the led suit, you may play anything.
 
 ## 4. Who wins a trick
@@ -78,7 +78,7 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R2 | Jester, Jester, Jester | 1st Jester wins |
 | R3 | Jester, Jester, 1♣ | 1♣ wins |
 | R4 | Jester, 4♣, 13♥, 9♣ (no trump) | Led suit ♣; 9♣ wins |
-| R5 | Wizard lead, then 3♣ | House rule on (default): the next players must follow ♣ (the Wizard still wins). Off: no suit to follow for anyone |
+| R5 | Wizard lead, then 3♣ | The next players must follow ♣ (the Wizard still wins). With "Any card after a Wizard": no suit to follow for anyone |
 | R6 | 13♥, 2♠, 5♠ (trump ♠) | 5♠ wins |
 | R7 | 3♥, 13♣ (trump ♦) | 3♥ wins; off-suit never wins |
 | R8 | ♥ led, you hold ♥, ♠, Wizard, Jester | You may play ♥, Wizard or Jester, but not ♠ |
@@ -88,7 +88,7 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 | R9b | `leadEachTrick`: Wizard or Jester turned up | Nobody chooses trump; bidding starts at once; no fixed trump |
 | R10b | `leadEachTrick`: a trick opens with 7♣, you have no ♣ and play 13♥ | You can't win it: only ♣ (or a Wizard) can |
 | R11b | `leadEachTrick`: the next trick's winner leads 4♦ | ♦ is the colour for that trick only |
-| R8b | ♥ led, trump ♠, you hold ♥, ♠, ♣ (house rule on) | You may play ♥ or ♠ (or a Wizard/Jester), but not ♣. With the setting off, only ♥ |
+| R8b | ♥ led, trump ♠, you hold ♥, ♠, ♣ | You may play ♥ or ♠ (or a Wizard/Jester), but not ♣. With "Trump only when you can't follow", only ♥ |
 | R11c | `leadEachTrick`: final round | No card turned up; each trick follows its lead colour |
 | R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
 | R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
@@ -115,9 +115,9 @@ Built (F06, 3 Nov). If two or more players share the highest total at the end:
 - The first roll starts with the tied player in the lowest seat. Bots guess a random free number. The die has its own random stream from the secret game seed, so it can't be predicted and doesn't change any deal.
 - With 2 tied players a duel takes about 10 rolls on average; each roll animates for about 1.5 s.
 
-## 9. Experimental modifiers (off by default)
+## 9. Additional game modes (off by default)
 
-Optional rules ticked under **Experimental game modes** (solo setup and lobby; the in-app guide has a page with examples for each). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
+Optional rules ticked under **Additional game modes and options** (free play and lobby; the in-app guide has a page with examples for each). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
 
 **Half-blind bidding (EX4, built 2026-11-04).**
 1. After the deal, ⌊round / 2⌋ random cards of every hand, **at most 3**, are **face down for their owner** (round 1: none; rounds 2–3: one; rounds 4–5: two; from round 6: three).
@@ -143,7 +143,7 @@ Optional rules ticked under **Experimental game modes** (solo setup and lobby; t
 1. From **round 3**, after all bids are placed, each player, **last bidder first** (D-068), may change **one other player's bid by any amount *k***; their **own bid changes by 2*k*** in the same direction. Or they decline.
 2. No bid may go below 0 or above the number of cards in hand, for the target **and** for yourself: such a change is refused (the game only offers the valid ones). Each change is checked against the bids as they stand at that moment.
 3. Targeting rule (host's choice): a player can be targeted **any number of times** (default), or **at most once per round**.
-4. The "bids can't add up" house rule only applies to the original bids.
+4. The "bids can't add up" option only applies to the original bids.
 5. Everyone sees the changes; seats show the earlier bid ("was 1"), and the round summary shows "2 (was 1)".
 6. *Examples:* round 4, bids 0 / 1 / 2: the first bidder gives the second +1 → 2 / 2 / 2. Round 5, bids 3 and 2: the first gives the second −1 → 1 and 1.
 7. Bots use it when it helps them.
@@ -193,7 +193,7 @@ Short games against one opponent with a character of its own, at a normal table 
 4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
 5. Bosses never see more than a player in their seat would.
 
-| # | Boss | How it plays | House rule |
+| # | Boss | How it plays | Its own rule |
 |---|---|---|---|
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
 | 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
@@ -205,7 +205,7 @@ Short games against one opponent with a character of its own, at a normal table 
 | 8 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
 | 9 | The Jester | the strongest bidder | the Jester's wheel |
 
-**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Wizard**, the hardest of all. Two house rules: the deck holds **eight Wizards** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with half of it, and from then on every blow counts 1.5 times, both ways. If you fall in the round he rises in, you have lost.
+**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Wizard**, the hardest of all. Two rules of his own: the deck holds **eight Wizards** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 
 ## Decided questions
 
