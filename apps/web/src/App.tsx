@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Online } from './online.tsx';
 import { SoloMode } from './solo.tsx';
 import { BossMode } from './boss.tsx';
+import { SoloMenu } from './solomenu.tsx';
 import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
 import type { RulesPage } from './rules.tsx';
@@ -10,11 +11,13 @@ import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
 
 /**
- * "#solo" opens the game against bots, "#bosses" the boss battles, "#extreme" Wizard Extreme against bots; everything else is online
- * play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
+ * "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
+const go = (page: string) => { location.hash = page; };
+
 export function App() {
   const [mode, setMode] = useState(() => location.hash);
   const [rules, setRules] = useState(false);
@@ -65,13 +68,15 @@ export function App() {
     <Castle>
       <div className="screen" hidden={rules}>
         {mode === '#solo' ? (
-          <SoloMode onExit={() => (location.hash = '')} onRules={openRules} />
-        ) : mode === '#bosses' ? (
-          <BossMode onExit={() => (location.hash = '')} onRules={openRules} />
+          <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
+        ) : mode === '#free' ? (
+          <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+        ) : mode === '#story' || mode === '#bosses' ? (
+          <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
         ) : mode === '#extreme' ? (
-          <ExtremeMode onExit={() => (location.hash = '')} onRules={openRules} />
+          <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />
         ) : (
-          <Online onSolo={() => (location.hash = 'solo')} onBosses={() => (location.hash = 'bosses')} onRules={openRules} />
+          <Online onSolo={() => go('solo')} onRules={openRules} />
         )}
       </div>
       {rules && <Rules onClose={closeRules} page={rulesPage} />}

@@ -39,7 +39,7 @@ function randomSeed(): number {
 
 type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
 
-export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: (page?: 'experimental') => void }) {
+export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
   const [solo, setSolo] = useState<ExtremeSolo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -72,7 +72,7 @@ export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: 
     setError(null);
     setSolo({ setup, game: createExtremeGame({ ...setup, seed: randomSeed() }) });
   };
-  if (!solo || !game) return <ExtremeSetup onStart={start} onExit={onExit} onRules={onRules} />;
+  if (!solo || !game) return <ExtremeSetup onStart={start} onBack={onBack} onRules={onRules} />;
   const act = (a: ExtremeAction) => {
     const r = applyExtremeAction(game, a);
     if (r.ok) {
@@ -108,7 +108,7 @@ export function ExtremeMode({ onExit, onRules }: { onExit: () => void; onRules: 
   );
 }
 
-function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onExit: () => void; onRules: (page?: 'experimental') => void }) {
+function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -141,7 +141,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (setup: ExtremeSo
         <input type="checkbox" checked={magician5} onChange={(e) => setMagician5(e.target.checked)} />
         <span className="rule-text">
           <b>Black magician starts at 5</b>
-          <span className="rule-desc">{magician5 ? 'Variant: the black magician scores 5 minus the black seals the others took.' : 'Standard: 4 minus the black seals the others took.'}</span>
+          <span className="rule-desc">{magician5 ? 'Easier: the black magician scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
         </span>
       </label>
       <p className="muted">
@@ -150,7 +150,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (setup: ExtremeSo
       <div className="row">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
         <button className="rules-btn" onClick={() => onRules('experimental')}>How to play</button>
-        <button onClick={onExit}>Back</button>
+        <button onClick={onBack}>Back</button>
       </div>
     </div>
   );

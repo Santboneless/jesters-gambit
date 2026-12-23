@@ -1,4 +1,4 @@
-// Boss battles (solo): nine opponents with a character of their own, opened one after another. The rules of a
+// Story mode (solo): nine opponents with a character of their own, opened one after another. The rules of a
 // battle live in the engine (boss.ts); here are the screens: choose a boss, meet it, fight it at the normal table.
 import { useEffect, useRef, useState } from 'react';
 import {
@@ -63,6 +63,16 @@ function isOpen(p: Progress, i: number): boolean {
   return !!before && (before.stars > 0 || before.losses >= OPEN_AFTER_LOSSES);
 }
 
+/** For the solo page: how far the story is, who comes next, and three faces for the picture. */
+export function storySoFar(): { beaten: number; total: number; next: Boss | null; faces: Boss[] } {
+  const p = loadProgress();
+  const won = (b: Boss) => (p[b.id]?.stars ?? 0) > 0;
+  // The first boss still to beat that is open; the picture shows it between its neighbours.
+  const i = BOSSES.findIndex((b, k) => !won(b) && isOpen(p, k));
+  const mid = Math.min(BOSSES.length - 2, Math.max(1, i < 0 ? BOSSES.length - 2 : i));
+  return { beaten: BOSSES.filter(won).length, total: BOSSES.length, next: BOSSES[i] ?? null, faces: BOSSES.slice(mid - 1, mid + 2) };
+}
+
 // ---- small pieces -----------------------------------------------------------------------------
 const SUIT_OF: Partial<Record<BossId, 'hearts' | 'diamonds' | 'clubs' | 'spades'>> = {
   goblin: 'clubs', witch: 'clubs', crusader: 'diamonds', basilisk: 'clubs', hydra: 'spades', sphinx: 'diamonds', dragon: 'hearts', lich: 'spades',
@@ -86,9 +96,10 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
 }
 
 // ---- the mode ---------------------------------------------------------------------------------
+/** `onExit`: to the home page. `onBack`: to the solo page. */
 type Props = { onExit: () => void; onRules: (page?: 'experimental') => void };
 
-export function BossMode({ onExit, onRules }: Props) {
+export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
   const [progress, setProgress] = useState(loadProgress);
   const [chosen, setChosen] = useState<BossId | null>(null);
   /** Counts the battles, so that a rematch is a new table. */
@@ -118,8 +129,8 @@ export function BossMode({ onExit, onRules }: Props) {
   return (
     <div className="setup setup-wide bosses">
       <header className="setup-head">
-        <h1>Boss battles <span className="tag">{beaten} of {BOSSES.length} beaten</span></h1>
-        <p className="muted">Short solo games against opponents with a character of their own. Points you score hurt the boss, points you lose hurt you.</p>
+        <h1>Story mode <span className="tag">{beaten} of {BOSSES.length} beaten</span></h1>
+        <p className="muted">The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.</p>
       </header>
       <ol className="boss-grid">
         {BOSSES.map((b, i) => {
@@ -137,7 +148,7 @@ export function BossMode({ onExit, onRules }: Props) {
         })}
       </ol>
       <p className="muted small">Beat a boss to open the next one. After {OPEN_AFTER_LOSSES} lost battles it opens anyway.</p>
-      <div className="row setup-actions"><button onClick={onExit}>Back</button></div>
+      <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>
   );
 }
@@ -174,11 +185,8 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 function newBattle(boss: Boss): GameState {
-  const seats = battlePlayers(boss, loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You');
-  // The boss's friends sit in random places; the first dealer is random too.
-  const [me, ...rest] = seats;
-  rest.sort(() => Math.random() - 0.5);
-  return createBattle(boss, me!.name, randomSeed(), [me!, ...rest], Math.floor(Math.random() * seats.length));
+  const name = loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
+  return createBattle(boss, name, randomSeed(), Math.floor(Math.random() * battlePlayers(boss, name).length));
 }
 
 function BattleTable({ boss, onEnd, onAgain, onNext, onList, onExit, onRules }: {
@@ -297,7 +305,7 @@ function remark(boss: Boss, history: readonly RoundResult[]): keyof BossLines {
   return (r.scoreDelta[BOSS_ID] ?? 0) < 0 ? 'miss' : 'hit';
 }
 
-/** Both life bars, above the table. The boss speaks from its portrait: at the start and after every round. */
+/** Both life bars above the table, the boss's face between them, right above its seat. It speaks from there: at the start and after every round. */
 function BattleBar({ boss, yourName, history }: { boss: Boss; yourName: string; history: readonly RoundResult[] }) {
   const b = battleState(boss, history);
   const [say, setSay] = useState<{ id: number; text: string } | null>(null);
@@ -329,8 +337,8 @@ function BattleBar({ boss, yourName, history }: { boss: Boss; yourName: string; 
   return (
     <section className={`battle-bar ${fierce ? 'fierce' : ''}`} aria-label="Life">
       <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={hit?.toYou ?? 0} blow={blow} />
-      <Life who="boss" name={boss.name} now={b.boss} max={b.max.boss} hit={hit?.toBoss ?? 0} healed={hit?.healed ?? 0} blow={blow} />
       <span className="battle-face"><img src={cardURL(bossCard(boss))} alt="" draggable={false} /></span>
+      <Life who="boss" name={boss.name} now={b.boss} max={b.max.boss} hit={hit?.toBoss ?? 0} healed={hit?.healed ?? 0} blow={blow} />
       {say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id} role="status">{say.text}</p>}
     </section>
   );

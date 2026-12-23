@@ -106,7 +106,8 @@ test('two players and a bot play online; the game survives a server crash', asyn
 test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true });
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play vs bots' }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 15')).toBeVisible();
 
@@ -126,7 +127,7 @@ test('solo against bots on a phone: round 1, then "Next round"', async ({ browse
 
 test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   const focused = () => page.evaluate(() => {
     const e = document.activeElement as HTMLButtonElement | null;
     return e && e !== document.body ? `${e.className}|${e.textContent?.trim()}|${e.disabled}` : '';
@@ -162,7 +163,7 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
 
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByLabel('Big table', { exact: true }).selectOption('12');
   await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
@@ -184,7 +185,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
 
 test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByText('Half-blind bidding').click();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -213,7 +214,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
 
 test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByText('Teams', { exact: true }).click();
   await page.getByText('Side bets', { exact: true }).click();
@@ -245,7 +246,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
 
 test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByText('Double-edged sword', { exact: true }).click();
   await page.getByText('Absolute chaos', { exact: true }).click();
@@ -282,7 +283,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
 
 test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByText('+ Pearl & Onyx (black)').click();
   await page.getByLabel('Cards per colour').selectOption('8');
@@ -305,7 +306,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
 
 test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {
   const page = await openPage(browser);
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByText("The Jester's wheel", { exact: true }).click();
   await expect(page.getByText(/rounds, about \d+ minutes/)).toBeVisible();
@@ -323,7 +324,9 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Boss battles' }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(page.getByText('First up: Grik the Coin Thief')).toBeVisible();
+  await page.getByRole('button', { name: 'Start the story' }).click();
   await expect(page.locator('.boss-tile')).toHaveCount(9);
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
@@ -335,6 +338,12 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const full = Number(await you.getAttribute('aria-valuemax')) + Number(await boss.getAttribute('aria-valuemax'));
   const left = async () => Number(await you.getAttribute('aria-valuenow')) + Number(await boss.getAttribute('aria-valuenow'));
   expect(await left()).toBe(full);
+
+  // The boss sits opposite you: at the top of the table, in the middle.
+  const table = (await page.locator('.arena').boundingBox())!;
+  const seat = (await page.locator('.arena .seat', { hasText: 'Grik' }).boundingBox())!;
+  expect(Math.abs(seat.x + seat.width / 2 - (table.x + table.width / 2))).toBeLessThan(4);
+  expect(seat.y + seat.height / 2).toBeLessThan(table.y + table.height / 3);
   await expect(page.locator('.battle-say')).toBeVisible();
 
   // Every round hurts somebody: with one card, each of you either scores or misses.
@@ -356,7 +365,7 @@ test('boss battles: progress is kept, and three lost battles open the next boss'
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));
-  await page.goto(`${server.url}/#bosses`);
+  await page.goto(`${server.url}/#story`);
   await page.reload();
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(3);
   await expect(page.getByRole('button', { name: 'Grik the Coin Thief, 2 of 3 stars' })).toBeVisible();
@@ -366,7 +375,8 @@ test('boss battles: progress is kept, and three lost battles open the next boss'
 test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
-  await page.getByRole('button', { name: 'Play vs bots' }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /Experimental game modes/ }).click();
   await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
   // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
@@ -430,7 +440,7 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
-    await page.goto(`${server.url}/#solo`);
+    await page.goto(`${server.url}/#free`);
     await page.getByLabel('Opponents').selectOption('4');
     await page.getByRole('button', { name: /^Start: you vs 4/ }).click();
     await expect(page.getByText('Round 1 / 12')).toBeVisible();
@@ -473,7 +483,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
 
 test('a played card comes to life: its character leaves the card and goes back in (D-062)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   // Every card acts once: a finished trick must not come back as new cards (D-067).
   await page.evaluate(() => {
@@ -521,7 +531,7 @@ test('a played card comes to life: its character leaves the card and goes back i
 
   // With reduced motion the characters stay in their cards.
   const calm = await openPage(browser, { viewport: { width: 1366, height: 768 }, reducedMotion: 'reduce' });
-  await calm.goto(`${server.url}/#solo`);
+  await calm.goto(`${server.url}/#free`);
   await calm.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(calm, 2);
   await expect(calm.locator('.trick-cards figure').first()).toBeVisible({ timeout: 40_000 });
@@ -532,7 +542,7 @@ test('a played card comes to life: its character leaves the card and goes back i
 for (const players of [4, 6, 12]) {
   test(`${players} players on a laptop: no played card covers another, and no seat hides a card's rank (D-059)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
-    await page.goto(`${server.url}/#solo`);
+    await page.goto(`${server.url}/#free`);
     if (players > 6) {
       await page.getByRole('button', { name: /Experimental game modes/ }).click();
       await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
@@ -564,7 +574,7 @@ for (const players of [4, 6, 12]) {
 for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
   test(`turn wheel with long names at ${w}x${h}: three names that never overlap and stay inside the wheel (D-054)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
-    await page.goto(`${server.url}/#solo`);
+    await page.goto(`${server.url}/#free`);
     await page.getByLabel('Your name').fill('Maximilian the Magni'); // 20 characters, the longest allowed
     await page.getByRole('button', { name: /Experimental game modes/ }).click();
     await page.getByLabel('Big table', { exact: true }).selectOption('12'); // every bot, "Nell the Necromancer" too
@@ -618,7 +628,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
 
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
-  await page.goto(`${server.url}/#solo`);
+  await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page, 2);
   const next = page.getByRole('button', { name: /^Next round/ });

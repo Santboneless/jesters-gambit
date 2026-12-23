@@ -6,7 +6,7 @@ A browser-based, real-time, room-code multiplayer trick-taking game that follows
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against · boss battles: nine solo opponents with a strategy and a house rule each · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · an illustrated "How to play" guide with a page of experimental modes · an in-game menu.
+**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a house rule each · lobby with house rules as tick boxes · full games for 3–6 players (7–12 experimental) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · an illustrated "How to play" guide with a page of experimental modes · an in-game menu.
 
 ## Quick start
 
@@ -24,7 +24,7 @@ npm run online      # build + start the game at http://localhost:3001
 
 ```
 apps/
-  web/              React + Vite client: home, lobby, solo, boss battles, table, menu
+  web/              React + Vite client: home, lobby, solo (free play, story mode), table, menu
                     src/fx/ = sounds, card sounds and effects · public/sounds/ = Kenney CC0 sounds
   server/           Node + ws server: rooms, sessions, reconnect; serves the built web app
 packages/
