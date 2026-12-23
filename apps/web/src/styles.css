@@ -985,20 +985,18 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
    Phones (< 700 px wide) and short screens: the seats become a strip of chips. See docs/DESIGN.md.
    ================================================================================================= */
 
-/* The page frame around the game: full viewport, no towers below 1600 px, thin parchment edge.
+/* The page frame around the game: the whole window, no towers (they stay around the menus), thin parchment edge.
    The parchment itself scrolls only if something taller is shown in it (the rules guide). */
 body.game-screen { overflow: hidden; }
 body.game-screen .castle { min-height: 0; height: 100vh; height: 100dvh; }
 body.game-screen .battlements { display: none; }
 body.game-screen .parchment {
-  width: calc(100vw - 2 * var(--tower-w)); max-width: 1640px; min-height: 0; height: 100vh; height: 100dvh;
+  width: 100vw; max-width: none; min-height: 0; height: 100vh; height: 100dvh;
   margin: 0 auto; padding: var(--sp-2) var(--sp-3); border-width: 16px; overflow-y: auto; overflow-x: hidden;
 }
 body.game-screen .screen { height: 100%; }
-@media (max-width: 1599px) {
-  body.game-screen { --tower-w: 0px; }
-  body.game-screen .tower { display: none; }
-}
+body.game-screen { --tower-w: 0px; }
+body.game-screen .tower { display: none; }
 @media (max-width: 699px) {
   body.game-screen .parchment { width: 100vw; padding: var(--sp-1) 6px; border-width: 10px; }
 }
@@ -1009,14 +1007,14 @@ body.game-screen .banner {
 }
 
 .table.game {
-  --hand-zoom: 0.62;
-  --trick-zoom: 0.5;
+  /* --s…: how much bigger than on a 1366 x 768 laptop (tableScale in shell.tsx; 1 on small screens) */
+  --hand-zoom: calc(0.62 * var(--s-hand, 1));
+  --trick-zoom: calc(0.5 * var(--s-trick, 1));
   position: relative; height: 100%; min-height: 0;
   display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
 }
-@media (min-width: 1500px) and (min-height: 950px) {
-  .table.game { --hand-zoom: 0.8; --trick-zoom: 0.62; }
-}
+/* Two rows of cards (6 and more players) have to fit between the seats. */
+.table.game.six-players { --trick-zoom: calc(0.5 * var(--s, 1)); }
 @media (max-height: 700px) and (min-width: 700px) {
   .table.game { --hand-zoom: 0.52; --trick-zoom: 0.44; }
 }
@@ -1049,6 +1047,11 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 11px; font-weight: 700; letter-spacing: 0.1em;
   text-transform: uppercase; color: var(--muted);
 }
+/* The turned-up card itself, small. On laptops it hangs from the top bar over the empty corner of the table. */
+.trump-chip .trump-pic { display: block; flex: none; zoom: calc(0.44 * var(--s-text, 1)); margin: -8px 4px -128px 0; position: relative; z-index: 2; }
+.trump-pic .pcard { box-shadow: 0 8px 0 #0f0b09, 0 0 0 5px var(--sd, var(--ink)); }
+/* No empty corner: under the life bars of a boss battle the bar grows instead. */
+.has-banner .trump-chip .trump-pic { margin: 6px 4px 12px 0; zoom: calc(0.3 * var(--s-text, 1)); }
 .trump-chip .mcard { width: 22px; height: 30px; font-size: 13px; }
 .mcard.none { color: var(--muted); border-style: dashed; animation: none; }
 .trump-pop {
@@ -1086,8 +1089,8 @@ button.mod-more {
 /* ---- arena: the oval table with seats around it ---- */
 .arena {
   /* Half a plaque (+ a margin): seats sit on an ellipse this far inside the arena's edges. */
-  --seat-hw: 112px;
-  --seat-hh: 36px;
+  --seat-hw: calc(112px * var(--s-text, 1));
+  --seat-hh: calc(36px * var(--s-text, 1));
   --card-hh: calc(108px * var(--trick-zoom) + 10px);
   --card-hw: calc(75px * var(--trick-zoom) + 8px);
   position: relative; min-height: 0;
@@ -1277,8 +1280,8 @@ button.mod-more {
 @media (prefers-reduced-motion: reduce) { .hand.dock { transition: none; } }
 
 /* ---- 7–12 players on a big screen: smaller plaques, bids as numbers ---- */
-.game.many-players { --trick-zoom: 0.4; }
-.game.many-players .arena { --seat-hw: 84px; --seat-hh: 28px; }
+.game.many-players { --trick-zoom: calc(0.4 * var(--s, 1)); }
+.game.many-players .arena { --seat-hw: calc(84px * var(--s-text, 1)); --seat-hh: calc(28px * var(--s-text, 1)); }
 .game.many-players .arena .seat { width: 158px; padding: 3px 6px 4px 4px; gap: 1px 6px; }
 .game.many-players .arena .seat .shield-svg { width: 30px; height: 33px; }
 .game.many-players .arena .seat .seat-name { font-size: 16px; }
@@ -1295,8 +1298,10 @@ button.mod-more {
   .game .round { font-size: 20px; }
   .game .bar-extra .menu-btn { font-size: 16px; padding: 4px 10px; }
   .trump-chip-label { display: none; }
+  .trump-chip .trump-pic, .has-banner .trump-chip .trump-pic { zoom: 0.23; margin: 0 8px 0 0; }
+  .trump-chip > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
   button.trump-chip { min-height: 36px; padding: 2px 8px 2px 4px; font-size: 16px; }
-  .trump-chip .trump-name { font-size: 16px; max-width: 9em; overflow: hidden; text-overflow: ellipsis; }
+  .trump-chip .trump-name { font-size: 16px; max-width: 3.8em; white-space: normal; line-height: 1; text-align: left; }
   .bid-meter { font-size: 15px; padding: 2px 8px; gap: 4px; min-height: 32px; }
   .bid-meter b { font-size: 16px; }
   .mod-badges:not(.open) .mod-badge:nth-child(n + 2) { display: none; }
@@ -1383,7 +1388,7 @@ button.mod-more {
   /* Round, trump and Menu stay on one line (a long "Lead colour" no longer pushes Menu down). */
   .game .round { font-size: 18px; }
   .trump-chip .trump-name { max-width: 6em; }
-  .trump-chip .mcard { display: none; } /* the turned-up card is one tap away (the chip's pop-up) */
+  .trump-chip .trump-name { display: none; } /* the picture and the symbol say it; the name is one tap away */
 }
 
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
@@ -1707,4 +1712,61 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .trump-reveal, .trump-reveal .reveal-card, .trump-spot .trump-chip, .winning-in, .trick figure.best .cardwrap { animation: none !important; }
   .trump-reveal.face::before { display: none; }
   .winning-tag.there { transition: none; }
+}
+
+/* ---- big windows: words, seats and bars grow with the table (D-082) ---- */
+@media (min-width: 1180px) and (min-height: 769px) and (orientation: landscape) {
+  .table.game { --t: var(--s-text, 1); --fs-s: calc(16px * var(--t)); --fs-m: calc(20px * var(--t)); --fs-l: calc(24px * var(--t)); gap: calc(8px * var(--t)); }
+  /* On very wide screens the seats stay in sight of each other. */
+  .table.game .arena { width: 100%; max-width: 215vh; justify-self: center; }
+  .game .bar-extra .menu-btn, .game button.rules-chip { min-height: calc(40px * var(--t)); font-size: calc(18px * var(--t)); }
+  button.trump-chip { min-height: calc(40px * var(--t)); }
+  .trump-chip .trump-name, .bid-meter { font-size: calc(18px * var(--t)); }
+  .bid-meter { min-height: calc(36px * var(--t)); }
+  .bid-meter b { font-size: calc(20px * var(--t)); }
+  .trump-chip-label { font-size: calc(11px * var(--t)); }
+  .game .mod-badge { font-size: calc(14px * var(--t)); }
+  .felt { border-width: calc(12px * var(--t)); }
+  .arena .seat { width: calc(212px * var(--t)); padding: calc(5px * var(--t)) calc(8px * var(--t)) calc(6px * var(--t)) calc(6px * var(--t)); }
+  .arena .seat .shield-svg { width: calc(40px * var(--t)); height: calc(44px * var(--t)); }
+  .arena .seat .seat-name { font-size: calc(18px * var(--t)); }
+  .arena .seat .seat-stats { font-size: calc(14px * var(--t)); }
+  .arena .seat.active .turn-flag { font-size: calc(11px * var(--t)); line-height: calc(18px * var(--t)); }
+  .arena .seat .dealer { width: calc(20px * var(--t)); height: calc(20px * var(--t)); }
+  .table.game .seat-tag svg { width: calc(18px * var(--t)); height: calc(18px * var(--t)); }
+  .pip { width: calc(11px * var(--t)); height: calc(11px * var(--t)); }
+  .game.many-players .arena .seat { width: calc(158px * var(--t)); }
+  .game.many-players .arena .seat .shield-svg { width: calc(30px * var(--t)); height: calc(33px * var(--t)); }
+  .game.many-players .arena .seat .seat-name { font-size: calc(16px * var(--t)); }
+  .arena .xseat .xname { font-size: calc(18px * var(--t)); }
+  .arena .seat.xseat { width: calc(190px * var(--t)); }
+  .arena .trick figcaption { font-size: calc(13px * var(--t)); line-height: calc(18px * var(--t)); }
+  .game.many-players .arena .trick figcaption { font-size: calc(11px * var(--t)); line-height: calc(15px * var(--t)); }
+  .winning-in { font-size: calc(17px * var(--t)); line-height: calc(24px * var(--t)); }
+  .winning-tag.small .winning-in { line-height: calc(18px * var(--t)); }
+  .table-note { font-size: calc(18px * var(--t)); }
+  .follow-note { font-size: calc(18px * var(--t)); }
+  .actionbar h2 { font-size: calc(26px * var(--t)); }
+  .actionbar h2.trick-note { font-size: calc(26px * var(--t)); }
+  .next-trick { font-size: calc(18px * var(--t)); }
+  .actionbar button.bid { font-size: calc(22px * var(--t)); min-width: calc(48px * var(--t)); min-height: calc(44px * var(--t)); }
+  .wheel-slot { height: calc(74px * var(--t)); }
+  .wheel-slot .turn-wheel { zoom: var(--t); --fs-l: 24px; --fs-m: 20px; } /* plain px: turnwheel.tsx reads them */
+  .herald-title { font-size: calc(40px * var(--t)); }
+  .herald-sub { font-size: calc(20px * var(--t)); }
+  .reveal-text { font-size: calc(18px * var(--t)); }
+  .reveal-text b { font-size: calc(32px * var(--t)); }
+  .overlay-panel { width: min(calc(780px * var(--t)), 100%); font-size: calc(20px * var(--t)); }
+  .overlay-panel button { font-size: calc(20px * var(--t)); }
+  .overlay-panel h2.ribbon { font-size: calc(36px * var(--t)); }
+  .overlay-panel .ribbon-sub { font-size: calc(20px * var(--t)); }
+  .life-name { font-size: calc(20px * var(--t)); }
+  .life-num { font-size: calc(16px * var(--t)); } .life-num b { font-size: calc(20px * var(--t)); }
+  .life-bar { height: calc(16px * var(--t)); }
+  button.battle-face { width: calc(52px * var(--t)); height: calc(48px * var(--t)); }
+  .battle-say { font-size: calc(19px * var(--t)); left: calc(50% + 122px * var(--t)); max-width: calc(300px * var(--t)); }
+  .battle-damage { font-size: calc(22px * var(--t)); }
+  .coach { width: min(calc(900px * var(--t)), 100%); }
+  .coach-face { width: calc(74px * var(--t)); height: calc(74px * var(--t)); }
+  .prompt p.coach-say { font-size: calc(21px * var(--t)); }
 }

@@ -1,6 +1,6 @@
 // End-to-end: real browsers against the real server and the built web app.
 import { expect, test } from '@playwright/test';
-import type { Browser, BrowserContextOptions, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { LESSONS } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
@@ -9,13 +9,17 @@ let server: TestServer;
 test.beforeEach(async ({}, info) => {
   server = await startServer(3199 + info.workerIndex);
 });
+/** Closed after each test: pages left open keep playing and slow down the tests after them. */
+const open: BrowserContext[] = [];
 test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
   await server.stop();
 });
 
 /** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
 async function openPage(browser: Browser, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext(opts);
+  open.push(ctx);
   await ctx.addInitScript(() =>
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
   return ctx.newPage();
@@ -68,7 +72,8 @@ test('two players and a bot play online; the game survives a server crash', asyn
   const [handA, handB] = [await handOf(ana), await handOf(ben)];
   expect(handA).toHaveLength(1);
   expect(handB).toHaveLength(1);
-  expect(handA[0]).not.toEqual(handB[0]);
+  // Every number card exists once; Wizards and Jesters don't, so both may hold one.
+  if (!/Wizard|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
 
   // Round 1 is played (the bot takes its turn), the server deals round 2 after the break.
   await autoplay(ana, 2);
@@ -510,7 +515,7 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
 });
 
-for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
     await page.goto(`${server.url}/#free`);
@@ -795,7 +800,7 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   await expect(async () => {
     await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().click({ timeout: 300 }).catch(() => {});
     await expect(done).toBeVisible({ timeout: 300 });
-  }).toPass({ timeout: 90_000 });
+  }).toPass({ timeout: 120_000, intervals: [100] });
   await done.click();
   await expect(page.getByText('You know the game!')).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -828,6 +833,8 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     const title = (await text.locator('b').innerText()).trim();
     await expect(page.locator('.trump-spot.landed')).toBeVisible({ timeout: 6_000 });
     await expect(page.locator('.trump-reveal')).toHaveCount(0);
+    // At its place: the turned-up card itself, small (D-083).
+    await expect(page.locator('.trump-pic .pcard')).toBeVisible();
     await expect(page.locator('.trump-chip .trump-name')).toHaveText(title === 'No trump' ? /Lead colour/ : new RegExp(title.split(' ')[0]!));
 
     // Until a trick is over there is exactly one tag, on the one card marked as ahead; at the end it is on the winner's.
@@ -849,3 +856,19 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     }).toPass({ timeout: 90_000, intervals: [60] });
   });
 }
+
+test('a big window is filled by the table: no towers, bigger cards than on a laptop; the menus keep their towers (D-082)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1920, height: 1000 } });
+  await page.goto(`${server.url}/#free`);
+  await expect(page.locator('.tower-left')).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  const card = page.locator('.hand .cardbtn').first();
+  await expect(card).toBeVisible();
+  await expect(page.locator('.tower-left')).toBeHidden();
+  const width = async () => (await card.boundingBox())!.width;
+  expect((await page.locator('.parchment').boundingBox())!.width).toBeGreaterThan(1900);
+  await page.waitForTimeout(1200);
+  const big = await width();
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await expect.poll(width).toBeLessThan(big * 0.85);
+});
