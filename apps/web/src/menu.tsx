@@ -37,6 +37,19 @@ function MenuIcon() {
   );
 }
 
+/** Hides the browser's own bars too. Not shown where the browser can't (iPhones). */
+function FullScreenButton() {
+  const [on, setOn] = useState(() => !!document.fullscreenElement);
+  useEffect(() => {
+    const sync = () => setOn(!!document.fullscreenElement);
+    document.addEventListener('fullscreenchange', sync);
+    return () => document.removeEventListener('fullscreenchange', sync);
+  }, []);
+  if (!document.fullscreenEnabled) return null;
+  const toggle = () => { (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };
+  return <button onClick={toggle}>{on ? 'Leave full screen' : 'Full screen'}</button>;
+}
+
 export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreboard: ReactNode }) {
   const [view, setView] = useState<View | null>(null);
   const open = view !== null;
@@ -76,6 +89,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
             {options.onNewGame && <button onClick={() => go('new')}>{options.again?.label ?? 'New game'}</button>}
             {!options.lesson && <button onClick={() => go('scores')}>Scoreboard</button>}
             <button onClick={() => go('sound')}>Sound</button>
+            <FullScreenButton />
             {options.onRules && (
               <button onClick={() => {
                 close();

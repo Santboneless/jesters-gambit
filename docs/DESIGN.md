@@ -7,7 +7,7 @@ wheel); this is about layout, hierarchy and spacing. Code: `apps/web/src/shell.t
 ## The game screen: one viewport
 
 While a table is mounted, `useGameScreen()` puts `game-screen` on `<body>`: the page stops scrolling,
-the parchment fills the viewport (`100dvh`, thin edge) and the castle towers are hidden below 1600 px.
+the parchment fills the whole window (`100dvh`, thin edge) and the castle towers are hidden (D-082).
 The table is a CSS grid with one column and four rows:
 
 ```
@@ -182,3 +182,9 @@ Each new round: banner (1.6 s), card back (0.4 s), face with rays in the trump c
 up. The chip is hidden until then, so the eye follows the card. The "Winning" tag is a single element that moves from card to
 card; it changes 0.7 s after a card is played, once the card has landed and its character has struck. Both respect reduced motion
 (the card is shown without turning or flying; the tag doesn't move, it changes place).
+
+## Big windows (D-082)
+
+`s = min(width / 1180, height / 768)`, between 1 and 2.4 (1 below 1180 px wide or in portrait). Cards in the hand grow with s^1.2, cards on
+the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 1). At 1366 x 768 nothing changes. The table is at most
+2.15 times as wide as the window is high, so that on ultrawide screens the seats stay in sight of each other.

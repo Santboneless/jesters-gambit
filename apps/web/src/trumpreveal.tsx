@@ -51,14 +51,19 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     if (stage === 'face') play('page');
     if (stage !== 'fly') return;
     const timer = setTimeout(() => { setAt({ key, stage: 'done' }); play('chip'); }, FLY_MS);
-    const chip = el?.closest('.table')?.querySelector('.trump-chip');
+    // It lands exactly on the small picture of itself; without a card (last round) on the chip.
+    const table = el?.closest('.table');
+    const pic = table?.querySelector('.trump-pic .pcard');
+    const chip = pic ?? table?.querySelector('.trump-chip');
     const from = (el?.querySelector('.reveal-card') ?? el)?.getBoundingClientRect();
     const to = chip?.getBoundingClientRect();
     if (el && from?.width && to?.width) {
       const own = el.getBoundingClientRect();
+      // Let go of the table: it may shift while the card is in the air (a bid comes in, your buttons appear).
+      Object.assign(el.style, { position: 'fixed', inset: 'auto', margin: '0', left: `${own.left}px`, top: `${own.top}px`, width: `${own.width}px` });
       // It shrinks around its own middle: what has to arrive on the chip is the middle of the card.
       const scale = Math.max(0.12, to.height / from.height);
-      const dx = to.left + Math.min(20, to.width / 2) - (own.left + own.width / 2) - (from.left + from.width / 2 - own.left - own.width / 2) * scale;
+      const dx = to.left + to.width / 2 - (own.left + own.width / 2) - (from.left + from.width / 2 - own.left - own.width / 2) * scale;
       const dy = to.top + to.height / 2 - (own.top + own.height / 2) - (from.top + from.height / 2 - own.top - own.height / 2) * scale;
       el.animate(
         [{ transform: 'none' }, { transform: `translate(${dx * 0.12}px, ${-Math.abs(dy) * 0.02 + 14}px) scale(1.06)`, offset: 0.22 }, { transform: `translate(${dx}px, ${dy}px) scale(${scale})` }],
@@ -74,7 +79,10 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
   useLayoutEffect(() => {
     const arena = ref.current?.closest('.arena');
     // Around the table (laptops) the seats above and below stay free; on phones they are a strip of their own.
-    if (arena) setZoom(Math.min(1.05, Math.max(0.42, (arena.clientHeight - (matchMedia(COMPACT_QUERY).matches ? 130 : 170)) / 216)));
+    if (!arena) return;
+    const compact = matchMedia(COMPACT_QUERY).matches;
+    const big = compact ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue('--s-text')) || 1;
+    setZoom(Math.min(1.05 * big, Math.max(0.42, (arena.clientHeight - (compact ? 130 : 170 * big)) / 216)));
   }, [stage === 'back' || stage === 'face']); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { suit, card, decidedBy, eachTrickLead } = view.trump;

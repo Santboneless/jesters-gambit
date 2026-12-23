@@ -412,7 +412,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   ) : null;
   const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : ''} ${banner ? 'has-banner' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''}`} ref={tableRef}
       style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
       <TopBar
         round={view.round}

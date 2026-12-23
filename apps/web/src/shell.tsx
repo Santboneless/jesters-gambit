@@ -15,13 +15,33 @@ import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
 import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
 import { setMusicScene } from './fx/audio.ts';
-import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
+import { PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
   useLayoutEffect(() => {
-    return bodyClass('game-screen');
+    const leave = bodyClass('game-screen');
+    const fit = () => {
+      const s = tableScale(window.innerWidth, window.innerHeight);
+      const css = document.documentElement.style;
+      css.setProperty('--s', s.toFixed(3));
+      css.setProperty('--s-hand', (s ** 1.2).toFixed(3)); // the cards get more of the extra room than the words
+      css.setProperty('--s-trick', (s ** 1.35).toFixed(3));
+      css.setProperty('--s-text', (1 + (s - 1) * 0.72).toFixed(3));
+    };
+    fit();
+    window.addEventListener('resize', fit);
+    return () => { window.removeEventListener('resize', fit); leave(); };
   }, []);
+}
+
+/**
+ * How much bigger than on a 1366 x 768 laptop everything at the table is drawn (D-082), so that a big window is filled
+ * with bigger cards instead of empty parchment. Phones, small windows and portrait tablets have layouts of their own.
+ */
+export function tableScale(width: number, height: number): number {
+  if (width < 1180 || height > width) return 1;
+  return Math.min(2.4, Math.max(1, Math.min(width / 1180, height / 768)));
 }
 
 // The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
@@ -234,7 +254,7 @@ function ModeBadges({ badges }: { badges: readonly Badge[] }) {
 }
 
 /**
- * Trump as a small chip (mini card + suit name). Hover, focus or tap shows the whole card and why
+ * Trump at the top left: a small picture of the turned-up card and the name of its colour (D-083). Hover, focus or tap shows the whole card and why
  * it is trump.
  */
 export function TrumpChip({ suit, card, label, why, roundKey }: {
@@ -267,8 +287,8 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
       <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
         style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
         <span className="trump-chip-label" aria-hidden="true">Trump</span>
-        {card ? <MiniCard key={`${roundKey}-${card.id}`} card={card} /> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
-        {suit && <SuitIcon suit={suit} size={16} />}
+        {card ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
+        {suit && <SuitIcon suit={suit} size={18} />}
         <span className="trump-name">{name}</span>
       </button>
       <span className="trump-pop" role="tooltip">
