@@ -7,7 +7,7 @@ import type { TestServer } from './server.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
-  server = await startServer(3199 + info.workerIndex);
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
 });
 /** Closed after each test: pages left open keep playing and slow down the tests after them. */
 const open: BrowserContext[] = [];

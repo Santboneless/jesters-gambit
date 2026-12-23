@@ -1,13 +1,16 @@
 // Looks (D-084): what the cards, the table and the frame look like. Every player picks their own, also online: the
 // server only knows colour and number. A look's cast, moves, effects and sounds are loaded when it is first chosen.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
+import type { Boss, BossId } from '@wizard/game-engine';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
 import type { Grid } from './data.ts';
 
 export type LookId = 'medieval' | 'clockwork';
+/** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
+export type Costume = Partial<Pick<Boss, 'name' | 'title' | 'strategy' | 'twists' | 'heads' | 'lines'>> & { /** The last boss, when he rises again. */ rise?: string; she?: boolean };
 /** The drawings of a look; card keys are ranks, "wizard" and "jester". */
-export type Pack = { /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
+export type Pack = { bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after the nine are beaten. */ story?: { before: string; after: string }; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
 
 export const LOOKS: Record<LookId, { name: string; about: string }> = {
   medieval: { name: 'The Old Kingdom', about: 'Gnomes, knights and dragons, in front of the castle.' },
@@ -73,6 +76,9 @@ export function useClassicLook(): void {
     };
   }, []);
 }
+
+/** A story boss as this look plays it. */
+export const inCostume = (boss: Boss, look: LookId = chosen): Boss => ({ ...boss, ...PACKS[look]?.bosses?.[boss.id] });
 
 /** The two special cards have other names in other looks. */
 export const specialName = (kind: 'wizard' | 'jester', look: LookId = activeLook()): string => (PACKS[look] ?? PACKS.medieval!).cards[kind]!.name;

@@ -114,15 +114,19 @@ function paint(g: CanvasRenderingContext2D, t: number, mode: 'appear' | 'rise', 
   g.globalAlpha = 1;
 }
 
-export function Summon({ mode, cards, quote, onDone }: {
+export function Summon({ mode, cards, name, she, quote, onDone }: {
   mode: 'appear' | 'rise';
   /** The cards that call him (appear). */
   cards: readonly Card[];
+  /** The last boss, as the look calls him or her. */
+  name: string;
+  she?: boolean;
   quote: string;
   onDone: () => void;
 }) {
   const times = mode === 'appear' ? APPEAR : RISE;
   const still = reducedMotion();
+  const title = mode === 'appear' ? name : `${she ? 'She' : 'He'} rises again!`;
   const canvas = useRef<HTMLCanvasElement>(null);
   const flyers = useRef<(HTMLSpanElement | null)[]>([]);
   /** 0 the ritual, 1 he is here, 2 his words. */
@@ -210,7 +214,7 @@ export function Summon({ mode, cards, quote, onDone }: {
   });
 
   return (
-    <div className={`summon ${mode} s${stage}`} role="dialog" aria-label={mode === 'appear' ? 'The Wizard appears' : 'The Wizard rises again'} onClick={skip}>
+    <div className={`summon ${mode} s${stage}`} role="dialog" aria-label={`${name} ${mode === 'appear' ? 'appears' : 'rises again'}`} onClick={skip}>
       {!still && <canvas ref={canvas} aria-hidden="true" />}
       {mode === 'appear' && stage === 0 && cards.map((c, i) => (
         <span key={c.id} className="summon-card" aria-hidden="true" ref={(el) => { flyers.current[i] = el; }} style={{ opacity: 0 }}><span className="cardwrap"><PixelCard card={c} /></span></span>
@@ -218,9 +222,9 @@ export function Summon({ mode, cards, quote, onDone }: {
       {stage > 0 && !still && <span className="summon-flash" aria-hidden="true" />}
       {stage > 0 && <span className="summon-him" aria-hidden="true"><span className="cardwrap"><LivingCard card={WIZARD_CARD} delay={mode === 'appear' ? 420 : 160} fx /></span></span>}
       <div className="summon-words" aria-live="polite">
-        {stage > 0 && <h1>{[...(mode === 'appear' ? 'The Wizard' : 'He rises again!')].map((ch, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{ch === ' ' ? '\u00a0' : ch}</span>)}<span className="sr-only">{mode === 'appear' ? 'The Wizard' : 'He rises again!'}</span></h1>}
+        {stage > 0 && <h1>{[...title].map((ch, i) => <span key={i} aria-hidden="true" style={{ '--i': i } as CSSProperties}>{ch === ' ' ? '\u00a0' : ch}</span>)}<span className="sr-only">{title}</span></h1>}
         {stage === 2 && <p>{quote}</p>}
-        {stage === 2 && mode === 'appear' && <button className="primary" autoFocus onClick={(e) => { e.stopPropagation(); onDone(); }}>Face him</button>}
+        {stage === 2 && mode === 'appear' && <button className="primary" autoFocus onClick={(e) => { e.stopPropagation(); onDone(); }}>Face {she ? 'her' : 'him'}</button>}
       </div>
     </div>
   );

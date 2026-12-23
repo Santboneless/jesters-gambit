@@ -27,7 +27,8 @@ import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-t
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { cardURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
-import { say as inLook } from './art/theme.ts';
+import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
+import { BossEntrance } from './bossentrance.tsx';
 import { CardBack, PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
@@ -54,6 +55,7 @@ const store = {
 /** The nine of the list. The Wizard comes when they are all beaten. */
 const NINE = BOSSES.filter((b) => !b.secret);
 const WIZARD = BOSSES.find((b) => b.secret)!;
+const sheOf = (b: Boss) => (PACKS[chosenLook()]?.bosses?.[b.id]?.she ? { she: true } : {});
 
 const count = (v: unknown, most: number) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0));
 function loadProgress(): Progress {
@@ -83,7 +85,7 @@ const isBeaten = (p: Progress, b: Boss) => Object.values(p[b.id]?.stars ?? {}).s
 const allBeaten = (p: Progress) => NINE.every((b) => isBeaten(p, b));
 function isOpen(p: Progress, b: Boss): boolean {
   if (b.secret) return allBeaten(p);
-  const before = NINE[NINE.indexOf(b) - 1];
+  const before = NINE[NINE.findIndex((x) => x.id === b.id) - 1];
   return !before || isBeaten(p, before) || (p[before.id]?.losses ?? 0) >= OPEN_AFTER_LOSSES;
 }
 
@@ -155,18 +157,20 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   /** Counts the battles, so that a rematch is a new table. */
   const [battle, setBattle] = useState(0);
   const [summon, setSummon] = useState(false);
-  const boss = chosen && bossById(chosen);
+  /** A boss was chosen: its entrance, before its page. */
+  const [entering, setEntering] = useState(false);
+  const boss = chosen && inCostume(bossById(chosen));
   useEffect(() => { window.scrollTo(0, 0); }, [chosen, battle]);
 
-  const meet = (b: Boss | null) => { setChosen(b?.id ?? null); setBattle(0); };
+  const meet = (b: Boss | null) => { setChosen(b?.id ?? null); setBattle(0); setEntering(!!b && !b.secret); };
   /** The nine are beaten: he comes by himself, once. After that he waits on the list. */
   const secretWaits = allBeaten(progress) && !store.get(SEEN_KEY);
   const callWizard = () => { meet(null); setSummon(true); };
   useEffect(() => { if (!chosen && secretWaits) callWizard(); }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (summon) return <Summon mode="appear" cards={NINE.map(bossCard)} quote={WIZARD.lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); setSummon(false); meet(WIZARD); }} />;
+  if (summon) return <Summon mode="appear" cards={NINE.map(bossCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); setSummon(false); meet(WIZARD); }} />;
   if (boss && battle) {
-    const after = boss.secret ? undefined : NINE[NINE.indexOf(boss) + 1];
+    const after = boss.secret ? undefined : NINE[NINE.findIndex((b) => b.id === boss.id) + 1];
     const next = after && isOpen(progress, after) ? { label: 'Next boss', go: () => meet(after) } : secretWaits ? { label: 'Who is there?', go: callWizard } : null;
     return (
       <BattleTable
@@ -182,6 +186,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
       />
     );
   }
+  if (boss && entering) return <BossEntrance boss={boss} onDone={() => setEntering(false)} />;
   if (boss) {
     return (
       <Meet key={boss.id} boss={bossAt(boss, level)} level={level} onLevel={setLevel} stars={progress[boss.id]?.stars[level] ?? 0}
@@ -190,14 +195,16 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   }
 
   const here = (b: Boss) => progress[b.id]?.stars[level] ?? 0;
-  const list = allBeaten(progress) ? BOSSES : NINE;
+  const all = allBeaten(progress);
+  const list = (all ? BOSSES : NINE).map((b) => inCostume(b));
+  const story = PACKS[chosenLook()]?.story;
   const next = list.find((b) => isOpen(progress, b) && !isBeaten(progress, b));
   return (
     <div className="setup setup-wide bosses">
       <header className="setup-head">
         <h1>Story mode <span className="tag">{list.filter((b) => here(b) > 0).length} of {list.length} beaten on {LEVELS[level].name}</span></h1>
         <p className="muted">
-          {list === BOSSES ? 'The Jester was only the messenger. The one who dealt the first card has taken his seat.'
+          {story ? (all ? story.after : story.before) : all ? 'The Jester was only the messenger. The one who dealt the first card has taken his seat.'
             : 'The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.'}
         </p>
       </header>
@@ -217,7 +224,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
           );
         })}
       </ol>
-      <p className="muted small">Beat a boss at any difficulty to open the next one. After {OPEN_AFTER_LOSSES} lost battles it opens anyway.{list === NINE && ' They say something happens when all nine are beaten.'}</p>
+      <p className="muted small">Beat a boss at any difficulty to open the next one. After {OPEN_AFTER_LOSSES} lost battles it opens anyway.{!all && ' They say something happens when all nine are beaten.'}</p>
       <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>
   );
@@ -335,7 +342,10 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     if (r.ok) setGame(r.state);
   };
 
-  const full = getPlayerView(game, YOU_ID);
+  // The names go with the look, also when it is changed during the battle.
+  const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
+  const seen = getPlayerView(game, YOU_ID);
+  const full = { ...seen, players: seen.players.map((p) => ({ ...p, name: cast[p.id] ?? p.name })) };
   // A battle ends when it is decided, whatever the card game would still do (more rounds, a dice duel for the points).
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: dice ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
@@ -346,7 +356,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const [rise, setRise] = useState(false);
   return (
     <>
-    {rise && <Summon mode="rise" cards={[]} quote="Enough! From now on no hand stays where it was dealt, and every blow lands harder." onDone={() => setRise(false)} />}
+    {rise && <Summon mode="rise" cards={[]} name={boss.name} {...sheOf(boss)} quote={PACKS[chosenLook()]?.bosses?.[boss.id]?.rise ?? 'Enough! From now on no hand stays where it was dealt, and every blow lands harder.'} onDone={() => setRise(false)} />}
     <GameTable
       view={view}
       onAction={act}
