@@ -6,6 +6,8 @@
 //   hand dock   your cards in one overlapping row
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
+import { Tip } from './ruletips.tsx';
+import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
@@ -170,12 +172,15 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
 
 // ---- top bar ---------------------------------------------------------------------------------
 
-export function TopBar({ round, rounds, children, badges, menu }: {
+export function TopBar({ round, rounds, children, badges, rules, onRulesOpen, menu }: {
   round: number;
   rounds: number;
   /** Chips after the round: trump, bid meter, … */
   children?: ReactNode;
-  badges?: { label: string; title: string }[];
+  badges?: readonly Badge[];
+  /** Everything that applies at this table, behind the Rules chip. */
+  rules?: readonly RuleTip[];
+  onRulesOpen?: ((open: boolean) => void) | undefined;
   /** The Menu button (GameMenu). */
   menu: ReactNode;
 }) {
@@ -184,18 +189,21 @@ export function TopBar({ round, rounds, children, badges, menu }: {
       <span className="round">Round {round} / {rounds}</span>
       {children}
       {badges && badges.length > 0 && <ModeBadges badges={badges} />}
-      <div className="bar-extra">{menu}</div>
+      <div className="bar-extra">
+        {rules && <Tip className="rules-chip" label="Rules" tips={rules} wide {...(onRulesOpen ? { onPin: onRulesOpen } : {})}><span aria-hidden="true">?</span> <span className="rules-chip-label">Rules</span></Tip>}
+        {menu}
+      </div>
     </header>
   );
 }
 
 /** The special modes in play. Phones show the first one and a "+N" chip that opens the rest. */
-function ModeBadges({ badges }: { badges: { label: string; title: string }[] }) {
+function ModeBadges({ badges }: { badges: readonly Badge[] }) {
   const [open, setOpen] = useState(false);
   return (
     <span className={`mod-badges ${open ? 'open' : ''}`}>
       {badges.map((b) => (
-        <span key={b.label} className="mod-badge" title={b.title}>{b.label}</span>
+        <Tip key={b.label} className="mod-badge" tips={b.tips}>{b.label}</Tip>
       ))}
       {badges.length > 1 && (
         <button className="mod-more" aria-expanded={open} aria-label={open ? 'Show fewer modes' : `Show all ${badges.length} modes`}

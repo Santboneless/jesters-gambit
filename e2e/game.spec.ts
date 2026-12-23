@@ -372,6 +372,78 @@ test('boss battles: progress is kept, and three lost battles open the next boss'
   await expect(page.getByText('1 of 9 beaten')).toBeVisible();
 });
 
+test('boss battles: every blow is shown once, the rules are at hand, and the battle can be restarted', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#story`);
+  await page.getByRole('button', { name: /^Grik/ }).click();
+  await page.getByRole('button', { name: 'Fight' }).click();
+
+  // Rules: the boss's first, then the normal game; Escape closes them.
+  await page.getByRole('button', { name: 'Rules', exact: true }).click();
+  await expect(page.locator('.tip-pop')).toContainText('Battle: Grik (Medium)');
+  await expect(page.locator('.tip-pop')).toContainText('20 + 10 per trick');
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.tip-pop')).toHaveCount(0);
+  await page.getByRole('button', { name: 'Grik: rules of this battle' }).hover();
+  await expect(page.locator('.tip-pop')).toContainText('dice duel');
+  await page.mouse.move(5, 5);
+  await expect(page.locator('.tip-pop')).toHaveCount(0);
+
+  // The numbers that float up when life is lost: at most one per side and round.
+  await page.evaluate(() => {
+    const w = window as unknown as { hits: string[] };
+    w.hits = [];
+    new MutationObserver((ms) => ms.forEach((m) => m.addedNodes.forEach((n) => {
+      if (n instanceof HTMLElement && n.classList.contains('life-hit')) w.hits.push(`${document.querySelector('.round')!.textContent} ${n.parentElement!.className}`);
+    }))).observe(document.body, { childList: true, subtree: true });
+  });
+  await autoplay(page, 4);
+  for (let round = 1; round <= 3; round++) {
+    const next = page.getByRole('button', { name: /^Next round/ });
+    await expect(next).toBeVisible({ timeout: 60_000 });
+    await page.waitForTimeout(500);
+    if (round < 3) await next.click();
+  }
+  const hits = await page.evaluate(() => (window as unknown as { hits: string[] }).hits.map((h) => h.replace(' low', '')));
+  expect(hits.length).toBeGreaterThan(0);
+  expect(new Set(hits).size).toBe(hits.length);
+
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await expect(page.locator('.round')).toHaveText(/Round 1/);
+  const you = page.getByRole('meter', { name: 'Life: You' });
+  expect(await you.getAttribute('aria-valuenow')).toBe(await you.getAttribute('aria-valuemax'));
+});
+
+test('boss battles: difficulties have their own stars, and the Wizard comes when all nine are beaten', async ({ browser }) => {
+  const page = await openPage(browser);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url);
+  const nine = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
+  // Lost three times to the last one: the next would open, but there is no next one yet.
+  await page.evaluate((ids) => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 3 } : { stars: { easy: 2 }, losses: 0 }])))), nine);
+  await page.goto(`${server.url}/#story`);
+  await expect(page.locator('.boss-tile')).toHaveCount(9);
+  await expect(page.getByText('0 of 9 beaten on Medium')).toBeVisible();
+  await page.getByRole('radio', { name: 'Easy' }).click();
+  await expect(page.getByText('8 of 9 beaten on Easy')).toBeVisible();
+
+  await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
+  await page.reload();
+  await expect(page.getByRole('dialog', { name: 'The Wizard appears' })).toBeVisible();
+  await page.getByRole('button', { name: 'Face him' }).click({ timeout: 15_000 });
+  await expect(page.getByRole('heading', { name: /The Wizard/ })).toBeVisible();
+  await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true');
+  await page.getByRole('radio', { name: 'Challenge' }).click();
+  await expect(page.getByText('They help the boss.')).toBeVisible();
+  // He is on the list from now on, and doesn't make his entrance again.
+  await page.getByRole('button', { name: 'All bosses' }).click();
+  await expect(page.locator('.boss-tile')).toHaveCount(10);
+  expect(errors).toEqual([]);
+});
+
 test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);

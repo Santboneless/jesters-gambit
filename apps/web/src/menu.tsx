@@ -12,6 +12,8 @@ export type MenuOptions = {
   title: string;
   /** Solo only: start again with the same players and settings. */
   onNewGame?: () => void;
+  /** Boss battles: what starting again is called there, and what it means. */
+  again?: { label: string; title: string; message: string };
   onRules?: () => void;
   onMainMenu: () => void;
   /** What leaving means (asked before leaving). No message: leave without asking (e.g. after the game). */
@@ -69,7 +71,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
           <p className="menu-sub muted">{options.title}</p>
           <nav className="menu-list" aria-label="Game menu">
             <button className="primary" data-autofocus onClick={close}>Resume game</button>
-            {options.onNewGame && <button onClick={() => go('new')}>New game</button>}
+            {options.onNewGame && <button onClick={() => go('new')}>{options.again?.label ?? 'New game'}</button>}
             <button onClick={() => go('scores')}>Scoreboard</button>
             <button onClick={() => go('sound')}>Sound</button>
             {options.onRules && (
@@ -106,9 +108,9 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
 
       {view === 'new' && (
         <ConfirmDialog
-          title="Start a new game?"
-          message="Same players and the same rules, freshly shuffled. This game's scores are lost."
-          confirmLabel="New game"
+          title={options.again?.title ?? 'Start a new game?'}
+          message={options.again?.message ?? "Same players and the same rules, freshly shuffled. This game's scores are lost."}
+          confirmLabel={options.again?.label ?? 'New game'}
           cancelLabel="Keep playing"
           onCancel={() => go('main')}
           onConfirm={() => {

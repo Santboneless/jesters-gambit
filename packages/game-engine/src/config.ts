@@ -65,6 +65,8 @@ export type ConfigOptions = {
   extraSuits?: ExtraSuit[];
   /** Cards per colour (EX3): ranks 1 … n in every colour instead of the mode's default. */
   cardsPerColour?: number;
+  /** Original mode: this many Wizards in the deck instead of 4 (a boss's house rule, D-075). */
+  wizards?: number;
   /** Fewer rounds than the deck allows (default: all of them). */
   rounds?: number;
 };
@@ -94,7 +96,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
   if (cpc !== undefined && (!Number.isInteger(cpc) || cpc < MIN_CARDS_PER_COLOUR || cpc > MAX_CARDS_PER_COLOUR)) {
     throw new Error(`cards per colour must be a whole number from ${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`);
   }
-  const customDeck = extra.length > 0 || cpc !== undefined;
+  const customDeck = extra.length > 0 || cpc !== undefined || options.wizards !== undefined;
   const withExtras = (d: DeckSpec): DeckSpec => (extra.length ? { ...d, extraSuits: [...extra] } : d);
 
   if (mode === 'original') {
@@ -102,7 +104,8 @@ export function createConfig(options: ConfigOptions): GameConfig {
       throw new Error(`original mode supports ${ORIGINAL_MIN_PLAYERS}–${ORIGINAL_MAX_PLAYERS} players`);
     }
     if (options.deck || options.preset) throw new Error('original mode uses the fixed 60-card deck');
-    deck = withExtras({ ...ORIGINAL_DECK, maxRank: cpc ?? ORIGINAL_DECK.maxRank });
+    deck = withExtras({ ...ORIGINAL_DECK, maxRank: cpc ?? ORIGINAL_DECK.maxRank, wizards: options.wizards ?? ORIGINAL_DECK.wizards });
+    validateDeck(deck);
     preset = customDeck ? 'custom' : 'original';
     rounds = Math.floor(deckSize(deck) / playerCount); // 60 cards: 20, 15, 12, 10
   } else {

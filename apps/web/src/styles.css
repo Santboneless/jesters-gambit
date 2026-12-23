@@ -766,6 +766,7 @@ h2.ribbon {
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; letter-spacing: 0.06em;
   text-transform: uppercase; padding: 2px 8px; background: var(--plum); color: var(--gold); border: 2px solid var(--ink);
 }
+button.mod-badge { min-height: 28px; box-shadow: none; cursor: help; }
 .mod-hint { margin: 0; max-width: 560px; font-size: 17px; color: var(--plum-light); }
 .modifiers legend { color: var(--plum-light); }
 .seat-extra { display: flex; justify-content: center; max-width: 100%; }
@@ -1475,7 +1476,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 .life-hit b { color: #ffe9a8; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 .life-hit b.heal { color: #9be38d; }
 @keyframes life-hit { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 14% { opacity: 1; transform: translateY(-4px) scale(1.15); } 24%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
-.battle-face { width: 52px; height: 48px; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; }
+button.battle-face { width: 52px; min-width: 0; height: 48px; min-height: 0; padding: 0; box-shadow: none; cursor: help; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; }
 .battle-face img { display: block; width: 100%; height: auto; margin-top: -6px; image-rendering: pixelated; }
 .battle-bar.fierce .battle-face { box-shadow: 0 0 0 3px #f08a24; }
 .battle-say {
@@ -1512,7 +1513,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
   .life-num { font-size: 13px; }
   .life-num b { font-size: 16px; }
   .life-bar { height: 12px; border-width: 2px; }
-  .battle-face { width: 38px; height: 36px; border-width: 2px; }
+  button.battle-face { width: 38px; height: 36px; border-width: 2px; }
   .battle-say { font-size: 16px; left: 0; right: 0; top: calc(100% + 10px); width: fit-content; max-width: 86%; margin: 0 auto; }
   .battle-say::before { left: calc(50% - 7px); top: -10px; border: 2px solid var(--ink); border-right: none; border-bottom: none; }
   .life-hit { font-size: 24px; }
@@ -1525,3 +1526,61 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
   .life-flash, .battle-say { animation: none; }
   .life-hit { animation-timing-function: steps(1); }
 }
+
+/* ---- rules at hand during a game (ruletips.tsx, D-076) ---- */
+button.rules-chip { display: inline-flex; align-items: center; gap: 6px; background: var(--paper-light); color: var(--ink); cursor: help; }
+button.rules-chip > span[aria-hidden] { font-weight: 700; }
+.bar-extra { display: inline-flex; align-items: center; gap: 8px; }
+.tip-pop {
+  position: fixed; left: 8px; top: 8px; z-index: calc(var(--z-modal) - 1); width: min(340px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+  padding: 12px 16px 14px; display: grid; gap: 10px; color: var(--ink); background: var(--paper-light);
+  border: 3px solid var(--ink); box-shadow: var(--shadow-drop); animation: modal-fade 0.12s ease-out;
+}
+.tip-pop.wide { width: min(480px, calc(100vw - 16px)); }
+.tip-rule h3 { margin: 0 0 2px; font-size: 20px; color: var(--crimson-dark); }
+.tip-rule ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 17px; line-height: 1.35; }
+
+/* ---- difficulty (story mode) ---- */
+.level-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
+.level-picker p { margin: 0; }
+.level-row { display: flex; flex-wrap: wrap; gap: 8px; }
+button.level { background: var(--paper-light); color: var(--ink); min-height: 40px; padding: 6px 16px; }
+button.level.on { color: #fff8e6; background: #2f8f45; }
+button.level.medium.on { background: #24549c; }
+button.level.hard.on { background: #b3281c; }
+button.level.challenge.on { background: #442b74; color: var(--gold); }
+
+/* ---- the Wizard: his tile, his page, his entrance (summon.tsx, D-075) ---- */
+button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0, 0 0 22px 4px rgba(122, 76, 255, 0.55); }
+.boss-tile.secret .stars svg { fill: rgba(255, 255, 255, 0.22); }
+.boss-tile.secret .stars svg.on { fill: #ffd23f; }
+.boss-meet.secret .boss-card .pcard { box-shadow: 0 0 0 3px #b18af0, 0 0 40px 10px rgba(122, 76, 255, 0.6); }
+.battle-bar.secret .life.boss .life-fill { background: linear-gradient(#a06bff 0 45%, #6334c4 45%); }
+.battle-bar.secret .battle-face { box-shadow: 0 0 0 3px #b18af0; }
+.summon { position: fixed; inset: 0; z-index: 55; overflow: hidden; cursor: pointer; background: radial-gradient(circle at 50% 46%, #2a1850 0, #120a26 46%, #07040f 100%); animation: modal-fade 0.5s ease-out; }
+.summon.rise { background: radial-gradient(circle at 50% 46%, rgba(66, 38, 122, 0.95) 0, rgba(12, 6, 28, 0.94) 60%); animation-duration: 0.2s; }
+.summon canvas { position: absolute; left: 0; top: 0; image-rendering: pixelated; }
+.summon-card { position: absolute; left: 0; top: 0; will-change: transform; }
+.summon-card .cardwrap { zoom: 0.62; }
+.summon-flash { position: absolute; inset: 0; z-index: 30; background: #fff; opacity: 0; pointer-events: none; animation: summon-flash 0.7s ease-out 1; }
+@keyframes summon-flash { 0% { opacity: 1; } 25% { opacity: 0.75; } 100% { opacity: 0; } }
+.summon-him { position: absolute; left: 50%; top: 46%; z-index: 20; transform: translate(-50%, -50%); }
+.summon-him .cardwrap { zoom: 1.5; }
+.summon-him .pcard { box-shadow: 0 0 0 2px #b18af0, 0 0 46px 14px rgba(122, 76, 255, 0.75); }
+.summon.rise .summon-him .cardwrap { zoom: 1.35; }
+.summon-words { position: absolute; left: 16px; right: 16px; bottom: 5vh; z-index: 40; min-height: 170px; display: grid; justify-items: center; align-content: start; gap: 10px; text-align: center; }
+.summon-words h1 { margin: 0; justify-content: center; font-size: clamp(38px, 7vw, 68px); color: #ffe27a; text-shadow: 0 4px 0 #442b74, 0 0 24px rgba(177, 138, 240, 0.8); }
+.summon-words h1 > span[aria-hidden] { display: inline-block; animation: summon-letter 0.4s cubic-bezier(0.2, 1.6, 0.4, 1) backwards; animation-delay: calc(0.5s + var(--i) * 0.06s); }
+.summon.rise .summon-words h1 > span[aria-hidden] { animation-delay: calc(0.15s + var(--i) * 0.03s); }
+@keyframes summon-letter { from { opacity: 0; transform: translateY(-26px) scale(1.9); } }
+.summon-words p { margin: 0; max-width: 620px; font-size: clamp(19px, 2.4vw, 24px); color: #f1e6ff; animation: modal-fade 0.5s ease-out; }
+@media (max-width: 699px), (max-height: 520px) {
+  .summon-card .cardwrap { zoom: 0.4; }
+  .summon-him .cardwrap, .summon.rise .summon-him .cardwrap { zoom: 1; }
+  button.rules-chip { min-height: 40px; min-width: 40px; padding: 6px 12px; justify-content: center; font-size: 18px; }
+  .rules-chip-label { display: none; }
+  .bar-extra { gap: 6px; }
+}
+@media (max-width: 640px) { button.level { padding: 6px 4px; flex: 1 1 auto; min-width: 0; font-size: 17px; } .level-row { gap: 6px; flex-wrap: nowrap; } }
+@media (max-height: 520px) { .summon-words { bottom: 1vh; min-height: 110px; } .summon-him { top: 34%; } }
+@media (prefers-reduced-motion: reduce) { .summon, .summon-words h1 > span[aria-hidden], .summon-words p { animation: none; } }

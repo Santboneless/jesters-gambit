@@ -723,3 +723,31 @@ export function cardSound(card: Card, el?: Element | null): () => void {
   duckMusic(special ? 0.25 : card.rank > 13 ? 0.38 : 0.5, moveOf(card).ms / 1000);
   return () => s?.stop();
 }
+
+/**
+ * The Wizard's own entrance (summon.tsx): nine cards fly in on a rising scale, the air tightens, and then the sky breaks.
+ * `flash`: when it breaks, in ms. `short`: he rises again in the middle of a battle.
+ */
+export function summonSound(flash: number, short = false): () => void {
+  const a = audio();
+  if (!a || a.ctx.state !== 'running' || getSoundSettings().muted) return () => {};
+  const s = new Snd(a.ctx, a.out, { id: 'summon', kind: 'wizard' }, a.ctx.currentTime + 0.03, 0.62, 0);
+  duckMusic(0.12, flash / 1000 + 3);
+  // Under everything a low fifth that opens up until the flash.
+  s.tone(0, flash - 40, [D4 / 4, D4 / 4, D4 / 2], { type: 'sawtooth', vol: 0.2, env: RISE, low: [160, 1500] });
+  s.tone(0, flash - 40, [semi(D4 / 4, 7), semi(D4 / 4, 7), semi(D4 / 2, 7)], { type: 'sawtooth', vol: 0.12, env: RISE, low: [160, 1200] });
+  s.noise(flash * 0.3, flash * 0.7 - 60, { f: [300, 900, 4200], q: 1.4, vol: 0.4, env: RISE });
+  if (!short) {
+    for (let i = 0; i < 9; i++) {
+      s.whoosh(350 + i * 130, 260, 0.16, 900 + i * 90);
+      s.tone(380 + i * 130, 420, semi(D4, [0, 3, 5, 7, 10, 12, 15, 17, 19][i]!), { type: 'triangle', vol: 0.12, wet: 0.5, pan: Math.sin(i * 2.1) * 0.6 });
+    }
+    s.choir(flash * 0.45, flash * 0.55, D4, [-12, 0, 3, 7], 0.12, { mouth: ['u', 'o', 'a'], env: RISE });
+    for (const at of [0.62, 0.8]) s.thunder(flash * at, 0.7, 0.25);
+  }
+  s.thud(flash, 2.4, 0.9);
+  s.thunder(flash, 2.2, 0.6);
+  s.choir(flash + 40, 1500, D4, [-24, -12, 0, 3, 7, 12], 0.16, { mouth: ['a', 'o', 'o'], env: [0.5, 1, 0.8, 0.5, 0] });
+  s.brass(flash + 40, 900, D4 / 2, [-12, 0, 3, 7], 0.2);
+  return () => s.stop();
+}

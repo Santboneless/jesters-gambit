@@ -85,6 +85,14 @@ bubble comes out beside that seat (on phones: below the face). Both bars empty t
 number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
+**Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Wizard** (D-075):
+purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
+one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own. With reduced
+motion only his card and words are shown.
+
+**Rules at hand** (`ruletips.tsx`, D-076): chips with a pop-up below them, short points only. Hover opens, a click or tap pins,
+Escape or a click elsewhere closes. On phones the Rules button is a "?" next to the menu.
+
 ## Tokens (`:root` in styles.css)
 
 | Group | Tokens |

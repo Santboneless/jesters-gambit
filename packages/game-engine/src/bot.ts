@@ -42,8 +42,8 @@ export type Persona = {
   nerve?: number;
   /** Tries out several bids in its head instead of using a rule of thumb. The number of imagined deals per bid. */
   sharp?: number;
-  /** Bids 0 whenever it thinks it can get away with it (this much of a trick or less, as a share of the round). */
-  zero?: number;
+  /** Always bids 0, unless the rules forbid it: then 1. */
+  zero?: boolean;
   /** What the points of other players are worth to it: 1 = as much as its own, −0.5 = glad to see them lose. */
   cares?: Readonly<Record<PlayerId, number>>;
   /** Imagined deals per move instead of the level's default. */
@@ -208,8 +208,8 @@ function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => n
     if (others.length > 0) est += Math.max(-0.5, Math.min(0.5, (expectedOthers - claimed) * 0.25));
   }
   est += persona.nerve ?? 0;
-  let bid = persona.zero !== undefined && est <= 0.5 + persona.zero * round ? 0 : Math.round(Math.max(0, est));
-  if (level === 'easy') {
+  let bid = persona.zero ? 0 : Math.round(Math.max(0, est));
+  if (level === 'easy' && !persona.zero) {
     const r = rng();
     if (r < 0.3) bid -= 1;
     else if (r > 0.75) bid += 1;
