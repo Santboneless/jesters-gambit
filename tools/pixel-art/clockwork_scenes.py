@@ -168,4 +168,41 @@ def _(a):  # the shelf of toys that didn't work
     a.f(el(19,2.6,3),'red',2); a.dots(((18,2),),'white',4); a.f(re(1,28,7,38),'teal',2); a.f(re(2,24,6,28),'teal',3); a.f(re(3,25,4,26),'ink',0); a.f(re(42,26,48,38),'red',1); a.f(el(45,24,3),'gold',2)
     for i in range(6): x=i*9-2; a.f(po((x,-1),(x+9,-1),(x+4.5,5)),('red','teal','gold')[i%3],2)
     a.f(re(0,60,48,70),'brown',0); a.dots(a.rand(24,0,60,48,70),'gold',2)
-assert set(SCENE) == set(range(1,14))|{'wizard','jester'}
+@scene(17)
+def _(a):  # on the wall of a fort, in the smoke of the evening gun
+    a.sky(0,1,2,3,('fire',2),('fire',3),y1=52); a.cloud(8,9,20,mat='dark',t=3,lo=2); a.cloud(40,15,20,mat='dark',t=3,lo=2); a.cloud(22,4,16,mat='dark',t=2,lo=1)
+    for x,h in ((4,14),(42,18)): a.tower(x,40-h,7,t=1,hi=2,lit=('fire',3))
+    a.f(cv(1,(24,2),(24,30)),'brown',1); a.f(po((24,2),(37,5),(33,8),(38,12),(24,11)),'suit',2); a.f(po((24,2),(37,5),(35,6),(24,4)),'suit',3)
+    for x in (-3,9,21,33,45): a.p(re(x,37,x+8,48),'stone',d=1,b=-.5)
+    a.f(re(0,44,48,70),'stone',1); a.bricks(re(0,44,48,70),'stone',0,6,10,2); a.f(re(0,44,48,45),'stone',3)
+    for x,y in ((3,57),(8,57),(5.5,53),(43,57),(39,57)): a.p(el(x,y,3),'iron',d=1.5,b=.4)
+
+@scene(18)
+def _(a):  # down among the pipes, where something hisses
+    a.f(re(0,0,48,70),'teal',0); a.bricks(re(0,0,48,70),'dark',1,6,10); a.f(el(24,24,17),'dark',0); a.p(el(24,24,19)&~el(24,24,16),'iron',d=2,b=-.2); a.f(el(24,25,13),'teal',0)
+    pipe(a,(-2,8),(12,8),(13,-2),w=5); pipe(a,(50,14),(38,13),(37,-2),w=5); pipe(a,(-2,44),(6,43),(6,72),w=6); pipe(a,(50,40),(42,41),(42,72),w=6); pipe(a,(-2,54),(50,57),w=5,b=-1)
+    flange(a,1,5,4,12); flange(a,34,3,41,6); flange(a,2,50,10,53); flange(a,38,47,46,50); a.p(el(4,30,4),'red',d=1,b=-.3); a.f(el(4,30,1.6),'teal',0); a.p(el(44,28,4),'gold',d=1); a.f(el(44,28,2.6),'bone',4); a.f(cv(1,(44,28),(42,26)),'red',2)
+    a.cloud(9,20,14,mat='white',t=2,lo=1); a.cloud(40,34,12,mat='white',t=2,lo=1); a.f(re(0,62,48,70),'green',0); a.dots(a.rand(24,0,62,48,70),'green',1); a.f(re(0,62,48,63),'green',2)
+
+@scene(21)
+def _(a):  # a parlour nobody has aired since the last waltz
+    a.f(re(0,0,48,70),'purple',0)
+    for x in range(2,48,8): a.f(re(x,0,x+3,60),'purple',1)
+    for x in range(3,48,8):
+        for y in range(4,58,9): a.dots(((x,y),(x-1,y+1),(x+1,y+1),(x,y+2)),'purple',2)
+    for x,s in ((0,1),(48,-1)):
+        a.p(po((x-s*2,-1),(x+s*9,-1),(x+s*6,24),(x+s*9,58),(x-s*2,58)),'red',d=3,b=-.6)
+        for d in (2,5): a.f(cv(1,(x+s*d,0),(x+s*(d-1),24),(x+s*d,58)),'red',0)
+        a.p(re(min(x-s*2,x+s*8),23,max(x-s*2,x+s*8),26),'gold',d=1,b=-.2)
+    for x,y in ((9,46),(39,42)): a.p(el(x,y,4),'dark',d=1,b=.2); a.f(el(x,y,1.5),'suit',2)
+    a.f(re(0,58,48,70),'brown',0); a.f(re(0,58,48,60),'brown',2); a.dots(a.rand(20,4,4,44,56),'glow',1); a.dots(a.rand(9,4,4,44,56),'glow',2)
+
+@scene(25)
+def _(a):  # the desert where the hours end up
+    a.sky(1,2,3,4,('gold',3),y1=48); a.disc(24,18,17,halo=3); wheel(a,24,18,15,'gold',3,4,n=18,tooth=2,spokes=6)
+    a.f(po((-8,54),(7,24),(22,54)),'fur',2); a.f(po((7,24),(22,54),(12,54)),'fur',1); a.f(po((30,54),(42,30),(56,54)),'fur',2); a.f(po((42,30),(56,54),(46,54)),'fur',1)
+    a.p(po((38,52),(39,14),(41.5,10),(44,14),(45,52)),'stone',d=1,b=-.1)
+    for y in range(17,48,6): a.f(cog(41.5,y,1.8,6,0,.7),'gold',1)
+    a.hills(50,'fur',3,2,.18); a.hills(56,'fur',2,2,.14); a.dots(a.rand(30,0,56,48,70),'fur',3); a.f(cog(6,57,6,9,8,1.6,2),'copper',1); a.f(re(0,60,13,64),'fur',2)
+
+assert set(SCENE) == set(range(1,14))|{17,18,21,25,'wizard','jester'}

@@ -192,9 +192,12 @@ the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 
 ## Themes (D-084)
 - `art/theme.ts` holds which look is worn (`jg-look` in localStorage, `<html data-look>`), loads a look's files on demand, and gives texts the right names (`say('a Wizard')`). `lookpicker.tsx` is the dialog.
 - `artKey(card)` is the key for everything about a character: `7` in the old kingdom, `clockwork:7` in the Clockwork Court. Pictures, moves, effects, sounds and loudness are looked up by it. No picture in the look: the old kingdom's key.
-- `useClassicLook()` keeps the old cast while a screen is open (rules, tutorial). Cards whose id starts with `boss-` are always the old kingdom's.
+- `useClassicLook()` keeps the old cast while a screen is open (rules, tutorial). Cards whose id starts with `boss-` are drawn by the boss's costume (`Pack.bosses`, `inCostume(boss)`); a boss without one comes as itself, from the old kingdom.
 - A look's `look.css` changes colours and pictures only, under `[data-look='…']`. Sizes and places stay the game's, so the layout tests hold for every look.
 - New art: see `tools/pixel-art/README.md`.
+
+## Boss entrance (D-086)
+`bossentrance.tsx`: `BossEntrance` lies over the page while the boss's page is put in below (`onCover`), `Versus` does the same with the table. Their looks (palette, particles, frame) are by theme in the same file; styles in `bossentrance.css`. A boss of a new theme needs nothing here.
 
 ## A steady table (D-085)
 Rows of the table: top bar, (life bars), arena `1fr`, action bar `--bar-h`, hand. Only the arena takes what is left, so everything else must have a height that is known when the round starts. New things for the action bar: one line fits (`--line-h`); a line that some rule needs all the time gets `extra-line`; anything bigger simply grows upwards over the table (`useBarOverflow` gives it a background). Never let a phase, a hint or an empty hand change a row's height: `e2e` has a test for it.

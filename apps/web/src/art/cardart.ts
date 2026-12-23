@@ -1,6 +1,6 @@
 // The pictures on the cards (D-061): decodes the generated grids (cards.ts), colours them for a suit and
 // paints them on small canvases, so a card in the page is one image instead of thousands of SVG shapes.
-import type { Card } from '@wizard/game-engine';
+import type { BossId, Card } from '@wizard/game-engine';
 import { mix, suitColours } from './Pixel.tsx';
 import { FIG, SCENE } from './cards.ts';
 import type { Part } from './cards.ts';
@@ -33,7 +33,8 @@ const NO_SUIT = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6
  */
 export function artKey(card: Card, look: LookId = activeLook()): string {
   const id = card.kind === 'number' ? String(card.rank) : card.kind;
-  if (card.id.startsWith('boss-')) return id; // the bosses are people of the old kingdom, in every look
+  // A boss without a costume in this look comes as itself, from the old kingdom.
+  if (card.id.startsWith('boss-') && !PACKS[look]?.bosses?.[card.id.slice(5) as BossId]) return id;
   return look !== 'medieval' && PACKS[look]?.cards[id] ? `${look}:${id}` : id;
 }
 function art(key: string): { pack: Pack; card: Pack['cards'][string] } {

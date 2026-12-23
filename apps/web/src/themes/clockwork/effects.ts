@@ -15,6 +15,8 @@ export const THINGS: Record<string, { rows: string[]; colours: Record<string, st
   shell: { rows: ['KKKKK', 'KabbK', 'KKKKK'], colours: { a: '#ffe27a', b: '#c98a1b' } },
   hour: { rows: ['.KKKKK.', 'KwwKwwK', 'KwwKwwK', 'KwwKKwK', 'KwwwwwK', '.KKKKK.'], colours: { w: '#fffaea' } },
   ticket: { rows: ['KKKKKKKK', 'KaaKaaaK', 'KabKbbaK', 'KaaKaaaK', 'KKKKKKKK'], colours: { a: '#fff1cf', b: '#c83930' } },
+  ball: { rows: ['.KKK.', 'KaabK', 'KabcK', 'KbccK', '.KKK.'], colours: { a: '#aab2c2', b: '#474c5c', c: '#2b2e3a' } },
+  tune: { rows: ['..KKKK', '..KaaK', '..KaKK', '.KKaK.', 'KaaaK.', 'KaaaK.', '.KKK..'], colours: { a: '#c4ffd8' } },
   glass: { rows: ['..K.', '.KaK', 'KabK', 'KbK.', '.K..'], colours: { a: '#ffffff', b: '#a6e8dc' } },
 };
 
@@ -108,6 +110,47 @@ export const CLOCKWORK_EFFECTS: Record<string, (f: Fx) => void> = {
     f.at(f.hit, () => { f.beam(16, -2, 172, 90, { ramp: ['#ffffff', '#fff6c8', '#ffe27a'], w: 11, life: 0.75 }); f.impact(16, 24, 1.6, FIRE); f.slam(16, 36, 1.6, 18); jet(f, -4, 28, 190, 26, 1.8); jet(f, 36, 28, -10, 26, 1.8); f.sparks(0, 36, 22, { v: [140, 320], dir: 200, spread: 50, ramp: FIRE, len: 9, g: 170 }); f.sparks(32, 36, 22, { v: [140, 320], dir: -20, spread: 50, ramp: FIRE, len: 9, g: 170 }); });
     f.during(f.hit, f.ms * 0.84, 45, () => { f.puffs(16 + rnd(-8, 8), 32, 3, { v: [80, 210], dir: 100, spread: 120, r: [1.8, 4.6], ramp: FIRE, drag: 2.6, life: [0.3, 0.6] }); f.behind(() => f.puffs(16 + rnd(-6, 6), -20, 2, { v: [90, 190], dir: -90, spread: 50, r: [2.6, 6], ramp: SOOT, g: -40, life: [0.5, 1] })); if (Math.random() < 0.5) f.throw('ember', 16, -18, 1, { v: [80, 180], dir: -90, spread: 80, g: 60 }); });
   },
+  17: (f) => {
+    f.during(60, f.hit - 40, 60, (k) => { f.throw('ember', 16, -8 + k * 12, 1, { v: [30, 90], dir: -90, spread: 150, g: 90 }); f.sparks(16, -8 + k * 12, 2, { v: [30, 100], ramp: FIRE, len: 3, g: 80 }); });
+    const shot = (x: number, y: number, dir: number, big: number) => {
+      f.glow(x, y, 26 * big, '#ffe65a', { a: 1, life: 0.3 }); f.behind(() => f.puffs(x, y, 16 * big, { v: [90, 250 * big], dir, spread: 60, r: [2, 5 * big], ramp: ['#fffbe0', '#ffe65a', ...SMOKE], drag: 3.2 }));
+      f.throw('ball', x, y, 1, { v: [300, 330], dir, spread: 4, g: 60, size: 1.5 * big, life: [0.6, 0.7], spin: 0 }); f.sparks(x, y, 10 * big, { v: [120, 280], dir, spread: 60, ramp: FIRE, len: 6 });
+    };
+    f.at(f.ms * 0.3, () => shot(2, -8, -112, 1)); f.at(f.ms * 0.44, () => shot(30, -8, -68, 1));
+    f.during(f.ms * 0.48, f.hit - 30, 60, () => { jet(f, 6, 24, 185, 2, 0.6); jet(f, 26, 24, -5, 2, 0.6); });
+    f.at(f.hit, () => { f.impact(16, 20, 1.7, FIRE); f.slam(16, 36, 1.4, 16); f.glow(16, 20, 60, '#ff9a2e', { a: 1, life: 0.6 }); f.ring(16, 20, 40, { ramp: CLOUD, w: 4, life: 0.6 }); f.behind(() => f.puffs(16, 20, 34, { v: [110, 300], r: [2.6, 7], ramp: ['#fffbe0', '#ffe65a', ...SMOKE], drag: 3, life: [0.5, 1.1] })); f.throw('ball', 16, 18, 3, { v: [220, 330], dir: -90, spread: 130, g: 200, size: 2, spin: 0 }); scrap(f, 16, 22, 9); });
+    f.during(f.hit + 120, f.ms * 0.9, 90, () => f.puffs(16 + rnd(-13, 13), rnd(-6, 14), 2, { v: [20, 60], dir: -90, spread: 50, r: [1.8, 4.4], ramp: SMOKE, g: -40, life: [0.5, 1] }));
+  },
+  18: (f) => {
+    f.during(f.ms * 0.12, f.hit - 40, 80, (k) => { const l = Math.random() < 0.5; jet(f, l ? 1 : 31, rnd(6, 22), l ? 190 : -10, 2 + 2 * k, 0.4 + k * 0.6); });
+    f.during(f.ms * 0.06, f.ms * 0.44, 110, () => f.sparks(16, -6, 2, { v: [30, 90], ramp: BRASS, len: 3, g: 120 }));
+    f.at(f.hit, () => {
+      f.glow(16, 10, 44, '#c4ffd8', { a: 1, life: 0.7 }); f.impact(16, 18, 1.2, ['#ffffff', '#c4ffd8', '#6fe0b0', '#2f9c86']); jet(f, 12, 18, 130, 18, 1.6); jet(f, 20, 18, 50, 18, 1.6); jet(f, 0, 14, 195, 16, 1.5); jet(f, 32, 14, -15, 16, 1.5); f.throw('cogS', 16, -4, 5, { v: [90, 200], dir: -90, spread: 120, g: 260, size: 1.2 });
+      f.throw('drop', 12, 22, 5, { v: [60, 150], dir: 110, spread: 50, g: 220, spin: 0, colours: ['#6fe0b0', '#c4ffd8'] });
+    });
+    // The glass fogs up.
+    f.during(f.hit + 60, f.ms * 0.86, 60, () => f.behind(() => f.puffs(16 + rnd(-26, 26), rnd(2, 32), 3, { v: [14, 50], dir: -90, spread: 160, r: [3, 7], ramp: STEAM, g: -16, life: [0.6, 1.1] })));
+    f.at(f.hit + 180, () => f.ring(16, 12, 44, { ramp: STEAM, w: 4, life: 0.8 }));
+  },
+  21: (f) => {
+    f.during(80, f.hit - 60, 130, () => f.throw('tune', rnd(-4, 36), 24, 1, { v: [20, 50], dir: -90, spread: 50, g: -20, spin: 0, wob: 3, size: 1.1, life: [0.9, 1.3] }));
+    f.at(f.ms * 0.16, () => f.sparks(22, 25, 6, { v: [30, 100], dir: -60, spread: 90, ramp: BRASS, len: 3 }));
+    f.during(f.ms * 0.2, f.hit, 70, (k) => { const a = k * 18; f.sparks(16 + Math.cos(a) * 22, 8 + Math.sin(a) * 20, 1, { v: [40, 80], dir: (a * 180) / Math.PI + 180, spread: 14, ramp: ['#ffffff', '#c4ffd8', '#6fe0b0'], len: 6, life: [0.3, 0.5] }); });
+    f.at(f.hit, () => { f.glow(16, 6, 60, '#c4ffd8', { a: 1, life: 1 }); f.throw('tune', 16, 6, 14, { v: [110, 260], g: -10, drag: 2.4, spin: 0, wob: 3, size: 1.6, life: [0.9, 1.4] }); f.behind(() => f.puffs(16, 10, 20, { v: [60, 180], r: [2, 5], ramp: ['#ffffff', '#c4ffd8', '#6fe0b0', '#2f9c86'], drag: 3, g: -30, life: [0.5, 1] })); f.impact(16, 8, 0.8, ['#ffffff', '#c4ffd8', f.c.light, f.c.main]); });
+    // The note goes out in rings, one after another.
+    for (let i = 0; i < 5; i++) f.at(f.hit + i * 125, () => f.ring(16, 6, 34 + i * 7, { ramp: i % 2 ? ['#ffffff', f.c.light, f.c.main] : ['#ffffff', '#c4ffd8', '#6fe0b0'], w: 2.6, life: 0.6, from: 12 }));
+    f.during(f.hit + 120, f.ms * 0.86, 100, () => { f.throw('glass', 16 + rnd(-24, 24), -14, 1, { v: [20, 60], dir: 90, spread: 60, g: 160, size: 1.2 }); f.throw('tune', 16 + rnd(-14, 14), 4, 1, { v: [60, 140], dir: -90, spread: 170, g: -20, spin: 0, wob: 3, size: 1.3 }); });
+  },
+  25: (f) => {
+    f.during(60, f.ms * 0.37, 45, (k) => { const a = k * k * 40; f.sparks(16 + Math.cos(a) * 20, 8 + Math.sin(a) * 20, 2, { v: [50, 120], dir: (a * 180) / Math.PI + 90, spread: 12, ramp: BRASS, len: 6, life: [0.2, 0.35] }); });
+    // Stopped: the hours hang in the air.
+    f.at(f.ms * 0.38, () => { f.glow(16, 8, 56, '#c4ffd8', { a: 0.8, life: 0.6 }); f.ring(16, 8, 46, { ramp: ['#ffffff', '#c4ffd8', '#6fe0b0'], w: 2, life: 0.4 }); for (let i = 0; i < 12; i++) f.throw('hour', 16 + 27 * Math.cos((i * Math.PI) / 6), 8 + 27 * Math.sin((i * Math.PI) / 6), 1, { v: [0, 1], g: 0, spin: 0, size: 1.5, life: [0.42, 0.42] }); });
+    f.at(f.hit, () => {
+      f.glow(16, 12, 90, '#fff6c8', { a: 1, life: 0.8 }); for (let i = 0; i < 12; i++) f.beam(16 + 18 * Math.cos((i * Math.PI) / 6), 8 + 18 * Math.sin((i * Math.PI) / 6), i * 30, i % 3 ? 22 : 40, { ramp: BRASS, w: i % 3 ? 2 : 4, life: 0.6 });
+      f.slam(6, 35, 1.3, 12); f.slam(26, 35, 1.3, 12); f.ring(16, 8, 58, { ramp: ['#ffffff', f.c.light, f.c.main], w: 4, life: 0.7 }); f.throw('hour', 16, 8, 12, { v: [170, 330], g: 60, drag: 2, spin: 9, size: 1.6, life: [0.8, 1.2] }); scrap(f, 16, 14, 14); f.behind(() => f.puffs(16, 30, 30, { v: [120, 300], dir: -90, spread: 200, r: [2, 5.6], ramp: ['#fff2b0', '#e4b066', '#bc7e40', '#87512a'], drag: 3, life: [0.5, 1] }));
+    });
+    f.during(f.hit + 60, f.ms * 0.88, 70, () => { f.puffs(16 + rnd(-26, 26), -20, 2, { v: [40, 90], dir: 90, spread: 14, r: [0.8, 1.8], ramp: ['#fff2b0', '#e4b066', '#bc7e40'], g: 90, solo: true, life: [0.5, 0.9] }); });
+  },
   wizard: (f) => {
     // The sphere draws everything in, then gives it back.
     f.during(120, f.hit - 60, 36, (k) => { const a = k * 23; const r = 40 * (1 - k * 0.72); f.sparks(16 + Math.cos(a) * r, 20 + Math.sin(a) * r, 2, { v: [60, 120], dir: (a * 180) / Math.PI + 165, spread: 16, ramp: ARC, len: 7, life: [0.22, 0.4] }); });
@@ -128,4 +171,4 @@ export const CLOCKWORK_EFFECTS: Record<string, (f: Fx) => void> = {
   },
 };
 
-export const CLOCKWORK_QUAKE: Record<string, 1 | 2> = { 6: 1, 7: 1, 9: 2, 12: 1, 13: 2, wizard: 2 };
+export const CLOCKWORK_QUAKE: Record<string, 1 | 2> = { 6: 1, 7: 1, 9: 2, 12: 1, 13: 2, 17: 2, 18: 1, 21: 1, 25: 2, wizard: 2 };

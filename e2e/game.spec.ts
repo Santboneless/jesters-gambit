@@ -7,7 +7,7 @@ import type { TestServer } from './server.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
-  server = await startServer(3199 + info.workerIndex);
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
 });
 /** Closed after each test: pages left open keep playing and slow down the tests after them. */
 const open: BrowserContext[] = [];
@@ -879,7 +879,7 @@ test('a big window is filled by the table: no towers, bigger cards than on a lap
   await expect.poll(width).toBeLessThan(big * 0.85);
 });
 
-test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; the bosses and the rules keep the old cast', async ({ browser }) => {
+test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; its own story bosses; the rules keep the old cast', async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
@@ -905,10 +905,15 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await page.locator('.rules-head button').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
-  // Story mode wears the theme too; its bosses are guests from the old kingdom.
+  // Story mode has bosses of its own in the theme, all ten of them.
+  const ids = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
+  await page.evaluate((all) => {
+    localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
+    localStorage.setItem('jg-wizard-seen', '1');
+  }, ids);
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-card, .cardwrap .pc-name').first()).toBeVisible();
-  await expect(page.locator('.cardwrap .pc-name').first()).toHaveText('Goblin');
+  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Chemist', 'Diver', 'Pipe Viper', 'Triplets', 'Timekeeper', 'Locomotive', 'Echo', 'Automaton', 'Inventor']);
+  await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Professor Nil', 'Captain Brine', 'Hissandra', 'The Triplets', 'Meridian', 'Number Thirteen', 'Miss Echo', 'The Automaton', 'The Inventor']);
   expect(await look()).toBe('clockwork');
 
   // In a game: the hand changes with the theme, and the game goes on.
@@ -973,3 +978,62 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
     }
   });
 }
+
+test('choosing a boss: it makes its entrance, once in full; any key skips it, and nothing moves with reduced motion (D-086)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${server.url}/#story`);
+  const grik = page.getByRole('button', { name: /^Grik/ });
+  const fight = page.getByRole('button', { name: 'Fight' });
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+
+  // The first time: the card flies out, he says his name, and the same greeting is on his page afterwards.
+  await grik.click();
+  await expect(page.locator('.be')).toBeVisible();
+  await expect(page.locator('.be-name')).toHaveText('Grik');
+  const line = await page.locator('.be-line').textContent();
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
+  await expect(page.locator('.be, .be-words')).toHaveCount(0, { timeout: 6_000 });
+  await expect(page.locator('.boss-quote')).toHaveText(line!);
+  await expect(fight).toBeFocused();
+
+  // You against him; a click goes straight to the table. A rematch doesn't show it again.
+  await fight.click();
+  await expect(page.locator('.vs-name')).toHaveText(['You', 'Grik']);
+  await page.waitForTimeout(300);
+  await page.locator('.vs').click();
+  await expect(page.locator('.vs')).toHaveCount(0, { timeout: 500 });
+  await expect(page.getByRole('meter', { name: 'Life: Grik' })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await page.waitForTimeout(200);
+  await expect(page.locator('.vs')).toHaveCount(0);
+
+  // The second time: the short one. Enter skips it and doesn't press the button below.
+  await page.reload();
+  await grik.click();
+  await expect(page.locator('.be-words.short')).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.be')).toHaveCount(0, { timeout: 500 });
+  await expect(fight).toBeFocused();
+  await expect(page.locator('.vs')).toHaveCount(0);
+
+  // Leaving with the back button in the middle of it leaves nothing behind.
+  await fight.click();
+  await expect(page.locator('.vs')).toBeVisible();
+  await page.evaluate(() => { location.hash = ''; });
+  await expect(page.locator('.vs')).toHaveCount(0);
+  await expect(page.locator('.home')).toBeVisible();
+
+  const still = await openPage(browser, { reducedMotion: 'reduce' });
+  await still.goto(`${server.url}/#story`);
+  await still.getByRole('button', { name: /^Grik/ }).click();
+  await expect(still.getByRole('button', { name: 'Fight' })).toBeFocused({ timeout: 500 });
+  await expect(still.locator('.be')).toHaveCount(0);
+  await still.getByRole('button', { name: 'Fight' }).click();
+  await expect(still.getByRole('meter', { name: 'Life: Grik' })).toBeVisible({ timeout: 1_000 });
+  expect(errors).toEqual([]);
+});
