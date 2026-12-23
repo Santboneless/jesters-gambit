@@ -85,18 +85,18 @@ Before the changes of D-068: side bets were made in 91–97% of rounds and earne
 
 ## 4. Boss battles
 
-`node tools/balance/bosses.ts [fights] [ids]` lets an easy, a medium and a hard bot fight every boss. Aim: the medium bot's share falls steadily from about 75% to 30%.
+`node tools/balance/bosses.ts [fights] [ids]` lets an easy, a medium and a hard bot fight every boss. Most people play somewhere between the easy and the medium bot (in the first playtest the first two bosses already won most battles). Aim since D-072: the first bosses are won most of the time even by the easy bot, the last ones by the medium bot about two times in three.
 
-| Boss | easy | medium | hard | rounds |
-|---|---|---|---|---|
-| Grik | 55% | 76% | 83% | 6.5 |
-| Wanda | 53% | 73% | 77% | 7.2 |
-| Sir Cole | 33% | 65% | 76% | 7.1 |
-| Szeth | 26% | 56% | 64% | 7.2 |
-| The Hydra | 11% | 54% | 66% | 7.4 |
-| Neferu | 20% | 48% | 55% | 7.1 |
-| Ignara | 14% | 43% | 43% | 7.3 |
-| Mortimer | 10% | 34% | 50% | 8.4 |
-| The Jester | 18% | 31% | 42% | 7.6 |
+| Boss | easy | medium | hard | rounds | medium before D-072 |
+|---|---|---|---|---|---|
+| Grik | 85% | 96% | 97% | 6.1 | 76% |
+| Wanda | 77% | 95% | 95% | 6.4 | 73% |
+| Sir Cole | 62% | 90% | 97% | 6.5 | 65% |
+| Szeth | 62% | 87% | 93% | 6.7 | 56% |
+| The Hydra | 55% | 88% | 95% | 6.8 | 54% |
+| Neferu | 53% | 86% | 88% | 6.4 | 48% |
+| Ignara | 46% | 80% | 81% | 6.7 | 43% |
+| Mortimer | 33% | 72% | 77% | 7.1 | 34% |
+| The Jester | 38% | 65% | 73% | 6.9 | 31% |
 
-(160–200 fights each.) People are not bots: if the group finds a boss too easy or too hard, change its `life` in `boss.ts`.
+(300 fights each, 150 for the hard bot; a few points up or down are chance.) If the group finds a boss too easy or too hard, change its `life` in `boss.ts`.

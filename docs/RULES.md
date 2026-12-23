@@ -99,7 +99,7 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 - **Stand-in bot:** when it is a disconnected player's turn, the game waits **15 s** (counted from the start of their turn, or from when they dropped if later). Then a **medium bot** plays for them, at bot speed, until they reconnect; the seat shows "BOT PLAYING". Their points count as theirs. The moment they are back, the bot steps aside.
 - If every human is disconnected, nothing moves until someone returns.
 - **Bots in a room:** the host can add computer players (easy, medium or hard) in the lobby; they count as players.
-- **Solo mode:** "Play vs bots" on the home page: you against 2–11 bots of one level, played in your browser.
+- **Solo mode:** "Play solo" on the home page, then **Free play**: you against 2–11 bots of one level, played in your browser.
 - Bots only know what a player in their seat would know (their own hand, the table, the bids; hard bots also remember the cards played earlier in the round). See D-024.
 
 ## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
@@ -183,9 +183,9 @@ A separate game, after the official spin-off. **You predict how many tricks you 
 9. **Winner:** the fewest penalty points. Players tied on the fewest share the win.
 10. Bots play each possible prediction out in their heads (40 imagined deals) and take the seals, or the black magician, that cost the least on average.
 
-## 11. Boss battles (solo, built 2026-12-22, D-070)
+## 11. Boss battles (Play solo → Story mode, built 2026-12-22, D-070)
 
-Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss, two others who only play cards).
+Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards).
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
 2. Whoever runs out of life first loses. If both fall in the same round, the side with the greater share of its life left before that round wins. After the last round the greater share wins.

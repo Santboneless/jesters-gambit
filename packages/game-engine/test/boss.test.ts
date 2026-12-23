@@ -43,6 +43,14 @@ describe('boss battles', () => {
     assert.deepEqual([hydra.blows[0]!.toYou, hydra.blows[0]!.toBoss], [30, 10]);
   });
 
+  test('the boss sits opposite you, whoever else is at the table', () => {
+    for (const boss of BOSSES) {
+      const ids = battlePlayers(boss, 'Sam').map((p) => p.id);
+      assert.equal(ids.indexOf(YOU_ID), 0);
+      assert.equal(ids.indexOf(BOSS_ID), ids.length / 2, boss.name);
+    }
+  });
+
   for (const boss of BOSSES) {
     test(`${boss.name} plays a whole battle with legal moves only`, () => {
       const rng = createRng(4);

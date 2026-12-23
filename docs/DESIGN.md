@@ -79,9 +79,10 @@ what you hear (the Hydra's three bites, the Archer's string and then the arrow h
 
 Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
 highlighted. **Meet:** the card plays its show, a line in a speech bubble, how it plays, its house rule, life. **Battle:**
-the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right
-next to its face, both bars emptying towards the edges. The bars move only when the round's last trick has been swept; the
-number floats up and a pale ghost shows what was lost. The boss speaks after every round from its face (about 5 s; on phones
+the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
+its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
+bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the
+number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
 ## Tokens (`:root` in styles.css)
@@ -140,8 +141,9 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
 | ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
-Menus keep the castle frame. Home: hero, then "Play with friends" and "Play against bots" side by
-side (stacked below 640 px). Solo setup and lobby: two columns down to 860 px; on phones the Start row
+Menus keep the castle frame. Home: hero, then "Solo" (left) and "Multiplayer" (right) side by
+side, stacked below 640 px, where an invited player gets Multiplayer first (D-073). "Play solo" opens two more panels of
+the same kind: "Story mode" and "Free play". Solo setup and lobby: two columns down to 860 px; on phones the Start row
 sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
 come first, then the players and "Add a computer player", then the rules.
 

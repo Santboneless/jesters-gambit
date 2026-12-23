@@ -27,7 +27,8 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: (page?: 'experimental') => void }) {
+/** `onExit`: to the home page. `onBack`: to the solo page. */
+export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
   const [solo, setSolo] = useState<Solo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -53,7 +54,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: (pa
     return () => clearTimeout(t);
   }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (!solo || !game) return <SoloSetup onStart={setSolo} onExit={onExit} onRules={onRules} />;
+  if (!solo || !game) return <SoloSetup onStart={setSolo} onBack={onBack} onRules={onRules} />;
 
   const view = getPlayerView(game, YOU);
   const act = (a: ClientAction) => {
@@ -79,7 +80,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: (pa
       error={error}
       seatTags={tags}
       menu={{
-        title: `Solo vs ${solo.players.length - 1} bots`,
+        title: `Free play vs ${solo.players.length - 1} bots`,
         onNewGame: restart,
         onRules: () => onRules(),
         onMainMenu: onExit,
@@ -110,7 +111,7 @@ export function SoloMode({ onExit, onRules }: { onExit: () => void; onRules: (pa
   );
 }
 
-function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; onExit: () => void; onRules: (page?: 'experimental') => void }) {
+function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
@@ -153,8 +154,8 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
   return (
     <div className="setup setup-wide">
       <header className="setup-head">
-        <h1>Play against bots <span className="tag">solo</span></h1>
-        <p className="muted">Right here in your browser. Bots only see what a player in their seat would see.</p>
+        <h1>Free play <span className="tag">solo</span></h1>
+        <p className="muted">You against bots, with the rules you like. Bots only see what a player in their seat would see.</p>
       </header>
       <div className="setup-cols">
         <div className="setup-col">
@@ -199,7 +200,7 @@ function SoloSetup({ onStart, onExit, onRules }: { onStart: (s: Solo) => void; o
           Start: you vs {botCount} {BOT_LEVEL_INFO[level].title.toLowerCase()} bots
         </button>
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>
-        <button onClick={onExit}>Back</button>
+        <button onClick={onBack}>Back</button>
       </div>
     </div>
   );

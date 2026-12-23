@@ -385,7 +385,7 @@ function BaseRules({ onExperimental }: { onExperimental: () => void }) {
           <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
-          <li>Want to play alone, or try the rules first? <b>Play vs bots</b> on the home page.</li>
+          <li>Want to play alone, or try the rules first? <b>Play solo</b> on the home page.</li>
           <li>In a game, the <b>Menu</b> button (top right) has the scoreboard, the sound settings and the way out.</li>
           <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
         </ul>

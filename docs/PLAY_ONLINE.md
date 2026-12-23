@@ -47,7 +47,7 @@ To stop, press `Ctrl+C` in both windows.
 - **The link changes every time** you start the tunnel. Send the new one each game night. A fixed link needs a free Cloudflare account and a domain; that can come later.
 - **Your PC must stay on and awake** during the game. Check the Windows sleep settings.
 - **Refresh or lost connection:** the page reconnects automatically and the player gets their seat and cards back. If someone is offline on their turn for 15 seconds, a medium bot plays for them ("BOT PLAYING") until they return.
-- **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Play vs bots* on the home page is a solo game in the browser.
+- **Not enough friends?** The host can add bots (easy, medium or hard) in the lobby. Bots also run without a tunnel: *Play solo* → *Free play* on the home page is a solo game in the browser.
 - **Switched device (e.g. laptop → phone)?** Open the invite link, enter **the same name**, click **Join**. That reclaims the offline seat.
 - **Someone has to leave for good?** The host opens **Menu → End game for everyone** to return everyone to the lobby. Any player can leave with **Menu → Main menu**; a bot plays their seat until they rejoin with the same name.
 - **Two games:** in the lobby the host picks the house rules; everything else (modifiers, deck and length, and the **Wizard Extreme** game for 3–5 players) is under **Experimental game modes**.
@@ -55,7 +55,7 @@ To stop, press `Ctrl+C` in both windows.
 - **Rounds move on by themselves:** 6 seconds after a round's last card the server deals the next round; in between you see the scores. Nobody needs to click.
 - **Sound and music:** the speaker button (top right, outside games; in a game it is **Menu → Sound**) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
 - **New players:** the **How to play** button (home, lobby and the in-game Menu) opens an illustrated rules guide without leaving the room.
-- **Practice alone:** *Play vs bots* on the home page.
+- **Practice alone:** *Play solo* on the home page.
 - The trycloudflare.com quick tunnel is meant for testing. It's fine for friends, but there's no uptime guarantee. The plan for a permanent setup is in `docs/ROADMAP.md`.
 
 ## Developing (hot reload)

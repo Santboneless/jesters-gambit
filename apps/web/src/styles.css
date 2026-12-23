@@ -184,6 +184,13 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .panel.choice > p { margin: 0; }
 .panel.choice > button { font-size: 22px; min-height: 52px; }
 .choice-art { flex: 1; display: grid; place-items: center; min-height: 72px; }
+.choice-note { margin-top: auto !important; }
+.card-fan { flex: 1; display: flex; justify-content: center; align-items: center; min-height: 150px; }
+.card-fan .cardwrap { zoom: 0.62; }
+.card-fan .cardwrap:first-child { rotate: -9deg; translate: 34px 10px; }
+.card-fan .cardwrap:nth-child(2) { z-index: 1; }
+.card-fan .cardwrap:last-child { rotate: 9deg; translate: -34px 10px; }
+.choice-art .card-fan { translate: 0 -8px; }
 .join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 .join-row button { min-width: 88px; }
 .home-foot { display: flex; justify-content: center; }
@@ -206,6 +213,12 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   .hero .showcase .cardwrap { zoom: 0.32; }
   .hero-line { font-size: 18px; }
   .choice-art { display: none; }
+  /* Someone who comes with an invite link wants to join first. */
+  .choices.invited > :last-child { order: -1; }
+  .card-fan { min-height: 86px; }
+  .card-fan .cardwrap { zoom: 0.34; }
+  .solo-menu .panel.choice { gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-4); }
+  #solo-free ~ .choice-note { display: none; }
   /* The Start button stays at the bottom of the screen while you scroll the settings. */
   .setup-actions {
     position: sticky; bottom: 0; z-index: 5; margin: 0 -8px; padding: var(--sp-2) 8px;
@@ -1441,7 +1454,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 .seat-tag.boss { font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 0 5px; background: var(--crimson-dark); color: var(--cream); }
 .battle-bar {
   position: relative; z-index: calc(var(--z-overlay) + 1);
-  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-4); align-items: center;
+  display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); align-items: center;
 }
 .life { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
 .life-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -1466,12 +1479,13 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 .battle-face img { display: block; width: 100%; height: auto; margin-top: -6px; image-rendering: pixelated; }
 .battle-bar.fierce .battle-face { box-shadow: 0 0 0 3px #f08a24; }
 .battle-say {
-  position: absolute; right: 0; top: calc(100% + 10px); margin: 0; max-width: min(340px, 80%); padding: 6px 12px; font-size: 19px;
+  /* Beside the boss's seat, which is at the top of the table (its plaque is about 210 px wide). */
+  position: absolute; left: calc(50% + 122px); top: calc(100% + 26px); margin: 0; max-width: 300px; padding: 6px 12px; font-size: 19px;
   background: #fffaf0; border: 3px solid var(--ink); box-shadow: var(--shadow-drop-s); pointer-events: none; animation: modal-pop 0.18s ease-out;
 }
 .battle-say::before {
-  content: ''; position: absolute; right: 16px; top: -10px; width: 14px; height: 14px; background: #fffaf0;
-  border: 3px solid var(--ink); border-right: none; border-bottom: none; transform: rotate(45deg);
+  content: ''; position: absolute; left: -10px; top: 10px; width: 14px; height: 14px; background: #fffaf0;
+  border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
 .battle-damage { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 22px; }
 .battle-end { display: grid; justify-items: center; gap: var(--sp-3); }
@@ -1499,7 +1513,8 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
   .life-num b { font-size: 16px; }
   .life-bar { height: 12px; border-width: 2px; }
   .battle-face { width: 38px; height: 36px; border-width: 2px; }
-  .battle-say { font-size: 16px; }
+  .battle-say { font-size: 16px; left: 0; right: 0; top: calc(100% + 10px); width: fit-content; max-width: 86%; margin: 0 auto; }
+  .battle-say::before { left: calc(50% - 7px); top: -10px; border: 2px solid var(--ink); border-right: none; border-bottom: none; }
   .life-hit { font-size: 24px; }
   .battle-say.greet { display: none; }
   .has-banner .arena { margin-top: 0; }

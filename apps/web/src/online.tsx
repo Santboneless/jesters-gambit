@@ -1,4 +1,5 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
+import { CardFan } from './solomenu.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
@@ -24,6 +25,12 @@ const SHOWCASE: Card[] = [
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
+const SOLO_CARDS: Card[] = [
+  { id: 'solo-goblin', kind: 'number', suit: 'clubs', rank: 2 },
+  { id: 'solo-jester', kind: 'jester' },
+  { id: 'solo-dragon', kind: 'number', suit: 'hearts', rank: 13 },
+];
+
 /** No connection after this long on first load: probably a sleeping free server waking up (B4). */
 const WAKE_HINT_AFTER_MS = 4000;
 
@@ -40,7 +47,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onBosses, onRules }: { onSolo: () => void; onBosses: () => void; onRules: (page?: 'experimental') => void }) {
+export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page?: 'experimental') => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
@@ -125,7 +132,7 @@ export function Online({ onSolo, onBosses, onRules }: { onSolo: () => void; onBo
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onBosses={onBosses} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} />
         )}
       </>
     );
@@ -198,14 +205,13 @@ export function Online({ onSolo, onBosses, onRules }: { onSolo: () => void; onBo
   );
 }
 
-function Home({ send, error, connected, waking, onSolo, onBosses, onRules }: {
+function Home({ send, error, connected, waking, onSolo, onRules }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
   /** No connection yet after a few seconds: a free host is probably starting up (B4). */
   waking: boolean;
   onSolo: () => void;
-  onBosses: () => void;
   onRules: (page?: 'experimental') => void;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
@@ -241,16 +247,22 @@ function Home({ send, error, connected, waking, onSolo, onBosses, onRules }: {
         <p className="hero-line">Bid exactly the tricks you'll win. Wizards always win, Jesters never do.</p>
       </header>
 
-      <div className="choices">
-        <section className="panel choice" aria-labelledby="choice-friends">
-          <h2 id="choice-friends">Play with friends</h2>
-          <p className="muted">Create a room and send the link, or join with a code.</p>
+      <div className={`choices ${invited ? 'invited' : ''}`}>
+        <section className="panel choice" aria-labelledby="choice-solo">
+          <h2 id="choice-solo">Solo</h2>
+          <p className="muted">Story mode with nine bosses, or free play against bots.</p>
+          <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
+          <button className={invited ? '' : 'primary'} onClick={onSolo}>Play solo</button>
+        </section>
+        <section className="panel choice" aria-labelledby="choice-multi">
+          <h2 id="choice-multi">Multiplayer</h2>
+          <p className="muted">Create a room and send your friends the link, or join with a code.</p>
           <label>
             Your name
             <input
               value={name}
               maxLength={20}
-              autoFocus
+              autoFocus={invited}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
               placeholder="e.g. Sam"
@@ -276,13 +288,6 @@ function Home({ send, error, connected, waking, onSolo, onBosses, onRules }: {
               {waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
             </p>
           )}
-        </section>
-        <section className="panel choice" aria-labelledby="choice-bots">
-          <h2 id="choice-bots">Play against bots</h2>
-          <p className="muted">Solo, right here: a normal game at three levels, or battles against nine bosses.</p>
-          <div className="choice-art" aria-hidden="true"><Sprite rows={EMBLEM} size={96} /></div>
-          <button className="primary" onClick={onSolo}>Play vs bots</button>
-          <button onClick={onBosses}>Boss battles</button>
         </section>
       </div>
 
