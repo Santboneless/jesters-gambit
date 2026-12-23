@@ -2,9 +2,9 @@
 import { ARC, CLOUD, DUST, FIRE, HOLY, PARTY, SMOKE, SOOT, WATER, rnd } from '../../fx/cardfx.ts';
 import type { Fx, Ramp } from '../../fx/cardfx.ts';
 
-const STEAM: Ramp = ['#ffffff', '#f1f0f4', '#d6d4e0', '#b3b0c4'];
-const BRASS: Ramp = ['#fffbe0', '#ffe27a', '#e6a52c', '#a3621b'];
-const COPPER: Ramp = ['#fff1d8', '#f2a86a', '#c2623c', '#88382a'];
+export const STEAM: Ramp = ['#ffffff', '#f1f0f4', '#d6d4e0', '#b3b0c4'];
+export const BRASS: Ramp = ['#fffbe0', '#ffe27a', '#e6a52c', '#a3621b'];
+export const COPPER: Ramp = ['#fff1d8', '#f2a86a', '#c2623c', '#88382a'];
 
 export const THINGS: Record<string, { rows: string[]; colours: Record<string, string> }> = {
   cog: { rows: ['...KKK...', '.KKKaKKK.', '.KaaaabK.', 'KKaaKabKK', 'KaaK.KbbK', 'KKabKbbKK', '.KabbbcK.', '.KKKbKKK.', '...KKK...'], colours: { a: '#ffe27a', b: '#e0a02c', c: '#a3621b' } },
@@ -21,9 +21,9 @@ export const THINGS: Record<string, { rows: string[]; colours: Record<string, st
 };
 
 /** A jet of steam out of a valve. */
-const jet = (f: Fx, x: number, y: number, dir: number, n: number, power = 1) =>
+export const jet = (f: Fx, x: number, y: number, dir: number, n: number, power = 1) =>
   f.puffs(x, y, n, { v: [90 * power, 220 * power], dir, spread: 26, r: [1.4, 3.8], ramp: STEAM, drag: 3, g: -30, life: [0.3, 0.7] });
-const scrap = (f: Fx, x: number, y: number, n: number, dir = -90, spread = 170) => {
+export const scrap = (f: Fx, x: number, y: number, n: number, dir = -90, spread = 170) => {
   f.throw('cog', x, y, n * 0.5, { v: [90, 230], dir, spread, g: 260, spin: 14, size: 1.3, life: [0.8, 1.3] });
   f.throw('cogS', x, y, n * 0.5, { v: [90, 240], dir, spread, g: 260, spin: 16, size: 1.2, life: [0.8, 1.2] });
   f.throw('screw', x, y, n * 0.6, { v: [110, 260], dir, spread, g: 280, spin: 18, size: 1.1, life: [0.7, 1.1] });

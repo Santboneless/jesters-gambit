@@ -7,7 +7,9 @@ import { LEVEL, SCORES } from '../../fx/cardsounds.ts';
 import { BOSSES, STORY } from './bosses.ts';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import * as fx from './effects.ts';
+import * as machines from './machines.ts';
 import { CLOCKWORK_MOVES } from './moves.ts';
+import * as powers from './powers.ts';
 import { BRASS, COG, EMBLEM, TOWER, TOWER_PALETTE } from './skin.ts';
 import { LEVELS, SOUNDS } from './sounds.ts';
 import './look.css';
@@ -19,5 +21,13 @@ Object.assign(EFFECTS, named(fx.CLOCKWORK_EFFECTS));
 Object.assign(QUAKE, named(fx.CLOCKWORK_QUAKE));
 Object.assign(SCORES, named(SOUNDS));
 Object.assign(LEVEL, named(LEVELS));
+for (const high of [machines, powers]) {
+  Object.assign(MOVES, named(high.MOVES));
+  Object.assign(SPRITES, high.THINGS);
+  Object.assign(EFFECTS, named(high.EFFECTS));
+  Object.assign(QUAKE, named(high.QUAKE));
+  Object.assign(SCORES, named(high.SOUNDS));
+  Object.assign(LEVEL, named(high.LEVELS));
+}
 
 export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, brass: BRASS } };

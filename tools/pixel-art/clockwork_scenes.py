@@ -206,3 +206,5 @@ def _(a):  # the desert where the hours end up
     a.hills(50,'fur',3,2,.18); a.hills(56,'fur',2,2,.14); a.dots(a.rand(30,0,56,48,70),'fur',3); a.f(cog(6,57,6,9,8,1.6,2),'copper',1); a.f(re(0,60,13,64),'fur',2)
 
 assert set(SCENE) == set(range(1,14))|{17,18,21,25,'wizard','jester'}
+
+import clockwork_machines_scenes, clockwork_powers_scenes
