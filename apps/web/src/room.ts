@@ -1,4 +1,4 @@
-// A small painter for the room behind the table (D-090): everything is put down as "material and brightness", lamps add
+// A small painter for the room behind the table (D-092): everything is put down as "material and brightness", lamps add
 // their light at the end, and only then it becomes colours, in big pixels. So wall, floor and table share one light.
 // A look brings its room (Room) and its table (TableLook); the same painting paints the few parts that move, frame by frame.
 import type { Grid } from './art/data.ts';

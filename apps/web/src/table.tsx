@@ -22,7 +22,7 @@ import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useWheelPlace } from './shell.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -405,12 +405,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // Trump comes up in the middle and flies to its chip, before the first bid of every round.
   const noBids = view.players.every((p) => p.bid === null);
   const reveal = useTrumpReveal(view, coach ? coach.point === 'trump' : noBids && (view.phase === 'bidding' || view.phase === 'chooseTrump'), view.currentTrick.length > 0);
-  // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
-  const trickRef = useRef<HTMLElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
-  const seating = useSeating(arenaRef, spots, compact, { ...(n > 6 ? { w: 158, h: 54 } : { w: 212, h: 64 }), phone: 48 });
-  const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
   ) : null;
@@ -422,15 +418,21 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   useBarOverflow(barRef);
   /** Nothing to do or to read in the action bar: the round's results lie over it. */
   const idle = roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach;
+  // The words lie on the table, except where they need more room than it has, or where the results lie over it.
+  const short = useShortScreen();
+  const apart = short || !!coach || (roundOver && !endHolding && !idle);
   const m = view.config.modifiers;
   // These have a line to say in the action bar in every round: it gets the room from the start.
   const blind = m?.halfBlind || view.wild === 'halfBlind';
   const chaos = m?.chaos || view.wild === 'chaos';
   const marked = m?.sideBets || m?.doubleEdge || view.wild === 'sideBets' || view.wild === 'doubleEdge';
   const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
+  // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
+  const more = chaos || marked || view.teamScores ? 22 : 0;
+  const seating = useSeating(arenaRef, spots, compact, apart, { ...(n > 6 ? { w: 158, h: 54 + more } : { w: 212, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coach ? `has-coach ${coach.loose ? '' : 'no-wheel'} ${roundOver && !endHolding ? 'coach-end' : ''}` : ''} ${view.phase === 'duel' ? 'has-duel' : ''} ${compact && wheelPlace === 'bar' ? 'wheel-in-bar' : ''}`} ref={tableRef}
-      style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coach ? `has-coach ${coach.loose ? '' : 'no-wheel'} ${roundOver && !endHolding ? 'coach-end' : ''}` : ''} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''}`} ref={tableRef}
+      style={{ ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
@@ -457,7 +459,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       {banner?.(!endHolding)}
 
       <TableScene table={seating.table} arena={arenaRef} />
-      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.vars}>
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} data-table={seating.table ? Object.values(seating.table).map(Math.round).join(' ') : undefined}>
         {/* Desktop: plaques around the oval. Phones (and 7–12 players on phones, X02): a strip of chips. */}
         <section className="shields seats" aria-label="Scoreboard" ref={seatsRef}>
           {view.players.map((p) => (
@@ -509,7 +511,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           ))}
         </section>
 
-        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef}
+        <section className="trick"
           aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
@@ -518,10 +520,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} places={seating.places} you={view.you} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
+            <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
               sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
-          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
         {reveal.card}
@@ -556,8 +557,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
 
       <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${idle ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite" ref={barRef}>
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
-            It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
-        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
+            It has its place above the prompt, and is there only while someone has to move. */}
+        {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {coach && (
             <div className={`coach ${coach.no ? 'no' : ''}`} key={coach.id}>

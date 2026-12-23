@@ -1,4 +1,4 @@
-// The table you sit at and the room around it (D-089, D-090): a picture in the background, painted once in big pixels for
+// The table you sit at and the room around it (D-089, D-092): a picture in the background, painted once in big pixels for
 // the size of the window (room.ts), with a few small parts that move. Cards, name plates and words stand in front of it.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EMBLEM } from './art/data.ts';

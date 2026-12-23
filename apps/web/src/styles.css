@@ -998,7 +998,7 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 
 /* =================================================================================================
    GAME SCREEN (shell.tsx; table.tsx and extreme.tsx). One viewport, no page scroll:
-     top bar · arena (seats around an oval table, the trick in the middle) · action bar · hand dock
+     top bar · arena (the table, everybody's card in front of them, the action bar in its middle) · hand dock
    Phones (< 700 px wide) and short screens: the seats become a strip of chips. See docs/DESIGN.md.
    ================================================================================================= */
 
@@ -1025,27 +1025,32 @@ body.game-screen .tower { display: none; }
   /* The action bar has a fixed height (D-085): nothing that happens in a round makes the table bigger or smaller. */
   --wheel-h: calc(74px * var(--t, 1)); --line-h: calc(52px * var(--t, 1)); --more-h: 0px;
   --bar-h: calc(var(--wheel-h) + var(--line-h) + var(--more-h));
-  display: grid; grid-template-rows: auto minmax(0, 1fr) var(--bar-h) auto; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
 }
+/* The words lie in the middle of the table, above your card (--words-…: tablelayout.ts). `apart`: in a row of their own between table and hand. */
+.table.game > .arena { grid-row: -3; }
+.table.game > .actionbar { grid-row: -3; margin-bottom: var(--words-b, 0px); }
+.table.game > .hand.dock { grid-row: -2; }
+.table.game.apart { grid-template-rows: auto minmax(0, 1fr) var(--bar-h) auto; }
+.table.game.apart > .arena { grid-row: -4; }
+.table.game.apart > .actionbar { margin-bottom: 0; }
 .table.game.extra-line { --more-h: calc(30px * var(--t, 1)); }
 .table.game.has-coach { --line-h: calc(84px * var(--t, 1)); --more-h: 0px; }
 .table.game.no-wheel { --wheel-h: 0px; --line-h: calc(104px * var(--t, 1)); }
 .table.game > * { grid-column: 1; }
 /* The end of a lesson: the results lie over table and action bar, the Jester speaks where your cards were. */
-.coach-end .actionbar { grid-row: 4; align-self: center; --wheel-h: 0px; min-height: 0; }
-.coach-end .hand.dock { grid-row: 4; visibility: hidden; }
-.coach-end .table-overlay { grid-row: 2 / 4; }
+.table.game.coach-end > .actionbar { grid-row: -2; align-self: center; --wheel-h: 0px; min-height: 0; }
+.coach-end .hand.dock { visibility: hidden; }
+.coach-end .table-overlay { grid-row: 2 / -2; }
 .table.game.has-duel { --bar-h: auto; }
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
 @media (max-height: 700px) and (min-width: 700px) {
   .table.game { --hand-zoom: 0.52; }
 }
-/* Tablets in portrait (e.g. 820x1180): the table would be a tall, narrow oval with the trick
-   spread far apart. Its height is capped near its width; the hand and the trick get bigger. */
+/* Tablets in portrait (e.g. 820x1180): room for bigger cards in your hand. */
 @media (min-width: 700px) and (orientation: portrait) and (min-height: 900px) {
   .table.game { --hand-zoom: 0.8; }
-  .table.game .arena { height: 100%; max-height: 76vw; align-self: center; }
 }
 
 /* ---- top bar ---- */
@@ -1139,6 +1144,7 @@ button.mod-more {
 .dealer svg { width: 100%; height: 100%; display: block; }
 .arena .seat .dealer { flex: none; width: 20px; height: 20px; }
 .arena .seat .seat-stats { grid-column: 2; font-size: 14px; color: var(--muted); }
+.arena .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .arena .seat .seat-extra { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 3px; }
 .arena .seat-score { display: none; }
 .arena .seat .turn-flag { display: none; }
@@ -1220,7 +1226,7 @@ button.mod-more {
   100% { transform: perspective(800px) translate(var(--wx), var(--wy)) scale(var(--ws)) rotateX(56deg); opacity: 0; }
 }
 .table-note {
-  position: absolute; left: 50%; top: 50%; translate: -50% -50%; z-index: 4; margin: 0; white-space: nowrap;
+  position: absolute; left: 50%; bottom: calc(var(--words-b, 0px) + var(--bar-h) + 10px); translate: -50% 0; z-index: 4; margin: 0; white-space: nowrap;
   padding: 2px 12px; font-size: 18px; background: var(--paper-light); border: 2px solid var(--ink); box-shadow: var(--shadow-drop-s);
 }
 .actionbar h2.trick-note { color: var(--crimson-dark); }
@@ -1260,6 +1266,9 @@ button.mod-more {
   align-items: start; align-content: end; gap: 0 var(--sp-2); min-height: var(--bar-h); text-align: center;
   align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */
 }
+.table.game:not(.apart) > .actionbar { justify-self: center; width: min(100%, var(--words-w, 100%)); }
+.table.game.no-trick:not(.apart) > .actionbar { width: min(100%, var(--words-wide, 100%)); }
+.actionbar.high .wheel-slot { visibility: hidden; }
 .actionbar.over { z-index: 6; } /* a panel over the edge of the table lies in front of the turn wheel too */
 /* The words lie on a sheet of their own, in front of the table. */
 .actionbar.coached .action-main { width: min(1130px, 100%); }
@@ -1277,11 +1286,10 @@ button.mod-more {
 .action-main > .coach { flex: 0 1 min(900px, 100%); }
 .action-main > p { margin: 0; }
 .action-main > h2, .action-main > .follow-note { min-height: calc(48px * var(--t, 1)); display: flex; align-items: center; justify-content: center; }
-.extreme .actionbar:has(.xpredict) .action-main { grid-column: 2; }
 .action-main:empty { display: none; }
 .actionbar.idle { visibility: hidden; }
 .action-aside {
-  grid-column: 3; grid-row: 1 / span 2; align-self: end; display: grid; gap: 6px; padding: 8px 12px; text-align: left; font-size: 15px; line-height: 1.3;
+  grid-column: 1 / -1; grid-row: 3; justify-self: center; max-width: calc(780px * var(--t, 1)); display: grid; gap: 4px; margin-top: 6px; padding: 6px 14px; font-size: 15px; line-height: 1.3;
   background-color: var(--paper); border: 3px solid var(--ink); box-shadow: 0 4px 0 #0f0b09;
 }
 .action-aside p { margin: 0; }
@@ -1384,6 +1392,7 @@ button.mod-more {
   .arena .seat-score { display: block; grid-column: 2; grid-row: 1; font-size: 18px; font-weight: 700; }
   .arena .seat .seat-stats { grid-column: 1 / -1; grid-row: 2; font-size: 13px; }
   .arena .seat .seat-extra { grid-row: 3; margin-top: 2px; }
+  .next-trick { font-size: 15px; line-height: 20px; }
   .arena .seat .seat-hidden { justify-content: start; }
   .arena .seat .seat-hidden-label { display: none; }
   .arena .seat .mcard { width: 22px; height: 30px; font-size: 13px; }
@@ -1403,35 +1412,39 @@ button.mod-more {
     position: relative; inset: auto; flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px;
   }
-  .arena.strip .trick-cards { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
-  .arena.strip .trick figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
-  .arena.strip .trick-cards.sweep figure { animation: sweep 0.45s ease-in forwards; }
+  .arena.strip .trick-cards:not(.placed) { position: static; display: flex; flex-wrap: wrap; justify-content: center; align-content: center; gap: 6px 8px; }
+  .arena.strip .trick-cards:not(.placed) figure { position: static; translate: none; rotate: none; animation: card-in 0.38s cubic-bezier(0.2, 0.9, 0.3, 1.25) backwards; }
+  .arena.strip .trick-cards.sweep:not(.placed) figure { animation: sweep 0.45s ease-in forwards; }
   .arena.strip .trick-cards figcaption { position: static; translate: none; max-width: 72px; font-size: 11px; line-height: 15px; }
+  /* Every card has its place on the table; the players are up in the strip, so their names lie under the cards. */
+  .arena.strip:has(.trick-cards.placed) .trick { overflow: visible; }
+  .arena.strip .trick-cards.placed figcaption {
+    position: absolute; left: 50%; top: calc(100% + 1px); translate: -50% 0; z-index: 2; width: max-content; max-width: calc(100% + 4px); height: auto; clip-path: none;
+    overflow: hidden; text-overflow: ellipsis; white-space: nowrap; padding: 0 3px; font-family: 'Pixelify Sans', system-ui, sans-serif; font-weight: 700; background: var(--ink); color: var(--cream);
+  }
+  .arena.strip .trick-cards.placed .mine figcaption { display: none; }
   .table-note { font-size: 16px; }
-  .strip .table-note { position: static; translate: none; white-space: normal; text-align: center; }
+  .apart .strip .table-note { position: static; translate: none; white-space: normal; text-align: center; }
   .arena .herald { top: 30%; }
 
-  /* The prompt on one line, what goes with it below. The wheel has its place on the table. */
-  .table.game { --wheel-h: 0px; --line-h: 88px; }
+  /* The prompt on one line, what goes with it below. */
+  .table.game { --wheel-h: 64px; --line-h: 62px; } /* bids need more, but then no cards lie on the table */
   .actionbar .action-main { padding: 3px 8px; }
-  .table.game.wheel-in-bar { --wheel-h: 64px; }
   .table.game.extra-line { --more-h: 20px; }
   .table.game.has-coach { --line-h: 150px; }
+  .table.game.has-coach.no-wheel { --line-h: 214px; }
   .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
   .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .action-main { grid-column: 1 !important; gap: 4px; }
   .action-main > h2 { flex: 0 0 100%; min-height: 26px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .action-main > .follow-note { min-height: 0; }
-  .action-aside { grid-column: 1; grid-row: auto; text-align: center; font-size: 13px; gap: 2px; padding: 4px 6px; margin-bottom: 4px; }
+  .action-aside { grid-column: 1; font-size: 13px; gap: 2px; padding: 4px 6px; margin: 4px 0; }
+  .table.game.no-trick > .actionbar:has(.xpredict) { margin-bottom: 0; } /* the whole table for the prediction */
   .actionbar h2 { font-size: clamp(15px, 4.4vw, 20px); }
   .actionbar .bids, .actionbar .bids.many { gap: 4px; }
   .actionbar .bids.many button.bid { min-width: 38px; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
-  /* The turn wheel sits on the table's bottom edge, which the trick keeps free for it; on a table
-     too short for both it sits above the prompt instead (useWheelPlace in shell.tsx). */
   .wheel-slot { grid-column: 1; grid-row: 1; }
-  .wheel-edge { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 6; pointer-events: none; }
-  .arena .trick.wheel-on-edge .trick-cards { margin-bottom: 66px; }
   .actionbar .mod-hint { font-size: 15px; }
 
   .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }
@@ -1439,6 +1452,11 @@ button.mod-more {
   .overlay-panel .summary { font-size: 16px; min-width: 0; }
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
+}
+/* Small phones: the cards need the room of the turn wheel; plates and prompt say whose turn it is. */
+@media (max-width: 699px) and (max-height: 620px) {
+  .table.game { --wheel-h: 0px; }
+  .wheel-slot { display: none; }
 }
 @media (max-width: 400px) {
   .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
@@ -1454,14 +1472,19 @@ button.mod-more {
 
 /* Phones on their side: hardly any height, so one line of words and smaller cards. */
 @media (max-height: 520px) and (min-width: 560px) {
-  .table.game { --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.31; }
+  .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.31; }
   .game .topbar { padding-bottom: 3px; }
   .actionbar .action-main { padding: 0 12px; }
   .action-main > h2 { flex: 0 1 auto; }
+  .arena.strip .trick { padding: 0; }
+  .arena.strip .trick-cards:not(.placed) figure { position: relative; }
+  .arena.strip .trick-cards:not(.placed) figcaption { position: absolute; translate: -50% 0; }
   .hand.dock { padding-top: 10px; min-height: calc(216px * var(--hand-zoom) + 14px); }
   .wheel-slot { display: none; }
-  .table.game.wheel-in-bar { --wheel-h: 0px; }
 }
+
+/* Tablets: smaller plates (NARROW in shell.tsx). */
+@media (min-width: 700px) and (max-width: 1100px) and (min-height: 521px) { .arena .seat, .arena .seat.xseat { width: 172px; } .game.many-players .arena .seat { width: 158px; } }
 
 /* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
 .arena .seat.xseat { grid-template-columns: minmax(0, 1fr) auto; width: 190px; padding: 5px 8px 6px; }
@@ -1490,7 +1513,7 @@ button.mod-more {
 
 /* Everything that moves on the game screen stays still with "reduce motion". */
 @media (prefers-reduced-motion: reduce) {
-  .arena .trick figure, .arena .trick-cards.sweep figure, .arena .seat.active, .wheel-slot .turn-wheel, .wheel-edge .turn-wheel,
+  .arena .trick figure, .arena .trick-cards.sweep figure, .arena .seat.active, .wheel-slot .turn-wheel,
   .table-overlay, .hand.dock .cardbtn { animation: none !important; transition: none !important; }
 }
 
@@ -1536,7 +1559,8 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 @media (min-width: 700px) and (max-height: 860px) {
   .table.game.has-banner { --hand-zoom: 0.54; --wheel-h: 66px; --line-h: 50px; }
 }
-.table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) var(--bar-h) auto; }
+.table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) auto; }
+.table.game.has-banner.apart { grid-template-rows: auto auto minmax(0, 1fr) var(--bar-h) auto; }
 /* The bars take the room above the table: a tall seat at the top (half-blind) grows downwards instead. */
 .has-banner .arena { margin-top: 14px; }
 .has-banner .arena .seat:not(.me) { translate: -50% max(-50%, -34px); }
@@ -1607,7 +1631,8 @@ button.battle-face { width: 52px; min-width: 0; height: 48px; min-height: 0; pad
   .life-hit { font-size: 24px; }
   .battle-say.greet { display: none; }
   .has-banner .arena { margin-top: 0; }
-  .has-banner .arena .seat:not(.me) { translate: none; }
+  .has-banner .arena.strip .seat:not(.me) { translate: none; }
+  .has-banner .arena.ring .seat:not(.me) { translate: -50% calc(var(--plate-h) / -2); }
 }
 @media (prefers-reduced-motion: reduce) {
   .life-fill, .life-lost { transition: none; }
@@ -1731,7 +1756,7 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 /* ---- trump comes up in the middle (trumpreveal.tsx, D-080) ---- */
 .herald.brief { animation-duration: 1.7s; }
 .trump-reveal {
-  position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: calc(var(--z-herald) + 1); pointer-events: none;
+  position: absolute; inset: 0 0 calc(var(--words-b, 0px) * 0.85); margin: auto; width: max-content; height: max-content; z-index: calc(var(--z-herald) + 1); pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .trump-reveal.back { animation: reveal-drop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
@@ -1847,4 +1872,11 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .coach { width: min(calc(900px * var(--t)), 100%); }
   .coach-face { width: calc(74px * var(--t)); height: calc(74px * var(--t)); }
   .prompt p.coach-say { font-size: calc(21px * var(--t)); }
+}
+
+/* On the table the words must fit on one line between the cards; what is not about you is said more quietly. */
+@media (min-width: 700px) and (min-height: 521px) {
+  .table.game:not(.apart) > .actionbar h2 { font-size: calc(24px * var(--t, 1)); }
+  .table.game:not(.apart) > .actionbar:not(.your-move) h2 { font-size: calc(20px * var(--t, 1)); }
+  .table.game:not(.apart) > .actionbar h2.trick-note { font-size: calc(23px * var(--t, 1)); }
 }

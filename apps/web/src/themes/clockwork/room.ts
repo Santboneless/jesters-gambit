@@ -1,4 +1,4 @@
-// The Clockwork Court's room (D-090): the boiler room at dusk. A furnace on one side, on the other the boiler and a wheel
+// The Clockwork Court's room (D-092): the boiler room at dusk. A furnace on one side, on the other the boiler and a wheel
 // that turns behind it, smoggy windows between them, a floor of riveted plates and grates.
 import { chance, ground, masonry, round, tall, wrap } from '../../room.ts';
 import type { Pix, Room, Stage, TableLook } from '../../room.ts';

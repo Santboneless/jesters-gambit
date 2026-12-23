@@ -1,4 +1,4 @@
-// The Old Kingdom's room (D-090): the castle's hall at night, with a big hearth on one side and the moon in the windows on
+// The Old Kingdom's room (D-092): the castle's hall at night, with a big hearth on one side and the moon in the windows on
 // the other, banners between them, and a blue rug on the boards.
 import { chance, ground, masonry, round, tall, wrap } from './room.ts';
 import type { Pix, Room, Stage, TableLook } from './room.ts';
