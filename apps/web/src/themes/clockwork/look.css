@@ -1,0 +1,36 @@
+/* The Clockwork Court's table, page and frame (D-084). Only colours and pictures: sizes and places stay the game's. */
+@import './textures.css';
+:root[data-look='clockwork'] {
+  --paper: #e9d6b0;
+  --paper-light: #f6e8cb;
+  --edge: #b98f55;
+  --wood: #7d3f28;
+  --wood-hover: #96502f;
+  --wood-dark: #37201c;
+  --felt: #23463f;
+  --felt-dark: #16302c;
+  --plum: #14383b;
+  --plum-light: #1f5458;
+  --night: #2b1c2a;
+}
+[data-look='clockwork'] .sky { background-image: var(--tex-stars), linear-gradient(#251827 0, #3a2433 35%, #6b3a3a 70%, #a65a3c 88%, #d08a4a 100%); background-size: 384px 192px, 100% 100%; }
+[data-look='clockwork'] .felt { border-color: #b5792a; background-size: 96px 96px; box-shadow: 0 0 0 3px var(--ink), inset 0 0 0 3px var(--ink), inset 0 0 0 5px #f8d050, inset 0 0 0 9px #7a4a1c, inset 0 0 0 12px var(--ink), 0 10px 0 rgba(29, 22, 34, 0.3); }
+[data-look='clockwork'] .felt::after { /* rivets round the rim */
+  content: ''; position: absolute; inset: -9px; border-radius: 50%; border: 5px dotted #ffe9a0; opacity: 0.75;
+}
+[data-look='clockwork'] .pcard.back { background-color: #532a22; background-size: 64px 64px; }
+[data-look='clockwork'] .pc-emblem { background: #37201c; }
+[data-look='clockwork'] .experimental { border-color: #1f5458; background: rgba(31, 84, 88, 0.06); }
+[data-look='clockwork'] .exp-summary, [data-look='clockwork'] legend { color: #1f5458; }
+@media (max-width: 699px), (max-height: 520px) {
+  [data-look='clockwork'] .arena .trick { background-size: 96px 96px; border-color: #b5792a; box-shadow: 0 0 0 2px var(--ink), inset 0 0 0 2px var(--ink), inset 0 0 0 4px #7a4a1c; }
+}
+/* cogs that turn beside the chimneys, in steps like a clock */
+.tower-cog { position: absolute; width: 46%; animation: cog-turn 12s steps(24) infinite; }
+.tower-cog svg { display: block; width: 100%; height: auto; }
+.tower-left .tower-cog { right: -14%; top: 38%; }
+.tower-left .tower-cog.two { width: 30%; right: 15%; top: 48.6%; animation-direction: reverse; animation-duration: 8s; }
+.tower-right .tower-cog { left: -14%; top: 58%; animation-direction: reverse; }
+.tower-right .tower-cog.two { width: 30%; left: 17%; top: 53.4%; animation-direction: normal; animation-duration: 8s; }
+@keyframes cog-turn { to { transform: rotate(360deg); } }
+@media (prefers-reduced-motion: reduce) { .tower-cog { animation: none; } }

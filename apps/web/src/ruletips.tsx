@@ -4,6 +4,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
+import { say } from './art/theme.ts';
 
 /** One rule in a pop-up: a title and short points. */
 export type RuleTip = { title: string; points: readonly ReactNode[] };
@@ -66,7 +67,7 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
       {tips.map((t) => (
         <section key={t.title} className="tip-rule">
           <h3>{t.title}</h3>
-          <ul>{t.points.map((p, i) => <li key={i}>{p}</li>)}</ul>
+          <ul>{t.points.map((p, i) => <li key={i}>{typeof p === 'string' ? say(p) : p}</li>)}</ul>
         </section>
       ))}
     </>

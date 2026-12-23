@@ -4,6 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import type { Card, Suit } from '@wizard/game-engine';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
+import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
@@ -105,6 +106,7 @@ export type RulesPage = 'tutorial' | 'base' | 'options';
 const TITLES: Record<RulesPage, string> = { tutorial: 'How to play', base: 'The rules', options: 'Additional modes and options' };
 
 export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: () => void; page?: RulesPage }) {
+  useClassicLook();
   const [page, setPage] = useState<RulesPage>(initialPage);
   /** The tutorial's lesson at the table; null: the pages. */
   const [lesson, setLesson] = useState<number | null>(null);
@@ -150,6 +152,12 @@ export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: ()
         <p className="rules-lead">
           Extra rules, bigger tables, changes to the base rules and a different game. They are all off unless you switch
           them on, so you only need this page if your table wants to try something new.
+        </p>
+      )}
+      {chosenLook() !== 'medieval' && (
+        <p className="look-note">
+          The rules are explained with the cards of The Old Kingdom. In your theme the Wizard ({SPECIAL_LETTERS.wizard}) is
+          the <b>{specialName('wizard', chosenLook())}</b> and the Jester ({SPECIAL_LETTERS.jester}) is the <b>{specialName('jester', chosenLook())}</b>.
         </p>
       )}
       {chapters.length > 0 && <nav className="rules-toc" aria-label="Chapters">

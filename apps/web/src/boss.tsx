@@ -27,6 +27,7 @@ import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-t
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { cardURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
+import { useClassicLook } from './art/theme.ts';
 import { CardBack, PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
@@ -148,6 +149,7 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
 type Props = { onExit: () => void; onRules: (page?: 'base' | 'options') => void };
 
 export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
+  useClassicLook(true);
   const [progress, setProgress] = useState(loadProgress);
   const [level, setLevel] = useState(loadLevel);
   const [chosen, setChosen] = useState<BossId | null>(null);

@@ -10,6 +10,7 @@ import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { D20 } from './art/data.ts';
 import { cardURL } from './art/cardart.ts';
+import { say } from './art/theme.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play } from './fx/audio.ts';
@@ -143,7 +144,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       : view.phase === 'adjustBids' ? 'decide on the double-edged sword' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
-  } else if (view.phase === 'chooseTrump') prompt = `${who}: a Wizard was turned up, choose trump`;
+  } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Wizard')} was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks will you win?`;
   else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
@@ -545,7 +546,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         <div className="action-main">
           {coach && (
             <div className={`coach ${coach.no ? 'no' : ''}`} key={coach.id}>
-              <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER)} alt="" draggable={false} /></span>
+              <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER, 'medieval')} alt="" draggable={false} /></span>
               <p className="coach-say">{coach.text}</p>
               {coach.button && <button className="primary coach-next" autoFocus={keyboardMode} onClick={coach.button.go}>{coach.button.label}</button>}
             </div>
@@ -742,7 +743,7 @@ function FollowNote({ trick, afterWizard }: { trick: PlayerView['currentTrick'];
           Follow <SuitIcon suit={suit} size={16} /> <b>{SUIT_NAME[suit]}</b>
         </>
       ) : free ? (
-        'Wizard led: play any card'
+        say('Wizard led: play any card')
       ) : (
         'No colour yet: the first coloured card sets it'
       )}
@@ -778,8 +779,8 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
 function ClassicTrump({ view }: { view: PlayerView }) {
   const t = view.trump;
   const why =
-    t.card?.kind === 'wizard' ? (t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
-    : t.card?.kind === 'jester' ? 'Jester turned up'
+    t.card?.kind === 'wizard' ? say(t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
+    : t.card?.kind === 'jester' ? say('Jester turned up')
     : !t.card ? 'Last round · no card turned up'
     : null;
   return (

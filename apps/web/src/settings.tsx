@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
 import { deckOptions } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
+import { say } from './art/theme.ts';
 
 type Props = {
   settings: GameSettings;
@@ -18,8 +19,8 @@ function RuleToggle(props: { checked: boolean; disabled: boolean; onChange: (v: 
     <label className={`rule-toggle ${props.checked ? 'on' : ''}`}>
       <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
       <span className="rule-text">
-        <b>{props.title}</b>
-        <span className="rule-desc">{props.checked ? props.on : props.off}</span>
+        <b>{say(props.title)}</b>
+        <span className="rule-desc">{say(props.checked ? props.on : props.off)}</span>
       </span>
     </label>
   );
@@ -31,7 +32,7 @@ export function BaseRules({ children }: { children?: ReactNode }) {
     <div className="base-rules">
       <ul>
         <li><b>Bid</b> how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.</li>
-        <li><b>Follow</b> the colour that was led, or play trump. Wizards and Jesters are always allowed.</li>
+        <li><b>Follow</b> the colour that was led, or play trump. {say('Wizards and Jesters are always allowed.')}</li>
         <li><b>No trump</b> turned up? Then the colour that was led is the one to beat, trick by trick.</li>
       </ul>
       {children}
@@ -97,7 +98,7 @@ export function activeOptions(s: GameSettings, playerCount: number): string[] {
     s.rounds !== null && `${s.rounds} rounds`,
     s.trumpRule === 'standard' && 'Dealer picks trump',
     !s.mayTrumpInsteadOfFollowing && "Trump only when you can't follow",
-    !s.colourAfterWizardLead && 'Any card after a Wizard',
+    !s.colourAfterWizardLead && say('Any card after a Wizard'),
     s.forbidBidSumEqualsHandSize && "Bids can't add up",
   ].filter((x): x is string => typeof x === 'string');
 }
@@ -260,7 +261,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
               <input type="radio" name="deck-preset" value={value} checked={s.preset === value} disabled={ro} onChange={() => set({ preset: value })} />
               <span className="rule-text">
                 <b>{title}</b>
-                <span className="rule-desc">{desc}</span>
+                <span className="rule-desc">{say(desc)}</span>
               </span>
             </label>
           ))}
@@ -288,8 +289,7 @@ export function DeckInfo({ playerCount, settings: s }: { playerCount: number; se
     const colours = 4 + (cfg.deck.extraSuits?.length ?? 0);
     return (
       <p className="muted">
-        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {cfg.deck.wizards} Wizards,{' '}
-        {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
+        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {say(`${cfg.deck.wizards} Wizards, ${cfg.deck.jesters} Jesters`)}) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
       </p>
     );
   } catch (e) {

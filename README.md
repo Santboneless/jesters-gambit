@@ -6,7 +6,7 @@ A browser-based, real-time, room-code multiplayer trick-taking game that follows
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and castle table · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a tutorial you play, and an illustrated rules guide · an in-game menu.
+**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and castle table, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a tutorial you play, and an illustrated rules guide · an in-game menu.
 
 ## Quick start
 
@@ -26,6 +26,7 @@ npm run online      # build + start the game at http://localhost:3001
 apps/
   web/              React + Vite client: home, lobby, solo (free play, story mode), table, menu
                     src/fx/ = sounds, card sounds and effects · public/sounds/ = Kenney CC0 sounds
+                    src/themes/ = other looks than the medieval one, loaded when chosen
   server/           Node + ws server: rooms, sessions, reconnect; serves the built web app
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
@@ -42,7 +43,7 @@ docs/
   BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison, the rules lab, boss tuning
   planning/         Original roadmap + 7–12 player design notes (.docx)
 tools/
-  pixel-art/        Sprite sources and the generator for art/data.ts
+  pixel-art/        Sprite sources and the generators for the cards, the themes and art/data.ts
   sounds/           How the Kenney sounds were picked and converted
   music/            compose.py makes the music (both arrangements)
 ```

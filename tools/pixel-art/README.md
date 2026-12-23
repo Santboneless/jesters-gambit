@@ -8,18 +8,22 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `kit.py` | Drawing kit of the cards: shapes painted as volumes in five tones per material, light from the top left, coloured contours, one ink outline |
 | `characters.py` | The characters: ranks 1–30, Wizard, Jester, each a puppet of parts. `a.part(name, x, y)` starts a part with its joint; `on` is the part it hangs from, `tip` makes it bend (tails, hair, necks), `alt` draws something only a move shows (an open mouth, an opened fan) |
 | `scenes.py` | The place behind each character: full-card backgrounds, 48×70 |
-| `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes) |
+| `clockwork.py`, `clockwork_scenes.py` | The Clockwork Court (D-084): characters and scenes of the steampunk theme, same kit |
+| `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
+| `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
 | `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, d20, bot and dealer badges, castle tower |
 | `textures.py` | Writes `apps/web/src/art/textures.css`: parchment, paper grain, felt, stars, battlements, card back, corner ornaments of the high cards |
 | `export_ts.py` | Writes `apps/web/src/art/data.ts` |
-| `preview.py` | Renders whole cards, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14,20,30` |
+| `preview.py` | Renders whole cards, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14,20,30` (scale and theme may follow: `… 1,wizard 3 clockwork`) |
 | `sprites.py`, `figures_high.py` | The palette and suit colours (in use), and the original 16×16 figures (archive, no longer exported) |
 
 Needs Python with `numpy`, `scipy` and `Pillow`. After changing a drawing, run:
 
 ```sh
 python3 tools/pixel-art/export_cards.py  # characters and scenes
+python3 tools/pixel-art/export_cards.py clockwork   # the same for the steampunk theme
+python3 tools/pixel-art/clockwork_skin.py           # its table, page and chimneys
 python3 tools/pixel-art/export_ts.py     # icons, shields, castle
 python3 tools/pixel-art/textures.py   # only if you changed textures
 ```

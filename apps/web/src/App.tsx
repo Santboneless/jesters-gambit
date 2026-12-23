@@ -7,6 +7,7 @@ import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
 import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
+import { useLook } from './art/theme.ts';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
 
@@ -19,6 +20,7 @@ import { play } from './fx/audio.ts';
 const go = (page: string) => { location.hash = page; };
 
 export function App() {
+  useLook(); // names of the special cards are in many texts (say() in art/theme.ts): draw everything again when the look changes
   const [mode, setMode] = useState(() => location.hash);
   const [rules, setRules] = useState(false);
   const [rulesPage, setRulesPage] = useState<RulesPage>('tutorial');

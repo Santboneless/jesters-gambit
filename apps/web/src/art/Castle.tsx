@@ -3,14 +3,20 @@
 import type { ReactNode } from 'react';
 import { SUIT_COLOURS, STONE_PALETTE, TOWER } from './data.ts';
 import { Sprite } from './Pixel.tsx';
+import { PACKS, useFrame } from './theme.ts';
+import type { Grid } from './data.ts';
 
-const MIRRORED = TOWER.map((r) => [...r].reverse().join(''));
+const mirrored = new Map<Grid, Grid>();
+const mirror = (g: Grid): Grid => mirrored.get(g) ?? mirrored.set(g, g.map((r) => [...r].reverse().join(''))).get(g)!;
 
 function Tower({ side, flag }: { side: 'left' | 'right'; flag: 'crimson' | 'azure' }) {
   const c = SUIT_COLOURS[flag]!;
+  const skin = PACKS[useFrame()]?.skin;
+  const rows = skin?.tower ?? TOWER;
   return (
     <div className={`tower tower-${side}`} aria-hidden="true">
-      <Sprite rows={side === 'left' ? TOWER : MIRRORED} palette={{ ...STONE_PALETTE, F: c.main, f: c.dark }} />
+      <Sprite rows={side === 'left' ? rows : mirror(rows)} palette={{ ...(skin?.towerPalette ?? STONE_PALETTE), F: c.main, f: c.dark }} />
+      {skin && ['one', 'two'].map((n) => <span key={n} className={`tower-cog ${n}`}><Sprite rows={skin.cog} palette={skin.brass} /></span>)}
     </div>
   );
 }

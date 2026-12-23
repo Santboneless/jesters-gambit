@@ -2,6 +2,7 @@
 import type { Card } from '@wizard/game-engine';
 import { bossCard, storySoFar } from './boss.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
+import type { LookId } from './art/theme.ts';
 
 const FREE_CARDS: Card[] = [
   { id: 'fan-knight', kind: 'number', suit: 'spades', rank: 7 },
@@ -10,10 +11,10 @@ const FREE_CARDS: Card[] = [
 ];
 
 /** Three cards held like a hand: decoration only. */
-export function CardFan({ cards }: { cards: readonly Card[] }) {
+export function CardFan({ cards, look }: { cards: readonly Card[]; look?: LookId }) {
   return (
     <div className="card-fan" aria-hidden="true">
-      {cards.map((c) => <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>)}
+      {cards.map((c) => <span key={c.id} className="cardwrap"><PixelCard card={c} look={look} /></span>)}
     </div>
   );
 }
@@ -29,7 +30,7 @@ export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onF
       <div className="choices">
         <section className="panel choice" aria-labelledby="solo-story">
           <h2 id="solo-story">Story mode</h2>
-          <CardFan cards={faces.map(bossCard)} />
+          <CardFan cards={faces.map(bossCard)} look="medieval" />
           <p>Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.</p>
           <p className="muted small choice-note">{secret ? 'All nine beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
           <button className="primary" onClick={onStory}>{beaten === 0 ? 'Start the story' : 'Continue the story'}</button>

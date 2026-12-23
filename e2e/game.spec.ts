@@ -872,3 +872,51 @@ test('a big window is filled by the table: no towers, bigger cards than on a lap
   await page.setViewportSize({ width: 1366, height: 768 });
   await expect.poll(width).toBeLessThan(big * 0.85);
 });
+
+test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; story mode and the rules keep the old cast', async ({ browser }) => {
+  test.setTimeout(90_000);
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
+  await page.goto(server.url);
+  await expect(page.locator('.showcase .pc-name').nth(1)).toHaveText('Wizard');
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
+  await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
+  await page.getByRole('button', { name: 'Done' }).click();
+  const cast = page.locator('.showcase .pc-name');
+  await expect(cast).toHaveText(['Locomotive', 'Inventor', 'Tycoon', 'Automaton', 'Cyclist']);
+  await expect(page.locator('.hero-line')).toContainText('Inventors always win, Automatons never do');
+
+  await page.reload();
+  await expect(cast.nth(1)).toHaveText('Inventor');
+  expect(await look()).toBe('clockwork');
+
+  // The rules explain with the old cast and say who is who; back at home nothing has changed.
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('tab', { name: 'The rules' }).click();
+  await expect(page.locator('.look-note')).toContainText('Inventor');
+  await expect(page.locator('.ladder .pc-name').last()).toHaveText('Dragon');
+  await page.locator('.rules-head button').click();
+  await expect(cast.nth(1)).toHaveText('Inventor');
+
+  // Story mode is the old kingdom's, with its castle.
+  await page.goto(`${server.url}/#story`);
+  await expect(page.locator('.boss-card, .cardwrap .pc-name').first()).toBeVisible();
+  await expect(page.locator('.cardwrap .pc-name').first()).toHaveText('Goblin');
+  expect(await look()).toBe('medieval');
+
+  // In a game: the hand changes with the theme, and the game goes on.
+  await page.goto(`${server.url}/#free`);
+  await expect(page.locator('.base-rules')).toContainText('Inventors and Automatons');
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  const mine = page.locator('.hand .pc-name').first();
+  await expect(mine).toBeVisible();
+  const before = await mine.textContent();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('radio', { name: /The Old Kingdom/ }).click();
+  await page.getByRole('button', { name: 'Resume game' }).click();
+  await expect(mine).not.toHaveText(before!);
+  expect(await look()).toBe('medieval');
+  await expect(page.locator('.round').first()).toContainText('Round 1');
+});
