@@ -803,13 +803,15 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
 
   const names: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
   const label = (id: string) => (/[ZN]/.test(id) ? names[id[0]!]! : `${names[id[0]!]} ${id.slice(1)},`);
-  const say = page.locator('.coach-say');
+  const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+  // Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps.
+  const says = (text: string) => expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
   for (const [i, lesson] of LESSONS.entries()) {
     await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();
     let erred = false;
     for (const step of lesson.steps) {
       if ('by' in step) continue;
-      await expect(say).toHaveText(step.say, { timeout: 20_000 });
+      await says(step.say);
       if ('next' in step) {
         await page.locator('.coach-next').click();
         continue;
@@ -821,7 +823,7 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
         erred = true;
         const other = 'bid' in step.you ? page.locator('.bids .bid').first() : page.locator(`.hand .cardbtn.legal:not([aria-label^="${label(step.you.play)}"])`).first();
         await other.click();
-        await expect(say).toHaveText(step.instead);
+        await says(step.instead);
       }
       await right.click();
     }
