@@ -816,3 +816,36 @@ test('setup: only the base game on show; everything else is behind one button an
   await more.click();
   await expect(page.locator('.exp-summary')).toHaveText("Bids can't add up");
 });
+
+for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 }]) {
+  test(`trump comes up in the middle and lands on its chip; the card that is ahead carries the tag, at ${viewport.width}x${viewport.height} (D-080, D-081)`, async ({ browser }) => {
+    test.setTimeout(120_000);
+    const page = await openPage(browser, { viewport });
+    await page.goto(`${server.url}/#free`);
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    const text = page.locator('.trump-reveal.face .reveal-text');
+    await expect(text).toHaveText(/is trump|No trump/, { timeout: 6_000 });
+    const title = (await text.locator('b').innerText()).trim();
+    await expect(page.locator('.trump-spot.landed')).toBeVisible({ timeout: 6_000 });
+    await expect(page.locator('.trump-reveal')).toHaveCount(0);
+    await expect(page.locator('.trump-chip .trump-name')).toHaveText(title === 'No trump' ? /Lead colour/ : new RegExp(title.split(' ')[0]!));
+
+    // Until a trick is over there is exactly one tag, on the one card marked as ahead; at the end it is on the winner's.
+    let ends = 0;
+    await expect(async () => {
+      await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled, .next-round-btn').first().click({ timeout: 200 }).catch(() => {});
+      const seen = await page.evaluate(() => {
+        const tag = document.querySelector('.winning-tag');
+        const says = tag?.textContent ?? '';
+        const won = document.querySelector('.trick figure.won .cardwrap')?.getBoundingClientRect();
+        const t = tag?.getBoundingClientRect();
+        return { says, tags: document.querySelectorAll('.winning-tag').length, marked: document.querySelectorAll('.trick figure.best').length,
+          off: won && t ? Math.abs(won.left + won.width / 2 - t.left - t.width / 2) : null };
+      });
+      expect(seen.tags).toBeLessThanOrEqual(1);
+      expect(seen.marked).toBeLessThanOrEqual(1);
+      if (seen.says.includes('Wins!') && seen.off !== null && seen.off < 12) ends++;
+      expect(ends).toBeGreaterThan(0);
+    }).toPass({ timeout: 90_000, intervals: [60] });
+  });
+}

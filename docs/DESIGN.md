@@ -175,3 +175,10 @@ only explains. The bubble has a minimum height, so the table doesn't jump betwee
 characters (tested), about six lines on a phone. He points with gold: an outline that pulses on a card, an arrow at a bid or
 the trump chip. A move he doesn't accept shakes the bubble and turns it pink, and the text says why. While he talks, a finished
 trick stays on the table. The turn wheel and the prompt are only back in the last scene, where the player is on their own.
+
+## Trump and the card that is ahead (D-080, D-081)
+
+Each new round: banner (1.6 s), card back (0.4 s), face with rays in the trump colour (2.1 s), flight to the chip (0.56 s), chip lights
+up. The chip is hidden until then, so the eye follows the card. The "Winning" tag is a single element that moves from card to
+card; it changes 0.7 s after a card is played, once the card has landed and its character has struck. Both respect reduced motion
+(the card is shown without turning or flying; the tag doesn't move, it changes place).

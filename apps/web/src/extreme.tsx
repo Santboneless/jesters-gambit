@@ -17,6 +17,7 @@ import {
   getExtremeView,
   sortHand,
   viewSealSources,
+  trickWinnerIndex,
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
@@ -275,7 +276,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
 
         <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
+            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>

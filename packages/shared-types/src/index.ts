@@ -18,7 +18,7 @@ export type RoomCode = string; // e.g. "K7QF"
 
 /** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
 export const BOT_DELAY = {
-  bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 1600,
+  bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 2400,
   /** Dice duel: a guess; extra wait when the duel starts (final scores on screen) and after each roll (die animation). */
   duelGuess: 900, duelStart: 3500, afterRoll: 3000,
 };

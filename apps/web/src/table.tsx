@@ -3,7 +3,7 @@ import { ruleBadges, rulesInPlay } from './ruletips.tsx';
 import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { DUEL_DIE, deckSuits, ledSuit, sortHand } from '@wizard/game-engine';
+import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
 import type { Card, CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -19,6 +19,7 @@ import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
+import { useTrumpReveal } from './trumpreveal.tsx';
 import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
@@ -259,7 +260,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     setHerald(rule
       ? { id, wheel: true, title: `${rule.name}!`, sub: `Round ${view.round} · ${rule.short}` }
       : { id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
-    later(() => setHerald((h) => (h?.id === id ? null : h)), rule ? 3000 : 2300);
+    later(() => setHerald((h) => (h?.id === id ? null : h)), rule ? 3000 : 1700);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const top = view.players.find((p) => p.id === view.winner);
   const winnerText = !top
@@ -399,12 +400,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
 
   useTurnTitle(myTurn && turnPhase, !!turnTitle && !hotseat);
   const handCount = hand.length + view.hiddenCount;
+  // Trump comes up in the middle and flies to its chip, before the first bid of every round.
+  const noBids = view.players.every((p) => p.bid === null);
+  const reveal = useTrumpReveal(view, coach ? coach.point === 'trump' : noBids && (view.phase === 'bidding' || view.phase === 'chooseTrump'), view.currentTrick.length > 0);
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
   const trickRef = useRef<HTMLElement>(null);
   const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
-    <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null} />
+    <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
   ) : null;
   const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
   return (
@@ -419,7 +423,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         onRulesOpen={menu.onOpenChange}
         menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
-        {coach?.point === 'trump' ? <span className="pointed"><ClassicTrump view={view} /></span> : <ClassicTrump view={view} />}
+        <span className={`trump-spot ${reveal.chip} ${coach?.point === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         {(view.phase === 'bidding' || view.phase === 'playing' || view.phase === 'adjustBids' || view.phase === 'chooseTrump') && <BidMeter view={view} />}
         {view.teamScores && (
           <section className="team-strip" aria-label="Team scores">
@@ -497,14 +501,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={winner}
+            <TrickCards cards={trickCards} spots={spots} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
               sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
 
+        {reveal.card}
         {herald && (
-          <div className={`herald ${herald.wheel ? 'wheel' : ''}`} key={herald.id} aria-hidden="true">
+          <div className={`herald ${herald.wheel ? 'wheel' : herald.title.startsWith('Round') ? 'brief' : ''}`} key={herald.id} aria-hidden="true">
             <span className="herald-title">{herald.title}</span>
             {herald.sub && <span className="herald-sub">{herald.sub}</span>}
           </div>

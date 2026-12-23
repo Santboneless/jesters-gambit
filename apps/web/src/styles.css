@@ -1336,7 +1336,7 @@ button.mod-more {
   .topbar .team-score { font-size: 14px; gap: 4px; }
   /* Top bar on phones: round, trump and Menu on the first line; the meter and badges below. */
   .game .topbar .round { order: 0; }
-  .game .topbar .trump-chip-wrap { order: 1; }
+  .game .topbar :is(.trump-spot, .trump-chip-wrap) { order: 1; }
   .game .topbar .bar-extra { order: 2; }
   .game .topbar .bid-meter { order: 3; }
   .game .topbar .mod-badges { order: 4; }
@@ -1642,3 +1642,69 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 }
 @media (max-height: 520px) { .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; } .coach-next { grid-column: auto; } }
 @media (prefers-reduced-motion: reduce) { .prompt p.coach-say, .coach.no .coach-say, .pointed::after, .hand.dock .cardbtn.pointed { animation: none; } }
+
+/* ---- trump comes up in the middle (trumpreveal.tsx, D-080) ---- */
+.herald.brief { animation-duration: 1.7s; }
+.trump-reveal {
+  position: absolute; inset: 0; margin: auto; width: max-content; height: max-content; z-index: calc(var(--z-herald) + 1); pointer-events: none;
+  display: flex; flex-direction: column; align-items: center; gap: 10px;
+}
+.trump-reveal.back { animation: reveal-drop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
+@keyframes reveal-drop { from { opacity: 0; transform: translateY(-46px) scale(0.7); } }
+.reveal-card { position: relative; display: block; filter: drop-shadow(0 10px 0 rgba(15, 11, 9, 0.5)); }
+.trump-reveal.back .reveal-card { animation: reveal-turn 0.12s ease-in 0.3s forwards; }
+@keyframes reveal-turn { to { transform: perspective(700px) rotateY(-90deg); } }
+.trump-reveal.face .reveal-card { animation: reveal-open 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4) backwards; }
+@keyframes reveal-open { from { transform: perspective(700px) rotateY(90deg) scale(1.08); filter: brightness(2); } }
+/* a burst of light in the trump colour behind the card */
+.trump-reveal.face::before {
+  content: ''; position: absolute; left: 50%; top: 38%; z-index: -1; width: min(460px, 92vw); aspect-ratio: 1; translate: -50% -50%; border-radius: 50%;
+  background: repeating-conic-gradient(color-mix(in srgb, var(--sd, var(--gold)) 55%, #ffe9a8) 0 9deg, transparent 9deg 24deg);
+  -webkit-mask: radial-gradient(circle, #000 20%, transparent 68%); mask: radial-gradient(circle, #000 20%, transparent 68%);
+  animation: reveal-rays 2.6s linear both;
+}
+@keyframes reveal-rays { 0% { opacity: 0; scale: 0.3; } 14% { opacity: 0.85; scale: 1; } 80% { opacity: 0.6; } 100% { opacity: 0; rotate: 50deg; } }
+.reveal-text {
+  display: grid; justify-items: center; gap: 1px; padding: 7px 22px 9px; white-space: nowrap; background: var(--paper-light); border: 4px solid var(--ink);
+  box-shadow: inset 0 0 0 3px var(--sd, var(--gold)), 0 5px 0 var(--ink); font-size: 18px; color: var(--ink);
+}
+.reveal-text b { display: inline-flex; align-items: center; gap: 9px; font-size: 32px; line-height: 1.1; color: var(--sd, var(--ink)); }
+.trump-reveal.fly .reveal-text { opacity: 0; transition: opacity 0.14s; }
+.arena:has(.trump-reveal) .table-note { opacity: 0; }
+.trump-spot { display: inline-flex; }
+.trump-spot.waiting .trump-chip { opacity: 0; }
+.trump-spot.landed .trump-chip { animation: chip-landed 1.5s ease-out; }
+@keyframes chip-landed {
+  0% { transform: scale(1.3); box-shadow: 0 0 0 4px var(--gold), 0 0 26px 10px var(--gold); }
+  30% { transform: scale(0.97); } 45% { transform: none; }
+  100% { box-shadow: 0 0 0 4px transparent, 0 0 26px 10px transparent; }
+}
+@media (max-width: 699px), (max-height: 520px) {
+  .reveal-text { font-size: 15px; padding: 4px 14px 6px; border-width: 3px; }
+  .reveal-text b { font-size: 24px; }
+}
+
+/* ---- the card that is winning (WinningTag in shell.tsx, D-081) ---- */
+.trick figure.best .cardwrap { outline: 4px solid var(--gold); outline-offset: 1px; animation: best-glow 1.5s ease-in-out infinite; }
+.arena .trick figure.best figcaption { background: var(--gold); color: var(--ink); }
+@keyframes best-glow { 0%, 100% { box-shadow: 0 0 10px 2px rgba(244, 196, 66, 0.55); } 50% { box-shadow: 0 0 26px 9px rgba(244, 196, 66, 0.9); } }
+.winning-tag { position: absolute; z-index: 5; pointer-events: none; translate: -50% -90%; }
+.winning-tag.there { transition: left 0.34s cubic-bezier(0.4, 0, 0.3, 1), top 0.34s cubic-bezier(0.4, 0, 0.3, 1); }
+.winning-in {
+  display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 1px 6px; white-space: nowrap; font-size: 17px; font-weight: 700; line-height: 24px;
+  color: var(--ink); background: linear-gradient(#ffe48a 0 48%, var(--gold) 48%); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(15, 11, 9, 0.6);
+  animation: tag-hop 0.42s ease-out;
+}
+.winning-in i { font-style: normal; font-size: 15px; line-height: 1; color: var(--crimson-dark); }
+@keyframes tag-hop { 0% { transform: none; } 40% { transform: translateY(-26px) rotate(-5deg) scale(1.12); } 75% { transform: translateY(3px) scale(1.06, 0.9); } 100% { transform: none; } }
+.winning-tag.final .winning-in { animation: tag-final 0.5s ease-out; }
+@keyframes tag-final { 40% { transform: scale(1.3); } }
+.winning-tag.small .winning-in > span { display: none; }
+.winning-tag.small .winning-in { padding: 0 5px 1px; line-height: 18px; }
+.trick-cards.sweep .winning-tag { opacity: 0; transition: opacity 0.12s; }
+@media (max-width: 699px), (max-height: 520px) { .winning-in { font-size: 13px; line-height: 18px; padding: 0 6px 1px 4px; border-width: 2px; } .winning-in i { font-size: 12px; } }
+@media (prefers-reduced-motion: reduce) {
+  .trump-reveal, .trump-reveal .reveal-card, .trump-spot .trump-chip, .winning-in, .trick figure.best .cardwrap { animation: none !important; }
+  .trump-reveal.face::before { display: none; }
+  .winning-tag.there { transition: none; }
+}
