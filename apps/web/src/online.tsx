@@ -286,11 +286,9 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
             </label>
             <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
           </div>
-          {!connected && (
-            <p className="muted small" role="status">
-              {waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
-            </p>
-          )}
+          <p className="muted small link-note" role="status">
+            {connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+          </p>
         </section>
       </div>
 

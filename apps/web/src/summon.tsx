@@ -10,7 +10,7 @@ import { PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { summonSound } from './fx/cardsounds.ts';
 
-const WIZARD_CARD: Card = { id: 'summon-wizard', kind: 'wizard' };
+const WIZARD_CARD: Card = { id: 'boss-wizard', kind: 'wizard' };
 /** ms: the flash that brings him, and when his words and the buttons are there. */
 const APPEAR = { flash: 3300, words: 4900, end: Infinity };
 const RISE = { flash: 750, words: 1500, end: 4300 };

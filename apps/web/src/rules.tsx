@@ -273,7 +273,7 @@ function BaseRules({ onOptions }: { onOptions: () => void }) {
         </p>
         <Shot caption="It's your turn to bid: choose a number from 0 to the number of cards in your hand.">
           <div className="prompt">
-            <h2>Your turn: how many tricks will you win?</h2>
+            <h2>Your turn: how many tricks?</h2>
             <div className="row center">
               {[0, 1, 2, 3].map((b) => (
                 <button key={b} className="bid" tabIndex={-1} aria-hidden="true">{b}</button>

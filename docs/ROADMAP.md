@@ -258,3 +258,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-23 | F02/D01 | Trump comes up in the middle of the table every round and flies to its place (D-080); the card that is winning the trick carries a tag (D-081). 174 engine, 36 server, 31 browser tests |
 | 2026-12-23 | D01/F02 | The game fills the window on big screens and grows with it, full-screen switch (D-082); trump is a small picture of the card (D-083). 174 engine, 36 server, 33 browser tests |
 | 2026-12-23 | D01/F01 | Themes: the Clockwork Court (steampunk) with 15 new characters, their moves, effects and sounds, its own table, page and towers; chosen on the home page or in the game's Menu (D-084). 174 engine, 36 server, 34 browser tests |
+| 2026-12-23 | F02 | Fix from playing: the table keeps its size for a whole round (D-085); story mode wears the chosen theme. 174 engine, 36 server, 36 browser tests |

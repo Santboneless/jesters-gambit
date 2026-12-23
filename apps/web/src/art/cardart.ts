@@ -33,6 +33,7 @@ const NO_SUIT = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6
  */
 export function artKey(card: Card, look: LookId = activeLook()): string {
   const id = card.kind === 'number' ? String(card.rank) : card.kind;
+  if (card.id.startsWith('boss-')) return id; // the bosses are people of the old kingdom, in every look
   return look !== 'medieval' && PACKS[look]?.cards[id] ? `${look}:${id}` : id;
 }
 function art(key: string): { pack: Pack; card: Pack['cards'][string] } {

@@ -70,6 +70,8 @@
   background: var(--night);
 }
 * { box-sizing: border-box; }
+/* The menus always keep the room for a scroll bar, so a longer page isn't narrower than a short one. */
+html:not(:has(body.game-screen)) { overflow-y: scroll; }
 body { margin: 0; min-height: 100vh; background: var(--night); }
 h1, h2 { line-height: 1.15; }
 
@@ -143,9 +145,10 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .tag { font-size: 18px; font-weight: 600; border: 2px solid var(--ink); background: var(--paper-light); padding: 2px 8px; vertical-align: middle; }
 .badge { font-size: 12px; font-weight: 700; background: var(--gold); border: 2px solid var(--ink); padding: 0 6px; }
 .you { color: var(--muted); font-weight: 400; }
+/* The connection banner floats over the page instead of pushing it down. */
 .banner {
-  position: sticky; top: 0; z-index: 10; margin: -8px 0 16px; padding: 8px; text-align: center;
-  background: var(--wood); color: var(--cream); font-weight: 700; border: 3px solid var(--ink);
+  position: fixed; top: var(--sp-2); left: 50%; transform: translateX(-50%); z-index: var(--z-toast); max-width: calc(100vw - 90px); padding: var(--sp-2) var(--sp-4); text-align: center;
+  background: var(--wood); color: var(--cream); font-weight: 700; border: 3px solid var(--ink); box-shadow: var(--shadow-drop);
 }
 
 /* ---- home / lobby / practice setup ----------------------------------------------- */
@@ -193,6 +196,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .choice-art .card-fan { translate: 0 -8px; }
 .join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 .join-row button { min-width: 88px; }
+.link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
 
@@ -433,7 +437,7 @@ button.bid { min-width: 48px; font-size: 24px; }
 
 /* ---- phones -------------------------------------------------------------------------- */
 @media (max-width: 640px) {
-  .parchment { width: calc(100vw - 8px); padding: 14px 8px 20px; border-width: 14px; margin-bottom: 8px; }
+  .parchment { width: calc(100% - 8px); padding: 14px 8px 20px; border-width: 14px; margin-bottom: 8px; }
   .battlements { height: 28px; background-size: 37px 28px; }
   .setup h1 { font-size: 32px; }
   .split { grid-template-columns: 1fr; }
@@ -1013,19 +1017,28 @@ body.game-screen .tower { display: none; }
 @media (max-width: 699px) {
   body.game-screen .parchment { width: 100vw; padding: var(--sp-1) 6px; border-width: 10px; }
 }
-/* The connection banner floats over the game instead of pushing it down. */
-body.game-screen .banner {
-  position: fixed; top: var(--sp-2); left: 50%; transform: translateX(-50%); z-index: var(--z-toast);
-  margin: 0; padding: var(--sp-2) var(--sp-4); box-shadow: var(--shadow-drop);
-}
 
 .table.game {
   /* --s…: how much bigger than on a 1366 x 768 laptop (tableScale in shell.tsx; 1 on small screens) */
   --hand-zoom: calc(0.62 * var(--s-hand, 1));
   --trick-zoom: calc(0.5 * var(--s-trick, 1));
   position: relative; height: 100%; min-height: 0;
-  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
+  /* The action bar has a fixed height (D-085): nothing that happens in a round makes the table bigger or smaller. */
+  --wheel-h: calc(74px * var(--t, 1)); --line-h: calc(52px * var(--t, 1)); --more-h: 0px;
+  --bar-h: calc(var(--wheel-h) + var(--line-h) + var(--more-h));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) var(--bar-h) auto; grid-template-columns: minmax(0, 1fr); gap: var(--sp-2);
 }
+.table.game.extra-line { --more-h: calc(30px * var(--t, 1)); }
+.table.game.has-coach { --line-h: calc(84px * var(--t, 1)); --more-h: 0px; }
+.table.game.no-wheel { --wheel-h: 0px; --line-h: calc(104px * var(--t, 1)); }
+.table.game > * { grid-column: 1; }
+/* The end of a lesson: the results lie over table and action bar, the Jester speaks where your cards were. */
+.coach-end .actionbar { grid-row: 4; align-self: center; --wheel-h: 0px; min-height: 0; }
+.coach-end .hand.dock { grid-row: 4; visibility: hidden; }
+.coach-end .table-overlay { grid-row: 2 / 4; }
+.table.game.has-duel { --bar-h: auto; }
+/* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
+body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
 /* Two rows of cards (6 and more players) have to fit between the seats. */
 .table.game.six-players { --trick-zoom: calc(0.5 * var(--s, 1)); }
 @media (max-height: 700px) and (min-width: 700px) {
@@ -1091,6 +1104,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .bid-meter.even { background: #f6e3a6; }
 .bid-meter.even .bid-verdict { color: var(--muted); }
 .bid-meter.partial { border-style: dashed; }
+.bid-meter.none .bid-verdict { color: var(--muted); font-weight: 400; }
 .bid-verdict { font-weight: 700; }
 
 .mod-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
@@ -1228,9 +1242,12 @@ button.mod-more {
 
 /* round summary / game over: a panel over the table area */
 .table-overlay {
-  position: absolute; inset: 0; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
+  position: absolute; inset: 0; grid-column: 1; grid-row: 2 / 3; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
   background: rgba(26, 29, 51, 0.42); animation: overlay-dim 0.15s ease-out;
 }
+.table-overlay.whole { grid-row-end: -1; }
+.has-banner .table-overlay { grid-row-start: 3; }
+.has-banner .table-overlay:not(.whole) { grid-row-end: 4; }
 /* The summary comes in opaque: only the backdrop fades; the panel pops in at full opacity. */
 @keyframes overlay-dim { from { background-color: rgba(26, 29, 51, 0); } }
 .table-overlay .overlay-panel { animation: overlay-pop 0.16s ease-out; }
@@ -1248,11 +1265,27 @@ button.mod-more {
 /* ---- action bar: turn wheel · prompt and controls ---- */
 .actionbar {
   position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 560px), 2fr) minmax(0, 1fr);
-  align-items: center; gap: 0 var(--sp-2); min-height: 84px; text-align: center;
+  grid-template-rows: auto minmax(calc(var(--line-h) + var(--more-h)), auto);
+  align-items: start; align-content: end; gap: 0 var(--sp-2); min-height: var(--bar-h); text-align: center;
+  align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */
 }
-.action-main { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; gap: 6px; min-width: 0; }
+.actionbar.over {
+  padding-top: 8px; background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
+  border-top: 3px solid var(--ink); box-shadow: 0 -5px 0 rgba(29, 22, 34, 0.25);
+}
+/* Prompt, colour to follow and bids side by side in one line; panels get lines of their own. */
+.action-main { grid-column: 1 / -1; grid-row: 2; display: flex; flex-flow: row wrap; justify-content: center; align-items: center; align-content: flex-start; gap: 2px 18px; min-width: 0; }
+.action-main > :not(h2, .follow-note, .muted, .bids, .xpool), .action-main > .forbid-note { flex: 0 0 100%; }
+.action-main > .row.center { flex: 0 1 auto; width: auto; margin: 0; }
+.action-main > .mod-hint { max-width: none; }
+.actionbar .bids.many { gap: 4px; }
+.actionbar .bids.many button.bid { min-width: calc(40px * var(--t, 1)); padding-inline: 4px; }
+.action-main > .coach { flex: 0 1 min(900px, 100%); }
+.action-main > p { margin: 0; }
+.action-main > h2, .action-main > .follow-note { min-height: calc(48px * var(--t, 1)); display: flex; align-items: center; justify-content: center; }
+.extreme .actionbar:has(.xpredict) .action-main { grid-column: 2; }
 .action-main:empty { display: none; }
-.actionbar.idle { display: none; }
+.actionbar.idle { visibility: hidden; }
 .action-aside { grid-column: 3; grid-row: 1 / span 2; display: grid; gap: 6px; text-align: left; font-size: 15px; line-height: 1.3; }
 .action-aside p { margin: 0; }
 .actionbar h2 { margin: 0; font-size: 26px; }
@@ -1265,7 +1298,7 @@ button.mod-more {
 .forbid-note { margin: 0; }
 /* The wheel sits centred directly above the prompt; its row is kept while turns are played, so
    nothing jumps when it comes and goes. */
-.wheel-slot { grid-column: 2; grid-row: 1; position: relative; height: 74px; min-width: 0; pointer-events: none; }
+.wheel-slot { grid-column: 2; grid-row: 1; position: relative; height: var(--wheel-h); min-width: 0; pointer-events: none; }
 
 /* ---- hand dock: one row of overlapping cards, always on screen ---- */
 .hand.dock {
@@ -1275,7 +1308,6 @@ button.mod-more {
   overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
   border-top: 3px solid var(--edge); transition: box-shadow 0.3s, border-color 0.3s;
 }
-.hand.dock:empty { display: none; }
 .hand.dock .cardbtn { zoom: 1; flex: none; position: relative; scroll-snap-align: start; border-radius: 6px; }
 .hand.dock .cardbtn > .pcard { zoom: var(--hand-zoom); }
 /* Overlap just enough for every card to fit; at most ~70% of a card is covered (55% on touch
@@ -1331,6 +1363,12 @@ button.mod-more {
     -webkit-mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr));
     mask-image: linear-gradient(90deg, var(--fl), #000 28px, #000 calc(100% - 28px), var(--fr));
   }
+  .arena .seats, .hand.dock { scrollbar-width: none; } /* the faded edge says that there is more */
+  /* Chips that get a marker or face-down cards in the middle of a round have the room from its start. */
+  .seats-marked .arena .seats { min-height: 86px; }
+  .seats-chaos .arena .seats { min-height: 106px; }
+  .seats-blind .arena .seats { min-height: 88px; }
+  .bid-meter { min-width: 188px; }
   .arena .seats.more-left { --fl: transparent; }
   .arena .seats.more-right { --fr: transparent; }
   .arena .seat {
@@ -1373,15 +1411,24 @@ button.mod-more {
   .table-note { position: static; translate: none; font-size: 16px; white-space: normal; text-align: center; }
   .arena .herald { top: 30%; }
 
-  .actionbar { grid-template-columns: minmax(0, 1fr); min-height: 0; gap: 4px; }
-  .action-main { grid-column: 1; gap: 4px; }
+  /* The prompt on one line, what goes with it below. The wheel has its place on the table. */
+  .table.game { --wheel-h: 0px; --line-h: 82px; }
+  .table.game.wheel-in-bar { --wheel-h: 64px; }
+  .table.game.extra-line { --more-h: 20px; }
+  .table.game.has-coach { --line-h: 150px; }
+  .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
+  .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
+  .action-main { grid-column: 1 !important; gap: 4px; }
+  .action-main > h2 { flex: 0 0 100%; min-height: 26px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .action-main > .follow-note { min-height: 0; }
   .action-aside { grid-column: 1; grid-row: auto; text-align: center; font-size: 13px; gap: 2px; }
-  .actionbar h2 { font-size: 20px; }
+  .actionbar h2 { font-size: clamp(15px, 4.4vw, 20px); }
+  .actionbar .bids, .actionbar .bids.many { gap: 4px; }
+  .actionbar .bids.many button.bid { min-width: 38px; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
   /* The turn wheel sits on the table's bottom edge, which the trick keeps free for it; on a table
      too short for both it sits above the prompt instead (useWheelPlace in shell.tsx). */
-  .action-main { grid-row: auto; }
-  .wheel-slot { grid-column: 1; grid-row: auto; height: 64px; }
+  .wheel-slot { grid-column: 1; grid-row: 1; }
   .wheel-edge { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 6; pointer-events: none; }
   .arena .trick.wheel-on-edge .trick-cards { margin-bottom: 66px; }
   .actionbar .mod-hint { font-size: 15px; }
@@ -1469,7 +1516,11 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
   border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
 
-.table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+/* The life bars need room too: on laptops the hand and the action bar give it, so the cards on the table stay clear of the seats. */
+@media (min-width: 700px) and (max-height: 860px) {
+  .table.game.has-banner { --hand-zoom: 0.54; --trick-zoom: 0.41; --wheel-h: 66px; --line-h: 50px; }
+}
+.table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) var(--bar-h) auto; }
 /* The bars take the room above the table: a tall seat at the top (half-blind) grows downwards instead. */
 .has-banner .arena { margin-top: 14px; }
 .has-banner .arena .seat:not(.me) { translate: -50% max(-50%, -34px); }
@@ -1763,7 +1814,6 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .actionbar h2.trick-note { font-size: calc(26px * var(--t)); }
   .next-trick { font-size: calc(18px * var(--t)); }
   .actionbar button.bid { font-size: calc(22px * var(--t)); min-width: calc(48px * var(--t)); min-height: calc(44px * var(--t)); }
-  .wheel-slot { height: calc(74px * var(--t)); }
   .wheel-slot .turn-wheel { zoom: var(--t); --fs-l: 24px; --fs-m: 20px; } /* plain px: turnwheel.tsx reads them */
   .herald-title { font-size: calc(40px * var(--t)); }
   .herald-sub { font-size: calc(20px * var(--t)); }

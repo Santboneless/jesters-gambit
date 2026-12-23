@@ -168,6 +168,22 @@ export function useWheelPlace(trick: RefObject<HTMLElement | null>, compact: boo
 }
 
 /**
+ * The action bar has a fixed place (D-085): the table never moves for it. What needs more room than that grows upwards
+ * over the table's edge; then the bar gets a background of its own (class "over").
+ */
+export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const check = () => el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
+    check();
+    const ro = new ResizeObserver(check);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [bar]);
+}
+
+/**
  * On phones the seats are a scrolling strip of chips. It snaps to whole chips, fades at an edge
  * where more chips hide, and keeps the active chip in view with its left neighbour before it, so
  * the strip never starts with a chip cut in half.
@@ -443,9 +459,10 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
 // ---- overlay -----------------------------------------------------------------------------------
 
 /** A panel over the table area (round summary, game over). The top bar and its Menu stay usable. */
-export function TableOverlay({ children, label }: { children: ReactNode; label: string }) {
+/** `whole`: over the action bar and the empty hand as well (nothing to do there at the end of a round). A child of the table, not of the arena. */
+export function TableOverlay({ children, label, whole }: { children: ReactNode; label: string; whole: boolean }) {
   return (
-    <div className="table-overlay">
+    <div className={`table-overlay ${whole ? 'whole' : ''}`}>
       <section className="overlay-panel" aria-label={label}>{children}</section>
     </div>
   );

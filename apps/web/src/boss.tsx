@@ -27,7 +27,7 @@ import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-t
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { cardURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
-import { useClassicLook } from './art/theme.ts';
+import { say as inLook } from './art/theme.ts';
 import { CardBack, PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
@@ -149,7 +149,6 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
 type Props = { onExit: () => void; onRules: (page?: 'base' | 'options') => void };
 
 export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
-  useClassicLook(true);
   const [progress, setProgress] = useState(loadProgress);
   const [level, setLevel] = useState(loadLevel);
   const [chosen, setChosen] = useState<BossId | null>(null);
@@ -234,7 +233,7 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
       'If you both fall in the same round, or are exactly even at the end, it is a draw: a dice duel between the two of you decides.',
       ...(boss.ganged && !boss.heads.length ? ['Challenge: the other two players help the boss and play against you.'] : []),
     ] },
-    ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `Boss rule: ${t.title}`, points: [t.text] })),
+    ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] })),
   ];
 }
 
@@ -256,7 +255,7 @@ function Meet({ boss, level, onLevel, stars, onFight, onBack, onSummon }: {
         <h1>{boss.name} <span className="boss-title">{boss.title}</span></h1>
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
-        {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {t.title}</b>{t.text}</p>)}
+        {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}
         <p><b>Life</b>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</p>
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         <LevelPicker level={level} onChange={onLevel} />
@@ -343,7 +342,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const by = dice ? ', by the dice' : '';
   const tips = battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
-  const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${t.title}`, points: [t.text] }] }));
+  const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);
   return (
     <>
