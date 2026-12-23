@@ -5,7 +5,7 @@ import type { Boss, BossId } from '@wizard/game-engine';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
 import type { Grid } from './data.ts';
-import type { TableLook } from '../tablescene.tsx';
+import type { TableLook } from '../room.ts';
 
 export type LookId = 'medieval' | 'clockwork';
 /** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
