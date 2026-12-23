@@ -751,3 +751,67 @@ export function summonSound(flash: number, short = false): () => void {
   s.brass(flash + 40, 900, D4 / 2, [-12, 0, 3, 7], 0.2);
   return () => s.stop();
 }
+
+/**
+ * A story boss is chosen (bossentrance.tsx): its card flies in, something in it wants out, it bursts, and the name falls
+ * letter by letter. The boss's own sound (cardSound) comes on top. Times in ms; `brass`: gears and steam instead of
+ * stone and fire. Softer than the Wizard's entrance.
+ */
+export function entranceSound(o: { arrive: number; burst: number; name: number; letters: number; brass: boolean; short: boolean }): () => void {
+  const a = audio();
+  if (!a || a.ctx.state !== 'running' || getSoundSettings().muted) return () => {};
+  const s = new Snd(a.ctx, a.out, { id: 'summon', kind: 'wizard' }, a.ctx.currentTime + 0.02, 0.56, 0);
+  duckMusic(o.short ? 0.45 : 0.2, o.short ? 0.9 : 2.6);
+  s.whoosh(0, o.arrive, 0.34, 1000);
+  if (o.short) {
+    s.thud(o.burst, 1.1, 0.5);
+    if (o.brass) s.metal(o.burst, 330, 420, 0.14);
+    s.brass(o.burst, 420, D4 / 2, [0, 7, 12], 0.17);
+    return () => s.stop();
+  }
+  // It wants out: a rattle that gets faster under a rising fifth.
+  const wait = o.burst - o.arrive;
+  s.tone(o.arrive * 0.5, o.burst - o.arrive * 0.5 - 30, [D4 / 2, D4 / 2, D4], { type: 'sawtooth', vol: 0.16, env: RISE, low: [300, 2400] });
+  s.tone(o.arrive * 0.5, o.burst - o.arrive * 0.5 - 30, [semi(D4 / 2, 7), semi(D4 / 2, 7), semi(D4, 7)], { type: 'sawtooth', vol: 0.1, env: RISE, low: [300, 2000] });
+  s.noise(o.arrive, wait - 30, { f: [500, 1400, 5200], q: 1.2, vol: 0.32, env: RISE });
+  for (let i = 0; i < 9; i++) { const at = o.arrive + wait * (1 - (1 - i / 9) ** 1.7); if (o.brass) s.metal(at, 520 + i * 40, 90, 0.07 + i * 0.008, i % 2 ? 0.3 : -0.3); else s.knock(at, 330 + i * 26, 0.2 + i * 0.03, i % 2 ? 0.3 : -0.3); }
+  // Out!
+  s.thud(o.burst, 2, 0.8);
+  if (o.brass) {
+    s.metal(o.burst, 220, 1100, 0.24);
+    s.noise(o.burst + 20, 900, { kind: 'highpass', f: [2600, 5200, 3000], vol: 0.3, env: [1, 0.7, 0.45, 0.2, 0], wet: 0.2 });
+  } else {
+    s.debris(o.burst + 40, 700, 0.3);
+    s.fire(o.burst, 1000, 0.26);
+  }
+  s.brass(o.burst + 20, 760, D4 / 2, [-12, 0, 3, 7], 0.2);
+  // The name, letter by letter, and the drum under its end
+  for (let i = 0; i < Math.min(12, o.letters); i++) s.knock(o.name + i * 34, 240 + (i % 3) * 30, 0.2);
+  const end = o.name + Math.min(12, o.letters) * 34 + 130;
+  s.thud(end, 1.4, 0.5);
+  s.brass(end, 900, D4 / 2, [0, 7, 12, 15], 0.15);
+  return () => s.stop();
+}
+
+/** You against the boss: two walls slam shut, steel on steel, a roll of drums, and they break apart. */
+export function versusSound(o: { shut: number; clash: number; part: number; brass: boolean }): () => void {
+  const a = audio();
+  if (!a || a.ctx.state !== 'running' || getSoundSettings().muted) return () => {};
+  const s = new Snd(a.ctx, a.out, { id: 'summon', kind: 'wizard' }, a.ctx.currentTime + 0.02, 0.56, 0);
+  duckMusic(0.22, o.part / 1000 + 0.2);
+  s.whoosh(0, o.shut, 0.3, 700, -0.5);
+  s.whoosh(0, o.shut, 0.3, 800, 0.5);
+  s.thud(o.shut, 1.7, 0.7);
+  s.noise(o.shut + 60, o.clash - o.shut - 80, { f: [500, 1500, 4600], q: 1.2, vol: 0.26, env: RISE });
+  s.thud(o.clash, 2, 0.8);
+  for (const [hz, pan] of [[587, -0.3], [880, 0.3], [1318, 0]] as const) s.metal(o.clash, hz * (o.brass ? 0.5 : 1), 900, 0.13, pan);
+  if (o.brass) s.noise(o.clash + 30, 700, { kind: 'highpass', f: [2400, 4800, 2800], vol: 0.24, env: [1, 0.6, 0.3, 0] });
+  else s.debris(o.clash + 40, 500, 0.24);
+  s.brass(o.clash + 10, 900, D4 / 2, [-12, 0, 7, 12], 0.22);
+  // Drums until they part
+  const n = 7;
+  for (let i = 0; i < n; i++) s.thud(o.clash + 260 + ((o.part - o.clash - 300) * i) / n, 0.7, 0.16 + i * 0.03);
+  s.whoosh(o.part - 40, 420, 0.36, 1100);
+  s.thud(o.part, 1.2, 0.4);
+  return () => s.stop();
+}

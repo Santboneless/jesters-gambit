@@ -978,3 +978,62 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
     }
   });
 }
+
+test('choosing a boss: it makes its entrance, once in full; any key skips it, and nothing moves with reduced motion (D-086)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(`${server.url}/#story`);
+  const grik = page.getByRole('button', { name: /^Grik/ });
+  const fight = page.getByRole('button', { name: 'Fight' });
+  const width = await page.evaluate(() => document.documentElement.clientWidth);
+
+  // The first time: the card flies out, he says his name, and the same greeting is on his page afterwards.
+  await grik.click();
+  await expect(page.locator('.be')).toBeVisible();
+  await expect(page.locator('.be-name')).toHaveText('Grik');
+  const line = await page.locator('.be-line').textContent();
+  expect(await page.evaluate(() => document.documentElement.clientWidth)).toBe(width);
+  await expect(page.locator('.be, .be-words')).toHaveCount(0, { timeout: 6_000 });
+  await expect(page.locator('.boss-quote')).toHaveText(line!);
+  await expect(fight).toBeFocused();
+
+  // You against him; a click goes straight to the table. A rematch doesn't show it again.
+  await fight.click();
+  await expect(page.locator('.vs-name')).toHaveText(['You', 'Grik']);
+  await page.waitForTimeout(300);
+  await page.locator('.vs').click();
+  await expect(page.locator('.vs')).toHaveCount(0, { timeout: 500 });
+  await expect(page.getByRole('meter', { name: 'Life: Grik' })).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await page.getByRole('button', { name: 'Restart battle' }).click();
+  await page.waitForTimeout(200);
+  await expect(page.locator('.vs')).toHaveCount(0);
+
+  // The second time: the short one. Enter skips it and doesn't press the button below.
+  await page.reload();
+  await grik.click();
+  await expect(page.locator('.be-words.short')).toBeVisible();
+  await page.waitForTimeout(250);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.be')).toHaveCount(0, { timeout: 500 });
+  await expect(fight).toBeFocused();
+  await expect(page.locator('.vs')).toHaveCount(0);
+
+  // Leaving with the back button in the middle of it leaves nothing behind.
+  await fight.click();
+  await expect(page.locator('.vs')).toBeVisible();
+  await page.evaluate(() => { location.hash = ''; });
+  await expect(page.locator('.vs')).toHaveCount(0);
+  await expect(page.locator('.home')).toBeVisible();
+
+  const still = await openPage(browser, { reducedMotion: 'reduce' });
+  await still.goto(`${server.url}/#story`);
+  await still.getByRole('button', { name: /^Grik/ }).click();
+  await expect(still.getByRole('button', { name: 'Fight' })).toBeFocused({ timeout: 500 });
+  await expect(still.locator('.be')).toHaveCount(0);
+  await still.getByRole('button', { name: 'Fight' }).click();
+  await expect(still.getByRole('meter', { name: 'Life: Grik' })).toBeVisible({ timeout: 1_000 });
+  expect(errors).toEqual([]);
+});
