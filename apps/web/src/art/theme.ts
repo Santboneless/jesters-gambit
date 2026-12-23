@@ -8,7 +8,7 @@ import type { Grid } from './data.ts';
 
 export type LookId = 'medieval' | 'clockwork';
 /** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
-export type Costume = Partial<Pick<Boss, 'name' | 'title' | 'strategy' | 'twists' | 'heads' | 'bystanders' | 'lines'>> & { /** The last boss, when he rises again. */ rise?: string; she?: boolean };
+export type Costume = Partial<Pick<Boss, 'name' | 'title' | 'strategy' | 'twists' | 'heads' | 'bystanders' | 'lines'>> & { /** The last boss, when he rises again. */ rise?: string; she?: boolean; /** What the seats that share the boss's life are called. */ headTag?: string };
 /** The drawings of a look; card keys are ranks, "wizard" and "jester". */
 export type Pack = { bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after the nine are beaten. */ story?: { before: string; after: string }; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
 

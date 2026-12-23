@@ -291,6 +291,9 @@ function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, on
     if (!arriving && was.current === 'short') setCue(0);
     was.current = arriving;
   }, [arriving]);
+  // Ready for Enter, but on a phone the page stays at the top, where the boss is.
+  const fightRef = useRef<HTMLButtonElement>(null);
+  useEffect(() => { fightRef.current?.focus({ preventScroll: true }); }, []);
   const others = [...boss.heads, ...boss.bystanders];
   return (
     <div className={`setup setup-wide boss-meet ${boss.secret ? 'secret' : ''} ${arriving ? 'arriving' : ''}`}>
@@ -306,7 +309,7 @@ function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, on
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         <LevelPicker level={level} onChange={onLevel} />
         <div className="row setup-actions">
-          <button className="primary" autoFocus onClick={onFight}>Fight</button>
+          <button className="primary" ref={fightRef} onClick={onFight}>Fight</button>
           <button onClick={onBack}>All bosses</button>
           {stars > 0 && <Stars n={stars} />}
         </div>
@@ -400,7 +403,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       view={view}
       onAction={act}
       error={error}
-      seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : 'HEAD']))}
+      seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{
         title: `Battle: ${boss.name}, ${LEVELS[level].name}`,
         again: { label: 'Restart battle', title: 'Restart this battle?', message: `You start again from round 1 against ${boss.name}, with full life and fresh cards. It doesn't count as a loss.` },

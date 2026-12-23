@@ -72,7 +72,7 @@ export const BOSSES: Record<BossId, Costume> = {
     name: 'The Triplets', title: 'three barrels, one fuse',
     strategy: 'All three opponents are one gun. The barrels help each other to their bids and share one life.',
     twists: [{ title: 'Three barrels', text: 'Every barrel hits with a third of its points, and every barrel that misses its bid costs all of them life.' }],
-    heads: ['Left barrel', 'Right barrel'],
+    heads: ['Left barrel', 'Right barrel'], headTag: 'BARREL',
     lines: {
       greet: ['Ready! Aim! No, I say when! No, ME!', 'Which one of us are you scared of? Say me!'],
       hit: ['BOOM! That was me! No, me!', 'Bang! Bang! …Bang.'],
