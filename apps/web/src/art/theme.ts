@@ -26,20 +26,14 @@ const saved = (): LookId => {
   }
 };
 let chosen: LookId = 'medieval';
-/**
- * Screens that tell the old kingdom's story (the bosses, the tutorial, the rules) keep its cast while they are open;
- * story mode also its table and castle.
- */
+/** Screens that teach with the old kingdom's cards (the tutorial, the rules) keep its cast while they are open. */
 let classic = 0;
-let classicFrame = 0;
 const listeners = new Set<() => void>();
 function changed() {
-  document.documentElement.dataset.look = activeFrame();
+  document.documentElement.dataset.look = chosen;
   for (const l of listeners) l();
 }
 export const activeLook = (): LookId => (classic ? 'medieval' : chosen);
-/** The look of the table, the page and the card backs. */
-export const activeFrame = (): LookId => (classicFrame ? 'medieval' : chosen);
 export const isClassic = (): boolean => classic > 0;
 export const chosenLook = (): LookId => chosen;
 
@@ -67,29 +61,28 @@ const subscribe = (l: () => void) => {
 };
 /** The look worn now; whoever draws cards calls it, to be drawn again when it changes. */
 export const useLook = (): LookId => useSyncExternalStore(subscribe, activeLook);
-export const useFrame = (): LookId => useSyncExternalStore(subscribe, activeFrame);
-export function useClassicLook(frame = false): void {
+/** The look of the table, the page and the card backs: always the player's own. */
+export const useFrame = (): LookId => useSyncExternalStore(subscribe, chosenLook);
+export function useClassicLook(): void {
   useLayoutEffect(() => {
     classic++;
-    if (frame) classicFrame++;
     changed();
     return () => {
       classic--;
-      if (frame) classicFrame--;
       changed();
     };
-  }, [frame]);
+  }, []);
 }
 
 /** The two special cards have other names in other looks. */
 export const specialName = (kind: 'wizard' | 'jester', look: LookId = activeLook()): string => (PACKS[look] ?? PACKS.medieval!).cards[kind]!.name;
-/** A sentence of the rules with the special cards' names of this look ("a Wizard" → "an Inventor"). */
+/** A sentence of the rules with the special cards' names of this look ("a Wizard" → "an Inventor"). "The Wizard" and "the Jester" are the bosses, and keep their names. */
 export function say(text: string): string {
   if (activeLook() === 'medieval') return text;
   let out = text;
   for (const [word, kind] of [['Wizard', 'wizard'], ['Jester', 'jester']] as const) {
     const name = specialName(kind);
-    out = out.replace(new RegExp(`\\b([Aa]) ${word}\\b(?!'s wheel| Extreme)`, 'g'), (_, a: string) => `${/^[AEIOU]/.test(name) ? `${a}n` : a} ${name}`).replace(new RegExp(`\\b${word}(s?)\\b(?!'s wheel| Extreme)`, 'g'), `${name}$1`);
+    out = out.replace(new RegExp(`\\b([Aa]) ${word}\\b(?!'s wheel| Extreme)`, 'g'), (_, a: string) => `${/^[AEIOU]/.test(name) ? `${a}n` : a} ${name}`).replace(new RegExp(`(?<![Tt]he )\\b${word}(s?)\\b(?!'s wheel| Extreme)`, 'g'), `${name}$1`);
   }
   return out;
 }

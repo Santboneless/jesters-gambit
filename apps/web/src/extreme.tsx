@@ -28,7 +28,7 @@ import { usingKeyboard } from './table.tsx';
 import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -241,9 +241,11 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const trickRef = useRef<HTMLElement>(null);
   const wheelPlace = useWheelPlace(trickRef, compact);
+  const barRef = useRef<HTMLElement>(null);
+  useBarOverflow(barRef);
   const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''}`} ref={root}>
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${compact && wheelPlace === 'bar' ? 'wheel-in-bar' : ''}`} ref={root}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
@@ -280,36 +282,35 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
-
-        {roundOver && last && (
-          <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
-            <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
-              {view.phase === 'gameOver' ? 'Game over' : prompt}
-              <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
-            </h2>
-            <div className="summary-wrap">
-              <table className="summary">
-                <thead><tr><th>Player</th><th>Took</th><th>Won</th><th>Left</th><th>Points</th><th>Total</th></tr></thead>
-                <tbody>
-                  {view.players.map((p, i) => (
-                    <tr key={p.id} style={{ '--i': i } as CSSProperties}>
-                      <td>{p.id === me ? 'You' : p.name}</td>
-                      <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
-                      <td>{last.tricksWon[p.id]}</td>
-                      <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
-                      <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
-                      <td>{last.totals[p.id]}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-              {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
-            </div>
-          </TableOverlay>
-        )}
       </section>
+      {roundOver && last && (
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error}>
+          <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+            {view.phase === 'gameOver' ? 'Game over' : prompt}
+            <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
+          </h2>
+          <div className="summary-wrap">
+            <table className="summary">
+              <thead><tr><th>Player</th><th>Took</th><th>Won</th><th>Left</th><th>Points</th><th>Total</th></tr></thead>
+              <tbody>
+                {view.players.map((p, i) => (
+                  <tr key={p.id} style={{ '--i': i } as CSSProperties}>
+                    <td>{p.id === me ? 'You' : p.name}</td>
+                    <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
+                    <td>{last.tricksWon[p.id]}</td>
+                    <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
+                    <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
+                    <td>{last.totals[p.id]}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
+          </div>
+        </TableOverlay>
+      )}
 
-      <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite">
+      <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite" ref={barRef}>
         {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {!roundOver && <h2>{prompt}</h2>}

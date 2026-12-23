@@ -209,7 +209,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
   await expect(page.locator('.hand button.cardbtn')).toHaveCount(1);
   await expect(page.locator('.seat-hidden')).toHaveCount(3);
   await expect(page.locator('.seat-hidden .mcard')).toHaveCount(3);
-  await expect(page.locator('.mod-hint')).toContainText('1 of your cards is face down');
+  await expect(page.locator('.mod-hint')).toContainText('1 of your cards stays face down');
 
   // Once every bid is in, both cards are yours to see.
   await page.locator('.prompt button.bid:enabled').first().click({ timeout: 30_000 });
@@ -801,6 +801,12 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
     await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().click({ timeout: 300 }).catch(() => {});
     await expect(done).toBeVisible({ timeout: 300 });
   }).toPass({ timeout: 120_000, intervals: [100] });
+  // The results lie over the table, under the top bar; the Jester speaks below them (nothing slips into a second column).
+  const place = async (what: string) => (await page.locator(what).boundingBox())!;
+  const [top, results, jester] = [await place('.topbar'), await place('.table-overlay'), await place('.coach')];
+  expect(results.y).toBeGreaterThanOrEqual(top.y + top.height - 1);
+  expect(jester.y).toBeGreaterThanOrEqual(results.y + results.height - 1);
+  expect(Math.abs(results.width - top.width)).toBeLessThan(3);
   await done.click();
   await expect(page.getByText('You know the game!')).toBeVisible();
   await page.getByRole('button', { name: 'Back', exact: true }).click();
@@ -873,7 +879,7 @@ test('a big window is filled by the table: no towers, bigger cards than on a lap
   await expect.poll(width).toBeLessThan(big * 0.85);
 });
 
-test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; story mode and the rules keep the old cast', async ({ browser }) => {
+test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; the bosses and the rules keep the old cast', async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
@@ -899,11 +905,11 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await page.locator('.rules-head button').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
-  // Story mode is the old kingdom's, with its castle.
+  // Story mode wears the theme too; its bosses are guests from the old kingdom.
   await page.goto(`${server.url}/#story`);
   await expect(page.locator('.boss-card, .cardwrap .pc-name').first()).toBeVisible();
   await expect(page.locator('.cardwrap .pc-name').first()).toHaveText('Goblin');
-  expect(await look()).toBe('medieval');
+  expect(await look()).toBe('clockwork');
 
   // In a game: the hand changes with the theme, and the game goes on.
   await page.goto(`${server.url}/#free`);
@@ -920,3 +926,50 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   expect(await look()).toBe('medieval');
   await expect(page.locator('.round').first()).toContainText('Round 1');
 });
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h} (D-085)`, async ({ browser }) => {
+    test.setTimeout(150_000);
+    for (const mode of ['plain', 'special', 'boss']) {
+      const page = await openPage(browser, { viewport: { width: w, height: h } });
+      if (mode === 'boss') {
+        await page.goto(`${server.url}/#story`);
+        await page.getByRole('button', { name: /^Grik/ }).click();
+        await page.getByRole('button', { name: 'Fight' }).click();
+      } else {
+        await page.goto(`${server.url}/#free`);
+        if (mode === 'special') {
+          await page.getByRole('button', { name: /Additional game modes/ }).click();
+          for (const name of [/^Side bets/, /^Half-blind/]) await page.getByRole('checkbox', { name }).check();
+        }
+        await page.getByRole('button', { name: /^Start: you vs/ }).click();
+      }
+      await expect(page.locator('.arena')).toBeVisible();
+      await page.waitForTimeout(400);
+      // Every height the table has in every round, frame by frame.
+      await page.evaluate(() => {
+        const seen: Record<string, number[]> = {};
+        (window as unknown as { seen: typeof seen }).seen = seen;
+        (function frame() {
+          const round = document.querySelector('.round')?.textContent ?? '';
+          const table = document.querySelector<HTMLElement>('.arena .trick');
+          // Between rounds (the results lie over the table) the cards of the new round may set another size.
+          if (table && !document.querySelector('.table-overlay')) {
+            const height = table.offsetHeight;
+            if (!(seen[round] ??= []).includes(height)) seen[round].push(height);
+          }
+          requestAnimationFrame(frame);
+        })();
+      });
+      await expect(async () => {
+        await page.locator('.sb-btn:enabled').first().click({ timeout: 60 }).catch(() => {});
+        await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().click({ timeout: 150 }).catch(() => {});
+        await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 60 }).catch(() => {});
+        await expect(page.locator('.round').first()).toContainText('Round 3', { timeout: 100 });
+      }).toPass({ timeout: 60_000, intervals: [80] });
+      const seen = await page.evaluate(() => (window as unknown as { seen: Record<string, number[]> }).seen);
+      for (const [round, heights] of Object.entries(seen)) expect(heights, `${mode}, ${round}`).toHaveLength(1);
+      await page.context().close();
+    }
+  });
+}

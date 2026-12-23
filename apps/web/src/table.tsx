@@ -21,7 +21,7 @@ import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -145,7 +145,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
   } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Wizard')} was turned up, choose trump`;
-  else if (view.phase === 'bidding') prompt = `${who}: how many tricks will you win?`;
+  else if (view.phase === 'bidding') prompt = `${who}: how many tricks?`;
   else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
   else prompt = `${who}: play a card`;
@@ -411,9 +411,22 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
   ) : null;
-  const handBoost = compact && !hotseat ? phoneHandBoost(handCount) : 1;
+  // The size of your cards goes by how many you were dealt, so that they (and the table) don't grow with every card you play.
+  const dealt = useRef({ round: 0, cards: 0 });
+  if (dealt.current.round !== view.round || dealt.current.cards < handCount) dealt.current = { round: view.round, cards: handCount };
+  const handBoost = compact && !hotseat ? phoneHandBoost(dealt.current.cards) : 1;
+  const barRef = useRef<HTMLElement>(null);
+  useBarOverflow(barRef);
+  /** Nothing to do or to read in the action bar: the round's results lie over it. */
+  const idle = roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach;
+  const m = view.config.modifiers;
+  // These have a line to say in the action bar in every round: it gets the room from the start.
+  const blind = m?.halfBlind || view.wild === 'halfBlind';
+  const chaos = m?.chaos || view.wild === 'chaos';
+  const marked = m?.sideBets || m?.doubleEdge || view.wild === 'sideBets' || view.wild === 'doubleEdge';
+  const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coach ? `has-coach ${coach.loose ? '' : 'no-wheel'} ${roundOver && !endHolding ? 'coach-end' : ''}` : ''} ${view.phase === 'duel' ? 'has-duel' : ''} ${compact && wheelPlace === 'bar' ? 'wheel-in-bar' : ''}`} ref={tableRef}
       style={handBoost !== 1 ? ({ '--hand-boost': handBoost } as CSSProperties) : undefined}>
       <TopBar
         round={view.round}
@@ -425,7 +438,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
         <span className={`trump-spot ${reveal.chip} ${coach?.point === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
-        {(view.phase === 'bidding' || view.phase === 'playing' || view.phase === 'adjustBids' || view.phase === 'chooseTrump') && <BidMeter view={view} />}
+        <BidMeter view={view} />
         {view.teamScores && (
           <section className="team-strip" aria-label="Team scores">
             {view.teamScores.map((score, team) => (
@@ -515,31 +528,30 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             {herald.sub && <span className="herald-sub">{herald.sub}</span>}
           </div>
         )}
-
-        {roundOver && last && !endHolding && (
-          <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`}>
-            {view.phase !== 'duel' && (
-              <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
-                {verdict ? verdict.title : prompt}
-                <span className="ribbon-sub">
-                  {verdict ? verdict.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
-                </span>
-              </h2>
-            )}
-            <RoundSummary view={view} plain={!!verdict}>
-              {view.phase === 'duel'
-                ? null
-                : view.phase === 'roundOver'
-                ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
-                : gameOverExtra}
-            </RoundSummary>
-            {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
-            {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
-          </TableOverlay>
-        )}
       </section>
+      {roundOver && last && !endHolding && (
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle}>
+          {view.phase !== 'duel' && (
+            <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
+              {verdict ? verdict.title : prompt}
+              <span className="ribbon-sub">
+                {verdict ? verdict.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
+              </span>
+            </h2>
+          )}
+          <RoundSummary view={view} plain={!!verdict}>
+            {view.phase === 'duel'
+              ? null
+              : view.phase === 'roundOver'
+              ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
+              : gameOverExtra}
+          </RoundSummary>
+          {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
+          {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
+        </TableOverlay>
+      )}
 
-      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite">
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${idle ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite" ref={barRef}>
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It lives in the action bar, so it never covers the trick, and only while someone has to move. */}
         {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
@@ -564,10 +576,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
-          {view.hiddenCount > 0 && (
+          {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
-              Half-blind: {view.hiddenCount === 1 ? '1 of your cards is' : `${view.hiddenCount} of your cards are`} face down
-              until every bid is in. On the other seats you see the cards those players can't.
+              Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
             </p>
           )}
           {error && <p className="error">{error}</p>}
@@ -589,7 +600,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} />
           )}
           {myTurn && view.phase === 'bidding' && (
-            <div className="row center bids">
+            <div className={`row center bids ${view.round > 14 ? 'many' : ''}`}>
               {Array.from({ length: view.round + 1 }, (_, b) => (
                 <button
                   key={b}
@@ -795,12 +806,11 @@ function ClassicTrump({ view }: { view: PlayerView }) {
  */
 function BidMeter({ view }: { view: PlayerView }) {
   const bids = view.players.map((p) => p.bid).filter((b): b is number => b !== null);
-  if (bids.length === 0) return null;
   const sum = bids.reduce((a, b) => a + b, 0);
   const diff = sum - view.round;
   const all = bids.length === view.players.length;
-  const verdict = diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
-  const kind = diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
+  const verdict = bids.length === 0 ? 'no bids' : diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
+  const kind = bids.length === 0 ? 'none' : diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
   const title = `${sum} tricks bid for ${view.round} ${view.round === 1 ? 'card' : 'cards'} each` +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
