@@ -1133,6 +1133,7 @@ button.mod-more {
 .arena .seat.me { background: #fff6dd; }
 .arena .seat.teamed { border-left: 8px solid var(--team); }
 .arena .seat .shield-frame { grid-row: 1 / span 2; padding: 0; }
+.arena .seat.active .shield-frame { box-shadow: none; } /* the whole plate is framed */
 .arena .seat .shield-svg { width: 40px; height: 44px; }
 /* The round's +/- points sit on the plaque's top edge (like the turn tab), clear of the name. */
 .arena .seat .delta { left: -8px; top: -30px; transform: none; font-size: 18px; line-height: 1.15; }
@@ -1472,13 +1473,14 @@ button.mod-more {
 
 /* Phones on their side: hardly any height, so one line of words and smaller cards. */
 @media (max-height: 520px) and (min-width: 560px) {
-  .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.31; }
+  .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.29; }
   .game .topbar { padding-bottom: 3px; }
   .actionbar .action-main { padding: 0 12px; }
   .action-main > h2 { flex: 0 1 auto; }
   .arena.strip .trick { padding: 0; }
   .arena.strip .trick-cards:not(.placed) figure { position: relative; }
-  .arena.strip .trick-cards:not(.placed) figcaption { position: absolute; translate: -50% 0; }
+  .arena.strip .trick-cards:not(.placed) { gap: 6px 20px; }
+  .arena.strip .trick-cards:not(.placed) figcaption { position: absolute; translate: -50% 0; max-width: calc(100% + 16px); }
   .hand.dock { padding-top: 10px; min-height: calc(216px * var(--hand-zoom) + 14px); }
   .wheel-slot { display: none; }
 }
@@ -1756,7 +1758,7 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 /* ---- trump comes up in the middle (trumpreveal.tsx, D-080) ---- */
 .herald.brief { animation-duration: 1.7s; }
 .trump-reveal {
-  position: absolute; inset: 0 0 calc(var(--words-b, 0px) * 0.85); margin: auto; width: max-content; height: max-content; z-index: calc(var(--z-herald) + 1); pointer-events: none;
+  position: absolute; inset: 0 0 calc(var(--words-b, 0px) * 0.2); margin: auto; width: max-content; height: max-content; z-index: calc(var(--z-herald) + 1); pointer-events: none;
   display: flex; flex-direction: column; align-items: center; gap: 10px;
 }
 .trump-reveal.back { animation: reveal-drop 0.3s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards; }
@@ -1781,6 +1783,9 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 .reveal-text b { display: inline-flex; align-items: center; gap: 9px; font-size: 32px; line-height: 1.1; color: var(--sd, var(--ink)); }
 .trump-reveal.fly .reveal-text { opacity: 0; transition: opacity 0.14s; }
 .arena:has(.trump-reveal) .table-note { opacity: 0; }
+/* The words in the middle wait for the banner of the round and until the card flies off (in lessons they have a row of their own). */
+.table.game > .actionbar { transition: opacity 0.2s; }
+.table.game:not(.apart):has(.trump-reveal:is(.back, .face), .arena .herald) > .actionbar { opacity: 0; pointer-events: none; }
 .trump-spot { display: inline-flex; }
 .trump-spot.waiting .trump-chip { opacity: 0; }
 .trump-spot.landed .trump-chip { animation: chip-landed 1.5s ease-out; }
@@ -1799,6 +1804,7 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 .arena .trick figure.best figcaption { background: var(--gold); color: var(--ink); }
 @keyframes best-glow { 0%, 100% { box-shadow: 0 0 10px 2px rgba(244, 196, 66, 0.55); } 50% { box-shadow: 0 0 26px 9px rgba(244, 196, 66, 0.9); } }
 .winning-tag { position: absolute; z-index: 5; pointer-events: none; translate: -50% -90%; }
+.winning-tag.low { translate: -50% -70%; z-index: 998; }
 .winning-tag.there { transition: left 0.34s cubic-bezier(0.4, 0, 0.3, 1), top 0.34s cubic-bezier(0.4, 0, 0.3, 1); }
 .winning-in {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 1px 6px; white-space: nowrap; font-size: 17px; font-weight: 700; line-height: 24px;
@@ -1879,4 +1885,9 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .table.game:not(.apart) > .actionbar h2 { font-size: calc(24px * var(--t, 1)); }
   .table.game:not(.apart) > .actionbar:not(.your-move) h2 { font-size: calc(20px * var(--t, 1)); }
   .table.game:not(.apart) > .actionbar h2.trick-note { font-size: calc(23px * var(--t, 1)); }
+}
+/* Narrower windows (NARROW in shell.tsx): smaller words leave room for bigger cards. */
+@media (min-width: 700px) and (max-width: 1125px) and (min-height: 521px) {
+  .table.game:not(.apart) > .actionbar.actionbar h2, .table.game:not(.apart) > .actionbar.actionbar h2.trick-note { font-size: calc(19px * var(--t, 1)); }
+  .table.game:not(.apart) > .actionbar .action-main { column-gap: 12px; padding-inline: 12px; font-size: calc(15px * var(--t, 1)); }
 }

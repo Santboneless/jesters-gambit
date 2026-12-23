@@ -159,7 +159,7 @@ function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boole
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (!compact) {
     const t = textScale(s);
-    const l = ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, words ? { w: 640 * t, h: words } : null);
+    const l = ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, words ? { w: (w < NARROW ? 520 : 640) * t, h: words } : null);
     return { places: l.places, cards: l.places, table: l.table, vars: vars(l.words) };
   }
   if (n <= 5 && w < 700 && h - words >= (words ? 200 : 280)) {
@@ -479,7 +479,10 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
       if (box.classList.contains('placed')) {
         // Where the card will stand, also while it is still in the air (its place is its middle).
         el.style.left = `${fig.offsetLeft}px`;
-        el.style.top = `${fig.offsetTop - fig.offsetHeight / 2}px`;
+        // On the card's lower edge, where it covers nobody's plate. Not on yours, and not where the player's name is there.
+        const low = !!box.closest('.arena.ring') && !fig.classList.contains('mine');
+        el.classList.toggle('low', low);
+        el.style.top = `${fig.offsetTop + (low ? 0.5 : -0.5) * fig.offsetHeight}px`;
         el.classList.toggle('small', fig.offsetWidth < 66);
         return;
       }

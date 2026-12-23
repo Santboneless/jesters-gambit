@@ -63,8 +63,8 @@ export function ringLayout(n: number, w: number, h: number, below: number, plate
   };
   let found = best(words, 0.72 * size, 0.16);
   // Where one line leaves only small cards (tablets), the words take two shorter ones, if that makes the cards much bigger.
-  for (const k of !words ? [] : w < 1070 * size ? [0.8, 0.64, 0.5] : [0.8]) {
-    const more = best({ w: words!.w * k, h: words!.h + 44 * size }, 0.72 * size, (found?.zoom ?? 0.12) * 1.3);
+  for (const k of !words ? [] : (w < 1070 * size ? [0.8, 0.64, 0.5] : [0.8]).filter((k) => words!.w * k > 310 * size)) {
+    const more = best({ w: words!.w * k, h: words!.h + 44 * size }, 0.72 * size, (found?.zoom ?? 0.12) * 1.12);
     if (more) found = more;
   }
   return found?.l ?? ring(n, w, h, table, plate, size, words, 0.2, 100, 1, 1);

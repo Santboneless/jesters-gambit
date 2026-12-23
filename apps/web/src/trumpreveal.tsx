@@ -12,7 +12,7 @@ import { COMPACT_QUERY } from './shell.tsx';
 
 type Stage = 'wait' | 'back' | 'face' | 'fly' | 'done';
 const BACK_MS = 420;
-const FACE_MS = 2100;
+const FACE_MS = 1800;
 const FLY_MS = 560;
 /** The banner of the round comes first. */
 const AFTER_ROUND_MS = 1600;
@@ -84,7 +84,7 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     const compact = matchMedia(COMPACT_QUERY).matches;
     const words = parseFloat(getComputedStyle(arena).getPropertyValue('--words-b')) || 0; // your card's place stays free
     const big = compact ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue('--s-text')) || 1;
-    setZoom(Math.min(1.05 * big, Math.max(0.42, (arena.clientHeight - words * 0.85 - (compact ? 130 : 170 * big)) / 216)));
+    setZoom(Math.min(1.05 * big, Math.max(0.42, (arena.clientHeight - words * 0.5 - (compact ? 130 : 185 * big)) / 216)));
   }, [stage === 'back' || stage === 'face']); // eslint-disable-line react-hooks/exhaustive-deps
 
   const { suit, card, decidedBy, eachTrickLead } = view.trump;
