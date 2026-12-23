@@ -361,7 +361,10 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.getByRole('heading', { name: /Grik the Coin Thief/ })).toBeVisible();
+  await setSpeed(page, 1); // the greeting is only there for a few seconds
   await page.getByRole('button', { name: 'Fight' }).click();
+
+  await expect(page.locator('.battle-say')).toBeVisible();
 
   const you = page.getByRole('meter', { name: 'Life: You' });
   const boss = page.getByRole('meter', { name: 'Life: Grik' });
@@ -374,9 +377,9 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const seat = (await page.locator('.arena .seat', { hasText: 'Grik' }).boundingBox())!;
   expect(Math.abs(seat.x + seat.width / 2 - (table.x + table.width / 2))).toBeLessThan(seat.width / 3);
   expect(seat.y + seat.height / 2).toBeLessThan(table.y + table.height / 3);
-  await expect(page.locator('.battle-say')).toBeVisible();
 
   // Every round hurts somebody: with one card, each of you either scores or misses.
+  await setSpeed(page, FAST);
   await autoplay(page, 2);
   const next = page.getByRole('button', { name: /^Next round/ });
   await expect(next).toBeVisible({ timeout: 60_000 });
