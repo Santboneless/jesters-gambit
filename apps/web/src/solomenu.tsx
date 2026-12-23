@@ -37,8 +37,8 @@ export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onF
         <section className="panel choice" aria-labelledby="solo-free">
           <h2 id="solo-free">Free play</h2>
           <CardFan cards={FREE_CARDS} />
-          <p>A normal game against bots: you choose how many, how strong, and the rules.</p>
-          <p className="muted small choice-note">Easy, medium or hard. All experimental modes included.</p>
+          <p>A normal game against bots: you choose how many and how strong.</p>
+          <p className="muted small choice-note">Easy, medium or hard. More game modes and options if you like.</p>
           <button className="primary" onClick={onFree}>Set up a game</button>
         </section>
       </div>

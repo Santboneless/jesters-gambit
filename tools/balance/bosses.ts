@@ -2,7 +2,7 @@
 // bosses get harder one after another. Most people play somewhere between an easy and a medium bot (D-072).
 //
 //   node tools/balance/bosses.ts [fights=100] [boss ids] [difficulty=medium]
-import { BOSSES, BOSS_ID, DIFFICULTIES, applyAction, battleBot, battlePlayers, battleStars, battleState, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createRng, currentPlayerId, getPlayerView, YOU_ID } from '@wizard/game-engine';
+import { BOSSES, BOSS_ID, DIFFICULTIES, applyAction, battleBot, battlePlayers, battleStars, battleState, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createRng, currentPlayerId, getPlayerView, nextBattleRound, YOU_ID } from '@wizard/game-engine';
 import type { Boss, BotLevel, GameState } from '@wizard/game-engine';
 
 export function fight(boss: Boss, you: BotLevel, seed: number) {
@@ -15,9 +15,9 @@ export function fight(boss: Boss, you: BotLevel, seed: number) {
     if (b.winner) return b;
     if (b.draw) return battleState(boss, history, rng() < 0.5 ? YOU_ID : BOSS_ID); // the dice
     if (s.phase === 'roundOver') {
-      const r = applyAction(s, { type: 'startNextRound' });
+      const r = nextBattleRound(boss, { ...s, history });
       if (!r.ok) throw new Error(r.error.message);
-      s = r.state;
+      s = { ...r.state, history: [] };
       continue;
     }
     const id = currentPlayerId(s)!;

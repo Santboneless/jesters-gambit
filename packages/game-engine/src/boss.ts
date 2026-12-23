@@ -7,9 +7,9 @@
 
 import { createConfig } from './config.ts';
 import type { ConfigOptions } from './config.ts';
-import { createGame } from './game.ts';
+import { applyAction, createGame } from './game.ts';
 import type { BotLevel, Persona } from './bot.ts';
-import type { GameState, PlayerId, RoundResult } from './types.ts';
+import type { ActionResult, GameState, Modifiers, PlayerId, RoundResult } from './types.ts';
 
 export const BOSS_IDS = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester', 'wizard'] as const;
 export type BossId = (typeof BOSS_IDS)[number];
@@ -55,8 +55,11 @@ export type Boss = {
   fierceFrom?: number;
   /** The boss heals what you lose when you miss your bid. */
   drains?: boolean;
-  /** The first time its life runs out it rises again with this share of it, and from then on every blow, both ways, counts `factor` times. */
-  rises?: { life: number; factor: number };
+  /**
+   * The first time its life runs out it rises again with this share of it. From then on every blow, both ways, counts
+   * `factor` times, and these modifiers are on in every round (`nextBattleRound`).
+   */
+  rises?: { life: number; factor: number; modifiers?: Partial<Modifiers> };
   lines: BossLines;
 };
 
@@ -216,14 +219,14 @@ export const BOSSES: readonly Boss[] = [
   },
   {
     id: 'wizard', name: 'The Wizard', title: 'who dealt the first card', card: 'wizard', secret: true,
-    strategy: 'He thinks every card through and remembers them all. Expect Wizards everywhere, and do not celebrate when he falls.',
+    strategy: 'He thinks every card through and remembers them all. Expect Wizards everywhere, and do not celebrate when he falls: the worst comes after that.',
     twists: [
       { title: 'Eight Wizards', text: 'The deck holds eight Wizards instead of four. Even your best card may not be safe.' },
-      { title: 'Second life', text: 'When his life runs out for the first time he rises again with half of it. From then on every blow counts one and a half times, for both of you.' },
+      { title: 'Second life', text: 'When his life runs out for the first time he rises again with more than half of it, and brings chaos: from then on every hand passes to the left after the bids, and every blow counts one and a half times, for both of you.' },
     ],
-    heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 260, boss: 115 },
-    lifeAt: { easy: { you: 280, boss: 120 }, hard: { you: 230, boss: 145 }, challenge: { you: 220, boss: 155 } },
-    options: { wizards: 8 }, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 140, budget: 500, cares: { [YOU_ID]: -0.4 } }, rises: { life: 0.5, factor: 1.5 },
+    heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 245, boss: 125 },
+    lifeAt: { easy: { you: 275, boss: 120 }, hard: { you: 220, boss: 145 }, challenge: { you: 210, boss: 160 } },
+    options: { wizards: 8 }, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 140, budget: 500, cares: { [YOU_ID]: -0.4 } }, rises: { life: 0.6, factor: 1.5, modifiers: { chaos: true } },
     lines: {
       greet: ['So the Jester has finally lost. I was running out of cards to lend him.', 'Every card in your hand was mine once. They still listen to me.'],
       hit: ['I wrote that trick.', 'Precisely as foreseen.'],
@@ -337,6 +340,13 @@ export function battleState(boss: Boss, history: readonly RoundResult[], dice: P
   }
   if (b.draw && dice) b.winner = dice === YOU_ID ? 'you' : 'boss';
   return b;
+}
+
+/** Deals the next round of a battle. A boss that has risen again brings its new rules with it. */
+export function nextBattleRound(boss: Boss, state: GameState): ActionResult {
+  const extra = boss.rises?.modifiers;
+  const on = extra && battleState(boss, state.history).risen;
+  return applyAction(on ? { ...state, config: { ...state.config, modifiers: { ...state.config.modifiers!, ...extra } } } : state, { type: 'startNextRound' });
 }
 
 /** A draw: the game goes on as a dice duel between you and the boss, with the usual rules (RULES.md §8). You guess first. */

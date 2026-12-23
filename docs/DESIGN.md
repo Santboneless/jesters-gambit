@@ -78,7 +78,7 @@ what you hear (the Hydra's three bites, the Archer's string and then the arrow h
 ## Boss battles (`boss.tsx`, D-070)
 
 Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
-highlighted. **Meet:** the card plays its show, a line in a speech bubble, how it plays, its house rule, life. **Battle:**
+highlighted. **Meet:** the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
 the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
 its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
 bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the
@@ -167,3 +167,18 @@ come first, then the players and "Add a computer player", then the rules.
   inner ellipse is flat there); two card rings or a row per side would help.
 - Remember the trump popover state and add a keyboard shortcut for it.
 - A felt colour per room (or per mode) and a seat-order preview in the lobby.
+
+## The tutorial (D-078)
+
+The Jester teaches at the real table, from the action bar: his face (a crop of his card), a speech bubble, and a button when he
+only explains. The bubble has a minimum height, so the table doesn't jump between sentences; no sentence is longer than 185
+characters (tested), about six lines on a phone. He points with gold: an outline that pulses on a card, an arrow at a bid or
+the trump chip. A move he doesn't accept shakes the bubble and turns it pink, and the text says why. While he talks, a finished
+trick stays on the table. The turn wheel and the prompt are only back in the last scene, where the player is on their own.
+
+## Trump and the card that is ahead (D-080, D-081)
+
+Each new round: banner (1.6 s), card back (0.4 s), face with rays in the trump colour (2.1 s), flight to the chip (0.56 s), chip lights
+up. The chip is hidden until then, so the eye follows the card. The "Winning" tag is a single element that moves from card to
+card; it changes 0.7 s after a card is played, once the card has landed and its character has struck. Both respect reduced motion
+(the card is shown without turning or flying; the tag doesn't move, it changes place).

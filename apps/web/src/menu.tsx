@@ -6,6 +6,7 @@ import type { ReactNode } from 'react';
 import { ConfirmDialog, Modal } from './dialog.tsx';
 import { SoundPanel } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
+import { bodyClass } from './shell.tsx';
 
 export type MenuOptions = {
   /** Shown at the top of the menu, e.g. "Solo vs bots" or "Room ABCD". */
@@ -15,6 +16,8 @@ export type MenuOptions = {
   /** Boss battles: what starting again is called there, and what it means. */
   again?: { label: string; title: string; message: string };
   onRules?: () => void;
+  /** The tutorial: no scoreboard, and leaving goes back to the lessons. */
+  lesson?: boolean;
   onMainMenu: () => void;
   /** What leaving means (asked before leaving). No message: leave without asking (e.g. after the game). */
   leaveMessage?: ReactNode;
@@ -43,8 +46,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
   }, [open]); // eslint-disable-line react-hooks/exhaustive-deps
   // In a game the corner speaker is hidden: Sound lives in this menu.
   useEffect(() => {
-    document.body.classList.add('in-game');
-    return () => document.body.classList.remove('in-game');
+    return bodyClass('in-game');
   }, []);
 
   const close = () => setView(null);
@@ -72,7 +74,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
           <nav className="menu-list" aria-label="Game menu">
             <button className="primary" data-autofocus onClick={close}>Resume game</button>
             {options.onNewGame && <button onClick={() => go('new')}>{options.again?.label ?? 'New game'}</button>}
-            <button onClick={() => go('scores')}>Scoreboard</button>
+            {!options.lesson && <button onClick={() => go('scores')}>Scoreboard</button>}
             <button onClick={() => go('sound')}>Sound</button>
             {options.onRules && (
               <button onClick={() => {
@@ -81,7 +83,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
               }}>How to play</button>
             )}
             {options.onEndForAll && <button onClick={() => go('end')}>End game for everyone</button>}
-            <button onClick={leave}>Main menu</button>
+            <button onClick={leave}>{options.lesson ? 'All lessons' : 'Main menu'}</button>
           </nav>
         </Modal>
       )}

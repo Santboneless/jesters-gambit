@@ -19,7 +19,7 @@ const TEAMS_TIP: RuleTip = { title: 'Teams', points: ['Your partner sits opposit
 const NO_SUM_TIP: RuleTip = { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of cards, so somebody always misses.'] };
 const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (from round 3), chaos, or double points.'] };
 
-/** The normal game in a few lines, with this table's house rules. */
+/** The normal game in a few lines, as this table plays it. */
 function basics(view: PlayerView): RuleTip[] {
   const c = view.config;
   return [
@@ -28,6 +28,7 @@ function basics(view: PlayerView): RuleTip[] {
       'Follow the colour that was led if you can. Wizards and Jesters are always allowed.',
       ...(c.mayTrumpInsteadOfFollowing ? ['You may also play trump, even if you could follow.'] : []),
       'If you have neither, play anything.',
+      c.colourAfterWizardLead ? 'If a Wizard or Jester opens the trick, the first coloured card after it is the one to follow.' : 'If a Wizard opens the trick, everyone may play any card.',
     ] },
     { title: 'Who wins the trick', points: [
       'The first Wizard. Without a Wizard the highest trump, then the highest card of the colour that was led. Jesters lose.',

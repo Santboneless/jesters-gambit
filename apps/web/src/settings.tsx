@@ -1,6 +1,6 @@
 // Game settings for the setup screens (solo and the online lobby).
-// On show: the base game's house rules. Behind the "Experimental game modes" button: the modifiers,
-// deck and length, big tables (7–12 players) and Wizard Extreme. Everything is read-only without onChange.
+// On show: the base game, in a few lines. Behind the "Additional game modes and options" button: the modes, big tables
+// (7–12 players), deck and length, changes to the base rules, and Wizard Extreme. Read-only without onChange.
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
@@ -25,34 +25,49 @@ function RuleToggle(props: { checked: boolean; disabled: boolean; onChange: (v: 
   );
 }
 
-/** The base game's house rules: four tick boxes, on show in every setup screen. */
-export function HouseRules({ settings: s, onChange }: Props) {
+/** The base game in three lines: all the main part of a setup screen says about the rules (D-077). */
+export function BaseRules({ children }: { children?: ReactNode }) {
+  return (
+    <div className="base-rules">
+      <ul>
+        <li><b>Bid</b> how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.</li>
+        <li><b>Follow</b> the colour that was led, or play trump. Wizards and Jesters are always allowed.</li>
+        <li><b>No trump</b> turned up? Then the colour that was led is the one to beat, trick by trick.</li>
+      </ul>
+      {children}
+    </div>
+  );
+}
+
+/** The four base rules a table may play differently: all off in our game, each says what it changes. */
+function RuleVariants({ settings: s, onChange }: Props) {
   const ro = !onChange;
   return (
-    <div className="rule-list">
+    <fieldset className="rule-choice modifiers">
+      <legend>Change a base rule</legend>
       <RuleToggle
-        title="Lead colour when there is no trump"
-        checked={s.trumpRule === 'leadEachTrick'}
+        title="The dealer picks trump"
+        checked={s.trumpRule === 'standard'}
         disabled={ro}
-        onChange={(v) => onChange?.({ trumpRule: v ? 'leadEachTrick' : 'standard' })}
-        on="If a Wizard or Jester is turned up, or in the last round, nobody picks trump: in each trick the first card sets the colour."
-        off="Official rule: if a Wizard is turned up, the dealer chooses the trump suit. Jester or last round: no trump."
+        onChange={(v) => onChange?.({ trumpRule: v ? 'standard' : 'leadEachTrick' })}
+        on="When a Wizard is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump."
+        off="When a Wizard is turned up, the dealer chooses the trump colour."
       />
       <RuleToggle
-        title="Trump instead of following"
-        checked={s.mayTrumpInsteadOfFollowing}
+        title="Trump only when you can't follow"
+        checked={!s.mayTrumpInsteadOfFollowing}
         disabled={ro}
-        onChange={(v) => onChange?.({ mayTrumpInsteadOfFollowing: v })}
-        on="You may play a trump even when you have a card of the lead colour."
-        off="Official rule: you must follow the lead colour if you can; trump only when you can't."
+        onChange={(v) => onChange?.({ mayTrumpInsteadOfFollowing: !v })}
+        on="If you have the colour that was led, you must play it (or a Wizard or Jester). Trump is only allowed when you don't."
+        off="No trumping while you still have the colour that was led."
       />
       <RuleToggle
-        title="Colour after a Wizard lead"
-        checked={s.colourAfterWizardLead}
+        title="Any card after a Wizard"
+        checked={!s.colourAfterWizardLead}
         disabled={ro}
-        onChange={(v) => onChange?.({ colourAfterWizardLead: v })}
-        on="If a trick opens with a Wizard or a Jester, the first coloured card played after it sets the colour everyone must follow (the Wizard still wins)."
-        off="Official rule: after a Wizard lead anyone may play any card. (After a Jester lead, the first colour still counts.)"
+        onChange={(v) => onChange?.({ colourAfterWizardLead: !v })}
+        on="When a trick opens with a Wizard, everyone after it may play any card. (After a Jester, the first colour still counts.)"
+        off="When a trick opens with a Wizard, nobody has to follow a colour."
       />
       <RuleToggle
         title="Bids can't add up"
@@ -60,14 +75,14 @@ export function HouseRules({ settings: s, onChange }: Props) {
         disabled={ro}
         onChange={(v) => onChange?.({ forbidBidSumEqualsHandSize: v })}
         on="The last bidder may not make the bids add up to the number of cards, so someone is sure to miss."
-        off="Any bid is allowed."
+        off="The last bidder may not make the bids add up to the number of cards."
       />
-    </div>
+    </fieldset>
   );
 }
 
-/** Names of the experimental options that are switched on (shown on the closed panel). */
-export function experimentalActive(s: GameSettings, playerCount: number): string[] {
+/** Names of the additional modes and options that are switched on (shown on the closed panel). */
+export function activeOptions(s: GameSettings, playerCount: number): string[] {
   if (s.game === 'extreme') return ['Wizard Extreme'];
   return [
     playerCount > 6 && `${playerCount} players`,
@@ -80,18 +95,22 @@ export function experimentalActive(s: GameSettings, playerCount: number): string
     s.extraColours > 0 && (s.extraColours === 1 ? 'Pearl' : 'Pearl & Onyx'),
     s.cardsPerColour !== null && `${s.cardsPerColour} per colour`,
     s.rounds !== null && `${s.rounds} rounds`,
+    s.trumpRule === 'standard' && 'Dealer picks trump',
+    !s.mayTrumpInsteadOfFollowing && "Trump only when you can't follow",
+    !s.colourAfterWizardLead && 'Any card after a Wizard',
+    s.forbidBidSumEqualsHandSize && "Bids can't add up",
   ].filter((x): x is string => typeof x === 'string');
 }
 
 /**
- * The "Experimental game modes" button and what it hides. Closed at first unless something
- * experimental is already on (so nobody plays a modifier they can't see).
+ * The "Additional game modes and options" button and what it hides. Closed at first unless something
+ * in it is already on (so nobody plays a rule they can't see).
  */
-export function ExperimentalPanel({ active, forceOpen = false, onRules, children }: {
+export function OptionsPanel({ active, forceOpen = false, onRules, children }: {
   active: string[];
   forceOpen?: boolean;
-  /** Opens the rules guide; called with 'experimental' for the experimental page. */
-  onRules?: (page?: 'experimental') => void;
+  /** Opens the rules guide; called with 'options' for the page on the modes and options. */
+  onRules?: (page?: 'options') => void;
   children: ReactNode;
 }) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
@@ -101,15 +120,15 @@ export function ExperimentalPanel({ active, forceOpen = false, onRules, children
     <section className={`experimental ${open ? 'open' : ''}`}>
       <button className="exp-toggle" aria-expanded={open} aria-controls={id} disabled={forceOpen} onClick={() => setUserOpen(!open)}>
         <span className="exp-arrow" aria-hidden="true">{open ? '▾' : '▸'}</span>
-        Experimental game modes
+        Additional game modes and options
         {active.length > 0 && <span className="exp-count">{active.length} on</span>}
       </button>
       {!open && active.length > 0 && <p className="exp-summary">{active.join(' · ')}</p>}
       {open && (
         <div className="exp-body" id={id}>
           <p className="muted small">
-            Extra rules and bigger games we are still trying out. They are off unless ticked and can be combined.
-            {onRules && <> Details and examples: <button className="link" onClick={() => onRules('experimental')}>Experimental rules</button>.</>}
+            Everything here is off unless you tick it, and it can be combined.
+            {onRules && <> <button className="link" onClick={() => onRules('options')}>What they all do, with examples</button></>}
           </p>
           {children}
         </div>
@@ -124,8 +143,8 @@ const DECKS = [
   ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Wizards, 4 Jesters'],
 ] as const;
 
-/** The experimental modifiers and the deck and length options (inside the ExperimentalPanel). */
-export function ExperimentalFields({ settings: s, onChange, playerCount }: Props & { playerCount: number }) {
+/** The game modes, deck and length, and changes to the base rules (inside the OptionsPanel). */
+export function OptionFields({ settings: s, onChange, playerCount }: Props & { playerCount: number }) {
   const ro = !onChange;
   const set = (patch: Partial<GameSettings>) => onChange?.(patch);
   // How many rounds the chosen deck allows (for the "Rounds" choice).
@@ -142,7 +161,7 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
   return (
     <>
       <fieldset className="rule-choice modifiers">
-        <legend>Modifiers</legend>
+        <legend>Game modes</legend>
         <RuleToggle
           title="The Jester's wheel"
           checked={s.wild}
@@ -247,6 +266,7 @@ export function ExperimentalFields({ settings: s, onChange, playerCount }: Props
           ))}
         </fieldset>
       )}
+      <RuleVariants settings={s} {...(onChange ? { onChange } : {})} />
     </>
   );
 }
@@ -269,7 +289,7 @@ export function DeckInfo({ playerCount, settings: s }: { playerCount: number; se
     return (
       <p className="muted">
         {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {cfg.deck.wizards} Wizards,{' '}
-        {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · expanded mode (experimental)' : ''}
+        {cfg.deck.jesters} Jesters) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
       </p>
     );
   } catch (e) {

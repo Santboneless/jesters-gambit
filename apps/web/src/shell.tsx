@@ -14,14 +14,30 @@ import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
 import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
+import { setMusicScene } from './fx/audio.ts';
 import { MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
   useLayoutEffect(() => {
-    document.body.classList.add('game-screen');
-    return () => document.body.classList.remove('game-screen');
+    return bodyClass('game-screen');
   }, []);
+}
+
+// The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
+// when the last one leaves.
+const classCount: Record<string, number> = {};
+export function bodyClass(name: string): () => void {
+  classCount[name] = (classCount[name] ?? 0) + 1;
+  document.body.classList.add(name);
+  return () => { if (--classCount[name]! === 0) document.body.classList.remove(name); };
+}
+let tables = 0;
+/** At a table the calmer "thinking" music plays. Returns how to leave it. */
+export function atTable(): () => void {
+  tables++;
+  setMusicScene('game');
+  return () => { if (--tables === 0) setMusicScene('menu'); };
 }
 
 /** The page title as the app sets it (index.html). */
@@ -172,9 +188,11 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
 
 // ---- top bar ---------------------------------------------------------------------------------
 
-export function TopBar({ round, rounds, children, badges, rules, onRulesOpen, menu }: {
+export function TopBar({ round, rounds, title, children, badges, rules, onRulesOpen, menu }: {
   round: number;
   rounds: number;
+  /** Instead of "Round 3 / 20" (the tutorial). */
+  title?: string;
   /** Chips after the round: trump, bid meter, … */
   children?: ReactNode;
   badges?: readonly Badge[];
@@ -186,7 +204,7 @@ export function TopBar({ round, rounds, children, badges, rules, onRulesOpen, me
 }) {
   return (
     <header className="bar topbar">
-      <span className="round">Round {round} / {rounds}</span>
+      <span className="round">{title ?? `Round ${round} / ${rounds}`}</span>
       {children}
       {badges && badges.length > 0 && <ModeBadges badges={badges} />}
       <div className="bar-extra">
@@ -326,15 +344,18 @@ function tilt(id: string): number {
 /** A played card has slid in from its seat after this long; then its character comes to life. */
 export const CARD_LAND_MS = 360;
 
-export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
+export function TrickCards({ cards, spots, winner, leading, sweeping, nameOf }: {
   cards: PlayedCard[];
   spots: Map<string, Spot>;
   winner: string | null;
+  /** Whose card would win if the trick ended now: it carries the "Winning" tag. */
+  leading: string | null;
   sweeping: boolean;
   nameOf: (id: string) => string;
 }) {
   const w = winner ? spots.get(winner) : undefined;
   const rows = spots.size > 5 ? trickRows(spots) : null;
+  const best = useLeadingCard(cards.find((c) => c.playerId === leading)?.card.id ?? null, cards.length);
   return (
     <div className={`trick-cards ${rows ? 'rows' : spots.size === 4 ? 'pinwheel' : ''} ${sweeping ? 'sweep' : ''}`} style={w ? ({ '--wcos': w.cos, '--wsin': w.sin } as CSSProperties) : undefined}>
       {cards.map((pc) => {
@@ -344,7 +365,7 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
           ? ({ '--cos': s.cos, '--sin': s.sin, '--rot': `${tilt(pc.card.id)}deg`, ...(r ? { '--tx': r.x, '--ty': r.y, '--tn': r.n } : {}) } as CSSProperties)
           : undefined;
         return (
-          <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : ''} style={style}>
+          <figure key={pc.card.id} data-card={pc.card.id} className={winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} style={style}>
             <span className="cardwrap">
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
@@ -352,7 +373,50 @@ export function TrickCards({ cards, spots, winner, sweeping, nameOf }: {
           </figure>
         );
       })}
+      {best && <WinningTag card={best} count={cards.length} final={winner !== null && cards.find((c) => c.card.id === best)?.playerId === winner} />}
     </div>
+  );
+}
+
+/** The card that is ahead, as the table should show it: a new one only once it has landed and struck. */
+function useLeadingCard(id: string | null, count: number): string | null {
+  const [best, setBest] = useState(id);
+  useEffect(() => {
+    if (id === best) return;
+    const t = setTimeout(() => setBest(id), CARD_LAND_MS + (count > 1 ? 380 : 120));
+    return () => clearTimeout(t);
+  }, [id, best, count]);
+  return id === null ? null : best;
+}
+
+/** The gold tag on the card that is ahead (D-081). There is only one: it jumps to the next card when that one takes over. */
+function WinningTag({ card, count, final }: { card: string; count: number; final: boolean }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [there, setThere] = useState(false);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    const box = el?.offsetParent as HTMLElement | null;
+    const target = box?.querySelector<HTMLElement>(`[data-card="${card}"] .cardwrap`);
+    if (!el || !box || !target) return;
+    const place = () => {
+      const b = box.getBoundingClientRect();
+      const t = target.getBoundingClientRect();
+      if (!t.width) return;
+      el.style.left = `${t.left + t.width / 2 - b.left - box.clientLeft}px`;
+      el.style.top = `${t.top - b.top - box.clientTop}px`;
+      el.classList.toggle('small', t.width < 66);
+    };
+    place();
+    setThere(true); // from now on it moves, instead of appearing somewhere else
+    const ro = new ResizeObserver(place);
+    ro.observe(box);
+    const t = setTimeout(place, CARD_LAND_MS + 120); // a new card may push the others aside (phones)
+    return () => { ro.disconnect(); clearTimeout(t); };
+  }, [card, count]);
+  return (
+    <span className={`winning-tag ${there ? 'there' : ''} ${final ? 'final' : ''}`} ref={ref} aria-hidden="true">
+      <span className="winning-in" key={card}><i>★</i><span>{final ? 'Wins!' : 'Winning'}</span></span>
+    </span>
   );
 }
 

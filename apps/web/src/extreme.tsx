@@ -17,6 +17,7 @@ import {
   getExtremeView,
   sortHand,
   viewSealSources,
+  trickWinnerIndex,
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
@@ -24,10 +25,10 @@ import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { usingKeyboard } from './table.tsx';
-import { play, setMusicScene } from './fx/audio.ts';
+import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -42,7 +43,7 @@ function randomSeed(): number {
 
 type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
 
-export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
+export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
   const [solo, setSolo] = useState<ExtremeSolo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -67,8 +68,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
     return () => clearTimeout(t);
   }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    setMusicScene('game');
-    return () => setMusicScene('menu');
+    return atTable();
   }, []);
 
   const start = (setup: ExtremeSolo['setup']) => {
@@ -92,7 +92,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       menu={{
         title: 'Wizard Extreme, solo vs bots',
         onNewGame: () => start(solo.setup),
-        onRules: () => onRules('experimental'),
+        onRules: () => onRules('options'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
@@ -111,7 +111,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
   );
 }
 
-function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: (page?: 'experimental') => void }) {
+function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -125,7 +125,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
   const cfg = createExtremeConfig(bots + 1);
   return (
     <div className="setup">
-      <h1>Wizard Extreme <span className="tag">solo, experimental</span></h1>
+      <h1>Wizard Extreme <span className="tag">solo</span></h1>
       <p className="muted">
         Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
         back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
@@ -152,7 +152,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       </p>
       <div className="row">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
-        <button className="rules-btn" onClick={() => onRules('experimental')}>How to play</button>
+        <button className="rules-btn" onClick={() => onRules('options')}>How to play</button>
         <button onClick={onBack}>Back</button>
       </div>
     </div>
@@ -276,7 +276,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
 
         <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} sweeping={false} nameOf={nameOf} />
+            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>

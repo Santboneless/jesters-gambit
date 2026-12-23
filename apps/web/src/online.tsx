@@ -5,7 +5,7 @@ import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { GameConnection, loadName, loadSession, saveName, saveSession } from './connection.ts';
 import type { ConnectionStatus } from './connection.ts';
-import { DeckInfo, ExperimentalFields, ExperimentalPanel, HouseRules, experimentalActive } from './settings.tsx';
+import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { ExtremeTable } from './extreme.tsx';
@@ -47,7 +47,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page?: 'experimental') => void }) {
+export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page?: 'base' | 'options') => void }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
@@ -148,7 +148,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   const over = view?.phase === 'gameOver';
   const menu: MenuOptions = {
     title: `Online game · room ${room.code}`,
-    onRules: () => onRules(view?.kind === 'extreme' ? 'experimental' : undefined),
+    onRules: () => onRules(view?.kind === 'extreme' ? 'options' : 'base'),
     onMainMenu: () => send({ t: 'leave' }),
     ...(over
       ? {}
@@ -212,7 +212,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   /** No connection yet after a few seconds: a free host is probably starting up (B4). */
   waking: boolean;
   onSolo: () => void;
-  onRules: (page?: 'experimental') => void;
+  onRules: (page?: 'base' | 'options') => void;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
@@ -308,7 +308,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
   isHost: boolean;
   send: (m: ClientMessage) => void;
   error: string | null;
-  onRules: (page?: 'experimental') => void;
+  onRules: (page?: 'base' | 'options') => void;
 }) {
   const [copied, setCopied] = useState(false);
   /** The clipboard is blocked (e.g. no HTTPS): show the link to copy by hand. */
@@ -404,14 +404,14 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
         )}
         <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
-        {n > 6 && <p className="muted small">{n} players: the expanded deck for big tables is used (experimental, up to {MAX_PLAYERS}).</p>}
+        {n > 6 && <p className="muted small">{n} players: the bigger deck for big tables is used (up to {MAX_PLAYERS} players).</p>}
       </section>
       </div>
 
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
-        {s.game !== 'extreme' && <HouseRules settings={s} {...(isHost ? { onChange: update } : {})} />}
-        <ExperimentalPanel active={experimentalActive(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
+        {s.game !== 'extreme' && <BaseRules><DeckInfo playerCount={n} settings={s} /></BaseRules>}
+        <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>
             {([['classic', 'Classic'], ['extreme', 'Wizard Extreme (3–5 players)']] as const).map(([value, label]) => (
@@ -438,14 +438,12 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           ) : (
             <>
               <p className="muted small">Big tables: with 7 to 12 players in the room, the game uses the expanded deck.</p>
-              <ExperimentalFields settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
+              <OptionFields settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
             </>
           )}
-        </ExperimentalPanel>
-        {s.game === 'extreme' ? (
+        </OptionsPanel>
+        {s.game === 'extreme' && (
           <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Wizard Extreme needs 3 to 5 players.'}</p>
-        ) : (
-          <DeckInfo playerCount={n} settings={s} />
         )}
       </section>
       </div>

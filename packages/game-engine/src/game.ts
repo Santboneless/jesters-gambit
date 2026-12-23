@@ -149,7 +149,7 @@ function hideCards(s: GameState): Record<PlayerId, string[]> {
  *                     (handled by the normal led-suit logic in trickWinnerIndex);
  *   "standard"      → Wizard: dealer chooses (phase chooseTrump); Jester / none: no trump.
  */
-function determineTrump(s: GameState): TrumpState {
+export function determineTrump(s: GameState): TrumpState {
   const top = s.round === s.config.rounds ? undefined : s.stock[0];
   const card = top ?? null;
   if (top?.kind === 'number') return { card, suit: top.suit, decidedBy: 'turnedUp', eachTrickLead: false };

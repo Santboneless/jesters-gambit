@@ -21,7 +21,7 @@ const go = (page: string) => { location.hash = page; };
 export function App() {
   const [mode, setMode] = useState(() => location.hash);
   const [rules, setRules] = useState(false);
-  const [rulesPage, setRulesPage] = useState<RulesPage>('base');
+  const [rulesPage, setRulesPage] = useState<RulesPage>('tutorial');
   useEffect(() => {
     const onHash = () => setMode(location.hash);
     window.addEventListener('hashchange', onHash);
@@ -52,9 +52,9 @@ export function App() {
     };
   }, []);
 
-  // Called straight from onClick handlers too, so anything but 'experimental' opens the base rules.
+  // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
   const openRules = useCallback((page?: unknown) => {
-    setRulesPage(page === 'experimental' ? 'experimental' : 'base');
+    setRulesPage(page === 'options' || page === 'base' ? page : 'tutorial');
     play('page', { delay: 40 });
     history.pushState({ rules: true }, '');
     setRules(true);

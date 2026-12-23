@@ -10,3 +10,4 @@ export * from './bot.ts';
 export * from './metrics.ts';
 export * from './extreme.ts';
 export * from './boss.ts';
+export * from './tutorial.ts';

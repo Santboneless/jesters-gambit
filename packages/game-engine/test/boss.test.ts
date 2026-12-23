@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSSES, BOSS_ID, DIFFICULTIES, WILD_RULES, YOU_ID, applyAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, bossById, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, getPlayerView, modifiersNow } from '../src/index.ts';
+import { BOSSES, BOSS_ID, DIFFICULTIES, WILD_RULES, YOU_ID, applyAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, bossById, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, getPlayerView, nextBattleRound, modifiersNow } from '../src/index.ts';
 import type { GameState, RoundResult } from '../src/index.ts';
 import { players } from './helpers.ts';
 
@@ -48,13 +48,26 @@ describe('boss battles', () => {
     }
     assert.ok(s.duel!.winner === YOU_ID || s.duel!.winner === BOSS_ID);
   });
-  test('the Wizard rises once with half his life; after that every blow counts one and a half times', () => {
+  test('the Wizard rises once, with 60% of his life; after that every blow counts one and a half times', () => {
     const wizard = { ...bossById('wizard'), life: { you: 500, boss: 100 } };
     const b = battleState(wizard, [round(1, { you: 120, boss: 20 }), round(2, { you: 20, boss: 20 }), round(3, { you: 40, boss: 0 })]);
-    assert.deepEqual(b.blows.map((x) => [x.toBoss, x.toYou, x.boss, x.rose ?? false]), [[120, 20, 50, true], [30, 30, 20, false], [60, 0, 0, false]]);
+    assert.deepEqual(b.blows.map((x) => [x.toBoss, x.toYou, x.boss, x.rose ?? false]), [[120, 20, 60, true], [30, 30, 30, false], [60, 0, 0, false]]);
     assert.equal(b.winner, 'you');
     // Falling in the round he falls in for the first time is no draw: he gets up again.
     assert.equal(battleState({ ...wizard, life: { you: 50, boss: 100 } }, [round(1, { you: 100, boss: 50 })]).winner, 'boss');
+  });
+  test('once he has risen, every round of the Wizard is played with chaos; no other boss changes the rules', () => {
+    const next = (id: 'wizard' | 'dragon', boss: number) => {
+      const b = bossById(id);
+      const s = createBattle(b, 'Sam', 3);
+      const r = nextBattleRound(b, { ...s, phase: 'roundOver', history: [round(1, { you: boss, boss: 0 })] });
+      assert.ok(r.ok);
+      assert.equal(r.state.round, 2);
+      return r.state.config.modifiers!.chaos;
+    };
+    assert.equal(next('wizard', 20), false);
+    assert.equal(next('wizard', 500), true);
+    assert.equal(next('dragon', 20), false);
   });
   test('the Wizard comes last, is a secret, and brings eight Wizards', () => {
     assert.deepEqual(BOSSES.filter((b) => b.secret).map((b) => b.id), ['wizard']);
