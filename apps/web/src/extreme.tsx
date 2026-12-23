@@ -28,7 +28,8 @@ import { usingKeyboard } from './table.tsx';
 import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useWheelPlace } from './shell.tsx';
+import { TableScene } from './tablescene.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -240,6 +241,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const trickRef = useRef<HTMLElement>(null);
+  const arenaRef = useRef<HTMLElement>(null);
+  const seating = useSeating(arenaRef, spots, compact, { w: 190, h: 64 });
   const wheelPlace = useWheelPlace(trickRef, compact);
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
@@ -255,11 +258,11 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Wizard Extreme" roundKey={view.round} />
       </TopBar>
 
-      <section className="arena">
-        <div className="felt" aria-hidden="true" />
+      <TableScene table={seating.table} arena={arenaRef} />
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.plateW ? ({ '--plate-w': `${seating.plateW}px` } as CSSProperties) : undefined}>
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
-            <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n)}
+            <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
               className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''}`}>
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
@@ -278,7 +281,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
 
         <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
+            <TrickCards cards={trickCards} places={seating.places} you={me} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>

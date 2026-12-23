@@ -1,6 +1,7 @@
 // The Clockwork Court (D-084): loaded when a player first chooses it. Adds its characters' moves, effects and sounds to
 // the game's, under "clockwork:…".
 import type { Pack } from '../../art/theme.ts';
+import type { TableLook } from '../../tablescene.tsx';
 import { MOVES } from '../../art/moves.ts';
 import { EFFECTS, QUAKE, SPRITES } from '../../fx/cardfx.ts';
 import { LEVEL, SCORES } from '../../fx/cardsounds.ts';
@@ -30,4 +31,10 @@ for (const high of [machines, powers]) {
   Object.assign(LEVEL, named(high.LEVELS));
 }
 
-export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, brass: BRASS } };
+/** Green leather, quilted, in a rim of riveted brass, on iron plates. */
+const TABLE: TableLook = {
+  cloth: ['#122725', '#1a3633', '#234842', '#2e5b52', '#3b7064'], weave: 'quilt', thread: '#c98a2b',
+  rim: ['#4a2812', '#8a551c', '#c98a2b', '#f0bd45'], studs: ['#e6a52c', '#fff2b0'],
+  floor: ['#100c14', '#1b1820', '#26232d', '#34303b'], ground: 'plates',
+};
+export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };

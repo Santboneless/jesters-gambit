@@ -21,7 +21,8 @@ import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useWheelPlace } from './shell.tsx';
+import { TableScene } from './tablescene.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useWheelPlace } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -407,6 +408,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // The turn wheel: in the action bar; on phones on the table's bottom edge, which the trick keeps free.
   const compact = useCompactLayout();
   const trickRef = useRef<HTMLElement>(null);
+  const arenaRef = useRef<HTMLElement>(null);
+  const seating = useSeating(arenaRef, spots, compact, n > 6 ? { w: 158, h: 54 } : { w: 212, h: 64 });
   const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
@@ -453,8 +456,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       </TopBar>
       {banner?.(!endHolding)}
 
-      <section className="arena">
-        <div className="felt" aria-hidden="true" />
+      <TableScene table={seating.table} arena={arenaRef} />
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.plateW ? ({ '--plate-w': `${seating.plateW}px` } as CSSProperties) : undefined}>
         {/* Desktop: plaques around the oval. Phones (and 7–12 players on phones, X02): a strip of chips. */}
         <section className="shields seats" aria-label="Scoreboard" ref={seatsRef}>
           {view.players.map((p) => (
@@ -473,7 +476,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               deltaKey={last?.round ?? 0}
               tag={seatTags?.[p.id] ?? null}
               team={p.team}
-              style={seatVars(spots.get(p.id), n)}
+              style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
               extra={
                 p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.id) !== null ? (
                   <>
@@ -515,7 +518,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} spots={spots} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
+            <TrickCards cards={trickCards} places={seating.places} you={view.you} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
               sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
           {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
