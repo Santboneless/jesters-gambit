@@ -28,8 +28,19 @@ const edge = (t: Ellipse, y: number) => t.a * Math.sqrt(Math.max(0, 1 - ((y - t.
 /** How many sit at each side and at the back, for 1 to 11 opponents. */
 const SIDES = [0, 0, 0, 1, 1, 1, 2, 2, 2, 3, 3, 3];
 
-/** Big and middle-sized windows. The first place is yours, the others follow in turn order. */
+/** Big and middle-sized windows. The first place is yours, the others follow in turn order. Cards get smaller until none touches another card or a plate. */
 export function ringLayout(n: number, w: number, h: number, below: number, plate: { w: number; h: number }, size: number): Layout {
+  let l = ring(n, w, h, below, plate, size, 1);
+  for (let k = 0.95; k > 0.45 && crowded(l.places, plate); k -= 0.05) l = ring(n, w, h, below, plate, size, k);
+  return l;
+}
+function crowded(places: Place[], plate: { w: number; h: number }): boolean {
+  const cards = places.map((p) => ({ x: p.cx, y: p.cy, w: CARD_W * p.z, h: CARD_H * p.z }));
+  const plates = places.map((p) => ({ x: p.x, y: p.y, ...plate }));
+  const near = (a: (typeof cards)[number], b: (typeof cards)[number]) => Math.abs(a.x - b.x) < (a.w + b.w) / 2 + 3 && Math.abs(a.y - b.y) < (a.h + b.h) / 2 + 2;
+  return cards.some((c, i) => plates.some((q) => near(c, q)) || cards.some((d, j) => j < i && near(c, d)));
+}
+function ring(n: number, w: number, h: number, below: number, plate: { w: number; h: number }, size: number, shrink: number): Layout {
   const others = n - 1;
   const side = SIDES[others] ?? 0;
   const back = others - 2 * side;
@@ -43,9 +54,10 @@ export function ringLayout(n: number, w: number, h: number, below: number, plate
   if (many) far = Math.min(far, (h / (side + 1) - 7) / CARD_H);
   // The back row must fit next to each other: plate, card, plate, card…
   far = Math.min(far, ((w - 20) / Math.max(1, back) - plate.w - 2 * GAP) / CARD_W);
+  far *= shrink;
   const place = (x: number, y: number, z: number, dir: -1 | 1): Place => ({ x, y, z, cx: x + dir * (plate.w / 2 + GAP + (CARD_W * z) / 2), cy: y });
 
-  const zNear = many ? Math.min(0.6 * size, (h - CARD_H * far - 34) / CARD_H) : Math.min(far * near, 0.86 * size);
+  const zNear = many ? Math.min(0.6 * size, (h - CARD_H * far - 34) / CARD_H) * shrink : Math.min(far * near, 0.86 * size);
   const pair = plate.w + GAP + CARD_W * zNear;
   // You: the plate at the left of your card, both together in the middle.
   const you: Place = { ...place(mid - pair / 2 + plate.w / 2, 0, zNear, 1), y: h - plate.h / 2 - 6, cy: h - (CARD_H * zNear) / 2 - 4 };

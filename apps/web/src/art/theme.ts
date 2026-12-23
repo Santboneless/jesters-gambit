@@ -15,7 +15,7 @@ export type Pack = { bosses?: Partial<Record<BossId, Costume>>; /** The head of 
 
 export const LOOKS: Record<LookId, { name: string; about: string }> = {
   medieval: { name: 'The Old Kingdom', about: 'Gnomes, knights and dragons, in front of the castle.' },
-  clockwork: { name: 'The Clockwork Court', about: 'Steam, brass and gears, and ten new bosses. In big decks, most cards above 13 are still being built and keep their old pictures.' },
+  clockwork: { name: 'The Clockwork Court', about: 'Steam, brass and gears, and ten bosses of its own.' },
 };
 const LOAD: Partial<Record<LookId, () => Promise<{ PACK: Pack }>>> = { clockwork: () => import('../themes/clockwork/index.ts') };
 export const PACKS: Partial<Record<LookId, Pack>> = { medieval: { codes: CODES, fixed: FIXED, cards: CARDS } };

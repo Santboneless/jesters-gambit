@@ -345,10 +345,10 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const left = async () => Number(await you.getAttribute('aria-valuenow')) + Number(await boss.getAttribute('aria-valuenow'));
   expect(await left()).toBe(full);
 
-  // The boss sits opposite you: at the top of the table, in the middle.
+  // The boss sits opposite you: at the top of the table, in the middle (its plate and its card together).
   const table = (await page.locator('.arena').boundingBox())!;
   const seat = (await page.locator('.arena .seat', { hasText: 'Grik' }).boundingBox())!;
-  expect(Math.abs(seat.x + seat.width / 2 - (table.x + table.width / 2))).toBeLessThan(4);
+  expect(Math.abs(seat.x + seat.width / 2 - (table.x + table.width / 2))).toBeLessThan(seat.width / 3);
   expect(seat.y + seat.height / 2).toBeLessThan(table.y + table.height / 3);
   await expect(page.locator('.battle-say')).toBeVisible();
 
@@ -617,9 +617,9 @@ test('a played card comes to life: its character leaves the card and goes back i
   await expect(calm.locator('.pc-show')).toHaveCount(0);
 });
 
-for (const players of [4, 6, 12]) {
-  test(`${players} players on a laptop: no played card covers another, and no seat hides a card's rank (D-059)`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [12, 1366, 768], [4, 1920, 950], [4, 390, 844], [5, 390, 844]] as const) {
+  test(`${players} players at ${w}x${h}: no played card covers another, and each stands beside its own player's plate (D-059, D-089)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h } });
     await page.goto(`${server.url}/#free`);
     if (players > 6) {
       await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -635,13 +635,19 @@ for (const players of [4, 6, 12]) {
       if (cards.length < n || cards.some((c) => c.getAnimations().some((a) => a.playState === 'running'))) return null;
       const out: string[] = [];
       const box = cards.map((c) => c.getBoundingClientRect());
-      const seats = [...document.querySelectorAll('.arena .seat')].map((s) => s.getBoundingClientRect());
+      const plates = [...document.querySelectorAll<HTMLElement>('.arena .seat')];
+      const seats = plates.map((s) => s.getBoundingClientRect());
+      const gap = (a: DOMRect, b: DOMRect) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
       const hit = (a: DOMRect, b: DOMRect) =>
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
       box.forEach((b, i) => {
         for (let j = 0; j < i; j++) if (hit(b, box[j]!)) out.push(`cards ${j} and ${i} overlap`);
         const rank = cards[i]!.querySelector('.tl, .pc-letter')?.querySelector('b')?.getBoundingClientRect();
         if (rank && seats.some((s) => hit(rank, s))) out.push(`the rank of card ${i} is hidden`);
+        const mine = plates.findIndex((s) => s.dataset['seat'] === cards[i]!.dataset['by']);
+        const near = seats.map((s) => gap(b, s));
+        if (near[mine]! > 14 || near.some((g, s) => s !== mine && g <= near[mine]!)) out.push(`card ${i} is not beside its player`);
+        if (b.left < 0 || b.right > window.innerWidth || b.top < 0) out.push(`card ${i} is cut off`);
       });
       return { out };
     }, players, { timeout: 45_000, polling: 100 });

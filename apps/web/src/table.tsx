@@ -409,7 +409,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const compact = useCompactLayout();
   const trickRef = useRef<HTMLElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
-  const seating = useSeating(arenaRef, spots, compact, n > 6 ? { w: 158, h: 54 } : { w: 212, h: 64 });
+  const seating = useSeating(arenaRef, spots, compact, { ...(n > 6 ? { w: 158, h: 54 } : { w: 212, h: 64 }), phone: 48 });
   const wheelPlace = useWheelPlace(trickRef, compact);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
@@ -457,7 +457,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       {banner?.(!endHolding)}
 
       <TableScene table={seating.table} arena={arenaRef} />
-      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.plateW ? ({ '--plate-w': `${seating.plateW}px` } as CSSProperties) : undefined}>
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.vars}>
         {/* Desktop: plaques around the oval. Phones (and 7–12 players on phones, X02): a strip of chips. */}
         <section className="shields seats" aria-label="Scoreboard" ref={seatsRef}>
           {view.players.map((p) => (

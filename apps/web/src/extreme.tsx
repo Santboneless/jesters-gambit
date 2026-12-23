@@ -242,7 +242,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const trickRef = useRef<HTMLElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
-  const seating = useSeating(arenaRef, spots, compact, { w: 190, h: 64 });
+  const seating = useSeating(arenaRef, spots, compact, { w: 190, h: 64, phone: 68 });
   const wheelPlace = useWheelPlace(trickRef, compact);
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
@@ -259,7 +259,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </TopBar>
 
       <TableScene table={seating.table} arena={arenaRef} />
-      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.plateW ? ({ '--plate-w': `${seating.plateW}px` } as CSSProperties) : undefined}>
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.vars}>
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
             <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
