@@ -2,7 +2,7 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { currentPlayerId, gameWinner, legalPlaysInState, teamOfSeat, teamTotals, winningTeam } from './game.ts';
+import { currentPlayerId, gameWinner, legalPlaysInState, modifiersNow, teamOfSeat, teamTotals, winningTeam } from './game.ts';
 import type {
   Card,
   CompletedTrick,
@@ -17,6 +17,7 @@ import type {
   RoundResult,
   SideBet,
   TrumpState,
+  WildRule,
 } from './types.ts';
 
 export type PublicPlayer = Player & {
@@ -37,7 +38,10 @@ export type PublicPlayer = Player & {
 export type PlayerView = {
   /** The classic game (Wizard Extreme views say `kind: 'extreme'`). */
   kind: 'classic';
+  /** With the modifiers that count this round (the Jester's wheel adds one). */
   config: GameConfig;
+  /** The Jester's wheel (EX9): this round's special rule. */
+  wild: WildRule | null;
   you: PlayerId | null;
   phase: Phase;
   round: number;
@@ -93,7 +97,8 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
 
   return clone({
     kind: 'classic' as const,
-    config: state.config,
+    config: { ...state.config, modifiers: modifiersNow(state) },
+    wild: state.wild ?? null,
     you: viewer,
     phase: state.phase,
     round: state.round,

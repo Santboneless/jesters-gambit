@@ -9,6 +9,8 @@ import type { DeckSpec, ExtraSuit, GameConfig, GameMode, Modifiers, TrumpRule } 
 
 export const ORIGINAL_DECK: DeckSpec = { maxRank: 13, wizards: 4, jesters: 4 };
 export const EXPANDED_ROUNDS = 10;
+/** No game has more rounds (and so no hand more cards) than this. */
+export const MAX_ROUNDS = 20;
 
 export const ORIGINAL_MIN_PLAYERS = 3;
 export const ORIGINAL_MAX_PLAYERS = 6;
@@ -67,6 +69,12 @@ export type ConfigOptions = {
   rounds?: number;
 };
 
+/** The rounds a game may have: how many it gets by default, and the most the host may choose. */
+export function roundLimits(options: Omit<ConfigOptions, 'rounds'>): { standard: number; most: number } {
+  const c = createConfig(options);
+  return { standard: c.rounds, most: Math.min(MAX_ROUNDS, Math.floor(c.deckSize / c.playerCount)) };
+}
+
 export function createConfig(options: ConfigOptions): GameConfig {
   const { playerCount } = options;
   if (!Number.isInteger(playerCount)) throw new Error('playerCount must be an integer');
@@ -123,9 +131,13 @@ export function createConfig(options: ConfigOptions): GameConfig {
     }
   }
   if (rounds < 1) throw new Error(`a deck of ${deckSize(deck)} cards is too small for ${playerCount} players`);
+  // As many rounds as the deck allows, but no longer than the plain game unless asked for: a deck with more cards must
+  // not turn an evening into a night (D-068).
+  const most = Math.min(rounds, MAX_ROUNDS);
+  rounds = Math.min(most, mode === 'original' ? Math.floor(deckSize(ORIGINAL_DECK) / playerCount) : EXPANDED_ROUNDS);
   if (options.rounds !== undefined) {
-    if (!Number.isInteger(options.rounds) || options.rounds < 1 || options.rounds > rounds) {
-      throw new Error(`rounds must be a whole number from 1 to ${rounds}`);
+    if (!Number.isInteger(options.rounds) || options.rounds < 1 || options.rounds > most) {
+      throw new Error(`rounds must be a whole number from 1 to ${most}`);
     }
     rounds = options.rounds;
   }
@@ -159,6 +171,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
       doubleEdge: options.modifiers?.doubleEdge ?? false,
       doubleEdgeOnce: options.modifiers?.doubleEdgeOnce ?? false,
       chaos: options.modifiers?.chaos ?? false,
+      ...(options.modifiers?.wild ? { wild: true } : {}),
     },
   };
 }

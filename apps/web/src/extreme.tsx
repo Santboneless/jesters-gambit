@@ -10,6 +10,8 @@ import {
   applyExtremeAction,
   chooseExtremeBotMove,
   createExtremeConfig,
+  MAGICIAN_START,
+  MAGICIAN_START_LOW,
   createExtremeGame,
   extremeCurrentPlayer,
   getExtremeView,
@@ -115,7 +117,7 @@ function ExtremeSetup({ onStart, onExit, onRules }: { onStart: (setup: ExtremeSo
     const others = BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i + 1}`, name: n }));
     const seats = [...others];
     seats.splice(Math.floor(Math.random() * (bots + 1)), 0, me);
-    onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? 5 : 4) });
+    onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? MAGICIAN_START_LOW : MAGICIAN_START) });
   };
   const cfg = createExtremeConfig(bots + 1);
   return (

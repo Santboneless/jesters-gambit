@@ -8,12 +8,17 @@
 //   hard   – the same with ~360 imagined deals, remembers every card played this round,
 //            and adjusts its bid to the bids already on the table.
 // In simulated 4-player games: easy hits its bid ~25% of rounds, medium ~55%, hard ~65%.
+// All levels also play the experimental rules: side bets, the double-edged sword, chaos, teams (sim.ts imagines whole
+// rounds with the round's real scoring). A persona bends what a bot wants: that is how the bosses play (boss.ts).
 // Pure and stateless: the caller passes randomness (default Math.random) and the played cards.
 
 import { createDeck, deckSuits } from './deck.ts';
-import { legalPlays, ledSuit, scoreForRound, trickWinnerIndex } from './rules.ts';
-import type { Card, GameState, PlayedCard, Suit } from './types.ts';
+import { legalPlays, ledSuit, trickWinnerIndex } from './rules.ts';
+import type { Card, GameState, PlayedCard, PlayerId, SideBet, Suit } from './types.ts';
 import { DUEL_DIE } from './types.ts';
+import { ownShift, scoreSideBet, viewAdjustError as adjustRefused } from './game.ts';
+import { Imagined } from './sim.ts';
+import type { Utility } from './sim.ts';
 import type { PlayerView } from './view.ts';
 
 export const BOT_LEVELS = ['easy', 'medium', 'hard'] as const;
@@ -22,15 +27,34 @@ export type BotLevel = (typeof BOT_LEVELS)[number];
 /** A bot's move, in the same shape a client sends (the caller adds the playerId). */
 export type BotMove =
   | { type: 'chooseTrump'; suit: Suit }
-  | { type: 'bid'; bid: number }
+  | { type: 'bid'; bid: number; sideBet?: SideBet }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number }
+  | { type: 'adjustBid'; target: PlayerId; delta: number }
   | { type: 'skipAdjust' };
+
+/**
+ * A character for a bot (boss battles): how it differs from a plain bot of its level. None of this shows it any
+ * cards: a persona only changes what the bot wants and how long it thinks.
+ */
+export type Persona = {
+  /** Tricks added to its estimate before it bids: above 0 greedy, below 0 timid. */
+  nerve?: number;
+  /** Tries out several bids in its head instead of using a rule of thumb. The number of imagined deals per bid. */
+  sharp?: number;
+  /** Bids 0 whenever it thinks it can get away with it (this much of a trick or less, as a share of the round). */
+  zero?: number;
+  /** What the points of other players are worth to it: 1 = as much as its own, −0.5 = glad to see them lose. */
+  cares?: Readonly<Record<PlayerId, number>>;
+  /** Imagined deals per move instead of the level's default. */
+  budget?: number;
+};
 
 export type BotOptions = {
   rng?: () => number;
   /** Cards played in earlier tricks of this round (see `cardsPlayedThisRound`). Used by the hard bot. */
   seen?: readonly Card[];
+  persona?: Persona;
 };
 
 /** Every card played in the finished tricks of the current round: public information. */
@@ -46,19 +70,22 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
   switch (view.phase) {
     case 'chooseTrump':
       return { type: 'chooseTrump', suit: bestSuit(view.hand, deckSuits(view.config.deck), level === 'easy' ? rng : null) };
-    case 'bidding':
-      return { type: 'bid', bid: chooseBid(view, level, ctx, rng) };
+    case 'bidding': {
+      const persona = opts.persona ?? {};
+      const bid = persona.sharp ? sharpBid(view, persona, ctx, rng) : chooseBid(view, level, ctx, rng, persona);
+      const sideBet = view.config.modifiers?.sideBets ? chooseSideBet(view, level, bid, ctx, rng, persona) : null;
+      return { type: 'bid', bid, ...(sideBet ? { sideBet } : {}) };
+    }
     case 'playing': {
       const id =
         level !== 'easy' && view.legalCardIds.length > 1
           ? // medium looks ahead a little and forgets earlier tricks; hard looks further and remembers
-            lookahead(view, level === 'hard' ? (opts.seen ?? []) : [], rng, level === 'hard' ? 360 : 60)
+            lookahead(view, level === 'hard' ? (opts.seen ?? []) : [], rng, opts.persona?.budget ?? (level === 'hard' ? 360 : 60), opts.persona ?? {})
           : choosePlay(view, level, ctx, rng);
       return id ? { type: 'play', cardId: id } : null;
     }
     case 'adjustBids':
-      // Double-edged sword: bots keep the bids as they are.
-      return { type: 'skipAdjust' };
+      return chooseAdjust(view, level, ctx, rng, opts.persona ?? {});
     case 'duel': {
       // Pure luck: any free number.
       const taken = new Set(Object.values(view.duel?.guesses ?? {}));
@@ -167,7 +194,7 @@ function estimateTricks(view: PlayerView, k: Knowledge): number {
   return view.hand.reduce((sum, c) => sum + winChance(c, [], view, k, view.round), 0) + unseen;
 }
 
-function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number): number {
+function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number, persona: Persona = {}): number {
   const round = view.round;
   // Calibrated against simulated bot games: the raw per-card estimate is
   // cautious, and a fair share of the round's tricks tends to come your way anyway.
@@ -180,22 +207,24 @@ function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => n
     const expectedOthers = (round * others.length) / playerCount(view);
     if (others.length > 0) est += Math.max(-0.5, Math.min(0.5, (expectedOthers - claimed) * 0.25));
   }
-  let bid = Math.round(est);
+  est += persona.nerve ?? 0;
+  let bid = persona.zero !== undefined && est <= 0.5 + persona.zero * round ? 0 : Math.round(Math.max(0, est));
   if (level === 'easy') {
     const r = rng();
     if (r < 0.3) bid -= 1;
     else if (r > 0.75) bid += 1;
   }
-  bid = Math.max(0, Math.min(round, bid));
-  const forbidden = forbiddenBid(view);
-  if (forbidden !== null && bid === forbidden) {
-    const down = bid - 1;
-    const up = bid + 1;
-    if (down < 0) bid = up;
-    else if (up > round) bid = down;
-    else bid = est >= bid ? up : down;
-  }
-  return bid;
+  return allowedBid(view, Math.max(0, Math.min(round, bid)), est);
+}
+
+/** The nearest bid the "bids can't add up" rule allows. */
+function allowedBid(view: PlayerView, bid: number, est: number): number {
+  if (bid !== forbiddenBid(view)) return bid;
+  const down = bid - 1;
+  const up = bid + 1;
+  if (down < 0) return up;
+  if (up > view.round) return down;
+  return est >= bid ? up : down;
 }
 
 function forbiddenBid(view: PlayerView): number | null {
@@ -262,85 +291,186 @@ function choosePlay(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => 
   return scored.reduce((a, b) => (b.p < a.p || (b.p === a.p && b.v < a.v) ? b : a)).c.id;
 }
 
-// ---- hard bot: look ahead ---------------------------------------------------------------------
-// For each card it may play, the hard bot imagines many possible deals of the cards it cannot
-// see (consistent with everything it has seen), plays the rest of the round out with a simple
-// policy for everyone, and picks the card with the best average score for itself.
+// ---- looking ahead ----------------------------------------------------------------------------
+// The bot imagines many possible deals of the cards it cannot see (consistent with everything it has seen), plays
+// the round out with a simple policy for everyone, and picks what turns out best on average (see sim.ts). It counts
+// in the real scoring of the round, so side bets, teams and chaos are played for what they are worth.
 
-type SimPlayer = { id: string; hand: Card[]; bid: number; won: number };
-
-function quickPick(hand: readonly Card[], trick: PlayedCard[], need: number, trump: Suit | null, mayTrump: boolean, me: string, afterWizard: boolean): Card {
-  const legal = legalPlays(hand, trick, { trump, mayTrumpInsteadOfFollowing: mayTrump, colourAfterWizardLead: afterWizard });
-  if (legal.length === 1) return legal[0]!;
-  const byValue = [...legal].sort((a, b) => value(a, trump) - value(b, trump));
-  if (trick.length === 0) return need > 0 ? byValue[byValue.length - 1]! : byValue[0]!;
-  const wins = (c: Card) => trickWinnerIndex([...trick, { playerId: me, card: c }], trump) === trick.length;
-  if (need > 0) return byValue.find(wins) ?? byValue[0]!;
-  const losers = byValue.filter((c) => !wins(c));
-  return losers.length ? losers[losers.length - 1]! : byValue[0]!;
+/** What a round is worth to this bot: its own points, its partner's, and whatever its persona cares about. */
+function utility(view: PlayerView, persona: Persona, relative = 0): Utility {
+  const n = view.players.length;
+  const me = view.players.findIndex((p) => p.id === view.you);
+  const mine = view.players[me]!;
+  const weight = view.players.map((p, s) => {
+    if (s === me) return 1;
+    if (mine.team !== null && p.team === mine.team) return 1;
+    return persona.cares?.[p.id] ?? -relative / Math.max(1, n - 1);
+  });
+  return (points) => {
+    let u = 0;
+    for (let s = 0; s < n; s++) u += weight[s]! * points[s]!;
+    return u;
+  };
 }
 
-function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, budget: number): string {
-  const me = view.you!;
-  const trump = view.trump.suit;
-  const mayTrump = view.config.mayTrumpInsteadOfFollowing;
-  const n = view.players.length;
-  const known = new Set<string>([...view.hand, ...seen, ...view.currentTrick.map((p) => p.card)].map((c) => c.id));
-  if (view.trump.card) known.add(view.trump.card.id);
-  const unseen = createDeck(view.config.deck).filter((c) => !known.has(c.id));
+function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, budget: number, persona: Persona): string {
+  const world = new Imagined(view, seen, rng);
   const legal = view.hand.filter((c) => view.legalCardIds.includes(c.id));
   const samples = Math.max(4, Math.floor(budget / legal.length));
-  const totals = new Map<string, number>(legal.map((c) => [c.id, 0]));
-  const mySeat = view.players.findIndex((p) => p.id === me);
-
+  const totals = legal.map(() => 0);
+  const cards = legal.map((c) => world.indexOf(c));
+  const goal = view.players.map((p) => p.playBid ?? p.bid ?? 0);
+  const bids = view.players.map((p) => p.bid ?? 0);
+  const worth = utility(view, persona);
+  const won: number[] = [];
+  const points: number[] = [];
   for (let s = 0; s < samples; s++) {
-    // Deal the unseen cards to the other players (shuffle, then hand out by hand size).
-    const pool = unseen.slice();
-    for (let i = pool.length - 1; i > 0; i--) {
-      const j = Math.floor(rng() * (i + 1));
-      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    world.deal();
+    for (let i = 0; i < cards.length; i++) {
+      world.play(goal, cards[i]!, won);
+      totals[i]! += worth(world.points(bids, won, view.mySideBet, points), won);
     }
-    const others = new Map<string, Card[]>();
-    let at = 0;
-    for (const p of view.players) {
-      if (p.id === me) continue;
-      // Players who already played to this trick hold one card fewer than at its start.
-      others.set(p.id, pool.slice(at, at + p.handCount));
-      at += p.handCount;
+  }
+  const trump = view.trump.suit;
+  let best = 0;
+  for (let i = 1; i < legal.length; i++) {
+    const d = totals[i]! - totals[best]!;
+    if (d > 0 || (d === 0 && value(legal[i]!, trump) < value(legal[best]!, trump))) best = i;
+  }
+  return legal[best]!.id;
+}
+
+/** How many tricks each deck card is worth in a fresh hand this round, to guess the bids of players still to bid. */
+class BidGuess {
+  private readonly worth: number[];
+  private readonly base: number;
+  private readonly round: number;
+  constructor(world: Imagined, view: PlayerView, k: Knowledge) {
+    this.round = view.round;
+    this.worth = world.deck.map((c) => CAL.a * winChance(c, [], view, k, view.round));
+    this.base = (CAL.b * view.round) / playerCount(view) + CAL.c;
+  }
+  of(hand: readonly number[]): number {
+    let est = this.base;
+    for (const c of hand) est += this.worth[c]!;
+    return Math.max(0, Math.min(this.round, Math.round(est)));
+  }
+}
+
+/** The bids of this imagined deal: those on the table, and a guess for whoever still has to bid. */
+function fillBids(view: PlayerView, world: Imagined, guess: BidGuess, mine: number | null): number[] {
+  return view.players.map((p, s) => (s === world.me && mine !== null ? mine : (p.bid ?? guess.of(world.hands[s]!))));
+}
+
+/** Tries the bids around its estimate on the same imagined deals and takes the best. */
+function sharpBid(view: PlayerView, persona: Persona, k: Knowledge, rng: () => number): number {
+  const world = new Imagined(view, [], rng);
+  const guess = new BidGuess(world, view, k);
+  const est = Math.max(0, CAL.a * estimateTricks(view, k) + (CAL.b * view.round) / playerCount(view) + CAL.c) + (persona.nerve ?? 0);
+  const mid = Math.max(0, Math.min(view.round, Math.round(est)));
+  const forbidden = forbiddenBid(view);
+  const options = [mid - 2, mid - 1, mid, mid + 1, mid + 2].filter((b) => b >= 0 && b <= view.round && b !== forbidden);
+  const totals = options.map(() => 0);
+  const worth = utility(view, persona);
+  const won: number[] = [];
+  const points: number[] = [];
+  for (let s = 0; s < persona.sharp!; s++) {
+    world.deal();
+    const bids = fillBids(view, world, guess, 0);
+    options.forEach((b, i) => {
+      bids[world.me] = b;
+      world.play(world.playedBy(bids), null, won);
+      totals[i]! += worth(world.points(bids, won, null, points), won);
+    });
+  }
+  let best = 0;
+  for (let i = 1; i < options.length; i++) if (totals[i]! > totals[best]!) best = i;
+  return options[best]!;
+}
+
+/** Side bets (EX5): the bet that pays best on average over the imagined deals, if it pays at all. */
+function chooseSideBet(view: PlayerView, level: BotLevel, bid: number, k: Knowledge, rng: () => number, persona: Persona): SideBet | null {
+  if (level === 'easy') {
+    // Now and then, on somebody who has already bid, taking their word for it.
+    const done = view.players.filter((p) => p.id !== view.you && p.bid !== null);
+    const p = done[Math.floor(rng() * done.length)];
+    return p && rng() < 0.35 ? { target: p.id, tricks: p.bid! } : null;
+  }
+  const world = new Imagined(view, [], rng);
+  const guess = new BidGuess(world, view, k);
+  const samples = level === 'hard' ? 160 : 50;
+  const n = playerCount(view);
+  // all[seat][tricks]: how often that seat won that many.
+  const all = view.players.map(() => new Array<number>(view.round + 1).fill(0));
+  const won: number[] = [];
+  for (let i = 0; i < samples; i++) {
+    world.deal();
+    const bids = fillBids(view, world, guess, bid);
+    world.play(world.playedBy(bids), null, won);
+    for (let s = 0; s < n; s++) {
+      all[s]![won[s]!]!++;
     }
-    for (const first of legal) {
-      const players: SimPlayer[] = view.players.map((p) => ({
-        id: p.id,
-        hand: p.id === me ? view.hand.filter((c) => c.id !== first.id) : others.get(p.id)!.slice(),
-        bid: p.playBid ?? p.bid ?? 0,
-        won: p.tricksWon,
-      }));
-      let trick: PlayedCard[] = [...view.currentTrick, { playerId: me, card: first }];
-      let seat = (mySeat + 1) % n;
-      // finish this trick, then play out the remaining tricks
-      while (true) {
-        while (trick.length < n) {
-          const sp = players[seat]!;
-          const c = quickPick(sp.hand, trick, sp.bid - sp.won, trump, mayTrump, sp.id, view.config.colourAfterWizardLead);
-          sp.hand = sp.hand.filter((x) => x.id !== c.id);
-          trick.push({ playerId: sp.id, card: c });
-          seat = (seat + 1) % n;
-        }
-        const w = trick[trickWinnerIndex(trick, trump)]!.playerId;
-        const wi = players.findIndex((p) => p.id === w);
-        players[wi]!.won++;
-        if (players[wi]!.hand.length === 0) break;
-        trick = [];
-        seat = wi;
+  }
+  let best: SideBet | null = null;
+  // A bet has to be clearly good; a guess about cards you can't see is worth less than it looks.
+  let bestValue = 3 * samples;
+  view.players.forEach((p, s) => {
+    if (s === world.me || (persona.cares?.[p.id] ?? 0) > 0) return;
+    for (let t = 0; t <= view.round; t++) {
+      let v = 0;
+      for (let w = 0; w <= view.round; w++) {
+        v += all[s]![w]! * scoreSideBet(t, w);
       }
-      const mine = players[mySeat]!;
-      totals.set(first.id, totals.get(first.id)! + scoreForRound(mine.bid, mine.won));
+      if (v > bestValue) {
+        bestValue = v;
+        best = { target: p.id, tricks: t };
+      }
     }
+  });
+  return best;
+}
+
+/** Double-edged sword (EX7): change a bid only when that helps this bot more than it helps the others. */
+function chooseAdjust(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number, persona: Persona): BotMove {
+  if (level === 'easy') return { type: 'skipAdjust' };
+  const world = new Imagined(view, [], rng);
+  void k;
+  const options: { target: PlayerId; seat: number; delta: number }[] = [];
+  view.players.forEach((p, seat) => {
+    for (const delta of [-2, -1, 1, 2]) if (!adjustRefused(view, p.id, delta)) options.push({ target: p.id, seat, delta });
+  });
+  if (options.length === 0) return { type: 'skipAdjust' };
+  const samples = level === 'hard' ? 120 : 40;
+  const totals = options.map(() => 0);
+  let stay = 0;
+  const worth = utility(view, persona, 1);
+  const won: number[] = [];
+  const points: number[] = [];
+  const bids = view.players.map((p) => p.bid ?? 0);
+  const tryOut = () => {
+    world.play(world.playedBy(bids), null, won);
+    return worth(world.points(bids, won, view.mySideBet, points), won);
+  };
+  const own = ownShift(view.config);
+  for (let s = 0; s < samples; s++) {
+    world.deal();
+    stay += tryOut();
+    options.forEach((o, i) => {
+      bids[o.seat]! += o.delta;
+      bids[world.me]! += own * o.delta;
+      totals[i]! += tryOut();
+      bids[o.seat]! -= o.delta;
+      bids[world.me]! -= own * o.delta;
+    });
   }
-  let best = legal[0]!;
-  for (const c of legal) {
-    const d = totals.get(c.id)! - totals.get(best.id)!;
-    if (d > 0 || (d === 0 && value(c, trump) < value(best, trump))) best = c;
-  }
-  return best.id;
+  let best = -1;
+  let bestValue = stay + 3 * samples; // clearly better than leaving things as they are
+  totals.forEach((t, i) => {
+    if (t > bestValue) {
+      bestValue = t;
+      best = i;
+    }
+  });
+  const o = options[best];
+  return o ? { type: 'adjustBid', target: o.target, delta: o.delta } : { type: 'skipAdjust' };
 }

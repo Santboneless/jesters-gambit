@@ -8,7 +8,8 @@ import { createDeck, deckSuits } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { countTrickWins } from './metrics.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
-import { DUEL_DIE } from './types.ts';
+import { DUEL_DIE, WILD_RULES } from './types.ts';
+import type { PlayerView } from './view.ts';
 import type {
   Action,
   Card,
@@ -17,12 +18,14 @@ import type {
   ErrorCode,
   GameConfig,
   GameState,
+  Modifiers,
   Player,
   PlayerId,
   RoundResult,
   SideBet,
   Suit,
   TrumpState,
+  WildRule,
 } from './types.ts';
 
 export type CreateGameOptions = {
@@ -95,6 +98,7 @@ function startRound(prev: GameState): GameState {
   s.completedTricks = [];
   s.leaderIndex = (s.dealerIndex + 1) % n;
 
+  s.wild = spinWheel(s, prev.wild ?? null);
   s.hidden = hideCards(s);
   s.trump = determineTrump(s);
   if (s.trump.card?.kind === 'wizard' && s.config.trumpRule === 'standard') {
@@ -108,12 +112,29 @@ function startRound(prev: GameState): GameState {
 }
 
 /**
- * Half-blind (EX4): in round r each player gets ⌊r / 2⌋ random cards hidden from themselves.
+ * The Jester's wheel (EX9): this round's special rule, from its own random stream (the deals stay the same). Round 1 is
+ * a plain one, and the same rule never comes twice in a row. Rules that are always on are left out.
+ */
+function spinWheel(s: GameState, last: WildRule | null): WildRule | null {
+  const m = s.config.modifiers;
+  if (!m?.wild || s.round < 2) return null;
+  const pool = WILD_RULES.filter((r) => r !== last && (r === 'doublePoints' || !m[r]) && (r !== 'doubleEdge' || s.round >= DOUBLE_EDGE_FROM_ROUND));
+  return pool[Math.floor(createRng(roundSeed(roundSeed(s.seed, 0x3117d), s.round))() * pool.length)] ?? null;
+}
+
+/** The modifiers that count this round: those of the game, plus the one from the wheel. */
+export function modifiersNow(s: GameState): Modifiers {
+  const m = s.config.modifiers ?? { halfBlind: false, teams: false, sideBets: false, doubleEdge: false, doubleEdgeOnce: false, chaos: false };
+  return s.wild && s.wild !== 'doublePoints' ? { ...m, [s.wild]: true } : m;
+}
+
+/**
+ * Half-blind (EX4): in round r each player gets ⌊r / 2⌋ random cards hidden from themselves, at most HALF_BLIND_MAX.
  * Uses its own random stream, so the deal of a seed is the same with or without the modifier.
  */
 function hideCards(s: GameState): Record<PlayerId, string[]> {
-  const count = Math.floor(s.round / 2);
-  if (!s.config.modifiers?.halfBlind || count === 0) return {};
+  const count = Math.min(HALF_BLIND_MAX, Math.floor(s.round / 2));
+  if (!modifiersNow(s).halfBlind || count === 0) return {};
   const rng = createRng(roundSeed(roundSeed(s.seed, 0xb11d), s.round));
   return Object.fromEntries(
     s.players.map((p) => [p.id, shuffle((s.hands[p.id] ?? []).map((c) => c.id), rng).slice(0, count)]),
@@ -200,7 +221,7 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: S
     return fail('INVALID_BID', `bid must be an integer from 0 to ${state.round}`);
   }
   if (sideBet) {
-    if (!state.config.modifiers?.sideBets) return fail('INVALID_SIDE_BET', 'side bets are not on in this game');
+    if (!modifiersNow(state).sideBets) return fail('INVALID_SIDE_BET', 'side bets are not on in this game');
     const { target, tricks } = sideBet;
     if (target === playerId || !state.players.some((p) => p.id === target)) {
       return fail('INVALID_SIDE_BET', 'a side bet is on another player at the table');
@@ -280,7 +301,7 @@ function finishRound(s: GameState): void {
     trickWins: countTrickWins(s.completedTricks, s.trump.suit),
   };
   // Chaos (EX8): each player scores as bidder (their bid, played by the left neighbour) and as holder.
-  const chaos = s.config.modifiers?.chaos && Object.keys(s.handFrom ?? {}).length ? s.handFrom! : null;
+  const chaos = modifiersNow(s).chaos && Object.keys(s.handFrom ?? {}).length ? s.handFrom! : null;
   if (chaos) {
     result.handFrom = { ...chaos };
     result.chaos = Object.fromEntries(s.players.map((p) => [p.id, { asBidder: 0, asHolder: 0 }]));
@@ -290,6 +311,7 @@ function finishRound(s: GameState): void {
       result.chaos[holder]!.asHolder = h;
     }
   }
+  if (s.wild) result.wild = s.wild;
   if (s.lastBidChanges?.length) {
     result.originalBids = { ...s.originalBids };
     result.bidChanges = s.lastBidChanges;
@@ -298,15 +320,14 @@ function finishRound(s: GameState): void {
   for (const { id } of s.players) {
     const bid = s.bids[id] as number;
     let delta = chaos ? result.chaos![id]!.asBidder + result.chaos![id]!.asHolder : scoreForRound(bid, s.tricksWon[id] ?? 0);
-    // Side bet (EX5): scored like a bid on the target's tricks; both exact earns a bonus.
+    // Side bet (EX5): a flat stake on the target's tricks.
     const bet = s.sideBets?.[id];
     if (bet) {
-      // Under chaos your bid was played by your left neighbour, so "your bid exact" means their tricks.
-      const ownWon = chaos ? (s.tricksWon[Object.keys(chaos).find((h) => chaos[h] === id)!] ?? 0) : (s.tricksWon[id] ?? 0);
-      const { points, bonus } = scoreSideBet(bid, ownWon, bet.tricks, s.tricksWon[bet.target] ?? 0);
-      (result.sideBets ??= {})[id] = { ...bet, points, bonus };
-      delta += points + bonus;
+      const points = scoreSideBet(bet.tricks, s.tricksWon[bet.target] ?? 0);
+      (result.sideBets ??= {})[id] = { ...bet, points };
+      delta += points;
     }
+    if (s.wild === 'doublePoints') delta *= 2;
     result.bids[id] = bid;
     result.scoreDelta[id] = delta;
     s.scores[id] = (s.scores[id] ?? 0) + delta;
@@ -407,16 +428,19 @@ function seatOf(s: GameState, id: PlayerId): number {
 
 // ---- after the bids: double edge (EX7) → reveal (EX4) → hands pass left (EX8) → play ----------
 
+/** Half-blind (EX4): never more hidden cards than this. With more, bids in long rounds are pure guesses (D-068). */
+export const HALF_BLIND_MAX = 3;
+
 /** Double-edged sword (EX7) is used from this round on. */
 export const DOUBLE_EDGE_FROM_ROUND = 3;
 
 /** All bids are in. Mutates `s` (a fresh copy). */
 function afterBids(s: GameState): void {
   s.originalBids = { ...(s.bids as Record<PlayerId, number>) };
-  if (s.config.modifiers?.doubleEdge && s.round >= DOUBLE_EDGE_FROM_ROUND) {
-    // Same order as the bids: starting left of the dealer.
+  if (modifiersNow(s).doubleEdge && s.round >= DOUBLE_EDGE_FROM_ROUND) {
+    // The other way round than the bids: whoever bid last knew the most, so they swing first (D-068).
     const n = s.players.length;
-    const order = Array.from({ length: n }, (_, k) => (s.players[(s.dealerIndex + 1 + k) % n] as Player).id);
+    const order = Array.from({ length: n }, (_, k) => (s.players[(s.dealerIndex + n - k) % n] as Player).id);
     s.adjust = { order, index: 0, changes: [] };
     s.phase = 'adjustBids';
     s.turnIndex = seatOf(s, order[0] as PlayerId);
@@ -429,7 +453,7 @@ function afterBids(s: GameState): void {
 function startPlay(s: GameState): void {
   s.hidden = {}; // half-blind: everyone sees their whole hand again
   s.adjust = null;
-  if (s.config.modifiers?.chaos) {
+  if (modifiersNow(s).chaos) {
     // Seat i's hand (and with it seat i's bid) goes to seat i + 1, the player on the left.
     const n = s.players.length;
     const hands: Record<PlayerId, Card[]> = {};
@@ -446,18 +470,34 @@ function startPlay(s: GameState): void {
   s.turnIndex = s.leaderIndex;
 }
 
-/** Double-edged sword (EX7): would this change keep both bids within 0 … hand size, and respect the targeting rule? */
-export function adjustError(state: GameState, by: PlayerId, target: unknown, delta: unknown): string | null {
-  if (!state.players.some((p) => p.id === target) || target === by) return 'pick another player at the table';
+/** Double-edged sword (EX7): how much your own bid moves per step of the other player's. */
+export function ownShift(config: GameConfig): number {
+  return config.modifiers?.swordOwn ?? 2;
+}
+
+type AdjustTable = { players: readonly { id: PlayerId }[]; bid: (id: PlayerId) => number; round: number; config: GameConfig; changes: readonly { target: PlayerId }[] };
+
+function adjustProblem(t: AdjustTable, by: PlayerId, target: unknown, delta: unknown): string | null {
+  if (!t.players.some((p) => p.id === target) || target === by) return 'pick another player at the table';
   if (typeof delta !== 'number' || !Number.isInteger(delta) || delta === 0) return 'the change must be a whole number other than 0';
-  const t = (state.bids[target as PlayerId] ?? 0) + delta;
-  const me = (state.bids[by] ?? 0) + 2 * delta;
-  if (t < 0 || t > state.round) return `their bid would become ${t}; bids stay between 0 and ${state.round}`;
-  if (me < 0 || me > state.round) return `your bid would become ${me}; bids stay between 0 and ${state.round}`;
-  if (state.config.modifiers?.doubleEdgeOnce && state.adjust?.changes.some((c) => c.target === target)) {
+  const theirs = t.bid(target as PlayerId) + delta;
+  const mine = t.bid(by) + ownShift(t.config) * delta;
+  if (theirs < 0 || theirs > t.round) return `their bid would become ${theirs}; bids stay between 0 and ${t.round}`;
+  if (mine < 0 || mine > t.round) return `your bid would become ${mine}; bids stay between 0 and ${t.round}`;
+  if (t.config.modifiers?.doubleEdgeOnce && t.changes.some((c) => c.target === target)) {
     return 'that player has already been targeted this round';
   }
   return null;
+}
+
+/** Double-edged sword (EX7): would this change keep both bids within 0 … hand size, and respect the targeting rule? */
+export function adjustError(state: GameState, by: PlayerId, target: unknown, delta: unknown): string | null {
+  return adjustProblem({ players: state.players, bid: (id) => state.bids[id] ?? 0, round: state.round, config: state.config, changes: state.adjust?.changes ?? [] }, by, target, delta);
+}
+
+/** The same check from what a player sees (bids are public): for the panel and the bots. */
+export function viewAdjustError(view: PlayerView, target: unknown, delta: unknown): string | null {
+  return adjustProblem({ players: view.players, bid: (id) => view.players.find((p) => p.id === id)?.bid ?? 0, round: view.round, config: view.config, changes: view.adjust?.changes ?? [] }, view.you ?? '', target, delta);
 }
 
 function adjustBid(state: GameState, playerId: PlayerId, target: unknown, delta: unknown): ActionResult {
@@ -469,7 +509,7 @@ function adjustBid(state: GameState, playerId: PlayerId, target: unknown, delta:
   const s = clone(state);
   const d = delta as number;
   s.bids[target as PlayerId] = (s.bids[target as PlayerId] ?? 0) + d;
-  s.bids[playerId] = (s.bids[playerId] ?? 0) + 2 * d;
+  s.bids[playerId] = (s.bids[playerId] ?? 0) + ownShift(s.config) * d;
   s.adjust!.changes.push({ by: playerId, target: target as PlayerId, delta: d });
   nextAdjuster(s);
   return { ok: true, state: s };
@@ -505,12 +545,12 @@ export function chaosScores(bid: number, holderWon: number): { bidder: number; h
   return { bidder: 0, holder: scoreForRound(bid, holderWon) };
 }
 
-/** Side bets (EX5): extra points when your bid and your side bet are both exact. */
-export const SIDE_BET_BONUS = 20;
+/** Side bets (EX5): what a side bet wins or loses (D-068). */
+export const SIDE_BET_STAKE = 10;
 
-/** Side bets (EX5): the side bet scores like a bid on the target's tricks; both exact adds the bonus. */
-export function scoreSideBet(bid: number, won: number, betTricks: number, targetWon: number): { points: number; bonus: number } {
-  return { points: scoreForRound(betTricks, targetWon), bonus: bid === won && betTricks === targetWon ? SIDE_BET_BONUS : 0 };
+/** Side bets (EX5): a flat stake, whatever the number of tricks, so that your own bid stays what matters. */
+export function scoreSideBet(betTricks: number, targetWon: number): number {
+  return betTricks === targetWon ? SIDE_BET_STAKE : -SIDE_BET_STAKE;
 }
 
 function fail(code: ErrorCode, message: string): ActionResult {

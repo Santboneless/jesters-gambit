@@ -87,6 +87,7 @@ const CHAPTERS = [
 
 const EXP_CHAPTERS = [
   ['about', 'How they work'],
+  ['wheel', "The Jester's wheel"],
   ['big', 'Big tables: 7 to 12 players'],
   ['deck', 'Deck and length'],
   ['halfblind', 'Half-blind bidding'],
@@ -422,10 +423,10 @@ function ExperimentalRules() {
           panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.
         </p>
         <ul className="rules-list">
-          <li>Everything here is <b>off unless ticked</b>, and the modes can be <b>combined</b> (see chapter 9).</li>
+          <li>Everything here is <b>off unless ticked</b>, and the modes can be <b>combined</b> (see chapter 10).</li>
           <li>In the game, a <b>badge</b> next to the round number shows each mode that is on.</li>
           <li>Everything else follows the normal rules and your house rules.</li>
-          <li>Bots play every mode. They never make side bets and always decline the double-edged sword.</li>
+          <li>Bots play every mode: they make side bets, swing the sword and help their partner.</li>
         </ul>
         <Shot caption="The header of a game with two modes on.">
           <div className="bar">
@@ -436,7 +437,26 @@ function ExperimentalRules() {
         </Shot>
       </Section>
 
-      <Section id="big" n={2} title="Big tables: 7 to 12 players">
+      <Section id="wheel" n={2} title="The Jester's wheel">
+        <p>
+          Can't choose? Let the Jester do it. Round 1 is a plain round; from <b>round 2</b> every round has <b>one special
+          rule</b>, announced when the cards are dealt and shown next to the round number. The same rule never comes twice in
+          a row.
+        </p>
+        <table className="rules-table">
+          <thead><tr><th>The wheel lands on</th><th>This round only</th></tr></thead>
+          <tbody>
+            <tr><td>Half-blind</td><td>some of your cards are face down while you bid</td></tr>
+            <tr><td>Side bets</td><td>bet 10 points on another player's tricks</td></tr>
+            <tr><td>Sword (from round 3)</td><td>change someone's bid; yours moves twice as far</td></tr>
+            <tr><td>Chaos</td><td>after the bids, every hand passes to the left</td></tr>
+            <tr><td>Double points</td><td>everything you win or lose counts twice</td></tr>
+          </tbody>
+        </table>
+        <p className="muted">The rules themselves are explained below. A mode that is ticked anyway counts in every round and isn't on the wheel.</p>
+      </Section>
+
+      <Section id="big" n={3} title="Big tables: 7 to 12 players">
         <p>
           With more than 6 players the 60-card deck is too small, so the game switches to the <b>expanded mode</b>: a bigger
           deck with higher numbers and more Wizards and Jesters, and always <b>10 rounds</b> (round 10 deals 10 cards to
@@ -469,7 +489,7 @@ function ExperimentalRules() {
         </p>
       </Section>
 
-      <Section id="deck" n={3} title="Deck and length">
+      <Section id="deck" n={4} title="Deck and length">
         <p>
           <b>Extra colours</b> add one or two suits: <b style={suitVars('white')} className="suit-word">Pearl</b> (white,
           a pearl) and <b style={suitVars('black')} className="suit-word">Onyx</b> (black, a tower). They play exactly like the
@@ -487,30 +507,30 @@ function ExperimentalRules() {
           </Shot>
         </div>
         <p>
-          <b>Cards per colour</b> (5 to 30) makes every suit shorter or longer. With either option the game lasts as many
-          rounds as the deck allows: the deck size divided by the number of players, rounded down. <b>Rounds</b> lets you
-          stop earlier; the last round played still has no trump card.
+          <b>Cards per colour</b> (5 to 30) makes every suit shorter or longer. The game keeps its usual number of
+          rounds, or fewer if the deck is too small. <b>Rounds</b> lets you play fewer or, with a big deck, more (up to 20);
+          the last round played still has no trump card.
         </p>
         <table className="rules-table">
           <thead><tr><th>Players</th><th>Deck</th><th>Cards</th><th>Rounds</th></tr></thead>
           <tbody>
-            <tr><td>4</td><td>+ Pearl &amp; Onyx</td><td>6 × 13 + 8 = 86</td><td>21</td></tr>
+            <tr><td>4</td><td>+ Pearl &amp; Onyx</td><td>6 × 13 + 8 = 86</td><td>15 (up to 20)</td></tr>
             <tr><td>3</td><td>10 per colour</td><td>4 × 10 + 8 = 48</td><td>16</td></tr>
             <tr><td>5</td><td>standard, Rounds: 6</td><td>60</td><td>6 (of 12)</td></tr>
           </tbody>
         </table>
-        <p className="muted">The line under the settings always shows the deck and the number of rounds you will get.</p>
+        <p className="muted">The line under the settings always shows the deck, the number of rounds and about how long it takes.</p>
       </Section>
 
-      <Section id="halfblind" n={4} title="Half-blind bidding">
+      <Section id="halfblind" n={5} title="Half-blind bidding">
         <p>
-          After the deal, half of every hand (rounded down) lies <b>face down for its owner</b>, but face up for everybody
+          After the deal, half of every hand (rounded down, never more than 3 cards) lies <b>face down for its owner</b>, but face up for everybody
           else. You bid without seeing those cards, while you can see the cards the others can't see. When the last bid
           is in, all cards turn over and the round is played as usual.
         </p>
         <table className="rules-table">
-          <thead><tr><th>Round</th><th>1</th><th>2–3</th><th>4–5</th><th>6–7</th><th>…</th></tr></thead>
-          <tbody><tr><th>Hidden from you</th><td>0</td><td>1</td><td>2</td><td>3</td><td>…</td></tr></tbody>
+          <thead><tr><th>Round</th><th>1</th><th>2–3</th><th>4–5</th><th>6 and later</th></tr></thead>
+          <tbody><tr><th>Hidden from you</th><td>0</td><td>1</td><td>2</td><td>3</td></tr></tbody>
         </table>
         <Shot caption="Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Wizard; you do.">
           <div className="seat-hidden">
@@ -522,7 +542,7 @@ function ExperimentalRules() {
         <p className="muted">Tip: the others' hidden cards are known cards. A Wizard you can see under someone's seat can't be in your hand.</p>
       </Section>
 
-      <Section id="teams" n={5} title="Teams">
+      <Section id="teams" n={6} title="Teams">
         <p>
           For an even number of players. You play with the player sitting <b>opposite</b> you. Everyone still bids, plays and
           scores alone, and you can't see your partner's cards, but at the end the <b>team total</b> (both scores added) decides.
@@ -540,27 +560,27 @@ function ExperimentalRules() {
         </p>
       </Section>
 
-      <Section id="sidebets" n={6} title="Side bets">
+      <Section id="sidebets" n={7} title="Side bets">
         <p>
           With your bid you may also bet how many tricks <b>one other player</b> wins this round (or choose "No bet"). Side
-          bets stay <b>secret</b> until the round ends. A side bet scores like a bid: exact = 20 + 10 per trick, otherwise
-          −10 per trick off. Your bid <b>and</b> your side bet both exact: <b>+20 bonus</b>.
+          bets stay <b>secret</b> until the round ends. If you are right you win <b>10 points</b>, if not you lose <b>10</b>,
+          however far off you were. So bet when you know something, not every time.
         </p>
         <table className="rules-table">
           <thead><tr><th colSpan={2}>Round 3: you bid 1 and bet that Anna wins 0</th><th>Points</th></tr></thead>
           <tbody>
-            <tr><td>You win 1</td><td>Anna wins 0</td><td className="pos">30 + 20 + 20 = +70</td></tr>
-            <tr><td>You win 2</td><td>Anna wins 0</td><td className="pos">−10 + 20 = +10</td></tr>
+            <tr><td>You win 1</td><td>Anna wins 0</td><td className="pos">30 + 10 = +40</td></tr>
+            <tr><td>You win 2</td><td>Anna wins 0</td><td >−10 + 10 = 0</td></tr>
             <tr><td>You win 0</td><td>Anna wins 1</td><td className="neg">−10 − 10 = −20</td></tr>
           </tbody>
         </table>
       </Section>
 
-      <Section id="sword" n={7} title="Double-edged sword">
+      <Section id="sword" n={8} title="Double-edged sword">
         <p>
-          From <b>round 3</b>, after all bids are in, each player in bidding order may change <b>one other player's bid</b> by
-          any amount <i>k</i>. Their <b>own</b> bid then changes by <b>2<i>k</i></b> in the same direction. Or they decline. No
-          bid may go below 0 or above the cards in hand (the game only offers the changes that are allowed).
+          From <b>round 3</b>, after all bids are in, each player may change <b>one other player's bid</b> by
+          any amount <i>k</i>. Their <b>own</b> bid then changes by <b>2<i>k</i></b> in the same direction. Or they decline. Whoever bid
+          last goes first. No bid may go below 0 or above the cards in hand (the game only offers the changes that are allowed).
         </p>
         <table className="rules-table">
           <thead><tr><th>Round</th><th>Before</th><th>Change</th><th>After</th></tr></thead>
@@ -575,7 +595,7 @@ function ExperimentalRules() {
         </p>
       </Section>
 
-      <Section id="chaos" n={8} title="Absolute chaos">
+      <Section id="chaos" n={9} title="Absolute chaos">
         <p>
           You bid on your own cards. Then <b>every hand passes to the left</b>, and its bid goes with it: you play your right
           neighbour's cards, trying to win exactly their bid. Everyone scores twice each round, as <b>bidder</b> and as{' '}
@@ -596,7 +616,7 @@ function ExperimentalRules() {
         </table>
       </Section>
 
-      <Section id="combine" n={9} title="Combining modes">
+      <Section id="combine" n={10} title="Combining modes">
         <p>All modes can be switched on together (teams still need an even number of players). A round then goes:</p>
         <ol className="rules-list">
           <li>Deal, and half-blind hides cards.</li>
@@ -606,10 +626,9 @@ function ExperimentalRules() {
           <li>Chaos passes every hand to the left.</li>
           <li>Play, then scoring.</li>
         </ol>
-        <p className="muted">With chaos on, "your bid exact" for the side-bet bonus means that whoever played your cards won exactly your bid.</p>
       </Section>
 
-      <Section id="extreme" n={10} title="Wizard Extreme">
+      <Section id="extreme" n={11} title="Wizard Extreme">
         <p>
           A <b>different game</b> for 3 to 5 players, after the official spin-off. Play it against bots (in solo, under
           Experimental game modes) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
@@ -651,7 +670,7 @@ function ExperimentalRules() {
             <tr><td>each coloured seal</td><td>2</td></tr>
             <tr><td>each black seal</td><td>3</td></tr>
             <tr><td>each white seal</td><td>4</td></tr>
-            <tr><td>black magician</td><td>4 minus the black seals the others took (never below 0; variant: 5)</td></tr>
+            <tr><td>black magician</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
           </tbody>
         </table>
         <p className="muted">

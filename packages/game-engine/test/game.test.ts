@@ -12,6 +12,7 @@ import {
   createDeck,
   legalPlaysInState,
   scoreForRound,
+  roundLimits,
   scoreSideBet,
 } from '../src/index.ts';
 import type { Action, GameState } from '../src/index.ts';
@@ -635,14 +636,14 @@ describe('side bets (EX5)', () => {
   const bets = { modifiers: { sideBets: true } };
   const atBidding = (opts: object, seed = 5) => simulateUntil(4, seed, (g) => g.round === 3 && g.phase === 'bidding', opts);
 
-  test('scoring examples from the roadmap (round 3: bid 1 for yourself, 0 on Anna)', () => {
+  test('scoring: a flat 10 either way (round 3: bid 1 for yourself, 0 on Anna)', () => {
     const total = (won: number, annaWon: number) => {
-      const { points, bonus } = scoreSideBet(1, won, 0, annaWon);
-      return scoreForRound(1, won) + points + bonus;
+      return scoreForRound(1, won) + scoreSideBet(0, annaWon);
     };
-    assert.equal(total(2, 0), 10); // −10 + 20
-    assert.equal(total(1, 0), 70); // +30 + 20 + 20 bonus
+    assert.equal(total(2, 0), 0); // −10 + 10
+    assert.equal(total(1, 0), 40); // +30 + 10
     assert.equal(total(0, 1), -20); // −10 − 10
+    assert.equal(scoreSideBet(0, 3), -10, 'the stake is the same however far off'); // D-068
   });
 
   test('invalid side bets are refused: modifier off, on yourself, unknown player, too many tricks', () => {
@@ -682,9 +683,9 @@ describe('side bets (EX5)', () => {
     }
     const r = s.history.at(-1)!;
     const bet = r.sideBets![bettor]!;
-    const expected = scoreSideBet(1, r.tricksWon[bettor]!, 1, r.tricksWon[target]!);
-    assert.deepEqual(bet, { target, tricks: 1, ...expected });
-    assert.equal(r.scoreDelta[bettor], scoreForRound(1, r.tricksWon[bettor]!) + expected.points + expected.bonus);
+    const points = scoreSideBet(1, r.tricksWon[target]!);
+    assert.deepEqual(bet, { target, tricks: 1, points });
+    assert.equal(r.scoreDelta[bettor], scoreForRound(1, r.tricksWon[bettor]!) + points);
     // Players without a side bet score as usual, and the next round starts with no side bets.
     for (const p of s.players.filter((p) => p.id !== bettor)) assert.equal(r.scoreDelta[p.id], scoreForRound(r.bids[p.id]!, r.tricksWon[p.id]!));
     assert.deepEqual(must(s, { type: 'startNextRound' }).sideBets, {});
@@ -717,9 +718,10 @@ describe('double-edged sword (EX7)', () => {
     assert.equal(bidInOrder(atRound(2), [0, 1, 1]).phase, 'playing');
   });
 
-  test('example from the roadmap, round 4: 0 / 1 / 2, the first bidder gives the second +1 → 2 / 2 / 2', () => {
-    let s = bidInOrder(atRound(4), [0, 1, 2]);
+  test('the last bidder swings first; round 4: 2 / 1 / 0, the last bidder gives the second +1 → 2 / 2 / 2', () => {
+    let s = bidInOrder(atRound(4), [2, 1, 0]);
     assert.equal(s.phase, 'adjustBids');
+    assert.equal(s.adjust!.order[0], s.players[s.dealerIndex]!.id, 'the dealer bid last and swings first (D-068)');
     const [a, b, c] = s.adjust!.order as [string, string, string];
     assert.equal(currentPlayerId(s), a);
     s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
@@ -734,7 +736,7 @@ describe('double-edged sword (EX7)', () => {
   });
 
   test('refused: out of turn, yourself, 0, a bid below 0 or above the hand size (yours or theirs)', () => {
-    const s = bidInOrder(atRound(4), [0, 1, 2]);
+    const s = bidInOrder(atRound(4), [2, 1, 0]);
     const [a, b, c] = s.adjust!.order as [string, string, string];
     const code = (playerId: string, target: string, delta: number) => {
       const r = applyAction(s, { type: 'adjustBid', playerId, target, delta });
@@ -762,12 +764,21 @@ describe('double-edged sword (EX7)', () => {
   });
 
   test('the bid-sum house rule only checks the original bids', () => {
-    // Round 4: 0 + 0 + 1 = 1 is allowed. The first bidder gives the second +1: 2 + 1 + 1 = 4, the hand size,
+    // Round 4: 1 + 0 + 0 = 1 is allowed. The last bidder gives the second +1: 2 + 1 + 1 = 4, the hand size,
     // which the house rule would forbid for an original bid; after the bids it is allowed.
-    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true }, forbidBidSumEqualsHandSize: true }), [0, 0, 1]);
+    let s = bidInOrder(atRound(4, { modifiers: { doubleEdge: true }, forbidBidSumEqualsHandSize: true }), [1, 0, 0]);
     const [a, b] = s.adjust!.order as [string, string, string];
     s = must(s, { type: 'adjustBid', playerId: a, target: b, delta: 1 });
     assert.equal(Object.values(s.bids).reduce((x, y) => x! + y!, 0), 4);
+  });
+});
+
+describe('half-blind in long rounds (D-068)', () => {
+  test('never more than three hidden cards', () => {
+    for (const [round, hidden] of [[5, 2], [6, 3], [7, 3], [12, 3]] as const) {
+      const g = simulateUntil(4, 3, (x) => biddingIn(x, round), { modifiers: { halfBlind: true } });
+      for (const p of g.players) assert.equal(getPlayerView(g, p.id).hiddenCount, hidden, `round ${round}`);
+    }
   });
 });
 
@@ -824,12 +835,17 @@ describe('absolute chaos (EX8)', () => {
 });
 
 describe('extra colours (EX2), cards per colour (EX3) and fewer rounds', () => {
-  test('both extra colours with 4 players: 6 × 13 + 4 + 4 = 86 cards, up to 21 rounds (roadmap example)', () => {
+  test('both extra colours with 4 players: 6 × 13 + 4 + 4 = 86 cards; as many rounds as a plain game, up to 20 if asked for (D-068)', () => {
     const c = createConfig({ playerCount: 4, extraSuits: ['white', 'black'] });
     assert.equal(c.mode, 'original');
     assert.equal(c.preset, 'custom');
     assert.equal(c.deckSize, 86);
-    assert.equal(c.rounds, 21);
+    assert.equal(c.rounds, 15);
+    assert.equal(createConfig({ playerCount: 4, extraSuits: ['white', 'black'], rounds: 20 }).rounds, 20);
+    assert.throws(() => createConfig({ playerCount: 4, extraSuits: ['white', 'black'], rounds: 21 }), /from 1 to 20/);
+    assert.deepEqual(roundLimits({ playerCount: 4, extraSuits: ['white', 'black'] }), { standard: 15, most: 20 });
+    assert.deepEqual(roundLimits({ playerCount: 3, cardsPerColour: 30 }), { standard: 20, most: 20 });
+    assert.deepEqual(roundLimits({ playerCount: 6, cardsPerColour: 5 }), { standard: 4, most: 4 });
   });
 
   test('3 players, 10 cards per colour: 4 × 10 + 8 = 48 cards, up to 16 rounds (roadmap example)', () => {

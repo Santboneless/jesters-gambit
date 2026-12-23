@@ -32,7 +32,7 @@ export type ExtremeConfig = {
   playerCount: number;
   maxRank: number;
   rounds: number;
-  /** The black magician scores this minus the black seals the others took (4, or 5 as a variant). */
+  /** The black magician scores this minus the black seals the others took. */
   magicianStart: number;
 };
 
@@ -89,11 +89,18 @@ export type ExtremeResult = { ok: true; state: ExtremeState } | { ok: false; err
 const emptySeals = (): SealSet => ({ colours: Object.fromEntries(EXTREME_COLOURS.map((c) => [c, 0])), white: 0, black: 0 });
 const sealCount = (s: SealSet) => Object.values(s.colours).reduce((a, b) => a + b, 0) + s.white + s.black;
 
+/**
+ * What the black magician starts at, before the black seals the others took come off. The official 4 (or 5) makes it the
+ * obvious choice for whoever goes first; at 7 it is a real decision for every seat (D-069).
+ */
+export const MAGICIAN_START = 7;
+export const MAGICIAN_START_LOW = 5;
+
 /** 3 players: 1–9 per colour and 6 rounds; 4: 1–12 and 4 rounds; 5: 1–15 and 5 rounds. */
-export function createExtremeConfig(playerCount: number, magicianStart = 4): ExtremeConfig {
+export function createExtremeConfig(playerCount: number, magicianStart = MAGICIAN_START): ExtremeConfig {
   const ranks: Record<number, number> = { 3: 9, 4: 12, 5: 15 };
   if (!ranks[playerCount]) throw new Error('Wizard Extreme is for 3 to 5 players');
-  if (magicianStart !== 4 && magicianStart !== 5) throw new Error('the black magician starts at 4 or 5');
+  if (!Number.isInteger(magicianStart) || magicianStart < 4 || magicianStart > 9) throw new Error('the black magician starts at 4 to 9');
   return { playerCount, maxRank: ranks[playerCount]!, rounds: playerCount === 3 ? 6 : playerCount, magicianStart };
 }
 
@@ -439,9 +446,9 @@ export function getExtremeView(s: ExtremeState, viewer: PlayerId | null): Extrem
 // ---- bots -------------------------------------------------------------------------------------
 
 /**
- * A simple Extreme bot. Predicting: a seal for each card likely to win (high Crimson cards, the top
- * cards of the other colours); the black magician when it expects almost nothing. Playing: win cheaply
- * when it holds a seal it can give back for this trick, otherwise stay below the winning card.
+ * The Extreme bot imagines deals of the cards it can't see and plays them out (like the classic bots, see sim.ts).
+ * Predicting: it looks at which colours its tricks come in, tries seal sets around that and the black magician, and
+ * takes what costs least. Playing: the card that leaves it the fewest penalty points.
  */
 export type ExtremeBotMove =
   | { type: 'predict'; seals: Record<string, number> }
@@ -449,48 +456,194 @@ export type ExtremeBotMove =
   | { type: 'play'; cardId: string }
   | { type: 'returnSeal'; seal: string };
 
-export function chooseExtremeBotMove(v: ExtremeView): ExtremeBotMove | null {
-  if (!v.you || v.currentPlayer !== v.you) return null;
-  const me = v.players.find((p) => p.id === v.you)!;
-  if (v.phase === 'predict') {
-    const max = v.config.maxRank;
-    const want: Record<string, number> = {};
-    for (const c of v.hand) {
-      if (c.kind !== 'number') continue;
-      const strong = c.suit === EXTREME_TRUMP ? c.rank >= max - 4 : c.rank >= max - 1;
-      if (strong) want[c.suit] = (want[c.suit] ?? 0) + 1;
+/** Small copy of a round: colours are indexes into EXTREME_COLOURS (0 = Crimson), cards are colour × 16 + rank. */
+type World = { n: number; me: number; hands: number[][]; seals: number[][]; white: number[]; black: number[]; blackLeft: number; magician: number; trick: number[]; lead: number };
+const code = (c: Card) => (c.kind === 'number' ? EXTREME_COLOURS.indexOf(c.suit) * 16 + c.rank : 0);
+const beatsCard = (c: number, best: number) => (c >> 4 === best >> 4 ? c > best : c >> 4 === 0);
+
+/** Plays a world to the end; everyone wins the tricks they hold a seal for and ducks the rest. `tally` counts tricks by led colour. */
+function playWorld(w: World, first: number, tally?: number[]): void {
+  const { n } = w;
+  let seat = (w.lead + w.trick.length) % n;
+  let forced = first;
+  for (;;) {
+    while (w.trick.length < n) {
+      const h = w.hands[seat]!;
+      const trick = w.trick;
+      const led = trick.length ? trick[0]! >> 4 : -1;
+      let best = trick[0] ?? -1;
+      for (const c of trick) if (c !== best && beatsCard(c, best)) best = c;
+      let pick = -1;
+      if (forced >= 0) pick = h.indexOf(forced);
+      else {
+        const follow = led >= 0 && h.some((c) => c >> 4 === led);
+        const seals = w.seals[seat]!;
+        const last = trick.length === n - 1;
+        let win = -1;
+        let lose = -1;
+        let low = -1;
+        for (let i = 0; i < h.length; i++) {
+          const c = h[i]!;
+          const colour = c >> 4;
+          if (follow && colour !== led) continue;
+          const rank = c & 15;
+          if (low < 0 || rank < (h[low]! & 15)) low = i;
+          const wins = best < 0 || beatsCard(c, best);
+          const wanted = seat !== w.magician && ((seals[led < 0 ? colour : led]! > 0) || (colour === 0 && seals[0]! > 0));
+          if (wins && wanted) {
+            // Last to play: win as cheaply as possible; before that, to be safe, with the best card.
+            if (win < 0 || (last ? rank < (h[win]! & 15) : rank > (h[win]! & 15))) win = i;
+          } else if (!wins && (lose < 0 || rank > (h[lose]! & 15))) lose = i;
+        }
+        pick = win >= 0 ? win : lose >= 0 ? lose : low;
+      }
+      forced = -1;
+      trick.push(h[pick]!);
+      h[pick] = h[h.length - 1]!;
+      h.length--;
+      seat = (seat + 1) % n;
     }
-    const total = Object.values(want).reduce((a, b) => a + b, 0);
-    if (total <= 1 && !v.magician) return { type: 'takeMagician' };
-    // Never ask for more of a colour than exists at the table (pool + others' seals).
-    for (const colour of Object.keys(want)) {
-      const atTable = (v.pool[colour] ?? 0) + v.players.filter((p) => p.id !== v.you).reduce((a, p) => a + (p.seals.colours[colour] ?? 0), 0);
-      want[colour] = Math.min(want[colour]!, atTable);
+    let at = 0;
+    for (let i = 1; i < n; i++) if (beatsCard(w.trick[i]!, w.trick[at]!)) at = i;
+    const winner = (w.lead + at) % n;
+    const led = w.trick[0]! >> 4;
+    const trumped = w.trick[at]! >> 4 === 0;
+    if (tally && winner === w.me) tally[led]!++;
+    if (winner !== w.magician) {
+      const seals = w.seals[winner]!;
+      if (seals[led]! > 0) seals[led]!--;
+      else if (trumped && seals[0]! > 0) seals[0]!--;
+      else if (w.white[winner]! > 0) w.white[winner]!--;
+      else if (w.blackLeft > 0) {
+        w.black[winner]!++;
+        w.blackLeft--;
+      }
     }
-    return { type: 'predict', seals: want };
+    w.lead = winner;
+    w.trick = [];
+    seat = winner;
+    if (w.hands[winner]!.length === 0) return;
   }
+}
+
+const EXTREME_SAMPLES = 40;
+
+/** The seals a hand is worth at first sight: high Crimson cards and the top cards of the other colours. */
+function roughSeals(hand: readonly number[], max: number): number[] {
+  const want = [0, 0, 0, 0, 0];
+  for (const c of hand) if ((c & 15) >= (c >> 4 === 0 ? max - 4 : max - 1)) want[c >> 4]!++;
+  return want;
+}
+
+export function chooseExtremeBotMove(v: ExtremeView, rng: () => number = Math.random): ExtremeBotMove | null {
+  if (!v.you || v.currentPlayer !== v.you) return null;
+  const n = v.players.length;
+  const me = v.players.findIndex((p) => p.id === v.you);
   if (v.phase === 'returnSeal') {
     // Keep the white joker for a trick no coloured seal fits; give back a coloured one when possible.
     const coloured = v.returnOptions.find((o) => o !== 'white');
     return { type: 'returnSeal', seal: coloured ?? 'white' };
   }
-  // Playing.
-  const legal = v.hand.filter((c) => v.legalCardIds.includes(c.id)) as (Card & { suit: Suit; rank: number })[];
-  if (legal.length === 0) return null;
-  const byRank = [...legal].sort((a, b) => a.rank - b.rank);
-  const trick = v.currentTrick;
-  const beats = (c: Card) => trickWinnerIndex([...trick, { playerId: v.you!, card: c }], EXTREME_TRUMP) === trick.length;
-  const led = trick.length ? ledSuit(trick) : null;
-  const wantsTrick = (c: Card & { suit: Suit }) => {
-    if (v.magician === v.you) return false;
-    const colour = led ?? c.suit;
-    const fits = colour === EXTREME_TRUMP ? [EXTREME_TRUMP] : c.suit === EXTREME_TRUMP ? [colour, EXTREME_TRUMP] : [colour];
-    return fits.some((f) => (me.seals.colours[f] ?? 0) > 0);
+  const mine = v.hand.map(code);
+  const max = v.config.maxRank;
+  const seen = new Set([...mine, ...v.currentTrick.map((p) => code(p.card))]);
+  const pool: number[] = [];
+  for (let c = 0; c < EXTREME_COLOURS.length; c++) for (let r = 1; r <= max; r++) if (!seen.has(c * 16 + r)) pool.push(c * 16 + r);
+  const deal = (): number[][] => {
+    for (let i = pool.length - 1; i > 0; i--) {
+      const j = Math.floor(rng() * (i + 1));
+      [pool[i], pool[j]] = [pool[j]!, pool[i]!];
+    }
+    let at = 0;
+    return v.players.map((p, s) => (s === me ? mine.slice() : pool.slice(at, (at += p.handCount))));
   };
-  const winners = byRank.filter((c) => beats(c) && wantsTrick(c));
-  if (winners.length) return { type: 'play', cardId: (trick.length === v.players.length - 1 ? winners[0]! : winners.at(-1)!).id };
-  const losers = byRank.filter((c) => !beats(c));
-  return { type: 'play', cardId: (losers.at(-1) ?? byRank[0]!).id };
+  const lead = v.currentTrick.length ? v.players.findIndex((p) => p.id === v.currentTrick[0]!.playerId) : v.phase === 'predict' ? (v.players.findIndex((p) => p.isDealer) + 1) % n : me;
+  const base = (hands: number[][]): World => ({
+    n, me, lead,
+    hands: hands.map((h) => h.slice()),
+    seals: v.players.map((p) => EXTREME_COLOURS.map((c) => p.seals.colours[c] ?? 0)),
+    white: v.players.map((p) => p.seals.white),
+    black: v.players.map((p) => p.seals.black),
+    blackLeft: v.blackLeft,
+    magician: v.players.findIndex((p) => p.id === v.magician),
+    trick: v.currentTrick.map((p) => code(p.card)),
+  });
+  /** This bot's penalty at the end of a world. */
+  const cost = (w: World): number => {
+    if (w.magician === me) return Math.max(0, v.config.magicianStart - w.black.reduce((a, b, s) => a + (s === me ? 0 : b), 0));
+    return w.seals[me]!.reduce((a, b) => a + b, 0) * EXTREME_PENALTY.colour + w.black[me]! * EXTREME_PENALTY.black + w.white[me]! * EXTREME_PENALTY.white;
+  };
+
+  if (v.phase === 'predict') {
+    const deals = Array.from({ length: EXTREME_SAMPLES }, deal);
+    /** The others still to predict take what their imagined hand looks like. */
+    const ready = (hands: number[][]): World => {
+      const w = base(hands);
+      v.players.forEach((p, s) => { if (s !== me && !p.predicted) w.seals[s] = roughSeals(hands[s]!, max); });
+      return w;
+    };
+    const atTable = EXTREME_COLOURS.map((c) => (v.pool[c] ?? 0) + v.players.filter((p) => p.id !== v.you).reduce((a, p) => a + (p.seals.colours[c] ?? 0), 0));
+    const clip = (want: number[]) => want.map((x, c) => Math.max(0, Math.min(x, atTable[c]!)));
+    const average = (want: number[], tally?: number[]) => {
+      let sum = 0;
+      for (const hands of deals) {
+        const w = ready(hands);
+        w.seals[me] = want.slice();
+        playWorld(w, -1, tally);
+        sum += cost(w);
+      }
+      return sum / deals.length;
+    };
+    // Start from first sight, look where the tricks really came from, then feel around for something better.
+    let best = clip(roughSeals(mine, max));
+    const tally = [0, 0, 0, 0, 0];
+    let bestCost = average(best, tally);
+    const natural = clip(tally.map((x) => Math.round(x / deals.length)));
+    const c0 = average(natural);
+    if (c0 < bestCost) { best = natural; bestCost = c0; }
+    for (let step = 0; step < 3; step++) {
+      let next = best;
+      let nextCost = bestCost;
+      for (let c = 0; c < 5; c++) for (const d of [-1, 1]) {
+        const want = clip(best.map((x, i) => (i === c ? x + d : x)));
+        if (want[c] === best[c]) continue;
+        const k = average(want);
+        if (k < nextCost) { next = want; nextCost = k; }
+      }
+      if (next === best) break;
+      best = next;
+      bestCost = nextCost;
+    }
+    if (!v.magician) {
+      let sum = 0;
+      for (const hands of deals) {
+        const w = ready(hands);
+        w.magician = me;
+        w.seals[me] = [0, 0, 0, 0, 0];
+        playWorld(w, -1);
+        sum += cost(w);
+      }
+      if (sum / deals.length < bestCost) return { type: 'takeMagician' };
+    }
+    return { type: 'predict', seals: Object.fromEntries(EXTREME_COLOURS.map((c, i) => [c, best[i]!]).filter(([, x]) => x)) };
+  }
+
+  // Playing.
+  const legal = v.hand.filter((c) => v.legalCardIds.includes(c.id));
+  if (legal.length === 0) return null;
+  if (legal.length === 1) return { type: 'play', cardId: legal[0]!.id };
+  const totals = legal.map(() => 0);
+  for (let i = 0; i < EXTREME_SAMPLES; i++) {
+    const hands = deal();
+    legal.forEach((c, k) => {
+      const w = base(hands);
+      playWorld(w, code(c));
+      totals[k]! += cost(w);
+    });
+  }
+  let best = 0;
+  totals.forEach((t, i) => { if (t < totals[best]!) best = i; });
+  return { type: 'play', cardId: legal[best]!.id };
 }
 
 function fail(code: ErrorCode, message: string): ExtremeResult {

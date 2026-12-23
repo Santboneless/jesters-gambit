@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Online } from './online.tsx';
 import { SoloMode } from './solo.tsx';
+import { BossMode } from './boss.tsx';
 import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
 import type { RulesPage } from './rules.tsx';
@@ -9,7 +10,7 @@ import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
 
 /**
- * "#solo" opens the game against bots, "#extreme" Wizard Extreme against bots; everything else is online
+ * "#solo" opens the game against bots, "#bosses" the boss battles, "#extreme" Wizard Extreme against bots; everything else is online
  * play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
@@ -65,10 +66,12 @@ export function App() {
       <div className="screen" hidden={rules}>
         {mode === '#solo' ? (
           <SoloMode onExit={() => (location.hash = '')} onRules={openRules} />
+        ) : mode === '#bosses' ? (
+          <BossMode onExit={() => (location.hash = '')} onRules={openRules} />
         ) : mode === '#extreme' ? (
           <ExtremeMode onExit={() => (location.hash = '')} onRules={openRules} />
         ) : (
-          <Online onSolo={() => (location.hash = 'solo')} onRules={openRules} />
+          <Online onSolo={() => (location.hash = 'solo')} onBosses={() => (location.hash = 'bosses')} onRules={openRules} />
         )}
       </div>
       {rules && <Rules onClose={closeRules} page={rulesPage} />}

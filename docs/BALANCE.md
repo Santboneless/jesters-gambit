@@ -44,3 +44,59 @@ The survey part of §9 ("fun", "too long?") still needs people: use the playtest
 - Scores stay closer together at 12 players (smaller spread), with about as many lead changes as in small games.
 
 **Next:** play the 12-player presets with people (game nights) and compare their `metrics.jsonl` lines with this table; the "fewer specials" deck is the one to try first.
+
+## 3. The rules lab: every experimental rule (22 Dec 2026)
+
+`node tools/balance/lab.ts [games] [filter]` lets one hard, one medium and easy bots play whole games with each rule. What to look at:
+- **Exact:** how often a bid comes true. Far below the plain game: bidding is guesswork.
+- **Win share:** 1.00 is a fair share. Hard far above easy: skill decides. All near 1: a lottery.
+- **Last − first bidder:** points per round; far from 0 means the seat decides.
+- **Used / hits / earns:** optional moves. A bet that is always made is no decision.
+
+Final rules, 150 games per row (base: 300). The win shares of easy bots and single points of seat advantage still move by chance at this size.
+
+| Rule | Players | Deck | Rounds | ~min | Exact | Points/round | Swing | Win share hard / med / easy | Half-time leader wins | Last round flips it | Last − first bidder | Used | Bet hits | Bet earns |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| base | 3 | 60 | 20 | 48 | 44% | 13.3 | 35 | 2.44 / 0.44 / 0.12 | 57% | 15% | -0.6 |  |  |  |
+| base | 4 | 60 | 15 | 37 | 55% | 13.0 | 27 | 2.33 / 0.81 / 0.05 | 51% | 17% | 2.3 |  |  |  |
+| base | 6 | 60 | 10 | 26 | 68% | 13.3 | 20 | 2.36 / 0.88 / 0.10 | 45% | 30% | 2.5 |  |  |  |
+| half-blind | 3 | 60 | 20 | 48 | 39% | 12.0 | 38 | 2.12 / 0.80 / 0.08 | 49% | 10% | 0.7 |  |  |  |
+| half-blind | 4 | 60 | 15 | 37 | 49% | 12.1 | 28 | 2.21 / 0.84 / 0.11 | 44% | 15% | 1.8 |  |  |  |
+| half-blind | 6 | 60 | 10 | 26 | 64% | 13.1 | 20 | 1.52 / 1.12 / 0.00 | 43% | 27% | 1.3 |  |  |  |
+| teams | 4 | 60 | 15 | 37 | 57% | 14.0 | 27 | 1.81 / 1.00 / 0.19 | 73% | 9% | 1.5 |  |  |  |
+| teams | 6 | 60 | 10 | 26 | 69% | 13.5 | 20 | 1.56 / 1.05 / 0.24 | 52% | 15% | 0.9 |  |  |  |
+| side bets | 3 | 60 | 20 | 48 | 44% | 14.1 | 36 | 2.40 / 0.60 / 0.00 | 62% | 17% | 0.1 | 7% | 71% | 4.1 |
+| side bets | 4 | 60 | 15 | 37 | 55% | 13.7 | 27 | 2.21 / 0.83 / 0.13 | 57% | 10% | 2.0 | 14% | 73% | 4.5 |
+| side bets | 6 | 60 | 10 | 26 | 69% | 16.0 | 21 | 1.84 / 1.03 / 0.04 | 43% | 29% | 2.7 | 52% | 73% | 4.7 |
+| sword | 3 | 60 | 20 | 48 | 41% | 9.1 | 37 | 2.34 / 0.62 / 0.04 | 58% | 11% | -0.7 | 59% |  |  |
+| sword | 4 | 60 | 15 | 37 | 53% | 12.3 | 28 | 2.16 / 0.92 / 0.00 | 52% | 20% | 2.1 | 45% |  |  |
+| sword | 6 | 60 | 10 | 26 | 66% | 13.2 | 21 | 1.40 / 1.14 / 0.04 | 31% | 25% | -1.5 | 30% |  |  |
+| sword once | 3 | 60 | 20 | 48 | 42% | 9.9 | 37 | 2.40 / 0.60 / 0.00 | 61% | 13% | -1.8 | 55% |  |  |
+| sword once | 4 | 60 | 15 | 37 | 53% | 12.0 | 28 | 1.97 / 0.96 / 0.11 | 47% | 19% | 0.7 | 43% |  |  |
+| sword once | 6 | 60 | 10 | 26 | 67% | 13.2 | 21 | 1.41 / 1.11 / 0.16 | 32% | 26% | 0.1 | 29% |  |  |
+| chaos | 3 | 60 | 20 | 48 | 45% | 35.0 | 45 | 1.86 / 0.58 / 0.56 | 59% | 13% | 0.4 |  |  |  |
+| chaos | 4 | 60 | 15 | 37 | 56% | 32.7 | 34 | 2.03 / 0.77 / 0.43 | 54% | 22% | 1.0 |  |  |  |
+| chaos | 6 | 60 | 10 | 26 | 68% | 30.6 | 24 | 1.56 / 1.05 / 0.24 | 40% | 32% | 1.0 |  |  |  |
+| jester's wheel | 3 | 60 | 20 | 48 | 42% | 19.1 | 49 | 2.22 / 0.68 / 0.10 | 66% | 15% | -0.5 | 62% | 54% | 0.8 |
+| jester's wheel | 4 | 60 | 15 | 37 | 55% | 19.7 | 36 | 2.11 / 0.87 / 0.16 | 52% | 16% | 2.0 | 44% | 70% | 4.1 |
+| jester's wheel | 6 | 60 | 10 | 26 | 66% | 18.8 | 26 | 2.20 / 0.87 / 0.32 | 38% | 18% | 2.6 | 33% | 69% | 3.7 |
+
+Before the changes of D-068: side bets were made in 91–97% of rounds and earned 12–20 points each; the last bidder gained 4.1 (4 players) and 6.2 (6 players) points a round with the sword; half-blind bids were exact in 30% (3 players) and 44% (4 players) of rounds.
+
+## 4. Boss battles
+
+`node tools/balance/bosses.ts [fights] [ids]` lets an easy, a medium and a hard bot fight every boss. Aim: the medium bot's share falls steadily from about 75% to 30%.
+
+| Boss | easy | medium | hard | rounds |
+|---|---|---|---|---|
+| Grik | 55% | 76% | 83% | 6.5 |
+| Wanda | 53% | 73% | 77% | 7.2 |
+| Sir Cole | 33% | 65% | 76% | 7.1 |
+| Szeth | 26% | 56% | 64% | 7.2 |
+| The Hydra | 11% | 54% | 66% | 7.4 |
+| Neferu | 20% | 48% | 55% | 7.1 |
+| Ignara | 14% | 43% | 43% | 7.3 |
+| Mortimer | 10% | 34% | 50% | 8.4 |
+| The Jester | 18% | 31% | 42% | 7.6 |
+
+(160–200 fights each.) People are not bots: if the group finds a boss too easy or too hard, change its `life` in `boss.ts`.

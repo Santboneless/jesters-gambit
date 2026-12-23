@@ -120,7 +120,7 @@ Built (F06, 3 Nov). If two or more players share the highest total at the end:
 Optional rules ticked under **Experimental game modes** (solo setup and lobby; the in-app guide has a page with examples for each). Ideas and plans for the others are in [ROADMAP.md](ROADMAP.md#experimental-features-after-m5).
 
 **Half-blind bidding (EX4, built 2026-11-04).**
-1. After the deal, ⌊round / 2⌋ random cards of every hand are **face down for their owner** (round 1: none; rounds 2–3: one; rounds 4–5: two; …).
+1. After the deal, ⌊round / 2⌋ random cards of every hand, **at most 3**, are **face down for their owner** (round 1: none; rounds 2–3: one; rounds 4–5: two; from round 6: three).
 2. Everyone else **can see** those cards: they are shown on that player's seat ("can't see"). So you see the other players' hidden cards, and they see yours.
 3. This lasts through choosing trump (standard trump rule) and bidding. When the **last bid** is in, every card turns face up and play goes on as usual.
 4. Bots bid on the cards they can see, count each hidden card as an average card, and use the other players' hidden cards as known cards.
@@ -135,20 +135,18 @@ Optional rules ticked under **Experimental game modes** (solo setup and lobby; t
 **Side bets (EX5, built 2026-11-04).**
 1. With your bid you may also bet how many tricks **one other player** wins this round, or choose "No bet".
 2. Side bets are **secret** until the round ends; then the summary shows them.
-3. A side bet scores like a bid on that player's tricks: exact = 20 + 10 per trick, otherwise −10 per trick off.
-4. If your own bid **and** your side bet are both exact: **+20 bonus**.
-5. *Example, round 3:* you bid 1 and bet 0 on Anna. You win 2, Anna 0: −10 + 20 = **+10**. You win 1, Anna 0: 30 + 20 + 20 = **+70**. You win 0, Anna 1: −10 − 10 = **−20**.
-6. Bots never make side bets.
-7. With absolute chaos on, "your bid exact" (for the bonus) means: the player who held your cards won exactly your bid.
+3. Right: **+10**. Wrong: **−10**, however far off (D-068; before, a side bet scored like a bid and paid more than the game itself).
+4. *Example, round 3:* you bid 1 and bet 0 on Anna. You win 1, Anna 0: 30 + 10 = **+40**. You win 2, Anna 0: −10 + 10 = **0**. You win 0, Anna 1: −10 − 10 = **−20**.
+5. Bots bet when they are sure enough: in about 1 round of 7 with 4 players, 1 of 2 with 6.
 
 **Double-edged sword (EX7, built 2026-11-04).**
-1. From **round 3**, after all bids are placed, each player in bidding order may change **one other player's bid by any amount *k***; their **own bid changes by 2*k*** in the same direction. Or they decline.
+1. From **round 3**, after all bids are placed, each player, **last bidder first** (D-068), may change **one other player's bid by any amount *k***; their **own bid changes by 2*k*** in the same direction. Or they decline.
 2. No bid may go below 0 or above the number of cards in hand, for the target **and** for yourself: such a change is refused (the game only offers the valid ones). Each change is checked against the bids as they stand at that moment.
 3. Targeting rule (host's choice): a player can be targeted **any number of times** (default), or **at most once per round**.
 4. The "bids can't add up" house rule only applies to the original bids.
 5. Everyone sees the changes; seats show the earlier bid ("was 1"), and the round summary shows "2 (was 1)".
 6. *Examples:* round 4, bids 0 / 1 / 2: the first bidder gives the second +1 → 2 / 2 / 2. Round 5, bids 3 and 2: the first gives the second −1 → 1 and 1.
-7. Bots always decline.
+7. Bots use it when it helps them.
 
 **Absolute chaos (EX8, built 2026-11-04).**
 1. You bid on your own cards. Then **every hand passes to the left**: you play your right neighbour's cards, and **their bid goes with them**.
@@ -156,11 +154,16 @@ Optional rules ticked under **Experimental game modes** (solo setup and lobby; t
 3. So everyone scores twice each round: as bidder and as holder. The summary shows both ("Bidder / holder").
 4. *Example, round 2:* P1 bids 1 and P2 plays P1's cards. P2 wins 0 → P1 −10. P2 wins 1 → P1 +30 and P2 +30. P2 wins 2 → P2 −10, P1 0.
 
+**The Jester's wheel (EX9, built 2026-12-22, D-069).**
+1. Round 1 is a plain round. From **round 2** every round has **one special rule**, drawn when the cards are dealt and announced to everyone: half-blind, side bets, the double-edged sword (from round 3), absolute chaos, or **double points** (every point of the round counts twice).
+2. The same rule never comes twice in a row. A mode that is also ticked by itself counts in every round and is not on the wheel.
+3. The draw has its own random stream of the game seed, so the deals are the same with the wheel on or off.
+
 **Deck and length (EX2, EX3, built 2026-11-04).**
 1. **Extra colours:** the host adds 0, 1 or 2 colours: **Pearl** (white, a pearl) and **Onyx** (black, a tower). They play exactly like the four: they can be led, must be followed, and can be trump (turned up, or chosen by the dealer).
 2. **Cards per colour:** 5 to 30 instead of the standard (13 in original mode; the deck formula in expanded mode).
-3. With either of them, the game has as many rounds as the deck allows: ⌊deck / players⌋. *Examples:* 4 players with both extra colours: 6 × 13 + 8 = 86 cards → 21 rounds. 3 players with 10 cards per colour: 4 × 10 + 8 = 48 cards → 16 rounds.
-4. **Rounds:** in any game the host may choose to play fewer rounds than the deck allows. The last round still has no turned-up card.
+3. A different deck doesn't change the usual number of rounds, unless it is too small (D-068). *Examples:* 4 players with both extra colours: 6 × 13 + 8 = 86 cards → 15 rounds, as usual. 3 players with 10 cards per colour: 4 × 10 + 8 = 48 cards → 16 rounds.
+4. **Rounds:** in any game the host may choose fewer rounds, or, with a bigger deck, more: up to what the deck allows, at most 20. The last round still has no turned-up card.
 5. Original mode only uses a different deck when extra colours or cards per colour are switched on.
 
 **Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
@@ -176,9 +179,31 @@ A separate game, after the official spin-off. **You predict how many tricks you 
 5. **Play:** follow the led colour if you can; otherwise discard or trump with Crimson. Highest Crimson wins, else the highest card of the led colour.
 6. **Giving back:** the trick's winner returns one seal of the led colour. Crimson led: a Crimson seal. A Crimson card that trumped another colour: Crimson or the led colour. A white seal fits any trick. With more than one option, the winner chooses.
 7. **Black seals:** a winner with no fitting seal takes a black seal, at most 6 per round (after that, nobody does). The black magician gives back nothing and never takes a black seal.
-8. **Penalties at the end of a round:** each coloured seal left 2, black 3, white 4. The black magician scores 4 minus all the black seals the others took (never below 0); variant: start at 5.
+8. **Penalties at the end of a round:** each coloured seal left 2, black 3, white 4. The black magician scores **7** minus all the black seals the others took (never below 0); easier variant: start at 5. (The official game starts at 4 or 5; see D-071.)
 9. **Winner:** the fewest penalty points. Players tied on the fewest share the win.
-10. Bots predict a seal for each strong card (high Crimson, the top cards of other colours) and become the black magician when they expect almost nothing.
+10. Bots play each possible prediction out in their heads (40 imagined deals) and take the seals, or the black magician, that cost the least on average.
+
+## 11. Boss battles (solo, built 2026-12-22, D-070)
+
+Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss, two others who only play cards).
+
+1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
+2. Whoever runs out of life first loses. If both fall in the same round, the side with the greater share of its life left before that round wins. After the last round the greater share wins.
+3. **Stars:** one for winning, two with a third of your life left, three with two thirds.
+4. Beat a boss to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
+5. Bosses never see more than a player in their seat would.
+
+| # | Boss | How it plays | House rule |
+|---|---|---|---|
+| 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
+| 2 | Wanda of the Bog | wants no tricks and hands hers to you | bids can't add up |
+| 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
+| 4 | Szeth, the Basilisk | reads your hidden cards | half-blind bidding |
+| 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
+| 6 | Neferu, the Sphinx | bets on what the others will do | side bets |
+| 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
+| 8 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
+| 9 | The Jester | the strongest bidder | the Jester's wheel |
 
 ## Decided questions
 

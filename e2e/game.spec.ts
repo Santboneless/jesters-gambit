@@ -240,7 +240,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
   await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 30_000 });
   await stopAutoplay(page);
   await expect(page.locator('.summary th', { hasText: 'Side bet' })).toBeVisible();
-  await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName })).toContainText(/[+-]\d+/);
+  await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName }).first()).toContainText(/[+-]\d+/);
 });
 
 test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
@@ -301,6 +301,66 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   const end = page.locator('.ribbon', { hasText: 'Game over' }).or(page.getByRole('region', { name: 'Dice duel' }));
   await expect(end.first()).toBeVisible({ timeout: 40_000 });
   await stopAutoplay(page);
+});
+
+test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#solo`);
+  await page.getByRole('button', { name: /Experimental game modes/ }).click();
+  await page.getByText("The Jester's wheel", { exact: true }).click();
+  await expect(page.getByText(/rounds, about \d+ minutes/)).toBeVisible();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText(["Jester's wheel"]);
+  await autoplay(page, 2);
+  await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 60_000 });
+  await expect(page.locator('.herald.wheel')).toBeVisible();
+  // One badge only: the wheel's rule isn't listed a second time as a mode of its own.
+  await expect(page.locator('.mod-badge')).toHaveText([/^Wheel: (Half-blind|Side bets|Chaos|Double points)$/]);
+});
+
+test('boss battles: meet the first boss, fight a round, life goes down; the others are locked', async ({ browser }) => {
+  const page = await openPage(browser);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Boss battles' }).click();
+  await expect(page.locator('.boss-tile')).toHaveCount(9);
+  await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
+  await page.getByRole('button', { name: /^Grik/ }).click();
+  await expect(page.getByRole('heading', { name: /Grik the Coin Thief/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Fight' }).click();
+
+  const you = page.getByRole('meter', { name: 'Life: You' });
+  const boss = page.getByRole('meter', { name: 'Life: Grik' });
+  const full = Number(await you.getAttribute('aria-valuemax')) + Number(await boss.getAttribute('aria-valuemax'));
+  const left = async () => Number(await you.getAttribute('aria-valuenow')) + Number(await boss.getAttribute('aria-valuenow'));
+  expect(await left()).toBe(full);
+  await expect(page.locator('.battle-say')).toBeVisible();
+
+  // Every round hurts somebody: with one card, each of you either scores or misses.
+  await autoplay(page, 2);
+  const next = page.getByRole('button', { name: /^Next round/ });
+  await expect(next).toBeVisible({ timeout: 60_000 });
+  await expect.poll(left).toBeLessThan(full);
+  await next.click();
+  await expect(page.locator('.round')).toHaveText(/Round 2/);
+
+  // Leaving asks first, then goes back to the home page.
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Main menu' }).click();
+  await expect(page.getByText("This battle ends and can't be continued.")).toBeVisible();
+  expect(errors).toEqual([]);
+});
+
+test('boss battles: progress is kept, and three lost battles open the next boss', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));
+  await page.goto(`${server.url}/#bosses`);
+  await page.reload();
+  await expect(page.locator('.boss-tile:enabled')).toHaveCount(3);
+  await expect(page.getByRole('button', { name: 'Grik the Coin Thief, 2 of 3 stars' })).toBeVisible();
+  await expect(page.getByText('1 of 9 beaten')).toBeVisible();
 });
 
 test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {

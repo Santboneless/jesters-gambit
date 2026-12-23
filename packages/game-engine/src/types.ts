@@ -25,13 +25,13 @@ export type GameMode = 'original' | 'expanded';
 
 /**
  * Experimental modifiers (ROADMAP "Experimental features"): optional rules the host switches on.
- * - halfBlind (EX4): while bidding, ⌊round / 2⌋ of your cards are face down for you, but the
+ * - halfBlind (EX4): while bidding, ⌊round / 2⌋ (at most 3) of your cards are face down for you, but the
  *   others can see them (and you see theirs). They are revealed once the last bid is in.
  * - teams (EX6): even player counts only; seat i plays with seat i + n/2. Everyone scores alone,
  *   the team total decides the winner.
  * - sideBets (EX5): with your bid you may bet how many tricks one other player wins. Secret until
- *   the round ends; scored like a bid, and +20 more when your bid and your side bet are both exact.
- * - doubleEdge (EX7): from round 3, after the bids each player in bidding order may change one other
+ *   the round ends; right: +10, wrong: −10.
+ * - doubleEdge (EX7): from round 3, after the bids each player, last bidder first, may change one other
  *   player's bid by k, which changes their own bid by 2k (same direction), or decline.
  *   doubleEdgeOnce: each player can be targeted at most once per round (else any number of times).
  * - chaos (EX8): after the bids every hand (with its bid) passes to the left; see `chaosScores`.
@@ -46,7 +46,19 @@ export type Modifiers = {
   doubleEdge: boolean;
   doubleEdgeOnce: boolean;
   chaos: boolean;
+  /** The Jester's wheel (EX9): from round 2 every round draws one of `WILD_RULES`, on top of the modifiers above. */
+  wild?: boolean;
+  /** EX7 (experiment): how much your own bid moves per step of the other's; 2 when absent. */
+  swordOwn?: number;
 };
+
+/**
+ * What the Jester's wheel (EX9) can land on: one of the modifiers for this round only, or double points.
+ * The sword needs three cards to be of use, so it only turns up from round 3.
+ */
+export const WILD_RULES = ['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'doublePoints'] as const;
+export type WildRule = (typeof WILD_RULES)[number];
+
 
 /** Double-edged sword (EX7): one change, "by changed target's bid by delta (and their own by 2 × delta)". */
 export type BidChange = { by: PlayerId; target: PlayerId; delta: number };
@@ -55,7 +67,7 @@ export type AdjustState = { order: PlayerId[]; index: number; changes: BidChange
 /** Side bets (EX5): "`target` wins exactly `tricks` tricks this round". */
 export type SideBet = { target: PlayerId; tricks: number };
 /** Side bets (EX5): how a side bet scored, in the round result. */
-export type SideBetResult = SideBet & { points: number; bonus: number };
+export type SideBetResult = SideBet & { points: number };
 
 /** Deck composition. Ranks run 1..maxRank in each colour: the four, plus any extra colours (EX2). */
 export type DeckSpec = { maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[] };
@@ -120,6 +132,8 @@ export type PlayedCard = { playerId: PlayerId; card: Card };
 export type CompletedTrick = { cards: PlayedCard[]; winner: PlayerId };
 
 export type RoundResult = {
+  /** The Jester's wheel (EX9): the special rule of this round. */
+  wild?: WildRule;
   round: number;
   dealer: PlayerId;
   trumpSuit: Suit | null;
@@ -163,6 +177,8 @@ export type DuelState = {
 export type Phase = 'chooseTrump' | 'bidding' | 'adjustBids' | 'playing' | 'roundOver' | 'duel' | 'gameOver';
 
 export type GameState = {
+  /** The Jester's wheel (EX9): this round's special rule, if any. */
+  wild?: WildRule | null;
   config: GameConfig;
   players: Player[];
   /** Secret: never send to clients. Used to derive each round's shuffle. */

@@ -1395,3 +1395,118 @@ button.mod-more {
   .arena .trick figure, .arena .trick-cards.sweep figure, .arena .seat.active, .wheel-slot .turn-wheel, .wheel-edge .turn-wheel,
   .table-overlay, .hand.dock .cardbtn { animation: none !important; transition: none !important; }
 }
+
+/* ---- the Jester's wheel (EX9) ---- */
+.herald.wheel { background: var(--crimson-dark); animation-duration: 3s; }
+.wheel-note { margin: 0; text-align: center; }
+
+/* ---- boss battles ---- */
+.stars { display: inline-flex; gap: 3px; }
+.stars svg { width: 22px; height: 22px; fill: rgba(29, 22, 34, 0.22); }
+.stars svg.on { fill: #d99a1c; stroke: var(--ink); stroke-width: 0.5; }
+.boss-grid {
+  list-style: none; margin: 0; padding: 0;
+  display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: var(--sp-3);
+}
+button.boss-tile {
+  width: 100%; height: 100%; display: grid; justify-items: center; align-content: start; gap: 6px; padding: var(--sp-3) var(--sp-2);
+  background: var(--paper-light); color: var(--ink);
+}
+button.boss-tile .cardwrap { zoom: 0.75; }
+button.boss-tile:disabled { opacity: 1; background: rgba(29, 22, 34, 0.06); box-shadow: none; }
+button.boss-tile:disabled .cardwrap { filter: grayscale(0.7); opacity: 0.55; }
+button.boss-tile.next { background: #f6dc95; box-shadow: 0 0 0 3px var(--gold), var(--shadow-drop); }
+.boss-tile-name { font-size: 20px; font-weight: 700; text-align: center; }
+
+.setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); gap: var(--sp-5) calc(var(--sp-5) * 1.5); align-items: center; padding-top: var(--sp-4); }
+button.boss-card { padding: 0; border: none; background: none; box-shadow: none; }
+.boss-card .cardwrap { zoom: 1.4; }
+.boss-about { display: grid; gap: var(--sp-3); }
+.boss-about p { margin: 0; }
+.boss-about p > b:first-child { display: block; color: var(--crimson-dark); }
+.boss-title { font-size: 0.6em; color: var(--muted); }
+.boss-quote {
+  position: relative; justify-self: start; padding: 8px 14px; font-size: 22px;
+  background: #fffaf0; border: 3px solid var(--ink);
+}
+.boss-quote::before {
+  content: ''; position: absolute; left: -11px; top: 14px; width: 16px; height: 16px; background: #fffaf0;
+  border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
+}
+
+.table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) auto auto; }
+/* The bars take the room above the table: a tall seat at the top (half-blind) grows downwards instead. */
+.has-banner .arena { margin-top: 14px; }
+.has-banner .arena .seat:not(.me) { translate: -50% max(-50%, -34px); }
+.seat-tag.boss { font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; text-transform: uppercase; padding: 0 5px; background: var(--crimson-dark); color: var(--cream); }
+.battle-bar {
+  position: relative; z-index: calc(var(--z-overlay) + 1);
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: var(--sp-2) var(--sp-4); align-items: center;
+}
+.life { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
+.life-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.life-num { font-size: 16px; color: var(--muted); }
+.life-num b { font-size: 20px; color: var(--ink); }
+.life-bar { grid-column: 1 / -1; position: relative; height: 16px; background: #3a2b33; border: 3px solid var(--ink); overflow: hidden; }
+.life-fill, .life-lost, .life-flash { position: absolute; left: 0; top: 0; bottom: 0; }
+.life-fill { background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); transition: width 0.35s ease-out; }
+.life.boss .life-fill { background: linear-gradient(#e2604c 0 45%, #b3281c 45%); }
+.life.boss .life-bar { direction: rtl; }
+.life.boss .life-fill, .life.boss .life-lost { left: auto; right: 0; }
+.life-lost { background: #f7ecd2; transition: width 0.7s ease-in 0.6s; }
+.life-flash { right: 0; background: #fff; opacity: 0; animation: life-flash 0.45s steps(4) 1; }
+@keyframes life-flash { from { opacity: 0.9; } to { opacity: 0; } }
+.life.low .life-num b { color: var(--red); }
+.life-hit { position: absolute; right: 25%; bottom: -8px; display: flex; gap: 8px; font-size: 32px; pointer-events: none; opacity: 0; animation: life-hit 1.8s ease-out 1; }
+.life.boss .life-hit { right: auto; left: 25%; }
+.life-hit b { color: #ffe9a8; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.life-hit b.heal { color: #9be38d; }
+@keyframes life-hit { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 14% { opacity: 1; transform: translateY(-4px) scale(1.15); } 24%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
+.battle-face { width: 52px; height: 48px; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; }
+.battle-face img { display: block; width: 100%; height: auto; margin-top: -6px; image-rendering: pixelated; }
+.battle-bar.fierce .battle-face { box-shadow: 0 0 0 3px #f08a24; }
+.battle-say {
+  position: absolute; right: 0; top: calc(100% + 10px); margin: 0; max-width: min(340px, 80%); padding: 6px 12px; font-size: 19px;
+  background: #fffaf0; border: 3px solid var(--ink); box-shadow: var(--shadow-drop-s); pointer-events: none; animation: modal-pop 0.18s ease-out;
+}
+.battle-say::before {
+  content: ''; position: absolute; right: 16px; top: -10px; width: 14px; height: 14px; background: #fffaf0;
+  border: 3px solid var(--ink); border-right: none; border-bottom: none; transform: rotate(45deg);
+}
+.battle-damage { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 22px; }
+.battle-end { display: grid; justify-items: center; gap: var(--sp-3); }
+.battle-end .stars svg { width: 44px; height: 44px; }
+
+@media (max-width: 860px) {
+  .setup.boss-meet { grid-template-columns: minmax(0, 1fr); justify-items: center; gap: var(--sp-3); padding-top: 0; }
+  .boss-card .cardwrap { zoom: 1; }
+  .boss-about { width: 100%; }
+  .boss-quote::before { left: 50%; top: -11px; border: 3px solid var(--ink); border-right: none; border-bottom: none; }
+  .boss-quote { justify-self: center; }
+}
+@media (max-width: 860px) { .boss-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 640px) {
+  .boss-grid { gap: var(--sp-2); }
+  button.boss-tile { padding: var(--sp-2) 2px; }
+  button.boss-tile .cardwrap { zoom: 0.52; }
+  .boss-tile-name { font-size: 16px; }
+  .stars svg { width: 18px; height: 18px; }
+}
+@media (max-width: 699px), (max-height: 520px) {
+  .battle-bar { gap: 6px 8px; }
+  .life-name { font-size: 15px; }
+  .life-num { font-size: 13px; }
+  .life-num b { font-size: 16px; }
+  .life-bar { height: 12px; border-width: 2px; }
+  .battle-face { width: 38px; height: 36px; border-width: 2px; }
+  .battle-say { font-size: 16px; }
+  .life-hit { font-size: 24px; }
+  .battle-say.greet { display: none; }
+  .has-banner .arena { margin-top: 0; }
+  .has-banner .arena .seat:not(.me) { translate: none; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .life-fill, .life-lost { transition: none; }
+  .life-flash, .battle-say { animation: none; }
+  .life-hit { animation-timing-function: steps(1); }
+}

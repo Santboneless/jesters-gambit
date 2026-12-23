@@ -87,6 +87,8 @@ export type GameSettings = {
   doubleEdgeOnce: boolean;
   /** Experimental modifier EX8: after the bids every hand, with its bid, passes to the left. */
   chaos: boolean;
+  /** Experimental modifier EX9, the Jester's wheel: every round from the second draws one special rule. */
+  wild: boolean;
   /** EX2: 0 = the four colours, 1 = + white, 2 = + white and black. */
   extraColours: number;
   /** EX3: cards per colour, or null for the mode's default. */
@@ -95,7 +97,7 @@ export type GameSettings = {
   rounds: number | null;
   /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Wizard Extreme variant: the black magician starts at 5 instead of 4. */
+  /** Wizard Extreme variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
   magicianStart5: boolean;
 };
 
@@ -111,6 +113,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   doubleEdge: false,
   doubleEdgeOnce: false,
   chaos: false,
+  wild: false,
   extraColours: 0,
   cardsPerColour: null,
   rounds: null,
