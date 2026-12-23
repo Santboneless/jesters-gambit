@@ -72,7 +72,8 @@ test('two players and a bot play online; the game survives a server crash', asyn
   const [handA, handB] = [await handOf(ana), await handOf(ben)];
   expect(handA).toHaveLength(1);
   expect(handB).toHaveLength(1);
-  expect(handA[0]).not.toEqual(handB[0]);
+  // Every number card exists once; Wizards and Jesters don't, so both may hold one.
+  if (!/Wizard|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
 
   // Round 1 is played (the bot takes its turn), the server deals round 2 after the break.
   await autoplay(ana, 2);
