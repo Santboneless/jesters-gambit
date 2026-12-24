@@ -1244,6 +1244,33 @@ button.mod-more {
 .arena .seat .seat-extra { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; justify-content: flex-start; align-items: center; gap: 3px; }
 .arena .seat-score { display: none; }
 .arena .seat .turn-flag { display: none; }
+/* How a bid stands while cards are played (D-105, stakes.tsx). All of it lies behind the words and changes no size. */
+.arena .seat { isolation: isolate; }
+.stake { position: absolute; inset: 0; z-index: -1; pointer-events: none; }
+.seat.stake-exact .pip.won { background: #78c257; }
+.seat.stake-exact :is(.pips-num, .pips-zero) { color: #2f6b2f; font-weight: 700; }
+.seat.me.stake-exact .stake { background: #e3f1cd; box-shadow: inset 0 0 0 3px #5aa544; }
+.seat.me.stake-exact:not(.stake-danger) .stake::after {
+  content: ''; position: absolute; inset: 0; box-shadow: 0 0 14px 5px rgb(143 208 90 / 0.75); opacity: 0.45; animation: stake-breathe 3.2s ease-in-out infinite;
+}
+@keyframes stake-breathe { 50% { opacity: 1; } }
+.seat.me.stake-danger { animation: heart-beat 0.95s linear infinite; }
+.seat.me.stake-danger .stake { background: #f8dccb; box-shadow: inset 0 0 0 3px #c9402f, 0 0 16px 5px rgb(201 64 47 / 0.6); }
+@keyframes heart-beat { 0%, 44%, 100% { transform: none; } 9% { transform: scale(1.035); } 20% { transform: scale(1.005); } 31% { transform: scale(1.02); } }
+.seat:is(.stake-over, .stake-short) .stake {
+  background: #ddcda8 0 0 / 100% 100% no-repeat; image-rendering: pixelated; clip-path: circle(120% at 55% 70%); animation: stake-crack 0.22s ease-out;
+}
+@keyframes stake-crack { from { clip-path: circle(0% at 55% 70%); } }
+.seat.stake-short .pip.need { border-color: var(--red); }
+.stake-word {
+  position: absolute; right: 26px; bottom: calc(100% + 5px); z-index: 2; padding: 0 9px; font-size: 18px; line-height: 25px; font-weight: 700; white-space: nowrap; pointer-events: none;
+  background: var(--red); color: var(--cream); border: 3px solid var(--ink); box-shadow: 0 3px 0 #0f0b09; animation: stake-word 2s ease-out forwards;
+}
+.seat.stake-exact .stake-word { background: #2f6b2f; }
+@keyframes stake-word { 0% { opacity: 0; transform: translateY(12px) scale(0.6); } 9% { opacity: 1; transform: translateY(-3px) scale(1.12); } 16%, 82% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+h2.ribbon.made { background: #2f6b2f; }
+@media (max-width: 640px), (max-height: 520px) { .stake-word { right: 4px; padding: 0 5px; font-size: 14px; line-height: 19px; border-width: 2px; } .seat.me:is(.stake-exact, .stake-danger) .stake { box-shadow: inset 0 0 0 2px #5aa544; } .seat.me.stake-danger .stake { box-shadow: inset 0 0 0 2px #c9402f; } }
+@media (prefers-reduced-motion: reduce) { .seat.me.stake-danger, .stake, .stake::after { animation: none !important; } .stake-word { animation-name: none; } }
 /* The turn tab sits on the plaque's top edge like a file tab, so it never covers the name. */
 .arena .seat.active .turn-flag {
   display: block; position: absolute; left: -3px; bottom: calc(100% + 1px); z-index: 1; min-height: 0; white-space: nowrap;

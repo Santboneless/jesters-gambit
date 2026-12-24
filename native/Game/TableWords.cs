@@ -29,7 +29,7 @@ public sealed partial class Table {
         if (Holding) {
             if (now < done!.SaidAt || now > done.SweepAt + 200) return;
             Say(f, done.Winner == me ? "You win the trick" : $"{NameOf(done.Winner)} wins the trick", 24, Crimson, 46);
-            var why = done.Why + (done.Winner == me && v.PlayBids[me] is { } bid && g.Won[me] > bid && g.Phase == Phase.Playing ? $", but you bid {bid}" : "");
+            var why = done.Why + (done.Winner == me && v.PlayBids[me] is { } bid && g.Won[me] >= bid ? g.Won[me] == bid ? ", exactly your bid" : $", but you bid {bid}" : "");
             Say(f, why, 18, Muted, 46);
         } else if (g.Turn is { } turn) {
             string who = mine ? "Your turn: " : $"Waiting for {NameOf(turn)} to ";
@@ -248,8 +248,9 @@ public sealed partial class Table {
     void Summary() {
         var last = g.History[^1];
         bool over = Over;
-        string head = over ? fight is null ? "Game over" : fight.Won ? "Victory!" : "Defeated" : $"Round {g.Round} complete";
-        string sub = !over ? "Scores are in" : fight is not null ? $"{fight.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Diced ? ", by the dice" : "")}" : Winner() + (g.Duel is null ? "" : ", after a dice duel");
+        var mine = BidVerdict(last);
+        string head = mine is { } m ? m.Title : over ? fight is null ? "Game over" : fight.Won ? "Victory!" : "Defeated" : $"Round {g.Round} complete";
+        string sub = mine is { } q ? q.Sub : !over ? "Scores are in" : fight is not null ? $"{fight.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Diced ? ", by the dice" : "")}" : Winner() + (g.Duel is null ? "" : ", after a dice duel");
         // The rows, best first, and their columns.
         int[] order = [.. Enumerable.Range(0, g.Seats).OrderByDescending(s => last.Totals[s]).ThenByDescending(s => s == g.Winner)];
         var cols = new List<(string Head, Func<int, (string Text, Color C, string? Small)> Cell)> { ("Player", s => (NameOf(s), Ink, null)) };
@@ -278,7 +279,8 @@ public sealed partial class Table {
         d.Parchment(b);
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
-        d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : Wood);
+        d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : mine is { Made: true } ? "#2f6b2f" : Wood);
+        if (mine is { Made: true } && partied != g.Round && now - scoresAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
         d.Text(head, b.Cx, ribbon.Y + 36, 36, Cream, .5f);
         d.Text(sub, b.Cx, ribbon.Y + 68, 20, "#f7dc8c", .5f);
         y = ribbon.B + 18;

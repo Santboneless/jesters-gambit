@@ -55,6 +55,11 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC }) => {
     if (!score.scoreCard(ctx, ctx.destination, card, 0)) throw new Error(`no sound for ${key}`);
     sounds.push(packed(`card/${key}`, mono(await ctx.startRendering()), { duck: [key === 'wizard' || key === 'jester' ? 0.25 : Number(key) > 13 ? 0.38 : 0.5, ms / 1000] }));
   }
+  for (const name of ['bid-exact', 'heart', 'crack']) {
+    const ctx = new OfflineAudioContext(1, RATE, RATE);
+    synth.bidNotes({ ctx, out: ctx.destination }, name);
+    sounds.push(packed(name, mono(await ctx.startRendering())));
+  }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
   const music = [];
   for (const [name, file, gain] of [['menu', 'music-loop', 0.45], ['game', 'music-game', 0.55]]) {

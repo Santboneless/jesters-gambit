@@ -184,9 +184,11 @@ public sealed partial class Table : IScreen {
         Shake();
         Room();
         bool results = Results;
+        Stakes();
         for (int k = g.Seats - 1; k >= 0; k--) Seat((me + k) % g.Seats);
         Notes();
         Trick();
+        StakeWord();
         if (!results) { Hand(); Panel(ms); }
         Reveal();
         Herald();
@@ -255,6 +257,8 @@ public sealed partial class Table : IScreen {
         bool active = g.Turn == s && !Results && g.Phase != Phase.Duel, small = g.Seats > 6;
         var b = Box.Mid(l.Arena.X + p.X, l.Arena.Y + p.Y, l.PlateW, l.PlateH);
         Color back = s == me ? "#fff6dd" : Light;
+        using var beat_ = d.With(1, s == me ? Beat() : 1, b.Cx, b.Cy);
+        StakeLight(s, b, active);
         if (g.InTeams) { d.Fill(b.Grow(4), Words.Teams[g.TeamOf(s)].Colour); }
         if (active) {
             float beat = 3 + .6f * MathF.Sin((float)now / 180);
@@ -262,6 +266,7 @@ public sealed partial class Table : IScreen {
             d.Fill(b.Grow(beat + 3), Ink); d.Fill(b.Grow(beat), Gold);
         }
         d.Sheet(b, back, 3, active ? 0 : 4);
+        StakePlate(s, b);
         if (active) {
             var flag = s == me ? "YOUR TURN" : "TURN";
             float fw = d.Width(flag, 11, Face.Bold, .9f) + 18;
@@ -312,14 +317,15 @@ public sealed partial class Table : IScreen {
     }
     /// <summary>Bid and tricks: gold for a trick won, empty for one still needed, crossed for one too many.</summary>
     void Pips(int s, float x, float y) {
-        int won = g.Won[s];
+        int won = Won(s);
+        var stand = stood[s];
         if (v.PlayBids[s] is not { } bid) { d.Text(won > 0 ? $"won {won}" : "bidding…", x, y, 14, Muted); return; }
         int n = Math.Max(bid, won);
-        if (n == 0) { d.Text("bid 0", x, y, 14, Muted); return; }
-        if (n > 6) { d.Text($"{won} of {bid}", x, y, 16, won > bid ? Red : Ink); return; }
+        if (n == 0) { d.Text("bid 0", x, y, 14, stand == Stand.Exact ? Green : Muted); return; }
+        if (n > 6) { d.Text($"{won} of {bid}", x, y, 16, won > bid ? Red : stand == Stand.Exact ? Green : Ink); return; }
         for (int i = 0; i < n; i++) {
             var b = new Box(x + i * 14, y - 6, 11, 11);
-            d.Sheet(b, i < Math.Min(bid, won) ? Gold : i < bid ? Light : Red, 2, 0);
+            d.Sheet(b, i < Math.Min(bid, won) ? stand == Stand.Exact ? "#78c257" : Gold : i < bid ? Light : Red, 2, 0, stand == Stand.Short && i >= won && i < bid ? (Color?)Red : null);
             if (i < bid) continue;
             // One too many: a cross on red.
             for (float k = 0; k < 6; k++) { d.Fill(b.X + 2 + k, b.Y + 2 + k, 2, 1.01f, Cream); d.Fill(b.X + 7 - k, b.Y + 2 + k, 2, 1.01f, Cream); }

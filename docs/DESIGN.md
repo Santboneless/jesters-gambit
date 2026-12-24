@@ -129,6 +129,10 @@ the middle of the card, and the card's zoom.
 - `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in
   front of everything on it.
 
+**How a bid stands** (`stakes.tsx`, D-105) lies behind the words of a plate (`.stake`) and never changes its size: yours
+green when exactly reached, red with a heartbeat while your card is winning a trick you don't want, cracked when the bid is
+lost; the others only green squares and the crack.
+
 Plaques show: shield with the score, name (ellipsis), dealer coin, bot icon (level in its label),
 team colour (left border + badge), bid/won pips (■ won toward the bid, □ still needed, red ✕ beyond
 the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the mode extras (half-blind

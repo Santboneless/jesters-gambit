@@ -698,6 +698,32 @@ export function scoreEffect(x: number, y: number, gain: boolean) {
   }
 }
 
+const PAPER = { main: '#ecdcb3', dark: '#94795a', light: '#c9a96e', tint: '#fffdf2' };
+const KEPT: Ramp = ['#fffbe0', '#d6f29a', '#8fd05a', '#4c9a3f'];
+/**
+ * A bid at a player's plate (D-105). `exact`: it is reached, sparks fly off its sides. `broken`: bits of the plate
+ * fall. `made` (at the sign over the results): paper and stars fly up to both sides.
+ */
+export function bidEffect(at: Element, kind: 'exact' | 'broken' | 'made') {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const px = (v: number) => v / cell;
+  if (kind === 'exact') {
+    for (let i = 0; i < 24; i++) add({ kind: 'spark', x: px(i % 3 ? (i % 2 ? r.left : r.right) + rnd(-3, 3) : rnd(r.left, r.right)), y: px(i % 3 ? rnd(r.top, r.bottom) : r.bottom), vx: px((i % 3 ? (i % 2 ? -1 : 1) : 0) * rnd(20, 120)), vy: px(rnd(-130, -40)), life: -rnd(0, 0.2), max: rnd(0.4, 0.8), size: px(10), w: 2, ramp: KEPT, outline: false });
+  } else if (kind === 'broken') {
+    const x = r.left + r.width * 0.55;
+    const y = r.top + r.height * 0.7;
+    for (let i = 0; i < 20; i++) add({ kind: 'sprite', im: sprite(i % 3 ? 'scrap' : 'chip', PAPER), x: px(x + rnd(-24, 60)), y: px(y + rnd(-14, 14)), vx: px(rnd(-130, 150)), vy: px(rnd(-210, -40)), g: px(640), max: rnd(0.6, 1.1), rot: rnd(0, TAU), vr: rnd(-10, 10), size: px(rnd(1.4, 2.8)) });
+    for (let i = 0; i < 7; i++) add({ kind: 'puff', x: px(x + rnd(-20, 40)), y: px(y + rnd(-8, 8)), vx: px(rnd(-40, 40)), vy: px(rnd(-40, -5)), r0: px(3), r1: px(rnd(6, 11)), ramp: DUST, max: rnd(0.4, 0.7) });
+  } else {
+    for (const side of [-1, 1]) for (let i = 0; i < 26; i++) {
+      const c = { ...PAPER, main: PARTY[i % PARTY.length]!, light: PARTY[(i + 2) % PARTY.length]! };
+      add({ kind: 'sprite', im: sprite(i % 6 ? 'scrap' : 'star', c), x: px(r.left + r.width / 2 + side * r.width * 0.46), y: px(r.top + r.height * rnd(0.3, 0.8)), vx: px(side * rnd(20, 260)), vy: px(rnd(-430, -140)), g: px(520), drag: 0.8, life: -rnd(0, 0.18), max: rnd(0.9, 1.7), rot: rnd(0, TAU), vr: rnd(-10, 10), size: px(i % 6 ? rnd(1.8, 3) : rnd(1.6, 2.4)) });
+    }
+  }
+}
+
 const LIFE = { you: { main: '#2f8f45', dark: '#1d5c2c', light: '#8be09a', tint: '#d8f5dc' }, boss: { main: '#c9402f', dark: '#7c1d22', light: '#ff9a80', tint: '#ffe0d6' } };
 /**
  * Life that is lost doesn't just disappear (D-102): the end of the bar breaks into crumbs where it is just now, on its way

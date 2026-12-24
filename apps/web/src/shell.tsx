@@ -450,12 +450,15 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
   );
 }
 
+/** How long after card number `count` was played the table shows that it is ahead: it has landed and struck. */
+export const leadsAfter = (count: number) => CARD_LAND_MS + (count > 1 ? 380 : 120);
+
 /** The card that is ahead, as the table should show it: a new one only once it has landed and struck. */
 function useLeadingCard(id: string | null, count: number, over: boolean): string | null {
   const [best, setBest] = useState<string | null>(null);
   useEffect(() => {
     if (id === best) return;
-    const t = setTimeout(() => setBest(id), CARD_LAND_MS + (count > 1 ? 380 : 120));
+    const t = setTimeout(() => setBest(id), leadsAfter(count));
     return () => clearTimeout(t);
   }, [id, best, count]);
   return id === null ? null : over ? id : best;
