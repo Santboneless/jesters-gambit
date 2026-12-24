@@ -973,6 +973,86 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   expect(attempts).toBeGreaterThan(1);
 });
 
+test('parts are loaded when they are opened (D-107): nothing of them on the home page, and Back works', async ({ browser }) => {
+  const page = await openPage(browser);
+  const got: string[] = [];
+  page.on('request', (r) => { const name = /\/assets\/(part-[a-z]+|[a-z]+)-.*\.js$/.exec(r.url())?.[1]; if (name) got.push(name); });
+  await page.goto(server.url, { waitUntil: 'networkidle' });
+  await expect(page.locator('.home')).toBeVisible();
+  expect(got).toEqual(['index']);
+  // Every way in brings its own part. The rules and the lessons are one.
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Start the tutorial' })).toBeVisible();
+  expect(got).toContain('part-rules');
+  expect(got).not.toContain('part-boss');
+  await page.goBack();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  expect(got).not.toContain('part-boss');
+  await page.getByRole('button', { name: 'Start the story' }).click();
+  await expect(page.getByRole('button', { name: /^Grik/ })).toBeVisible();
+  expect(got).toContain('part-boss');
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  // A file of an older version is missing; it is not the home page under another name.
+  expect((await page.request.get(`${server.url}/assets/boss-old.js`)).status()).toBe(404);
+});
+
+test('a part that does not load (D-107): the online seat is kept, and trying again leads back to the table', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.route('**/assets/part-table-*.js', (r) => r.abort());
+  await page.goto(server.url);
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.getByRole('button', { name: 'Create room' }).click();
+  for (const n of [2, 3]) {
+    await page.getByRole('button', { name: 'Add medium bot' }).click();
+    await expect(page.getByRole('heading', { name: `Players (${n})` })).toBeVisible();
+  }
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+  await expect(page.getByRole('alert')).toContainText('Your seat at the table is kept.');
+  const again = page.getByRole('button', { name: 'Try again' });
+  await expect(again).toBeFocused();
+  // Without a connection the page stays as it is.
+  await page.route(`${server.url}/**`, (r) => (r.request().method() === 'HEAD' ? r.abort() : r.fallback()));
+  await again.click();
+  await expect(page.getByRole('heading', { name: 'Still no connection' })).toBeVisible();
+  await page.unrouteAll();
+  await again.click();
+  await expect(page.getByText('Round 1 / 20')).toBeVisible();
+  expect(await handOf(page)).toHaveLength(1);
+});
+
+test('"How to play" that does not load (D-107): it opens after trying again, and never costs a running solo game', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.route('**/assets/part-rules-*.js', (r) => r.abort());
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('heading', { name: 'This page got lost on the way' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.locator('.home')).toBeVisible();
+
+  // A solo game is only in this page: no way to load it again from here, only back to the game.
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('alert')).toContainText('Your game is still there');
+  await expect(page.getByRole('button', { name: 'Try again' })).toHaveCount(0);
+  await page.keyboard.press('Enter');
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+
+  await page.goto(`${server.url}/?x`);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeFocused();
+  await page.unrouteAll();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('button', { name: 'Start the tutorial' })).toBeVisible();
+  await page.locator('.guide-back').click();
+  await expect(page.locator('.home')).toBeVisible();
+});
+
 const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
 /** How the name of a card's button begins, from its id. */
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);

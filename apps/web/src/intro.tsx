@@ -9,7 +9,7 @@ import { LivingCard } from './art/LivingCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { useLook } from './art/theme.ts';
 import { firstServer, loadSession } from './connection.ts';
-import { lessonsDone } from './tutorial.tsx';
+import { lessonsDone } from './lessons.ts';
 import { drawNight, paintNight } from './skyline.ts';
 import { play } from './fx/audio.ts';
 import { choose, nearest, onArrows, useKeys } from './keys.ts';

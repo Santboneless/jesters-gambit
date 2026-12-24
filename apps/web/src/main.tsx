@@ -1,5 +1,11 @@
 import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
+// The styles of every part come with the page, also of those that are loaded later (later.tsx): styles.css has to be the last.
+import './bossentrance.css';
+import './tablescene.css';
+import './intro.css';
+import './rules.css';
+import './later.css';
 import { App } from './App.tsx';
 import { restoreLook } from './art/theme.ts';
 import './styles.css';

@@ -1,10 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Online } from './online.tsx';
-import { SoloMode } from './solo.tsx';
-import { BossMode } from './boss.tsx';
-import { SoloMenu } from './solomenu.tsx';
-import { ExtremeMode } from './extreme.tsx';
-import { Rules } from './rules.tsx';
+import { Later, PARTS, fetchEarly } from './later.tsx';
 import { Intro, introWanted } from './intro.tsx';
 import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
@@ -20,16 +16,21 @@ import { play } from './fx/audio.ts';
  * "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
+ * Every page but the home page is loaded when it is first opened (later.tsx).
  */
 const go = (page: string) => { location.hash = page; };
+/** Solo games live only in this page. */
+const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.story | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#story': PARTS.story, '#bosses': PARTS.story, '#extreme': PARTS.extreme };
+/** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */
+const opened = (): { rules?: boolean; page?: RulesPage; at?: string } => history.state ?? {};
 
 export function App() {
   useLook(); // names of the special cards are in many texts (say() in art/theme.ts): draw everything again when the look changes
   const [mode, setMode] = useState(() => location.hash);
-  const [rules, setRules] = useState(false);
-  const [rulesPage, setRulesPage] = useState<RulesPage>('tutorial');
+  const [rules, setRules] = useState(() => !!opened().rules);
+  const [rulesPage, setRulesPage] = useState<RulesPage>(() => opened().page ?? 'tutorial');
   /** Straight to a lesson, not to the page (a newcomer follows the Jester). */
-  const [lesson, setLesson] = useState<string | undefined>();
+  const [lesson, setLesson] = useState(() => opened().at);
   const [intro, setIntro] = useState(introWanted);
   useEffect(() => {
     const onHash = () => setMode(location.hash);
@@ -43,6 +44,9 @@ export function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // "How to play" comes along with a solo game: if it failed later, the page couldn't be loaded again without losing the game.
+  const alone = ALONE[mode];
+  useEffect(() => { if (alone) fetchEarly(alone, PARTS.rules); }, [alone]);
   // Interface sounds for every button and tick box (cards, bids and suits have their own sounds).
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -79,10 +83,11 @@ export function App() {
 
   // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
   const openRules = useCallback((page?: unknown, at?: string) => {
-    setRulesPage(typeof page === 'string' ? (page as RulesPage) : 'tutorial');
-    setLesson(typeof at === 'string' ? at : undefined);
+    const to = { page: typeof page === 'string' ? (page as RulesPage) : 'tutorial', at: typeof at === 'string' ? at : undefined };
+    setRulesPage(to.page);
+    setLesson(to.at);
     play('page', { delay: 40 });
-    history.pushState({ rules: true }, '');
+    history.pushState({ rules: true, ...to }, '');
     setRules(true);
   }, []);
   const closeRules = useCallback(() => {
@@ -94,18 +99,30 @@ export function App() {
     <Castle>
       <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
-          <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
+          <Later part={PARTS.soloMenu} onBack={() => go('')}>
+            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />}
+          </Later>
         ) : mode === '#free' ? (
-          <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+          <Later part={PARTS.solo} onBack={() => go('solo')}>
+            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
         ) : mode === '#story' || mode === '#bosses' ? (
-          <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+          <Later part={PARTS.story} onBack={() => go('solo')}>
+            {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
         ) : mode === '#extreme' ? (
-          <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />
+          <Later part={PARTS.extreme} onBack={() => go('free')}>
+            {({ ExtremeMode }) => <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />}
+          </Later>
         ) : (
           <Online onSolo={() => go('solo')} onRules={openRules} />
         )}
       </div>
-      {rules && <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+      {rules && (
+        <Later part={PARTS.rules} onBack={closeRules} cover keepPage={!!alone}>
+          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+        </Later>
+      )}
       {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
       <SoundControl />
     </Castle>
