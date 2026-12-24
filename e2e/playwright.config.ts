@@ -6,9 +6,11 @@ export default defineConfig({
   testDir: '.',
   timeout: 120_000,
   expect: { timeout: 15_000 },
-  workers: 1,
+  // Every test has its own server (port by worker), rooms file and browser profile, so they can run side by side.
+  fullyParallel: true,
+  workers: Number(process.env.E2E_WORKERS ?? 2),
   retries: process.env.CI ? 1 : 0,
-  reporter: process.env.CI ? [['github'], ['html', { open: 'never', outputFolder: '../playwright-report' }]] : 'list',
+  reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never', outputFolder: '../playwright-report' }]] : 'list',
   outputDir: '../test-results',
   // Tests run silently: the browser is muted (and the game's own sound setting is off, see game.spec.ts).
   use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure', launchOptions: { args: ['--mute-audio'] } },

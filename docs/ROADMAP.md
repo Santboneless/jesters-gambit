@@ -261,3 +261,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-23 | F02 | Fix from playing: the table keeps its size for a whole round (D-085); story mode wears the chosen theme. 174 engine, 36 server, 36 browser tests |
 | 2026-12-23 | B03/D01 | Boss entrance and versus screen (D-086); ten steampunk story bosses, four new cards 17, 18, 21, 25 (D-087). 174 engine, 36 server, 37 browser tests |
 | 2026-12-23 | D01/F02 | The Clockwork Court's high cards 14 to 30 (D-088); the table in perspective with every card beside its player, cards that fly in depth (D-089). 174 engine, 36 server, 41 browser tests |
+| 2026-12-23 | Q02 | Browser tests several times faster: fast time for games against bots, two tests at once (D-090). 174 engine, 36 server, 41 browser tests |

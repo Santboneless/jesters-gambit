@@ -1,0 +1,52 @@
+// Faster time for the browser tests (D-090). Most of a test's minutes are the game being polite: bots that think, cards
+// that act, a trick that stays on the table. `openPage(browser, options, 5)` makes all clocks of that page run five times as
+// fast: timers, Date.now, performance.now, the time animation frames are told, and CSS animations. The app knows nothing
+// about it and goes through the same steps in the same order, so there is no "test mode" that could end up in a real game.
+// Tests about timing itself, and online games (the server keeps real time), stay at speed 1.
+import type { Page } from '@playwright/test';
+
+type Warped = { __speed?: (rate: number) => void };
+
+export async function installSpeed(page: Page, speed: number): Promise<void> {
+  await page.addInitScript((first) => {
+    let rate = first;
+    const now = performance.now.bind(performance);
+    const date = Date.now.bind(Date);
+    // Warped time = base + (real time since `from`) × rate; a new rate goes on from where the clock stands.
+    let from = now();
+    let base = from;
+    const lead = date() - from;
+    const warp = (t: number) => base + (t - from) * rate;
+    performance.now = () => warp(now());
+    Date.now = () => Math.round(lead + warp(now()));
+    const later = window.setTimeout.bind(window);
+    const again = window.setInterval.bind(window);
+    const frame = window.requestAnimationFrame.bind(window);
+    window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) => later(f, ms / rate, ...a)) as typeof window.setTimeout;
+    window.setInterval = ((f: TimerHandler, ms = 0, ...a: unknown[]) => again(f, ms / rate, ...a)) as typeof window.setInterval;
+    window.requestAnimationFrame = (f) => frame((t) => f(warp(t)));
+    (window as Warped).__speed = (r) => {
+      const t = now();
+      base = warp(t);
+      from = t;
+      rate = r;
+    };
+  }, speed);
+  await cssSpeed(page, speed);
+}
+
+const sessions = new WeakMap<Page, Awaited<ReturnType<ReturnType<Page['context']>['newCDPSession']>>>();
+async function cssSpeed(page: Page, rate: number) {
+  let cdp = sessions.get(page);
+  if (!cdp) {
+    sessions.set(page, (cdp = await page.context().newCDPSession(page)));
+    await cdp.send('Animation.enable');
+  }
+  await cdp.send('Animation.setPlaybackRate', { playbackRate: rate });
+}
+
+/** From now on this fast (1: real time), for the part of a test where a moment has to be seen. */
+export async function setSpeed(page: Page, rate: number): Promise<void> {
+  await page.evaluate((r) => (window as Warped).__speed?.(r), rate);
+  await cssSpeed(page, rate);
+}

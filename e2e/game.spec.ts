@@ -4,6 +4,7 @@ import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@play
 import { LESSONS } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
+import { installSpeed, setSpeed } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -16,13 +17,22 @@ test.afterEach(async () => {
   await server.stop();
 });
 
+/**
+ * How fast time runs in games against bots, where the waiting isn't what is tested (speed.ts). SLOW is for tests that
+ * look at cards while they lie on the table for a moment.
+ */
+const FAST = 6;
+const SLOW = 3;
+
 /** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
-async function openPage(browser: Browser, opts: BrowserContextOptions = {}): Promise<Page> {
+async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1): Promise<Page> {
   const ctx = await browser.newContext(opts);
   open.push(ctx);
   await ctx.addInitScript(() =>
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
-  return ctx.newPage();
+  const page = await ctx.newPage();
+  if (speed !== 1) await installSpeed(page, speed);
+  return page;
 }
 
 /**
@@ -110,7 +120,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
 });
 
 test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true });
+  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true }, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
@@ -168,7 +178,7 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
 });
 
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true });
+  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true }, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByLabel('Big table', { exact: true }).selectOption('12');
@@ -190,7 +200,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
 });
 
 test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Half-blind bidding').click();
@@ -219,7 +229,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
 });
 
 test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Teams', { exact: true }).click();
@@ -251,7 +261,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
 });
 
 test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Double-edged sword', { exact: true }).click();
@@ -272,9 +282,21 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
   const panel = page.getByRole('group', { name: 'Double-edged sword' });
   const targets = panel.locator('.sb-btn:enabled').filter({ hasNotText: 'Decline' });
   await expect(targets.first()).toBeVisible({ timeout: 30_000 });
+  await setSpeed(page, 1); // the bots after you may change bids too, but not at once
+  const target = (await targets.first().textContent())!.replace(/ \(\d+\)$/, '');
+  const markers = [target, 'You'].map((name) => page.locator('.seat', { has: page.locator(`.seat-name[title="${name}"]`) }).locator('.de-marker'));
   await targets.first().click();
-  await panel.locator('.sb-btn.num').first().click();
-  await expect(page.locator('.de-marker')).toHaveCount(2); // the target's bid and yours changed
+  const change = panel.locator('.sb-btn.num').first();
+  const [, his, mine] = (await change.locator('.de-result').textContent())!.match(/ (\d+), you (\d+)$/)!;
+  // The target's bid and yours changed: "was" and the first bid. Bots before you may have changed one of them already,
+  // so there may be a marker now, and your change may just bring the first bid back (then there is none).
+  const was = await Promise.all(markers.map(async (m) => ((await m.count()) ? (await m.textContent())!.replace(/\D/g, '') : null)));
+  await change.click();
+  for (const [i, now] of [his, mine].entries()) {
+    if (was[i] === now) await expect(markers[i]!).toHaveCount(0);
+    else await expect(markers[i]!).toHaveText(was[i] === null ? /was \d$/ : new RegExp(`was ${was[i]}$`));
+  }
+  await setSpeed(page, FAST);
 
   // After everyone has decided, every hand passes to the left.
   await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
@@ -288,7 +310,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
 });
 
 test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('+ Pearl & Onyx (black)').click();
@@ -311,7 +333,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
 });
 
 test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText("The Jester's wheel", { exact: true }).click();
@@ -319,14 +341,16 @@ test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special ru
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.locator('.mod-badge')).toHaveText(["Jester's wheel"]);
   await autoplay(page, 2);
-  await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 60_000 });
+  await setSpeed(page, 1); // the announcement only stays for a moment
+  await page.getByRole('button', { name: /^Next round/ }).click();
   await expect(page.locator('.herald.wheel')).toBeVisible();
   // One badge only: the wheel's rule isn't listed a second time as a mode of its own.
   await expect(page.locator('.mod-badge')).toHaveText([/^Wheel: (Half-blind|Side bets|Chaos|Double points)$/]);
 });
 
 test('boss battles: meet the first boss, fight a round, life goes down; the others are locked', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
@@ -337,7 +361,10 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.getByRole('heading', { name: /Grik the Coin Thief/ })).toBeVisible();
+  await setSpeed(page, 1); // the greeting is only there for a few seconds
   await page.getByRole('button', { name: 'Fight' }).click();
+
+  await expect(page.locator('.battle-say')).toBeVisible();
 
   const you = page.getByRole('meter', { name: 'Life: You' });
   const boss = page.getByRole('meter', { name: 'Life: Grik' });
@@ -350,9 +377,9 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   const seat = (await page.locator('.arena .seat', { hasText: 'Grik' }).boundingBox())!;
   expect(Math.abs(seat.x + seat.width / 2 - (table.x + table.width / 2))).toBeLessThan(seat.width / 3);
   expect(seat.y + seat.height / 2).toBeLessThan(table.y + table.height / 3);
-  await expect(page.locator('.battle-say')).toBeVisible();
 
   // Every round hurts somebody: with one card, each of you either scores or misses.
+  await setSpeed(page, FAST);
   await autoplay(page, 2);
   const next = page.getByRole('button', { name: /^Next round/ });
   await expect(next).toBeVisible({ timeout: 60_000 });
@@ -379,7 +406,7 @@ test('boss battles: progress is kept, and three lost battles open the next boss'
 });
 
 test('boss battles: every blow is shown once, the rules are at hand, and the battle can be restarted', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(`${server.url}/#story`);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await page.getByRole('button', { name: 'Fight' }).click();
@@ -423,7 +450,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
 });
 
 test('boss battles: difficulties have their own stars, and the Wizard comes when all nine are beaten', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
@@ -451,7 +478,7 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
 });
 
 test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
@@ -472,6 +499,7 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await picker.getByRole('button', { name: 'Take 1 seal' }).click();
   const mySeat = page.locator('.xseat', { has: page.locator('.xname', { hasText: /^You/ }) });
   await expect(mySeat.getByRole('img', { name: '1 Crimson seal' })).toBeVisible();
+  await setSpeed(page, 1); // a won trick only lies there for a moment
 
   // Play cards until the first trick has a winner.
   for (let i = 0; i < 20 && (await page.locator('.trick figure.won').count()) === 0; i++) {
@@ -517,7 +545,7 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
 
 for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 }, FAST);
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Opponents').selectOption('4');
     await page.getByRole('button', { name: /^Start: you vs 4/ }).click();
@@ -619,7 +647,7 @@ test('a played card comes to life: its character leaves the card and goes back i
 
 for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [12, 1366, 768], [4, 1920, 950], [4, 390, 844], [5, 390, 844]] as const) {
   test(`${players} players at ${w}x${h}: no played card covers another, and each stands beside its own player's plate (D-059, D-089)`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h } });
+    const page = await openPage(browser, { viewport: { width: w, height: h } }, SLOW);
     await page.goto(`${server.url}/#free`);
     if (players > 6) {
       await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -711,7 +739,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
 }
 
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, FAST);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page, 2);
@@ -768,7 +796,7 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
 
 test('tutorial: "How to play" teaches the game at the table, says why a move is wrong, and keeps your lobby seat', async ({ browser }) => {
   test.setTimeout(240_000);
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
@@ -778,13 +806,15 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
 
   const names: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
   const label = (id: string) => (/[ZN]/.test(id) ? names[id[0]!]! : `${names[id[0]!]} ${id.slice(1)},`);
-  const say = page.locator('.coach-say');
+  const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
+  // Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps.
+  const says = (text: string) => expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
   for (const [i, lesson] of LESSONS.entries()) {
     await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();
     let erred = false;
     for (const step of lesson.steps) {
       if ('by' in step) continue;
-      await expect(say).toHaveText(step.say, { timeout: 20_000 });
+      await says(step.say);
       if ('next' in step) {
         await page.locator('.coach-next').click();
         continue;
@@ -796,7 +826,7 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
         erred = true;
         const other = 'bid' in step.you ? page.locator('.bids .bid').first() : page.locator(`.hand .cardbtn.legal:not([aria-label^="${label(step.you.play)}"])`).first();
         await other.click();
-        await expect(say).toHaveText(step.instead);
+        await says(step.instead);
       }
       await right.click();
     }
@@ -942,7 +972,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h} (D-085)`, async ({ browser }) => {
     test.setTimeout(150_000);
     for (const mode of ['plain', 'special', 'boss']) {
-      const page = await openPage(browser, { viewport: { width: w, height: h } });
+      const page = await openPage(browser, { viewport: { width: w, height: h } }, SLOW);
       if (mode === 'boss') {
         await page.goto(`${server.url}/#story`);
         await page.getByRole('button', { name: /^Grik/ }).click();
@@ -972,12 +1002,17 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
           requestAnimationFrame(frame);
         })();
       });
-      await expect(async () => {
-        await page.locator('.sb-btn:enabled').first().click({ timeout: 60 }).catch(() => {});
-        await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().click({ timeout: 150 }).catch(() => {});
-        await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 60 }).catch(() => {});
-        await expect(page.locator('.round').first()).toContainText('Round 3', { timeout: 100 });
-      }).toPass({ timeout: 60_000, intervals: [80] });
+      // Side bets, bids, cards and "Next round", clicked inside the page so that a slow machine can't hold it up.
+      await page.evaluate(() => {
+        const click = (sel: string) => document.querySelector<HTMLButtonElement>(sel)?.click();
+        setInterval(() => {
+          if (document.querySelector('.round')?.textContent?.includes('Round 3')) return;
+          click('.sb-btn:enabled');
+          click('.bids .bid:enabled, .hand .cardbtn.legal:enabled');
+          [...document.querySelectorAll('button')].find((b) => /^Next round/.test(b.textContent ?? ''))?.click();
+        }, 300);
+      });
+      await expect(page.locator('.round').first()).toContainText('Round 3', { timeout: 60_000 });
       const seen = await page.evaluate(() => (window as unknown as { seen: Record<string, number[]> }).seen);
       for (const [round, heights] of Object.entries(seen)) expect(heights, `${mode}, ${round}`).toHaveLength(1);
       await page.context().close();
