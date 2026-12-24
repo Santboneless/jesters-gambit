@@ -1009,6 +1009,44 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
   });
 }
 
+test('who won a trick: the words, the gold frame and the tag say it at the same moment, about the same player, and why (D-096)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SLOW);
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  // Looks at every single frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { __wrong: string[]; __tricks: Set<string>; __why: Set<string> };
+    w.__wrong = [];
+    w.__tricks = new Set();
+    w.__why = new Set();
+    const look = () => {
+      requestAnimationFrame(look);
+      const words = document.querySelector<HTMLElement>('.trick-note');
+      const cards = [...document.querySelectorAll<HTMLElement>('.trick figure')];
+      const gold = cards.filter((c) => c.classList.contains('won'));
+      const spoken = !!words && getComputedStyle(words).visibility === 'visible';
+      if (spoken !== gold.length > 0) return void w.__wrong.push(`words: ${spoken}, gold frames: ${gold.length}`);
+      if (!spoken) return;
+      const name = gold[0]!.querySelector('figcaption')!.textContent!;
+      const tag = document.querySelector('.winning-tag')?.textContent ?? '';
+      if (!words.textContent!.startsWith(name === 'You' ? 'You win' : `${name} wins`) || !tag.includes('Wins!')) w.__wrong.push(`${words.textContent} | ${name} | ${tag}`);
+      w.__tricks.add(cards.map((c) => c.dataset['card']).join());
+      w.__why.add(document.querySelector('.next-trick')!.textContent!);
+    };
+    look();
+    setInterval(() => document.querySelector<HTMLButtonElement>('.next-round-btn:enabled')?.click(), 300);
+  });
+  await autoplay(page, 4);
+  await expect(page.locator('.round')).toHaveText(/Round 4/, { timeout: 90_000 });
+  const seen = await page.evaluate(() => {
+    const w = window as unknown as { __wrong: string[]; __tricks: Set<string>; __why: Set<string> };
+    return { wrong: w.__wrong, tricks: w.__tricks.size, why: [...w.__why] };
+  });
+  expect(seen.wrong).toEqual([]);
+  expect(seen.tricks).toBeGreaterThanOrEqual(6);
+  for (const why of seen.why) expect(why).toMatch(/wins|Nobody else played/);
+});
+
 test('a big window is filled by the table: no towers, bigger cards than on a laptop; the menus keep their towers (D-082)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 1000 } });
   await page.goto(`${server.url}/#free`);

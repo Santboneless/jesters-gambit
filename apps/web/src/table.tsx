@@ -22,7 +22,7 @@ import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TRICK_SAID_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -263,6 +263,17 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       winner = view.lastTrick.winner;
     } else trickMode = 'none';
   }
+
+  // A finished trick: who won it is shown and said once its last card lies on the table, not while it is in the air. (The
+  // words used to come first, and the gold tag was still on somebody else's card.)
+  const doneKey = winner ? lastKey : '';
+  const [saidKey, setSaidKey] = useState('');
+  useEffect(() => {
+    if (!doneKey) return;
+    const t = setTimeout(() => setSaidKey(doneKey), TRICK_SAID_MS);
+    return () => clearTimeout(t);
+  }, [doneKey]);
+  const said = saidKey === doneKey;
 
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
   const [herald, setHerald] = useState<{ id: number; title: string; sub: string; wheel?: boolean } | null>(null);
@@ -555,7 +566,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
+            <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={said ? winner : null} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
               sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
         </section>
@@ -598,8 +609,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           {coach && <CoachWords key={coach.id} coach={coach} />}
           {coach ? null : (holding || endHolding) && winner ? (
             <>
-              <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
-              <p className="muted next-trick">
+              <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
+              <p className={`muted next-trick ${said ? '' : 'unsaid'}`}>
                 {whyWon(trickCards, view.trump.suit)}
                 {!hotseat && winner === view.you && me && me.playBid !== null && me.tricksWon > me.playBid ? `, but you bid ${me.playBid}` : ''}
               </p>

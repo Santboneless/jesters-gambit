@@ -1241,6 +1241,7 @@ button.mod-more {
 }
 .actionbar h2.trick-note { color: var(--crimson-dark); }
 .next-trick { font-size: 18px; }
+.unsaid { visibility: hidden; } /* it has its place already, but the last card is still in the air */
 .table-note { color: var(--muted); }
 
 .topbar .team-strip { gap: 6px; }

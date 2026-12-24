@@ -412,6 +412,11 @@ function tilt(id: string): number {
  */
 /** A played card has slid in from its seat after this long; then its character comes to life. */
 export const CARD_LAND_MS = 420;
+/**
+ * A finished trick is decided for the eye this long after its last card was played: the card has landed. The gold frame, the
+ * tag and the words change then, all three at once (D-096).
+ */
+export const TRICK_SAID_MS = CARD_LAND_MS + 130;
 
 export function TrickCards({ cards, places, you, winner, leading, sweeping, nameOf }: {
   cards: PlayedCard[];
@@ -425,7 +430,7 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
   nameOf: (id: string) => string;
 }) {
   const w = winner ? places?.get(winner) : undefined;
-  const best = useLeadingCard(cards.find((c) => c.playerId === leading)?.card.id ?? null, cards.length);
+  const best = useLeadingCard(cards.find((c) => c.playerId === leading)?.card.id ?? null, cards.length, winner !== null);
   return (
     <div className={`trick-cards ${places ? 'placed' : ''} ${sweeping ? 'sweep' : ''}`}>
       {cards.map((pc) => {
@@ -455,14 +460,14 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
 }
 
 /** The card that is ahead, as the table should show it: a new one only once it has landed and struck. */
-function useLeadingCard(id: string | null, count: number): string | null {
+function useLeadingCard(id: string | null, count: number, over: boolean): string | null {
   const [best, setBest] = useState<string | null>(null);
   useEffect(() => {
     if (id === best) return;
     const t = setTimeout(() => setBest(id), CARD_LAND_MS + (count > 1 ? 380 : 120));
     return () => clearTimeout(t);
   }, [id, best, count]);
-  return id === null ? null : best;
+  return id === null ? null : over ? id : best;
 }
 
 /** The gold tag on the card that is ahead (D-081). There is only one: it jumps to the next card when that one takes over. */
