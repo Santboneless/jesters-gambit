@@ -2,6 +2,7 @@
 // Tests/Parity.cs plays the same games in C# and must get the same everywhere, including what each bot decides.
 //   node native/tools/parity.mjs [games] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
 import { applyAction, battleBot, battleDuel, battleState, battleStars, BOSSES, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, getPlayerView, nextBattleRound, roundSeed } from '../../packages/game-engine/src/index.ts';
+import { dailyLines } from './daily.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -111,3 +112,5 @@ for (let g = 0; g < games; g++) {
   }
   if (!show) console.log(`${head} ${seed} ${steps.join(' ')}`);
 }
+// The daily deal (D-109), always the same days.
+if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);

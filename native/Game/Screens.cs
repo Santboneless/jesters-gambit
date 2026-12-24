@@ -192,7 +192,7 @@ public sealed class Options {
 }
 
 public sealed class FreePlay(App app) : Page(app) {
-    static readonly string[] names = ["Gnome Gus", "Grik the Goblin", "Peasant Pip", "Archer Ash", "Brother Ambrose", "Witch Wanda", "Sir Kay", "Crusader Cole", "Troll Tor", "Nell the Necromancer", "Queen Maud the Fair", "King Ralf"];
+    static string[] names => Daily.Names;
     readonly Options o = app.Options;
     string name = app.Save.Name;
     bool more;

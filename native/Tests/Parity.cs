@@ -8,7 +8,7 @@ static class Parity {
     static string Opt<T>(T? x) where T : struct => x?.ToString() ?? "-";
     static string Join<T>(IEnumerable<T> xs, string sep = ",") => string.Join(sep, xs);
 
-    static string Describe(Game g, Battle? b) {
+    internal static string Describe(Game g, Battle? b) {
         var last = g.History.Count > 0 ? g.History[^1] : null;
         var v = g.Turn is { } t ? new View(g, t) : null;
         return Join<string>([
@@ -23,7 +23,7 @@ static class Parity {
             b is null ? "-" : Join<string>([$"{b.YourLife}", $"{b.BossLife}", b.Won is { } won ? won ? "1" : "0" : "-", b.Draw ? "1" : "0", b.Risen ? "1" : "0", $"{b.Stars}", Join(b.Blows.Select(x => $"{x.ToBoss}.{x.ToYou}.{x.Healed}"), " ")], ";"),
         ], "|");
     }
-    static string Hash(string text) {
+    internal static string Hash(string text) {
         uint h = 2166136261;
         foreach (char c in text) h = unchecked((h ^ c) * 16777619);
         var s = "";
@@ -34,7 +34,7 @@ static class Parity {
         Move.ChooseTrump x => $"t{(int)x.Suit}", Move.Bid x => $"b{x.Tricks}{(x.Side is { } s ? $":{s.Target}:{s.Tricks}" : "")}", Move.Play x => $"p{x.Card}", Move.Guess x => $"g{x.Number}",
         Move.Adjust x => $"a{x.Target}:{x.Delta}", _ => "s",
     };
-    static Move Decode(string c) {
+    internal static Move Decode(string c) {
         int[] n = [.. c[0] == 'p' || c.Length == 1 ? [] : c[1..].Split(':').Select(int.Parse)];
         return c[0] switch {
             't' => new Move.ChooseTrump((Suit)n[0]), 'b' => new Move.Bid(n[0], n.Length > 1 ? new(n[1], n[2]) : null), 'p' => new Move.Play(Card.Parse(c[1..])), 'g' => new Move.Guess(n[0]), 'a' => new Move.Adjust(n[0], n[1]), _ => new Move.SkipAdjust(),
