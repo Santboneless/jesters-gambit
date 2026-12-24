@@ -9,6 +9,7 @@ using static Sdl;
 public sealed unsafe class App {
     public readonly Draw Draw;
     public readonly Ui Ui;
+    public readonly Controller Controller;
     public readonly Save Save;
     public readonly Particles Particles;
     public readonly Effects Effects;
@@ -41,6 +42,7 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
         Ui = new(Draw);
+        Controller = new(Ui, Draw);
         Particles = new(Draw);
         Effects = new(Particles);
         Sound = new(Save);
@@ -71,6 +73,7 @@ public sealed unsafe class App {
     public void Go(IScreen next) {
         (screen, changedAt) = (next, Ui.Now);
         Ui.Reset();
+        Controller.Rest();
         Effects.Stop();
         Particles.Clear();
         Sound.Hush("show");
@@ -115,7 +118,7 @@ public sealed unsafe class App {
         Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
         if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
         Ui.First("sound:all", atOnce: false);
-        if (Ui.Pressed(Key.Esc) || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
+        if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
     }
 
     // ---- shared by the screens ------------------------------------------------------------------------
@@ -147,11 +150,12 @@ public sealed unsafe class App {
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
         if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
-        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Pressed(Key.Esc)) no();
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts.</summary>
     public void KeyList(string again, Action close) {
+        if (Ui.Pad) { Controller.List(close); return; }
         (string[] Keys, string Does)[] rows = [(["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], "Main menu (press twice)"),
             (["Esc"], "Menu, and close or back"), (["S"], "Scoreboard"), (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
@@ -189,7 +193,8 @@ public sealed unsafe class App {
                 case 0x400: Mouse(e + 20); break;
                 case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
                 case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
-                case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
+                case >= 0x650 and <= 0x654: Controller.Event(e); break;
+                case 0x200: if (e[12] == 13) Controller.Rest(); else if (e[12] == 12) Controller.Wake(); if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
                 case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); break;
             }
         }
@@ -204,10 +209,12 @@ public sealed unsafe class App {
     void Picture(double now, double ms) {
         Draw.Begin();
         Ui.Begin(now);
+        Controller.Update(now);
         Particles.Update(now);
         Effects.Update(now);
         screen.Frame(ms);
         SoundPanel();
+        Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true });
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
@@ -235,7 +242,7 @@ public sealed unsafe class App {
             Events();
             if (hidden) { Thread.Sleep(50); continue; }
             Picture(now, ms);
-            if (pictures == 1) Sound.Start(); // after the first picture, so that nobody waits for it
+            if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
             SDL_RenderPresent(Draw.R);
             if (benchmark > 0 && frames.Count == 0) Console.WriteLine($"the first picture {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start");
@@ -270,7 +277,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · size W H · say TEXT
+    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · seed N · size W H · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -300,6 +307,23 @@ public sealed unsafe class App {
             app.changedAt = -1e9;
             Step((int)((Art.Of(c).Show.Ms * Art.Of(c).Show.Hit + (w.Length > 1 ? double.Parse(w[1]) : 0)) / tick));
         }
+        /// <summary>What SDL would tell about a controller, through the same events as a real one. None has this number.</summary>
+        static void Tell(uint type, int button, int down) {
+            var e = stackalloc byte[64];
+            new Span<byte>(e, 64).Clear();
+            (*(uint*)e, *(int*)(e + 8), e[12], e[13]) = (type, 4711, (byte)button, (byte)down);
+            if (type == 0x650) *(short*)(e + 16) = (short)down;
+            SDL_PushEvent(e);
+        }
+        /// <summary>A button by its place, or the left stick; pressed and let go, unless only one of the two is asked for.</summary>
+        void Pad(string[] w) {
+            var how = w.Length > 1 ? w[1] : "";
+            var (axis, to) = w[0] switch { "stick-left" => (0, -30000), "stick-right" => (0, 30000), "stick-up" => (1, -30000), "stick-down" => (1, 30000), _ => (-1, 0) };
+            int button = axis >= 0 ? 0 : Array.IndexOf((string[])["bottom", "right", "left", "top", "select", "", "start", "", "", "l", "r", "d-up", "d-down", "d-left", "d-right"], w[0]);
+            if (button < 0) throw new InvalidOperationException($"a controller has no \"{w[0]}\"");
+            if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
+            if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
+        }
         Box? Find(string id) => app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
@@ -318,6 +342,8 @@ public sealed unsafe class App {
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, _ => what[0] }); Step(3); break;
+                    case "pad": Pad(what.Split(' ')); break;
+                    case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }

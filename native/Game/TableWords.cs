@@ -372,7 +372,8 @@ public sealed partial class Table {
     // ---- keys -----------------------------------------------------------------------------------------
     void Keys() {
         if (!ui.Active) return;
-        if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else Open(Menu.Main); }
+        if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
+        if (ui.Pressed(Key.Start)) Open(Menu.Main);
         if (ui.Pressed('s')) Open(Menu.Scores);
         if (ui.Pressed('k')) Open(Menu.Keys);
         if (ui.Pressed('r')) Open(Over ? Menu.None : Menu.Again, again);
@@ -388,6 +389,7 @@ public sealed partial class Table {
             if (Find(digits) is { } id) ui.Choose(id);
         }
         if (moves.Count > 0) ui.First(moves[0], Results && g.Phase != Phase.Duel);
+        ui.Quiet = moves.Count == 0;
     }
 
     // ---- the menu -------------------------------------------------------------------------------------
@@ -411,15 +413,15 @@ public sealed partial class Table {
                 if (Line("leave", "Main menu", "Q")) then = () => Open(Over ? Menu.None : Menu.Leave, app.Home);
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                var tiles = new (string Id, string Icon, string Label, Action Go)[] { ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", "Keyboard", () => menu = Menu.Keys), ("quit", "icon/star", "Quit the game", app.Quit) };
+                var tiles = new (string Id, string Icon, string Label, Action Go)[] { ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", ui.Pad ? "Controller" : "Keyboard", () => menu = Menu.Keys), ("quit", "icon/star", "Quit the game", app.Quit) };
                 float w = (b.W - 16) / 3;
                 for (int i = 0; i < tiles.Length; i++) {
                     var (id, icon, label, go) = tiles[i];
                     if (id == "quit") continue;
-                    if (ui.Button(id, new(b.X + i * (b.W / 2 + 4), y, b.W / 2 - 4, 76), "", Desktop.Look.Paper, inside: (q, _) => { d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, 26), 1, Ink); d.Text(label, q.Cx, q.B - 18, 17, Ink, .5f); })) then = go;
+                    if (ui.Button(id, new(b.X + i * (b.W / 2 + 4), y, b.W / 2 - 4, 76), "", Desktop.Look.Paper, inside: (q, _) => { if (id == "keys" && ui.Pad) app.Controller.Four(Controller.Side.Bottom, q.Cx, q.Y + 26, 1.2f); else d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, 26), 1, Ink); d.Text(label, q.Cx, q.B - 18, 17, Ink, .5f); })) then = go;
                 }
                 ui.First("resume");
-                if (ui.Pressed(Key.Esc)) then = close;
+                if (ui.Shut()) then = close;
                 if (ui.Pressed('r')) then = () => Open(Over ? Menu.None : Menu.Again, again);
                 if (ui.Pressed('q')) then = () => Open(Over ? Menu.None : Menu.Leave, app.Home);
                 if (ui.Pressed('s')) then = () => Open(Menu.Scores);
@@ -478,6 +480,6 @@ public sealed partial class Table {
         }
         if (ui.Button("resume", Box.Mid(b.Cx, b.B - 12, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
         ui.First("resume");
-        if (ui.Pressed(Key.Esc) || ui.Pressed('s')) then = close;
+        if (ui.Shut() || ui.Pressed('s')) then = close;
     }
 }

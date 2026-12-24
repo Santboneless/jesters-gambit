@@ -7,6 +7,8 @@ using static Sdl;
 
 public static class Key {
     public const int Esc = 27, Enter = 13, Space = 32, Back = 8, Right = 0x4000004F, Left = 0x40000050, Down = 0x40000051, Up = 0x40000052, F4 = 0x4000003D, F11 = 0x40000044;
+    /// <summary>Only a controller has these: the menu, and one thing back or on.</summary>
+    public const int Start = -1, Before = -2, Next = -3;
     public static bool Arrow(int k) => k is >= Right and <= Up;
 }
 public enum Look { Wood, Gold, Paper, Night, Plum }
@@ -19,6 +21,10 @@ public sealed unsafe class Ui(Draw d) {
     public float Mx = -1, My = -1;
     /// <summary>The keyboard was used last: what is chosen has a frame.</summary>
     public bool Keyboard { get; private set; }
+    /// <summary>It was a controller (Controller.cs).</summary>
+    public bool Pad { get; private set; }
+    /// <summary>For this frame: nothing here is waiting for you, so a controller doesn't wander off to the buttons at the top.</summary>
+    public bool Quiet;
     public string? Focus { get; private set; }
     List<Spot> spots = [], before = [];
     readonly List<int> keys = [];
@@ -37,14 +43,17 @@ public sealed unsafe class Ui(Draw d) {
     }
     public void MouseMove(int px, int py) {
         (Mx, My) = (px / d.K, py / d.K);
-        Keyboard = false;
+        Keyboard = Pad = false;
         hot = Under();
     }
-    public void MouseDown() { Keyboard = false; Focus = null; down = hot = Under(); if (down is null) Clicked = true; }
+    public void MouseDown() { Keyboard = Pad = false; Focus = null; down = hot = Under(); if (down is null) Clicked = true; }
     public void MouseUp() { hot = Under(); if (down is not null && down == hot) { fired = down; Clicked = true; } down = null; }
     /// <summary>The mouse was clicked somewhere in this frame.</summary>
     public bool Clicked { get; private set; }
-    public void KeyDown(int key) { keys.Add(key); }
+    public void KeyDown(int key) { Pad = false; keys.Add(key); }
+    /// <summary>A controller presses a key. In a line to type in there is nothing to press: it goes on to what comes next.</summary>
+    public void PadDown(int key) { Pad = Keyboard = true; keys.Add(key == Key.Enter && writing ? Key.Down : key); }
+    bool writing;
     public void TextIn(string t) => typed += t;
 
     // ---- a frame --------------------------------------------------------------------------------------
@@ -53,18 +62,22 @@ public sealed unsafe class Ui(Draw d) {
         hot = Keyboard ? null : Under(); // a mouse that only lies there
         hand = false;
         layer = highest = 0;
+        Quiet = writing = false;
     }
     public void End() {
-        if (mark is { } m) { d.Frame(m.Grow(8), 5, Draw.Light); d.Frame(m.Grow(7), 3, Draw.Blue); }
+        if (mark is { } m) { int more = Pad ? 2 : 0; d.Frame(m.Grow(8 + more), 5 + more, Draw.Light); d.Frame(m.Grow(7 + more), 3 + more, Draw.Blue); }
         mark = null;
         (before, spots) = (spots, before);
         spots.Clear();
+        bool same = top == highest;
         top = highest;
         fired = null;
         Clicked = false;
         typed = "";
         foreach (int k in keys) {
+            if (Pad && Quiet && !Chosen && k is not (Key.Next or Key.Before)) continue;
             if (Key.Arrow(k)) { Keyboard = true; Move(k); }
+            if (k is Key.Next or Key.Before) Along(k == Key.Next ? 1 : -1);
             if (k is Key.Enter or Key.Space) {
                 Keyboard = true;
                 if (Chosen) { fired = Focus; continue; }
@@ -74,6 +87,8 @@ public sealed unsafe class Ui(Draw d) {
         }
         keys.Clear();
         if (Keyboard && !Chosen && wish is not null && before.Any(s => s.Layer == top && s.On && s.Id == wish)) Focus = wish;
+        // Always somewhere with a controller, also where a screen doesn't say what comes first.
+        if (Pad && !Quiet && !Chosen && wish is null && same) Focus = before.FirstOrDefault(s => s.Layer == top && s.On && s.Id != "sound").Id;
         wish = null;
         if (hand != wasHand) { SDL_SetCursor(cursors[hand ? 1 : 0]); wasHand = hand; }
     }
@@ -89,6 +104,13 @@ public sealed unsafe class Ui(Draw d) {
     public bool Chosen => Focus is not null && before.Any(s => s.Id == Focus && s.Layer == top && s.On);
     public void Choose(string? id) { Focus = id; Keyboard = true; }
 
+    /// <summary>One thing on or back, in the order in which they were drawn: everything can be reached this way.</summary>
+    void Along(int by) {
+        var all = before.Where(s => s.Layer == top && s.On).Select(s => s.Id).ToArray();
+        if (all.Length == 0) return;
+        int i = Array.IndexOf(all, Focus);
+        Focus = all[i < 0 ? by > 0 ? 0 : all.Length - 1 : (i + by + all.Length) % all.Length];
+    }
     /// <summary>To the nearest thing in this direction.</summary>
     void Move(int k) {
         var all = before.Where(s => s.Layer == top && s.On).ToArray();
@@ -113,12 +135,16 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>What is drawn until this is disposed lies over the rest and gets mouse and keys alone.</summary>
     public Over Layer() { highest = Math.Max(highest, ++layer); return new(this); }
     public readonly struct Over(Ui ui) : IDisposable { public void Dispose() => ui.layer--; }
+    /// <summary>How many layers lie over the screen.</summary>
+    public int Top => top;
     /// <summary>Nothing lies over this layer.</summary>
     public bool Active => layer == top;
 
     /// <summary>Was this key pressed? Only the first who asks gets it.</summary>
     public bool Pressed(int key) => Active && keys.Remove(key);
     public bool Pressed(char key) => Pressed((int)key);
+    /// <summary>What closes a menu: Esc, or a controller's button to go back or for the menu.</summary>
+    public bool Shut() => Pressed(Key.Esc) | Pressed(Key.Start);
 
     /// <summary>Something that can be pressed: was it?</summary>
     public bool Hit(string id, Box b, bool on = true) {
@@ -147,6 +173,7 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>`key`: the key that does the same, shown on it. `inside` draws on it instead of the label.</summary>
     public bool Button(string id, Box b, string label, Look look = Look.Wood, bool on = true, float size = 20, string? key = null, Action<Box, Color>? inside = null) {
         bool hit = Hit(id, b, on);
+        if (Pad) key = key == "Esc" ? "Start" : null; // the other keys have no button on a controller
         var (back, over, text) = Of(look);
         using (d.With(on ? 1 : .45f)) {
             bool pressed = Held(id);
@@ -184,7 +211,7 @@ public sealed unsafe class Ui(Draw d) {
         Mark(id, b);
         return hit;
     }
-    void Round(float cx, float cy, float r, Color c) { for (float y = -r; y < r; y++) { float w = MathF.Sqrt(r * r - (y + .5f) * (y + .5f)); d.Fill(cx - w, cy + y, 2 * w, 1.2f, c); } }
+    public void Round(float cx, float cy, float r, Color c) { for (float y = -r; y < r; y++) { float w = MathF.Sqrt(r * r - (y + .5f) * (y + .5f)); d.Fill(cx - w, cy + y, 2 * w, 1.2f, c); } }
     /// <summary>One of several values, with an arrow on each side. Returns −1, 0 or 1. `ends`: which arrows still lead somewhere.</summary>
     public int Step(string id, Box b, string value, bool less = true, bool more = true) {
         d.Sheet(b, Draw.Light, 3, 0);
@@ -235,6 +262,7 @@ public sealed unsafe class Ui(Draw d) {
     public void Input(string id, Box b, ref string text, int most) {
         if (Hit(id, b)) Focus = id;
         bool on = Focus == id && Active;
+        writing |= on;
         if (on) {
             text = (text + typed).TrimStart();
             if (keys.Remove(Key.Back) && text.Length > 0) text = text[..^1];
@@ -277,6 +305,7 @@ public sealed unsafe class Ui(Draw d) {
         if (on && editing != id) (editing, draft, anew) = (id, value?.ToString() ?? "", true);
         if (editing == id) {
             drawnAt = Now;
+            writing |= on;
             if (on) {
                 foreach (char c in typed) if (char.IsAsciiDigit(c)) { if (anew) draft = ""; anew = false; if (draft.Length < 3) draft += c; }
                 if (keys.Remove(Key.Back)) { draft = anew || draft.Length == 0 ? "" : draft[..^1]; anew = false; }

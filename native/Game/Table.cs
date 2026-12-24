@@ -56,6 +56,8 @@ public sealed partial class Table : IScreen {
     }
 
     public Game Game => g;
+    /// <summary>The rules are open.</summary>
+    public bool Reading => pinned;
     /// <summary>The last trick has gone: the results may be seen.</summary>
     public bool Settled => !Holding;
     public void Swap(Game next) => Take(next);
@@ -470,10 +472,10 @@ public sealed partial class Table : IScreen {
         if (raised is { } r) {
             var c = cards[r.I];
             d.Card(c, r.X, r.Y, HandZoom);
-            if (ui.Marked($"card:{c}")) d.Frame(Box.Mid(r.X, r.Y, w, h).Grow(4), 4, Blue);
+            if (ui.Marked($"card:{c}")) { var b = Box.Mid(r.X, r.Y, w, h); if (ui.Pad) d.Frame(b.Grow(8), 8, Light); d.Frame(b.Grow(ui.Pad ? 7 : 4), ui.Pad ? 5 : 4, Blue); }
         }
         // The keys for the cards, once somebody plays with the keyboard.
-        if (ui.Keyboard && playing) {
+        if (ui.Keyboard && !ui.Pad && playing) {
             int k = 0;
             for (int i = 0; i < cards.Length; i++) if (v.Legal.Contains(cards[i])) {
                 var (x, y, _) = handAt[cards[i]];
