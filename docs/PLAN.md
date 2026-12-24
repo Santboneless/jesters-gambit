@@ -11,16 +11,14 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take NEW-11: the numbers are counted in one small file, and the page shows how it should look.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take NEW-7 if you like music, or NEW-13: everything it needs is already drawn in the browser version.
 
 ## Where the game stands
 
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Free play, story mode and tutorial, with sound and effects. Missing: steampunk theme, boss entrances, daily deal, statistics, online ([NATIVE.md](NATIVE.md)) |
-| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: tutorial, steampunk theme, online ([NATIVE.md](NATIVE.md)) |
-| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects, both themes. Missing: tutorial, boss entrances, online ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Everything you can do alone: free play, story mode with entrances, daily deal, tutorial, statistics, both themes. Missing: online, Wizard Extreme (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
@@ -52,19 +50,18 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 ## Add: what is still missing
 
-In the order that makes sense. The first two finish step 3 of the C# version; they can be done side by side.
+Step 3 of the C# version is done; what is left of it is a controller and online.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-10** | C#: the daily deal | The browser has it (`daily.ts`, D-109). The same date has to give the same cards and the same bots in both, or the results can't be compared: `npm run test:native` should check that. [Issue #28](https://github.com/Santboneless/wizard-online/issues/28) | M |
-| **NEW-11** | C#: your own statistics | The browser has them (`stats.ts` in the engine, `statspage.tsx`, D-110). [Issue #29](https://github.com/Santboneless/wizard-online/issues/29) | S |
+| **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
 | **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |
 | **NEW-5** | C#: online | The same server and messages as the browser (`packages/shared-types`), so both can sit at one table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
 
-New ideas for the game itself (24 December):
+New ideas for the game itself (24 December). The short game, the daily deal and the statistics are done:
 
 | Code | What | Why | Size |
 |---|---|---|---|
