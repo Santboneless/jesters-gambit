@@ -90,7 +90,7 @@ static class RuleTests {
                 var c = hard.Dress("clockwork");
                 That(c.Name != b.Name && c.Lines.Keys.Order().SequenceEqual(b.Lines.Keys.Order()), $"{b.Id} has no costume");
                 That(c.Heads.Length == b.Heads.Length && c.Bystanders.Length == b.Bystanders.Length && c.Twists.Select(t => t.Modifier).SequenceEqual(b.Twists.Select(t => t.Modifier)), $"{b.Id}: other seats or rules");
-                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Lines = b.Lines } == hard, $"{b.Id} plays differently");
+                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Lines = b.Lines, Rise = b.Rise, She = b.She } == hard, $"{b.Id} plays differently");
                 That(c.Dress("medieval") == hard && b.Dress("no such theme") == b, $"{b.Id} does not come back");
             }
         }),

@@ -146,10 +146,11 @@ public sealed class Title(App app) : IScreen {
     }
 }
 
-/// <summary>Story mode or free play.</summary>
+/// <summary>Story mode, free play or the daily deal.</summary>
 public sealed class Solo(App app) : Page(app) {
     readonly Picker picker = new(app);
     bool themes;
+    readonly DailyPanel daily = new(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
         Head("Solo", "You against computer players, whenever you like.", "C# version, step 3 of 4");
@@ -157,6 +158,7 @@ public sealed class Solo(App app) : Page(app) {
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
+        if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
@@ -167,13 +169,13 @@ public sealed class Solo(App app) : Page(app) {
         if (themes) picker.Show(() => themes = false);
     }
     void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
-        var b = new Box(x, Top + 92, 408, 420);
+        var b = new Box(x, Top + 84, 408, 384);
         D.Sheet(b, Light);
         D.Text(name, x + 19, b.Y + 35, 28, Ink);
-        D.Fan(cards, b.Cx, b.Y + 138, .6f);
-        D.Para(about, x + 19, b.Y + 228, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 297, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
-        Press(id, new(x + 19, b.B - 72, 370, 52), label, go, Desktop.Look.Gold, 22);
+        D.Fan(cards, b.Cx, b.Y + 124, .53f);
+        D.Para(about, x + 19, b.Y + 198, 370, 20, Ink, 1.05f);
+        D.Para(note, x + 19, b.Y + 266, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
+        Press(id, new(x + 19, b.B - 70, 370, 52), label, go, Desktop.Look.Gold, 22);
     }
 }
 
@@ -206,7 +208,7 @@ public sealed class Options {
 }
 
 public sealed class FreePlay(App app) : Page(app) {
-    static readonly string[] names = ["Gnome Gus", "Grik the Goblin", "Peasant Pip", "Archer Ash", "Brother Ambrose", "Witch Wanda", "Sir Kay", "Crusader Cole", "Troll Tor", "Nell the Necromancer", "Queen Maud the Fair", "King Ralf"];
+    static string[] names => Daily.Names;
     readonly Options o = app.Options;
     string name = app.Save.Name;
     bool more;

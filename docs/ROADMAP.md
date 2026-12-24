@@ -280,3 +280,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | NEW-1, D-114 | The desktop game in C#, step 3b: the Jester's welcome, the seven lessons, a lesson for each mode and How to play, with words shared from the web version |
 | 2026-12-24 | D-116 | The desktop game in C#: the bosses' entrances, you against the boss, and the Wizard's own entrance with his second life, with sound; any key or click skips them (NEW-3) |
 | 2026-12-24 | D-115 | The desktop game in C#: the second theme, the Clockwork Court, with its cards, effects, sounds, room, page, story bosses and words; chosen on the home page or in the Menu, also in the middle of a game. The robot visits it too |
+| 2026-12-24 | D-109 | The daily deal in C#: the same day is the same game as in the browser, and a game begun in one desktop version goes on in the other. `npm run test:native` plays sixty recorded days again, seven with a dice duel, and reads damaged save data |

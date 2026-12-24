@@ -43,6 +43,7 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern int SDL_GetRendererOutputSize(nint r, int* w, int* h);
     [DllImport(L)] public static extern nint SDL_CreateSystemCursor(int id);
     [DllImport(L)] public static extern void SDL_SetCursor(nint cursor);
+    [DllImport(L)] public static extern int SDL_SetClipboardText([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
     [DllImport(L)] public static extern void SDL_StartTextInput();
     [DllImport(L)] public static extern void SDL_StopTextInput();
     [DllImport(L)] public static extern void SDL_DestroyTexture(nint t);
