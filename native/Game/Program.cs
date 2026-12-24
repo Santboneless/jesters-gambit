@@ -182,7 +182,9 @@ public sealed unsafe class App {
         if (!soundOpen) return;
         using var _ = Ui.Layer();
         var s = Sound.Settings;
-        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, s.Muted && s.Music ? 136 : 112);
+        var bands = Sound.Bands;
+        float more = bands.Length > 1 ? bands.Length * 34 + 8 : 0; // who plays, where a theme leaves the choice
+        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, (s.Muted && s.Music ? 136 : 112) + more);
         Draw.Sheet(b, Paper, 3, 4);
         void Row(string id, string label, float y, bool on, bool can, double value, Func<bool, double, SoundSettings> made) {
             if (Ui.Check($"sound:{id}", b.X + 14, y, label, on)) { Sound.Settings = made(!on, !on && value == 0 ? .6 : value); if (!on) Sound.Play("select", 30); }
@@ -194,6 +196,10 @@ public sealed unsafe class App {
         Row("all", "Sound", b.Y + 32, !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
         s = Sound.Settings;
         Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        if (more > 0) {
+            Draw.Text("Band", b.X + 48, b.Y + 118, 20, Draw.Ink);
+            for (int i = 0; i < bands.Length; i++) if (Ui.Check($"sound:band:{bands[i].Id}", b.X + 122, b.Y + 118 + i * 34, bands[i].Name, bands[i].Plays, radio: true)) Sound.Settings = Sound.Settings with { Band = bands[i].Id };
+        }
         if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
         Ui.First("sound:all", atOnce: false);
         if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;

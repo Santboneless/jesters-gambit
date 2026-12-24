@@ -53,7 +53,7 @@ npm run test:e2e:webkit -- -g "tutorial"
 | `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard, How to play guide. `src/art/` pixel art + animation helpers, `src/fx/` sound, music and particles, `public/sounds/` audio files | C |
 | `native/` | The C# version for the desktop: `Engine` (the same rules), `Game` (window, drawing, sound), `tools` (takes art, sounds and bosses over from the web). See [NATIVE.md](docs/NATIVE.md) | A + C |
 | `desktop/` | The web app packed as a program with Electron. See [DESKTOP.md](docs/DESKTOP.md) | B |
-| `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the music, one script for each theme) | C + D |
+| `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the music, one script for each band) | C + D |
 | `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
 
 ## Roles

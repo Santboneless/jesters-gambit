@@ -1762,22 +1762,77 @@ test('the Clockwork Court has a band of its own, which takes over in the middle 
   await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
   const asked: string[] = [];
   page.on('request', (r) => { if (r.url().includes('/sounds/music-')) asked.push(r.url().split('/').at(-1)!); });
+  // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
+  const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
   const band = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
+  const hear = async (file: string) => { if (sounds) await expect.poll(band).toBe(file); };
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Theme' }).click();
-  await expect.poll(band).toBe('music-loop');
+  await hear('music-loop');
   await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
-  await expect.poll(band).toBe('music-loop-clockwork');
+  await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
+  await hear('music-loop-clockwork');
   await page.goto(`${server.url}/#daily`);
-  await expect.poll(band).toBe('music-game-clockwork');
+  await hear('music-game-clockwork');
   // Next time the old band isn't even loaded.
   await page.goto(`${server.url}/#solo`);
   await page.reload();
   asked.length = 0;
   await page.getByRole('heading', { name: 'Solo', exact: true }).click();
-  await expect.poll(band).toBe('music-loop-clockwork');
-  expect(asked).toEqual(['music-loop-clockwork.mp3']);
+  await hear('music-loop-clockwork');
+  if (sounds) expect(asked).toEqual(['music-loop-clockwork.mp3']);
 });
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`in the Clockwork Court you choose who plays, in the sound panel, at ${w}x${h} (D-125)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h } }, SKIP);
+    // openPage writes the settings anew for every page that is loaded; what was saved before a reload is put back.
+    await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', sessionStorage.getItem('kept') ?? JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
+    // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
+    // What the panel shows and remembers has to be right there too.
+    const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
+    const plays = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
+    const hear = async (file: string) => { if (sounds) await expect.poll(plays).toBe(file); };
+    const panel = page.locator('.sound-panel');
+    const speaker = page.getByRole('button', { name: 'Sound and music settings' });
+    const machine = panel.getByRole('radio', { name: 'Steam machine' });
+    const airship = panel.getByRole('radio', { name: 'Airship band' });
+    await page.goto(server.url);
+    // The Old Kingdom has one band, so there is nothing to choose.
+    await speaker.click();
+    await expect(panel.getByRole('checkbox', { name: 'Music' })).toBeVisible();
+    await expect(panel.getByRole('radio')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
+    await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
+    await hear('music-loop-clockwork');
+    await page.getByRole('button', { name: 'Done' }).click();
+    // The machine plays until you choose; with the keyboard, and all of the panel is in the window.
+    await speaker.click();
+    await expect(machine).toBeChecked();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(w);
+    await machine.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(airship).toBeChecked();
+    await expect(airship).toBeFocused();
+    await hear('music-loop-airship');
+    // It is remembered, and plays at the table too.
+    await page.evaluate(() => sessionStorage.setItem('kept', localStorage.getItem('wizard.sound.v2')!));
+    await page.reload();
+    await page.goto(`${server.url}/#daily`);
+    await expect(page.locator('.sound-tool')).toBeVisible(); // the corner's button gives way to the one in the bar
+    await speaker.click();
+    await expect(airship).toBeChecked();
+    await hear('music-game-airship');
+    // And back, in the middle of the game.
+    await panel.getByText('Steam machine').click();
+    await expect(machine).toBeChecked();
+    await hear('music-game-clockwork');
+  });
+}
 
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   for (const mode of ['plain', 'special', 'boss']) {
