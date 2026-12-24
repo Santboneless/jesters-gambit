@@ -58,7 +58,10 @@ const forFun = (date: string, run: number): Table => ({ daily: newDaily(date, yo
 /** The same day played further in another window: that is the game that counts, so nobody can look at the cards there first. */
 function further({ daily, counts }: Table): Daily | null {
   const saved = counts ? load()[daily.date] : undefined;
-  return saved && saved.moves.length > daily.moves.length ? resumeDaily(daily.date, yourName(), saved) : null;
+  if (!saved || saved.moves.length <= daily.moves.length) return null;
+  // Only if it really gets further: a saved move that isn't possible any more would bring us back here for ever.
+  const there = resumeDaily(daily.date, yourName(), saved);
+  return there.moves.length > daily.moves.length ? there : null;
 }
 
 export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {

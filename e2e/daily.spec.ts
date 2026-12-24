@@ -21,9 +21,9 @@ test.afterEach(async () => {
 const CHRISTMAS_EVE = new Date(2026, 11, 24, 21, 0);
 const NEXT_DAY = new Date(2026, 11, 25, 0, 5);
 
-/** A browser profile of its own, past the title page, silent, in fast time (speed.ts) and on the given date. */
+/** A browser profile of its own, past the title page, silent, without animations, in fast time (speed.ts) and on the given date. */
 async function openPage(browser: Browser, date: Date, opts: BrowserContextOptions = {}): Promise<Page> {
-  const ctx = await browser.newContext(opts);
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
   open.push(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -211,4 +211,16 @@ test('midnight, a second window and damaged data', async ({ browser }) => {
   await expect(panel(page)).toContainText('25 Dec');
   await panel(page).getByRole('button', { name: "Play today's deal" }).click();
   await yourTurn(page);
+
+  // A move that isn't possible any more (the bots play differently after an update, say): on from the last one that is.
+  const errors: string[] = [];
+  page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
+  const days = JSON.parse(almostDone()) as Record<string, { moves: unknown[] }>;
+  days['2026-12-24']!.moves[6] = 'no such card';
+  await page.clock.setFixedTime(CHRISTMAS_EVE);
+  await page.evaluate((all) => localStorage.setItem('jg-daily', all), JSON.stringify(days));
+  await page.reload();
+  await yourTurn(page);
+  await expect.poll(async () => (await savedDays(page))['2026-12-24']!.moves.length).toBe(6);
+  expect(errors).toEqual([]);
 });
