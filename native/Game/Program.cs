@@ -1,0 +1,279 @@
+// The window, and what runs in it: one screen at a time, drawn as often as the monitor shows a picture.
+using System.Diagnostics;
+
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+using static Sdl;
+
+public sealed unsafe class App {
+    public readonly Draw Draw;
+    public readonly Ui Ui;
+    public readonly Save Save;
+    public Options Options = new();
+    IScreen screen = null!;
+    readonly nint window;
+    bool running = true, hidden;
+    double changedAt = -1e9;
+    public bool FullScreen { get; private set; }
+    /// <summary>The seed of the next game; the test robot fixes it.</summary>
+    public Func<uint> Seed = () => (uint)Random.Shared.NextInt64(1L << 32);
+
+    /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
+    App((int W, int H)? size, bool full, bool wait) {
+        Save = new();
+        SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+        SDL_SetHint("SDL_RENDER_DRIVER", OperatingSystem.IsWindows() ? "direct3d11" : "");
+        SDL_SetHint("SDL_RENDER_BATCHING", "1");
+        if (SDL_Init(0x20) != 0 || TTF_Init() != 0) throw new InvalidOperationException($"SDL did not start: {System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SDL_GetError())}");
+        var (w, h) = size ?? Sized(ref full);
+        window = SDL_CreateWindow("Jester's Gambit", 0x2FFF0000, 0x2FFF0000, w, h, 0x20 | 0x2000); // may be resized, all pixels of the screen
+        SDL_SetWindowMinimumSize(window, 800, 500);
+        var r = SDL_CreateRenderer(window, -1, wait ? 0x2u | 0x4 | 0x8 : 0x2 | 0x8); // on the graphics card, in step with the monitor
+        if (r == 0) r = SDL_CreateRenderer(window, -1, 0x1 | 0x8);
+        if (r == 0) throw new InvalidOperationException("no way to draw on this computer");
+        SDL_SetRenderDrawBlendMode(r, 1);
+        Art.Load();
+        Draw = new(r);
+        Ui = new(Draw);
+        var icon = Art.Picture("emblem");
+        fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
+        SDL_StartTextInput();
+        if (full) ToggleFull();
+        screen = new Title(this);
+    }
+
+    const string WindowKey = "native-window";
+    (int, int) Sized(ref bool full) {
+        Rect area;
+        if (SDL_GetDisplayUsableBounds(0, &area) != 0) area = new(0, 0, 1366, 768);
+        var was = (Save[WindowKey] ?? "").Split(' ');
+        if (was.Length == 3 && int.TryParse(was[0], out int w) && int.TryParse(was[1], out int h)) { full |= was[2] == "full"; return (Math.Clamp(w, 800, Math.Max(800, area.W)), Math.Clamp(h, 500, Math.Max(500, area.H))); }
+        h = (int)Math.Min(area.H * .86, area.W * .86 * 9 / 16);
+        return (Math.Max(800, h * 16 / 9), Math.Max(500, h));
+    }
+    void RememberWindow() {
+        int w, h;
+        SDL_GetWindowSize(window, &w, &h);
+        var was = (Save[WindowKey] ?? "").Split(' ');
+        Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
+    }
+
+    public void Go(IScreen next) { screen = next; changedAt = Ui.Now; Ui.Reset(); }
+    public void Home() => Go(new Solo(this));
+    public void Quit() => running = false;
+    public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
+
+    // ---- shared by the screens ------------------------------------------------------------------------
+    /// <summary>Three stars, `n` of them gold; `since`: they come one after the other from this moment (ms).</summary>
+    public void Stars(float cx, float cy, int n, float size, double since = 1e9) {
+        for (int i = 0; i < 3; i++) {
+            float t = i < n ? (float)Math.Clamp((since - i * 260) / 300, 0, 1) : 0, z = t is > 0 and < 1 ? 1 + .7f * MathF.Sin(t * MathF.PI) : 1;
+            var b = Box.Mid(cx + (i - 1) * size * 1.15f, cy, size * z, size * z);
+            Draw.Put("icon/star", b with { Y = b.Y + size / 11 }, .8, t > 0 ? Ink : "#a08a5c");
+            Draw.Put("icon/star", b, 1, t > 0 ? Gold : "#cdbb8c");
+        }
+    }
+    /// <summary>The four difficulties of the story.</summary>
+    public void Levels(float x, float y) {
+        var at = Save.Level;
+        float left = x;
+        foreach (var l in Enum.GetValues<Difficulty>()) {
+            var name = l.ToString();
+            float w = Ui.Wide(name) - 6;
+            bool on = l == at;
+            if (Ui.Button($"at:{l}", new(left, y, w, 38), on ? "" : name, Desktop.Look.Paper, size: 19, inside: !on ? null : (b, _) => { Draw.Fill(b.Grow(-3), "#24549c"); Draw.Text(name, b.Cx, b.Cy, 19, "#fff8e6", .5f); })) Save.Level = l;
+            left += w + 9;
+        }
+        Draw.Text(Words.About(at), x, y + 56, 17, Muted);
+    }
+    /// <summary>A question before something is lost.</summary>
+    public void Ask(string title, string text, string yes, char key, Action go, Action no) {
+        var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
+        Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
+        float w = Ui.Wide(yes) + 34;
+        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Pressed(Key.Esc)) no();
+        Ui.First("yes");
+    }
+    /// <summary>All the shortcuts.</summary>
+    public void KeyList(string again, Action close) {
+        (string[] Keys, string Does)[] rows = [(["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], "Main menu (press twice)"),
+            (["Esc"], "Menu, and close or back"), (["S"], "Scoreboard"), (["H"], "Rules of this table"), (["F"], "Full screen"), (["K"], "This list")];
+        var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
+        float y = b.Y + 18;
+        foreach (var (keys, does) in rows) {
+            float x = b.X + 10;
+            foreach (var k in keys) x += Ui.Cap(k, x, y) + 8;
+            Draw.Text(does, b.X + 190, y, 19, Ink);
+            y += 34;
+        }
+        if (Ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed('k')) close();
+        Ui.First("resume");
+    }
+    /// <summary>After this frame.</summary>
+    public void Then(Action go) => then = go;
+    Action? then;
+
+    // ---- the loop -------------------------------------------------------------------------------------
+    void Events() {
+        var e = stackalloc byte[64];
+        while (SDL_PollEvent(e) != 0) {
+            uint type = *(uint*)e;
+            switch (type) {
+                case 0x100: running = false; break;
+                case 0x300: {
+                    int key = *(int*)(e + 20), mod = *(ushort*)(e + 24);
+                    bool alt = (mod & 0x300) != 0, again = e[13] != 0;
+                    if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
+                    if (key == Key.F4 && alt) { running = false; break; }
+                    if (key == 0x40000058) key = Key.Enter; // on the number pad
+                    if (!again || Key.Arrow(key) || key == Key.Back) Ui.KeyDown(key);
+                    break;
+                }
+                case 0x303: Ui.TextIn(System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)(e + 12)) ?? ""); break;
+                case 0x400: Mouse(e + 20); break;
+                case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
+                case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
+                case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
+                case 0x2000 or 0x2001: Draw.Forget(); break;
+            }
+        }
+    }
+    void Mouse(byte* at) {
+        // SDL counts in the window's units; on a scaled screen a unit is more than a pixel.
+        int w, h, pw, ph;
+        SDL_GetWindowSize(window, &w, &h);
+        SDL_GetRendererOutputSize(Draw.R, &pw, &ph);
+        Ui.MouseMove((int)(*(int*)at * (double)pw / Math.Max(1, w)), (int)(*(int*)(at + 4) * (double)ph / Math.Max(1, h)));
+    }
+    void Picture(double now, double ms) {
+        Draw.Begin();
+        Ui.Begin(now);
+        screen.Frame(ms);
+        // A new screen comes out of the dark.
+        double dark = 1 - (now - changedAt) / 180;
+        if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
+        if (Ui.Pressed('f')) ToggleFull();
+        Ui.End();
+        var go = then;
+        then = null;
+        go?.Invoke();
+    }
+
+    void Run(double benchmark) {
+        var clock = Stopwatch.StartNew();
+        double last = 0, work = 0;
+        var frames = new List<double>();
+        while (running) {
+            double now = clock.Elapsed.TotalMilliseconds, ms = Math.Min(100, now - last);
+            if (last > 0) frames.Add(now - last);
+            last = now;
+            Events();
+            if (hidden) { Thread.Sleep(50); continue; }
+            Picture(now, ms);
+            work += clock.Elapsed.TotalMilliseconds - now;
+            SDL_RenderPresent(Draw.R);
+            if (benchmark > 0 && now > benchmark * 1000) break;
+            // A screen that doesn't make us wait (no vsync): not more than some 120 pictures a second.
+            double rest = 8 - (clock.Elapsed.TotalMilliseconds - now);
+            if (rest > 1) Thread.Sleep((int)rest);
+        }
+        if (benchmark <= 0) { RememberWindow(); return; }
+        frames.Sort();
+        var p = Process.GetCurrentProcess();
+        Console.WriteLine($"{frames.Count} pictures, half of them within {frames[frames.Count / 2]:0.0} ms, 95 % within {frames[(int)(frames.Count * .95)]:0.0} ms; own work {work / frames.Count:0.0} ms each; {p.WorkingSet64 / 1048576} MB");
+    }
+
+    public static int Main(string[] args) {
+        string? Arg(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
+        App? app = null;
+        try {
+            (int, int)? size = Arg("--size")?.Split('x') is [var w, var h] ? (int.Parse(w), int.Parse(h)) : null;
+            app = new App(size, args.Contains("--full"), Arg("--robot") is null);
+            if (Arg("--robot") is { } script) return new Robot(app).Run(File.Exists(script) ? File.ReadAllText(script) : script, Arg("--shots") ?? ".");
+            app.Run(double.Parse(Arg("--bench") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+            return 0;
+        } catch (Exception e) {
+            // Say what went wrong, and leave it in the log next to the save file.
+            app?.Save.Log(e.ToString());
+            Console.Error.WriteLine(e);
+            if (Arg("--robot") is null) SDL_ShowSimpleMessageBox(0x10, "Jester's Gambit", $"Something went wrong, and the game has to stop.\n\n{e.Message}", 0);
+            return 1;
+        } finally { SDL_Quit(); }
+    }
+
+    /// <summary>
+    /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
+    ///   click ID · key NAME · wait MS · until ID · shot NAME · play ROUNDS · seed N · size W H · say TEXT
+    /// </summary>
+    sealed class Robot(App app) {
+        double now, tick = 1000 / 60.0;
+        readonly List<double> costs = [];
+        void Step(int n = 1) {
+            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+        }
+        Box? Find(string id) => app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        void Click(Box b) {
+            app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
+            Step();
+            app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2);
+        }
+        public int Run(string script, string folder) {
+            var clock = Stopwatch.StartNew();
+            foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
+                if (line.StartsWith('#')) continue;
+                var w = line.Split(' ', 2, StringSplitOptions.None);
+                var what = w.Length > 1 ? w[1] : "";
+                switch (w[0]) {
+                    case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
+                    case "click": Click(Wait(what, 20_000)); break;
+                    case "until": Wait(what, 60_000); break;
+                    case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, _ => what[0] }); Step(3); break;
+                    case "type": app.Ui.TextIn(what); Step(2); break;
+                    case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
+                    case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
+                    case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats)])); Step(); break;
+                    case "say": Console.WriteLine(what); break;
+                    case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
+                    case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
+                    default: throw new InvalidOperationException($"the robot does not know \"{line}\"");
+                }
+            }
+            costs.Sort();
+            Console.WriteLine($"the robot is done: {now / 1000:0} s of play in {clock.Elapsed.TotalSeconds:0} s; a picture took {costs[costs.Count / 2]:0.0} ms, 99 % less than {costs[(int)(costs.Count * .99)]:0.0} ms, {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB");
+            return 0;
+        }
+        Box Wait(string id, double most) {
+            for (double t = 0; t < most; t += 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
+            throw new InvalidOperationException($"\"{id}\" never came; there is: {string.Join(", ", app.Ui.Things.Select(t => t.Id))}");
+        }
+        /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
+        void Play(int rounds) {
+            tick = 50;
+            for (int i = 0, done = 0; ; i++) {
+                if (i > 200_000) throw new InvalidOperationException("the game never ended");
+                if (Find("again") is not null) break;
+                if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
+                var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
+                var id = Bot.Choose(v, Level.Hard, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
+                if (id != "" && Find(id) is { } b) Click(b); else Step(2);
+            }
+            tick = 1000 / 60.0;
+        }
+        void Shot(string path) {
+            int w, h;
+            SDL_GetRendererOutputSize(app.Draw.R, &w, &h);
+            app.Picture(now, 0); // what is shown is gone from memory: once more
+            var px = new byte[w * h * 4];
+            fixed (byte* b = px) SDL_RenderReadPixels(app.Draw.R, null, 372645892, b, w * 4); // blue, green, red
+            SDL_RenderPresent(app.Draw.R);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            using var f = new BinaryWriter(File.Create(path));
+            f.Write((ushort)0x4D42); f.Write(54 + px.Length); f.Write(0); f.Write(54); f.Write(40); f.Write(w); f.Write(-h); f.Write((ushort)1); f.Write((ushort)32);
+            for (int i = 0; i < 6; i++) f.Write(i == 1 ? px.Length : 0);
+            f.Write(px);
+        }
+    }
+}

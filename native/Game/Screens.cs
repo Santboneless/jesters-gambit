@@ -1,0 +1,425 @@
+// The pages before a game: title, solo, free play, story mode, a boss.
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+
+public interface IScreen { void Frame(double ms); }
+
+/// <summary>A page in the castle: night sky, a tower on each side, parchment in the middle.</summary>
+public abstract class Page(App app) : IScreen {
+    protected readonly App App = app;
+    protected readonly Draw D = app.Draw;
+    protected readonly Ui Ui = app.Ui;
+    protected const float Wide = 832;
+    protected float X => D.W / 2 - Wide / 2;
+    protected const float Top = 66;
+    protected float Bottom => D.H - 62;
+    protected Action? Then;
+
+    public void Frame(double ms) {
+        D.Tile("tex/stars", new(0, 0, D.W, D.H), 384);
+        float tower = Math.Clamp(D.W * .14f, 150, 230), tall = tower * D.Pic("tower/left").H / D.Pic("tower/left").W;
+        D.Put("tower/left", new(0, 0, tower, tall)); D.Put("tower/right", new(D.W - tower, 0, tower, tall));
+        var paper = new Box(X - 40, 44, Wide + 80, D.H - 88);
+        D.Fill(paper, Paper);
+        D.Tile("tex/speckle", paper, 192);
+        D.TornEdge(paper, 24);
+        Inside();
+        var act = Then;
+        Then = null;
+        act?.Invoke();
+    }
+    protected abstract void Inside();
+    protected void Head(string title, string about, string? tag = null) {
+        float w = D.Text(title, X, Top + 22, 40, Ink);
+        if (tag is not null) { float tw = D.Width(tag, 18) + 20; D.Sheet(new(X + w + 14, Top + 9, tw, 29), Light, 2, 0); D.Text(tag, X + w + 24, Top + 23, 18, Ink); }
+        D.Para(about, X, Top + 52, Wide, 20, Muted, 1.05f);
+    }
+    protected void Press(string id, Box b, string label, Action go, Desktop.Look look = Desktop.Look.Wood, float size = 20) { if (Ui.Button(id, b, label, look, true, size)) Then = go; }
+    protected void Back(Action go) {
+        Press("back", new(X, Bottom - 44, 84, 44), "Back", go);
+        if (Ui.Pressed(Key.Esc)) Then = go;
+    }
+    protected void Fan(Card[] cards, float cx, float cy) {
+        for (int i = 0; i < cards.Length; i++) { int k = i - 1; D.Card(cards[i], cx + k * 72, cy + Math.Abs(k) * 7, .6f, k * 9); }
+    }
+}
+
+public sealed class Title(App app) : IScreen {
+    static readonly Card[] cards = [Card.Number(Suit.Spades, 12), Card.Wizard(1), Card.Jester(1), Card.Number(Suit.Hearts, 13), Card.Number(Suit.Clubs, 6)];
+    /// <summary>Which of the five comes to life next: the Jester first, it is his game.</summary>
+    static readonly int[] turns = [2, 3, 1, 4, 0];
+    readonly double start = app.Ui.Now;
+    double leaving = -1;
+
+    public void Frame(double ms) {
+        var (d, ui) = (app.Draw, app.Ui);
+        double t = ui.Now - start;
+        Sky(d, 20 + Math.Floor(ui.Now / 80) * .08);
+        // Letter by letter, then the cards, then the button.
+        const float size = 146;
+        const string name = "Jester's Gambit";
+        float gone = leaving < 0 ? 0 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
+        if (gone >= 1) { app.Go(new Solo(app)); return; }
+        float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
+        for (int pass = 0; pass < 2; pass++) {
+            float at = x;
+            for (int i = 0; i < name.Length; i++) {
+                var ch = name[i].ToString();
+                float w = d.Width(ch, size), e = (float)Math.Clamp((t - 250 - i * 45) / 420, 0, 1), up = (1 - Spring(e)) * -size * .7f;
+                if (e > 0 && ch != " ") using (d.With(Math.Min(1, e * 2) * (1 - gone))) {
+                    if (pass == 0) { d.Outlined(ch, at, y + up + 8, size, "#7a1522", "#7a1522", k, 0); d.Outlined(ch, at, y + up, size, Ink, Ink, k, 0); } else d.Text(ch, at, y + up, size, "#ffe27a");
+                }
+                at += w;
+            }
+        }
+        int turn = t < 1900 ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
+        double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
+        float down = gone * gone * 460;
+        foreach (int i in Enumerable.Range(0, 5).OrderBy(i => i == alive && shown < 1 ? 9 : i == 2 ? 8 : i)) {
+            int c = i - 2;
+            float e = (float)Math.Clamp((t - 550 - i * 90) / 500, 0, 1), s = Spring(e);
+            float cx = d.W / 2 + c * 116, cy = 452 + c * c * 8.4f + (1 - s) * 460 + down, deg = c * 6 + (1 - s) * c * 14;
+            if (e <= 0) continue;
+            if (i == alive) d.Alive(cards[i], cx, cy, .8f, deg, (float)shown); else d.Card(cards[i], cx, cy, .8f, deg);
+        }
+        float a = (float)Math.Clamp((t - 1100) / 400, 0, 1);
+        using (d.With(a * (1 - gone))) {
+            var b = Box.Mid(d.W / 2, 612 + down, 300, 68);
+            if (ui.Button("play", b, "Play", Desktop.Look.Gold, size: 42)) leaving = ui.Now;
+            d.Text("Bid what you will win. Win what you bid.", d.W / 2, 680 + down, 23, "#d9c9ef", .5f);
+        }
+        ui.First("play");
+        if (leaving < 0 && ui.Pressed(Key.Esc)) app.Quit();
+    }
+    static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
+
+    static double Noise(double x, double y) { double n = Math.Sin(x * 127.1 + y * 311.7) * 43758.5453; return n - Math.Floor(n); }
+    /// <summary>The night (drawNight in skyline.ts): stars, clouds, lit windows, flags, smoke and mist move a few times a second.</summary>
+    public static void Sky(Draw d, double t) {
+        const int W = 640, H = 256;
+        var n = Art.Night;
+        float k = Math.Max(d.H / H, d.W / W), ox = (d.W - W * k) / 2;
+        void Dot(double x, double y, double w, double h, Color c) => d.Fill(ox + (float)x * k, (float)y * k, (float)w * k, (float)h * k, c);
+        d.Put("night/still", new(ox, 0, W * k, H * k));
+        foreach (var s in n.Stars) {
+            double q = Math.Sin(t * 1.3 + s.P * 5);
+            var c = (s.P > 5 ? (Color)"#ffe9b8" : "#dfe3ff").At(.35 + .35 * (q > .3 ? 1 : q > -.5 ? .6 : .1));
+            Dot(s.X, s.Y, 1, 1, c);
+            if (s.Big && q > .2) { Dot(s.X - 1, s.Y, 3, 1, c); Dot(s.X, s.Y - 1, 1, 3, c); }
+        }
+        for (int c = 0; c < 7; c++) {
+            double wide = W * (.22 + .2 * Noise(c, 11)), y = n.Ground * (.3 + .62 * Noise(c, 12)), x = (Noise(c, 13) * (W + 2 * wide) + t * (1.2 + 2.2 * Noise(c, 14))) % (W + 2 * wide) - wide;
+            for (int r = 0; r < 4; r++) {
+                double q = 1 - Math.Abs(r - 1.6) / 3;
+                Dot(Math.Round(x + (1 - q) * wide * .5 + 5 * Noise(c, r)), Math.Round(y + r * 2), Math.Round(wide * q), 2, n.Cloud.At(.2 + .1 * Noise(c, 15)));
+            }
+        }
+        d.Put("night/front", new(ox, 0, W * k, H * k));
+        foreach (var w in n.Windows) {
+            double q = Noise(Math.Floor(t * 5 + w.P * 9), w.P);
+            var c = n.Lit[q > .9 ? 2 : q > .55 ? 1 : 0];
+            Dot(w.X, w.Y, w.W, w.H, c);
+            Dot(w.X - 1, w.Y - 1, w.W + 2, w.H + 2, c.At(.16));
+        }
+        foreach (var (x, y) in n.Flags) for (int i = 0; i < 8; i++) Dot(x + i, y + Math.Round(Math.Sin(t * 5 - i * .8) * (i / 7.0)), 1, Math.Max(1, 5 - i / 2), n.Flag);
+        foreach (var (x, y) in n.Smoke) for (int i = 0; i < 9; i++) {
+            double age = (t * .22 + i / 9.0 + Noise(x, 1)) % 1, r = 1.5 + age * 7, sx = Math.Round(x + age * 22 + Math.Sin(age * 9 + x) * 2), sy = Math.Round(y - age * 42);
+            var c = n.Cloud.At(.34 * (1 - age));
+            Dot(sx - Math.Round(r), sy - Math.Round(r * .7), Math.Round(2 * r), Math.Round(1.4 * r), c);
+        }
+        for (int i = 0; i < 6; i++) Dot(Math.Round((t * (2 + i * .7) + Noise(i, 5) * W) % (W * 1.6) - W * .4), n.Ground + 2 + i * 3, Math.Round(W * (.4 + .3 * Noise(i, 6))), 3, n.Mist.At(.09));
+    }
+}
+
+/// <summary>Story mode or free play.</summary>
+public sealed class Solo(App app) : Page(app) {
+    static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
+    protected override void Inside() {
+        Head("Solo", "You against computer players, whenever you like.");
+        var (beaten, list, next, faces) = Story.SoFar(App.Save);
+        var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
+        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], "Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
+        Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
+        Ui.First("story");
+        Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
+        Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
+        D.Text("C# version, step 2 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
+        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
+    }
+    void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
+        var b = new Box(x, Top + 92, 408, 420);
+        D.Sheet(b, Light);
+        D.Text(name, x + 19, b.Y + 35, 28, Ink);
+        Fan(cards, b.Cx, b.Y + 138);
+        D.Para(about, x + 19, b.Y + 228, 370, 20, Ink, 1.05f);
+        D.Para(note, x + 19, b.Y + 304, 370, 18, Muted, 1.05f);
+        Press(id, new(x + 19, b.B - 72, 370, 52), label, go, Desktop.Look.Gold, 22);
+    }
+}
+
+/// <summary>What a game against bots can be changed in; kept while the program runs.</summary>
+public sealed class Options {
+    public int Players = 4;
+    public Level Level = Level.Medium;
+    public Mods Mods;
+    public int Extra;
+    public int? PerColour, Rounds;
+    public string Preset = "balanced";
+    public bool DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum;
+
+    public Setup Setup(int firstDealer = 0) => new() {
+        Players = Players, Mods = Players % 2 == 0 ? Mods : Mods & ~Mods.Teams, Rounds = Rounds, FirstDealer = firstDealer, ForbidEvenBids = NoSum, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
+        MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = Players == 12 && Extra == 0 && PerColour is null ? Preset : null,
+    };
+    /// <summary>What is switched on, in words.</summary>
+    public string[] On => [.. new (bool, string)[] {
+        (Players > 6, $"{Players} players"), (Mods.HasFlag(Mods.Wheel), "Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind"), (Mods.HasFlag(Mods.Teams) && Players % 2 == 0, "Teams"), (Mods.HasFlag(Mods.SideBets), "Side bets"),
+        (Mods.HasFlag(Mods.DoubleEdge), "Double-edged sword"), (Mods.HasFlag(Mods.Chaos), "Chaos"), (Extra > 0, Extra == 1 ? "Pearl" : "Pearl & Onyx"), (PerColour is not null, $"{PerColour} per colour"), (Rounds is not null, $"{Rounds} rounds"),
+        (DealerPicks, "Dealer picks trump"), (OnlyIfVoid, "Trump only when you can't follow"), (AnyAfterWizard, "Any card after a Wizard"), (NoSum, "Bids can't add up"),
+    }.Where(x => x.Item1).Select(x => x.Item2)];
+}
+
+public sealed class FreePlay(App app) : Page(app) {
+    static readonly string[] names = ["Gnome Gus", "Grik the Goblin", "Peasant Pip", "Archer Ash", "Brother Ambrose", "Witch Wanda", "Sir Kay", "Crusader Cole", "Troll Tor", "Nell the Necromancer", "Queen Maud the Fair", "King Ralf"];
+    readonly Options o = app.Options;
+    string name = app.Save.Name;
+    bool more;
+
+    protected override void Inside() {
+        Head("Free play", "You against bots. Bots only see what a player in their seat would see.");
+        float y = Top + 86, right = X + 424;
+        D.Text("Players", X, y + 14, 24, Ink); D.Text("Rules", right, y + 14, 24, Ink);
+        y += 38;
+        D.Text("Your name", X, y + 10, 20, Ink);
+        Ui.Input("name", new(X, y + 24, 408, 43), ref name, Save.NameMax);
+        D.Text("Opponents", X, y + 86, 20, Ink);
+        int step = Ui.Step("bots", new(X, y + 100, 408, 43), $"{o.Players - 1} bots ({o.Players} players)", o.Players > 3, o.Players < 12);
+        if (step != 0) { o.Players += step; Fix(); }
+        D.Text("Bot difficulty", X, y + 163, 20, Ink);
+        for (int i = 0; i < 3; i++) { var l = (Level)i; var (n, about) = Words.Level(l); if (Ui.Tick($"level:{l}", new(X, y + 176 + i * 87, 408, 81), n, about, o.Level == l, radio: true)) o.Level = l; }
+
+        // The base game in three lines.
+        var box = new Box(right, y, 408, 268);
+        D.Sheet(box, Light, 3, 0);
+        float at = box.Y + 14;
+        foreach (var rule in (string[])["{b Bid} how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.", "{b Follow} the colour that was led, or play trump. Wizards and Jesters are always allowed.", "{b No trump} turned up? Then the colour that was led is the one to beat, trick by trick."]) {
+            D.Fill(right + 18, at + 8, 6, 6, Ink);
+            at += D.Para(rule, right + 34, at, 358, 18, Ink, 1.15f) + 7;
+        }
+        D.Para(Deck(), right + 18, at + 2, 374, 16, Muted, 1.15f);
+        var on = o.On;
+        var b = new Box(right, box.B + 14, 408, 60);
+        if (Ui.Button("more", b with { H = 54 }, "Additional game modes and options", Desktop.Look.Plum, size: 19)) more = true;
+        D.Para(on.Length == 0 ? "All off." : $"On: {string.Join(" · ", on)}", right, b.B + 6, 408, 17, on.Length == 0 ? Muted : Crimson, 1.15f);
+
+        int count = o.Players - 1;
+        var label = $"Start: you vs {count} {o.Level.ToString().ToLowerInvariant()} bots";
+        float w = Ui.Wide(label);
+        Press("start", new(X, Bottom - 44, w, 44), label, Start, Desktop.Look.Gold);
+        Press("back", new(X + w + 12, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
+        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
+        Ui.First("start");
+        if (more) More();
+    }
+    /// <summary>A shorter game than was chosen, or another deck, when the choice no longer fits.</summary>
+    void Fix() {
+        try { o.Setup().Build(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { o.Rounds = null; }
+    }
+    string Deck() {
+        try {
+            var c = o.Setup().Build();
+            int tricks = c.Rounds * (c.Rounds + 1) / 2;
+            double minutes = Math.Max(5, Math.Round((c.Rounds * c.Players * 6 + tricks * c.Players * 3 + tricks * 2.3 + c.Rounds * 8) / 60 / 5, MidpointRounding.AwayFromZero) * 5);
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {minutes} minutes";
+        } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
+    }
+    void Start() {
+        App.Save.Name = name.Trim().Length == 0 ? "You" : name;
+        int n = o.Players;
+        var bots = names.ToArray();
+        Random.Shared.Shuffle(bots);
+        var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1])).ToList();
+        // You sit at a random seat among the bots.
+        seats.Insert(Random.Shared.Next(n), new(Battle.You, App.Save.Name));
+        var level = o.Level;
+        void Deal() => App.Go(new Table(App, Game.Start(seats, o.Setup(Random.Shared.Next(n)).Build(), App.Seed()), _ => (level, null), $"Free play vs {n - 1} bots", Deal));
+        Deal();
+    }
+
+    void More() {
+        using var _ = Ui.Layer();
+        var b = Ui.Panel(Math.Min(D.W - 60, 1240), 716);
+        float col = (b.W - 30) / 2, left = b.X, right = b.X + col + 30, y = b.Y;
+        void Mode(Mods m, string title, string about, bool can = true) {
+            bool on = (o.Mods & m) != 0 && can;
+            if (Ui.Tick($"mod:{m}", new(left, y, col, 84), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
+            y += 91;
+        }
+        D.Text("Game modes", left, y + 10, 22, Ink);
+        D.Text("They can be combined.", left + col, y + 10, 16, Muted, 1);
+        y += 28;
+        Mode(Mods.Wheel, "The Jester's wheel", "From round 2 every round has one special rule: half-blind, side bets, the sword, chaos or double points. A good way to try them all.");
+        Mode(Mods.HalfBlind, "Half-blind bidding", "While bidding, half your cards (at most 3) lie face down for you, but the others see them, and you see theirs.");
+        Mode(Mods.Teams, "Teams", o.Players % 2 == 0 ? "You play with the player opposite you. Everyone bids and scores alone; the team with the highest total wins." : $"Partners sit opposite each other; the team total wins. Needs an even number of players (now {o.Players}).", o.Players % 2 == 0);
+        Mode(Mods.SideBets, "Side bets", "With your bid you may also bet how many tricks one other player wins. Secret until the round ends. Right: +10. Wrong: −10.");
+        Mode(Mods.DoubleEdge, "Double-edged sword", "From round 3, after the bids, each player may change one other player's bid. Their own bid moves twice as far in the same direction.");
+        Mode(Mods.Chaos, "Absolute chaos", "After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards for their bid.");
+        if ((o.Mods & Mods.DoubleEdge) != 0) {
+            bool once = (o.Mods & Mods.DoubleEdgeOnce) != 0;
+            if (Ui.Button("once", new(left, y, col, 38), once ? "Sword: each player at most once per round" : "Sword: a player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
+        }
+
+        y = b.Y;
+        D.Text("Deck and length", right, y + 10, 22, Ink);
+        y += 28;
+        void Line(string id, string title, string value, bool less, bool more, Action<int> go) {
+            D.Text(title, right, y + 20, 19, Ink);
+            int s = Ui.Step(id, new(right + 170, y, col - 170, 40), value, less, more);
+            if (s != 0) { go(s); Fix(); }
+            y += 47;
+        }
+        Line("extra", "Extra colours", o.Extra switch { 0 => "None", 1 => "+ Pearl (white)", _ => "+ Pearl & Onyx (black)" }, o.Extra > 0, o.Extra < 2, s => o.Extra += s);
+        Line("per", "Cards per colour", o.PerColour is { } p ? $"{p}" : "Standard", o.PerColour is not null, o.PerColour is null or < Engine.Setup.MaxCards, s => o.PerColour = o.PerColour is null ? Engine.Setup.MinCards : s < 0 && o.PerColour == Engine.Setup.MinCards ? null : o.PerColour + s);
+        var (standard, most) = Lengths();
+        Line("rounds", "Rounds", o.Rounds is { } r ? $"{r}" : $"Standard ({standard})", (o.Rounds ?? standard) > 1, (o.Rounds ?? standard) < most, s => { int n = (o.Rounds ?? standard) + s; o.Rounds = n == standard ? null : n; });
+        string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced: 1–27, 6 Wizards, 6 Jesters", "More specials: 1–26, 8 and 8", "Fewer specials: 1–28, 4 and 4"];
+        int deck = Array.IndexOf(decks, o.Preset);
+        if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", about[deck], deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
+        y += 8;
+        D.Text("Change a base rule", right, y + 10, 22, Ink);
+        y += 28;
+        void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, 80), title, text, on, size: 15.5f)) on = !on; y += 87; }
+        Rule("rule:dealer", "The dealer picks trump", "When a Wizard is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump.", ref o.DealerPicks);
+        Rule("rule:void", "Trump only when you can't follow", "If you have the colour that was led, you must play it (or a Wizard or Jester).", ref o.OnlyIfVoid);
+        Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
+        Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
+        if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
+        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { var (n, l) = (o.Players, o.Level); App.Options = new() { Players = Math.Min(n, 6), Level = l }; Then = () => App.Go(new FreePlay(App) { more = true }); }
+        Ui.First("done");
+        if (Ui.Pressed(Key.Esc)) more = false;
+    }
+    (int Standard, int Most) Lengths() {
+        int? was = o.Rounds;
+        try { o.Rounds = null; return o.Setup().Limits(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return (1, 1); } finally { o.Rounds = was; }
+    }
+}
+
+/// <summary>Story mode: the nine bosses, opened one after another, and a tenth who comes when they are all beaten.</summary>
+public sealed class Story(App app) : Page(app) {
+    /// <summary>After so many lost battles against a boss the next one opens anyway: nobody gets stuck.</summary>
+    const int OpenAfter = 3;
+    static readonly Boss[] nine = [.. Bosses.All.Where(b => !b.Secret)];
+    static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades };
+    public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
+    static bool All(Save s) => nine.All(b => s.Story[b.Id].Beaten);
+    static bool Open(Save s, Boss b) {
+        if (b.Secret) return All(s);
+        int i = Array.FindIndex(nine, x => x.Id == b.Id);
+        return i <= 0 || s.Story[nine[i - 1].Id] is { Beaten: true } or { Losses: >= OpenAfter };
+    }
+    public static Boss? After(Save s, Boss b) {
+        if (b.Secret) return null;
+        int i = Array.FindIndex(nine, x => x.Id == b.Id) + 1;
+        var next = i < nine.Length ? nine[i] : null;
+        if (All(s) && !s.Story[Bosses.All.First(x => x.Secret).Id].Beaten && next is null) return Bosses.All.First(x => x.Secret);
+        return next is not null && Open(s, next) ? next : null;
+    }
+    /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
+    public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
+        Boss[] list = All(s) ? [.. Bosses.All] : nine;
+        int i = Array.FindIndex(list, b => !s.Story[b.Id].Beaten && Open(s, b)), mid = Math.Clamp(i < 0 ? nine.Length - 2 : i, 1, nine.Length - 2);
+        return (list.Count(b => s.Story[b.Id].Beaten), list, i < 0 ? null : list[i], nine[(mid - 1)..(mid + 2)]);
+    }
+
+    protected override void Inside() {
+        var s = App.Save;
+        var level = s.Level;
+        var (_, list, next, _) = SoFar(s);
+        Head("Story mode", list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
+            : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.", $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
+        App.Levels(X, Top + 102);
+        const float w = 157, h = 184;
+        for (int i = 0; i < list.Length; i++) {
+            var boss = list[i];
+            bool open = Open(s, boss), here = boss == next;
+            var b = new Box(X + i % 5 * (w + 11.75f), Top + 182 + i / 5 * (h + 13), w, h);
+            var id = $"boss:{boss.Id}";
+            bool hit = Ui.Hit(id, b, open), up = open && (Ui.Hover(id) || Ui.Marked(id));
+            if (here) D.Fill(b.Grow(4), Gold);
+            D.Sheet(b, !open ? "#ded0aa" : here ? "#f6dc95" : up ? "#fff6dd" : Light, 3, open ? 4 : 0);
+            if (open) D.Card(CardOf(boss), b.Cx, b.Y + 70 - (up ? 4 : 0), .5f); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
+            D.Text(open ? boss.Name : $"Boss {i + 1}", b.Cx, b.Y + 143, 19, Ink, .5f);
+            if (open) App.Stars(b.Cx, b.Y + 165, s.Story[boss.Id].Stars.GetValueOrDefault(level), 18); else D.Text("Locked", b.Cx, b.Y + 165, 16, Muted, .5f);
+            Ui.Mark(id, b);
+            if (hit) Then = () => App.Go(new Meet(App, boss));
+        }
+        if (next is not null) Ui.First($"boss:{next.Id}");
+        Back(() => App.Go(new Solo(App)));
+        D.Para($"Beat a boss at any difficulty to open the next one. After {OpenAfter} lost battles it opens anyway.{(list.Length > 9 ? "" : " They say something happens when all nine are beaten.")}", X + 110, Bottom - 42, Wide - 110, 17, Muted, 1.2f);
+    }
+}
+
+/// <summary>Before a battle: who it is, how it plays, what its own rules do.</summary>
+public sealed class Meet : Page {
+    readonly Boss boss;
+    readonly string line;
+    readonly double start;
+    double showAt;
+    public Meet(App app, Boss boss) : base(app) {
+        this.boss = boss;
+        var greet = boss.Lines["greet"];
+        line = greet[Random.Shared.Next(greet.Length)];
+        start = app.Ui.Now;
+        showAt = start + 700;
+    }
+    protected override void Inside() {
+        var level = App.Save.Level;
+        var b = boss.At(level);
+        double t = Ui.Now - start;
+        // Its card comes down, and it shows what it can do; a click, and it does it again.
+        float e = (float)Math.Clamp(t / 420, 0, 1) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
+        var card = Story.CardOf(boss);
+        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) showAt = Ui.Now;
+        float x = X + 204, w = Wide - 204, y = Top + 2;
+        float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
+        D.Text(b.Title, x + nw, y + 25, 24, Muted);
+        y += 62;
+        // What it says, word by word.
+        var bubble = new Box(x, y, Math.Min(w, D.Width(line, 22) + 34), D.Height(line, 22, w - 34, 1.15f) + 20);
+        D.Triangles([(x - 14, y + 22, Ink), (x + 2, y + 10, Ink), (x + 2, y + 34, Ink)]);
+        D.Sheet(bubble, "#fffaf0", 3, 0);
+        D.Triangles([(x - 8, y + 22, "#fffaf0"), (x + 4, y + 13, "#fffaf0"), (x + 4, y + 31, "#fffaf0")]);
+        int said = (int)((t - 500) / 110), n = 0;
+        var lines = D.Lines(line, 22, w - 34);
+        for (int i = 0; i < lines.Length && n <= said; i++) { var words = lines[i].Split(' '); D.Text(string.Join(' ', words.Take(said - n + 1)), x + 17, y + 10 + (i + .5f) * 25.3f, 22, Ink); n += words.Length; }
+        y = bubble.B + 12;
+        var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
+        parts.AddRange(b.Twists.Select(r => ($"Boss rule: {r.Title}", r.Text)));
+        parts.Add(("Life", $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the dice."));
+        string[] others = [.. b.Heads, .. b.Bystanders];
+        parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
+        // As big as there is room for.
+        float size = 20;
+        float Tall() => parts.Sum(p => (p.Head == "" ? 0 : size * 1.08f) + D.Height(p.Text, size, w, 1.08f) + size * .5f);
+        while (size > 15 && y + Tall() > Bottom - 130) size -= .5f;
+        foreach (var (head, text) in parts) {
+            if (head != "") { D.Text(head, x, y + size * .54f, size, Crimson); y += size * 1.08f; }
+            y += D.Para(text, x, y, w, size, head == "" ? Muted : Ink, 1.08f) + size * .5f;
+        }
+        App.Levels(x, Bottom - 122);
+        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Fight(App, boss), Desktop.Look.Gold);
+        Press("back", new(x + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
+        int stars = App.Save.Story[boss.Id].Stars.GetValueOrDefault(level);
+        if (stars > 0) App.Stars(x + 310, Bottom - 22, stars, 24);
+        Ui.First("fight");
+        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
+        // Last, so that it stands in front of everything when it comes out.
+        D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)));
+    }
+    public static void Fight(App app, Boss boss) {
+        var level = app.Save.Level;
+        var b = boss.At(level);
+        app.Go(new Table(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, $"Battle: {b.Name}, {level}", () => Fight(app, boss), new Fight(app, b, level)));
+    }
+}

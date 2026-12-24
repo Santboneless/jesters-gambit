@@ -1,0 +1,74 @@
+# The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
+seed 11
+wait 2500
+shot 1-title
+# With the keyboard alone: into free play, and a first round.
+key enter
+wait 600
+key right
+key enter
+wait 200
+key enter
+until bid:*
+wait 1000
+key 1
+key space
+until card:*
+key 1
+shot 2-table
+key enter
+until next
+wait 1200
+shot 3-results
+key s
+shot 4-scoreboard
+key esc
+key h
+wait 200
+shot 5-rules
+key esc
+key q
+wait 100
+key q
+# Everything at once, six players.
+click free
+click more
+click mod:Wheel
+click mod:HalfBlind
+click mod:Teams
+click mod:SideBets
+click mod:DoubleEdge
+click mod:Chaos
+shot 6-options
+click done
+click bots+
+click bots+
+click start
+play 4
+wait 1500
+shot 7-all-modes
+click next
+wait 6500
+shot 8-half-blind
+tie
+wait 5000
+until pick:*
+shot 9-dice
+click pick:*
+key esc
+key q
+wait 100
+key q
+# A whole battle.
+click story
+click at:Easy
+click boss:goblin
+wait 1700
+shot 10-boss
+click fight
+play
+wait 3500
+shot 11-battle
+click list
+wait 400
+shot 12-story
