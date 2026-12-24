@@ -415,8 +415,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           <aside className="action-aside muted small">
             <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
             <p>
-              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The black
-              magician takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
+              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The
+              Jinx takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
             </p>
           </aside>
         )}
