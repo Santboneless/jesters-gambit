@@ -1,5 +1,7 @@
 # Backlog
 
+> The original work packages, nearly all done. **What is open now is in [PLAN.md](PLAN.md).**
+
 Work-package IDs match the team plan (§6), so each row can become one GitHub issue (title `[ID] name`, labels = role + milestone). Hours are the plan's estimates. Owner is **you** until friends join; the role letter shows who would take it over.
 
 Status: ✅ done · 🟡 in progress / needs review · ⚪ not started

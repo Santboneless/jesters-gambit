@@ -1,6 +1,6 @@
 # Contributing
 
-Welcome! This is a small hobby project run by friends, part-time. Read this page once, then the [roadmap](docs/ROADMAP.md) and the [rules reference](docs/RULES.md).
+Welcome! This is a small hobby project run by friends, part-time. **What there is to do is in [the plan](docs/PLAN.md)**, also for people who don't write code. If you do, read this page once, then the [rules reference](docs/RULES.md).
 
 ## Setup (≈ 10 minutes)
 
@@ -34,6 +34,8 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
 | `packages/shared-types` | WebSocket message types shared by server and web | A + B |
 | `apps/server` | Node + `ws`: rooms, sessions, authoritative state, reconnect, serves the web app | B |
 | `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard, How to play guide. `src/art/` pixel art + animation helpers, `src/fx/` sound, music and particles, `public/sounds/` audio files | C |
+| `native/` | The C# version for the desktop: `Engine` (the same rules), `Game` (window, drawing, sound), `tools` (takes art, sounds and bosses over from the web). See [NATIVE.md](docs/NATIVE.md) | A + C |
+| `desktop/` | The web app packed as a program with Electron. See [DESKTOP.md](docs/DESKTOP.md) | B |
 | `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the two music loops) | C + D |
 | `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
 
@@ -50,13 +52,13 @@ Ownership means you're responsible for getting it done, not that you have to wri
 
 ## Workflow
 
-1. Pick an issue from **Ready** on the project board and assign yourself. Take at most 1–2 at a time.
-2. Branch from `main`: `feat/N01-room-protocol`, `fix/trick-winner-jester`, `docs/rules-q4`.
+1. Pick something from [the plan](docs/PLAN.md), open an issue with its code (`FIX-2: …`) and assign yourself. Take at most 1–2 at a time.
+2. Branch from `main`: `fix-2-control-characters`, `new-3-boss-entrances`, `docs/rules-q4`.
 3. Keep PRs **small**: one work package, or one slice of one. Fill in the PR checklist.
 4. CI must be green. Another person reviews. When working solo, CI is the reviewer and you re-read your own diff the next day.
-5. Squash-merge into `main`, then move the issue to **Done**.
+5. Merge into `main`, close the issue, and take the line out of the plan.
 
-**Changing a game rule:** update `docs/RULES.md`, add a row to `docs/DECISIONS.md`, write or adjust the test, *then* change the engine.
+**Changing a game rule:** update `docs/RULES.md`, add a row to `docs/DECISIONS.md`, write or adjust the test, *then* change the engine, in `packages/game-engine` and in `native/Engine`. `npm run test:native` (needs the .NET 8 SDK) checks that both still play the same.
 
 ## Definition of done (from the plan, §8)
 
@@ -71,5 +73,6 @@ Ownership means you're responsible for getting it done, not that you have to wri
 ## Rhythm
 
 - **Weekly 30-min sync:** demo something that works, name blockers, assign 1–2 tasks per person.
-- **Mid-week:** async "done / next / blocked" comment on the board.
-- **Every two weeks:** re-estimate the remaining work and update `docs/ROADMAP.md`.
+- **Mid-week:** async "done / next / blocked" comment in your issue.
+- **After a game night:** one Playtest issue per person, while it is fresh.
+- **Every two weeks:** go through `docs/PLAN.md` together: what is done, what is new, what comes first.
