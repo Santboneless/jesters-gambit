@@ -6,6 +6,7 @@ import type { Card, Suit } from '@wizard/game-engine';
 import { artKey } from '../art/cardart.ts';
 import { moveOf } from '../art/moves.ts';
 import { audio, duckMusic, getSoundSettings } from './audio.ts';
+import { rectOf } from '../rect.ts';
 
 type Curve = readonly number[];
 type Vowel = 'a' | 'o' | 'e' | 'i' | 'u';
@@ -714,7 +715,7 @@ export function scoreCard(ctx: BaseAudioContext, out: AudioNode, card: Card, sta
 export function cardSound(card: Card, el?: Element | null): () => void {
   const a = audio();
   if (!a || a.ctx.state !== 'running' || getSoundSettings().muted) return () => {};
-  const r = el?.getBoundingClientRect();
+  const r = el && rectOf(el);
   const pan = r?.width ? Math.max(-0.45, Math.min(0.45, ((r.left + r.width / 2) / window.innerWidth - 0.5) * 0.9)) : 0;
   // The speakers are a little behind (wireless ones a lot): send it that much earlier, as far as that is possible.
   const late = Math.min(0.25, a.ctx.outputLatency || a.ctx.baseLatency || 0);

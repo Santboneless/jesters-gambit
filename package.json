@@ -22,7 +22,10 @@
     "start": "npm run start -w @wizard/server",
     "desktop": "npm start --prefix desktop",
     "test:native": "node native/tools/parity.mjs 500 > native/games.txt && dotnet run -c Release --project native/Tests -- native/games.txt",
-    "test:e2e": "npm run build:web && playwright test -c e2e"
+    "test:e2e": "npm run build:web && playwright test -c e2e --project=chromium",
+    "test:e2e:firefox": "npm run build:web && playwright test -c e2e --project=firefox",
+    "test:e2e:webkit": "npm run build:web && playwright test -c e2e --project=webkit",
+    "test:e2e:all": "npm run build:web && playwright test -c e2e"
   },
   "devDependencies": {
     "@playwright/test": "^1.56.1",

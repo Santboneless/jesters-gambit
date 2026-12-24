@@ -1138,6 +1138,11 @@ body.game-screen .tower { display: none; }
 .table.game.has-duel { --bar-h: auto; }
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
+/* WebKit (Safari) has no such margin and would cut the room off before it reaches the frame: there the frame itself cuts (D-105). */
+@supports not (overflow-clip-margin: 16px) {
+  body.game-screen :has(> .table.game) { overflow: visible; }
+  body.game-screen .parchment:has(.table.game) { overflow: clip; }
+}
 @media (max-height: 700px) and (min-width: 700px) {
   .table.game { --hand-zoom: 0.52; }
 }

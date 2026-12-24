@@ -9,6 +9,7 @@
 import { Tip } from './ruletips.tsx';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
+import { rectOf } from './rect.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { phoneCards, phoneLayout, ringLayout, tableEllipse, TILT } from './tablelayout.ts';
 import type { Ellipse, Place, Words } from './tablelayout.ts';
@@ -207,7 +208,8 @@ export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
     const check = () => {
       el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
       // A tall panel (side bets, many bids) can push the turn wheel up to the plates: then it stays away.
-      const wheel = el.querySelector('.wheel-slot .turn-wheel')?.getBoundingClientRect();
+      const turn = el.querySelector('.wheel-slot .turn-wheel');
+      const wheel = turn && rectOf(turn);
       const plates = [...(el.parentElement?.querySelectorAll('.arena.ring .seat') ?? [])].map((p) => p.getBoundingClientRect());
       el.classList.toggle('high', !!wheel && plates.some((p) => p.left < wheel.right && p.right > wheel.left && p.top < wheel.bottom && p.bottom > wheel.top));
     };
@@ -483,7 +485,7 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
         return;
       }
       const b = box.getBoundingClientRect();
-      const t = target.getBoundingClientRect();
+      const t = rectOf(target);
       if (!t.width) return;
       el.style.left = `${t.left + t.width / 2 - b.left - box.clientLeft}px`;
       el.style.top = `${t.top - b.top - box.clientTop}px`;

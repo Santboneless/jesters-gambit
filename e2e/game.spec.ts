@@ -25,6 +25,16 @@ test.afterEach(async () => {
 const FAST = 6;
 const SLOW = 3;
 
+declare global {
+  interface Window {
+    /**
+     * For code inside the page: where an element is on the screen. Cards are scaled with the CSS `zoom`, and WebKit leaves
+     * that out of getBoundingClientRect (D-105). The game has its own (rect.ts); this one is written separately on purpose.
+     */
+    rectOf(el: Element): DOMRect;
+  }
+}
+
 /**
  * A page in its own browser profile (like a separate computer), with the game's sound and music off. Unless it is `fresh`,
  * it is past the title page and knows the Jester already (D-093).
@@ -33,6 +43,17 @@ async function openPage(browser: Browser, opts: BrowserContextOptions = {}, spee
   const ctx = await browser.newContext(opts);
   open.push(ctx);
   await ctx.addInitScript((known) => {
+    window.rectOf = (el) => {
+      const probe = document.body.appendChild(document.createElement('div'));
+      probe.style.cssText = 'position: fixed; width: 10px; zoom: 2';
+      const wide = probe.getBoundingClientRect().width;
+      probe.remove();
+      const r = el.getBoundingClientRect();
+      if (wide === 20) return r;
+      let z = 1;
+      for (let e: Element | null = el; e; e = e.parentElement) z *= Number(getComputedStyle(e).zoom);
+      return new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
+    };
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     if (!known) return;
     sessionStorage.setItem('jg-entered', '1');
@@ -298,7 +319,9 @@ for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
     expect(box.x + box.width).toBeLessThanOrEqual(w);
     await panel.getByRole('checkbox', { name: 'Sound' }).check();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wizard.sound.v2')!).muted)).toBe(false);
-    await page.mouse.click(w / 2, h - 8);
+    // On a phone with a finger (Playwright's Firefox sends no pointerdown for a mouse on a touch screen).
+    if (w < 1000) await page.touchscreen.tap(w / 2, h - 8);
+    else await page.mouse.click(w / 2, h - 8);
     await expect(panel).toHaveCount(0);
 
     // The Menu: three buttons, and small ones for the rest. All of it is in sight.
@@ -718,6 +741,19 @@ for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
     expect(await inView('.seat')).toHaveLength(5);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+    // The room behind the table reaches the frame of the page on all four sides (D-105).
+    const bare = await page.evaluate(() => {
+      const page = document.querySelector('.parchment')!;
+      const r = page.getBoundingClientRect();
+      const [l, t] = [r.left + page.clientLeft + 2, r.top + page.clientTop + 2];
+      const [x, y] = [l + page.clientWidth - 4, t + page.clientHeight - 4];
+      const style = document.head.appendChild(document.createElement('style'));
+      style.textContent = '.table-scene, .table-scene * { pointer-events: auto !important; }'; // so that they can be found
+      const out = [[l, t], [x, t], [l, y], [x, y]].filter(([a, b]) => !document.elementsFromPoint(a!, b!).some((e) => e.closest('.table-scene')));
+      style.remove();
+      return out;
+    });
+    expect(bare).toEqual([]);
     // The turn wheel has its place above the prompt: it never lies over a name plate or a played card.
     const covered = await page.evaluate(() => {
       const wheel = document.querySelector('.turn-wheel');
@@ -817,7 +853,8 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
         Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
       box.forEach((b, i) => {
         for (let j = 0; j < i; j++) if (hit(b, box[j]!)) out.push(`cards ${j} and ${i} overlap`);
-        const rank = cards[i]!.querySelector('.tl, .pc-letter')?.querySelector('b')?.getBoundingClientRect();
+        const letter = cards[i]!.querySelector('.tl, .pc-letter')?.querySelector('b');
+        const rank = letter && window.rectOf(letter);
         if (rank && seats.some((s) => hit(rank, s))) out.push(`the rank of card ${i} is hidden`);
         // On the table, inside its rim; yours at the near side, everybody else's farther away.
         const [dx, dy] = [b.left + b.width / 2 - arena.left - x!, b.top + b.height / 2 - arena.top - y!];
@@ -1250,7 +1287,20 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     const text = page.locator('.trump-reveal.face .reveal-text');
     await expect(text).toHaveText(/is trump|No trump/, { timeout: 6_000 });
     const title = (await text.locator('b').innerText()).trim();
+    // The end of its flight: how far the middle of the card is from the small picture it turns into.
+    const missed = page.evaluate(() => new Promise<number>((done) => {
+      let last = Infinity;
+      const look = () => {
+        const [card, pic] = [document.querySelector('.reveal-card'), document.querySelector('.trump-pic .pcard')];
+        if (!card || !pic) return done(last);
+        const [a, b] = [window.rectOf(card), window.rectOf(pic)];
+        last = Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
+        requestAnimationFrame(look);
+      };
+      look();
+    }));
     await expect(page.locator('.trump-spot.landed')).toBeVisible({ timeout: 6_000 });
+    expect(await missed).toBeLessThan(40);
     await expect(page.locator('.trump-reveal')).toHaveCount(0);
     // At its place: the turned-up card itself, small (D-083).
     await expect(page.locator('.trump-pic .pcard')).toBeVisible();
@@ -1263,7 +1313,8 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
       const seen = await page.evaluate(() => {
         const tag = document.querySelector('.winning-tag');
         const says = tag?.textContent ?? '';
-        const won = document.querySelector('.trick figure.won .cardwrap')?.getBoundingClientRect();
+        const card = document.querySelector('.trick figure.won .cardwrap');
+        const won = card && window.rectOf(card);
         const t = tag?.getBoundingClientRect();
         return { says, tags: document.querySelectorAll('.winning-tag').length, marked: document.querySelectorAll('.trick figure.best').length,
           off: won && t ? Math.abs(won.left + won.width / 2 - t.left - t.width / 2) : null };
