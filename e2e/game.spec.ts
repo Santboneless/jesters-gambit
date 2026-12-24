@@ -100,7 +100,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
 
   // The score sheet (the cup in the top bar) lists the finished round.
   await ana.getByRole('button', { name: 'Scoreboard' }).click();
-  await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
+  await expect(ana.locator('#score-sheet thead [data-round]')).toHaveCount(1);
   await ana.getByRole('button', { name: 'Resume game' }).click();
 
   // Wait until a human must act (so nothing changes any more), then crash the server.
@@ -116,7 +116,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
   for (const p of [ana, ben]) await expect(p.getByText('Connection lost, reconnecting…')).toBeHidden({ timeout: 30_000 });
   expect(await handOf(ana)).toEqual(before);
   await ana.getByRole('button', { name: 'Scoreboard' }).click();
-  await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
+  await expect(ana.locator('#score-sheet thead [data-round]')).toHaveCount(1);
   await ana.getByRole('button', { name: 'Resume game' }).click();
   await autoplay(ana, 3);
   await autoplay(ben, 3);
@@ -446,8 +446,15 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('+ Pearl & Onyx (black)').click();
-  await page.getByLabel('Cards per colour').selectOption('8');
-  await page.getByLabel('Rounds').selectOption('3');
+  // Numbers to type in: too low becomes the lowest, too high the highest (D-103).
+  const cards = page.getByLabel('Cards per colour');
+  for (const [typed, becomes] of [['2', '5'], ['99', '30'], ['8', '8']] as const) {
+    await cards.fill(typed);
+    await cards.press('Enter');
+    await expect(cards).toHaveValue(becomes);
+  }
+  await page.getByLabel('Rounds').fill('3');
+  await page.getByLabel('Rounds').blur(); // leaving the field is enough
   await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 3')).toBeVisible();
@@ -848,7 +855,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
     for (let i = 0; i < 600 && (samples < 12 || !longBot()); i++) {
       await page.waitForTimeout(50);
       const snap = await page.evaluate(() => {
-        const wheel = document.querySelector('.turn-wheel:not(.out)');
+        const wheel = document.querySelector('.turn-wheel');
         if (!wheel) return null;
         const box = (e: Element) => {
           const r = e.getBoundingClientRect();
@@ -884,6 +891,30 @@ for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
     expect(longBot(), [...seen].join(', ')).toBe(true);
   });
 }
+
+test('the turn wheel stays while the turn passes, and rolls on (D-102)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.turn-wheel')).toBeVisible({ timeout: 20_000 });
+  await page.evaluate(() => {
+    const w = window as unknown as { wheel: { gone: number; names: Set<string> } };
+    w.wheel = { gone: 0, names: new Set() };
+    const look = () => {
+      const now = document.querySelector('.turn-wheel .tw-name.now');
+      if (now) w.wheel.names.add(now.textContent!);
+      // Only between rounds, when nobody has to move, it may be gone.
+      else if (!document.querySelector('.table-overlay, .herald, .trump-reveal') && document.querySelector('.actionbar .wheel-slot') && !document.querySelector('.trick-note')) w.wheel.gone++;
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  await autoplay(page, 2);
+  await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
+  const seen = await page.evaluate(() => { const w = (window as unknown as { wheel: { gone: number; names: Set<string> } }).wheel; return { gone: w.gone, names: w.names.size }; });
+  expect(seen.gone).toBeLessThan(10); // the last trick is won, the results come
+  expect(seen.names).toBe(4);
+});
 
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, FAST);
@@ -1053,22 +1084,35 @@ test('title page (D-093): every visit starts there, a newcomer meets the Jester 
   expect(errors).toEqual([]);
 });
 
-test('the Jester speaks word by word (D-099): the bubble keeps its size and is never empty, a click or Space brings the rest', async ({ browser }) => {
+test('the Jester speaks letter by letter (D-102): the bubble keeps its size and is never empty, a click or Space brings the rest', async ({ browser }) => {
   const page = await openPage(browser, {}, 0.4); // slowly, to see him in the middle of a sentence
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
   await page.getByRole('button', { name: /Start the tutorial/ }).click();
   const say = page.locator('.coach-say');
   const next = page.locator('.coach-next');
-  /** How many of his words can be seen, of how many; and the height of the bubble. */
-  const now = () => say.evaluate((el) => {
-    const words = [...el.querySelectorAll('.said')];
-    return { seen: words.filter((w) => Number(getComputedStyle(w).opacity) > 0.5).length, of: words.length, height: (el as HTMLElement).offsetHeight };
-  });
+  /** How many of his letters can be seen, of how many; and the height of the bubble. */
+  const now = () => say.evaluate((el) => ({
+    seen: el.querySelector('.said')?.textContent?.length ?? 0, of: el.querySelector('.spoken')?.textContent?.length ?? 0, height: (el as HTMLElement).offsetHeight,
+  }));
   await expect(say).toContainText('Welcome to my table!');
   const first = await now();
   expect(first.seen).toBeLessThan(first.of / 2);
   await expect.poll(async () => (await now()).seen).toBeGreaterThan(first.seen);
+  // One at a time: never a whole word at once.
+  const steps = await say.evaluate((el) => new Promise<number>((done) => {
+    let was = el.querySelector('.said')!.textContent!.length;
+    let most = 0;
+    let looks = 0;
+    const look = () => {
+      const is = el.querySelector('.said')!.textContent!.length;
+      most = Math.max(most, is - was);
+      was = is;
+      if (++looks < 25) requestAnimationFrame(look); else done(most);
+    };
+    requestAnimationFrame(look);
+  }));
+  expect(steps).toBeLessThanOrEqual(3);
   await expect(next).toBeHidden(); // he hasn't finished
   await say.click();
   const all = await now();

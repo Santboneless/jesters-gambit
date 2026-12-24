@@ -170,7 +170,7 @@ public sealed partial class Table : IScreen {
         for (int k = g.Seats - 1; k >= 0; k--) Seat((me + k) % g.Seats);
         Notes();
         Trick();
-        if (!results) { Hand(); if (!Announcing) Panel(); }
+        if (!results) { Hand(); Panel(ms); }
         Reveal();
         Herald();
         if (results) {
@@ -180,6 +180,7 @@ public sealed partial class Table : IScreen {
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         TopBar();
         fight?.Bar(this);
+        app.Particles.Show(false);
         Popup();
         Keys();
         Menus();
@@ -259,6 +260,7 @@ public sealed partial class Table : IScreen {
             var text = Words.Signed(delta);
             float w = d.Width(text, 18) + 14, up = 1 - (float)Math.Clamp((now - scoresAt) / 300, 0, 1);
             var q = new Box(b.X + 2, b.Y - 25 + up * 14, w, 25);
+            if (fight is not null && q.Y < l.Arena.Y - 4) q = new(b.X - w + 3 + up * 14, b.Y + 8, w, 25); // under the life bars: beside the plate
             d.Sheet(q, Light, 2, 0);
             d.Text(text, q.Cx, q.Cy, 18, delta >= 0 ? Green : Red, .5f);
         }
@@ -283,8 +285,11 @@ public sealed partial class Table : IScreen {
         if (n > 6) { d.Text($"{won} of {bid}", x, y, 16, won > bid ? Red : Ink); return; }
         for (int i = 0; i < n; i++) {
             var b = new Box(x + i * 14, y - 6, 11, 11);
-            d.Sheet(b, i < Math.Min(bid, won) ? Gold : i < bid ? Light : "#e8b9a8", 2, 0);
-            if (i >= bid) { d.Text("×", b.Cx + .5f, b.Cy, 14, Red, .5f, Face.Bold); }
+            d.Sheet(b, i < Math.Min(bid, won) ? Gold : i < bid ? Light : Red, 2, 0);
+            if (i < bid) continue;
+            // One too many: a cross on red.
+            for (float k = 0; k < 6; k++) { d.Fill(b.X + 2 + k, b.Y + 2 + k, 2, 1.01f, Cream); d.Fill(b.X + 7 - k, b.Y + 2 + k, 2, 1.01f, Cream); }
+            d.Fill(b.X + 7.5f, b.Y + 8, 1.5f, 1, Cream); d.Fill(b.X + 2, b.Y + 8, 1.5f, 1, Cream);
         }
     }
     /// <summary>The line below: team, whose cards are played, a changed bid, your side bet, cards this player can't see.</summary>

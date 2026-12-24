@@ -145,6 +145,12 @@ public sealed unsafe partial class Draw(nint r) {
         var d = turn == 0 ? Snap(b.X, b.Y, b.W, b.H) : new RectF(Sx(b.X), Sy(b.Y), b.W * zoom * K, b.H * zoom * K);
         if (turn == 0) SDL_RenderCopyF(R, p.T, null, &d); else SDL_RenderCopyExF(R, p.T, null, &d, turn, null, 0);
     }
+    /// <summary>A part of a texture, its pixels as they are.</summary>
+    public void Part(nint t, Rect from, Box b) {
+        Tone(t, 1, null);
+        var to = new RectF(Sx(b.X), Sy(b.Y), b.W * zoom * K, b.H * zoom * K);
+        SDL_RenderCopyF(R, t, &from, &to);
+    }
     /// <summary>A small picture; made smaller than it is, it is smoothed, so that no row of it disappears.</summary>
     public void Put(string name, Box b, double a = 1, Color? tone = null, double turn = 0) {
         var p = Pic(name);

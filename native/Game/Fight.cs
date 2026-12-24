@@ -22,7 +22,7 @@ public sealed class Fight {
     // What the bars show: so many rounds, and the numbers of the last blow.
     int shown;
     double blowAt = -1e9;
-    float you, his;
+    readonly Life you, his;
     string say;
     double sayAt;
     Battle seen;
@@ -32,7 +32,7 @@ public sealed class Fight {
         Tips = Words.Battle(boss, level);
         Badges = [.. boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {t.Title}", t.Text)]))];
         seen = state = new(boss, Battle.Players(boss, app.Save.Name), []);
-        (you, his) = (boss.Life.You, boss.Life.Boss);
+        (you, his) = (new(boss.Life.You), new(boss.Life.Boss));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }
     string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
@@ -54,13 +54,34 @@ public sealed class Fight {
         if (Diced && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 1500); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;
+        if (since < 0) return;
         bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400;
-        float To(float at, float goal, double ms) => since < 0 ? at : at + (goal - at) * (1 - MathF.Exp(-(float)ms / 130));
-        double step = Math.Min(100, now - last);
-        last = now;
-        (you, his) = (To(you, seen.YourLife, step), To(his, fallen ? 0 : seen.BossLife, step));
+        var (yours, bosses) = Bars();
+        Move(you, seen.YourLife, yours, false);
+        Move(his, fallen ? 0 : seen.BossLife, bosses, true);
+        void Move(Life l, int to, Box bar, bool boss) {
+            float from = l.At(now);
+            if (l.Set(to, now)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
+        }
     }
-    double last;
+    /// <summary>What a bar shows: it runs evenly to its new length.</summary>
+    sealed class Life(int most) {
+        public const double Ms = 700;
+        public readonly int Most = most;
+        float from = most, to = most;
+        double since = -1e9;
+        public float At(double now) => from + (to - from) * (float)Math.Clamp((now - since) / Ms, 0, 1);
+        public bool Set(float goal, double now) {
+            if (goal == to) return false;
+            (from, to, since) = (At(now), goal, now);
+            return true;
+        }
+    }
+    /// <summary>Where the two bars are: yours, and the boss's.</summary>
+    (Box You, Box Boss) Bars() {
+        float w = app.Draw.W - 56, half = (w - 84) / 2;
+        return (new Box(28, 119, half, 16).Grow(-3), new Box(28 + w - half, 119, half, 16).Grow(-3));
+    }
     void Speak(string when, double at) => (say, sayAt) = (Pick(when), at);
     /// <summary>What the boss has to say about a round.</summary>
     string Remark(Battle before, Battle now, RoundResult r, Player[] players) {
@@ -81,14 +102,12 @@ public sealed class Fight {
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
         double t1 = (now - blowAt) / 1900;
-        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you, seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, 0, t1);
-        Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his, seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
+        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, 0, t1);
+        Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
-        var face = Box.Mid(b.Cx, b.Cy, 54, 50);
+        var face = Box.Mid(b.Cx, b.Cy, 72, 66);
         d.Sheet(face, "#2a2030", 3, 0);
-        d.Clip(face.Grow(-3));
-        d.Card(Story.CardOf(Boss), b.Cx - 4, b.Cy + 12, .42f, drop: 0);
-        d.Unclip();
+        d.Portrait(Story.CardOf(Boss), face.Grow(-3));
         // What it says, beside its seat.
         double since = now - sayAt;
         if (since < 0 || (since > 4600 && !Over)) return;
@@ -100,14 +119,7 @@ public sealed class Fight {
         d.Triangles([(q.X - 13, q.Y + 17, Ink), (q.X + 2, q.Y + 6, Ink), (q.X + 2, q.Y + 28, Ink)]);
         d.Sheet(q, "#fffaf0", 3, 2);
         d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
-        // Word by word; every line is where it will be from the start.
-        int said = (int)(since / 110) + 1, n = 0;
-        var lines = d.Lines(say, size, 300);
-        for (int i = 0; i < lines.Length && n < said; i++) {
-            var line = lines[i].Split(' ');
-            d.Text(string.Join(' ', line.Take(said - n)), q.X + 15, q.Y + 9 + (i + .5f) * size * 1.2f, size, Ink);
-            n += line.Length;
-        }
+        d.Speak(say, q.X + 15, q.Y + 9, 300, size, 1.2f, since);
     }
     static void Side(Draw d, Box b, string name, float shown, int life, int max, Color light, Color dark, bool right, int hit, int healed, double t) {
         d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
@@ -117,16 +129,14 @@ public sealed class Fight {
         d.Sheet(bar, "#3a2b33", 3, 0);
         var inner = bar.Grow(-3);
         void Fill(float share, Color c, float y, float h) => d.Fill(right ? inner.R - inner.W * share : inner.X, inner.Y + y, inner.W * share, h, c);
-        // What was just lost stays white for a moment.
-        float now = Math.Clamp(shown / max, 0, 1);
-        if (hit > 0 && t < .5) Fill(Math.Clamp((life + hit) / (float)max, 0, 1), Light, 0, 10);
+        float now = Math.Clamp(shown / max, 0, 1), end = Math.Clamp(life / (float)max, .02f, .88f);
         Fill(now, light, 0, 4.5f); Fill(now, dark, 4.5f, 5.5f);
-        if (hit > 0 && t < .2 && (int)(t * 40) % 2 == 0) d.Fill(inner, White.At(.8));
         if (hit <= 0 && healed <= 0) return;
         using var _ = d.With(t < .1 ? (float)t * 10 : t > .7 ? (float)(1 - t) / .3f : 1);
-        float x = right ? b.X + b.W * .25f : b.R - b.W * .25f, y = bar.Cy - (float)Math.Min(1, t * 2) * 14;
+        float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (float)Math.Min(1, t * 2) * 12;
+        x += (right ? -1 : 1) * 30;
         if (hit > 0) d.Outlined($"−{hit}", x, y, 32, "#ffe9a8", Ink, 3);
-        if (healed > 0) d.Outlined($"+{healed}", x + 64, y, 32, "#9be38d", Ink, 3);
+        if (healed > 0) d.Outlined($"+{healed}", x + (right ? 1 : -1) * 64, y, 32, "#9be38d", Ink, 3);
     }
 
     /// <summary>What the last round did, in a line.</summary>

@@ -1,7 +1,7 @@
 // Game settings for the setup screens (solo and the online lobby).
 // On show: the base game, in a few lines. Behind the "Additional game modes and options" button: the modes, big tables
 // (7–12 players), deck and length, changes to the base rules, and Wizard Extreme. Read-only without onChange.
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
 import { deckOptions } from '@wizard/shared-types';
@@ -22,6 +22,25 @@ function RuleToggle(props: { checked: boolean; disabled: boolean; onChange: (v: 
         <b>{say(props.title)}</b>
         <span className="rule-desc">{say(props.checked ? props.on : props.off)}</span>
       </span>
+    </label>
+  );
+}
+
+/** A number to type in; empty means the usual one. Too low becomes the lowest, too high the highest (D-103). */
+function NumberField({ label, value, usual, least, most, disabled, onChange }: { label: string; value: number | null; usual: string; least: number; most: number; disabled: boolean; onChange: (n: number | null) => void }) {
+  const [text, setText] = useState(value === null ? '' : String(value));
+  useEffect(() => setText(value === null ? '' : String(value)), [value]);
+  const done = () => {
+    const n = text === '' ? null : Math.min(most, Math.max(least, Number(text)));
+    setText(n === null ? '' : String(n));
+    if (n !== value) onChange(n);
+  };
+  return (
+    <label className="deck-row">
+      <span className="deck-label">{label}</span>
+      <input className="number-field" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={text} placeholder={usual} disabled={disabled}
+        onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/\D/g, ''))} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); }} />
+      <span className="muted small">{least} to {most}</span>
     </label>
   );
 }
@@ -233,25 +252,10 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
             </label>
           ))}
         </div>
-        <label className="deck-row">
-          <span className="deck-label">Cards per colour</span>
-          <select value={s.cardsPerColour ?? ''} disabled={ro}
-            onChange={(e) => set({ cardsPerColour: e.target.value === '' ? null : Number(e.target.value) })}>
-            <option value="">Standard</option>
-            {Array.from({ length: MAX_CARDS_PER_COLOUR - MIN_CARDS_PER_COLOUR + 1 }, (_, i) => i + MIN_CARDS_PER_COLOUR).map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </label>
-        <label className="deck-row">
-          <span className="deck-label">Rounds</span>
-          <select value={s.rounds ?? ''} disabled={ro} onChange={(e) => set({ rounds: e.target.value === '' ? null : Number(e.target.value) })}>
-            <option value="">Standard ({limits?.standard ?? '–'})</option>
-            {Array.from({ length: limits?.most ?? 0 }, (_, i) => i + 1).filter((n) => n !== limits?.standard).map((n) => (
-              <option key={n} value={n}>{n}</option>
-            ))}
-          </select>
-        </label>
+        <NumberField label="Cards per colour" value={s.cardsPerColour} usual="Standard" least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={ro}
+          onChange={(n) => set({ cardsPerColour: n })} />
+        <NumberField label="Rounds" value={s.rounds} usual={`Standard (${limits?.standard ?? '–'})`} least={1} most={limits?.most ?? 1} disabled={ro || !limits}
+          onChange={(n) => set({ rounds: n === limits?.standard ? null : n })} />
       </fieldset>
       {playerCount === 12 && (
         <fieldset className="rule-choice">

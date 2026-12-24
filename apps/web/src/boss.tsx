@@ -26,14 +26,15 @@ import {
 import type { Battle, Blows, Boss, BossId, BossLines, Card, Difficulty, GameState, RoundResult } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
-import { cardURL } from './art/cardart.ts';
+import { faceURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
 import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CardBack, PixelCard } from './art/PixelCard.tsx';
-import { reducedMotion, useTimers } from './art/motion.ts';
+import { reducedMotion, useCountUp, useTimers } from './art/motion.ts';
 import { loadName } from './connection.ts';
 import { play } from './fx/audio.ts';
+import { lifeEffect } from './fx/cardfx.ts';
 import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { Summon } from './summon.tsx';
@@ -519,26 +520,33 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
   return (
     <section className={`battle-bar ${fierce ? 'fierce' : ''} ${boss.secret ? 'secret' : ''}`} aria-label="Life">
       <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={blow?.toYou ?? 0} blow={blow?.round ?? 0} />
-      <Tip className="battle-face" label={`${boss.name}: rules of this battle`} tips={tips} wide onPin={onPin}><img src={cardURL(bossCard(boss))} alt="" draggable={false} /></Tip>
+      <Tip className="battle-face" label={`${boss.name}: rules of this battle`} tips={tips} wide onPin={onPin}><img src={faceURL(bossCard(boss))} alt="" draggable={false} /></Tip>
       <Life who="boss" name={boss.name} now={blow?.fallen ? 0 : b.boss} max={b.max.boss} hit={blow?.toBoss ?? 0} healed={blow?.healed ?? 0} blow={blow?.round ?? 0} />
       {say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id} role="status"><Spoken text={say.text} /></p>}
     </section>
   );
 }
 
+/** The bar takes this long to its new length (.life-fill in styles.css), and crumbles on the way (D-102). */
+const LIFE_MS = 700;
 function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'boss'; name: string; now: number; max: number; hit: number; healed?: number; blow: number }) {
   const share = now / max;
+  const bar = useRef<HTMLSpanElement>(null);
+  const was = useRef(share);
+  useEffect(() => {
+    if (bar.current && was.current !== share) lifeEffect(bar.current, was.current, share, who, LIFE_MS);
+    was.current = share;
+  }, [share]); // eslint-disable-line react-hooks/exhaustive-deps
+  const shown = useCountUp(now, LIFE_MS);
   return (
     <div className={`life ${who} ${share <= 0.3 ? 'low' : ''}`}>
       <span className="life-name">{name}</span>
-      <span className="life-num"><b>{now}</b> / {max}</span>
-      <span className="life-bar" role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>
-        <span className="life-lost" style={{ width: `${share * 100}%` }} />
+      <span className="life-num"><b>{shown}</b> / {max}</span>
+      <span className="life-bar" ref={bar} role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>
         <span className="life-fill" style={{ width: `${share * 100}%` }} />
-        {hit > 0 && <span className="life-flash" key={blow} />}
       </span>
       {(hit > 0 || healed > 0) && (
-        <span className="life-hit" key={`h${blow}`} aria-hidden="true">
+        <span className="life-hit" key={`h${blow}`} aria-hidden="true" style={{ [who === 'you' ? 'left' : 'right']: `${Math.min(88, Math.max(2, share * 100))}%` }}>
           {hit > 0 && <b>−{hit}</b>}{healed > 0 && <b className="heal">+{healed}</b>}
         </span>
       )}

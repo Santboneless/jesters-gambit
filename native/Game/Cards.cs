@@ -23,7 +23,7 @@ public sealed unsafe partial class Draw {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
         return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
     }
-    void ForgetCards() { limbs.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
+    void ForgetCards() { limbs.Clear(); portraits.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
 
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
@@ -78,15 +78,30 @@ public sealed unsafe partial class Draw {
     }
 
     void Outline() { Fill(2, 0, CardW - 4, CardH, Ink); Fill(0, 2, CardW, CardH - 4, Ink); }
-    void Paint(Card c, bool empty) {
-        var fig = Art.Of(c);
-        var px = Art.Paint(fig.Scene, Art.CardW, c, .2);
+    /// <summary>The picture of a card as it is drawn, 48 x 70 pixels: no frame, no number, no name.</summary>
+    Pixels Scene(Card c, bool empty) {
+        var px = Art.Paint(Art.Of(c).Scene, Art.CardW, c, .2);
         if (!empty) foreach (var l in Limbs(c)) if (!l.P.Alt)
             for (int y = 0; y < l.Px.H; y++) for (int x = 0; x < l.P.W; x++) {
                 int v = l.Px.Px[y * l.P.W + x], tx = x + l.P.X0 - Art.O, ty = y + l.P.Y0 - Art.O + Art.FigRow;
                 if (v != 0 && tx >= 0 && ty >= 0 && tx < Art.CardW && ty < Art.CardH) px.Px[ty * Art.CardW + tx] = v;
             }
-        var scene = Texture(px);
+        return px;
+    }
+    readonly Dictionary<(int, Suit), Picture> portraits = [];
+    /// <summary>A character's face, cut out of its card (portraits.ts).</summary>
+    public void Portrait(Card c, Box b) {
+        if (!portraits.TryGetValue(Look(c), out var face)) {
+            var (all, (x0, y0), (w, h)) = (Scene(c, false), Art.FaceOf(c), Art.FaceSize);
+            var px = new int[w * h];
+            for (int y = 0; y < h; y++) Array.Copy(all.Px, (y0 + y) * all.W + x0, px, y * w, w);
+            portraits[Look(c)] = face = Texture(new(w, h, px));
+        }
+        Put(face, b);
+    }
+    void Paint(Card c, bool empty) {
+        var fig = Art.Of(c);
+        var scene = Texture(Scene(c, empty));
         bool wizard = c.Kind == Kind.Wizard;
         var s = c.IsNumber ? Art.Of(c.Suit) : wizard ? new Tint("", "#f4c542", "#a3621b", "#fff2b0", White) : new Tint("", "#7a55b0", "#3a2566", "#cfb3f3", White);
         Color deep = c.IsNumber ? s.Dark.Mix("#140c22", .5) : wizard ? "#2a1546" : "#241540";

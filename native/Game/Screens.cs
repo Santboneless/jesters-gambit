@@ -284,9 +284,15 @@ public sealed class FreePlay(App app) : Page(app) {
             y += 47;
         }
         Line("extra", "Extra colours", o.Extra switch { 0 => "None", 1 => "+ Pearl (white)", _ => "+ Pearl & Onyx (black)" }, o.Extra > 0, o.Extra < 2, s => o.Extra += s);
-        Line("per", "Cards per colour", o.PerColour is { } p ? $"{p}" : "Standard", o.PerColour is not null, o.PerColour is null or < Engine.Setup.MaxCards, s => o.PerColour = o.PerColour is null ? Engine.Setup.MinCards : s < 0 && o.PerColour == Engine.Setup.MinCards ? null : o.PerColour + s);
+        // Numbers to type in; the arrows do it too. Too low becomes the lowest, too high the highest (D-103).
+        void Typed(string id, string title, ref int? value, int usual, int least, int most) {
+            D.Text(title, right, y + 20, 19, Ink);
+            if (Ui.Number(id, new(right + 170, y, col - 170, 40), ref value, usual, least, most)) Fix();
+            y += 47;
+        }
+        Typed("per", "Cards per colour", ref o.PerColour, Usual(), Engine.Setup.MinCards, Engine.Setup.MaxCards);
         var (standard, most) = Lengths();
-        Line("rounds", "Rounds", o.Rounds is { } r ? $"{r}" : $"Standard ({standard})", (o.Rounds ?? standard) > 1, (o.Rounds ?? standard) < most, s => { int n = (o.Rounds ?? standard) + s; o.Rounds = n == standard ? null : n; });
+        Typed("rounds", "Rounds", ref o.Rounds, standard, 1, most);
         string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced: 1–27, 6 Wizards, 6 Jesters", "More specials: 1–26, 8 and 8", "Fewer specials: 1–28, 4 and 4"];
         int deck = Array.IndexOf(decks, o.Preset);
         if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", about[deck], deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
@@ -302,6 +308,11 @@ public sealed class FreePlay(App app) : Page(app) {
         if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { var (n, l) = (o.Players, o.Level); App.Options = new() { Players = Math.Min(n, 6), Level = l }; Then = () => App.Go(new FreePlay(App) { more = true }); }
         Ui.First("done");
         if (Ui.Pressed(Key.Esc)) more = false;
+    }
+    /// <summary>How many cards a colour has if nobody chooses a number.</summary>
+    int Usual() {
+        var was = (o.Rounds, o.PerColour);
+        try { (o.Rounds, o.PerColour) = (null, null); return o.Setup().Build().Deck.MaxRank; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return 13; } finally { (o.Rounds, o.PerColour) = was; }
     }
     (int Standard, int Most) Lengths() {
         int? was = o.Rounds;
@@ -389,14 +400,12 @@ public sealed class Meet : Page {
         float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
         D.Text(b.Title, x + nw, y + 25, 24, Muted);
         y += 62;
-        // What it says, word by word.
+        // What it says, letter by letter.
         var bubble = new Box(x, y, Math.Min(w, D.Width(line, 22) + 34), D.Height(line, 22, w - 34, 1.15f) + 20);
         D.Triangles([(x - 14, y + 22, Ink), (x + 2, y + 10, Ink), (x + 2, y + 34, Ink)]);
         D.Sheet(bubble, "#fffaf0", 3, 0);
         D.Triangles([(x - 8, y + 22, "#fffaf0"), (x + 4, y + 13, "#fffaf0"), (x + 4, y + 31, "#fffaf0")]);
-        int said = (int)((t - 500) / 110), n = 0;
-        var lines = D.Lines(line, 22, w - 34);
-        for (int i = 0; i < lines.Length && n <= said; i++) { var words = lines[i].Split(' '); D.Text(string.Join(' ', words.Take(said - n + 1)), x + 17, y + 10 + (i + .5f) * 25.3f, 22, Ink); n += words.Length; }
+        D.Speak(line, x + 17, y + 10, w - 34, 22, 1.15f, t - 500);
         y = bubble.B + 12;
         var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
         parts.AddRange(b.Twists.Select(r => ($"Boss rule: {r.Title}", r.Text)));

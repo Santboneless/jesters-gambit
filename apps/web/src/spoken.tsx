@@ -1,53 +1,66 @@
-// Somebody at the table speaks (D-099): the words come one after the other, as if they were being said, instead of standing
-// there all at once. The whole text is on the page from the start and only becomes visible bit by bit (CSS), so the bubble
-// has its size from the first moment, no line jumps, and a screen reader reads it in one go.
+// Somebody at the table speaks (D-099, D-102): the letters come one after the other, as if they were being said, instead of
+// standing there all at once. The whole text is on the page from the start, what is still to come is only invisible (CSS),
+// so the bubble has its size from the first moment, no line jumps, and a screen reader reads it in one go.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { reducedMotion } from './art/motion.ts';
 
-/** Milliseconds for a letter: clearly faster than anybody reads, slow enough to be seen. */
-const LETTER_MS = 17;
+/** Milliseconds for a letter: a little faster than anybody reads, slow enough to watch them come. */
+const LETTER_MS = 26;
 /** He takes a breath after these. */
-const BREATH: Record<string, number> = { '.': 230, '!': 230, '?': 230, ':': 160, ',': 90, ';': 90 };
+const BREATH: Record<string, number> = { '.': 230, '!': 230, '?': 230, '…': 230, ':': 150, ',': 90, ';': 90 };
 
 type Part = string | { b: string };
-type Bit = { text: string; at: number };
-/** The text in small pieces, a word or half a long one, with the moment each of them is said; part by part. */
-export function bits(parts: readonly Part[]): { parts: Bit[][]; end: number } {
+const plain = (p: Part) => (typeof p === 'string' ? p : p.b);
+/** The moment each letter is said, in ms. A breath only where a word ends: not in "3.5" or in the middle of "…". */
+export function moments(text: string): number[] {
   let at = 0;
-  const out = parts.map((part) => {
-    const said: Bit[] = [];
-    for (const word of (typeof part === 'string' ? part : part.b).match(/\s*\S+\s*$|\s*\S+/g) ?? []) {
-      const cut = word.trim().length > 7 ? Math.ceil(word.length / 2) : word.length;
-      for (const text of [word.slice(0, cut), word.slice(cut)]) {
-        if (!text) continue;
-        said.push({ text, at });
-        at += text.length * LETTER_MS;
-      }
-      at += BREATH[word.trim().at(-1) ?? ''] ?? 0;
-    }
+  return [...text].map((ch, i, all) => {
+    const said = at;
+    at += LETTER_MS + (/\s/.test(all[i + 1] ?? ' ') ? (BREATH[ch] ?? 0) : 0);
     return said;
   });
-  return { parts: out, end: at };
 }
 
 /**
  * `text`: what is said; `{ b: … }` is bold. `wait`: starts this much later. `all`: everything at once (the listener is
- * faster). `onSaid`: the last word is out. Give it a `key` for every new sentence.
+ * faster). `onSaid`: the last letter is out. Give it a `key` for every new sentence.
  */
 export function Spoken({ text, wait = 0, all = false, onSaid }: { text: string | readonly Part[]; wait?: number; all?: boolean; onSaid?: () => void }) {
   const parts = typeof text === 'string' ? [text] : text;
-  const said = useMemo(() => bits(parts), [JSON.stringify(parts)]); // eslint-disable-line react-hooks/exhaustive-deps
+  const whole = parts.map(plain).join('');
+  const at = useMemo(() => moments(whole), [whole]);
   const [still] = useState(reducedMotion);
   const now = all || still;
+  const [n, setN] = useState(0);
   useEffect(() => {
-    const t = setTimeout(() => onSaid?.(), now ? 0 : wait + said.end);
-    return () => clearTimeout(t);
-  }, [said, now]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (now) {
+      setN(at.length);
+      const t = setTimeout(() => onSaid?.(), 0);
+      return () => clearTimeout(t);
+    }
+    let raf = 0;
+    let start = 0;
+    let shown = 0;
+    const step = (t: number) => {
+      start ||= t + wait;
+      while (shown < at.length && at[shown]! <= t - start) shown++;
+      setN(shown);
+      if (shown < at.length) raf = requestAnimationFrame(step);
+      else onSaid?.();
+    };
+    raf = requestAnimationFrame(step);
+    return () => cancelAnimationFrame(raf);
+  }, [at, now]); // eslint-disable-line react-hooks/exhaustive-deps
+  // `n` counts letters as people see them ([...text]), so that no emoji is cut in half.
+  let from = 0;
   return (
-    <span className={now ? 'spoken all' : 'spoken'}>
-      {said.parts.map((part, i) => {
-        const words = part.map((b, j) => <span key={j} className="said" style={{ animationDelay: `${wait + b.at}ms` }}>{b.text}</span>);
-        return typeof parts[i] === 'string' ? <Fragment key={i}>{words}</Fragment> : <b key={i}>{words}</b>;
+    <span className="spoken">
+      {parts.map((part, i) => {
+        const letters = [...plain(part)];
+        const k = Math.max(0, Math.min(letters.length, (now ? Infinity : n) - from));
+        from += letters.length;
+        const out = <><span className="said">{letters.slice(0, k).join('')}</span><span className="unsaid">{letters.slice(k).join('')}</span></>;
+        return typeof part === 'string' ? <Fragment key={i}>{out}</Fragment> : <b key={i}>{out}</b>;
       })}
     </span>
   );

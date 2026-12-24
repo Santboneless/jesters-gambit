@@ -216,6 +216,56 @@ public sealed unsafe class Ui(Draw d) {
         if (on) d.Frame(b.Grow(3), 3, Draw.Blue);
     }
 
+    // A number that is being typed: which, what is there so far, whether the next digit begins it anew, when it was last drawn.
+    string? editing;
+    string draft = "";
+    bool anew;
+    double drawnAt;
+    /// <summary>
+    /// A number: typed in, or one more or less with the arrows. `usual`: what it is when there is none (null). What is typed
+    /// too low becomes the lowest, too high the highest. Returns whether it changed.
+    /// </summary>
+    public bool Number(string id, Box b, ref int? value, int usual, int least, int most) {
+        var was = value;
+        int? Made(int n) { n = Math.Clamp(n, least, most); return n == usual ? null : n; }
+        int at = value ?? usual, step = 0;
+        d.Sheet(b, Draw.Light, 3, 0);
+        foreach (int side in (int[])[-1, 1]) {
+            var a = new Box(side < 0 ? b.X : b.R - 44, b.Y, 44, b.H);
+            if (Button($"{id}{(side < 0 ? "-" : "+")}", a, "", Look.Wood, side < 0 ? at > least : at < most, inside: (q, c) => {
+                float s = side * 7;
+                d.Triangles([(q.Cx - s, q.Cy - 9, c), (q.Cx - s, q.Cy + 9, c), (q.Cx + s, q.Cy, c)]);
+            })) step = side;
+        }
+        var mid = new Box(b.X + 41, b.Y, b.W - 82, b.H);
+        if (Hit(id, mid)) Focus = id;
+        if (editing == id && Now - drawnAt > 200) editing = null; // left in a hurry
+        bool on = Focus == id && Active;
+        if (on && editing != id) (editing, draft, anew) = (id, value?.ToString() ?? "", true);
+        if (editing == id) {
+            drawnAt = Now;
+            if (on) {
+                foreach (char c in typed) if (char.IsAsciiDigit(c)) { if (anew) draft = ""; anew = false; if (draft.Length < 3) draft += c; }
+                if (keys.Remove(Key.Back)) { draft = anew || draft.Length == 0 ? "" : draft[..^1]; anew = false; }
+                keys.Remove(Key.Space);
+                if (keys.Remove(Key.Enter)) { Focus = null; on = false; }
+            }
+            // What fits counts at once; the rest when the field is left.
+            if (draft.Length == 0) value = null;
+            else if (int.Parse(draft) is var n && (!on || (n >= least && n <= most))) value = Made(n);
+            if (!on) editing = null;
+        }
+        if (step != 0) value = Made(at + step);
+        d.Sheet(mid, on ? "#ffffff" : Hover(id) ? "#fff6dd" : Draw.Light, 3, 0);
+        string text = on ? draft : value?.ToString() ?? $"Standard ({usual})";
+        float w = d.Width(text, 20);
+        if (on && anew && w > 0) d.Fill(mid.Cx - w / 2 - 3, mid.Y + 8, w + 6, mid.H - 16, "#b9cdea");
+        d.Text(text, mid.Cx, mid.Cy, 20, Draw.Ink, .5f);
+        if (on && Now % 1000 < 500) d.Fill(mid.Cx + w / 2 + 2, mid.Y + 10, 2, mid.H - 20, Draw.Ink);
+        if (on) { d.Frame(mid.Grow(3), 3, Draw.Blue); d.Text($"{least} to {most}", mid.R - 12, mid.Cy, 15, Draw.Muted, 1); }
+        return value != was;
+    }
+
     // ---- panels ---------------------------------------------------------------------------------------
     /// <summary>A sheet in the middle of the window over everything else; what it holds goes into the box that comes back.</summary>
     public Box Panel(float w, float h, string? title = null, float dim = .55f) {

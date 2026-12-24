@@ -1,6 +1,6 @@
 // Takes the art over from the web version, so that it is drawn only once: the cards with their characters and moves, the
 // room around the table, the night of the title page, frames and icons. Run it after changing any of them:
-//   node native/tools/bake.mjs        → Game/data/art.bin and the fonts
+//   node native/tools/bake.mjs        → Game/data/art.bin, effects.bin and the fonts
 // It opens the web app's own modules in a browser (npx playwright install chromium) and lets them paint.
 import { spawn } from 'node:child_process';
 import { mkdirSync, writeFileSync } from 'node:fs';
@@ -27,9 +27,9 @@ const browser = await chromium.launch();
 const page = await browser.newPage();
 page.on('pageerror', (e) => { throw e; });
 await page.goto(url);
-const { info, pictures } = await page.evaluate(async (SHAPES) => {
+const { info, pictures, effects } = await page.evaluate(async (SHAPES) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
-  const [cards, moves, pixel, data, room, hall, sky] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts'].map(load));
+  const [cards, moves, pixel, data, room, hall, sky, faces, fx] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts'].map(load));
   const pictures = [];
   const add = (name, img) => {
     let s = '';
@@ -76,6 +76,42 @@ const { info, pictures } = await page.evaluate(async (SHAPES) => {
     grid(`suit/${s}`, data.SUIT_ICONS[pixel.ART_SUIT[s]].rows, { ...data.PALETTE, S: c.main, s: c.dark, L: c.light });
     return { id: s, name: pixel.SUIT_NAME[s], ...c };
   });
+
+  // ---- the effects of the moves: the little drawings that fly about, and for every card what is thrown when. Each effect is
+  // run a few times with a clock of its own, because it throws dice too. The three marks stand for the suit's colours (Particles.cs).
+  const MARK = { S: '#010203', L: '#010204', T: '#010205' };
+  for (const [name, { rows, colours }] of Object.entries(fx.SPRITES)) {
+    if (name.includes(':')) continue;
+    grid(`fx/${name}`, rows, { K: '#1d1622', ...Object.fromEntries(Object.entries(colours).map(([k, v]) => [k, MARK[v] ?? v])) });
+  }
+  const RUNS = 3;
+  const both = (v) => (v === undefined ? undefined : typeof v === 'number' ? [v, v] : v);
+  const SHAPE = {
+    puffs: (x, y, n, o) => ({ x, y, n, ...o }), sparks: (x, y, n, o) => ({ x, y, n, ...o }), throw: (name, x, y, n, o) => ({ name, x, y, n, ...o }), ring: (x, y, rad, o) => ({ x, y, rad, ...o }),
+    slash: (x, y, rad, a0, a1, o) => ({ x, y, rad, a0, a1, ...o }), bolt: (x, y, x1, y1, o) => ({ x, y, x1, y1, ...o }), beam: (x, y, dir, len, o) => ({ x, y, dir, len, ...o }),
+    glow: (x, y, rad, col, o = {}) => ({ x, y, rad, ramp: [col], ...o }), cracks: (x, y, n, o) => ({ x, y, n, ...o }), shout: (name, x, y, o) => ({ name, x, y, ...o }),
+  };
+  const record = (key) => {
+    const mv = moves.MOVES[key];
+    const f = Object.create(fx.Fx.prototype);
+    const calls = [];
+    const plans = [];
+    let t = 0;
+    Object.assign(f, { ms: mv.ms, hit: mv.ms * mv.hit, back: false, c: { main: '@m', dark: '@d', light: '@l', tint: '@t' }, magic: ['#ffffff', '@t', '@l', '@m', '@d'], at: (ms, fn) => plans.push([Math.max(ms, t), fn]) });
+    for (const [what, shape] of Object.entries(SHAPE)) f[what] = (...a) => {
+      const { life, ...o } = shape(...a);
+      calls.push(JSON.parse(JSON.stringify({ t: Math.round(t), is: what, back: f.back || undefined, life: both(life), ...o }), (_, v) => (typeof v === 'number' ? r3(v) : v)));
+    };
+    fx.EFFECTS[key](f);
+    while (plans.length) {
+      plans.sort((a, b) => a[0] - b[0]);
+      const [ms, fn] = plans.shift();
+      t = ms;
+      fn();
+    }
+    return calls;
+  };
+  const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[k] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
 
   // ---- the room around the table, for some shapes of the window; in battles the table lies lower
   const P = 3;
@@ -138,7 +174,8 @@ const { info, pictures } = await page.evaluate(async (SHAPES) => {
     add(`tex/${t}`, g.getImageData(0, 0, img.width, img.height));
   }
   const { stars, windows, smoke, flags, look, ground } = night;
-  return { info: { codes: cards.CODES, fixed: cards.FIXED, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: look.lit, cloud: look.cloud, flag: look.flag, mist: look.sky[5] } }, pictures };
+  const portraits = { size: [faces.PORTRAIT.w, faces.PORTRAIT.h], else: faces.FACE_ELSE, ...Object.fromEntries(Object.entries(faces.FACES).filter(([k]) => !k.includes(':'))) };
+  return { effects, info: { faces: portraits, codes: cards.CODES, fixed: cards.FIXED, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: look.lit, cloud: look.cloud, flag: look.flag, mist: look.sky[5] } }, pictures };
 }, SHAPES);
 await browser.close();
 process.kill(-server.pid);
@@ -169,4 +206,7 @@ for (const { name, w, h, px } of pictures) {
 const whole = Buffer.concat(parts);
 const packed = deflateSync(whole, { level: 9 });
 writeFileSync(new URL('art.bin', out), packed);
+const played = deflateSync(JSON.stringify(effects), { level: 9 });
+writeFileSync(new URL('effects.bin', out), played);
+console.log(`the effects: ${(played.length / 1024).toFixed(0)} KB`);
 console.log(`${Object.keys(info.cards).length} cards, ${pictures.length} pictures: ${(packed.length / 1024).toFixed(0)} KB (${(whole.length / 1048576).toFixed(1)} MB unpacked)`);
