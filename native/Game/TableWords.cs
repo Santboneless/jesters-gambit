@@ -91,17 +91,17 @@ public sealed partial class Table {
             if (betOn is { } on) {
                 f.Break();
                 Say(f, $"{NameOf(on)} wins", 18, Ink, 40);
-                for (int t = 0; t <= g.Round; t++) { int n = t; Press(f, $"tricks:{t}", $"{t}", () => bet = new(on, n), bet?.Tricks == t ? Desktop.Look.Gold : Desktop.Look.Paper, w: 40, h: 40, size: 18, move: false); }
+                for (int t = 0; t <= g.Cards; t++) { int n = t; Press(f, $"tricks:{t}", $"{t}", () => bet = new(on, n), bet?.Tricks == t ? Desktop.Look.Gold : Desktop.Look.Paper, w: 40, h: 40, size: 18, move: false); }
             }
             f.Break();
             Say(f, "Your bid", 18, Ink, 46);
         }
         int? never = Bot.Forbidden(v);
-        for (int b = 0; b <= g.Round; b++) {
+        for (int b = 0; b <= g.Cards; b++) {
             int n = b;
-            Press(f, $"bid:{b}", $"{b}", () => Mine(new Move.Bid(n, bet)), on: b != never && !locked && (betOn is null || bet is not null), w: g.Round > 14 ? 42 : 48, h: 47, size: 24);
+            Press(f, $"bid:{b}", $"{b}", () => Mine(new Move.Bid(n, bet)), on: b != never && !locked && (betOn is null || bet is not null), w: g.Cards > 14 ? 42 : 48, h: 47, size: 24);
         }
-        if (never is >= 0 && never <= g.Round) { f.Break(); Say(f, $"{never} is not allowed: the bids may not add up to {g.Round}.", 16, Muted); }
+        if (never is >= 0 && never <= g.Cards) { f.Break(); Say(f, $"{never} is not allowed: the bids may not add up to {g.Cards}.", 16, Muted); }
     }
 
     void Sword(Flow f, bool mine) {
@@ -114,7 +114,7 @@ public sealed partial class Table {
         int own = g.Bids[me]!.Value;
         if (tutor is null) Say(f, $"Change one bid by any amount: yours moves twice as far. Your bid: {own}.", 16, Muted);
         f.Break();
-        int[] Deltas(int s) => [.. Enumerable.Range(-g.Round, 2 * g.Round + 1).Where(x => v.AdjustProblem(s, x) is null)];
+        int[] Deltas(int s) => [.. Enumerable.Range(-g.Cards, 2 * g.Cards + 1).Where(x => v.AdjustProblem(s, x) is null)];
         for (int k = 1; k < g.Seats; k++) {
             int s = (me + k) % g.Seats;
             Press(f, $"sword:{s}", $"{NameOf(s)} ({g.Bids[s]})", () => swordAt = s, swordAt == s ? Desktop.Look.Gold : Desktop.Look.Paper, Deltas(s).Length > 0, h: 40, size: 17);
@@ -194,10 +194,10 @@ public sealed partial class Table {
     /// <summary>The sum of the bids against the cards in hand: under, somebody gets tricks nobody wants; over, there is a fight for them.</summary>
     float BidMeter(float x) {
         int[] bids = [.. g.Bids.OfType<int>()];
-        int sum = bids.Sum(), diff = sum - g.Round;
+        int sum = bids.Sum(), diff = sum - g.Cards;
         var verdict = bids.Length == 0 ? "no bids" : diff == 0 ? "even" : diff < 0 ? $"{-diff} under" : $"{diff} over";
         Color back = bids.Length == 0 ? Light : diff == 0 ? "#f6e3a6" : diff < 0 ? "#dbe6f2" : "#f4d3c8", ink = bids.Length == 0 || diff == 0 ? Muted : diff < 0 ? Blue : Red;
-        var text = $"Bids {sum} · Cards {g.Round} · ";
+        var text = $"Bids {sum} · Cards {g.Cards} · ";
         float tw = d.Width(text, 18), w = tw + d.Width(verdict, 18) + 24;
         d.Sheet(new(x, 28, w, 36), back, 2, 0);
         d.Text(text, x + 12, 46, 18, Ink);
@@ -315,7 +315,7 @@ public sealed partial class Table {
             if (!tutor.Own) return;
             Press(f, "finish", "Finish the tutorial", tutor.Finish, Desktop.Look.Gold);
             Press(f, "retry", "Try it again", again);
-        } else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Round + 1, "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        } else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
         else if (deal is not null) deal.Ends((text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w), f.Break);
         else if (fight is null) {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);

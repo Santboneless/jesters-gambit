@@ -4,21 +4,21 @@ import { chooseBotMove, createRng, getPlayerView, roundSeed } from '../../packag
 import { YOU, dayToPlay, localDay, newDaily, nextStep, readDays, resultLine, resultOf, resumeDaily, withGame, yourMove } from '../../apps/web/src/daily.ts';
 
 /** With the simple player this day ends in a dice duel between you and a bot (apps/web/test/daily.test.ts). */
-const TIE = '2027-08-16';
+const TIE = '2027-02-04';
 const EVE = '2026-12-24';
 
 /** How you play. simple: a fair share of the tricks, the first card allowed, the lowest number left for the die. */
 const PLAYERS = {
   simple(v) {
     const taken = Object.values(v.duel?.guesses ?? {});
-    return v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.round / 4) }
+    return v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.handSize / 4) }
       : v.phase === 'duel' ? { type: 'duelGuess', guess: [1, 2, 3, 4].find((n) => !taken.includes(n)) }
       : { type: 'play', cardId: v.legalCardIds[0] };
   },
   any(v, dice) {
     const one = (list) => list[Math.floor(dice() * list.length)];
     const taken = Object.values(v.duel?.guesses ?? {});
-    return v.phase === 'bidding' ? { type: 'bid', bid: Math.floor(dice() * (v.round + 1)) }
+    return v.phase === 'bidding' ? { type: 'bid', bid: Math.floor(dice() * (v.handSize + 1)) }
       : v.phase === 'duel' ? { type: 'duelGuess', guess: one(Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => !taken.includes(n))) }
       : { type: 'play', cardId: one(v.legalCardIds) };
   },
@@ -59,17 +59,17 @@ export function* dailyLines({ describe, hash, moveCode }) {
 
   // Saved data, whole and damaged: what is read, whose turn it is on the next day, and how far the game gets with it.
   let d = newDaily(EVE, 'Ana');
-  while (d.game.round < 5) d = nextStep(d) ?? yourMove(d, PLAYERS.simple(getPlayerView(d.game, YOU))).daily;
+  while (d.game.round < 3) d = nextStep(d) ?? yourMove(d, PLAYERS.simple(getPlayerView(d.game, YOU))).daily;
   const { moves, steps } = d;
   const day = (more) => JSON.stringify({ [EVE]: { moves, steps, ...more } });
-  const result = { points: -10, hits: 3, rounds: 9 };
+  const result = { points: -10, hits: 3, rounds: 4 };
   const saved = [
     kept(d), day({ result }), ...[0, -5, 1e12, 1.5, '9', null].map((s) => day({ steps: s })),
     // A move that is not possible, of the wrong kind, too many, or none at all.
     ...['no such card', '', 'Z', 'H99', '1', 1, 99, -1, 1.5, 1e10, null, true, [], {}].flatMap((bad) => [5, 6, 7].map((at) => day({ moves: moves.with(at, bad) }))),
     day({ moves: [...moves, ...moves] }), day({ moves: [] }), day({ moves: '?' }), day({ moves: { 0: 1 } }),
     '', '{', 'null', '7', '"x"', 'true', '[]', '[1,2]', `{"${EVE}":null}`, `{"${EVE}":5}`, `{"${EVE}":[]}`, '{"2026-13-24":{"moves":[],"steps":0}}', '{"today":{"moves":[],"steps":0}}', '{"2026-12-24 ":{"moves":[0],"steps":0}}',
-    `{"${EVE}":{"moves":[0,"x",null,1],"steps":"9","result":{"points":"many"}}}`, `{"${EVE}":{"moves":"?","result":{"points":-10,"hits":3,"rounds":9}}}`, `{"${EVE}":{"moves":[0],"steps":2.0,"result":{"points":1.5,"hits":3,"rounds":9}}}`,
+    `{"${EVE}":{"moves":[0,"x",null,1],"steps":"9","result":{"points":"many"}}}`, `{"${EVE}":{"moves":"?","result":{"points":-10,"hits":3,"rounds":4}}}`, `{"${EVE}":{"moves":[0],"steps":2.0,"result":{"points":1.5,"hits":3,"rounds":4}}}`,
     `{"${EVE}":{"moves":[0],"result":7}}`, `{"${EVE}":{"moves":[0],"result":[1,2,3]}}`, `{"${EVE}":{"moves":[1]},"${EVE}":null}`, `{"${EVE}":{"moves":[1]},"${EVE}":{"moves":[0]}}`,
     `{"2026-12-23":{"moves":[1],"steps":3},"${EVE}":{"moves":[0],"steps":1},"2026-12-25":{"moves":[],"steps":4}}`,
     JSON.stringify(withGame(Object.fromEntries(Array.from({ length: 80 }, (_, i) => [localDay(new Date(2026, 7, i + 1, 12)), { moves: [i % 2], steps: i }])), d)),

@@ -78,11 +78,13 @@ for (let g = 0; g < games; g++) {
     const o = { forbid: maybe(0.3), std: maybe(0.35), trump: !maybe(0.25), after: !maybe(0.25), dealer: any(n), preset: n === 12 && !extra.length && !cpc ? ['balanced', 'proportional', 'conservative'][any(3)] : undefined };
     const options = { playerCount: n, forbidBidSumEqualsHandSize: o.forbid, trumpRule: o.std ? 'standard' : 'leadEachTrick', mayTrumpInsteadOfFollowing: o.trump, colourAfterWizardLead: o.after, firstDealer: o.dealer, modifiers: m, ...(extra.length ? { extraSuits: extra } : {}), ...(cpc ? { cardsPerColour: cpc } : {}), ...(o.preset ? { preset: o.preset } : {}) };
     const all = createConfig(options).rounds;
+    // One game in eight deals any number of cards in any order, as the daily deal does (D-122).
+    const hands = maybe(0.125) ? Array.from({ length: 4 }, () => 1 + any(Math.min(all, 9))) : null;
     const rounds = Math.min(all, maybe(0.3) ? all : 4 + any(5));
-    s = createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), config: createConfig({ ...options, rounds }), seed });
+    s = createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), config: createConfig({ ...options, ...(hands ? { hands } : { rounds }) }), seed });
     const levels = s.players.map(() => ['easy', 'medium', 'hard'][any(3)]);
     const bits = (m.halfBlind ? 1 : 0) | (m.teams ? 2 : 0) | (m.sideBets ? 4 : 0) | (m.doubleEdge ? 8 : 0) | (m.doubleEdgeOnce ? 16 : 0) | (m.chaos ? 32 : 0) | (m.wild ? 64 : 0);
-    head = `F ${n} ${bits} ${rounds} ${o.dealer} ${o.forbid ? 1 : 0}${o.std ? 1 : 0}${o.trump ? 1 : 0}${o.after ? 1 : 0} ${extra.length} ${cpc ?? '-'} ${o.preset ?? '-'} ${levels.map((l) => l[0]).join('')}`;
+    head = `F ${n} ${bits} ${hands ? hands.join() : rounds} ${o.dealer} ${o.forbid ? 1 : 0}${o.std ? 1 : 0}${o.trump ? 1 : 0}${o.after ? 1 : 0} ${extra.length} ${cpc ?? '-'} ${o.preset ?? '-'} ${levels.map((l) => l[0]).join('')}`;
     bot = (id) => ({ level: levels[s.players.findIndex((p) => p.id === id)], persona: undefined });
   }
   const steps = [];

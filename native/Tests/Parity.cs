@@ -75,8 +75,9 @@ static class Parity {
                 at = 5;
             } else {
                 int n = int.Parse(w[1]), extra = int.Parse(w[6]);
+                int[]? hands = w[3].Contains(',') ? [.. w[3].Split(',').Select(int.Parse)] : null;
                 var config = new Setup {
-                    Players = n, Mods = (Mods)int.Parse(w[2]), Rounds = int.Parse(w[3]), FirstDealer = int.Parse(w[4]), ForbidEvenBids = w[5][0] == '1', TrumpRule = w[5][1] == '1' ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
+                    Players = n, Mods = (Mods)int.Parse(w[2]), Rounds = hands is null ? int.Parse(w[3]) : null, Hands = hands, FirstDealer = int.Parse(w[4]), ForbidEvenBids = w[5][0] == '1', TrumpRule = w[5][1] == '1' ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
                     MayTrump = w[5][2] == '1', ColourAfterWizard = w[5][3] == '1', Extra = extra == 0 ? [] : extra == 1 ? [Suit.White] : [Suit.White, Suit.Black], CardsPerColour = w[7] == "-" ? null : int.Parse(w[7]), Preset = w[8] == "-" ? null : w[8],
                 }.Build();
                 g = Game.Start(Enumerable.Range(0, n).Select(i => new Player($"p{i}", $"P{i}")), config, uint.Parse(w[10]));

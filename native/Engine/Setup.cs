@@ -9,6 +9,8 @@ public sealed record Setup {
     public int? CardsPerColour { get; init; }
     public int? Wizards { get; init; }
     public int? Rounds { get; init; }
+    /// <summary>Instead of `Rounds`: how many cards each round deals, in this order.</summary>
+    public int[]? Hands { get; init; }
     public bool ForbidEvenBids { get; init; }
     public TrumpRule TrumpRule { get; init; }
     public bool MayTrump { get; init; } = true;
@@ -22,7 +24,7 @@ public sealed record Setup {
 
     /// <summary>The usual number of rounds, and the most this deck allows.</summary>
     public (int Standard, int Most) Limits() {
-        var c = (this with { Rounds = null }).Build();
+        var c = (this with { Rounds = null, Hands = null }).Build();
         return (c.Rounds, Math.Min(MaxRounds, c.Deck.Size / c.Players));
     }
 
@@ -62,8 +64,13 @@ public sealed record Setup {
         // A bigger deck doesn't make the game longer by itself (D-068).
         int rounds = Rounds ?? Math.Min(most, big ? ExpandedRounds : Original.Size / Players);
         if (rounds < 1 || rounds > most) throw new ArgumentException($"1 to {most} rounds");
+        if (Hands is { } h) {
+            if (Rounds is not null) throw new ArgumentException("give either the rounds or the cards of each round");
+            if (h.Length is 0 or > MaxRounds || h.Any(c => c < 1 || c > most)) throw new ArgumentException($"every round deals 1 to {most} cards");
+            rounds = h.Length;
+        }
         return new() {
-            Players = Players, Expanded = big, Preset = preset, Deck = deck, Rounds = rounds, ForbidEvenBids = ForbidEvenBids, TrumpRule = TrumpRule,
+            Hands = Hands, Players = Players, Expanded = big, Preset = preset, Deck = deck, Rounds = rounds, ForbidEvenBids = ForbidEvenBids, TrumpRule = TrumpRule,
             MayTrump = MayTrump, ColourAfterWizard = ColourAfterWizard, FirstDealer = FirstDealer, Mods = Mods,
         };
     }
