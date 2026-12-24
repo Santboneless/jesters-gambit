@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page, Route } from '@playwright/test';
 import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
@@ -1318,6 +1318,111 @@ test('"How to play" that does not load (D-107): it opens after trying again, and
   await expect(page.getByRole('button', { name: 'Start the tutorial' })).toBeVisible();
   await page.locator('.guide-back').click();
   await expect(page.locator('.home')).toBeVisible();
+});
+
+/**
+ * "How to play" doesn't load on this page. From then on `line` says what happens to its file and to the look at the server
+ * (HEAD): they come, they fail, or they hang. `asked`: how often the file was asked for since then.
+ */
+async function lostRules(page: Page) {
+  const line = { file: 'fail' as 'ok' | 'fail' | 'hang', look: 'ok' as 'ok' | 'fail' | 'hang', asked: 0, release: () => {} };
+  const released = new Promise<void>((done) => { line.release = done; });
+  const answer = async (r: Route, how: 'file' | 'look') => {
+    if (line[how] === 'hang') await released;
+    // The page may have given up on it meanwhile.
+    await (line[how] === 'fail' ? r.abort() : r.fallback()).catch(() => {});
+  };
+  await page.route('**/assets/part-rules-*.js', (r) => { line.asked++; return answer(r, 'file'); });
+  await page.route(`${server.url}/`, (r) => (r.request().method() === 'HEAD' ? answer(r, 'look') : r.fallback()));
+  return line;
+}
+/** Marks this page: `false` later on means that it was loaded again. */
+const mark = (page: Page) => page.evaluate(() => { (window as unknown as { __same: boolean }).__same = true; });
+const same = (page: Page) => page.evaluate(() => !!(window as unknown as { __same?: boolean }).__same);
+
+test('"Try again", then "Back" while it still tries (D-119): the page is not loaded again under a new game', async ({ browser }) => {
+  const page = await openPage(browser);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await mark(page);
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: 'Set up a game' }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+  line.file = 'ok';
+  line.release();
+  await page.waitForTimeout(1500); // it would be loaded again half a second after the click at the latest
+  expect(await same(page)).toBe(true);
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+});
+
+test('"Try again" while the line stalls or drops (D-119): it says so, and the page is not loaded again', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const again = page.getByRole('button', { name: 'Try again' });
+  const still = page.getByRole('heading', { name: 'Still no connection' });
+  await expect(again).toBeVisible();
+  await mark(page);
+  // The server was there a moment ago, but the file never comes, and then the server doesn't answer either.
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await again.click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  line.look = 'hang';
+  await expect(still).toBeVisible();
+  await expect(again).toBeVisible();
+  expect(await same(page)).toBe(true);
+  // It is there again.
+  Object.assign(line, { file: 'ok', look: 'ok' });
+  line.release();
+  await again.click();
+  await expect(page.getByRole('button', { name: 'Start the tutorial' })).toBeVisible();
+});
+
+test('"Try again" while the line drops during the downloads (D-119): the page stays', async ({ browser }) => {
+  const page = await openPage(browser);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await mark(page);
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  Object.assign(line, { file: 'fail', look: 'fail' });
+  line.release();
+  await expect(page.getByRole('heading', { name: 'Still no connection' })).toBeVisible();
+  expect(await same(page)).toBe(true);
+});
+
+test('"How to play" that does not load over a solo game (D-119): it opens once the page is loaded again after the game', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  const line = await lostRules(page);
+  const rules = async () => {
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    await expect(page.getByText('Round 1 / 15')).toBeVisible();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'How to play' }).click();
+  };
+  await page.goto(`${server.url}/#free`);
+  await rules();
+  await expect(page.getByRole('alert')).toContainText('Your game is still there');
+  // The connection comes back only after a while.
+  await page.keyboard.press('Enter');
+  Object.assign(line, { file: 'ok', asked: 0 });
+  await expect.poll(() => line.asked).toBeGreaterThan(0); // POLL
+  await page.waitForTimeout(500);
+  await page.reload();
+  await rules();
+  await expect(page.locator('.guide-back')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
 const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
