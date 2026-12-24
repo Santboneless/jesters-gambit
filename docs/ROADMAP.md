@@ -1,5 +1,7 @@
 # Roadmap: solo edition
 
+> **What is open now is in [PLAN.md](PLAN.md).** This page keeps the way here: the gates (last updated in November), the ideas behind the experimental rules and, at the end, the [progress log](#progress-log).
+
 The full team plan is in `docs/planning/Wizard_Online_Project_Roadmap_and_Team_Plan.docx`. It assumes **4 people × 6–8 h/week for 16 weeks (~478 h)**. This page adapts it for **one person now, friends later**. The milestones, the scope gate and the definition of done stay exactly as in the plan. What changes is that milestones become **sequential gates instead of calendar weeks**.
 
 ## Honest capacity check
@@ -51,14 +53,9 @@ In three days the project went from an empty repo to a friends beta that has bee
 | **M7 · Pilot release** | Hosted build, help page, known limitations, next-version backlog | ⚪ P02 |
 | **M8 · Experimental modifiers** | The modifiers in [Experimental features](#experimental-features-after-m5) can be switched on in the lobby, combine as listed, and have engine tests | ⚪ ideas only. Same scope gate: nothing here starts before M5 |
 
-## Your next sessions
+## What is next
 
-1. **Commit and push this week's work (15 min).** Sound, music, pacing fixes, bots and docs are in your folder but not yet committed. Check that CI is green on GitHub.
-2. **Next game night (1 h).** Try the new pacing, sounds, music and bots with friends (add a bot to fill a seat, test a disconnect); note the music/effects balance and anything confusing, in GitHub issues or the progress log.
-3. **M3 is code-complete** (score sheet F04, dice duel F06). Try both at the next game night.
-4. **H02, first deploy (≈ 30 min).** Follow `docs/DEPLOY.md`: Fly account, `fly launch --copy-config --no-deploy`, create the volume, `fly deploy`. Then play the next game night on the fixed address.
-5. **Before going public:** check that "Jester's Gambit" is free as a trademark and domain; rights review.
-6. **Then the 7–12 mode:** the 12-player phone layout (X02), figures for ranks 14–27, and the numbers-vs-bands question (Q3).
+In [PLAN.md](PLAN.md): what needs testing, fixing, adding and deciding, and how to take something.
 
 ## Working solo: lightweight routine
 
@@ -69,9 +66,9 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 ## When friends join
 
-1. Send them `CONTRIBUTING.md`. Setup takes about 10 minutes.
+1. Send them [PLAN.md](PLAN.md), and `CONTRIBUTING.md` if they write code. Setup takes about 10 minutes.
 2. Give each person one role from the plan (A game/backend, B multiplayer/platform, C frontend, D product/UX/QA) and update the table in `CONTRIBUTING.md`. A good first handoff is **C (frontend)** or **B (multiplayer)**, because the package boundaries keep their work separate from yours.
-3. Start the weekly 30-minute sync from the plan (§11) and the mid-week async update on the board.
+3. Start the weekly 30-minute sync from the plan (§11) and the mid-week async update in the issues.
 
 ## Experimental features (after M5)
 
@@ -271,4 +268,5 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-101 | The desktop game in C#, step 2 of 4: free play with every option and the whole story mode can be played, with mouse or keyboard, in any window shape. No sound yet. Built for Windows and Linux on GitHub, where it plays itself once through |
 | 2026-12-24 | D-102, D-103 | After the first test of the C# version, in both versions: portraits of the bosses, life bars that crumble instead of flashing, words letter by letter, a turn wheel that stays, numbers to type in, the scoreboard with the players at the side. 55 browser tests |
 | 2026-12-24 | D-104 | The desktop game in C#, step 3a: sound, music and the effects of all 32 cards, taken over from the web version; a sound panel and the M key |
+| 2026-12-24 | – | [PLAN.md](PLAN.md): what is open for testers, coders and deciders, with a Playtest form for issues; the outdated to-do list on this page is gone |
 | 2026-12-24 | D-116 | The desktop game in C#: the bosses' entrances, you against the boss, and the Wizard's own entrance with his second life, with sound; any key or click skips them (NEW-3) |
