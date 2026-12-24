@@ -253,6 +253,7 @@ public sealed unsafe partial class Draw(nint r) {
         if (string.IsNullOrWhiteSpace(t)) return Measure(t, px, f) / K;
         if (!words.TryGetValue((t, px, f), out var w)) {
             var s = TTF_RenderUTF8_Blended(Font(f, px), t, White);
+            if (s == 0) return Measure(t, px, f) / K; // nothing to see in it: a name may hold anything
             byte* q = (byte*)s; // SDL_Surface: w, h, pitch and the pixels
             int sw = *(int*)(q + 16), sh = *(int*)(q + 20), pitch = *(int*)(q + 24);
             void* dots = *(void**)(q + 32);

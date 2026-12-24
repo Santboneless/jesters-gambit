@@ -28,6 +28,16 @@ public sealed unsafe class App {
     /// <summary>Puts a text on the clipboard; whether that worked. The test robot keeps it to itself: the clipboard belongs to whoever sits at the computer.</summary>
     public Func<string, bool> Copy = text => SDL_SetClipboardText(text) == 0;
 
+    /// <summary>The first line of what is on the clipboard.</summary>
+    public Func<string> Paste = () => {
+        nint text = SDL_GetClipboardText();
+        var s = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(text) ?? "";
+        SDL_free(text);
+        return s.Trim().Split('\n')[0].Trim();
+    };
+    /// <summary>Your place at a game server (Online.cs).</summary>
+    public readonly Net Net;
+
     /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
     App((int W, int H)? size, bool full, bool wait) {
         Save = new();
@@ -52,6 +62,7 @@ public sealed unsafe class App {
         Particles = new(Draw);
         Effects = new(Particles);
         Sound = new(Save);
+        Net = new(this);
         Ui.OnPress = Pressed;
         var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
@@ -203,12 +214,12 @@ public sealed unsafe class App {
         Draw.Text(Words.About(at), x, y + 56, 17, Muted);
     }
     /// <summary>A question before something is lost.</summary>
-    public void Ask(string title, string text, string yes, char key, Action go, Action no) {
+    public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") {
         var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
         if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
-        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Shut()) no();
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
@@ -248,6 +259,7 @@ public sealed unsafe class App {
                     if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
                     if (key == Key.F4 && alt) { running = false; break; }
                     if (key == 0x40000058) key = Key.Enter; // on the number pad
+                    if (key == 'v' && (mod & 0xC0) != 0) { Ui.TextIn(Paste()); break; }
                     if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
                     break;
                 }
@@ -272,12 +284,14 @@ public sealed unsafe class App {
     void Picture(double now, double ms) {
         Draw.Begin();
         Ui.Begin(now);
+        Net.Update();
         Controller.Update(now);
         Particles.Update(now);
         Effects.Update(now);
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
+        Net.Banner();
         SoundPanel();
         if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);
         // A new screen comes out of the dark.
@@ -305,7 +319,7 @@ public sealed unsafe class App {
             if (last > 0) frames.Add(now - last);
             last = now;
             Events();
-            if (hidden) { Thread.Sleep(50); continue; }
+            if (hidden) { Net.Update(); Thread.Sleep(50); continue; }
             Picture(now, ms);
             if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
@@ -337,20 +351,22 @@ public sealed unsafe class App {
             Console.Error.WriteLine(e);
             if (Arg("--robot") is null) SDL_ShowSimpleMessageBox(0x10, "Jester's Gambit", $"Something went wrong, and the game has to stop.\n\n{e.Message}", 0);
             return 1;
-        } finally { app?.Sound.Close(); SDL_Quit(); }
+        } finally { app?.Net.Close(); app?.Sound.Close(); SDL_Quit(); }
     }
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   online (the online pages) · real [off] (time runs as on a clock: with a server) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
         readonly List<double> costs = [];
         string? tape;
         string copied = "";
+        /// <summary>At a server time can't be hurried.</summary>
+        bool real;
         void Step(int n = 1) {
-            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
         /// <summary>One card on an empty table that shows what it can do.</summary>
         sealed class Stage(App app, Card card) : IScreen {
@@ -400,6 +416,7 @@ public sealed unsafe class App {
             this.folder = folder;
             var clock = Stopwatch.StartNew();
             app.Copy = text => { copied = text; return true; };
+            app.Paste = () => copied;
             foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                 if (line.StartsWith('#')) continue;
                 var w = line.Split(' ', 2, StringSplitOptions.None);
@@ -411,6 +428,8 @@ public sealed unsafe class App {
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
+                    case "real": real = what != "off"; break;
+                    case "online": app.Net.Enter(); Step(); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
                     case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;
@@ -431,7 +450,7 @@ public sealed unsafe class App {
                     case "show": Show(what); break;
                     case "memory": Memory(); break;
                     case "record": app.Sound.Record(what.Length > 0); tape = what; break;
-                    case "say": Console.WriteLine(what); break;
+                    case "say": Console.WriteLine(what.Replace("CODE", app.Net.Room?.Code)); break;
                     case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
                     case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
                     default: throw new InvalidOperationException($"the robot does not know \"{line}\"");

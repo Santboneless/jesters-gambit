@@ -25,18 +25,9 @@ public sealed record RoomRules {
     /// <summary>Wizard Extreme, which this version can't play.</summary>
     public bool Extreme { get; init; }
     /// <summary>What this version doesn't know goes back to the server as it came.</summary>
-    public IReadOnlyDictionary<string, string> Rest { get; init; } = new Dictionary<string, string>();
-
-    /// <summary>The game these rules make with so many players. Throws an ArgumentException if there is none.</summary>
-    public Setup Setup(int players) {
-        var all = new Setup {
-            Players = players, Mods = Mods, Rounds = Rounds, ForbidEvenBids = ForbidEvenBids, TrumpRule = TrumpRule, MayTrump = MayTrump, ColourAfterWizard = ColourAfterWizard,
-            Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = players == 12 ? Preset : null,
-        };
-        return Rounds is null && Short ? all with { Rounds = all.ShortRounds() } : all;
-    }
+    public string Rest { get; init; } = "{}";
 }
-public sealed record Room(string Code, bool InGame, RoomPlayer[] Players, RoomRules Rules);
+public sealed record RoomView(string Code, bool InGame, RoomPlayer[] Players, RoomRules Rules);
 
 /// <summary>What the server says. Two more kinds are not from the server: the line is there, the line is gone.</summary>
 public abstract record Said {
@@ -44,7 +35,7 @@ public abstract record Said {
     public sealed record Lost : Said;
     /// <summary>You have a seat. The token leads back to it later: it is a secret, and belongs into the save file only.</summary>
     public sealed record Joined(string Code, string You, string Token) : Said;
-    public sealed record RoomIs(Room Room) : Said;
+    public sealed record RoomIs(RoomView Room) : Said;
     /// <summary>`Game`: null in the lobby, and in Wizard Extreme. `NextRound`: ms until the next round is dealt. `Id` and `BotRounds` are for your statistics (D-110).</summary>
     public sealed record GameIs(Game? Game, int You, bool Extreme, double? NextRound, string? Id, int[] BotRounds) : Said;
     /// <summary>`Code`: for the program, `Why`: for the player. `Action`: the move that was refused.</summary>
@@ -61,10 +52,10 @@ public static class Wire {
     public const int NameMax = 20, CodeLength = 4;
     static readonly string[] levels = ["easy", "medium", "hard"];
 
-    /// <summary>A name from somebody else: no line breaks and the like, and not too long.</summary>
+    /// <summary>A name from somebody else: no line breaks, nothing invisible, no curly brackets (they colour words on the screen), and not too long.</summary>
     public static string Clean(string? name) {
-        var s = new string([.. (name ?? "").Where(c => !char.IsControl(c))]).Trim();
-        return s.Length <= NameMax ? s : s[..(char.IsHighSurrogate(s[NameMax - 1]) ? NameMax - 1 : NameMax)];
+        var s = new string([.. (name ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator)).Select(c => c switch { '{' => '(', '}' => ')', _ => c })]).Trim();
+        return s.Length == 0 ? "?" : s.Length <= NameMax ? s : s[..(char.IsHighSurrogate(s[NameMax - 1]) ? NameMax - 1 : NameMax)];
     }
 
     // ---- what comes in --------------------------------------------------------------------------------
@@ -90,7 +81,7 @@ public static class Wire {
         var (game, you) = Game.Seen(view);
         return new(game, you, false, next, id, away);
     }
-    static Room ReadRoom(JsonElement r) {
+    static RoomView ReadRoom(JsonElement r) {
         static bool Is(JsonElement of, string name) => of.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
         return new(r.GetProperty("code").GetString()!, r.GetProperty("status").GetString() == "inGame", [.. r.GetProperty("players").EnumerateArray().Select(p => {
             int bot = p.TryGetProperty("bot", out var level) && level.ValueKind == JsonValueKind.String ? Array.IndexOf(levels, level.GetString()) : -2;
@@ -105,7 +96,7 @@ public static class Wire {
         return new() {
             Mods = Game.ReadMods(s), Preset = Get("preset")?.GetString() ?? "balanced", Extra = Math.Clamp(Get("extraColours")?.GetInt32() ?? 0, 0, 2), PerColour = Get("cardsPerColour")?.GetInt32(), Rounds = Get("rounds")?.GetInt32(), Short = Is("short"),
             ForbidEvenBids = Is("forbidBidSumEqualsHandSize"), TrumpRule = Get("trumpRule")?.GetString() == "standard" ? TrumpRule.Standard : TrumpRule.LeadEachTrick, MayTrump = Is("mayTrumpInsteadOfFollowing", true), ColourAfterWizard = Is("colourAfterWizardLead", true),
-            Extreme = Get("game")?.GetString() == "extreme", Rest = s.EnumerateObject().Where(p => !known.Contains(p.Name)).ToDictionary(p => p.Name, p => p.Value.GetRawText()),
+            Extreme = Get("game")?.GetString() == "extreme", Rest = $"{{{string.Join(',', s.EnumerateObject().Where(p => !known.Contains(p.Name)))}}}",
         };
     }
 
@@ -146,7 +137,8 @@ public static class Wire {
         j.WriteBoolean("mayTrumpInsteadOfFollowing", r.MayTrump);
         j.WriteBoolean("colourAfterWizardLead", r.ColourAfterWizard);
         j.WriteString("game", r.Extreme ? "extreme" : "classic");
-        foreach (var (name, value) in r.Rest) { j.WritePropertyName(name); j.WriteRawValue(value); }
+        using var rest = JsonDocument.Parse(r.Rest);
+        foreach (var p in rest.RootElement.EnumerateObject()) p.WriteTo(j);
         j.WriteEndObject();
     });
     /// <summary>The answer to the server's ping: some hosts only stay awake while something comes in.</summary>

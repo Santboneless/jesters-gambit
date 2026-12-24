@@ -192,6 +192,8 @@ public sealed class Options {
     public string Preset = "balanced";
     public bool DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum;
 
+    /// <summary>Everything as in the normal game; who plays, and whether it is a short one, stays.</summary>
+    public void Reset() => (Mods, Extra, PerColour, Rounds, Preset, DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum) = (0, 0, null, null, "balanced", false, false, false, false);
     public Setup Setup(int firstDealer = 0) {
         var all = Full(firstDealer);
         return Rounds is null && Short ? all with { Rounds = all.ShortRounds() } : all;
@@ -200,6 +202,10 @@ public sealed class Options {
         Players = Players, Mods = Players % 2 == 0 ? Mods : Mods & ~Mods.Teams, Rounds = Rounds, FirstDealer = firstDealer, ForbidEvenBids = NoSum, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
         MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = Players == 12 && Extra == 0 && PerColour is null ? Preset : null,
     };
+    /// <summary>As they are in an online room.</summary>
+    public void Take(RoomRules r) => (Mods, Extra, PerColour, Rounds, Short, Preset, DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum) = (r.Mods, r.Extra, r.PerColour, r.Rounds, r.Short, r.Preset, r.TrumpRule == TrumpRule.Standard, !r.MayTrump, !r.ColourAfterWizard, r.ForbidEvenBids);
+    /// <summary>For an online room; `old` keeps what can't be chosen here.</summary>
+    public RoomRules Rules(RoomRules old) => old with { Mods = Mods, Extra = Extra, PerColour = PerColour, Rounds = Rounds, Short = Short, Preset = Preset, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick, MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, ForbidEvenBids = NoSum };
     /// <summary>What is switched on, in words.</summary>
     public string[] On => [.. new (bool, string)[] {
         (Players > 6, $"{Players} players"), (Mods.HasFlag(Mods.Wheel), "Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind"), (Mods.HasFlag(Mods.Teams) && Players % 2 == 0, "Teams"), (Mods.HasFlag(Mods.SideBets), "Side bets"),
@@ -212,6 +218,7 @@ public sealed class FreePlay(App app) : Page(app) {
     static string[] names => Daily.Names;
     readonly Options o = app.Options;
     string name = app.Save.Name;
+    readonly OptionSheet sheet = new(app, app.Options);
     bool more;
 
     protected override void Inside() {
@@ -223,7 +230,7 @@ public sealed class FreePlay(App app) : Page(app) {
         Ui.Input("name", new(X, y + 24, 408, 43), ref name, Save.NameMax);
         D.Text("Opponents", X, y + 86, 20, Ink);
         int step = Ui.Step("bots", new(X, y + 100, 408, 43), $"{o.Players - 1} bots ({o.Players} players)", o.Players > 3, o.Players < 12);
-        if (step != 0) { o.Players += step; Fix(); }
+        if (step != 0) { o.Players += step; sheet.Fix(); }
         D.Text("Bot difficulty", X, y + 163, 20, Ink);
         for (int i = 0; i < 3; i++) { var l = (Level)i; var (n, about) = Words.Level(l); if (Ui.Tick($"level:{l}", new(X, y + 176 + i * 87, 408, 81), n, about, o.Level == l, radio: true)) o.Level = l; }
 
@@ -235,9 +242,9 @@ public sealed class FreePlay(App app) : Page(app) {
             D.Fill(right + 18, at + 8, 6, 6, Ink);
             at += D.Para(Theme.Say(rule), right + 34, at, 358, 18, Ink, 1.15f) + 7;
         }
-        D.Para(Theme.Say(Deck()), right + 18, at + 2, 374, 16, Muted, 1.15f);
+        D.Para(Theme.Say(sheet.Deck()), right + 18, at + 2, 374, 16, Muted, 1.15f);
         var on = o.On;
-        var b = new Box(right, box.B + 14 + Length(right, box.B + 14), 408, 60);
+        var b = new Box(right, box.B + 14 + sheet.Length(right, box.B + 14), 408, 60);
         if (Ui.Button("more", b with { H = 54 }, "Additional game modes and options", Desktop.Look.Plum, size: 19)) more = true;
         D.Para(on.Length == 0 ? "All off." : Theme.Say($"On: {string.Join(" · ", on)}"), right, b.B + 6, 408, 17, on.Length == 0 ? Muted : Crimson, 1.15f);
 
@@ -248,10 +255,31 @@ public sealed class FreePlay(App app) : Page(app) {
         Press("back", new(X + w + 12, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
         Ui.First("start");
-        if (more) More();
+        if (more) more = sheet.Show();
     }
+    void Start() {
+        var mine = name.Trim() is { Length: > 0 } typed ? typed : "You";
+        if (mine != "You") App.Save.Name = mine; // "You" is nobody's name when you play online
+        int n = o.Players;
+        var bots = names.ToArray();
+        Random.Shared.Shuffle(bots);
+        var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1])).ToList();
+        // You sit at a random seat among the bots.
+        seats.Insert(Random.Shared.Next(n), new(Battle.You, mine));
+        var level = o.Level;
+        void Deal() => App.Go(new Table(App, Game.Start(seats, o.Setup(Random.Shared.Next(n)).Build(), App.Seed()), _ => (level, null), $"Free play vs {n - 1} bots", Deal));
+        Deal();
+    }
+
+}
+
+/// <summary>The options of a game as they are chosen, for free play and for the host of an online room.</summary>
+public sealed class OptionSheet(App app, Options o) {
+    readonly Draw D = app.Draw;
+    readonly Ui Ui = app.Ui;
+
     /// <summary>Full or short game, side by side (D-108); how much room they take.</summary>
-    float Length(float x, float y) {
+    public float Length(float x, float y) {
         int full, brief;
         try { (full, brief) = (Lengths().Standard, o.Setup().ShortRounds()); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return 0; }
         if (full == brief) return 0; // a tiny deck: there is nothing to choose
@@ -268,30 +296,20 @@ public sealed class FreePlay(App app) : Page(app) {
     /// <summary>Minutes, to the nearest five.</summary>
     static double About(int players, int rounds) => Math.Max(5, Math.Round(Engine.Setup.Minutes(players, rounds) / 5, MidpointRounding.AwayFromZero) * 5);
     /// <summary>A shorter game than was chosen, or another deck, when the choice no longer fits.</summary>
-    void Fix() {
+    public void Fix() {
         try { o.Setup().Build(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { o.Rounds = null; }
     }
-    string Deck() {
+    /// <summary>The deck and the length of the game, in words.</summary>
+    public string Deck() {
         try {
             var c = o.Setup().Build();
             return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
     }
-    void Start() {
-        var mine = name.Trim() is { Length: > 0 } typed ? typed : "You";
-        if (mine != "You") App.Save.Name = mine; // "You" is nobody's name when you play online
-        int n = o.Players;
-        var bots = names.ToArray();
-        Random.Shared.Shuffle(bots);
-        var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1])).ToList();
-        // You sit at a random seat among the bots.
-        seats.Insert(Random.Shared.Next(n), new(Battle.You, mine));
-        var level = o.Level;
-        void Deal() => App.Go(new Table(App, Game.Start(seats, o.Setup(Random.Shared.Next(n)).Build(), App.Seed()), _ => (level, null), $"Free play vs {n - 1} bots", Deal));
-        Deal();
-    }
 
-    void More() {
+    /// <summary>All options, over the page. Returns whether it stays open.</summary>
+    public bool Show() {
+        bool more = true;
         using var _ = Ui.Layer();
         var b = Ui.Panel(Math.Min(D.W - 60, 1240), 716);
         float col = (b.W - 30) / 2, left = b.X, right = b.X + col + 30, y = b.Y;
@@ -349,9 +367,10 @@ public sealed class FreePlay(App app) : Page(app) {
         Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
         Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
-        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { App.Options = new() { Players = Math.Min(o.Players, 6), Level = o.Level, Short = o.Short }; Then = () => App.Go(new FreePlay(App) { more = true }); }
+        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) o.Reset();
         Ui.First("done");
         if (Ui.Pressed(Key.Esc)) more = false;
+        return more;
     }
     /// <summary>How many cards a colour has if nobody chooses a number.</summary>
     int Usual() {

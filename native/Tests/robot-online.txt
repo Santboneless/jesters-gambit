@@ -1,0 +1,67 @@
+# Online, at a server on this computer: node native/tools/online.mjs --game PROGRAM --shots FOLDER
+# SERVER is its address. What begins with "sit" and "crash" is done by that script: a browser player sits down, the server falls over.
+seed 11
+known
+real
+online
+wait 300
+shot o1-no-server
+click name
+type Ana
+click link
+type two words
+shot o2-not-a-link
+key back;key back;key back;key back;key back;key back;key back;key back;key back
+type SERVER
+click follow
+until create
+wait 200
+shot o3-home
+click code
+type abcd
+click join
+wait 300
+shot o4-no-such-room
+click create
+until ready
+wait 300
+shot o5-room
+click copy
+copied SERVER/?room=
+say sit CODE Web1
+say sit CODE Ana
+wait 1000
+click bot:Hard
+click bot:Easy
+wait 300
+click more
+wait 300
+click mod:HalfBlind
+click mod:Teams
+click rounds-
+wait 300
+shot o6-options
+click done
+click ready
+wait 500
+shot o7-same-name
+say rename Ana Web2
+wait 700
+shot o8-everybody
+click guide
+wait 300
+key esc
+until ready
+say crash
+wait 400
+shot o9-line-lost
+until start
+wait 2500
+shot o10-back-again
+key esc
+wait 200
+shot o11-leave
+click yes
+until create
+wait 300
+shot o12-left

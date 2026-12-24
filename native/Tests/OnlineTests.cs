@@ -63,7 +63,7 @@ static class OnlineTests {
             var back = Text(Wire.Rules(r with { Short = true }));
             That(back.Contains("\"magicianStart5\":true") && back.Contains("\"later\":{\"a\":[1,null]}") && back.Contains("\"cardsPerColour\":null") && back.Contains("\"short\":true"), back);
             var again = ((Said.RoomIs)Read(RoomOf(back[(back.IndexOf(':', 14) + 1)..^1]))!).Room.Rules;
-            That(again with { Rest = r.Rest, Short = false } == r, $"{again}\nis not\n{r}");
+            That(again with { Short = false } == r, $"{again}\nis not\n{r}");
         }),
         ("a message that can't be read is refused as a whole, one of an unknown kind is left alone", () => {
             That(Read("""{"t":"emote","from":"a"}""") is null, "an unknown kind");
@@ -73,6 +73,10 @@ static class OnlineTests {
             }
             That(Read("""{"t":"game","view":null}""") is Said.GameIs { Game: null, Extreme: false }, "no game");
             That(Read("""{"t":"game","view":{"kind":"extreme"}}""") is Said.GameIs { Game: null, Extreme: true }, "Wizard Extreme");
+        }),
+        ("a name from somebody else can do no harm on the screen", () => {
+            foreach (var (name, shown) in ((string?, string)[])[(" Ana ", "Ana"), ("a\nb\u202Ec", "abc"), ("{r Eve}", "(r Eve)"), ("\u200B\u200B", "?"), (null, "?"), (new('x', 30), new('x', 20)), (new string('x', 19) + "😀", new('x', 19)), ("Zoë 😀", "Zoë 😀")])
+                That(Wire.Clean(name) == shown, $"{name} is shown as {Wire.Clean(name)}");
         }),
         ("invite links and addresses lead where they do in the browser", () => {
             foreach (var (typed, origin, code) in ((string, string?, string)[])[
@@ -116,7 +120,7 @@ static class OnlineTests {
     sealed class Guest(string origin, string name) : IDisposable {
         public readonly string Name = name;
         public readonly Connection Line = new(origin);
-        public Room? Room;
+        public RoomView? Room;
         public Said.GameIs? Now;
         public Said.Joined? Seat;
         public int Lost, Left, Returned;
