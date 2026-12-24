@@ -1,0 +1,265 @@
+// A game as a chain of states: every move gives a new one (game.ts).
+//   ChooseTrump → Bidding → AdjustBids → Playing → RoundOver → (next round) … → Duel on a tie → GameOver
+// A state is never changed from outside. It knows everything; what a player may see is a View.
+namespace JestersGambit.Engine;
+
+public sealed class Game {
+    public Config Config { get; private set; } = null!;
+    public Player[] Players { get; private init; } = [];
+    public uint Seed { get; private init; }
+    public Phase Phase { get; private set; }
+    public int Round { get; private set; }
+    public int Dealer { get; private set; }
+    int turn;
+    public List<Card>[] Hands { get; private set; } = [];
+    public List<Card> Stock { get; private set; } = [];
+    public Trump Trump { get; private set; }
+    public Wild? Wild { get; private set; }
+    public int?[] Bids { get; private set; } = [];
+    public int[] Won { get; private set; } = [];
+    public List<Played> Table { get; private set; } = [];
+    public int Leader { get; private set; }
+    public List<Trick> Tricks { get; private set; } = [];
+    public int[] Scores { get; private set; } = [];
+    public List<RoundResult> History { get; private set; } = [];
+    public Duel? Duel { get; private set; }
+    /// <summary>Half-blind: the cards each player can't see in their own hand.</summary>
+    public HashSet<Card>[] Hidden { get; private set; } = [];
+    public SideBet?[] SideBets { get; private set; } = [];
+    public int?[] OriginalBids { get; private set; } = [];
+    /// <summary>Double-edged sword: who changes bids, in this order, and the changes so far.</summary>
+    public int[]? AdjustOrder { get; private set; }
+    int adjusted;
+    public List<BidChange> Changes { get; private set; } = [];
+    /// <summary>Chaos: whose hand a player holds, once the hands have passed to the left.</summary>
+    public int[]? HandFrom { get; private set; }
+
+    public const int HalfBlindMax = 3, DoubleEdgeFrom = 3;
+    int N => Players.Length;
+    public int Seats => Players.Length;
+    /// <summary>Who must move, or null between rounds and at the end.</summary>
+    public int? Turn => Phase is Phase.RoundOver or Phase.GameOver ? null : turn;
+    /// <summary>The additional rules of this round: those of the game and the one from the wheel.</summary>
+    public Mods Mods => Config.Mods | Wild switch { Engine.Wild.HalfBlind => Mods.HalfBlind, Engine.Wild.SideBets => Mods.SideBets, Engine.Wild.DoubleEdge => Mods.DoubleEdge, Engine.Wild.Chaos => Mods.Chaos, _ => 0 };
+    bool Has(Mods m) => (Mods & m) != 0;
+
+    Game() { }
+    Game Copy() {
+        var g = (Game)MemberwiseClone();
+        g.Hands = [.. Hands.Select(h => new List<Card>(h))];
+        g.Bids = [.. Bids]; g.Won = [.. Won]; g.Table = [.. Table]; g.Tricks = [.. Tricks]; g.Scores = [.. Scores]; g.History = [.. History];
+        g.SideBets = [.. SideBets]; g.OriginalBids = [.. OriginalBids]; g.Changes = [.. Changes];
+        return g;
+    }
+
+    public static Game Start(IEnumerable<Player> players, Config config, uint seed) {
+        Player[] p = [.. players];
+        if (p.Length != config.Players) throw new ArgumentException($"the rules are for {config.Players} players, not {p.Length}");
+        var g = new Game { Config = config, Players = p, Seed = seed, Scores = new int[p.Length], Dealer = (config.FirstDealer - 1 + p.Length) % p.Length };
+        return g.Deal();
+    }
+    /// <summary>The same game with other rules from here on (a boss that rises again).</summary>
+    public Game With(Mods more) { var g = Copy(); g.Config = Config with { Mods = Config.Mods | more }; return g; }
+    /// <summary>The same table, but these two settle it with the dice (a drawn battle).</summary>
+    public Game WithDuel(params int[] seats) { var g = Copy(); g.Phase = Phase.Duel; g.turn = seats[0]; g.Duel = new(seats, seats, new int?[N], [], null); return g; }
+
+    // ---- a round begins ---------------------------------------------------------------------------------
+    Game Deal() {
+        var g = Copy();
+        g.Round++;
+        g.Dealer = (g.Dealer + 1) % N;
+        var deck = Config.Deck.Cards();
+        new Rng(Rng.Mix(Seed, (uint)g.Round)).Shuffle(deck);
+        g.Hands = [.. Players.Select(_ => new List<Card>(g.Round))];
+        int next = 0;
+        for (int c = 0; c < g.Round; c++) for (int k = 1; k <= N; k++) g.Hands[(g.Dealer + k) % N].Add(deck[next++]);
+        g.Stock = deck[next..];
+        g.Bids = new int?[N]; g.SideBets = new SideBet?[N]; g.OriginalBids = new int?[N]; g.AdjustOrder = null; g.adjusted = 0; g.Changes = []; g.HandFrom = null;
+        g.Won = new int[N]; g.Table = []; g.Tricks = [];
+        g.Leader = (g.Dealer + 1) % N;
+        g.Wild = g.Spin(Wild);
+        g.Hidden = g.Hide();
+        Card? top = g.Round == Config.Rounds || g.Stock.Count == 0 ? null : g.Stock[0];
+        g.Trump = top is { IsNumber: true } t ? new(t, t.Suit, false) : new(top, null, Config.TrumpRule == TrumpRule.LeadEachTrick);
+        bool choose = top?.Kind == Kind.Wizard && Config.TrumpRule == TrumpRule.Standard;
+        g.Phase = choose ? Phase.ChooseTrump : Phase.Bidding;
+        g.turn = choose ? g.Dealer : g.Leader;
+        return g;
+    }
+
+    /// <summary>The Jester's wheel: from round 2 one rule, never the same twice in a row, none that is on anyway.</summary>
+    Wild? Spin(Wild? last) {
+        if (!Config.Has(Mods.Wheel) || Round < 2) return null;
+        var pool = Enum.GetValues<Wild>().Where(w => w != last && w switch {
+            Engine.Wild.HalfBlind => !Config.Has(Mods.HalfBlind), Engine.Wild.SideBets => !Config.Has(Mods.SideBets), Engine.Wild.Chaos => !Config.Has(Mods.Chaos),
+            Engine.Wild.DoubleEdge => !Config.Has(Mods.DoubleEdge) && Round >= DoubleEdgeFrom, _ => true,
+        }).ToArray();
+        return pool.Length == 0 ? null : pool[(int)Math.Floor(Stream(0x3117d, Round).Next() * pool.Length)];
+    }
+    /// <summary>A stream of chance of its own, so that the deals of a seed stay the same whatever else is drawn.</summary>
+    Rng Stream(uint which, int n) => new(Rng.Mix(Rng.Mix(Seed, which), (uint)n));
+
+    HashSet<Card>[] Hide() {
+        int count = Math.Min(HalfBlindMax, Round / 2);
+        if (!Has(Mods.HalfBlind) || count == 0) return [.. Players.Select(_ => new HashSet<Card>())];
+        var rng = Stream(0xb11d, Round);
+        return [.. Hands.Select(h => { var ids = h.ToList(); rng.Shuffle(ids); return ids.Take(count).ToHashSet(); })];
+    }
+
+    // ---- moves --------------------------------------------------------------------------------------------
+    /// <summary>The state after this move. Throws a RuleException, with words for the player, if it isn't allowed.</summary>
+    public Game Apply(int seat, Move move) {
+        if (move is Move.Next) return Phase == Phase.RoundOver ? Deal() : throw new RuleException("the round is not over");
+        if (Turn != seat) throw new RuleException("not your turn");
+        var g = Copy();
+        switch (move, Phase) {
+            case (Move.ChooseTrump m, Phase.ChooseTrump):
+                if (!Config.Deck.Suits.Contains(m.Suit)) throw new RuleException("that colour is not in this deck");
+                g.Trump = Trump with { Suit = m.Suit, LeadColour = false, ByDealer = true };
+                g.Phase = Phase.Bidding;
+                g.turn = Leader;
+                break;
+            case (Move.Bid m, Phase.Bidding): g.PlaceBid(seat, m); break;
+            case (Move.Adjust m, Phase.AdjustBids):
+                if (AdjustProblem(seat, m.Target, m.Delta, Bids, Round, Mods, Changes) is { } why) throw new RuleException(why);
+                g.Bids[m.Target] += m.Delta;
+                g.Bids[seat] += 2 * m.Delta;
+                g.Changes.Add(new(seat, m.Target, m.Delta));
+                g.NextAdjuster();
+                break;
+            case (Move.SkipAdjust, Phase.AdjustBids): g.NextAdjuster(); break;
+            case (Move.Play m, Phase.Playing): g.PlayCard(seat, m.Card); break;
+            case (Move.Guess m, Phase.Duel): g.GuessNumber(seat, m.Number); break;
+            default: throw new RuleException("not now");
+        }
+        return g;
+    }
+
+    void PlaceBid(int seat, Move.Bid m) {
+        if (m.Tricks < 0 || m.Tricks > Round) throw new RuleException($"bid a number from 0 to {Round}");
+        if (m.Side is { } side) {
+            if (!Has(Mods.SideBets)) throw new RuleException("side bets are not on in this game");
+            if (side.Target == seat || side.Target < 0 || side.Target >= N) throw new RuleException("a side bet is on another player at the table");
+            if (side.Tricks < 0 || side.Tricks > Round) throw new RuleException($"a side bet is a number of tricks from 0 to {Round}");
+        }
+        bool last = Bids.Count(b => b is not null) == N - 1;
+        if (Config.ForbidEvenBids && last && Bids.Sum(b => b ?? 0) + m.Tricks == Round) throw new RuleException($"the bids may not add up to {Round}");
+        Bids[seat] = m.Tricks;
+        SideBets[seat] = m.Side;
+        if (!last) { turn = (turn + 1) % N; return; }
+        OriginalBids = [.. Bids];
+        if (Has(Mods.DoubleEdge) && Round >= DoubleEdgeFrom) {
+            // Whoever bid last knew the most, so they swing first.
+            AdjustOrder = [.. Enumerable.Range(0, N).Select(k => (Dealer + N - k) % N)];
+            Phase = Phase.AdjustBids;
+            turn = AdjustOrder[0];
+        } else StartPlay();
+    }
+
+    void NextAdjuster() {
+        if (++adjusted < N) turn = AdjustOrder![adjusted];
+        else StartPlay();
+    }
+
+    /// <summary>Hidden cards are turned over, hands pass to the left under chaos, and the first trick begins.</summary>
+    void StartPlay() {
+        Hidden = [.. Players.Select(_ => new HashSet<Card>())];
+        AdjustOrder = null;
+        if (Has(Mods.Chaos)) {
+            Hands = [.. Enumerable.Range(0, N).Select(s => Hands[(s + N - 1) % N])];
+            HandFrom = [.. Enumerable.Range(0, N).Select(s => (s + N - 1) % N)];
+        }
+        Phase = Phase.Playing;
+        turn = Leader;
+    }
+
+    public List<Card> LegalCards(int seat) => Rules.Legal(Hands[seat], Table, Trump.Suit, Config.MayTrump, Config.ColourAfterWizard);
+
+    void PlayCard(int seat, Card card) {
+        if (!Hands[seat].Contains(card)) throw new RuleException("that card is not in your hand");
+        if (!LegalCards(seat).Contains(card)) throw new RuleException(Config.MayTrump && Trump.Suit is not null ? "follow the colour, play a trump, or play a Wizard or Jester" : "follow the colour, or play a Wizard or Jester");
+        Hands[seat].Remove(card);
+        Table.Add(new(seat, card));
+        if (Table.Count < N) { turn = (turn + 1) % N; return; }
+        int winner = Table[Rules.Winner(Table, Trump.Suit)].Seat;
+        Tricks.Add(new([.. Table], winner));
+        Won[winner]++;
+        Table = [];
+        Leader = turn = winner;
+        if (Tricks.Count == Round) Finish();
+    }
+
+    // ---- points -------------------------------------------------------------------------------------------
+    void Finish() {
+        (int AsBidder, int AsHolder)[]? chaos = null;
+        if (HandFrom is not null) {
+            chaos = new (int, int)[N];
+            for (int holder = 0; holder < N; holder++) {
+                int bidder = HandFrom[holder];
+                var (b, h) = Rules.ChaosScore(Bids[bidder]!.Value, Won[holder]);
+                chaos[bidder].AsBidder = b;
+                chaos[holder].AsHolder = h;
+            }
+        }
+        var delta = new int[N];
+        (SideBet, int)?[]? bets = null;
+        for (int s = 0; s < N; s++) {
+            delta[s] = chaos is null ? Rules.Score(Bids[s]!.Value, Won[s]) : chaos[s].AsBidder + chaos[s].AsHolder;
+            if (SideBets[s] is { } bet) {
+                int points = Rules.SideBetScore(bet.Tricks, Won[bet.Target]);
+                (bets ??= new (SideBet, int)?[N])[s] = (bet, points);
+                delta[s] += points;
+            }
+            if (Wild == Engine.Wild.DoublePoints) delta[s] *= 2;
+            Scores[s] += delta[s];
+        }
+        History.Add(new() {
+            Round = Round, Dealer = Dealer, Trump = Trump.Suit, Wild = Wild, Bids = [.. Bids.Select(b => b!.Value)], Won = [.. Won], Delta = delta, Totals = [.. Scores], SideBets = bets,
+            OriginalBids = Changes.Count > 0 ? [.. OriginalBids.Select(b => b!.Value)] : null, Changes = Changes.Count > 0 ? [.. Changes] : null, HandFrom = HandFrom, Chaos = chaos,
+        });
+        if (Round < Config.Rounds) { Phase = Phase.RoundOver; return; }
+        // Teams: the best team wins; tied teams send all their players to the dice.
+        var teams = TeamScores;
+        int ScoreOf(int s) => teams is null ? Scores[s] : teams[TeamOf(s)];
+        int best = Enumerable.Range(0, N).Max(ScoreOf);
+        int[] tied = [.. Enumerable.Range(0, N).Where(s => ScoreOf(s) == best)];
+        if ((teams?.Count(t => t == best) ?? tied.Length) < 2) { Phase = Phase.GameOver; return; }
+        Duel = new(tied, tied, new int?[N], [], null);
+        Phase = Phase.Duel;
+        turn = tied[0];
+    }
+
+    public bool InTeams => Config.Has(Mods.Teams);
+    public int TeamOf(int seat) => seat % (N / 2);
+    /// <summary>The total of each team, or null when everybody plays alone.</summary>
+    public int[]? TeamScores => InTeams ? [.. Enumerable.Range(0, N / 2).Select(t => Scores[t] + Scores[t + N / 2])] : null;
+    public int? WinningTeam => Phase != Phase.GameOver || TeamScores is not { } t ? null : Duel?.Winner is { } w ? TeamOf(w) : Array.IndexOf(t, t.Max());
+    /// <summary>Who has won, at the end of the game (of a team: its first player).</summary>
+    public int? Winner => Phase != Phase.GameOver ? null : Duel is not null ? Duel.Winner : WinningTeam ?? Array.IndexOf(Scores, Scores.Max());
+
+    void GuessNumber(int seat, int number) {
+        var d = Duel!;
+        if (number is < 1 or > Duel.Die) throw new RuleException($"guess a number from 1 to {Duel.Die}");
+        if (d.Guesses.Contains(number)) throw new RuleException($"{number} is already taken");
+        int?[] guesses = [.. d.Guesses];
+        guesses[seat] = number;
+        int done = guesses.Count(x => x is not null);
+        if (done < d.Order.Length) { Duel = d with { Guesses = guesses }; turn = d.Order[done]; return; }
+        int result = (int)Math.Floor(Stream(0xd1ce, d.Rolls.Length + 1).Next() * Duel.Die) + 1, w = Array.IndexOf(guesses, result);
+        int? winner = w >= 0 ? w : null;
+        int[] order = winner is null ? [.. d.Order[1..], d.Order[0]] : d.Order;
+        Duel = d with { Guesses = new int?[N], Rolls = [.. d.Rolls, new(guesses, result, winner)], Order = order, Winner = winner };
+        if (winner is null) turn = order[0]; else Phase = Phase.GameOver;
+    }
+
+    /// <summary>Double-edged sword: why this change isn't possible, or null if it is.</summary>
+    internal static string? AdjustProblem(int by, int target, int delta, IReadOnlyList<int?> bids, int round, Mods mods, IEnumerable<BidChange> changes) {
+        if (target < 0 || target >= bids.Count || target == by) return "pick another player at the table";
+        if (delta == 0) return "the change must be a number other than 0";
+        int theirs = (bids[target] ?? 0) + delta, mine = (bids[by] ?? 0) + 2 * delta;
+        if (theirs < 0 || theirs > round) return $"their bid would become {theirs}; bids stay between 0 and {round}";
+        if (mine < 0 || mine > round) return $"your bid would become {mine}; bids stay between 0 and {round}";
+        if ((mods & Mods.DoubleEdgeOnce) != 0 && changes.Any(c => c.Target == target)) return "that player has already been targeted this round";
+        return null;
+    }
+}

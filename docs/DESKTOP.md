@@ -1,6 +1,6 @@
 # The program for Windows and Linux
 
-The same game as in the browser, as a program you download. It needs no internet: solo, story mode, the tutorial and a table for friends on the same Wi-Fi all run on the player's computer. It is also the base for a Steam version later (decision D-097).
+The same game as in the browser, as a program you download. It needs no internet: solo, story mode, the tutorial and a table for friends on the same Wi-Fi all run on the player's computer. It was made as the base for a Steam version (decision D-097); a lighter version in C# is being built to take its place ([NATIVE.md](NATIVE.md)). Until that one can do everything, this is the desktop game.
 
 ## Get it
 

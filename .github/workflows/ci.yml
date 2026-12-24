@@ -41,6 +41,21 @@ jobs:
             test-results/
           retention-days: 7
 
+  # The C# version (D-100) plays hundreds of games of the web version again: same bots, same tricks, same points.
+  native:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 8.0.x
+      - name: The shared data is up to date
+        run: node native/tools/share.mjs && git diff --exit-code native
+      - run: npm run test:native
+
   # The production image (H02): builds the Dockerfile and checks that the server answers.
   docker:
     runs-on: ubuntu-latest

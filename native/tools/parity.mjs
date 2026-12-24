@@ -1,0 +1,113 @@
+// Plays games with the web version's rules and bots, and writes down every move and what the table looked like after it.
+// Tests/Parity.cs plays the same games in C# and must get the same everywhere, including what each bot decides.
+//   node native/tools/parity.mjs [games] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
+import { applyAction, battleBot, battleDuel, battleState, battleStars, BOSSES, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, getPlayerView, nextBattleRound, roundSeed } from '../../packages/game-engine/src/index.ts';
+
+const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
+const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
+
+const SUITS = ['hearts', 'diamonds', 'clubs', 'spades', 'white', 'black'];
+const WILD = ['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'doublePoints'];
+const PHASES = ['chooseTrump', 'bidding', 'adjustBids', 'playing', 'roundOver', 'duel', 'gameOver'];
+const seatIn = (s) => (id) => s.players.findIndex((p) => p.id === id);
+const opt = (x) => (x === null || x === undefined ? '-' : x);
+
+/** Everything about the table, in one line; Describe() in Parity.cs writes the same. */
+function describe(s, battle) {
+  const seat = seatIn(s);
+  const by = (r) => s.players.map((p) => opt(r?.[p.id])).join(',');
+  const last = s.history.at(-1);
+  const turn = currentPlayerId(s);
+  const v = turn ? getPlayerView(s, turn) : null;
+  return [
+    PHASES.indexOf(s.phase), s.round, s.dealerIndex, turn === null ? '-' : seat(turn),
+    s.players.map((p) => s.hands[p.id].map((c) => c.id).join(' ')).join('/'), s.stock.length, s.stock.slice(0, 3).map((c) => c.id).join(' '),
+    opt(s.trump.card?.id), s.trump.suit ? SUITS.indexOf(s.trump.suit) : '-', s.trump.eachTrickLead ? 1 : 0, s.wild ? WILD.indexOf(s.wild) : '-',
+    by(s.bids), by(s.tricksWon), s.currentTrick.map((p) => seat(p.playerId) + p.card.id).join(' '), s.completedTricks.length, by(s.scores),
+    s.players.map((p) => (s.hidden?.[p.id] ?? []).slice().sort().join(' ')).join('/'),
+    s.players.map((p) => { const b = s.sideBets?.[p.id]; return b ? `${seat(b.target)}:${b.tricks}` : '-'; }).join(','),
+    s.players.map((p) => { const h = s.handFrom?.[p.id]; return h ? seat(h) : '-'; }).join(','),
+    (s.adjust?.changes ?? []).map((c) => `${seat(c.by)}>${seat(c.target)}:${c.delta}`).join(' '),
+    last ? [last.round, by(last.bids), by(last.tricksWon), by(last.scoreDelta), by(last.totals), s.players.map((p) => { const b = last.sideBets?.[p.id]; return b ? b.points : '-'; }).join(',')].join(';') : '-',
+    s.duel ? [by(s.duel.guesses), s.duel.order.map(seat).join(' '), s.duel.rolls.map((r) => r.result).join(' ')].join(';') : '-',
+    v ? v.legalCardIds.join(' ') : '-', v ? v.players.map((p) => opt(p.playBid)).join(',') : '-', v ? [v.winner].map((w) => (w ? seat(w) : '-')) : opt(getPlayerView(s, null).winner && seat(getPlayerView(s, null).winner)),
+    battle ? [battle.you, battle.boss, battle.winner === null ? '-' : battle.winner === 'you' ? 1 : 0, battle.draw ? 1 : 0, battle.risen ? 1 : 0, battleStars(battle), battle.blows.map((b) => `${b.toBoss}.${b.toYou}.${b.healed}`).join(' ')].join(';') : '-',
+  ].join('|');
+}
+function hash(text) {
+  let h = 2166136261;
+  for (let i = 0; i < text.length; i++) h = Math.imul(h ^ text.charCodeAt(i), 16777619);
+  return (h >>> 0).toString(36);
+}
+function moveCode(s, m) {
+  const seat = seatIn(s);
+  switch (m.type) {
+    case 'chooseTrump': return `t${SUITS.indexOf(m.suit)}`;
+    case 'bid': return `b${m.bid}${m.sideBet ? `:${seat(m.sideBet.target)}:${m.sideBet.tricks}` : ''}`;
+    case 'play': return `p${m.cardId}`;
+    case 'duelGuess': return `g${m.guess}`;
+    case 'adjustBid': return `a${seat(m.target)}:${m.delta}`;
+    default: return 's';
+  }
+}
+
+for (let g = 0; g < games; g++) {
+  const pick = createRng(roundSeed(77, g));
+  const any = (n) => Math.floor(pick() * n);
+  const maybe = (p) => pick() < p;
+  const seed = Math.floor(pick() * 4294967296);
+  let s;
+  let bot;
+  let boss = null;
+  let head;
+  if (g % 3 === 2) {
+    const b = any(BOSSES.length);
+    const d = any(4);
+    const dealer = any(4);
+    boss = bossAt(BOSSES[b], DIFFICULTIES[d]);
+    s = createBattle(boss, 'Ana', seed, dealer);
+    head = `B ${BOSSES[b].id} ${d} ${dealer}`;
+    bot = (id) => (id === 'you' ? { level: 'medium', persona: undefined } : battleBot(boss, id));
+  } else {
+    const n = maybe(0.8) ? 3 + any(4) : 7 + any(6);
+    const m = { halfBlind: maybe(0.2), teams: n % 2 === 0 && maybe(0.25), sideBets: maybe(0.2), doubleEdge: maybe(0.25), chaos: maybe(0.2), wild: maybe(0.3) };
+    m.doubleEdgeOnce = m.doubleEdge && maybe(0.5);
+    const extra = maybe(0.15) ? (maybe(0.5) ? ['white'] : ['white', 'black']) : [];
+    const cpc = maybe(0.15) ? 10 + any(9) : undefined;
+    const o = { forbid: maybe(0.3), std: maybe(0.35), trump: !maybe(0.25), after: !maybe(0.25), dealer: any(n), preset: n === 12 && !extra.length && !cpc ? ['balanced', 'proportional', 'conservative'][any(3)] : undefined };
+    const options = { playerCount: n, forbidBidSumEqualsHandSize: o.forbid, trumpRule: o.std ? 'standard' : 'leadEachTrick', mayTrumpInsteadOfFollowing: o.trump, colourAfterWizardLead: o.after, firstDealer: o.dealer, modifiers: m, ...(extra.length ? { extraSuits: extra } : {}), ...(cpc ? { cardsPerColour: cpc } : {}), ...(o.preset ? { preset: o.preset } : {}) };
+    const all = createConfig(options).rounds;
+    const rounds = Math.min(all, maybe(0.3) ? all : 4 + any(5));
+    s = createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), config: createConfig({ ...options, rounds }), seed });
+    const levels = s.players.map(() => ['easy', 'medium', 'hard'][any(3)]);
+    const bits = (m.halfBlind ? 1 : 0) | (m.teams ? 2 : 0) | (m.sideBets ? 4 : 0) | (m.doubleEdge ? 8 : 0) | (m.doubleEdgeOnce ? 16 : 0) | (m.chaos ? 32 : 0) | (m.wild ? 64 : 0);
+    head = `F ${n} ${bits} ${rounds} ${o.dealer} ${o.forbid ? 1 : 0}${o.std ? 1 : 0}${o.trump ? 1 : 0}${o.after ? 1 : 0} ${extra.length} ${cpc ?? '-'} ${o.preset ?? '-'} ${levels.map((l) => l[0]).join('')}`;
+    bot = (id) => ({ level: levels[s.players.findIndex((p) => p.id === id)], persona: undefined });
+  }
+  const steps = [];
+  let diced = false;
+  for (let step = 0; ; step++) {
+    let battle = boss ? battleState(boss, s.history, diced ? (s.duel?.winner ?? null) : null) : null;
+    const text = describe(s, battle);
+    if (show && show[1] === step && g === show[0]) { console.log(head, seed, `\n${text}`); process.exit(); }
+    steps.push(hash(text));
+    if (battle?.draw && !diced) { diced = true; s = battleDuel(s); steps.push('d'); continue; }
+    if (battle && battle.winner !== null) break;
+    if (s.phase === 'gameOver') break;
+    if (s.phase === 'roundOver') {
+      const r = boss ? nextBattleRound(boss, s) : applyAction(s, { type: 'startNextRound' });
+      if (!r.ok) throw new Error(r.error.message);
+      s = r.state;
+      steps.push('n');
+      continue;
+    }
+    const id = currentPlayerId(s);
+    const { level, persona } = bot(id);
+    const move = chooseBotMove(getPlayerView(s, id), level, { rng: createRng(roundSeed(seed, 5000 + step)), seen: cardsPlayedThisRound(s), ...(persona ? { persona } : {}) });
+    steps.push(moveCode(s, move));
+    const r = applyAction(s, { ...move, playerId: id });
+    if (!r.ok) throw new Error(`${r.error.message} (game ${g}, step ${step})`);
+    s = r.state;
+  }
+  if (!show) console.log(`${head} ${seed} ${steps.join(' ')}`);
+}

@@ -33,6 +33,7 @@ apps/
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
   shared-types/     WebSocket protocol types shared by web and server
+native/             The C# version for the desktop, being built (docs/NATIVE.md)
 desktop/            The program for Windows and Linux (Electron): window, save file, a table for the same Wi-Fi
 docs/
   RULES.md          Rules reference: the engine implements exactly this
@@ -43,6 +44,7 @@ docs/
   DESIGN.md         Game-screen layout, design tokens, seat placement maths, breakpoints
   DEPLOY_FREE.md    Free hosting on Render (render.yaml in the root) or Koyeb, step by step in the browser
   DESKTOP.md        The program: how to get and build it, and what Steam needs on top
+  NATIVE.md         The C# version: why, the plan, how it stays equal to the web version
   DEPLOY.md         Permanent hosting on Fly.io (Dockerfile + fly.toml in the root)
   BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison, the rules lab, boss tuning
   planning/         Original roadmap + 7–12 player design notes (.docx)

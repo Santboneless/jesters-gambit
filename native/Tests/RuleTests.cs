@@ -1,0 +1,78 @@
+// What the recorded games can't show: moves that must be refused, and what a player may not see.
+using JestersGambit.Engine;
+
+namespace JestersGambit.Tests;
+
+static class RuleTests {
+    static Game New(int n = 4, Mods mods = 0, bool forbid = false, uint seed = 7, int? rounds = null) =>
+        Game.Start(Enumerable.Range(0, n).Select(i => new Player($"p{i}", $"P{i}")), new Setup { Players = n, Mods = mods, ForbidEvenBids = forbid, Rounds = rounds }.Build(), seed);
+    static Game Bot1(Game g) => g.Apply(g.Turn!.Value, Bot.Choose(new View(g, g.Turn.Value), Level.Medium, new Rng(g.Seed + (uint)g.Won.Sum()).Next)!);
+    /// <summary>Bots play until this is true.</summary>
+    static Game Until(Game g, Func<Game, bool> stop) {
+        for (int i = 0; i < 20_000; i++) { if (stop(g)) return g; g = g.Turn is null ? g.Apply(-1, new Move.Next()) : Bot1(g); }
+        throw new InvalidOperationException("never happened");
+    }
+    static void Refused(Game g, int seat, Move m, string why) {
+        try { g.Apply(seat, m); } catch (RuleException e) { That(e.Message.Contains(why), $"refused with \"{e.Message}\", not \"{why}\""); return; }
+        That(false, $"{m} was allowed");
+    }
+    static void That(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
+
+    public static readonly (string Name, Action Run)[] All = [
+        ("only the player whose turn it is may move", () => {
+            var g = New();
+            Refused(g, (g.Turn!.Value + 1) % 4, new Move.Bid(0), "not your turn");
+            Refused(g, g.Turn.Value, new Move.Play(g.Hands[g.Turn.Value][0]), "not now");
+            Refused(g, -1, new Move.Next(), "not over");
+        }),
+        ("a bid lies between 0 and the cards in hand", () => {
+            var g = New();
+            Refused(g, g.Turn!.Value, new Move.Bid(-1), "0 to 1");
+            Refused(g, g.Turn.Value, new Move.Bid(2), "0 to 1");
+        }),
+        ("the last bidder can't make the bids add up", () => {
+            var g = Until(New(forbid: true), x => x.Phase == Phase.Bidding && x.Round == 3 && x.Bids.Count(b => b is not null) == 3 && x.Bids.Sum(b => b ?? 0) <= 3);
+            int last = g.Turn!.Value, bad = 3 - g.Bids.Sum(b => b ?? 0);
+            That(Bot.Forbidden(new View(g, last)) == bad, "the bot knows which bid");
+            Refused(g, last, new Move.Bid(bad), "add up");
+        }),
+        ("colours must be followed, and cards must be yours", () => {
+            var g = Until(New(), x => x.Phase == Phase.Playing && x.Table.Count > 0 && x.LegalCards(x.Turn!.Value).Count < x.Hands[x.Turn.Value].Count);
+            int s = g.Turn!.Value;
+            var bad = g.Hands[s].First(c => !g.LegalCards(s).Contains(c));
+            Refused(g, s, new Move.Play(bad), "follow the colour");
+            Refused(g, s, new Move.Play(g.Hands[(s + 1) % 4][0]), "not in your hand");
+        }),
+        ("side bets need their rule, and another player", () => {
+            var g = New();
+            Refused(g, g.Turn!.Value, new Move.Bid(0, new(0, 0)), "not on");
+            g = New(mods: Mods.SideBets);
+            Refused(g, g.Turn!.Value, new Move.Bid(0, new(g.Turn.Value, 0)), "another player");
+        }),
+        ("a number is guessed only once", () => {
+            var g = New().WithDuel(0, 2).Apply(0, new Move.Guess(7));
+            Refused(g, 2, new Move.Guess(7), "already taken");
+            Refused(g, 2, new Move.Guess(21), "1 to 20");
+        }),
+        ("a move never changes the table before it", () => {
+            var g = Until(New(mods: Mods.Chaos | Mods.DoubleEdge | Mods.HalfBlind | Mods.SideBets), x => x.Phase == Phase.Playing && x.Round == 5);
+            string All() => string.Join("|", g.Hands.Select(h => string.Join(" ", h))) + string.Join(",", g.Bids) + string.Join(",", g.Won) + string.Join(" ", g.Table) + g.Tricks.Count + g.History.Count;
+            var before = All();
+            Until(g, x => x.Round == 8);
+            That(All() == before, "it did");
+        }),
+        ("a player sees neither other hands nor, half-blind, all of their own", () => {
+            var g = Until(New(mods: Mods.HalfBlind), x => x.Phase == Phase.Bidding && x.Round == 6);
+            var v = new View(g, 1);
+            That(v.HiddenCount == 3 && v.Hand.Count == 3 && !v.Hand.Any(g.Hidden[1].Contains), "own hidden cards");
+            That(v.OthersHidden[1].Count == 0 && v.OthersHidden[2].Count == 3, "the others' hidden cards");
+        }),
+        ("bosses at every difficulty can be played to an end", () => {
+            foreach (var b in Bosses.All) foreach (var d in Enum.GetValues<Difficulty>()) {
+                var boss = b.At(d);
+                var battle = new Battle(boss, Battle.Players(boss, "Ana"), []);
+                That(battle.BossLife == boss.Life.Boss && battle.Won is null && boss.Lines["greet"].Length > 0, boss.Name);
+            }
+        }),
+    ];
+}
