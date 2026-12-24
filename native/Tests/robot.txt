@@ -72,15 +72,73 @@ key q
 click story
 click at:Easy
 click boss:goblin
-wait 1700
+# He makes an entrance: his card flies in, bursts, and he says his name.
+wait 300
+shot 10a-card
+wait 650
+shot 10b-burst
+wait 900
+shot 10c-name
+until fight
+wait 500
 shot 10-boss
+# You against him.
 click fight
+wait 900
+shot 10d-versus
 play
 wait 3500
 shot 11-battle
 click list
 wait 400
 shot 12-story
+# The second time he is quick about it, and a click or any key is enough to see no more of it.
+click boss:goblin
+wait 500
+shot 12a-again
+key x
+until fight
+wait 100
+shot 12b-skipped
+click back
+click boss:goblin
+wait 250
+tap
+until fight
+click fight
+wait 400
+tap
+until menu
+wait 100
+shot 12c-versus-skipped
+key q
+wait 100
+key q
+# All nine are beaten: the Wizard comes by himself, once.
+beaten
+click story
+wait 1900
+shot 12d-circle
+wait 1900
+shot 12e-wizard
+until face
+wait 900
+shot 12f-words
+key enter
+until fight
+wait 1200
+shot 12g-his-page
+# His card there brings him back. Whoever doesn't want to wait gets his words at once.
+click card
+wait 700
+tap
+until face
+wait 300
+shot 12h-words-at-once
+click face
+until fight
+key esc
+wait 300
 memory
 # Sound: its panel, and off and on again.
 click sound

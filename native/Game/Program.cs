@@ -68,14 +68,32 @@ public sealed unsafe class App {
         Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
     }
 
+    /// <summary>What lies over the screen for a while: an entrance (Cover.cs).</summary>
+    public Cover? Cover { get; private set; }
+    /// <summary>From now on this lies over the screen, which goes quiet.</summary>
+    public void Lay(Cover next) {
+        Uncover();
+        Cover = next;
+        Effects.Stop();
+        Particles.Clear();
+        Sound.Hush("show");
+    }
+    public void Uncover() { Cover?.Free(); Cover = null; }
+    /// <summary>Another screen while this one is covered: nobody sees or hears the change.</summary>
+    public void Under(IScreen next) {
+        screen = next;
+        Sound.Scene = next is Table ? Sound.Tune.Game : Sound.Tune.Menu;
+    }
     public void Go(IScreen next) {
-        (screen, changedAt) = (next, Ui.Now);
+        Uncover();
+        if (next is Title or Solo) Entrance.Leave();
+        changedAt = Ui.Now;
         Ui.Reset();
         Effects.Stop();
         Particles.Clear();
         Sound.Hush("show");
         Sound.Hush(null);
-        Sound.Scene = next is Table ? Sound.Tune.Game : Sound.Tune.Menu;
+        Under(next);
         Sound.Play("page", 40);
     }
     public void Home() => Go(new Solo(this));
@@ -190,7 +208,7 @@ public sealed unsafe class App {
                 case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
                 case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
                 case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
-                case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); break;
+                case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); Cover?.Forget(); break;
             }
         }
     }
@@ -206,7 +224,9 @@ public sealed unsafe class App {
         Ui.Begin(now);
         Particles.Update(now);
         Effects.Update(now);
+        Cover?.Step();
         screen.Frame(ms);
+        Cover?.Show();
         SoundPanel();
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;
@@ -270,7 +290,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · size W H · say TEXT
+    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -318,6 +338,11 @@ public sealed unsafe class App {
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, _ => what[0] }); Step(3); break;
+                    case "tap": app.Ui.MouseMove((int)(app.Draw.W / 2 * app.Draw.K), (int)(app.Draw.H / 2 * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2); break;
+                    case "beaten":
+                        if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
+                        foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
+                        break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
@@ -349,6 +374,7 @@ public sealed unsafe class App {
             tick = 50;
             for (int i = 0, done = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
+                if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Wizard who rises
                 if (Find("again") is not null) break;
                 if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
                 var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
