@@ -35,7 +35,7 @@ public sealed unsafe class Sound {
     sealed class Clip { public string Name = ""; public byte* Data; public int Samples, Channels, Rate; public float Gain; public double Slap; public (float To, double Seconds)? Duck; public short[]? Pcm; }
     sealed class Voice { public required Clip Clip; public long Start; public double At, Step; public float Left, Right, Fade = 1; public bool Stop; public object? Tag; }
 
-    /// <summary>The characters' own sounds ("card/7") are the theme's.</summary>
+    /// <summary>The characters' own sounds ("card/7") are the theme's, and those of an entrance where it has its own.</summary>
     Dictionary<string, Clip[]> clips;
     /// <summary>Who can play in which theme: each has a version for the menu and one for the table, one after the other in `music`. A theme's first one plays until the player chooses another (D-125).</summary>
     static readonly (string Theme, string Id, string Name)[] bands = [(Theme.Old, "tavern", "Tavern band"), ("clockwork", "clockwork", "Steam machine"), ("clockwork", "airship", "Airship band")];
@@ -67,9 +67,9 @@ public sealed unsafe class Sound {
     }
     /// <summary>All sounds with those of the characters on the cards; those that are in `known` already stay as they are.</summary>
     static Dictionary<string, Clip[]> Read(Dictionary<string, Clip[]> known) {
-        static bool Card(string name) => name.StartsWith("card/", StringComparison.Ordinal);
-        var all = Open("sounds.bin").Concat(Open("entrances.bin")).GroupBy(c => c.Name).ToDictionary(g => g.Key, g => !Card(g.Key) && known.TryGetValue(g.Key, out var k) ? k : g.ToArray());
-        if (Art.Cast.Look != Theme.Old) foreach (var c in Open($"sounds-{Art.Cast.Look}.bin")) all[c.Name] = [c];
+        // Known is the same recording, not only the same name: that may have been another theme's.
+        var all = Open("sounds.bin").Concat(Open("entrances.bin")).GroupBy(c => c.Name).ToDictionary(g => g.Key, g => known.TryGetValue(g.Key, out var k) && k[0].Data == g.First().Data ? k : g.ToArray());
+        if (Art.Cast.Look is var look && look != Theme.Old) foreach (var c in Open($"sounds-{look}.bin").Concat(Open($"entrances-{look}.bin"))) all[c.Name] = [c];
         return all;
     }
     /// <summary>Another theme is worn: its characters are unpacked beside the game, the old ones are let go.</summary>

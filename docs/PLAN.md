@@ -84,7 +84,6 @@ All four steps of the C# version are done. Before it replaces the Electron progr
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
 
