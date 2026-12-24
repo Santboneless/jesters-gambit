@@ -170,10 +170,16 @@ public sealed class Options {
     public Mods Mods;
     public int Extra;
     public int? PerColour, Rounds;
+    /// <summary>A short game (D-108); a number of rounds that was typed in wins.</summary>
+    public bool Short;
     public string Preset = "balanced";
     public bool DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum;
 
-    public Setup Setup(int firstDealer = 0) => new() {
+    public Setup Setup(int firstDealer = 0) {
+        var all = Full(firstDealer);
+        return Rounds is null && Short ? all with { Rounds = all.ShortRounds() } : all;
+    }
+    Setup Full(int firstDealer) => new() {
         Players = Players, Mods = Players % 2 == 0 ? Mods : Mods & ~Mods.Teams, Rounds = Rounds, FirstDealer = firstDealer, ForbidEvenBids = NoSum, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
         MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = Players == 12 && Extra == 0 && PerColour is null ? Preset : null,
     };
@@ -214,7 +220,7 @@ public sealed class FreePlay(App app) : Page(app) {
         }
         D.Para(Deck(), right + 18, at + 2, 374, 16, Muted, 1.15f);
         var on = o.On;
-        var b = new Box(right, box.B + 14, 408, 60);
+        var b = new Box(right, box.B + 14 + Length(right, box.B + 14), 408, 60);
         if (Ui.Button("more", b with { H = 54 }, "Additional game modes and options", Desktop.Look.Plum, size: 19)) more = true;
         D.Para(on.Length == 0 ? "All off." : $"On: {string.Join(" · ", on)}", right, b.B + 6, 408, 17, on.Length == 0 ? Muted : Crimson, 1.15f);
 
@@ -227,6 +233,23 @@ public sealed class FreePlay(App app) : Page(app) {
         Ui.First("start");
         if (more) More();
     }
+    /// <summary>Full or short game, side by side (D-108); how much room they take.</summary>
+    float Length(float x, float y) {
+        int full, brief;
+        try { (full, brief) = (Lengths().Standard, o.Setup().ShortRounds()); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return 0; }
+        if (full == brief) return 0; // a tiny deck: there is nothing to choose
+        foreach (var (id, title, rounds, isShort, left) in ((string, string, int, bool, float)[])[("full", "Full game", full, false, x), ("short", "Short game", brief, true, x + 208)]) {
+            bool on = o.Rounds is null && o.Short == isShort;
+            if (Ui.Button($"length:{id}", new(left, y, 200, 50), "", Desktop.Look.Paper, inside: (b, c) => {
+                if (on) D.Fill(b.Grow(-3), "#24549c");
+                D.Text(title, b.Cx, b.Y + 17, 19, on ? "#fff8e6" : c, .5f);
+                D.Text($"{rounds} rounds, about {About(o.Players, rounds)} min", b.Cx, b.Y + 36, 15, on ? "#dbe6f7" : Muted, .5f);
+            })) (o.Rounds, o.Short) = (null, isShort);
+        }
+        return 62;
+    }
+    /// <summary>Minutes, to the nearest five.</summary>
+    static double About(int players, int rounds) => Math.Max(5, Math.Round(Engine.Setup.Minutes(players, rounds) / 5, MidpointRounding.AwayFromZero) * 5);
     /// <summary>A shorter game than was chosen, or another deck, when the choice no longer fits.</summary>
     void Fix() {
         try { o.Setup().Build(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { o.Rounds = null; }
@@ -234,9 +257,7 @@ public sealed class FreePlay(App app) : Page(app) {
     string Deck() {
         try {
             var c = o.Setup().Build();
-            int tricks = c.Rounds * (c.Rounds + 1) / 2;
-            double minutes = Math.Max(5, Math.Round((c.Rounds * c.Players * 6 + tricks * c.Players * 3 + tricks * 2.3 + c.Rounds * 8) / 60 / 5, MidpointRounding.AwayFromZero) * 5);
-            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {minutes} minutes";
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
     }
     void Start() {
@@ -294,7 +315,11 @@ public sealed class FreePlay(App app) : Page(app) {
         }
         Typed("per", "Cards per colour", ref o.PerColour, Usual(), Engine.Setup.MinCards, Engine.Setup.MaxCards);
         var (standard, most) = Lengths();
-        Typed("rounds", "Rounds", ref o.Rounds, standard, 1, most);
+        // The number of a full game typed in is the full game; an empty field is the length chosen on the page.
+        int brief = 0;
+        if (o.Short) try { brief = o.Setup().ShortRounds(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        Typed("rounds", "Rounds", ref o.Rounds, brief > 0 ? brief : standard, 1, most);
+        if (o.Rounds == standard) (o.Rounds, o.Short) = (null, false);
         string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced: 1–27, 6 Wizards, 6 Jesters", "More specials: 1–26, 8 and 8", "Fewer specials: 1–28, 4 and 4"];
         int deck = Array.IndexOf(decks, o.Preset);
         if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", about[deck], deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
@@ -307,7 +332,7 @@ public sealed class FreePlay(App app) : Page(app) {
         Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
         Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
-        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { var (n, l) = (o.Players, o.Level); App.Options = new() { Players = Math.Min(n, 6), Level = l }; Then = () => App.Go(new FreePlay(App) { more = true }); }
+        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { App.Options = new() { Players = Math.Min(o.Players, 6), Level = o.Level, Short = o.Short }; Then = () => App.Go(new FreePlay(App) { more = true }); }
         Ui.First("done");
         if (Ui.Pressed(Key.Esc)) more = false;
     }

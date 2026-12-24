@@ -87,7 +87,7 @@ public sealed unsafe class App {
     void Pressed(string id) {
         bool Is(params string[] names) => names.Any(n => id.StartsWith(n, StringComparison.Ordinal));
         if (Is("card", "sound", "volume")) return;
-        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:") ? "toggle" : Is("rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
+        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:", "length:") ? "toggle" : Is("rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
     }
     bool soundOpen;
     Box speaker;
