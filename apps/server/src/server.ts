@@ -67,7 +67,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
     },
   });
   store.snapshot = () => rooms.snapshot();
-  rooms.restore(store.load());
+  store.setAside(rooms.restore(store.load()));
 
   // ---- static files -------------------------------------------------------------
 
