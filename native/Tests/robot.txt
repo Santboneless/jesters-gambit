@@ -171,10 +171,10 @@ key q
 wait 100
 key q
 # The other theme, chosen with the keyboard alone: its page, story, a boss, and a round against it.
-key esc
-wait 300
+wait 500
 key down
 key down
+key right
 key right
 key enter
 until look:clockwork

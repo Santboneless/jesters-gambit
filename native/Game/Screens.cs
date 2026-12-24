@@ -152,7 +152,7 @@ public sealed class Solo(App app) : Page(app) {
     bool themes;
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
-        Head("Solo", "You against computer players, whenever you like.");
+        Head("Solo", "You against computer players, whenever you like.", "C# version, step 3 of 4");
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
@@ -163,7 +163,6 @@ public sealed class Solo(App app) : Page(app) {
         Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
         Press("theme", new(X + 532, Bottom - 44, 124, 44), "", () => themes = true, Desktop.Look.Paper, inside: (q, c) => { D.Put("icon/theme", Box.Mid(q.X + 28, q.Cy, 26, 24)); D.Text("Theme", q.X + 48, q.Cy, 20, c); });
         App.CalmSwitch(X + 674, Bottom - 22);
-        D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
         if (themes) picker.Show(() => themes = false);
     }
