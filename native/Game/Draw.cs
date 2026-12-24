@@ -277,7 +277,7 @@ public sealed unsafe partial class Draw(nint r) {
         while (n > 1 && Width(text[..n].TrimEnd() + "…", size, font) > room) n--;
         return text[..n].TrimEnd() + "…";
     }
-    /// <summary>Breaks a text into lines. {r …}, {g …} and {b …} inside it are red, green and dark red.</summary>
+    /// <summary>Breaks a text into lines. {r …}, {g …} and {b …} inside it are red, green and dark red, {0 …} to {5 …} the colours of the suits.</summary>
     readonly Dictionary<(string, int, float), string[]> broken = [];
     public string[] Lines(string text, float size, float w) {
         if (broken.TryGetValue((text, Px(size), w), out var known)) return known;
@@ -298,10 +298,11 @@ public sealed unsafe partial class Draw(nint r) {
         if (broken.Count > 2000) broken.Clear();
         return broken[(text, Px(size), w)] = [.. lines];
     }
-    static string Plain(string s) {
+    /// <summary>The text without its marks.</summary>
+    public static string Plain(string s) {
         if (!s.Contains('{') && !s.Contains('}')) return s;
         var b = new System.Text.StringBuilder();
-        for (int i = 0; i < s.Length; i++) { if (s[i] == '{') { i++; continue; } if (s[i] != '}') b.Append(s[i]); }
+        for (int i = 0; i < s.Length; i++) { if (s[i] == '{') { i += i + 2 < s.Length && s[i + 2] == ' ' ? 2 : 1; continue; } if (s[i] != '}') b.Append(s[i]); }
         return b.ToString();
     }
     public float Height(string text, float size, float w, float line = 1.2f) => Lines(text, size, w).Length * size * line;
@@ -313,7 +314,7 @@ public sealed unsafe partial class Draw(nint r) {
             foreach (var bit in lines[i].Split('}')) {
                 int open = bit.IndexOf('{');
                 at += Text(open < 0 ? bit : bit[..open], at, mid, size, c);
-                if (open >= 0) at += Text(bit[(open + 2)..], at, mid, size, bit[open + 1] switch { 'r' => Red, 'g' => Green, _ => Crimson });
+                if (open >= 0) at += Text(bit[(open + 2)..].TrimStart(), at, mid, size, bit[open + 1] switch { 'r' => Red, 'g' => Green, >= '0' and <= '5' and var suit => Art.Of((Engine.Suit)(suit - '0')).Dark, _ => Crimson });
             }
         }
         return lines.Length * size * line;

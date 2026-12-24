@@ -1,5 +1,7 @@
 # The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
+# (Somebody new meets the Jester first: that comes at the end.)
 seed 11
+known
 record
 wait 2500
 memory
@@ -96,3 +98,54 @@ show wizard 200
 shot 15-wizard
 show 30 250
 shot 16-titan
+# Somebody new meets the Jester, who shows the game: with the keyboard alone, and with a wrong answer.
+newcomer
+wait 2500
+key enter
+wait 2200
+shot 17-welcome
+key enter
+wait 9000
+key space
+until bid:0
+wait 1000
+key 0
+key space
+wait 5000
+shot 18-wrong-answer
+key 1
+key space
+wait 5000
+shot 19-lesson
+learn
+# The last lesson, played to the end, and the lesson of a mode, back to where it was started.
+lesson yours
+learn
+wait 600
+shot 20-how-to-play
+click go:sidebets
+wait 500
+key right
+key right
+key enter
+until coach
+learn
+wait 600
+shot 21-chapter
+key esc
+wait 300
+# From a game and back: nobody plays meanwhile.
+click free
+click start
+until bid:*
+key esc
+click guide
+wait 400
+key end
+wait 600
+key up
+shot 22-from-the-table
+key esc
+until bid:*
+wait 500
+shot 23-back

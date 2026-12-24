@@ -150,10 +150,12 @@ public sealed unsafe class App {
         if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Pressed(Key.Esc)) no();
         Ui.First("yes");
     }
-    /// <summary>All the shortcuts.</summary>
-    public void KeyList(string again, Action close) {
-        (string[] Keys, string Does)[] rows = [(["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], "Main menu (press twice)"),
-            (["Esc"], "Menu, and close or back"), (["S"], "Scoreboard"), (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
+    /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
+    public static (string[] Keys, string Does)[] Shortcuts(string again, bool lesson = false) => [
+        (["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], lesson ? "Leave the lesson" : "Main menu (press twice)"),
+        (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[(["S"], "Scoreboard")], (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
+    public void KeyList(string again, Action close, bool lesson) {
+        var rows = Shortcuts(again, lesson);
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
         float y = b.Y + 18;
         foreach (var (keys, does) in rows) {
@@ -182,13 +184,14 @@ public sealed unsafe class App {
                     if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
                     if (key == Key.F4 && alt) { running = false; break; }
                     if (key == 0x40000058) key = Key.Enter; // on the number pad
-                    if (!again || Key.Arrow(key) || key == Key.Back) Ui.KeyDown(key);
+                    if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
                     break;
                 }
                 case 0x303: Ui.TextIn(System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)(e + 12)) ?? ""); break;
                 case 0x400: Mouse(e + 20); break;
                 case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
                 case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
+                case 0x403: { float by = *(float*)(e + 32); Ui.Roll(by != 0 ? by : *(int*)(e + 20)); break; }
                 case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
                 case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); break;
             }
@@ -270,7 +273,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · size W H · say TEXT
+    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · size W H · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -307,6 +310,7 @@ public sealed unsafe class App {
             app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2);
         }
         public int Run(string script, string folder) {
+            this.folder = folder;
             var clock = Stopwatch.StartNew();
             foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                 if (line.StartsWith('#')) continue;
@@ -317,7 +321,12 @@ public sealed unsafe class App {
                     case "click": Click(Wait(what, 20_000)); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
-                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, _ => what[0] }); Step(3); break;
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
+                    case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
+                    case "known": app.Save.MeetJester(); break;
+                    case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
+                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;
+                    case "learn": Learn(what); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
@@ -351,12 +360,38 @@ public sealed unsafe class App {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (Find("again") is not null) break;
                 if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
-                var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
-                var id = Bot.Choose(v, Level.Hard, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
-                if (id != "" && Find(id) is { } b) Click(b); else Step(2);
+                Act(Level.Hard, i);
             }
             tick = 1000 / 60.0;
         }
+        /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
+        void Act(Level level, int i) {
+            var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
+            var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
+            if (id != "" && Find(id) is { } b) Click(b); else Step(2);
+        }
+        /// <summary>Plays the lesson at the table as the Jester asks, with the mouse, up to its last button.</summary>
+        void Learn(string shots) {
+            var table = (Table)app.screen;
+            var t = table.Tutor!;
+            int n = 0;
+            for (int i = 0; app.screen == table; i++) {
+                if (i > 100_000) throw new InvalidOperationException($"the lesson \"{t.Lesson.Id}\" never ended; he says: {t.Words}");
+                if (!t.Asks && t.Next is null || !t.Finished) { Step(); continue; }
+                if (t.Own) { // the rest of it as a bot would
+                    if (Find("finish") is null) { Act(Level.Medium, i); continue; }
+                    if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{t.Lesson.Id}-{++n:00}.bmp"));
+                    Click(Wait("finish", 5000));
+                    return;
+                }
+                Step(30); // the card has landed
+                if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{t.Lesson.Id}-{++n:00}.bmp"));
+                if (t.Next is not null) { Click(Wait("coach", 5000)); continue; }
+                var was = t.At;
+                while (t.At == was) Click(Wait(table.Wanted(), 5000)); // a bet takes more than one click
+            }
+        }
+        string folder = ".";
         void Shot(string path) {
             int w, h;
             SDL_GetRendererOutputSize(app.Draw.R, &w, &h);

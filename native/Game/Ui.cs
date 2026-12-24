@@ -6,7 +6,7 @@ namespace JestersGambit.Desktop;
 using static Sdl;
 
 public static class Key {
-    public const int Esc = 27, Enter = 13, Space = 32, Back = 8, Right = 0x4000004F, Left = 0x40000050, Down = 0x40000051, Up = 0x40000052, F4 = 0x4000003D, F11 = 0x40000044;
+    public const int Esc = 27, Enter = 13, Space = 32, Back = 8, Right = 0x4000004F, Left = 0x40000050, Down = 0x40000051, Up = 0x40000052, Home = 0x4000004A, PageUp = 0x4000004B, End = 0x4000004D, PageDown = 0x4000004E, F4 = 0x4000003D, F11 = 0x40000044;
     public static bool Arrow(int k) => k is >= Right and <= Up;
 }
 public enum Look { Wood, Gold, Paper, Night, Plum }
@@ -44,6 +44,9 @@ public sealed unsafe class Ui(Draw d) {
     public void MouseUp() { hot = Under(); if (down is not null && down == hot) { fired = down; Clicked = true; } down = null; }
     /// <summary>The mouse was clicked somewhere in this frame.</summary>
     public bool Clicked { get; private set; }
+    /// <summary>How far the wheel of the mouse was turned in this frame; up is more than 0.</summary>
+    public float Rolled { get; private set; }
+    public void Roll(float by) { Keyboard = false; Rolled += by; }
     public void KeyDown(int key) { keys.Add(key); }
     public void TextIn(string t) => typed += t;
 
@@ -62,6 +65,7 @@ public sealed unsafe class Ui(Draw d) {
         top = highest;
         fired = null;
         Clicked = false;
+        Rolled = 0;
         typed = "";
         foreach (int k in keys) {
             if (Key.Arrow(k)) { Keyboard = true; Move(k); }
@@ -120,8 +124,12 @@ public sealed unsafe class Ui(Draw d) {
     public bool Pressed(int key) => Active && keys.Remove(key);
     public bool Pressed(char key) => Pressed((int)key);
 
+    /// <summary>What lies outside of it can't be seen now, and not be pressed: a page that scrolls.</summary>
+    public Box? Window;
+    static Box Cut(Box b, Box to) { float x = Math.Max(b.X, to.X), y = Math.Max(b.Y, to.Y); return new(x, y, Math.Min(b.R, to.R) - x, Math.Min(b.B, to.B) - y); }
     /// <summary>Something that can be pressed: was it?</summary>
     public bool Hit(string id, Box b, bool on = true) {
+        if (Window is { } seen && ((b = Cut(b, seen)).W <= 0 || b.H <= 0)) return false;
         spots.Add(new(id, b, layer, on));
         if (!on) return false;
         if (hot == id && Active) hand = true;
@@ -134,7 +142,7 @@ public sealed unsafe class Ui(Draw d) {
     public bool Held(string id) => down == id && hot == id;
     public bool Marked(string id) => Keyboard && Focus == id;
     /// <summary>The frame round what the keyboard has chosen; drawn at the end, over everything beside it.</summary>
-    public void Mark(string id, Box b) { if (Marked(id) && Active) mark = b; }
+    public void Mark(string id, Box b) { if (Marked(id) && Active && (Window is not { } seen || Cut(b, seen) == b)) mark = b; }
     Box? mark;
     /// <summary>All that can be pressed now, by name: for the test robot.</summary>
     public IEnumerable<(string Id, Box B)> Things => before.Where(s => s.Layer == top && s.On).Select(s => (s.Id, s.B));
@@ -230,7 +238,7 @@ public sealed unsafe class Ui(Draw d) {
         Mark(id, b);
         return hit;
     }
-    void Tickmark(Box q) { for (int i = 0; i < 9; i++) d.Fill(q.X + 4 + i * 1.5f, q.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White); }
+    public void Tickmark(Box q) { for (int i = 0; i < 9; i++) d.Fill(q.X + 4 + i * 1.5f, q.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White); }
     /// <summary>A line to type in.</summary>
     public void Input(string id, Box b, ref string text, int most) {
         if (Hit(id, b)) Focus = id;
@@ -298,6 +306,19 @@ public sealed unsafe class Ui(Draw d) {
         if (on) { d.Frame(mid.Grow(3), 3, Draw.Blue); d.Text($"{least} to {most}", mid.R - 12, mid.Cy, 15, Draw.Muted, 1); }
         return value != was;
     }
+
+    /// <summary>Beside a page that is `whole` high, of which `view` can be seen from `at` on. Returns where it is dragged to, or clicked.</summary>
+    public float? Scrollbar(string id, Box b, float at, float view, float whole, bool chosen) {
+        Hit(id, b);
+        float high = Math.Max(40, b.H * view / whole), way = b.H - high;
+        d.Fill(b, "#d6c290");
+        var grip = new Box(b.X, b.Y + way * Math.Clamp(at / (whole - view), 0, 1), b.W, high);
+        d.Sheet(grip, chosen ? Draw.Blue : down == id || Hover(id) ? "#8f5d2c" : Draw.Wood, 2, 0);
+        if (down != id) { grab = null; return null; }
+        grab ??= grip.Has(b.Cx, My) ? My - grip.Y : high / 2;
+        return Math.Clamp((My - grab.Value - b.Y) / way, 0, 1) * (whole - view);
+    }
+    float? grab;
 
     // ---- panels ---------------------------------------------------------------------------------------
     /// <summary>A sheet in the middle of the window over everything else; what it holds goes into the box that comes back.</summary>

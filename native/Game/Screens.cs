@@ -11,16 +11,20 @@ public abstract class Page(App app) : IScreen {
     protected readonly Draw D = app.Draw;
     protected readonly Ui Ui = app.Ui;
     protected const float Wide = 832;
+    /// <summary>How wide the paper is.</summary>
+    protected virtual float Breadth => Wide + 80;
+    protected double Ms;
     protected float X => D.W / 2 - Wide / 2;
     protected const float Top = 66;
     protected float Bottom => D.H - 62;
     protected Action? Then;
 
     public void Frame(double ms) {
+        Ms = ms;
         D.Tile("tex/stars", new(0, 0, D.W, D.H), 384);
         float tower = Math.Clamp(D.W * .14f, 150, 230), tall = tower * D.Pic("tower/left").H / D.Pic("tower/left").W;
         D.Put("tower/left", new(0, 0, tower, tall)); D.Put("tower/right", new(D.W - tower, 0, tower, tall));
-        var paper = new Box(X - 40, 44, Wide + 80, D.H - 88);
+        var paper = new Box(D.W / 2 - Breadth / 2, 44, Breadth, D.H - 88);
         D.Fill(paper, Paper);
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
@@ -61,7 +65,7 @@ public sealed class Title(App app) : IScreen {
         const float size = 146;
         const string name = "Jester's Gambit";
         float gone = leaving < 0 ? 0 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
-        if (gone >= 1) { app.Go(new Solo(app)); return; }
+        if (gone >= 1) { app.Go(app.Save.Newcomer() ? new Welcome(app) : new Solo(app)); return; }
         float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
         void Logo(double time) {
             for (int pass = 0; pass < 2; pass++) {
@@ -148,7 +152,8 @@ public sealed class Solo(App app) : Page(app) {
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
-        Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
+        Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
+        Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
         D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
     }
