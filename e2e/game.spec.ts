@@ -5,7 +5,7 @@ import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { installSpeed, setSpeed } from './speed.ts';
+import { installSpeed, setSpeed, stopAt } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -230,7 +230,9 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
   await page.getByRole('button', { name: 'Fight' }).click();
-  await page.locator('.vs').click();
+  // A click skips "you against him" (tested in D-086). On a slow computer it can be over before the click: also fine.
+  await page.locator('.vs').click({ timeout: 3_000 }).catch(() => {});
+  await expect(page.locator('.vs')).toHaveCount(0);
 
   // Your bid: a number only chooses, Space sends it. No key does anything to the table while the Menu is open.
   const bid = page.locator('button.bid');
@@ -837,11 +839,14 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
       await page.getByLabel('Opponents').selectOption(String(players - 1));
     }
     await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    // Real time from the last card but one, so that the full table can be looked at.
+    await stopAt(page, '.trick-cards figure', players - 1);
     await autoplay(page, 2);
-    // Round 1 is one trick; the finished trick stays on the table for a moment.
+    // Round 1 is one trick; the finished trick stays on the table for a moment. A card has landed when its animation is
+    // gone: in WebKit one that is "finished" can still stand where the last picture showed it, far from its place.
     const problems = await page.waitForFunction((n) => {
       const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards:not(.sweep) figure')];
-      if (cards.length < n || cards.some((c) => c.getAnimations().some((a) => a.playState === 'running'))) return null;
+      if (cards.length < n || cards.some((c) => c.getAnimations().length > 0)) return null;
       const out: string[] = [];
       const box = cards.map((c) => c.getBoundingClientRect());
       const arena = document.querySelector<HTMLElement>('.arena')!.getBoundingClientRect();

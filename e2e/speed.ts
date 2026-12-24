@@ -59,3 +59,18 @@ export async function setSpeed(page: Page, rate: number): Promise<void> {
   await page.evaluate((r) => (window as Warped).__speed?.(r), rate);
   await cssSpeed(page, rate);
 }
+
+/**
+ * Skips up to a moment: real time from when there are `count` of these on the page. It is noticed inside the page, before
+ * the game goes on; a call from the test would come too late. Choose a moment just before the one to look at.
+ */
+export async function stopAt(page: Page, selector: string, count: number): Promise<void> {
+  await page.evaluate(([sel, n]) => {
+    const seen = new MutationObserver(() => {
+      if (document.querySelectorAll(sel).length < n) return;
+      seen.disconnect();
+      (window as Warped).__speed?.(1);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  }, [selector, count] as const);
+}
