@@ -1036,12 +1036,19 @@ body.game-screen .tower { display: none; }
 .table.game.apart > .actionbar { margin-bottom: 0; }
 .table.game.extra-line { --more-h: calc(30px * var(--t, 1)); }
 .table.game.has-coach { --line-h: calc(84px * var(--t, 1)); --more-h: 0px; }
-.table.game.no-wheel { --wheel-h: 0px; --line-h: calc(104px * var(--t, 1)); }
+.table.game.no-wheel { --wheel-h: 0px; --line-h: calc(110px * var(--t, 1)); }
+.table.game.extreme.no-wheel { --line-h: calc(138px * var(--t, 1)); } /* the pool below his words */
 .table.game > * { grid-column: 1; }
 /* The end of a lesson: the results lie over table and action bar, the Jester speaks where your cards were. */
 .table.game.coach-end > .actionbar { grid-row: -2; align-self: center; --wheel-h: 0px; min-height: 0; }
 .coach-end .hand.dock { visibility: hidden; }
 .coach-end .table-overlay { grid-row: 2 / -2; }
+/* Phones: his words are higher than your cards were. They reach up over the row above, so that the table keeps its size. */
+@media (max-width: 699px) and (min-height: 521px) {
+  .table.game.coach-end > .actionbar { grid-row: -3 / -1; align-self: end; }
+  .coach-end .table-overlay { margin-bottom: 72px; }
+}
+@media (max-width: 360px) and (min-height: 521px) { .coach-end .table-overlay { margin-bottom: 116px; } }
 .table.game.has-duel { --bar-h: auto; }
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
@@ -1284,7 +1291,7 @@ button.mod-more {
 .action-main > .mod-hint { max-width: none; }
 .actionbar .bids.many { gap: 4px; }
 .actionbar .bids.many button.bid { min-width: calc(40px * var(--t, 1)); padding-inline: 4px; }
-.action-main > .coach { flex: 0 1 min(900px, 100%); }
+.action-main > .coach { flex: 1 1 min(560px, 100%); max-width: calc(900px * var(--t, 1)); } /* buttons and small panels find room beside it */
 .action-main > p { margin: 0; }
 .action-main > h2, .action-main > .follow-note { min-height: calc(48px * var(--t, 1)); display: flex; align-items: center; justify-content: center; }
 .action-main:empty { display: none; }
@@ -1434,6 +1441,11 @@ button.mod-more {
   .table.game.extra-line { --more-h: 20px; }
   .table.game.has-coach { --line-h: 150px; }
   .table.game.has-coach.no-wheel { --line-h: 214px; }
+  .table.game.extreme.has-coach.no-wheel { --line-h: 242px; }
+  /* Two lines for the top bar in every lesson, so that everybody has a place at the table. */
+  .has-coach .bid-meter { min-width: 0; }
+  .has-coach .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
+  .has-coach.extreme .topbar .mod-badges { order: 1; }
   .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
   .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .action-main { grid-column: 1 !important; gap: 4px; }
@@ -1716,7 +1728,7 @@ button.lesson.done .rules-num { background: #2f6b2f; color: #fff; }
 .rules-table.left td { text-align: left; vertical-align: top; }
 
 /* The teacher sits in the action bar; its height stays the same whatever he says, so the table doesn't jump. */
-.coach { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; width: min(900px, 100%); min-height: 92px; text-align: left; }
+.coach { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; width: min(900px, 100%); min-height: calc(104px * var(--t, 1)); text-align: left; }
 .actionbar.coached { grid-template-columns: minmax(0, 1fr); }
 .actionbar.coached .action-main, .actionbar.coached .wheel-slot { grid-column: 1; }
 .coach-face { width: 74px; height: 74px; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; box-shadow: var(--shadow-drop-s); }
@@ -1743,6 +1755,21 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 @keyframes point-card { to { outline-color: #fff2b0; box-shadow: 0 0 16px 4px var(--gold); } }
 .bid.pointed, .pointed .trump-chip { outline: 4px solid var(--gold); outline-offset: 2px; }
 @keyframes point { to { translate: 0 6px; } }
+/* What he explains in the lessons of the additional modes (`look-…` on the table, `pointed` on a plate or a button). */
+:is(.look-mode .mod-badge, .look-teams .team-strip, .look-pool .xpool .xseal, .look-face-down .facedown, .look-bet .seat:has(.sb-marker), .seat.pointed, .sb-btn.pointed, .xpredict .primary.pointed) {
+  outline: 4px solid var(--gold); outline-offset: 2px; animation: point-at 0.7s ease-in-out infinite alternate;
+}
+:is(.seat, .sb-btn).pointed::after { display: none; } /* the frame is enough: an arrow would cover what is above */
+@keyframes point-at { to { outline-color: #fff2b0; box-shadow: 0 0 16px 4px var(--gold); } }
+/* The Jester explains it, so the panels do without their own explanations and lie beside his words. */
+.has-coach :is(.de-help, .de-title, .mod-hint, .sb-title .muted) { display: none; }
+.has-coach .action-main > :is(.side-bet, .de-panel) { flex: 0 0 auto; }
+@media (max-width: 699px) { .has-coach .action-main > :is(.side-bet, .de-panel) { flex-basis: 100%; } }
+.has-coach .de-panel:not(:has(> :is(.de-log, .sb-row))) { display: none; }
+/* The words have a row of their own, so "Pip leads the first trick" stays on the table. */
+.has-coach .arena.ring .table-note { top: 50%; bottom: auto; }
+.has-coach.extreme .action-main > .coach { flex-basis: min(900px, 100%); } /* the pool below it, with the seals to give back */
+button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
 @media (max-width: 699px), (max-height: 520px) {
   .lesson-text { font-size: 16px; }
   .lesson-text b { font-size: 20px; }
