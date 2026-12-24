@@ -22,7 +22,8 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 1 | Rules, bots and bosses, checked move by move against the web version | done |
 | 2 | Free play and story mode | done |
 | 3 | Sound, music and the effects of the cards | done |
-| | Tutorial and How to play, the Clockwork Court, the bosses' entrances | next |
+| | The second theme, the Clockwork Court | done |
+| | Tutorial and How to play, the bosses' entrances | next |
 | 4 | Online: the same game server, so C# and browser players can sit at one table | |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
@@ -35,16 +36,19 @@ Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands
 
 It uses the same save file as the Electron program, so stars and progress are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 
-What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the Clockwork Court, the bosses' entrances, online.
+What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (home page or Menu, also in the middle of a game), all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the bosses' entrances, online.
 
 ## Two versions, one game
 
 The danger of a second version is that the two drift apart. Three things keep them together:
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
-- **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`.
+- **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
 - **Sounds are made once.** `node native/tools/sounds.mjs` does the same with the recordings, the cards' own sounds and the music: `sounds.bin` and `music.bin` (5.7 MB, D-104).
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
+- **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin` and `sounds-clockwork.bin` (1.1 MB) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`. A new theme of the web version needs these two commands and a line in `share.mjs`; nothing in C# knows the themes by name except the old one.
+
+Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the same every time; sounds differ in a few bits from one run to the next, so only commit them when they were changed.
 
 ## Where things are
 
@@ -55,6 +59,7 @@ native/
     Setup.cs      The options of a game              Game.cs    A game as a chain of states
     View.cs       What one player may see            Boss.cs    Battles
     Bot.cs        How bots decide                    Imagined.cs  Playing a round out in their heads
+    Costumes.cs   The bosses' names and words in another theme
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
@@ -65,7 +70,8 @@ native/
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
     Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels
     Effects.cs    What each card throws about, and when      Sound.cs     Sounds and music, mixed here
-    Spoken.cs     Words that come letter by letter
+    Spoken.cs     Words that come letter by letter         Picker.cs     Where a theme is chosen
+    Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs and sounds.mjs, and the two fonts
   Tests/        Rule tests and the comparison, without a test framework; robot.txt: a visit to every screen
@@ -88,4 +94,4 @@ dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2
 
 Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.9) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-2.22.0) (`win32-x64.zip`), into `native/Game/bin/Debug/net8.0/`.
 
-**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle, some effects. `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle, the other theme and back in the middle of a battle, some effects. `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.

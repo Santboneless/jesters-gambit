@@ -269,3 +269,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-102, D-103 | After the first test of the C# version, in both versions: portraits of the bosses, life bars that crumble instead of flashing, words letter by letter, a turn wheel that stays, numbers to type in, the scoreboard with the players at the side. 55 browser tests |
 | 2026-12-24 | D-104 | The desktop game in C#, step 3a: sound, music and the effects of all 32 cards, taken over from the web version; a sound panel and the M key |
 | 2026-12-24 | – | [PLAN.md](PLAN.md): what is open for testers, coders and deciders, with a Playtest form for issues; the outdated to-do list on this page is gone |
+| 2026-12-24 | D-115 | The desktop game in C#: the second theme, the Clockwork Court, with its cards, effects, sounds, room, page, story bosses and words; chosen on the home page or in the Menu, also in the middle of a game. The robot visits it too |
