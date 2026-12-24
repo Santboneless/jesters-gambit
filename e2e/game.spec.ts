@@ -1868,6 +1868,28 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await expect(page.locator('.round').first()).toContainText('Round 1');
 });
 
+test('the Clockwork Court has a band of its own, which takes over in the middle of the tune (D-123)', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/sounds/music-')) asked.push(r.url().split('/').at(-1)!); });
+  const band = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await expect.poll(band).toBe('music-loop');
+  await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
+  await expect.poll(band).toBe('music-loop-clockwork');
+  await page.goto(`${server.url}/#daily`);
+  await expect.poll(band).toBe('music-game-clockwork');
+  // Next time the old band isn't even loaded.
+  await page.goto(`${server.url}/#solo`);
+  await page.reload();
+  asked.length = 0;
+  await page.getByRole('heading', { name: 'Solo', exact: true }).click();
+  await expect.poll(band).toBe('music-loop-clockwork');
+  expect(asked).toEqual(['music-loop-clockwork.mp3']);
+});
+
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   for (const mode of ['plain', 'special', 'boss']) {
     test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h}, ${mode} (D-085)`, async ({ browser }) => {

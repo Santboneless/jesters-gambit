@@ -69,7 +69,12 @@ export type ConfigOptions = {
   wizards?: number;
   /** Fewer rounds than the deck allows (default: all of them). */
   rounds?: number;
+  /** Instead of `rounds`: how many cards each round deals, in this order. */
+  hands?: readonly number[];
 };
+
+/** How many cards every player gets in this round. */
+export const cardsInRound = (config: Pick<GameConfig, 'hands'>, round: number): number => config.hands?.[round - 1] ?? round;
 
 /** The rounds a game may have: how many it gets by default, and the most the host may choose. */
 export function roundLimits(options: Omit<ConfigOptions, 'rounds'>): { standard: number; most: number } {
@@ -144,6 +149,14 @@ export function createConfig(options: ConfigOptions): GameConfig {
     }
     rounds = options.rounds;
   }
+  const { hands } = options;
+  if (hands) {
+    if (options.rounds !== undefined) throw new Error('give either the rounds or the cards of each round');
+    if (!hands.length || hands.length > MAX_ROUNDS || hands.some((n) => !Number.isInteger(n) || n < 1 || n > most)) {
+      throw new Error(`every round deals a whole number of cards from 1 to ${most}`);
+    }
+    rounds = hands.length;
+  }
 
   if (options.trumpRule !== undefined && options.trumpRule !== 'leadEachTrick' && options.trumpRule !== 'standard') {
     throw new Error('trumpRule must be "leadEachTrick" or "standard"');
@@ -162,6 +175,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
     deck,
     deckSize: deckSize(deck),
     rounds,
+    ...(hands ? { hands: [...hands] } : {}),
     forbidBidSumEqualsHandSize: options.forbidBidSumEqualsHandSize ?? false,
     trumpRule: options.trumpRule ?? 'leadEachTrick',
     mayTrumpInsteadOfFollowing: options.mayTrumpInsteadOfFollowing ?? true,

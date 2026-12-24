@@ -101,17 +101,17 @@ public static class Bot {
 
     static double Estimate(View v, Knowledge k) {
         double sum = 0;
-        foreach (var c in v.Hand) sum += WinChance(c, [], v, k, v.Round);
+        foreach (var c in v.Hand) sum += WinChance(c, [], v, k, v.Cards);
         return sum + v.HiddenCount / (double)v.Seats; // a card you can't see is an average one
     }
 
     static int Bid(View v, Level level, Knowledge k, Chance chance, Persona p) {
-        double est = Math.Max(0, A * Estimate(v, k) + B * (v.Round / (double)v.Seats) + C);
+        double est = Math.Max(0, A * Estimate(v, k) + B * (v.Cards / (double)v.Seats) + C);
         if (level == Level.Hard) {
             // Do the others already claim more tricks than there are?
             int others = 0, claimed = 0;
             for (int s = 0; s < v.Seats; s++) if (s != v.You && v.Bids[s] is { } b) { others++; claimed += b; }
-            double expected = v.Round * others / (double)v.Seats;
+            double expected = v.Cards * others / (double)v.Seats;
             if (others > 0) est += Math.Max(-0.5, Math.Min(0.5, (expected - claimed) * 0.25));
         }
         est += p.Nerve;
@@ -120,15 +120,15 @@ public static class Bot {
             double r = chance();
             if (r < 0.3) bid--; else if (r > 0.75) bid++;
         }
-        bid = Math.Max(0, Math.Min(v.Round, bid));
+        bid = Math.Max(0, Math.Min(v.Cards, bid));
         if (bid != Forbidden(v)) return bid;
         if (bid - 1 < 0) return bid + 1;
-        if (bid + 1 > v.Round) return bid - 1;
+        if (bid + 1 > v.Cards) return bid - 1;
         return est >= bid ? bid + 1 : bid - 1;
     }
 
     /// <summary>The bid the last bidder may not make when the bids can't add up.</summary>
-    public static int? Forbidden(View v) => v.Config.ForbidEvenBids && v.Bids.Count(b => b is not null) == v.Seats - 1 ? v.Round - v.Bids.Sum(b => b ?? 0) : null;
+    public static int? Forbidden(View v) => v.Config.ForbidEvenBids && v.Bids.Count(b => b is not null) == v.Seats - 1 ? v.Cards - v.Bids.Sum(b => b ?? 0) : null;
 
     // ---- playing by rules of thumb -------------------------------------------------------------------------
     /// <summary>How much it costs to spend a card.</summary>
@@ -193,8 +193,8 @@ public static class Bot {
 
     /// <summary>What every card is worth in a fresh hand, to guess the bids of those who still have to bid.</summary>
     sealed class BidGuess(Imagined world, View v, Knowledge k) {
-        readonly double[] worth = [.. world.Deck.Select(c => A * WinChance(c, [], v, k, v.Round))];
-        readonly double start = B * v.Round / v.Seats + C;
+        readonly double[] worth = [.. world.Deck.Select(c => A * WinChance(c, [], v, k, v.Cards))];
+        readonly double start = B * v.Cards / v.Seats + C;
         /// <summary>The bids of the imagined deal: those on the table, `mine`, and a guess for the rest.</summary>
         public void Fill(int mine, int[] bids) {
             for (int s = 0; s < bids.Length; s++) {
@@ -203,7 +203,7 @@ public static class Bot {
                 else {
                     double est = start;
                     for (int i = 0; i < world.HandSize[s]; i++) est += worth[world.Hands[s][i]];
-                    bids[s] = Math.Max(0, Math.Min(v.Round, Rules.Round(est)));
+                    bids[s] = Math.Max(0, Math.Min(v.Cards, Rules.Round(est)));
                 }
             }
         }
@@ -213,10 +213,10 @@ public static class Bot {
     static int SharpBid(View v, Persona p, Knowledge k, Chance chance) {
         var world = new Imagined(v, [], chance);
         var guess = new BidGuess(world, v, k);
-        double est = Math.Max(0, A * Estimate(v, k) + B * v.Round / v.Seats + C) + p.Nerve;
-        int mid = Math.Max(0, Math.Min(v.Round, Rules.Round(est)));
+        double est = Math.Max(0, A * Estimate(v, k) + B * v.Cards / v.Seats + C) + p.Nerve;
+        int mid = Math.Max(0, Math.Min(v.Cards, Rules.Round(est)));
         var forbidden = Forbidden(v);
-        int[] options = [.. Enumerable.Range(mid - 2, 5).Where(b => b >= 0 && b <= v.Round && b != forbidden)];
+        int[] options = [.. Enumerable.Range(mid - 2, 5).Where(b => b >= 0 && b <= v.Cards && b != forbidden)];
         var totals = new double[options.Length];
         var weight = Weights(v, p);
         int[] won = new int[v.Seats], points = new int[v.Seats], bids = new int[v.Seats], by = new int[v.Seats];
@@ -246,7 +246,7 @@ public static class Bot {
         var world = new Imagined(v, [], chance);
         var guess = new BidGuess(world, v, k);
         int samples = level == Level.Hard ? 160 : 50;
-        var often = new int[v.Seats, v.Round + 1];
+        var often = new int[v.Seats, v.Cards + 1];
         int[] won = new int[v.Seats], bids = new int[v.Seats], by = new int[v.Seats];
         for (int i = 0; i < samples; i++) {
             world.Deal();
@@ -259,9 +259,9 @@ public static class Bot {
         int most = 3 * samples; // it has to be clearly good
         for (int s = 0; s < v.Seats; s++) {
             if (s == v.You || (p.Cares.TryGetValue(v.Players[s].Id, out var c) && c > 0)) continue;
-            for (int t = 0; t <= v.Round; t++) {
+            for (int t = 0; t <= v.Cards; t++) {
                 int worth = 0;
-                for (int w = 0; w <= v.Round; w++) worth += often[s, w] * Rules.SideBetScore(t, w);
+                for (int w = 0; w <= v.Cards; w++) worth += often[s, w] * Rules.SideBetScore(t, w);
                 if (worth > most) { most = worth; best = new(s, t); }
             }
         }

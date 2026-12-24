@@ -181,7 +181,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const isLastBidder = placed.length === view.players.length - 1;
   const forbiddenBid =
     view.config.forbidBidSumEqualsHandSize && isLastBidder
-      ? view.round - placed.reduce((a, p) => a + (p.bid ?? 0), 0)
+      ? view.handSize - placed.reduce((a, p) => a + (p.bid ?? 0), 0)
       : null;
 
   // ---- a finished trick is held on the table, then swept to its winner; at the end of a round the summary waits for it ----
@@ -222,7 +222,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     const rule = view.wild ? WILD_INFO[view.wild] : null;
     setHerald(rule
       ? { id, wheel: true, title: `${rule.name}!`, sub: `Round ${view.round} · ${rule.short}` }
-      : { id, title: `Round ${view.round}`, sub: `${view.round} ${view.round === 1 ? 'card' : 'cards'} each` });
+      : { id, title: `Round ${view.round}`, sub: `${view.handSize} ${view.handSize === 1 ? 'card' : 'cards'} each` });
     later(() => setHerald((h) => (h?.id === id ? null : h)), rule ? 3000 : 1700);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   const top = view.players.find((p) => p.id === view.winner);
@@ -245,7 +245,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
 
   // A new round: shuffle, then a few cards slide out.
   useEffect(() => {
-    if (!roundOver) dealSounds(view.round, view.round);
+    if (!roundOver) dealSounds(view.round, view.handSize);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
@@ -332,6 +332,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const stakes = useStakes({
     on: view.phase === 'playing' || roundOver,
     round: view.round,
+    handSize: view.handSize,
     players: view.players.map((p) => ({ id: p.id, bid: p.playBid, won: shownWon(p) })),
     you: hotseat ? null : view.you,
     leading: trickCards.length > 0 && !(winner && said) ? (trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null) : null,
@@ -533,9 +534,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} goal={goalBid ? (goalBid.bet ?? null) : undefined} />
           )}
           {myTurn && view.phase === 'bidding' && (
-            <div className={`row center bids ${view.round > 14 ? 'many' : ''}`}>
+            <div className={`row center bids ${view.handSize > 14 ? 'many' : ''}`}>
               {coach && view.config.modifiers?.sideBets && <span className="sb-q">Your bid</span>}
-              {Array.from({ length: view.round + 1 }, (_, b) => (
+              {Array.from({ length: view.handSize + 1 }, (_, b) => (
                 <button
                   key={b}
                   data-n={b}
@@ -553,9 +554,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               ))}
             </div>
           )}
-          {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.round && (
+          {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.handSize && (
             <p className="muted small forbid-note" id="forbidden-bid-note">
-              {forbiddenBid} is not allowed: the bids may not add up to {view.round}.
+              {forbiddenBid} is not allowed: the bids may not add up to {view.handSize}.
             </p>
           )}
 
@@ -750,17 +751,17 @@ function ClassicTrump({ view }: { view: PlayerView }) {
 function BidMeter({ view }: { view: PlayerView }) {
   const bids = view.players.map((p) => p.bid).filter((b): b is number => b !== null);
   const sum = bids.reduce((a, b) => a + b, 0);
-  const diff = sum - view.round;
+  const diff = sum - view.handSize;
   const all = bids.length === view.players.length;
   const verdict = bids.length === 0 ? 'no bids' : diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
   const kind = bids.length === 0 ? 'none' : diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
-  const title = `${sum} tricks bid for ${view.round} ${view.round === 1 ? 'card' : 'cards'} each` +
+  const title = `${sum} tricks bid for ${view.handSize} ${view.handSize === 1 ? 'card' : 'cards'} each` +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
-    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.round}, ${verdict}${all ? '' : ' so far'}`}>
+    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.handSize}, ${verdict}${all ? '' : ' so far'}`}>
       <span>Bids <b>{sum}</b></span>
       <span className="sep" aria-hidden="true">·</span>
-      <span>Cards <b>{view.round}</b></span>
+      <span>Cards <b>{view.handSize}</b></span>
       <span className="sep" aria-hidden="true">·</span>
       <span className="bid-verdict">{verdict}</span>
     </span>
@@ -881,11 +882,11 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, goal, onAction }: {
   const deltas = (id: string) =>
     once && changes.some((c) => c.target === id)
       ? []
-      : Array.from({ length: 2 * view.round + 1 }, (_, i) => i - view.round).filter((d) => {
+      : Array.from({ length: 2 * view.handSize + 1 }, (_, i) => i - view.handSize).filter((d) => {
           if (d === 0) return false;
           const t = bidOf(id) + d;
           const m = mine + 2 * d;
-          return t >= 0 && t <= view.round && m >= 0 && m <= view.round;
+          return t >= 0 && t <= view.handSize && m >= 0 && m <= view.handSize;
         });
   const others = view.players.filter((p) => p.id !== actor);
   return (
@@ -954,7 +955,7 @@ function SideBetPicker({ view, actor, bet, setBet, goal }: {
       {target && (
         <div className="sb-row">
           <span className="sb-q">{target.name} wins</span>
-          {Array.from({ length: view.round + 1 }, (_, t) => (
+          {Array.from({ length: view.handSize + 1 }, (_, t) => (
             <button key={t} className={`sb-btn num ${bet?.tricks === t ? 'on' : goal?.target === target.id && goal.tricks === t ? 'pointed' : ''}`} aria-pressed={bet?.tricks === t}
               onClick={() => setBet({ target: target.id, tricks: t })}>
               {t}

@@ -92,8 +92,8 @@ public sealed partial class Table : IScreen {
             var (name, about) = v.Wild is { } w ? Words.Wheel(w) : ("", "");
             if (g.Round == 1) app.Sound.Play("round-start", 1200);
             app.Sound.Play("shuffle");
-            for (int i = 0; i < Math.Min(g.Round, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
-            herald = tutor is not null && v.Wild is null ? null : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Round, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
+            for (int i = 0; i < Math.Min(g.Cards, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
+            herald = tutor is not null && v.Wild is null ? null : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Cards, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
         }
         if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) { herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood); app.Sound.Play("shuffle"); }
         // Half-blind: the cards that lay face down turn over.

@@ -39,7 +39,7 @@ const panel = (page: Page) => page.getByRole('region', { name: /^Daily deal/ });
 async function start(page: Page) {
   await page.goto(`${server.url}/#solo`);
   await panel(page).getByRole('button').click();
-  await expect(page.locator('.round')).toContainText('/ 9');
+  await expect(page.locator('.round')).toContainText('/ 4');
 }
 
 /** Plays your turns inside the page (the lowest bid, the first card allowed) until the given round, or to the end of the game. */
@@ -55,10 +55,10 @@ async function autoplay(page: Page, untilRound = 99) {
     }, 200);
   }, untilRound);
 }
-/** Christmas Eve's game as it is saved when round 9 has been dealt, so that a test doesn't have to play the first eight. */
+/** Christmas Eve's game as it is saved when round 4 has been dealt, so that a test doesn't have to play the first three. */
 function almostDone(): string {
   let d = newDaily('2026-12-24', 'You');
-  while (d.game.round < 9) {
+  while (d.game.round < 4) {
     const v = getPlayerView(d.game, YOU);
     const next = nextStep(d);
     if (next) { d = next; continue; }
@@ -85,7 +85,7 @@ async function settled(page: Page) {
   }, { intervals: [400] }).toBe(true);
   return last;
 }
-const savedDays = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-daily') ?? '{}') as Record<string, { moves: unknown[]; result?: { points: number } }>);
+const savedDays = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-daily-4') ?? '{}') as Record<string, { moves: unknown[]; result?: { points: number } }>);
 
 test('two people get the same deal and the same bots on the same date, and it goes on after a reload', async ({ browser }) => {
   const ana = await openPage(browser, CHRISTMAS_EVE);
@@ -103,7 +103,7 @@ test('two people get the same deal and the same bots on the same date, and it go
   await ana.keyboard.press('Enter');
   for (const p of [ana, ben, eve]) await yourTurn(p);
   const first = await tableOf(ana);
-  expect(first.hand).toHaveLength(1);
+  expect(first.hand).toHaveLength(4); // this day's rounds have 4, 6, 3 and 8 cards (D-122)
   expect((await tableOf(ben)).hand).toEqual(first.hand);
   expect((await tableOf(eve)).seats).not.toEqual(first.seats);
 
@@ -140,13 +140,13 @@ test('it counts once: the result to copy, and a second game without a score', as
   const real = browser.browserType().name() === 'chromium';
   const page = await openPage(browser, CHRISTMAS_EVE, real ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
   await page.goto(`${server.url}/#solo`);
-  await page.evaluate((game) => localStorage.setItem('jg-daily', game), almostDone());
+  await page.evaluate((game) => localStorage.setItem('jg-daily-4', game), almostDone());
   await page.reload();
   await start(page);
-  await expect(page.locator('.round')).toContainText('Round 9');
+  await expect(page.locator('.round')).toContainText('Round 4');
   await autoplay(page);
   const line = page.locator('.daily-line');
-  await expect(line).toHaveText(/^Jester's Gambit, 24 Dec: -?\d+ points?, \d of 9 bids$/, { timeout: 60_000 });
+  await expect(line).toHaveText(/^Jester's Gambit, 24 Dec: -?\d+ points?, \d of 4 bids$/, { timeout: 60_000 });
   const text = (await line.textContent())!;
   const points = Number(text.match(/: (-?\d+)/)![1]);
   await expect(page.locator('.summary tbody tr').filter({ hasText: 'You' })).toContainText(String(points));
@@ -168,7 +168,7 @@ test('it counts once: the result to copy, and a second game without a score', as
 
   // On the solo page: today's result on the button. It opens the result again, also after a reload.
   const before = await savedDays(page);
-  expect(await counted(page)).toEqual([1, 9]);
+  expect(await counted(page)).toEqual([1, 4]);
   await page.getByRole('button', { name: 'Back to Solo' }).click();
   await expect(panel(page).getByRole('button')).toHaveText(`Today: ${text.split(': ')[1]}`);
   await page.reload();
@@ -185,7 +185,7 @@ test('it counts once: the result to copy, and a second game without a score', as
   expect(await savedDays(page)).toEqual(before);
   await page.reload();
   await expect(line).toHaveText(text);
-  expect(await counted(page)).toEqual([1, 9]); // in your statistics it is one game as well
+  expect(await counted(page)).toEqual([1, 4]); // in your statistics it is one game as well
 
   // The next day there is a new one.
   await page.clock.setFixedTime(NEXT_DAY);
@@ -221,7 +221,7 @@ test('midnight, a second window and damaged data', async ({ browser }) => {
   await expect(panel(page)).toContainText('24 Dec');
 
   // What can't be read is as if it had never been there.
-  await page.evaluate(() => localStorage.setItem('jg-daily', '{"2026-12-24":{"moves":[0,'));
+  await page.evaluate(() => localStorage.setItem('jg-daily-4', '{"2026-12-24":{"moves":[0,'));
   await page.reload();
   await expect(panel(page)).toContainText('25 Dec');
   await panel(page).getByRole('button', { name: "Play today's deal" }).click();
@@ -233,7 +233,7 @@ test('midnight, a second window and damaged data', async ({ browser }) => {
   const days = JSON.parse(almostDone()) as Record<string, { moves: unknown[] }>;
   days['2026-12-24']!.moves[6] = 'no such card';
   await page.clock.setFixedTime(CHRISTMAS_EVE);
-  await page.evaluate((all) => localStorage.setItem('jg-daily', all), JSON.stringify(days));
+  await page.evaluate((all) => localStorage.setItem('jg-daily-4', all), JSON.stringify(days));
   await page.reload();
   await yourTurn(page);
   await expect.poll(async () => (await savedDays(page))['2026-12-24']!.moves.length).toBe(6);

@@ -1,19 +1,19 @@
 // The daily deal (D-109): the same date and the same moves give the same game, whatever happens in between.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { currentPlayerId, getPlayerView } from '@wizard/game-engine';
-import { YOU, dayLabel, dayToPlay, localDay, newDaily, nextStep, readDays, resultLine, resultOf, resumeDaily, withGame, yourMove } from '../src/daily.ts';
+import { cardsInRound, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import { YOU, dayLabel, dayToPlay, localDay, newDaily, nextStep, readDays, resultLine, resultOf, resumeDaily, roundsOf, roundsText, withGame, yourMove } from '../src/daily.ts';
 import type { Daily, SavedDay } from '../src/daily.ts';
 
 const DAY = '2026-12-24';
 /** With the simple player below, this day ends in a dice duel between you and a bot. */
-const TIE = '2027-08-16';
+const TIE = '2027-02-04';
 
 /** A simple player: a fair share of the tricks, the first card allowed, the lowest number left for the die. */
 function play(d: Daily): Daily {
   const v = getPlayerView(d.game, YOU);
   const taken = Object.values(v.duel?.guesses ?? {});
-  const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.round / 4) }
+  const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.handSize / 4) }
     : v.phase === 'duel' ? { type: 'duelGuess', guess: taken.includes(1) ? (taken.includes(2) ? (taken.includes(3) ? 4 : 3) : 2) : 1 }
     : { type: 'play', cardId: v.legalCardIds[0]! });
   assert.ok(r.ok);
@@ -33,14 +33,15 @@ const game = tables(DAY);
 const end = game.at(-1)!;
 
 describe('the same game for everybody', () => {
-  test('four players, nine rounds, the base rules; pinned, so that an update never changes a day by accident', () => {
+  test('four players, four rounds, the base rules; pinned, so that an update never changes a day by accident', () => {
     const { game: g } = newDaily(DAY, 'Ana');
-    assert.equal(g.config.rounds, 9);
+    assert.deepEqual(g.config.hands, [4, 6, 3, 8]);
+    assert.equal(g.config.rounds, 4);
     assert.equal(g.config.playerCount, 4);
     assert.ok(Object.values(g.config.modifiers!).every((on) => !on));
     assert.deepEqual(
       { seed: g.seed, table: g.players.map((p) => p.name), dealer: g.players[g.dealerIndex]!.name, trump: g.trump.card?.id, hand: g.hands[YOU]!.map((c) => c.id) },
-      { seed: 1528654654, table: ['Ana', 'King Ralf', 'Gnome Gus', 'Nell the Necromancer'], dealer: 'Gnome Gus', trump: 'C12', hand: ['S3'] },
+      { seed: 1528654654, table: ['Ana', 'King Ralf', 'Gnome Gus', 'Nell the Necromancer'], dealer: 'Gnome Gus', trump: 'C8', hand: ['S3', 'S10', 'D11', 'C6'] },
     );
   });
 
@@ -76,9 +77,36 @@ describe('the same game for everybody', () => {
     assert.equal(seats.size, 4);
   });
 
+  test('about equally long every day: four rounds, 19 to 21 cards, the biggest at the end, and another mix than yesterday (D-122)', () => {
+    const seen = new Map<string, number>();
+    for (let i = 0; i < 400; i++) {
+      const date = localDay(new Date(2026, 11, 24 + i, 12));
+      const cards = roundsOf(date);
+      assert.equal(new Set(cards).size, 4);
+      assert.ok(cards.every((n) => n >= 3 && n <= 8), String(cards));
+      assert.equal(cards.at(-1), Math.max(...cards));
+      const all = cards.reduce((a, b) => a + b);
+      assert.ok(all >= 19 && all <= 21, String(cards));
+      assert.ok(i - (seen.get(String(cards)) ?? -30) >= 30, 'every mix comes once in 30 days');
+      seen.set(String(cards), i);
+    }
+    assert.equal(seen.size, 30);
+    assert.equal(roundsText(DAY), '4, 6, 3 and 8 cards');
+    assert.ok(roundsOf('1969-12-30').length === 4, 'a clock that is wrong by a lot');
+  });
+
+  test('every round deals as many cards as announced', () => {
+    for (const { game: g } of game.filter((d) => d.game.phase === 'bidding')) {
+      const cards = roundsOf(DAY)[g.round - 1];
+      assert.equal(cardsInRound(g.config, g.round), cards);
+      assert.ok(Object.values(g.hands).every((h) => h.length === cards));
+    }
+    assert.deepEqual(end.game.history.map((h) => Object.values(h.tricksWon).reduce((a, b) => a + b)), roundsOf(DAY));
+  });
+
   test('other moves lead to another game', () => {
     const mine = game.find((d) => currentPlayerId(d.game) === YOU)!;
-    const r = yourMove(mine, { type: 'bid', bid: 1 });
+    const r = yourMove(mine, { type: 'bid', bid: 3 });
     assert.ok(r.ok);
     assert.notDeepEqual(r.daily.game, play(mine).game);
   });
@@ -100,7 +128,7 @@ describe('a game that was left', () => {
 
     for (const raw of [null, '', '{', 'null', '7', '"x"', '[]', '[1,2]', '{"2026-12-24":null}', '{"2026-12-24":5}', '{"2026-13-24":{"moves":[],"steps":0}}', '{"today":{"moves":[],"steps":0}}']) assert.deepEqual(readDays(raw), {}, String(raw));
     assert.deepEqual(readDays('{"2026-12-24":{"moves":[0,"x",null,1],"steps":"9","result":{"points":"many"}}}'), { [DAY]: { moves: [0, 'x'], steps: 0 } });
-    assert.deepEqual(readDays('{"2026-12-24":{"moves":"?","result":{"points":-10,"hits":3,"rounds":9}}}'), { [DAY]: { moves: [], steps: 0, result: { points: -10, hits: 3, rounds: 9 } } });
+    assert.deepEqual(readDays('{"2026-12-24":{"moves":"?","result":{"points":-10,"hits":3,"rounds":4}}}'), { [DAY]: { moves: [], steps: 0, result: { points: -10, hits: 3, rounds: 4 } } });
   });
 });
 
@@ -109,13 +137,13 @@ describe('the result', () => {
     const r = resultOf(end.game);
     assert.equal(r.points, end.game.history.at(-1)!.totals[YOU]);
     assert.equal(r.hits, end.game.history.filter((h) => h.scoreDelta[YOU]! > 0).length);
-    assert.equal(r.rounds, 9);
-    assert.equal(resultLine(DAY, { points: 210, hits: 7, rounds: 9 }), "Jester's Gambit, 24 Dec: 210 points, 7 of 9 bids");
-    assert.equal(resultLine('2027-01-03', { points: -10, hits: 0, rounds: 9 }), "Jester's Gambit, 3 Jan: -10 points, 0 of 9 bids");
+    assert.equal(r.rounds, 4);
+    assert.equal(resultLine(DAY, { points: 90, hits: 3, rounds: 4 }), "Jester's Gambit, 24 Dec: 90 points, 3 of 4 bids");
+    assert.equal(resultLine('2027-01-03', { points: -10, hits: 0, rounds: 4 }), "Jester's Gambit, 3 Jan: -10 points, 0 of 4 bids");
   });
 
   test('counts once: the first one stays', () => {
-    const first = { points: 40, hits: 2, rounds: 9 };
+    const first = { points: 40, hits: 2, rounds: 4 };
     assert.deepEqual(withGame({ [DAY]: { moves: [], steps: 0, result: first } }, end)[DAY]!.result, first);
     const days = readDays(JSON.stringify(withGame({}, end)));
     assert.deepEqual(days[DAY], { ...saved(end), result: resultOf(end.game) });
@@ -133,7 +161,7 @@ describe('the result', () => {
 
 describe('which day it is', () => {
   const started: SavedDay = { moves: [0], steps: 9 };
-  const done: SavedDay = { moves: [0], steps: 9, result: { points: 0, hits: 0, rounds: 9 } };
+  const done: SavedDay = { moves: [0], steps: 9, result: { points: 0, hits: 0, rounds: 4 } };
 
   test("the player's own date", () => {
     assert.equal(localDay(new Date(2026, 11, 24, 0, 0, 0)), '2026-12-24');
