@@ -23,7 +23,7 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 2 | Free play and story mode | done |
 | 3 | Sound, music and the effects of the cards | done |
 | | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion, playing with a controller | done |
-| 4 | Online: the same game server, so C# and browser players can sit at one table | the messages and the line to the server are there (D-120); the pages are next |
+| 4 | Online: the same game server, so C# and browser players can sit at one table | the messages, the line to the server and the pages to open and join rooms are there (D-120), but no button leads to them yet; the table is next |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
 
@@ -106,6 +106,7 @@ Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then
 ```sh
 npm install
 npm run test:native                  # the rules against the web version, and online at a server on this computer
+node native/tools/online.mjs --game native/Game/bin/Debug/net8.0/JestersGambit.exe --shots FOLDER    # the robot on the online pages (Tests/robot-online.txt)
 dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2_ttf.dll beside the program
 ```
 

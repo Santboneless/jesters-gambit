@@ -56,7 +56,7 @@ Step 3 of the C# version is done. The big one that is left there is online.
 | Code | What | Start here | Size |
 |---|---|---|---|
 | **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
-| **NEW-5** | C#: online | *Being worked on.* The same server and messages as the browser (`packages/shared-types`), so both can sit at one table. The messages and the line to the server are done and tested (D-120); next the pages to open and join rooms, then the table | L |
+| **NEW-5** | C#: online | *Being worked on.* The same server and messages as the browser (`packages/shared-types`), so both can sit at one table. The messages and the line to the server are done and tested (D-120); so are the pages to open and join rooms, which no button leads to yet; next the table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
