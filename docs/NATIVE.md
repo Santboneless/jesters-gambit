@@ -4,13 +4,13 @@ The desktop game (and later Steam) is being rebuilt in C#, without a browser ins
 
 ## Why
 
-Measured on the same machine with the same table on the screen:
+Measured on the same machine, without a graphics card (that is why memory is high: a real one keeps the pictures itself):
 
-| | Electron (now) | C# |
+| | Electron (now) | C#, step 2 |
 |---|---|---|
-| Starts in | 1.5 s | 0.3 s |
-| Memory | about 440 MB | about 150 MB |
-| Download (Windows) | 116 MB | 3 MB + music and sounds |
+| First picture after | 1.5 s | 0.35 s |
+| Memory after some rounds | about 520 MB | about 250 MB |
+| Download (Windows) | 116 MB | 5 MB, later + about 4 MB of sound |
 | Pictures per second | 60 | 60 |
 
 Both run smoothly, so nobody will *see* a difference on a normal computer. What changes is how light it is: old laptops, a Steam Deck, a small download, no browser that needs updates.
@@ -61,6 +61,7 @@ native/
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
+    Atlas.cs      Many small pictures on few textures
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, and the two fonts
   Tests/        Rule tests and the comparison, without a test framework; robot.txt: a visit to every screen

@@ -181,6 +181,7 @@ public sealed unsafe class App {
             Picture(now, ms);
             work += clock.Elapsed.TotalMilliseconds - now;
             SDL_RenderPresent(Draw.R);
+            if (benchmark > 0 && frames.Count == 0) Console.WriteLine($"the first picture {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start");
             if (benchmark > 0 && now > benchmark * 1000) break;
             // If it doesn't, some 120 pictures a second are enough.
             double took = clock.Elapsed.TotalMilliseconds - now;
