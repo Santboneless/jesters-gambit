@@ -548,6 +548,44 @@ describe('durable rooms (H01)', () => {
     assert.equal(back[0]!.view!.players.filter((p) => p.bid !== null).length, 2);
   });
 
+  test('statistics (D-110): one id per game, the same after a reload and a restart; rounds a bot played are marked', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    const id = clients[0]!.last('game')!.gameId;
+    assert.match(id!, /^[\w-]{12}$/);
+    for (const c of clients) assert.deepEqual([c.last('game')!.gameId, c.last('game')!.botRounds], [id, []]);
+    // A bot plays round 1 for the third player.
+    mgr.disconnect(clients[2]!);
+    const here = new Map(clients.slice(0, 2).map((c) => [c.me, c]));
+    for (let i = 0; i < 20 && clients[0]!.view!.phase !== 'roundOver'; i++) {
+      const c = here.get(clients[0]!.view!.currentPlayer!);
+      if (!c) fireTimers();
+      else if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    assert.equal(clients[0]!.view!.phase, 'roundOver');
+    const next = restart(mgr);
+    const back = clients.map((c) => resume(next, c));
+    assert.deepEqual(back.map((c) => c.last('game')!.gameId), [id, id, id]);
+    assert.deepEqual(back.map((c) => c.last('game')!.botRounds), [[], [], [1]]);
+    // The next game in the same room is another one.
+    next.handle(back[0]!, { t: 'backToLobby' });
+    assert.equal(back[0]!.last('game')!.gameId, undefined);
+    startGame(next, back);
+    assert.match(back[2]!.last('game')!.gameId!, /^[\w-]{12}$/);
+    assert.notEqual(back[2]!.last('game')!.gameId, id);
+    assert.deepEqual(back[2]!.last('game')!.botRounds, []);
+    // A game saved by an older server has no id, and goes on without one.
+    const old = JSON.parse(JSON.stringify(next.snapshot()));
+    delete old[0].gameId;
+    for (const s of old[0].seats) delete s.botRounds;
+    const later = newManager();
+    later.restore(old);
+    const again = resume(later, back[1]!);
+    assert.equal(again.view!.round, 1);
+    assert.equal(again.last('game')!.gameId, undefined);
+  });
+
   test('a restart during the round break deals the next round after a new break', () => {
     const { mgr, clients } = setup(3);
     startGame(mgr, clients);

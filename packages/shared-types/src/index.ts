@@ -204,8 +204,10 @@ export type ServerMessage =
   /**
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
+   * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
+   * which a bot played for you. Both are for your own statistics (D-110).
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[] }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }
