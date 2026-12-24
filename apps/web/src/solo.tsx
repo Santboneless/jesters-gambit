@@ -13,6 +13,7 @@ import {
 import type { BotLevel, GameConfig, GameState } from '@wizard/game-engine';
 import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, chosenRounds, deckOptions, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
+import { BOT_NAMES } from './botnames.ts';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
@@ -20,7 +21,6 @@ import { GameTable } from './table.tsx';
 import { useKeys } from './keys.ts';
 
 const YOU = 'you';
-const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Nell the Necromancer', 'Queen Maud the Fair', 'King Ralf'];
 
 /** A running solo game, and what is needed to start the same game again ("New game"). */
 type Solo = { game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };

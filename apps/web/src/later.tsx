@@ -14,6 +14,7 @@ function part<M>(get: () => Promise<M>): Part<M> {
 export const PARTS = {
   soloMenu: part(() => import('./solomenu.tsx')),
   solo: part(() => import('./solo.tsx')),
+  daily: part(() => import('./daily.tsx')),
   story: part(() => import('./boss.tsx')),
   extreme: part(() => import('./extreme.tsx')),
   table: part(() => import('./table.tsx')),

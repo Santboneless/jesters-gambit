@@ -181,7 +181,7 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 
 Menus keep the castle frame. Home: hero, then "Solo" (left) and "Multiplayer" (right) side by
 side, stacked below 640 px, where an invited player gets Multiplayer first (D-073). "Play solo" opens two more panels of
-the same kind: "Story mode" and "Free play". Solo setup and lobby: two columns down to 860 px; on phones the Start row
+the same kind: "Story mode" and "Free play", with the daily deal as a strip below them. Solo setup and lobby: two columns down to 860 px; on phones the Start row
 sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
 come first, then the players and "Add a computer player", then the rules.
 

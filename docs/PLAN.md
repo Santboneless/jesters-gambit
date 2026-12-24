@@ -70,7 +70,6 @@ New ideas for the game itself (24 December). Each has an issue with where to sta
 
 | Code | What | Why | Size |
 |---|---|---|---|
-| **NEW-10** | A daily deal: the same cards against the same bots for everybody ([#28](https://github.com/Santboneless/wizard-online/issues/28)) | Something to compare in the chat without being online together | M |
 | **NEW-11** | Your own statistics ([#29](https://github.com/Santboneless/wizard-online/issues/29)) | After the ten bosses nothing remembers how you are doing | M |
 | **NEW-12** | Quick reactions online: a few faces to tap | *Taken by one of the friends.* No words between players in the game so far | M |
 

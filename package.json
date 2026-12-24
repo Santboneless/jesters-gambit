@@ -12,7 +12,7 @@
     "node": ">=22.18"
   },
   "scripts": {
-    "test": "npm run test -w @wizard/game-engine && npm run test -w @wizard/server",
+    "test": "npm run test -w @wizard/game-engine && npm run test -w @wizard/server && npm run test -w @wizard/web",
     "typecheck": "npm run typecheck --workspaces --if-present && tsc -p e2e/tsconfig.json",
     "check": "npm run typecheck && npm test",
     "dev:web": "npm run dev -w @wizard/web",
