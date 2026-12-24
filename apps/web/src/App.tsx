@@ -13,7 +13,7 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#daily" is the daily deal; "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#daily" is the daily deal; "#extreme" is Wizard Extreme against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  * Every page but the home page is loaded when it is first opened (later.tsx).
@@ -117,6 +117,10 @@ export function App() {
         ) : mode === '#extreme' ? (
           <Later part={PARTS.extreme} onBack={() => go('free')}>
             {({ ExtremeMode }) => <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />}
+          </Later>
+        ) : mode === '#stats' ? (
+          <Later part={PARTS.stats} onBack={() => go('')}>
+            {({ StatsPage }) => <StatsPage onBack={() => go('')} />}
           </Later>
         ) : (
           <Online onSolo={() => go('solo')} onRules={openRules} />

@@ -43,6 +43,7 @@ import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
 import { Spoken } from './spoken.tsx';
+import { newGameId, useStats } from './stats.ts';
 
 // ---- what is remembered in this browser (the progress itself: story.ts) -------------------------
 const LEVEL_KEY = 'jg-boss-level';
@@ -314,6 +315,8 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     return () => clearTimeout(t);
   }, [key, paused, over]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [id] = useState(newGameId);
+  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
   // Written down once, as soon as it is decided.
   useEffect(() => {
     if (over) onEnd(battleStars(battle));

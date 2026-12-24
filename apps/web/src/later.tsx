@@ -17,6 +17,7 @@ export const PARTS = {
   daily: part(() => import('./daily.tsx')),
   story: part(() => import('./boss.tsx')),
   extreme: part(() => import('./extreme.tsx')),
+  stats: part(() => import('./statspage.tsx')),
   table: part(() => import('./table.tsx')),
   rules: part(() => import('./rules.tsx')),
 };

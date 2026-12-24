@@ -1,7 +1,7 @@
 // The daily deal (D-109) on the screen: the table, and the result to copy. Its panel on the solo page: dailypanel.tsx. How the
 // deal comes from the date and what is kept of it: daily.ts.
 import { useEffect, useState } from 'react';
-import { currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import { currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import type { OpenRules } from './rules.tsx';
@@ -10,6 +10,7 @@ import { loadName } from './connection.ts';
 import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultLine, resultOf, resumeDaily, withGame, yourMove } from './daily.ts';
 import type { Daily } from './daily.ts';
 import { load, save, today } from './dailypanel.tsx';
+import { useStats } from './stats.ts';
 import { Modal } from './dialog.tsx';
 import { GameTable } from './table.tsx';
 
@@ -58,6 +59,9 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     if (ahead) setTable({ ...table, daily: ahead });
     else save(withGame(load(), daily));
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  // For your statistics (D-110) the day is one game, however often its page is opened; playing it again adds nothing.
+  useStats(counts ? { id: `daily-${date}`, against: 'bots', you: YOU, config: game.config, history: game.history, won: over ? gameWinner(game) === YOU : null } : null);
 
   // The bots move after a short, readable pause (as in free play).
   const key = turnKey(game, currentPlayerId(game));

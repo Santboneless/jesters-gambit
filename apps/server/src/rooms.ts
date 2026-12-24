@@ -87,6 +87,8 @@ type Seat = {
   standIn: boolean;
   /** Lobby: ready to start. */
   ready: boolean;
+  /** Rounds of this game in which a bot stood in for them (D-110). */
+  botRounds: number[];
 };
 
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
@@ -98,6 +100,8 @@ type Room = {
   status: 'lobby' | 'inGame';
   settings: GameSettings;
   game: AnyGame | null;
+  /** Names the running game for the players' statistics (D-110): random, says nothing about the cards. */
+  gameId: string | null;
   emptySince: number | null;
   /** When the next round is dealt automatically (during a round break). */
   nextRoundAt: number | null;
@@ -168,9 +172,11 @@ export type RoomSnapshot = {
   status: 'lobby' | 'inGame';
   settings: GameSettings;
   game: AnyGame | null;
+  /** Missing in rooms saved before D-110, as are the `botRounds` below: such a game isn't in the statistics. */
+  gameId?: string | null;
   /** The round break was running: the next round is dealt again after a fresh break. */
   roundBreak: boolean;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[] }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[] }[];
 };
 
 // ---- either game: the classic one or Wizard Extreme (EX1) --------------------------------------
@@ -240,8 +246,9 @@ export class RoomManager {
       status: r.status,
       settings: r.settings,
       game: r.game,
+      gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds })),
     }));
   }
 
@@ -260,8 +267,10 @@ export class RoomManager {
         status: snap.status,
         settings: { ...DEFAULT_SETTINGS, ...snap.settings },
         game: snap.game ? (isExtreme(snap.game) ? snap.game : { ...snap.game, duel: snap.game.duel ?? null }) : null,
+        gameId: snap.gameId ?? null,
         seats: snap.seats.map((s) => ({
           ...s,
+          botRounds: s.botRounds ?? [],
           clients: new Set<Client>(),
           disconnectedAt: s.bot ? null : t,
           standIn: false,
@@ -375,6 +384,7 @@ export class RoomManager {
       status: 'lobby',
       settings: { ...DEFAULT_SETTINGS },
       game: null,
+      gameId: null,
       emptySince: null,
       nextRoundAt: null,
       cancelNextRound: null,
@@ -554,6 +564,8 @@ export class RoomManager {
       return sendError(client, 'BAD_MESSAGE', (e as Error).message);
     }
     room.status = 'inGame';
+    room.gameId = randomBytes(9).toString('base64url');
+    for (const s of room.seats) s.botRounds = [];
     room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
     this.log(`[${room.code}] game started with ${n} players`);
     this.broadcastRoom(room);
@@ -670,6 +682,8 @@ export class RoomManager {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
     }
+    // The dice after the last round are luck, not play.
+    if (away && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
     if (away && !seat.standIn) {
       seat.standIn = true;
       this.log(`[${room.code}] a bot is playing for ${seat.name}`);
@@ -712,8 +726,7 @@ export class RoomManager {
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
-    const view = room.game ? viewOf(room.game, seat.id) : null;
-    client.send(room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view });
+    client.send(this.gameMessage(room, seat));
     this.scheduleBot(room); // cancels a pending stand-in move for this player
   }
 
@@ -806,13 +819,21 @@ export class RoomManager {
   private broadcastGame(room: Room): void {
     for (const seat of room.seats) {
       if (seat.clients.size === 0) continue;
-      const view = room.game ? viewOf(room.game, seat.id) : null;
-      const msg: ServerMessage =
-        room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view };
+      const msg = this.gameMessage(room, seat);
       for (const c of seat.clients) c.send(msg);
     }
     this.scheduleBot(room);
     this.onChange();
+  }
+
+  /** The game as this seat may see it. */
+  private gameMessage(room: Room, seat: Seat): ServerMessage {
+    return {
+      t: 'game',
+      view: room.game ? viewOf(room.game, seat.id) : null,
+      ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
+      ...(room.game && room.gameId ? { gameId: room.gameId, botRounds: seat.botRounds } : {}),
+    };
   }
 
   private newSeat(name: string): Seat {
@@ -826,6 +847,7 @@ export class RoomManager {
       bot: null,
       standIn: false,
       ready: false,
+      botRounds: [],
     };
     return seat;
   }

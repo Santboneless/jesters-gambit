@@ -16,6 +16,7 @@ import { Later, PARTS, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
+import { STATS_ICON, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
@@ -66,6 +67,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
+  /** For your statistics (D-110): which game this is, and the rounds a bot played for you. */
+  const [game, setGame] = useState<{ id: string; botRounds: number[] } | null>(null);
   /** Local time at which the server will deal the next round (during a round break). */
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -95,6 +98,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           break;
         case 'game':
           setView(msg.view);
+          setGame(msg.gameId ? { id: msg.gameId, botRounds: msg.botRounds ?? [] } : null);
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
         case 'left':
@@ -158,8 +162,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   };
 
   // The table is loaded while everybody is still in the lobby: nobody waits for it when the cards are dealt.
-  const game = room?.settings.game;
-  useEffect(() => { if (game) fetchEarly(game === 'extreme' ? PARTS.extreme : PARTS.table); }, [game]);
+  const kind = room?.settings.game;
+  useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
 
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) setError('Not connected, retrying…');
@@ -184,6 +188,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
       {waking ? 'Waking up the server… (free hosting can take up to a minute)' : !everOpen ? 'Connecting…' : 'Connection lost, reconnecting…'}
     </div>
   );
+
+  useStats(room && game && view?.kind === 'classic' && view.you ? {
+    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history,
+    against: room.players.some((p) => !p.bot && p.id !== view.you) ? 'people' : 'bots',
+    won: view.phase === 'gameOver' ? view.winner === view.you : null,
+  } : null);
 
   if (!room || !me) {
     return (
@@ -394,6 +404,9 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
         </button>
         <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
           <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
+        </button>
+        <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
+          <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
         </button>
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>

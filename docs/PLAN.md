@@ -70,7 +70,6 @@ New ideas for the game itself (24 December). Each has an issue with where to sta
 
 | Code | What | Why | Size |
 |---|---|---|---|
-| **NEW-11** | Your own statistics ([#29](https://github.com/Santboneless/wizard-online/issues/29)) | After the ten bosses nothing remembers how you are doing | M |
 | **NEW-12** | Quick reactions online: a few faces to tap | *Taken by one of the friends.* No words between players in the game so far | M |
 
 Later, for a version on Steam: achievements, inviting friends through Steam, the rights to names and font. The list is in [DESKTOP.md](DESKTOP.md#what-steam-needs-on-top).
