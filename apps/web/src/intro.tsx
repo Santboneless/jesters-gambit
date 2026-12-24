@@ -24,10 +24,11 @@ const write = (s: () => Storage, key: string) => { try { s().setItem(key, '1'); 
 /** The title page comes once per visit, and not to somebody on the way to a room, a running game or a certain page. */
 export const introWanted = (): boolean =>
   !read(() => sessionStorage, ENTERED) && !location.hash && !new URLSearchParams(location.search).has('room') && !loadSession();
+/** Looked at once, when the page loads: whoever types a name to join a room is still new to the game. */
+const unknown = lessonsDone().size === 0 && !TRACES.some((k) => read(() => localStorage, k));
 /** Never met the Jester, never finished a lesson, never played. */
-export const isNewcomer = (): boolean =>
-  !read(() => localStorage, MET) && lessonsDone().size === 0 && !TRACES.some((k) => read(() => localStorage, k));
-export const metJester = (): void => write(() => localStorage, MET);
+const isNewcomer = (): boolean => unknown && !read(() => localStorage, MET);
+const metJester = (): void => write(() => localStorage, MET);
 
 const CARDS: Card[] = [
   { id: 'intro-king', kind: 'number', suit: 'spades', rank: 12 },

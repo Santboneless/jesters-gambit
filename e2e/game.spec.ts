@@ -939,12 +939,12 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
     const here = page.locator('.guide-nav [aria-current]');
     const go = async (name: string) => {
       if (w < 900) await page.locator('.guide-list').click();
-      await nav.getByRole('button', { name }).click();
+      await nav.getByRole('button', { name, exact: true }).click();
     };
     await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
-    for (const [name, title] of [['Scoring', 'Scoring'], ['Double-edged sword', 'Double-edged sword'], ['Wizard Extreme', 'Wizard Extreme'], ['Bidding', 'Bidding']] as const) {
+    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Wizard Extreme', 'extreme'], ['Bidding', 'bidding']] as const) {
       await go(name);
-      await expect(page.getByRole('heading', { name: title, exact: false }).last()).toBeInViewport();
+      await expect(page.locator(`#rules-${id} h3`)).toBeInViewport();
       await expect(here).toContainText(name);
     }
     // Scrolling by hand moves the mark too.
@@ -1046,7 +1046,7 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   // The rules explain with the old cast and say who is who; back at home nothing has changed.
   await page.getByRole('button', { name: 'How to play' }).click();
   await expect(page.locator('.look-note')).toContainText('Inventor');
-  await expect(page.locator('.ladder .pc-name').last()).toHaveText('Dragon');
+  await expect(page.locator('#rules-cards .ladder .pc-name').last()).toHaveText('Dragon');
   await page.locator('.guide-back').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
