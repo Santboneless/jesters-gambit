@@ -33,7 +33,7 @@ public sealed unsafe class Particles(Draw d) {
     public float Rnd(float a, float b) => a + dice.NextSingle() * (b - a);
     /// <summary>The grid gets pixels of this size, unless something still flies about on it.</summary>
     public void Stage(float cell) { if (live.Count == 0) Cell = Math.Max(1.25f, cell); }
-    public void Add(Particle p) { if (live.Count < Most) live.Add(p); }
+    public void Add(Particle p) { if (!d.Calm && live.Count < Most) live.Add(p); }
     public void Clear() { live.Clear(); Out = 0; }
 
     public void Update(double time) {
@@ -269,6 +269,8 @@ public sealed unsafe class Particles(Draw d) {
         int Of(int c) => c == Marks[0] ? Int(main) : c == Marks[1] ? Int(light) : c == Marks[2] ? Int(pale) : c;
         return sprites[(name, main, light)] = p with { Px = [.. p.Px.Select(Of)] };
     }
+    /// <summary>Another theme throws other things.</summary>
+    public void Dress() => sprites.Clear();
     /// <summary>In the pictures of the sprites these three stand for the colours of a suit (bake.mjs).</summary>
     static readonly int[] Marks = [Int("#010203"), Int("#010204"), Int("#010205")];
 
@@ -281,6 +283,33 @@ public sealed unsafe class Particles(Draw d) {
         for (int i = 0; i < 12; i++) {
             if (gain) Add(new() { Is = Bit.Sprite, Im = coin, X = x / Cell, Y = y / Cell, Vx = Rnd(-100, 100) / Cell, Vy = Rnd(-300, -150) / Cell, G = 640 / Cell, Max = Rnd(.65f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-8, 8), Size = 2.4f / Cell });
             else Add(new() { Is = Bit.Puff, X = (x + Rnd(-14, 14)) / Cell, Y = (y + Rnd(-6, 6)) / Cell, Vx = Rnd(-40, 40) / Cell, Vy = Rnd(-70, -20) / Cell, R0 = 4 / Cell, R1 = Rnd(7, 13) / Cell, Ramp = smoke, Max = Rnd(.5f, .9f) });
+        }
+    }
+
+    // ---- bids (bidEffect) -----------------------------------------------------------------------------
+    static readonly Color[] kept = ["#fffbe0", "#d6f29a", "#8fd05a", "#4c9a3f"], dust = ["#fff1d0", "#e6cfa2", "#c2a479", "#94795a"], party = ["#ff4f6d", "#ffd23f", "#4fd1ff", "#7bd34a", "#c77dff", "#ff8a1f"];
+    /// <summary>A bid is exactly reached: sparks fly off the sides of the plate.</summary>
+    public void Kept(Box b) {
+        Stage(2);
+        for (int i = 0; i < 24; i++) {
+            bool side = i % 3 != 0, left = i % 2 == 1;
+            Add(new() { Is = Bit.Spark, X = (side ? (left ? b.X : b.R) + Rnd(-3, 3) : Rnd(b.X, b.R)) / Cell, Y = (side ? Rnd(b.Y, b.B) : b.B) / Cell, Vx = (side ? left ? -1 : 1 : 0) * Rnd(20, 120) / Cell, Vy = Rnd(-130, -40) / Cell, Life = -Rnd(0, .2f), Max = Rnd(.4f, .8f), Size = 10 / Cell, Ramp = kept, Outline = false });
+        }
+    }
+    /// <summary>A bid is broken: bits of the plate fall.</summary>
+    public void Broken(Box b) {
+        Stage(2);
+        float x = b.X + b.W * .55f, y = b.Y + b.H * .7f;
+        for (int i = 0; i < 20; i++) Add(new() { Is = Bit.Sprite, Im = Sprite(i % 3 != 0 ? "scrap" : "chip", "#ecdcb3", "#c9a96e", "#fffdf2"), X = (x + Rnd(-24, 60)) / Cell, Y = (y + Rnd(-14, 14)) / Cell, Vx = Rnd(-130, 150) / Cell, Vy = Rnd(-210, -40) / Cell, G = 640 / Cell, Max = Rnd(.6f, 1.1f), Rot = Rnd(0, Tau), Vr = Rnd(-10, 10), Size = Rnd(1.4f, 2.8f) / Cell });
+        for (int i = 0; i < 7; i++) Add(new() { Is = Bit.Puff, X = (x + Rnd(-20, 40)) / Cell, Y = (y + Rnd(-8, 8)) / Cell, Vx = Rnd(-40, 40) / Cell, Vy = Rnd(-40, -5) / Cell, R0 = 3 / Cell, R1 = Rnd(6, 11) / Cell, Ramp = dust, Max = Rnd(.4f, .7f) });
+    }
+    /// <summary>A bid has come true: paper and stars fly up from both sides of the sign.</summary>
+    public void Party(Box b) {
+        Stage(2);
+        for (int i = 0; i < 52; i++) {
+            int side = i % 2 == 0 ? -1 : 1, k = i / 2;
+            bool star = k % 6 == 0;
+            Add(new() { Is = Bit.Sprite, Im = Sprite(star ? "star" : "scrap", party[k % 6], party[(k + 2) % 6], "#fffdf2"), X = (b.Cx + side * b.W * .46f) / Cell, Y = (b.Y + b.H * Rnd(.3f, .8f)) / Cell, Vx = side * Rnd(20, 260) / Cell, Vy = Rnd(-430, -140) / Cell, G = 520 / Cell, Drag = .8f, Life = -Rnd(0, .18f), Max = Rnd(.9f, 1.7f), Rot = Rnd(0, Tau), Vr = Rnd(-10, 10), Size = (star ? Rnd(1.6f, 2.4f) : Rnd(1.8f, 3)) / Cell });
         }
     }
 

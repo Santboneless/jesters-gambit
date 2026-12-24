@@ -22,8 +22,9 @@ public sealed class Layout {
     public float WordsW { get; private set; }
     public float WordsWide { get; private set; }
 
-    readonly float w, h, tx, ty, ta, tb;
-    Layout(float W, float H, bool battle, float plateW, float plateH) {
+    readonly float w, h, tx, ty, ta, tb, sign;
+    Layout(float W, float H, bool battle, float plateW, float plateH, float sign) {
+        this.sign = sign;
         float top = battle ? 155 : 87, bottom = H - 194;
         Arena = new(28, top, W - 56, bottom - top);
         (w, h, PlateW, PlateH) = (Arena.W, Arena.H, plateW, plateH);
@@ -44,12 +45,12 @@ public sealed class Layout {
         return true;
     }
 
-    static readonly Dictionary<(int, int, int, bool, float, float, float), Layout> known = [];
-    /// <summary>`words`: the height kept for the words in the middle.</summary>
-    public static Layout For(int n, float W, float H, bool battle, float plateW, float plateH, float words) {
-        var key = (n, (int)W, (int)H, battle, plateW, plateH, words);
+    static readonly Dictionary<(int, int, int, bool, float, float, float, float), Layout> known = [];
+    /// <summary>`words`: the height kept for the words in the middle. `sign`: beside your plate the others' cards need at least this width, for the "Winning" below a small card.</summary>
+    public static Layout For(int n, float W, float H, bool battle, float plateW, float plateH, float words, float sign = 0) {
+        var key = (n, (int)W, (int)H, battle, plateW, plateH, words, sign);
         if (known.TryGetValue(key, out var l)) return l;
-        l = new(W, H, battle, plateW, plateH);
+        l = new(W, H, battle, plateW, plateH, sign);
         // The cards are as big as they can be with all of them on the table and nothing touching. If one line of words
         // leaves only small cards, the words get narrower.
         float zoom = l.Best(n, 640, words, .72f, .16f);
@@ -96,7 +97,7 @@ public sealed class Layout {
         // On the table, nobody's nearer than yours, and beside or below its plate: above it, it could be the next player's.
         for (int i = 1; i < p.Length; i++) if (!OnTable(cards[i]) || cards[i].Y + cards[i].H / 2 > h - 7 || cards[i].Y + cards[i].H / 2 < p[i].Y) return false;
         for (int i = 0; i < p.Length; i++) for (int j = 0; j < p.Length; j++) {
-            if (Touch(cards[i], plates[j], i == j ? 3 : 12)) return false;
+            if (Touch(i > 0 && j == 0 ? cards[i] with { W = Math.Max(cards[i].W, sign) } : cards[i], plates[j], i == j ? 3 : 12)) return false;
             if (j < i && (Touch(cards[i], cards[j], Apart) || Touch(plates[i], plates[j], 3))) return false;
         }
         var middle = new Rc(tx, h - low - tall / 2, words + 24, tall);

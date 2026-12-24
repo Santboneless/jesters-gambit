@@ -13,7 +13,7 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
    ```
 3. Check everything works:
    ```sh
-   npm test            # engine + server tests
+   npm test            # engine, server and web tests
    npm run typecheck   # TypeScript across all packages
    npm run test:e2e    # browser tests (first time only: npx playwright install chromium)
    npm run dev:server  # game server on :3001 (restarts on changes)
@@ -24,7 +24,7 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
 
 - Only the tests you need, by a word from their name: `npm run test:e2e -- -g "tutorial"`.
 - Two tests run side by side; on a computer with more cores: `E2E_WORKERS=4 npm run test:e2e`.
-- Games against bots run in fast time (`FAST`, `SLOW` in `e2e/game.spec.ts`; how: `e2e/speed.ts`, D-090). A new test that only has to get through a game should ask for it: `openPage(browser, {}, FAST)`. Leave it out when the test is about timing or animation, and in online games. When only one moment has to be seen, `setSpeed(page, 1)` before it brings back real time.
+- Tests that aren't about an animation skip all of them, and the pauses of the bots too: `openPage(browser, {}, SKIP)` (`e2e/speed.ts`, D-112). That is the choice for a new test. `FAST` and `SLOW` play every animation, only faster: for tests that look at one. Leave the speed out when the test is about timing, and in online games (the server keeps real time). To look at a table in the middle of a skipped game: `stopAt`, just before that moment. When only one moment has to be seen, `setSpeed(page, 1)` before it brings back real time.
 
 ### Browser tests in Firefox and Safari
 

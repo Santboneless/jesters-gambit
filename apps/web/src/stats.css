@@ -1,0 +1,25 @@
+/* Your own statistics (statspage.tsx, D-110) */
+.stats-tiles { margin: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
+.stats-tiles > div { padding: var(--sp-2) var(--sp-3) var(--sp-3); background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop); }
+.stats-tiles dt { font-weight: 600; }
+.stats-tiles dd { margin: 0; display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 10px; }
+.stats-tiles b { font-size: 36px; line-height: 1.1; }
+.stats-table { width: 100%; border-collapse: collapse; background: var(--paper-light); border: 3px solid var(--ink); font-size: var(--fs-m); }
+.stats-table caption { padding-bottom: 6px; text-align: left; font-size: var(--fs-l); font-weight: 700; }
+.stats-table th, .stats-table td { padding: 5px 12px; text-align: right; border-bottom: 2px solid var(--edge); }
+.stats-table th:first-child { text-align: left; }
+.stats-table thead th { color: var(--muted); font-size: 17px; border-bottom-color: var(--ink); }
+.stats-table tbody tr:last-child > * { border-bottom: none; }
+.stats-share { width: 50%; white-space: nowrap; }
+.stats-bar { display: inline-block; width: calc(100% - 3.4em); height: 12px; margin-right: 8px; background: var(--paper); border: 2px solid var(--ink); }
+.stats-bar + span { display: inline-block; width: 2.9em; }
+.stats-bar > span { display: block; height: 100%; background: var(--green); }
+.stats-note { margin: 0; }
+.stats-unseen { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+@media (max-width: 640px) {
+  .stats-tiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--sp-2); }
+  .stats-tiles > div { padding: 6px var(--sp-2) var(--sp-2); }
+  .stats-tiles b { font-size: 30px; }
+  .stats-tiles .muted { font-size: 16px; line-height: 1.2; }
+  .stats-table th, .stats-table td { padding: 5px 8px; }
+}

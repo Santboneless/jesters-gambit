@@ -15,6 +15,6 @@
   </PropertyGroup>
   <ItemGroup>
     <ProjectReference Include="../Engine/Engine.csproj" />
-    <EmbeddedResource Include="data/*.ttf;data/art.bin;data/effects.bin;data/sounds.bin;data/music.bin" LogicalName="%(Filename)%(Extension)" />
+    <EmbeddedResource Include="data/*.ttf;data/guide.json;data/*.bin" LogicalName="%(Filename)%(Extension)" />
   </ItemGroup>
 </Project>

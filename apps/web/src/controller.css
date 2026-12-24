@@ -1,0 +1,36 @@
+/* Playing with a controller (controller.ts, D-117): `html.pad` while one is used. */
+
+/* What is chosen can be seen from the sofa. Always, not only when the browser thinks that focus should be shown. */
+html.pad :is(button, select, input, a):focus { outline: 5px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper-light), 0 0 0 11px var(--paper-light); }
+html.pad .cardbtn:focus { outline: 7px solid var(--focus); outline-offset: 6px; }
+html.pad .hand.dock .cardbtn:focus { outline: 5px solid var(--focus); outline-offset: 2px; z-index: 3; }
+html.pad .hand.dock .cardbtn.legal:focus { transform: translateY(-18px); }
+html.pad :is(.rule-toggle, .deck-row .chip):has(input:focus) { outline: 5px solid var(--focus); outline-offset: 2px; }
+html.pad :is(.rule-toggle, .deck-row .chip) input:focus { outline: none; box-shadow: none; }
+
+/* On the buttons: the controller's button instead of the key. */
+.keycap.for-pad, html.pad .keycap:not(.for-pad) { display: none; }
+html.pad .keycap.for-pad { display: inline-block; }
+html.pad button.for-keys { display: grid; }
+.pad-list dt { white-space: normal; }
+.pad-four { vertical-align: middle; }
+.pad-four path { fill: none; stroke: currentColor; stroke-width: 1; }
+.pad-four path.lit { fill: var(--crimson-dark); stroke: var(--ink); }
+
+/* The words in the corner. */
+.pad-hints {
+  position: fixed; right: 10px; bottom: 10px; z-index: calc(var(--z-modal) + 1); display: flex; align-items: center; gap: 14px; padding: 5px 12px; pointer-events: none;
+  font-size: 18px; line-height: 1.2; color: var(--ink); background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink);
+}
+.pad-hints span { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+/* At the table there is nothing to go back to, in a dialog no other button; the home page is where back ends. */
+body:not(.in-game) .pad-table, body:has(.modal) .pad-table { display: none; }
+body.in-game:not(:has(.modal, .tip-pop, .sound-tool.open)) .pad-back { display: none; }
+body:has(.setup.home):not(:has(.modal, .rules, .sound-ctl.open)) .pad-back { display: none; }
+/* Phones: only the two that matter, so that the cards stay free. The list has the rest. */
+@media (max-width: 700px), (max-height: 520px) {
+  .pad-hints { right: 4px; bottom: 4px; gap: 10px; padding: 2px 8px; font-size: 15px; }
+  .pad-hints kbd { font-size: 13px; line-height: 17px; }
+  .pad-hints .pad-more { display: none; }
+  html.pad button.for-keys { font-size: 13px; }
+}

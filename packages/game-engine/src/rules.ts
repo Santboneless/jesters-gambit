@@ -81,6 +81,17 @@ export function trickWinnerIndex(trick: readonly PlayedCard[], trump: Suit | nul
   return best;
 }
 
+/**
+ * How a bid stands while cards are played, with `left` tricks still to come: it needs more, it is exactly reached (one more
+ * would break it), it was one too many, or there are not enough tricks left.
+ */
+export type BidState = 'open' | 'exact' | 'over' | 'short';
+export function bidState(bid: number, won: number, left: number): BidState {
+  if (won > bid) return 'over';
+  if (bid - won > left) return 'short';
+  return won === bid ? 'exact' : 'open';
+}
+
 /** Exact bid: 20 + 10 per trick. Otherwise: −10 per trick of difference. */
 export function scoreForRound(bid: number, tricks: number): number {
   return bid === tricks ? 20 + 10 * tricks : -10 * Math.abs(bid - tricks);

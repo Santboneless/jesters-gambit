@@ -18,6 +18,8 @@ public sealed record Boss {
     public required string Strategy { get; init; }
     public required Twist[] Twists { get; init; }
     public required string[] Heads { get; init; }
+    /// <summary>What the seats that share its life are called.</summary>
+    public string HeadTag { get; init; } = "HEAD";
     public required string[] Bystanders { get; init; }
     public required int Rounds { get; init; }
     public required Life Life { get; init; }
@@ -33,6 +35,9 @@ public sealed record Boss {
     public int? FierceFrom { get; init; }
     public bool Drains { get; init; }
     public (double Life, double Factor, Mods Mods)? Rises { get; init; }
+    /// <summary>What it says as it rises, and whether it is a woman: only told by a theme (Costumes.cs).</summary>
+    public string? Rise { get; init; }
+    public bool She { get; init; }
     /// <summary>What it says: greet, hit, miss, youMiss, low, win, lose.</summary>
     public required IReadOnlyDictionary<string, string[]> Lines { get; init; }
 
@@ -62,7 +67,9 @@ public static class Bosses {
         return [.. doc.RootElement.EnumerateArray().Select(Read)];
     }
     static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
-    static string[] Words(JsonElement e) => [.. e.EnumerateArray().Select(x => x.GetString()!)];
+    internal static string[] Words(JsonElement e) => [.. e.EnumerateArray().Select(x => x.GetString()!)];
+    internal static Twist[] TwistsOf(JsonElement e) => [.. e.EnumerateArray().Select(t => new Twist(Str(t, "title"), Str(t, "text"), On(t, "modifier")))];
+    internal static Dictionary<string, string[]> LinesOf(JsonElement e) => e.EnumerateObject().ToDictionary(x => x.Name, x => Words(x.Value));
     static bool On(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
     static int? Int(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetInt32() : null;
     static double Num(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetDouble() : 0;
@@ -77,7 +84,7 @@ public static class Bosses {
         var at = b.GetProperty("lifeAt");
         return new() {
             Id = Str(b, "id"), Name = Str(b, "name"), Title = Str(b, "title"), Card = b.GetProperty("card").ToString(), Strategy = Str(b, "strategy"),
-            Twists = [.. b.GetProperty("twists").EnumerateArray().Select(t => new Twist(Str(t, "title"), Str(t, "text"), On(t, "modifier")))],
+            Twists = TwistsOf(b.GetProperty("twists")),
             Heads = Words(b.GetProperty("heads")), Bystanders = Words(b.GetProperty("bystanders")), Rounds = b.GetProperty("rounds").GetInt32(), Life = Lives(b.GetProperty("life")),
             LifeAt = new Dictionary<Difficulty, Life> { [Difficulty.Easy] = Lives(at.GetProperty("easy")), [Difficulty.Hard] = Lives(at.GetProperty("hard")), [Difficulty.Challenge] = Lives(at.GetProperty("challenge")) },
             ForbidEvenBids = On(o, "forbidBidSumEqualsHandSize"), Wizards = Int(o, "wizards"), Mods = ModsOf(o),
@@ -87,7 +94,7 @@ public static class Bosses {
                 Nerve = Num(p, "nerve"), Sharp = Int(p, "sharp") ?? 0, Zero = On(p, "zero"), Budget = Int(p, "budget"),
                 Cares = p.TryGetProperty("cares", out var c) ? c.EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble()) : [],
             },
-            Lines = b.GetProperty("lines").EnumerateObject().ToDictionary(x => x.Name, x => Words(x.Value)),
+            Lines = LinesOf(b.GetProperty("lines")),
         };
     }
 }

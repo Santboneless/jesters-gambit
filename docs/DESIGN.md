@@ -28,6 +28,8 @@ In lessons and on screens with hardly any height (`.apart`) the action bar has a
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
   `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
+- **Wizard Extreme on upright phones** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
+  no scrolling. The dock keeps the height of two rows for the whole round; the turn wheel gives up its room on phones up to 780 px high.
 - **The connection banner** floats over the game instead of pushing it down.
 - **End of a round**: the last trick is held until its last character is back in the card (1.7–2.3 s) ("Ana wins the trick · Round 3 results in a moment…")
   and swept like any other, then the summary pops in opaque (only the backdrop fades). After a reload it
@@ -129,6 +131,10 @@ the middle of the card, and the card's zoom.
 - `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in
   front of everything on it.
 
+**How a bid stands** (`stakes.tsx`, D-105) lies behind the words of a plate (`.stake`) and never changes its size: yours
+green when exactly reached, red with a heartbeat while your card is winning a trick you don't want, cracked when the bid is
+lost; the others only green squares and the crack.
+
 Plaques show: shield with the score, name (ellipsis), dealer coin, bot icon (level in its label),
 team colour (left border + badge), bid/won pips (■ won toward the bid, □ still needed, red ✕ beyond
 the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the mode extras (half-blind
@@ -146,6 +152,9 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 - What can't be undone asks once; the same key again says yes (`confirmKey` in `dialog.tsx`).
 - Every shortcut stands on its button (`<KeyCap>`), in the Menu under Keyboard and in How to play (`KeyList`), where there is a
   mouse; phones don't show them.
+- **A controller** (D-117) presses these same keys (`controller.ts`; in C# `Controller.cs`), so a new screen works with it if it
+  works with the keyboard. While one is used, `html.pad` is set: thicker frames, buttons instead of keys (`<PadButton>`), and the
+  hints at the lower right (`controllerhints.tsx`). Name buttons by their place, never by a letter, colour or brand.
 
 ## The room (D-092, D-095)
 
@@ -175,7 +184,7 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 
 Menus keep the castle frame. Home: hero, then "Solo" (left) and "Multiplayer" (right) side by
 side, stacked below 640 px, where an invited player gets Multiplayer first (D-073). "Play solo" opens two more panels of
-the same kind: "Story mode" and "Free play". Solo setup and lobby: two columns down to 860 px; on phones the Start row
+the same kind: "Story mode" and "Free play", with the daily deal as a strip below them. Solo setup and lobby: two columns down to 860 px; on phones the Start row
 sticks to the bottom of the screen (focused fields scroll clear of it). Lobby: your name and "I'm ready"
 come first, then the players and "Add a computer player", then the rules.
 

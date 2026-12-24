@@ -1,10 +1,10 @@
 // The game table, driven only by a PlayerView. Used by the online game and by solo mode.
 import { ruleBadges, rulesInPlay } from './ruletips.tsx';
 import type { Badge, RuleTip } from './ruletips.tsx';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
-import type { Card, CompletedTrick, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
+import type { BidState, Card, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -14,10 +14,9 @@ import { say } from './art/theme.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play } from './fx/audio.ts';
-import { scoreTone } from './fx/synth.ts';
-import { hitMs, showMs } from './art/moves.ts';
+import { crackURL } from './art/crack.ts';
+import { Ribbon, bidVerdict, useStakes } from './stakes.tsx';
 import { warmUp } from './fx/cardsounds.ts';
-import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { choose, useKeys, usingKeyboard } from './keys.ts';
 import { Sheet } from './scores.tsx';
@@ -26,7 +25,8 @@ import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TRICK_SAID_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
+import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
+import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -112,17 +112,6 @@ export function coachClass(coach: Coach | undefined, atEnd: boolean): string {
 /** Is this player's plate one of those he explains? */
 export const coachShows = (coach: Coach | undefined, id: string): boolean => Array.isArray(coach?.look) && coach.look.includes(id);
 
-/** How long a finished trick stays on the table before it is swept to its winner. */
-const TRICK_HOLD_MS = 1500;
-const TRICK_SWEEP_MS = 450;
-/** The round's last trick stays this long before it is swept and the round summary shows. */
-export const END_HOLD_MS = 1200;
-/** …but never less than the last card needs to land, play its show and be back in its card (up to 2.3 s, D-067). */
-export function holdFor(trick: CompletedTrick, least: number): number {
-  const last = trick.cards.at(-1);
-  return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
-}
-
 /** Why this trick is won, in a few words (D-096): most of all when two Wizards were played, or the bid was reached already. */
 function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
   const best = trick[trickWinnerIndex(trick, trump)]!.card;
@@ -195,91 +184,16 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       ? view.round - placed.reduce((a, p) => a + (p.bid ?? 0), 0)
       : null;
 
-  // ---- finished trick: hold it on the table, then sweep it away ------------------------
+  // ---- a finished trick is held on the table, then swept to its winner; at the end of a round the summary waits for it ----
   const lastKey = view.lastTrick ? `${view.round}:${view.lastTrick.cards.map((c) => c.card.id).join(',')}` : '';
-  const [held, setHeld] = useState<{ key: string; trick: CompletedTrick; sweeping: boolean } | null>(null);
-  const prevLastKey = useRef(lastKey);
-  const coachHolds = useRef(false);
-  coachHolds.current = !!coach?.holds;
   const later = useTimers();
-  useEffect(() => {
-    if (lastKey === prevLastKey.current) return;
-    prevLastKey.current = lastKey;
-    if (!view.lastTrick || view.phase !== 'playing') {
-      setHeld(null);
-      return;
-    }
-    const key = lastKey;
-    const hold = holdFor(view.lastTrick, TRICK_HOLD_MS);
-    setHeld({ key, trick: view.lastTrick, sweeping: false });
-    if (!hotseat && view.lastTrick.winner === view.you) play('trick-won', { delay: hold - 300 }); // as the last character goes back in
-    const sweep = () => {
-      if (coachHolds.current) return later(sweep, 150);
-      setHeld((h) => (h?.key === key ? { ...h, sweeping: !reducedMotion() } : h));
-      play('sweep', { volume: 0.7 });
-      later(() => setHeld((h) => (h?.key === key ? null : h)), TRICK_SWEEP_MS);
-    };
-    later(sweep, hold);
-  }, [lastKey]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  // ---- end of a round: the last trick is held and swept like any other, then the summary shows ----
-  // (only when the round ends while you watch; after a reload the summary shows at once)
-  const [endHold, setEndHold] = useState<'hold' | 'sweep' | 'done' | null>(null);
-  const prevPhase = useRef(view.phase);
-  /** How long the round's last trick is held (0: the round was already over): the score sounds and coins wait for it. */
-  const endHoldMs = useRef(0);
-  // A layout effect: the summary must not flash for one frame before the hold starts.
-  useLayoutEffect(() => {
-    const was = prevPhase.current;
-    prevPhase.current = view.phase;
-    const ended = view.phase === 'roundOver' || view.phase === 'gameOver' || view.phase === 'duel';
-    if (was === 'playing' && ended && view.lastTrick) {
-      setEndHold('hold');
-      const hold = holdFor(view.lastTrick, END_HOLD_MS);
-      endHoldMs.current = hold;
-      later(() => setEndHold(reducedMotion() ? 'done' : 'sweep'), hold);
-      later(() => setEndHold('done'), hold + TRICK_SWEEP_MS);
-    } else {
-      endHoldMs.current = 0;
-      if (!ended) setEndHold(null);
-    }
-  }, [view.phase]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The round has ended just now and the layout effect above hasn't run yet: already holding. (Without this the results
-  // were there for one render and gone again, and in boss battles the last round's blow was shown a second time.)
-  const justEnded = roundOver && endHold === null && prevPhase.current === 'playing' && !!view.lastTrick;
-  const endHolding = roundOver && (justEnded || endHold === 'hold' || endHold === 'sweep');
-
-  let trickCards = view.currentTrick;
-  let trickMode: 'current' | 'held' | 'last' | 'none' = 'current';
-  let winner: string | null = null;
-  if (view.currentTrick.length === 0) {
-    if (held && view.phase === 'playing') {
-      trickCards = held.trick.cards;
-      trickMode = 'held';
-      winner = held.trick.winner;
-    } else if (view.phase === 'playing' && view.lastTrick && lastKey !== prevLastKey.current) {
-      // Just finished, and not held yet (the effect above runs after this render). Without this the cards would be
-      // gone for a moment and come back as new ones, and every character would play its show again.
-      trickCards = view.lastTrick.cards;
-      trickMode = 'held';
-      winner = view.lastTrick.winner;
-    } else if (roundOver && view.lastTrick && endHold !== 'done') {
-      trickCards = view.lastTrick.cards;
-      trickMode = 'last';
-      winner = view.lastTrick.winner;
-    } else trickMode = 'none';
-  }
-
-  // A finished trick: who won it is shown and said once its last card lies on the table, not while it is in the air. (The
-  // words used to come first, and the gold tag was still on somebody else's card.)
-  const doneKey = winner ? lastKey : '';
-  const [saidKey, setSaidKey] = useState('');
-  useEffect(() => {
-    if (!doneKey) return;
-    const t = setTimeout(() => setSaidKey(doneKey), TRICK_SAID_MS);
-    return () => clearTimeout(t);
-  }, [doneKey]);
-  const said = saidKey === doneKey;
+  const show = useTrickShow({
+    round: view.round, phase: view.phase, playing: view.phase === 'playing', ended: roundOver, current: view.currentTrick, last: view.lastTrick,
+    you: hotseat ? null : view.you, waits: !!coach?.holds,
+  });
+  const { cards: trickCards, mode: trickMode, winner, said, endHolding } = show;
+  /** The tricks as the table shows them: the last one counts once it has been said who won it. */
+  const shownWon = (p: { id: string; tricksWon: number }) => p.tricksWon - (winner === p.id && !said && !(roundOver && !endHolding) ? 1 : 0);
 
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
   const [herald, setHerald] = useState<{ id: number; title: string; sub: string; wheel?: boolean } | null>(null);
@@ -327,26 +241,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     return atTable();
   }, []);
   const tableRef = useRef<HTMLDivElement>(null);
-  // A card that newly appears on the table: its sound, its rank's voice and its particle effect.
-  const trickIds = trickCards.map((pc) => pc.card.id).join(',');
-  const seenIds = useRef(new Set(trickCards.map((pc) => pc.card.id)));
-  useEffect(() => {
-    const fresh = trickCards.filter((pc) => !seenIds.current.has(pc.card.id));
-    seenIds.current = new Set(trickCards.map((pc) => pc.card.id));
-    fresh.forEach((pc, i) => {
-      later(() => play('play', { land: CARD_LAND_MS }), i * 200);
-      // It lands, and its character comes out with its effects and its sound (LivingCard); the table shakes at the blow.
-      const force = quake(pc.card);
-      if (force) later(() => shake(tableRef.current, force === 2), CARD_LAND_MS - 60 + hitMs(pc.card));
-    });
-  }, [trickIds]); // eslint-disable-line react-hooks/exhaustive-deps
+  useCardLanding(trickCards, tableRef);
 
   // A new round: shuffle, then a few cards slide out.
   useEffect(() => {
-    if (roundOver) return;
-    if (view.round === 1) play('round-start', { delay: 1200 });
-    play('shuffle');
-    for (let i = 0; i < Math.min(view.round, 6); i++) play('deal', { delay: 650 + i * 110, rate: 0.95 + Math.random() * 0.1 });
+    if (!roundOver) dealSounds(view.round, view.round);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
@@ -354,25 +253,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     if (!roundOver || !last) return;
     // A duel just ended: the round's coins were already shown when it began.
     if (view.phase === 'gameOver' && view.duel) return void play('game-over', { delay: 2200 });
-    const wait = Math.max(0, endHoldMs.current - 300);
     const mine = hotseat || !view.you ? null : (last.scoreDelta[view.you] ?? null);
-    if (view.phase === 'gameOver') play(verdict && !verdict.won ? 'round-bad' : 'game-over', { delay: 300 + wait });
-    else play(mine === null || mine >= 0 ? 'round-good' : 'round-bad', { delay: 300 + wait });
-    if (mine === null || mine >= 0) {
-      play('coins', { delay: 700 + wait });
-      scoreTone(true, wait);
-    } else scoreTone(false, wait);
-    view.players.forEach((p, i) => {
-      const d = last.scoreDelta[p.id] ?? 0;
-      later(() => {
-        // Compact seats (many players on a phone) have no shield: the coins rise from the score.
-        const el = tableRef.current?.querySelector(`[data-seat="${p.id}"] .shield-frame`);
-        const box = el?.getBoundingClientRect().width ? el : tableRef.current?.querySelector(`[data-seat="${p.id}"] .seat-score`);
-        if (!box) return;
-        const r = box.getBoundingClientRect();
-        scoreEffect(r.left + r.width / 2, r.top + r.height * 0.4, d >= 0);
-        if (d > 0) play('chip', { volume: 0.5, rate: 0.9 + i * 0.05 });
-      }, 500 + wait + i * 120);
+    const good = mine === null || mine >= 0;
+    roundEndEffects({
+      table: tableRef, heldMs: show.endHoldMs.current, good, later,
+      jingle: view.phase === 'gameOver' ? (verdict && !verdict.won ? 'round-bad' : 'game-over') : good ? 'round-good' : 'round-bad',
+      seats: view.players.map(({ id }) => ({ id, good: (last.scoreDelta[id] ?? 0) >= 0, chip: (last.scoreDelta[id] ?? 0) > 0 })),
+      // Compact seats (many players on a phone) have no shield: the coins rise from the score.
+      spots: ['.shield-frame', '.seat-score'],
     });
   }, [roundOver, view.phase, last?.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
@@ -441,6 +329,16 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // Trump comes up in the middle and flies to its chip, before the first bid of every round.
   const noBids = view.players.every((p) => p.bid === null);
   const reveal = useTrumpReveal(view, coach ? coach.look === 'trump' : noBids && (view.phase === 'bidding' || view.phase === 'chooseTrump'), view.currentTrick.length > 0);
+  const stakes = useStakes({
+    on: view.phase === 'playing' || roundOver,
+    round: view.round,
+    players: view.players.map((p) => ({ id: p.id, bid: p.playBid, won: shownWon(p) })),
+    you: hotseat ? null : view.you,
+    leading: trickCards.length > 0 && !(winner && said) ? (trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null) : null,
+    cards: trickCards.length,
+    landMs: leadsAfter(trickCards.length),
+    table: tableRef,
+  });
   const compact = useCompactLayout();
   const arenaRef = useRef<HTMLElement>(null);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
@@ -452,6 +350,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const handBoost = compact && !hotseat ? phoneHandBoost(dealt.current.cards) : 1;
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
+  /** At the end of a round the sign says how your bid went; at the end of the game, who won. */
+  const bidWords = view.phase === 'roundOver' && !hotseat ? bidVerdict(last, view.you) : null;
   /** Nothing to do or to read in the action bar: the round's results lie over it. */
   const idle = roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach;
   // The words lie on the table, except where they need more room than it has, or where the results lie over it.
@@ -503,13 +403,16 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               name={p.name}
               score={p.score}
               bid={p.holdsHandOf ? p.playBid : p.bid}
-              won={p.tricksWon}
+              won={shownWon(p)}
+              stands={stakes.of(p.id)}
+              danger={stakes.danger && p.id === view.you}
+              word={!hotseat && p.id === view.you ? stakes.word : null}
               dealer={p.isDealer}
               active={p.id === actor && turnPhase}
               away={offline?.has(p.id) ?? false}
               you={!hotseat && p.id === view.you}
               pointed={coachShows(coach, p.id)}
-              delta={roundOver && last && endHold !== 'hold' ? (last.scoreDelta[p.id] ?? null) : null}
+              delta={roundOver && last && show.settled ? (last.scoreDelta[p.id] ?? null) : null}
               deltaKey={last?.round ?? 0}
               tag={seatTags?.[p.id] ?? null}
               team={p.team}
@@ -556,7 +459,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
           {trickCards.length > 0 && (
             <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={said ? winner : null} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
-              sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
+              sweeping={show.sweeping} nameOf={nameOf} />
           )}
         </section>
 
@@ -571,12 +474,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       {roundOver && last && !endHolding && (
         <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle}>
           {view.phase !== 'duel' && (
-            <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
-              {verdict ? verdict.title : prompt}
-              <span className="ribbon-sub">
-                {verdict ? verdict.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
-              </span>
-            </h2>
+            <Ribbon key={`${view.round}-${view.phase}`} title={verdict ? verdict.title : bidWords ? bidWords.title : prompt}
+              sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
+              look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
           <RoundSummary view={view} plain={!!verdict}>
             {view.phase === 'duel'
@@ -601,7 +501,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
               <p className={`muted next-trick ${said ? '' : 'unsaid'}`}>
                 {whyWon(trickCards, view.trump.suit)}
-                {!hotseat && winner === view.you && me && me.playBid !== null && me.tricksWon > me.playBid ? `, but you bid ${me.playBid}` : ''}
+                {!hotseat && winner === view.you && me && me.playBid !== null && me.tricksWon >= me.playBid ? (me.tricksWon === me.playBid ? ', exactly your bid' : `, but you bid ${me.playBid}`) : ''}
               </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
@@ -733,6 +633,10 @@ function Seat(props: {
   score: number;
   bid: number | null;
   won: number;
+  /** How the bid stands (stakes.tsx); `danger`: your card is about to win one too many; `word`: what has just happened to it. */
+  stands: BidState | null;
+  danger: boolean;
+  word: string | null;
   dealer: boolean;
   active: boolean;
   away: boolean;
@@ -747,13 +651,15 @@ function Seat(props: {
   /** Mode-specific extras under the seat (half-blind: the cards this player can't see). */
   extra?: ReactNode;
 }) {
-  const { tag, id, name, score, bid, won, dealer, active, away, you, pointed, delta, deltaKey, extra, team, style } = props;
+  const { tag, id, name, score, bid, won, stands, danger, word, dealer, active, away, you, pointed, delta, deltaKey, extra, team, style } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
   const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : null;
   return (
-    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''}`} data-seat={id}
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''} ${stands ? `stake-${stands}` : ''} ${danger ? 'stake-danger' : ''}`} data-seat={id}
       style={teamColour ? ({ ...style, '--team': teamColour } as CSSProperties) : style}>
+      {stands && <span className="stake" aria-hidden="true" style={stands === 'over' || stands === 'short' ? { backgroundImage: `url(${crackURL()})` } : undefined} />}
+      {word && <span className="stake-word" key={word} aria-hidden="true">{word}</span>}
       <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
       <span className={`shield-frame ${counting ? 'counting' : ''}`}>
         {delta !== null && (

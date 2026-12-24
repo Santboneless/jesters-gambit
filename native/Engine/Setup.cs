@@ -26,6 +26,18 @@ public sealed record Setup {
         return (c.Rounds, Math.Min(MaxRounds, c.Deck.Size / c.Players));
     }
 
+    /// <summary>Roughly how many minutes a game takes (gameMinutes in shared-types): 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds.</summary>
+    public static double Minutes(int players, int rounds) {
+        double tricks = rounds * (rounds + 1) / 2;
+        return (rounds * players * 6 + tricks * players * 3 + tricks * 2.3 + rounds * 8) / 60;
+    }
+    /// <summary>The rounds of a short game with this deck, about a quarter of an hour (D-108).</summary>
+    public int ShortRounds() {
+        int full = Limits().Standard, n = 1;
+        while (n < full && Minutes(Players, n + 1) < 17) n++;
+        return n;
+    }
+
     public Config Build() {
         if (Players is < MinPlayers or > MaxPlayers) throw new ArgumentException($"{MinPlayers} to {MaxPlayers} players");
         if (CardsPerColour is < MinCards or > MaxCards) throw new ArgumentException($"{MinCards} to {MaxCards} cards per colour");

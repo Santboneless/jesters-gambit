@@ -3,7 +3,13 @@ namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
-public interface IScreen { void Frame(double ms); }
+public interface IScreen {
+    void Frame(double ms);
+    /// <summary>Another theme is worn: whoever keeps names or pictures of the old one gets the new ones.</summary>
+    void Dressed() { }
+    /// <summary>It explains the game with the old theme's cards, whatever is worn (Theme.Teach).</summary>
+    bool Teaches => false;
+}
 
 /// <summary>A page in the castle: night sky, a tower on each side, parchment in the middle.</summary>
 public abstract class Page(App app) : IScreen {
@@ -11,16 +17,18 @@ public abstract class Page(App app) : IScreen {
     protected readonly Draw D = app.Draw;
     protected readonly Ui Ui = app.Ui;
     protected const float Wide = 832;
+    /// <summary>How wide the paper is.</summary>
+    protected virtual float Breadth => Wide + 80;
+    protected double Ms;
     protected float X => D.W / 2 - Wide / 2;
     protected const float Top = 66;
     protected float Bottom => D.H - 62;
     protected Action? Then;
 
     public void Frame(double ms) {
-        D.Tile("tex/stars", new(0, 0, D.W, D.H), 384);
-        float tower = Math.Clamp(D.W * .14f, 150, 230), tall = tower * D.Pic("tower/left").H / D.Pic("tower/left").W;
-        D.Put("tower/left", new(0, 0, tower, tall)); D.Put("tower/right", new(D.W - tower, 0, tower, tall));
-        var paper = new Box(X - 40, 44, Wide + 80, D.H - 88);
+        Ms = ms;
+        Theme.Castle(D, D.Calm ? 0 : Ui.Now);
+        var paper = new Box(D.W / 2 - Breadth / 2, 44, Breadth, D.H - 88);
         D.Fill(paper, Paper);
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
@@ -36,13 +44,10 @@ public abstract class Page(App app) : IScreen {
         if (tag is not null) { float tw = D.Width(tag, 18) + 20; D.Sheet(new(X + w + 14, Top + 9, tw, 29), Light, 2, 0); D.Text(tag, X + w + 24, Top + 23, 18, Ink); }
         D.Para(about, X, Top + 52, Wide, 20, Muted, 1.05f);
     }
-    protected void Press(string id, Box b, string label, Action go, Desktop.Look look = Desktop.Look.Wood, float size = 20) { if (Ui.Button(id, b, label, look, true, size)) Then = go; }
+    protected void Press(string id, Box b, string label, Action go, Desktop.Look look = Desktop.Look.Wood, float size = 20, Action<Box, Color>? inside = null) { if (Ui.Button(id, b, label, look, true, size, inside: inside)) Then = go; }
     protected void Back(Action go) {
         Press("back", new(X, Bottom - 44, 84, 44), "Back", go);
         if (Ui.Pressed(Key.Esc)) Then = go;
-    }
-    protected void Fan(Card[] cards, float cx, float cy) {
-        for (int i = 0; i < cards.Length; i++) { int k = i - 1; D.Card(cards[i], cx + k * 72, cy + Math.Abs(k) * 7, .6f, k * 9); }
     }
 }
 
@@ -56,12 +61,13 @@ public sealed class Title(App app) : IScreen {
     public void Frame(double ms) {
         var (d, ui) = (app.Draw, app.Ui);
         double t = ui.Now - start;
-        Sky(d, 20 + Math.Floor(ui.Now / 80) * .08);
+        if (d.Calm) t = Math.Max(t, 1899); // everything has already come in
+        Sky(d, d.Calm ? 20 : 20 + Math.Floor(ui.Now / 80) * .08);
         // Letter by letter, then the cards, then the button.
         const float size = 146;
         const string name = "Jester's Gambit";
-        float gone = leaving < 0 ? 0 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
-        if (gone >= 1) { app.Go(new Solo(app)); return; }
+        float gone = leaving < 0 ? 0 : d.Calm ? 1 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
+        if (gone >= 1) { app.Go(app.Save.Newcomer() ? new Welcome(app) : new Solo(app)); return; }
         float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
         void Logo(double time) {
             for (int pass = 0; pass < 2; pass++) {
@@ -77,7 +83,7 @@ public sealed class Title(App app) : IScreen {
             }
         }
         if (t < 1500 || gone > 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
-        int turn = t < 1900 ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
+        int turn = t < 1900 || d.Calm ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
         double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
         float down = gone * gone * 460;
         foreach (int i in Enumerable.Range(0, 5).OrderBy(i => i == alive && shown < 1 ? 9 : i == 2 ? 8 : i)) {
@@ -95,7 +101,7 @@ public sealed class Title(App app) : IScreen {
         }
         app.Speaker(new(d.W - 60, 14, 44, 40));
         ui.First("play");
-        if (leaving < 0 && ui.Pressed(Key.Esc)) app.Quit();
+        if (leaving < 0 && ui.Pressed(Key.Esc) && !ui.Pad) app.Quit(); // one press too many on a controller doesn't end the game
     }
     static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
 
@@ -132,34 +138,45 @@ public sealed class Title(App app) : IScreen {
             double age = (t * .22 + i / 9.0 + Noise(x, 1)) % 1, r = 1.5 + age * 7, sx = Math.Round(x + age * 22 + Math.Sin(age * 9 + x) * 2), sy = Math.Round(y - age * 42);
             var c = n.Cloud.At(.34 * (1 - age));
             Dot(sx - Math.Round(r), sy - Math.Round(r * .7), Math.Round(2 * r), Math.Round(1.4 * r), c);
+            Dot(sx - Math.Round(r * .6), sy - Math.Round(r), Math.Round(1.2 * r), Math.Round(2 * r), c);
         }
+        // The hands of the clock on its tower.
+        if (n.Hands is { } h) foreach (var (turn, len) in ((double, double)[])[(t / 9, .92), (t / 108 + 4.1, .6)]) for (int i = 0; i <= h.R * len; i++) Dot(Math.Round(h.X + Math.Sin(turn) * i), Math.Round(h.Y - Math.Cos(turn) * i), 1, 1, "#2c1710");
         for (int i = 0; i < 6; i++) Dot(Math.Round((t * (2 + i * .7) + Noise(i, 5) * W) % (W * 1.6) - W * .4), n.Ground + 2 + i * 3, Math.Round(W * (.4 + .3 * Noise(i, 6))), 3, n.Mist.At(.09));
     }
 }
 
-/// <summary>Story mode or free play.</summary>
+/// <summary>Story mode, free play or the daily deal.</summary>
 public sealed class Solo(App app) : Page(app) {
+    readonly Picker picker = new(app);
+    bool themes;
+    readonly DailyPanel daily = new(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
-        Head("Solo", "You against computer players, whenever you like.");
+        Head("Solo", "You against computer players, whenever you like.", "C# version, step 3 of 4");
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
-        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], "Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
+        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
+        if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
         Ui.First("story");
+        if (Ui.Button("stats", new(X + Wide - 160, Top, 160, 44), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
-        Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
-        D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
+        Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
+        Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
+        Press("theme", new(X + 532, Bottom - 44, 124, 44), "", () => themes = true, Desktop.Look.Paper, inside: (q, c) => { D.Put("icon/theme", Box.Mid(q.X + 28, q.Cy, 26, 24)); D.Text("Theme", q.X + 48, q.Cy, 20, c); });
+        App.CalmSwitch(X + 674, Bottom - 22);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
+        if (themes) picker.Show(() => themes = false);
     }
     void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
-        var b = new Box(x, Top + 92, 408, 420);
+        var b = new Box(x, Top + 84, 408, 384);
         D.Sheet(b, Light);
         D.Text(name, x + 19, b.Y + 35, 28, Ink);
-        Fan(cards, b.Cx, b.Y + 138);
-        D.Para(about, x + 19, b.Y + 228, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 304, 370, 18, Muted, 1.05f);
-        Press(id, new(x + 19, b.B - 72, 370, 52), label, go, Desktop.Look.Gold, 22);
+        D.Fan(cards, b.Cx, b.Y + 124, .53f);
+        D.Para(about, x + 19, b.Y + 198, 370, 20, Ink, 1.05f);
+        D.Para(note, x + 19, b.Y + 266, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
+        Press(id, new(x + 19, b.B - 70, 370, 52), label, go, Desktop.Look.Gold, 22);
     }
 }
 
@@ -170,10 +187,16 @@ public sealed class Options {
     public Mods Mods;
     public int Extra;
     public int? PerColour, Rounds;
+    /// <summary>A short game (D-108); a number of rounds that was typed in wins.</summary>
+    public bool Short;
     public string Preset = "balanced";
     public bool DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum;
 
-    public Setup Setup(int firstDealer = 0) => new() {
+    public Setup Setup(int firstDealer = 0) {
+        var all = Full(firstDealer);
+        return Rounds is null && Short ? all with { Rounds = all.ShortRounds() } : all;
+    }
+    Setup Full(int firstDealer) => new() {
         Players = Players, Mods = Players % 2 == 0 ? Mods : Mods & ~Mods.Teams, Rounds = Rounds, FirstDealer = firstDealer, ForbidEvenBids = NoSum, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
         MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = Players == 12 && Extra == 0 && PerColour is null ? Preset : null,
     };
@@ -186,7 +209,7 @@ public sealed class Options {
 }
 
 public sealed class FreePlay(App app) : Page(app) {
-    static readonly string[] names = ["Gnome Gus", "Grik the Goblin", "Peasant Pip", "Archer Ash", "Brother Ambrose", "Witch Wanda", "Sir Kay", "Crusader Cole", "Troll Tor", "Nell the Necromancer", "Queen Maud the Fair", "King Ralf"];
+    static string[] names => Daily.Names;
     readonly Options o = app.Options;
     string name = app.Save.Name;
     bool more;
@@ -210,13 +233,13 @@ public sealed class FreePlay(App app) : Page(app) {
         float at = box.Y + 14;
         foreach (var rule in (string[])["{b Bid} how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.", "{b Follow} the colour that was led, or play trump. Wizards and Jesters are always allowed.", "{b No trump} turned up? Then the colour that was led is the one to beat, trick by trick."]) {
             D.Fill(right + 18, at + 8, 6, 6, Ink);
-            at += D.Para(rule, right + 34, at, 358, 18, Ink, 1.15f) + 7;
+            at += D.Para(Theme.Say(rule), right + 34, at, 358, 18, Ink, 1.15f) + 7;
         }
-        D.Para(Deck(), right + 18, at + 2, 374, 16, Muted, 1.15f);
+        D.Para(Theme.Say(Deck()), right + 18, at + 2, 374, 16, Muted, 1.15f);
         var on = o.On;
-        var b = new Box(right, box.B + 14, 408, 60);
+        var b = new Box(right, box.B + 14 + Length(right, box.B + 14), 408, 60);
         if (Ui.Button("more", b with { H = 54 }, "Additional game modes and options", Desktop.Look.Plum, size: 19)) more = true;
-        D.Para(on.Length == 0 ? "All off." : $"On: {string.Join(" · ", on)}", right, b.B + 6, 408, 17, on.Length == 0 ? Muted : Crimson, 1.15f);
+        D.Para(on.Length == 0 ? "All off." : Theme.Say($"On: {string.Join(" · ", on)}"), right, b.B + 6, 408, 17, on.Length == 0 ? Muted : Crimson, 1.15f);
 
         int count = o.Players - 1;
         var label = $"Start: you vs {count} {o.Level.ToString().ToLowerInvariant()} bots";
@@ -227,6 +250,23 @@ public sealed class FreePlay(App app) : Page(app) {
         Ui.First("start");
         if (more) More();
     }
+    /// <summary>Full or short game, side by side (D-108); how much room they take.</summary>
+    float Length(float x, float y) {
+        int full, brief;
+        try { (full, brief) = (Lengths().Standard, o.Setup().ShortRounds()); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return 0; }
+        if (full == brief) return 0; // a tiny deck: there is nothing to choose
+        foreach (var (id, title, rounds, isShort, left) in ((string, string, int, bool, float)[])[("full", "Full game", full, false, x), ("short", "Short game", brief, true, x + 208)]) {
+            bool on = o.Rounds is null && o.Short == isShort;
+            if (Ui.Button($"length:{id}", new(left, y, 200, 50), "", Desktop.Look.Paper, inside: (b, c) => {
+                if (on) D.Fill(b.Grow(-3), "#24549c");
+                D.Text(title, b.Cx, b.Y + 17, 19, on ? "#fff8e6" : c, .5f);
+                D.Text($"{rounds} rounds, about {About(o.Players, rounds)} min", b.Cx, b.Y + 36, 15, on ? "#dbe6f7" : Muted, .5f);
+            })) (o.Rounds, o.Short) = (null, isShort);
+        }
+        return 62;
+    }
+    /// <summary>Minutes, to the nearest five.</summary>
+    static double About(int players, int rounds) => Math.Max(5, Math.Round(Engine.Setup.Minutes(players, rounds) / 5, MidpointRounding.AwayFromZero) * 5);
     /// <summary>A shorter game than was chosen, or another deck, when the choice no longer fits.</summary>
     void Fix() {
         try { o.Setup().Build(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { o.Rounds = null; }
@@ -234,9 +274,7 @@ public sealed class FreePlay(App app) : Page(app) {
     string Deck() {
         try {
             var c = o.Setup().Build();
-            int tricks = c.Rounds * (c.Rounds + 1) / 2;
-            double minutes = Math.Max(5, Math.Round((c.Rounds * c.Players * 6 + tricks * c.Players * 3 + tricks * 2.3 + c.Rounds * 8) / 60 / 5, MidpointRounding.AwayFromZero) * 5);
-            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {minutes} minutes";
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
     }
     void Start() {
@@ -294,20 +332,24 @@ public sealed class FreePlay(App app) : Page(app) {
         }
         Typed("per", "Cards per colour", ref o.PerColour, Usual(), Engine.Setup.MinCards, Engine.Setup.MaxCards);
         var (standard, most) = Lengths();
-        Typed("rounds", "Rounds", ref o.Rounds, standard, 1, most);
+        // The number of a full game typed in is the full game; an empty field is the length chosen on the page.
+        int brief = 0;
+        if (o.Short) try { brief = o.Setup().ShortRounds(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+        Typed("rounds", "Rounds", ref o.Rounds, brief > 0 ? brief : standard, 1, most);
+        if (o.Rounds == standard) (o.Rounds, o.Short) = (null, false);
         string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced: 1–27, 6 Wizards, 6 Jesters", "More specials: 1–26, 8 and 8", "Fewer specials: 1–28, 4 and 4"];
         int deck = Array.IndexOf(decks, o.Preset);
-        if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", about[deck], deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
+        if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", Theme.Say(about[deck]), deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
         y += 8;
         D.Text("Change a base rule", right, y + 10, 22, Ink);
         y += 28;
-        void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, 80), title, text, on, size: 15.5f)) on = !on; y += 87; }
+        void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, 80), Theme.Say(title), Theme.Say(text), on, size: 15.5f)) on = !on; y += 87; }
         Rule("rule:dealer", "The dealer picks trump", "When a Wizard is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump.", ref o.DealerPicks);
         Rule("rule:void", "Trump only when you can't follow", "If you have the colour that was led, you must play it (or a Wizard or Jester).", ref o.OnlyIfVoid);
         Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
         Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
-        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { var (n, l) = (o.Players, o.Level); App.Options = new() { Players = Math.Min(n, 6), Level = l }; Then = () => App.Go(new FreePlay(App) { more = true }); }
+        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) { App.Options = new() { Players = Math.Min(o.Players, 6), Level = o.Level, Short = o.Short }; Then = () => App.Go(new FreePlay(App) { more = true }); }
         Ui.First("done");
         if (Ui.Pressed(Key.Esc)) more = false;
     }
@@ -344,7 +386,7 @@ public sealed class Story(App app) : Page(app) {
     }
     /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
     public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
-        Boss[] list = All(s) ? [.. Bosses.All] : nine;
+        Boss[] list = [.. (All(s) ? Bosses.All : nine).Select(Theme.Dress)];
         int i = Array.FindIndex(list, b => !s.Story[b.Id].Beaten && Open(s, b)), mid = Math.Clamp(i < 0 ? nine.Length - 2 : i, 1, nine.Length - 2);
         return (list.Count(b => s.Story[b.Id].Beaten), list, i < 0 ? null : list[i], nine[(mid - 1)..(mid + 2)]);
     }
@@ -353,9 +395,11 @@ public sealed class Story(App app) : Page(app) {
         var s = App.Save;
         var level = s.Level;
         var (_, list, next, _) = SoFar(s);
-        Head("Story mode", list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
-            : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.", $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
+        Head("Story mode", Theme.Story(list.Length > 9) ?? (list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
+            : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you."), $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
         App.Levels(X, Top + 102);
+        // The nine are beaten: the Wizard comes by himself, once. After that he waits here.
+        if (App.Cover is null && All(s) && s[Summon.SeenKey] is null) Then = () => Entrance.Choose(App, list[^1]);
         const float w = 157, h = 184;
         for (int i = 0; i < list.Length; i++) {
             var boss = list[i];
@@ -365,11 +409,14 @@ public sealed class Story(App app) : Page(app) {
             bool hit = Ui.Hit(id, b, open), up = open && (Ui.Hover(id) || Ui.Marked(id));
             if (here) D.Fill(b.Grow(4), Gold);
             D.Sheet(b, !open ? "#ded0aa" : here ? "#f6dc95" : up ? "#fff6dd" : Light, 3, open ? 4 : 0);
-            if (open) D.Card(CardOf(boss), b.Cx, b.Y + 70 - (up ? 4 : 0), .5f); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
-            D.Text(open ? boss.Name : $"Boss {i + 1}", b.Cx, b.Y + 143, 19, Ink, .5f);
+            var card = (X: b.Cx, Y: b.Y + 70 - (up ? 4 : 0), Z: .5f);
+            if (App.Cover is Entrance e && e.Boss.Id == boss.Id) { } // its card has left the tile
+            else if (open) D.Card(CardOf(boss), card.X, card.Y, card.Z); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
+            var name = open ? boss.Name : $"Boss {i + 1}";
+            D.Text(name, b.Cx, b.Y + 143, D.Fit(name, w - 16, 19), Ink, .5f);
             if (open) App.Stars(b.Cx, b.Y + 165, s.Story[boss.Id].Stars.GetValueOrDefault(level), 18); else D.Text("Locked", b.Cx, b.Y + 165, 16, Muted, .5f);
             Ui.Mark(id, b);
-            if (hit) Then = () => App.Go(new Meet(App, boss));
+            if (hit) Then = () => Entrance.Choose(App, boss, card);
         }
         if (next is not null) Ui.First($"boss:{next.Id}");
         Back(() => App.Go(new Solo(App)));
@@ -381,24 +428,35 @@ public sealed class Story(App app) : Page(app) {
 public sealed class Meet : Page {
     readonly Boss boss;
     readonly string line;
-    readonly double start;
-    double showAt, shown;
-    public Meet(App app, Boss boss) : base(app) {
-        this.boss = boss;
+    double start, showAt, shown;
+    /// <summary>The entrance that lies over the page: it still has the card.</summary>
+    Entrance? coming;
+    public Meet(App app, Boss boss, Entrance? coming = null) : base(app) {
+        (this.boss, this.coming) = (boss = Theme.Dress(boss), coming);
         var greet = boss.Lines["greet"];
-        line = greet[Random.Shared.Next(greet.Length)];
-        start = app.Ui.Now;
+        line = coming?.Line ?? greet[Random.Shared.Next(greet.Length)];
+        // What it said on its way in is there at once; after a short entrance it is still to come.
+        start = app.Ui.Now + (coming is null ? 0 : coming.Short ? 1e9 : -1e9);
         showAt = start + 700;
+    }
+    /// <summary>Where its card lies.</summary>
+    public (float X, float Y, float Z) CardAt => (X + 84, D.H / 2, 1.12f);
+    /// <summary>The entrance is over, its card has landed. After a short one the boss still shows what it can do.</summary>
+    public void Landed() {
+        if (coming!.Short) (start, showAt) = (Ui.Now - 500, Ui.Now + 250); else showAt = shown = -1e9;
+        coming = null;
     }
     protected override void Inside() {
         var level = App.Save.Level;
         var b = boss.At(level);
         double t = Ui.Now - start;
         // Its card comes down, and it shows what it can do; a click, and it does it again.
-        float e = (float)Math.Clamp(t / 420, 0, 1) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
+        float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e;
+        var (cx, cy, z) = CardAt;
+        cy -= (1 - land) * 420;
         var card = Story.CardOf(boss);
-        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) showAt = Ui.Now;
-        if (showAt != shown && Ui.Now >= showAt) {
+        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss)); else showAt = Ui.Now; }
+        if (coming is null && showAt != shown && Ui.Now >= showAt) {
             App.Effects.Stop();
             App.Sound.Hush("show");
             App.Effects.Play(card, cx, cy, z, shown = showAt);
@@ -416,7 +474,7 @@ public sealed class Meet : Page {
         D.Speak(line, x + 17, y + 10, w - 34, 22, 1.15f, t - 500);
         y = bubble.B + 12;
         var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
-        parts.AddRange(b.Twists.Select(r => ($"Boss rule: {r.Title}", r.Text)));
+        parts.AddRange(b.Twists.Select(r => ($"Boss rule: {Theme.Say(r.Title)}", Theme.Say(r.Text))));
         parts.Add(("Life", $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the dice."));
         string[] others = [.. b.Heads, .. b.Bystanders];
         parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
@@ -429,19 +487,22 @@ public sealed class Meet : Page {
             y += D.Para(text, x, y, w, size, head == "" ? Muted : Ink, 1.08f) + size * .5f;
         }
         App.Levels(x, Bottom - 122);
-        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Fight(App, boss), Desktop.Look.Gold);
+        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Entrance.Fight(App, boss), Desktop.Look.Gold);
         Press("back", new(x + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
         int stars = App.Save.Story[boss.Id].Stars.GetValueOrDefault(level);
         if (stars > 0) App.Stars(x + 310, Bottom - 22, stars, 24);
         Ui.First("fight");
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
+        if (coming is not null) return;
         // Last, so that it stands in front of everything when it comes out.
         D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
         App.Particles.Show(false);
     }
-    public static void Fight(App app, Boss boss) {
+    public static void Fight(App app, Boss boss) => app.Go(Table(app, boss));
+    /// <summary>The table for the battle, with the cards about to be dealt.</summary>
+    public static Table Table(App app, Boss boss) {
         var level = app.Save.Level;
-        var b = boss.At(level);
-        app.Go(new Table(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, $"Battle: {b.Name}, {level}", () => Fight(app, boss), new Fight(app, b, level)));
+        var b = Theme.Dress(boss.At(level));
+        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
     }
 }

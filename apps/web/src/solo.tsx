@@ -8,22 +8,24 @@ import {
   createConfig,
   createGame,
   currentPlayerId,
+  gameWinner,
   getPlayerView,
 } from '@wizard/game-engine';
 import type { BotLevel, GameConfig, GameState } from '@wizard/game-engine';
-import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
+import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, chosenRounds, deckOptions, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
+import { BOT_NAMES } from './botnames.ts';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
 import { useKeys } from './keys.ts';
+import { newGameId, useStats } from './stats.ts';
 
 const YOU = 'you';
-const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Nell the Necromancer', 'Queen Maud the Fair', 'King Ralf'];
 
 /** A running solo game, and what is needed to start the same game again ("New game"). */
-type Solo = { game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };
+type Solo = { /** For your statistics: every game has its own, also with the same cards. */ id: string; game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };
 
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
@@ -56,6 +58,8 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
     return () => clearTimeout(t);
   }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  useStats(solo && { id: solo.id, against: 'bots', you: YOU, config: solo.config, history: solo.game.history, won: solo.game.phase === 'gameOver' ? gameWinner(solo.game) === YOU : null });
+
   if (!solo || !game) return <SoloSetup onStart={setSolo} onBack={onBack} onRules={onRules} />;
 
   const view = getPlayerView(game, YOU);
@@ -70,7 +74,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
   const restart = () => {
     setError(null);
     const config = { ...solo.config, firstDealer: Math.floor(Math.random() * solo.players.length) };
-    setSolo({ ...solo, config, game: createGame({ players: solo.players, config, seed: randomSeed() }) });
+    setSolo({ ...solo, id: newGameId(), config, game: createGame({ players: solo.players, config, seed: randomSeed() }) });
   };
   const tags = Object.fromEntries(Object.entries(solo.levels).map(([id, l]) => [id, botTag(l)]));
   const over = game.phase === 'gameOver';
@@ -143,12 +147,12 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
         trumpRule: s.trumpRule,
         mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: s.colourAfterWizardLead,
-        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: s.rounds }),
+        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, count) }),
         modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild },
         firstDealer: Math.floor(Math.random() * count),
       });
       const game = createGame({ players: seats, config, seed: randomSeed() });
-      onStart({ game, players: seats, config, levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
+      onStart({ id: newGameId(), game, players: seats, config, levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
     } catch (e) {
       setError((e as Error).message);
     }
@@ -178,7 +182,10 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
         </div>
         <div className="setup-col">
           <h2 className="col-title">Rules</h2>
-          <BaseRules><DeckInfo playerCount={count} settings={s} /></BaseRules>
+          <BaseRules>
+            <GameLength settings={s} onChange={change} playerCount={count} />
+            <DeckInfo playerCount={count} settings={s} />
+          </BaseRules>
           <OptionsPanel active={activeOptions(s, count)} onRules={onRules}>
             <label className="deck-row">
               <span className="deck-label">Big table</span>
