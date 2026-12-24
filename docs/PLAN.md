@@ -48,7 +48,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **FIX-4** | Wizard Extreme feels unfinished | No sounds for dealing, landing cards and results; a finished trick vanishes instead of going to its winner; small hand on phones (`extreme.tsx`, compare `table.tsx`) | M |
 | **FIX-5** | Less motion in the C# version | The browser version calms down if your system asks for it; the C# version always shakes and throws particles. Needs a switch | S |
 | **FIX-6** | Split the biggest files | `styles.css` (2,050 lines), `game.spec.ts` (1,500) and `table.tsx` (1,150) will cause conflicts as soon as several people work at once. Announce it first | M |
-| **FIX-7** | Load the page faster | The main script is 865 KB (300 KB packed). Story mode, tutorial and Wizard Extreme could load when they are opened | M |
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
 | **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |
 

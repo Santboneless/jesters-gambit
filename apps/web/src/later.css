@@ -1,0 +1,9 @@
+/* A part of the game on its way (later.tsx, D-107). It shows itself only after a moment: with a fast connection nothing flashes. */
+.part-loading { min-height: 50vh; display: grid; place-content: center; justify-items: center; gap: var(--sp-3); opacity: 0; animation: part-in 0.5s 0.4s forwards; }
+.part-loading .cardwrap { animation: part-sway 3.2s ease-in-out infinite alternate; }
+.part-loading p { margin: 0; }
+@keyframes part-in { to { opacity: 1; } }
+@keyframes part-sway { from { rotate: -4deg; } to { rotate: 4deg; } }
+@media (prefers-reduced-motion: reduce) { .part-loading .cardwrap { animation: none; } }
+.part-failed { padding: var(--sp-4) 0; }
+.part-failed p { margin: var(--sp-2) 0 0; }

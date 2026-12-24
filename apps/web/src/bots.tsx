@@ -1,5 +1,4 @@
 // Shared bits for computer players: level names and the Easy / Medium / Hard picker.
-import { BOT_LEVELS } from '@wizard/game-engine';
 import type { BotLevel } from '@wizard/game-engine';
 
 export const BOT_LEVEL_INFO: Record<BotLevel, { title: string; desc: string }> = {
@@ -7,6 +6,8 @@ export const BOT_LEVEL_INFO: Record<BotLevel, { title: string; desc: string }> =
   medium: { title: 'Medium', desc: 'Plays sensibly to make its bid, but forgets earlier tricks.' },
   hard: { title: 'Hard', desc: 'Remembers every card played and reads the other bids.' },
 };
+/** From here, not from the engine: that would bring the bots themselves to the first page (D-107). */
+const LEVELS = Object.keys(BOT_LEVEL_INFO) as BotLevel[];
 
 /** Label shown under a bot's score shield, e.g. "BOT · HARD". */
 export function botTag(level: BotLevel): string {
@@ -23,7 +24,7 @@ export function BotLevelPicker({ value, onChange, name, legend = 'Bot difficulty
   return (
     <fieldset className="rule-choice bot-levels">
       <legend>{legend}</legend>
-      {BOT_LEVELS.map((l) => (
+      {LEVELS.map((l) => (
         <label key={l} className={`rule-toggle ${value === l ? 'on' : ''}`}>
           <input type="radio" name={name} value={l} checked={value === l} onChange={() => onChange(l)} />
           <span className="rule-text">

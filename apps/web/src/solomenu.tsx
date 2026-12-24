@@ -1,8 +1,8 @@
 // The solo page: story mode (the bosses) or free play (a normal game against bots).
 import { bossById } from '@wizard/game-engine';
 import type { Card } from '@wizard/game-engine';
-import { bossCard, storySoFar } from './boss.tsx';
-import { PixelCard } from './art/PixelCard.tsx';
+import { bossCard, storySoFar } from './story.ts';
+import { CardFan } from './cardfan.tsx';
 import { inCostume } from './art/theme.ts';
 import { useKeys } from './keys.ts';
 
@@ -11,15 +11,6 @@ const FREE_CARDS: Card[] = [
   { id: 'fan-wizard', kind: 'wizard' },
   { id: 'fan-queen', kind: 'number', suit: 'hearts', rank: 11 },
 ];
-
-/** Three cards held like a hand: decoration only. */
-export function CardFan({ cards }: { cards: readonly Card[] }) {
-  return (
-    <div className="card-fan" aria-hidden="true">
-      {cards.map((c) => <span key={c.id} className="cardwrap"><PixelCard card={c} /></span>)}
-    </div>
-  );
-}
 
 export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onFree: () => void; onBack: () => void }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();

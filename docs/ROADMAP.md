@@ -270,3 +270,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-104 | The desktop game in C#, step 3a: sound, music and the effects of all 32 cards, taken over from the web version; a sound panel and the M key |
 | 2026-12-24 | – | [PLAN.md](PLAN.md): what is open for testers, coders and deciders, with a Playtest form for issues; the outdated to-do list on this page is gone |
 | 2026-12-24 | D-113 | The browser tests also run in Firefox and WebKit (Safari's engine), one CI job each; three faults found that way are fixed, all in WebKit: places of zoomed cards, rules on hover, the frame round the table. 187 engine, 36 server, 55 browser tests in three engines |
+| 2026-12-24 | D-107 | The first page loads less: main script 865 → 605 KB (compressed 300 → 210 KB); modes, table and How to play are loaded when they are opened, with a way to try again if that fails. 187 engine, 36 server, 58 browser tests |

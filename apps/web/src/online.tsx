@@ -1,6 +1,6 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
 import type { OpenRules } from './rules.tsx';
-import { CardFan } from './solomenu.tsx';
+import { CardFan } from './cardfan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
@@ -10,10 +10,9 @@ import { desktop } from './platform.ts';
 import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
-import { ExtremeTable } from './extreme.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import type { BotLevel } from '@wizard/game-engine';
-import { GameTable } from './table.tsx';
+import { Later, PARTS, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
@@ -35,6 +34,9 @@ const SOLO_CARDS: Card[] = [
   { id: 'solo-jester', kind: 'jester' },
   { id: 'solo-dragon', kind: 'number', suit: 'hearts', rank: 13 },
 ];
+
+/** If the table can't be loaded (later.tsx). */
+const SEAT = 'Your seat at the table is kept.';
 
 /** No connection after this long on first load: probably a sleeping free server waking up (B4). */
 const WAKE_HINT_AFTER_MS = 4000;
@@ -155,6 +157,10 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     }
   };
 
+  // The table is loaded while everybody is still in the lobby: nobody waits for it when the cards are dealt.
+  const game = room?.settings.game;
+  useEffect(() => { if (game) fetchEarly(game === 'extreme' ? PARTS.extreme : PARTS.table); }, [game]);
+
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) setError('Not connected, retrying…');
   };
@@ -219,16 +225,20 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
-        <ExtremeTable
-          view={view}
-          onAction={(a) => a.type !== 'startNextRound' && act(a)}
-          error={error}
-          seatTags={seatTags}
-          turnTitle
-          menu={menu}
-          roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
-          gameOverExtra={afterGame}
-        />
+        <Later part={PARTS.extreme} note={SEAT}>
+          {({ ExtremeTable }) => (
+            <ExtremeTable
+              view={view}
+              onAction={(a) => a.type !== 'startNextRound' && act(a)}
+              error={error}
+              seatTags={seatTags}
+              turnTitle
+              menu={menu}
+              roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
+              gameOverExtra={afterGame}
+            />
+          )}
+        </Later>
       </>
     );
   }
@@ -236,18 +246,22 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
-        <GameTable
-          view={view}
-          onAction={act}
-          offline={offline}
-          seatTags={seatTags}
-          turnTitle
-          nextRoundAt={nextRoundAt}
-          disabled={status !== 'open'}
-          error={error}
-          menu={menu}
-          gameOverExtra={afterGame}
-        />
+        <Later part={PARTS.table} note={SEAT}>
+          {({ GameTable }) => (
+            <GameTable
+              view={view}
+              onAction={act}
+              offline={offline}
+              seatTags={seatTags}
+              turnTitle
+              nextRoundAt={nextRoundAt}
+              disabled={status !== 'open'}
+              error={error}
+              menu={menu}
+              gameOverExtra={afterGame}
+            />
+          )}
+        </Later>
       </>
     );
   }
