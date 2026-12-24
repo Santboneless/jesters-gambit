@@ -11,16 +11,14 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-2 or NEW-9.
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or NEW-9.
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or FIX-2.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take NEW-11: the numbers are counted in one small file, and the page shows how it should look.
 
 ## Where the game stands
 
 | Version | State |
 |---|---|
-| **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, tutorial, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
+| **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
+| **C# for the desktop** (`native/`) | Free play, story mode and tutorial, with sound and effects. Missing: steampunk theme, boss entrances, daily deal, statistics, online ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
@@ -32,8 +30,8 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | Code | What | Look for | You need | Size |
 |---|---|---|---|---|
 | **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts | S |
-| **TEST-2** | **The sound of the C# version** | Music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? It has only been measured, hardly listened to | Speakers and headphones | S |
-| **TEST-3** | **A phone** | Anything cut off, too small or hard to hit, upright and sideways. Most wanted: **iPhone (Safari)**; the automatic tests only know Chrome | A phone | S |
+| **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, and the new sounds of Wizard Extreme. All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
+| **TEST-3** | **A phone** | Anything cut off, too small or hard to hit, upright and sideways. Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? | A patient friend, 30 min | S |
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
@@ -46,25 +44,27 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Why, and where | Size |
 |---|---|---|---|
-| **FIX-6** | Split the biggest files | `styles.css` (2,050 lines), `game.spec.ts` (1,500) and `table.tsx` (1,150) will cause conflicts as soon as several people work at once. Announce it first | M |
+| **FIX-6** | Split the biggest files | `styles.css` (2,100 lines), `game.spec.ts` (1,850) and `table.tsx` (1,050) cause conflicts as soon as several people work at once. Announce it first | M |
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
 | **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |
 
 ## Add: what is still missing
 
-In the order that makes sense. The first three finish step 3 of the C# version; they can be done side by side.
+In the order that makes sense. The first two finish step 3 of the C# version; they can be done side by side.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
 | **NEW-2** | C#: the steampunk theme | Art, effects and sounds exist: teach `bake.mjs` and `sounds.mjs` a second look | M |
 | **NEW-3** | C#: the bosses' entrances, and the Wizard's | `bossentrance.tsx`, `summon.tsx` | M |
+| **NEW-10** | C#: the daily deal | The browser has it (`daily.ts`, D-109). The same date has to give the same cards and the same bots in both, or the results can't be compared: `npm run test:native` should check that. [Issue #28](https://github.com/Santboneless/wizard-online/issues/28) | M |
+| **NEW-11** | C#: your own statistics | The browser has them (`stats.ts` in the engine, `statspage.tsx`, D-110). [Issue #29](https://github.com/Santboneless/wizard-online/issues/29) | S |
 | **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |
 | **NEW-5** | C#: online | The same server and messages as the browser (`packages/shared-types`), so both can sit at one table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
 
-New ideas for the game itself (24 December). Each has an issue with where to start and when it is done:
+New ideas for the game itself (24 December):
 
 | Code | What | Why | Size |
 |---|---|---|---|

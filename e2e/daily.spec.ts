@@ -129,6 +129,12 @@ test('two people get the same deal and the same bots on the same date, and it go
   await expect.poll(() => tableOf(ana)).toEqual(third);
 });
 
+/** What the day has added to your statistics (D-110): games and bids against bots. */
+const counted = (page: Page) => page.evaluate(() => {
+  const { bots } = JSON.parse(localStorage.getItem('jg-stats')!) as { bots: { games: number; bids: [number, number][] } };
+  return [bots.games, bots.bids.reduce((n, b) => n + b[1], 0)];
+});
+
 test('it counts once: the result to copy, and a second game without a score', async ({ browser }) => {
   const page = await openPage(browser, CHRISTMAS_EVE, { permissions: ['clipboard-read', 'clipboard-write'] });
   await page.goto(`${server.url}/#solo`);
@@ -154,6 +160,7 @@ test('it counts once: the result to copy, and a second game without a score', as
 
   // On the solo page: today's result on the button. It opens the result again, also after a reload.
   const before = await savedDays(page);
+  expect(await counted(page)).toEqual([1, 9]);
   await page.getByRole('button', { name: 'Back to Solo' }).click();
   await expect(panel(page).getByRole('button')).toHaveText(`Today: ${text.split(': ')[1]}`);
   await page.reload();
@@ -170,6 +177,7 @@ test('it counts once: the result to copy, and a second game without a score', as
   expect(await savedDays(page)).toEqual(before);
   await page.reload();
   await expect(line).toHaveText(text);
+  expect(await counted(page)).toEqual([1, 9]); // in your statistics it is one game as well
 
   // The next day there is a new one.
   await page.clock.setFixedTime(NEXT_DAY);
