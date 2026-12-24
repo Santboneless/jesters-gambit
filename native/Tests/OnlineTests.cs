@@ -94,6 +94,18 @@ static class OnlineTests {
             That(c.Line == Line.Reconnecting && !c.Send(Wire.Start()), "something was said to nobody");
             c.Finish();
         }),
+        ("a line is lost once, however many tries it takes to get it back", () => {
+            using var door = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
+            door.Start();
+            int tries = 0, lost = 0;
+            // Everybody is sent away at once, as Linux does when no server is there; Windows alone takes two seconds for that.
+            _ = Task.Run(async () => { try { while (true) { (await door.AcceptTcpClientAsync()).Dispose(); Interlocked.Increment(ref tries); } } catch (Exception) { } });
+            using var c = new Connection($"http://127.0.0.1:{((System.Net.IPEndPoint)door.LocalEndpoint).Port}");
+            for (var clock = Stopwatch.StartNew(); Volatile.Read(ref tries) < 3; Thread.Sleep(5)) { if (c.Next() is Said.Lost) lost++; That(clock.Elapsed.TotalSeconds < 20, "no third try"); }
+            Thread.Sleep(100);
+            while (c.Next() is { } what) if (what is Said.Lost) lost++;
+            That(lost == 1 && c.Line == Line.Reconnecting, $"lost {lost} times in {tries} tries");
+        }),
         ("a ping is answered without anybody looking, and a line on which nothing comes any more is given up", () => {
             using var tcp = new System.Net.Sockets.TcpListener(System.Net.IPAddress.Loopback, 0);
             tcp.Start();

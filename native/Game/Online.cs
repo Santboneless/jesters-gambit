@@ -296,7 +296,7 @@ public sealed class Lobby : OnlinePage {
 
     void People(RoomView room, RoomPlayer me, float y) {
         int n = room.Players.Length;
-        D.Text($"Players ({n})", X, y + 10, 24, Ink);
+        D.Text($"Players ({n})", X, y + 14, 24, Ink);
         y += 30;
         float bottom = Bottom - 84 - (me.Host ? 46 : 0), row = Math.Min(30, (bottom - y) / Math.Max(n, 8));
         foreach (var p in room.Players) {
