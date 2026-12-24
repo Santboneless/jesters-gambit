@@ -17,6 +17,7 @@ import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
+import { useKeys } from './keys.ts';
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Nell the Necromancer', 'Queen Maud the Fair', 'King Ralf'];
@@ -125,6 +126,7 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
   const botCount = count - 1;
   const change = (patch: Partial<GameSettings>) => setSettings((s) => ({ ...s, ...patch }));
   const s = settings;
+  useKeys({ Escape: onBack });
 
   const start = () => {
     try {

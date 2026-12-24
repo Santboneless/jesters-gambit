@@ -68,16 +68,18 @@ try {
   await page.getByRole('region', { name: 'Your hand' }).waitFor();
   await page.waitForTimeout(2500);
   await shot(page, '3-table');
-  await page.reload();
-  for (let i = 0; i < 2; i++) await page.getByRole('button', { name: 'Back', exact: true }).click();
 
-  step('full screen, and back');
+  step('full screen with F, where Esc opens the Menu; Q twice leaves');
   const full = () => app.evaluate(({ BrowserWindow }) => BrowserWindow.getAllWindows()[0].isFullScreen());
   const until = async (what) => { for (let i = 0; i < 50 && (await full()) !== what; i++) await page.waitForTimeout(100); return full(); };
-  await page.evaluate(() => window.jgDesktop.fullScreen.set(true));
+  await page.keyboard.press('f');
   assert.equal(await until(true), true);
-  await page.evaluate(() => window.jgDesktop.fullScreen.set(false));
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Leave full screen' }).waitFor();
+  await page.keyboard.press('f');
   assert.equal(await until(false), false);
+  await page.keyboard.press('q');
+  await page.keyboard.press('q');
 
   step('a table on this computer; a friend joins with the link');
   await page.getByPlaceholder('e.g. Sam').fill('Ana');

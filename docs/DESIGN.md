@@ -11,7 +11,7 @@ the parchment fills the whole window (`100dvh`, thin edge) and the castle towers
 The table is a CSS grid with one column and four rows:
 
 ```
-┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · Menu
+┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · scoreboard, sound, Rules, Menu
 │ arena: plates round the table, the trick, and in the  │  minmax(0, 1fr): takes what is left
 │   middle the action bar: turn wheel, prompt, controls │  fixed height (D-085), lifted over your card (`--words-b`)
 └ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
@@ -135,6 +135,18 @@ the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the m
 cards, side bet, chaos, double-edged sword). The active seat has a gold outline that pulses
 (still with reduced motion); offline seats are dimmed with "offline".
 
+## Buttons at the top, the Menu, the keyboard (D-098)
+
+- **Top right** (`menu.tsx`): scoreboard, sound, Rules, Menu. What you look at during a game has a button; the Menu is for
+  going on, starting again and leaving. New things that are rarely needed become a tile in its last row, not a fourth big button.
+- **Keys** (`keys.ts`): a screen, table or dialog says `useKeys({ r: restart })`; what opened last is asked first, and a dialog
+  (`cover`) keeps keys from what lies below. Never add a `keydown` listener for a shortcut.
+- **Choosing is not playing.** Numbers and arrows move the focus, Space or Enter presses (`tablekeys.ts`). New controls at the
+  table need nothing but a place in the list `MOVES` there.
+- What can't be undone asks once; the same key again says yes (`confirmKey` in `dialog.tsx`).
+- Every shortcut stands on its button (`<KeyCap>`), in the Menu under Keyboard and in How to play (`KeyList`), where there is a
+  mouse; phones don't show them.
+
 ## The room (D-092, D-095)
 
 `tablescene.tsx` puts one canvas behind everything, painted once per window size and theme in big pixels, and small canvases for
@@ -157,6 +169,7 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 | ≥ 700 wide, portrait, ≥ 900 high (tablets) | the table's height is capped at 76vw (a rounder table) and cards are bigger (0.8 / 0.56) |
 | height ≤ 700 (and ≥ 700 wide) | smaller cards (0.52 / 0.44) |
 | < 700 wide **or** ≤ 520 high (`COMPACT_QUERY`) | seats become one scrolling strip of chips in turn order from the player after you (you last); it snaps to whole chips, fades at an edge where more hide, and shows the active chip with its left neighbour; the trick is a centred row on the felt; top bar: round, trump and Menu first, badges collapse into "+N" |
+| Phones upright | first line: round, trump, Rules, Menu; second line: bid meter, badges, scoreboard, sound. With badges the meter drops the words "1 over" (its colour says it), so that they all fit from 360 px |
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
 | ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
@@ -176,7 +189,7 @@ come first, then the players and "Add a computer player", then the rules.
 - Plaques could grow with the arena on very large screens (they are fixed-size now).
 - 12 players on a 1366 × 768 screen: the cards of neighbouring seats on the sides still overlap (the
   inner ellipse is flat there); two card rings or a row per side would help.
-- Remember the trump popover state and add a keyboard shortcut for it.
+- Remember the trump popover state.
 - A felt colour per room (or per mode) and a seat-order preview in the lobby.
 
 ## The title page (D-093)

@@ -1,0 +1,29 @@
+// The shortcuts in words: a key drawn as a key, and the list of all of them (the game's Menu, How to play).
+import type { ReactNode } from 'react';
+
+/** On a button: the key that presses it. Only where there is a keyboard (CSS), and not read out (use aria-keyshortcuts). */
+export function KeyCap({ children }: { children: ReactNode }) {
+  return <kbd className="keycap" aria-hidden="true">{children}</kbd>;
+}
+
+/** `again`: what starting again is called here (online games can't). */
+export function KeyList({ again }: { again: string | null }) {
+  const rows: [ReactNode, string][] = [
+    [<><kbd>1</kbd> to <kbd>9</kbd></>, 'Choose a bid or a card'],
+    [<><kbd>←</kbd> <kbd>→</kbd></>, 'Choose the one beside it'],
+    [<><kbd>Space</kbd> or <kbd>Enter</kbd></>, 'Play it, or go on'],
+    ...(again ? [[<kbd key="r">R</kbd>, `${again} (press twice)`] as [ReactNode, string]] : []),
+    [<kbd key="q">Q</kbd>, 'Main menu (press twice)'],
+    [<kbd key="esc">Esc</kbd>, 'Menu, and close or back'],
+    [<kbd key="s">S</kbd>, 'Scoreboard'],
+    [<kbd key="h">H</kbd>, 'Rules of this table'],
+    [<kbd key="m">M</kbd>, 'Sound on or off'],
+    [<kbd key="f">F</kbd>, 'Full screen'],
+    [<kbd key="k">K</kbd>, 'This list'],
+  ];
+  return (
+    <dl className="key-list">
+      {rows.map(([keys, does]) => <div key={does}><dt>{keys}</dt><dd>{does}</dd></div>)}
+    </dl>
+  );
+}

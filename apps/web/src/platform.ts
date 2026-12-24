@@ -52,7 +52,10 @@ export const fullScreen = {
   now: (): boolean => (desktop ? desktop.fullScreen.now() : !!document.fullscreenElement),
   set(on: boolean): void {
     if (desktop) return desktop.fullScreen.set(on);
-    (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
+    if (!on) return void document.exitFullscreen().catch(() => {});
+    // Esc opens the game's Menu; to leave full screen it is held down (Chrome and Edge; elsewhere it leaves at once).
+    const keyboard = (navigator as { keyboard?: { lock?(keys: string[]): Promise<void> } }).keyboard;
+    document.documentElement.requestFullscreen().then(() => keyboard?.lock?.(['Escape'])).catch(() => {});
   },
   onChange(cb: () => void): () => void {
     if (desktop) return desktop.fullScreen.onChange(cb);

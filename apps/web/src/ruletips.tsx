@@ -5,6 +5,7 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
 import { say } from './art/theme.ts';
+import { useKeys } from './keys.ts';
 
 /** One rule in a pop-up: a title and short points. */
 export type RuleTip = { title: string; points: readonly ReactNode[] };
@@ -78,8 +79,9 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
  * A chip whose rules open next to it: while the mouse is over it, or until the next click elsewhere once it was clicked
  * or tapped. `onPin`: it was opened (or closed) with a click; solo games pause meanwhile.
  */
-export function Tip({ className, label, children, tips, wide, onPin }: {
+export function Tip({ className, label, title, children, tips, wide, onPin }: {
   className: string;
+  title?: string;
   /** For screen readers, when the chip isn't text. */
   label?: string;
   children: ReactNode;
@@ -122,17 +124,15 @@ export function Tip({ className, label, children, tips, wide, onPin }: {
     const away = (e: PointerEvent) => {
       if (!chip.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) setOpen(null);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(null);
     const gone = () => setOpen(null);
     document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
     window.addEventListener('resize', gone);
     return () => {
       document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
       window.removeEventListener('resize', gone);
     };
   }, [open]);
+  useKeys({ Escape: () => setOpen(null) }, { on: !!open });
   // Under the chip, inside the window.
   useLayoutEffect(() => {
     const c = chip.current?.getBoundingClientRect();
@@ -145,7 +145,7 @@ export function Tip({ className, label, children, tips, wide, onPin }: {
   });
   return (
     <>
-      <button ref={chip} type="button" className={`tip-chip ${className}`} aria-label={label} aria-expanded={!!open} aria-controls={open ? id : undefined}
+      <button ref={chip} type="button" className={`tip-chip ${className}`} aria-label={label} title={title} aria-expanded={!!open} aria-controls={open ? id : undefined}
         onPointerMove={move} onPointerLeave={leave} onClick={() => { clearTimeout(timer.current); setOpen(pinned ? null : 'pinned'); }}>
         {children}
       </button>

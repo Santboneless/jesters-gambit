@@ -9,6 +9,7 @@ import { LivingCard } from './art/LivingCard.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { summonSound } from './fx/cardsounds.ts';
+import { useKeys } from './keys.ts';
 
 const WIZARD_CARD: Card = { id: 'boss-wizard', kind: 'wizard' };
 /** ms: the flash that brings him, and when his words and the buttons are there. */
@@ -207,11 +208,8 @@ export function Summon({ mode, cards, name, she, quote, onDone }: {
     if (mode === 'rise') onDone();
     else jump.current += times.words;
   };
-  useEffect(() => {
-    const key = (e: KeyboardEvent) => { if (e.key === 'Escape') (stage === 2 ? onDone : skip)(); };
-    window.addEventListener('keydown', key);
-    return () => window.removeEventListener('keydown', key);
-  });
+  const press = () => (stage === 2 && mode === 'appear' ? false : skip()); // his button has the focus
+  useKeys({ Escape: () => (stage === 2 ? onDone : skip)(), Enter: press, Space: press }, { cover: true });
 
   return (
     <div className={`summon ${mode} s${stage}`} role="dialog" aria-label={`${name} ${mode === 'appear' ? 'appears' : 'rises again'}`} onClick={skip}>

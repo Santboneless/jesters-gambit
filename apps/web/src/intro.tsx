@@ -12,6 +12,7 @@ import { firstServer, loadSession } from './connection.ts';
 import { lessonsDone } from './tutorial.tsx';
 import { drawNight, paintNight } from './skyline.ts';
 import { play } from './fx/audio.ts';
+import { choose, nearest, onArrows, useKeys } from './keys.ts';
 import { storage } from './platform.ts';
 import './intro.css';
 
@@ -120,6 +121,12 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
   }, [stage, enter]);
 
   const title = stage === 'title' || stage === 'leaving';
+  // Nothing below gets a key. In the Jester's question the arrows go from one answer to the other.
+  useKeys(onArrows((a) => {
+    const at = document.activeElement;
+    if (title || !(at instanceof HTMLElement)) return false;
+    choose(nearest(at, [...document.querySelectorAll<HTMLElement>('.intro-meet button')], a));
+  }), { cover: true });
   return (
     <>
     <div className={`intro ${stage}`} onClick={title ? enter : undefined}>

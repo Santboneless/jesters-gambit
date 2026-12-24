@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Online } from './online.tsx';
 import { SoloMode } from './solo.tsx';
 import { BossMode } from './boss.tsx';
@@ -9,7 +9,10 @@ import { Intro, introWanted } from './intro.tsx';
 import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
-import { SoundControl } from './fx/SoundControl.tsx';
+import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
+import { choose, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
+import type { Arrow } from './keys.ts';
+import { fullScreen } from './platform.ts';
 import { play } from './fx/audio.ts';
 
 /**
@@ -44,7 +47,7 @@ export function App() {
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
       const b = (e.target as Element | null)?.closest?.('button');
-      if (b && !b.disabled && !b.closest('.cardbtn, .bid, .suit-btn, .sound-ctl')) play('click');
+      if (b && !b.disabled && !b.closest('.cardbtn, .bid, .suit-btn, .sound-ctl, .sound-tool')) play('click');
     };
     const onChange = (e: Event) => {
       const t = e.target as HTMLInputElement | null;
@@ -57,6 +60,22 @@ export function App() {
       document.removeEventListener('change', onChange);
     };
   }, []);
+
+  // Keys that work everywhere, and the arrows on the menus (tables, dialogs and the rules have their own: keys.ts).
+  const screen = useRef<HTMLDivElement>(null);
+  const walk = (a: Arrow | null): void | false => {
+    const at = document.activeElement;
+    const here = at instanceof HTMLElement && at !== document.body && screen.current?.contains(at) && ready(at) ? at : null;
+    if (!here && !usedKeyboard()) return false; // the page scrolls, as always
+    const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input') ?? [])].filter(ready);
+    if (here) return a ? choose(nearest(here, all, a)) : false;
+    choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all[0]);
+  };
+  useKeys({ ...onArrows(walk), Space: () => walk(null), Enter: () => walk(null) });
+  useKeys({
+    m: toggleSound,
+    f: () => (fullScreen.possible() ? fullScreen.set(!fullScreen.now()) : false),
+  }, { always: true });
 
   // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
   const openRules = useCallback((page?: unknown, at?: string) => {
@@ -73,7 +92,7 @@ export function App() {
 
   return (
     <Castle>
-      <div className="screen" hidden={rules} inert={intro}>
+      <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
           <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
         ) : mode === '#free' ? (

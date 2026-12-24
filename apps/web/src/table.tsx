@@ -19,6 +19,8 @@ import { hitMs, showMs } from './art/moves.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
+import { usingKeyboard } from './keys.ts';
+import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
@@ -33,7 +35,7 @@ type Props = {
   /** One-screen play: the viewer is always whoever must act (not used by any screen at the moment). */
   hotseat?: boolean;
   disabled?: boolean;
-  /** What the Menu button offers (Resume, New game, Scoreboard, Sound, Main menu…). */
+  /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   gameOverExtra?: ReactNode;
   error?: string | null;
@@ -86,7 +88,7 @@ export function CoachWords({ coach }: { coach: Coach }) {
     <div className={`coach ${coach.no ? 'no' : ''}`}>
       <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER, 'medieval')} alt="" draggable={false} /></span>
       <p className="coach-say">{coach.text}</p>
-      {coach.button && <button className="primary coach-next" autoFocus={keyboardMode} onClick={coach.button.go}>{coach.button.label}</button>}
+      {coach.button && <button className="primary coach-next" autoFocus={usingKeyboard()} onClick={coach.button.go}>{coach.button.label}</button>}
     </div>
   );
 }
@@ -146,15 +148,6 @@ function teamLabel(view: PlayerView, team: number): string {
   const names = view.players.filter((p) => p.team === team).map((p) => p.name);
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
-
-/** True while the player uses the keyboard (Tab, arrows, Enter, Space); a click or tap turns it off. */
-let keyboardMode = false;
-window.addEventListener('keydown', (e) => {
-  if (['Tab', 'Enter', ' ', 'ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(e.key)) keyboardMode = true;
-}, true);
-window.addEventListener('pointerdown', () => (keyboardMode = false), true);
-/** Whether the player is using the keyboard right now (shared with the Wizard Extreme table). */
-export const usingKeyboard = () => keyboardMode;
 
 export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText, coach }: Props) {
   useGameScreen();
@@ -420,22 +413,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     later(() => setRevealed(new Set()), 900);
   }, [view.hiddenCount, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // ---- keyboard play (D02) -------------------------------------------------------------------
-  // The button you pressed disappears with your move, so focus would fall back to the page and
-  // you'd have to Tab in from the top every turn. For keyboard players, focus jumps to your first
-  // possible move on your turn whenever it is lost (on the page itself, or on a button that just got
-  // locked, e.g. during the deal); Tab moves to the next move. Focus you put somewhere yourself
-  // (another bid or card, header buttons, sound menu, score sheet) is left alone.
-  useEffect(() => {
-    if (!keyboardMode || !myTurn) return;
-    const active = document.activeElement;
-    const lost = !active || active === document.body || (active as HTMLButtonElement).disabled;
-    if (!lost) return;
-    // Still locked (dealing, trick on the table): nothing matches, and the unlock re-renders.
-    tableRef.current
-      ?.querySelector<HTMLButtonElement>('.duel-picks button:enabled, .prompt .suit-btn:enabled, .prompt button.bid:enabled, .de-panel button:enabled, .hand .cardbtn.legal:enabled')
-      ?.focus();
-  });
+  useTableKeys(tableRef, myTurn);
 
   // ---- layout: seats around the table, the trick between them ------------------------------------
   const n = view.players.length;
@@ -483,9 +461,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
-        rules={rulesInPlay(view, first)}
-        onRulesOpen={menu.onOpenChange}
-        menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
+        menu={<GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
         <span className={`trump-spot ${reveal.chip} ${coach?.look === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         <BidMeter view={view} />
@@ -596,7 +572,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
               : gameOverExtra}
           </RoundSummary>
-          {/* The full score sheet is in the Menu; when the game ends it is also shown here. */}
+          {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
           {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
         </TableOverlay>
       )}
@@ -649,6 +625,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               {Array.from({ length: view.round + 1 }, (_, b) => (
                 <button
                   key={b}
+                  data-n={b}
                   className={b === forbiddenBid ? 'bid forbidden' : goalBid?.bid === b && betReady ? 'bid pointed' : 'bid'}
                   disabled={b === forbiddenBid || bidLocked || betIncomplete}
                   aria-describedby={b === forbiddenBid ? 'forbidden-bid-note' : undefined}
@@ -948,7 +925,7 @@ function DiceDuel({ view, why, hotseat, myTurn, locked, nameOf, onGuess }: {
       {myTurn && view.phase === 'duel' && (
         <div className="duel-picks" role="group" aria-label="Pick a number">
           {Array.from({ length: DUEL_DIE }, (_, i) => i + 1).map((n) => (
-            <button key={n} className="bid" disabled={taken.has(n) || rolling || locked} onClick={() => onGuess(n)}
+            <button key={n} data-n={n} className="bid" disabled={taken.has(n) || rolling || locked} onClick={() => onGuess(n)}
               title={taken.has(n) ? 'Already taken this roll' : undefined}>
               {n}
             </button>

@@ -17,6 +17,7 @@ import { chosenLook } from './art/theme.ts';
 import type { LookId } from './art/theme.ts';
 import { stopCardFx } from './fx/cardfx.ts';
 import { entranceSound, versusSound } from './fx/cardsounds.ts';
+import { useKeys } from './keys.ts';
 import './bossentrance.css';
 
 type G = CanvasRenderingContext2D;
@@ -319,6 +320,7 @@ function rays(g: G, x: number, y: number, t: number, c: Tint, power: number) {
 // ---- what both have in common ------------------------------------------------------------------
 /** Runs `frame` until it says that it is over; `skip` ends it. Keys never reach the page below (its button has focus). */
 function useScene(frame: (t: number, dt: number) => boolean, begin: () => () => void, onDone: () => void): () => void {
+  useKeys({}, { cover: true });
   const live = useRef({ frame, onDone, over: false, t: 0 });
   live.current.frame = frame;
   live.current.onDone = onDone;

@@ -76,7 +76,7 @@ Ready: a program that works offline, a save file in one fixed place, a window wi
 | Achievements. They can be worked out from the save: bosses beaten, stars, lessons | next to `save.ts` |
 | Steam Cloud: only a setting, pointing at `save.json` | Steamworks |
 | Inviting friends through Steam instead of a link | `table.ts`, `connection.ts` |
-| Playing with a controller, and the Steam Deck (1280 × 800; the layout fits, the controls don't yet) | `apps/web` |
+| Playing with a controller, and the Steam Deck (1280 × 800; the layout fits, the controls don't yet). The keyboard is a start: arrows and one button already lead through menus and games (`keys.ts`, D-098) | `apps/web` |
 | Uploading: the unpacked folder (`desktop/release/win-unpacked`), not the installer | Steam's upload tool |
 
 None of these are in the code yet, because nothing of them can be tested without the account.

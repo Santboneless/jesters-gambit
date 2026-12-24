@@ -4,28 +4,39 @@
 import { useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { KeyCap } from './keycaps.tsx';
+import { choose, nearest, onArrows, ready, useKeys } from './keys.ts';
+import type { Keys } from './keys.ts';
 
-export function Modal({ title, onClose, children, className = '', labelledBy }: {
+export function Modal({ title, onClose, children, className = '', labelledBy, keys }: {
   title?: ReactNode;
   onClose: () => void;
   children: ReactNode;
   className?: string;
   /** Use an id inside the children as the dialog's name instead of the title. */
   labelledBy?: string;
+  /** Shortcuts that work while it is open. */
+  keys?: Keys;
 }) {
   const panel = useRef<HTMLDivElement>(null);
-  const closeRef = useRef(onClose);
-  closeRef.current = onClose;
+  useKeys({
+    // The arrows go from button to button, unless they have something to scroll.
+    ...onArrows((a) => {
+      const box = panel.current;
+      const at = document.activeElement;
+      if (!box || box.scrollHeight > box.clientHeight + 1 || !(at instanceof HTMLButtonElement)) return false;
+      choose(nearest(at, [...box.querySelectorAll('button')].filter(ready), a));
+    }),
+    Escape: onClose,
+    ...keys,
+  }, { cover: true });
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     // The first button that isn't "danger" gets focus, so Enter never confirms something drastic by accident.
-    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus], button:not(.danger):not(:disabled)');
+    const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('button:not(.danger):not(:disabled)');
     (first ?? panel.current)?.focus();
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        e.stopPropagation();
-        closeRef.current();
-      } else if (e.key === 'Tab' && panel.current) {
+      if (e.key === 'Tab' && panel.current) {
         // Keep Tab inside the dialog.
         const items = [...panel.current.querySelectorAll<HTMLElement>('button:not(:disabled), input:not(:disabled), select, [tabindex="0"]')];
         if (!items.length) return;
@@ -64,21 +75,23 @@ export function Modal({ title, onClose, children, className = '', labelledBy }: 
 }
 
 /** "Are you sure?" with two buttons. The safe choice is first and focused. */
-export function ConfirmDialog({ title, message, confirmLabel, cancelLabel = 'Cancel', danger = true, onConfirm, onCancel }: {
+export function ConfirmDialog({ title, message, confirmLabel, confirmKey, cancelLabel = 'Cancel', danger = true, onConfirm, onCancel }: {
   title: string;
   message?: ReactNode;
   confirmLabel: string;
+  /** The shortcut that opened it: pressed again, it means yes. */
+  confirmKey?: string;
   cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
   return (
-    <Modal title={title} onClose={onCancel} className="confirm">
+    <Modal title={title} onClose={onCancel} className="confirm" {...(confirmKey ? { keys: { [confirmKey]: onConfirm } } : {})}>
       {message && <div className="modal-body">{message}</div>}
       <div className="modal-actions">
         <button onClick={onCancel}>{cancelLabel}</button>
-        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm}>{confirmLabel}</button>
+        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm} aria-keyshortcuts={confirmKey?.toUpperCase()}>{confirmLabel}{confirmKey && <KeyCap>{confirmKey.toUpperCase()}</KeyCap>}</button>
       </div>
     </Modal>
   );
