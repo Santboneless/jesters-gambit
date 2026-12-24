@@ -5,8 +5,8 @@
   "private": true,
   "description": "Jester's Gambit as a program for Windows and Linux",
   "author": "Santboneless and MMaire",
-  "repository": "github:Santboneless/wizard-online",
-  "homepage": "https://github.com/Santboneless/wizard-online",
+  "repository": "github:Santboneless/jesters-gambit",
+  "homepage": "https://github.com/Santboneless/jesters-gambit",
   "main": "dist/main.cjs",
   "scripts": {
     "build": "node build.mjs",

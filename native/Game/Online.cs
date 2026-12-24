@@ -278,7 +278,7 @@ public sealed class Lobby : OnlinePage {
         D.Text(host ? "Rules" : "Rules (chosen by the host)", right, Top + 102, 24, Ink);
         y = Top + 124;
         if (room.Rules.Extreme) {
-            y += D.Para("This room is set to Wizard Extreme. That game is only in the browser and in the first desktop program so far. Here you can't play it.", right, y, 408, 19, Crimson, 1.15f) + 12;
+            y += D.Para("This room is set to Sealed Fate. That game is only in the browser and in the first desktop program so far. Here you can't play it.", right, y, 408, 19, Crimson, 1.15f) + 12;
             if (room.InGame) D.Para("The game is running. Leave the room, and a bot plays for you.", right, y, 408, 19, Muted, 1.15f);
             else if (host) { if (Ui.Button("classic", new(right, y, 408, 46), "Play the classic game")) Ask(room.Rules with { Extreme = false }); } else D.Para("The host can change it.", right, y, 408, 19, Muted);
         } else {

@@ -168,20 +168,20 @@ Optional rules ticked under **Additional game modes and options** (free play and
 
 **Order within a round when several modifiers are on:** deal → hide (half-blind) → bids and side bets → double-edged sword → reveal (half-blind) → hands pass left (chaos) → play → score. All modifiers can be combined (teams still need an even number of players).
 
-## 10. Wizard Extreme (EX1, built 2026-11-04; solo against bots and in online rooms)
+## 10. Sealed Fate (EX1, built 2026-11-04; solo against bots and in online rooms)
 
-A separate game, after the official spin-off. **You predict how many tricks you win and in which colours**, and the fewest penalty points win.
+A separate game. Its rules follow a published card game by Stefan Dorra; its name, its words and the pictures are ours (D-124). **You predict how many tricks you win and in which colours**, and the fewest penalty points win.
 
-1. **Cards:** five colours, no Wizards or Jesters. **Crimson is always trump**; the others are Gold, Azure, Verdant and Onyx (the spin-off's purple). 3 players use 1–9 of each colour, 4 players 1–12, 5 players 1–15, so everyone gets **15 cards**.
+1. **Cards:** five colours, no Wizards or Jesters. **Crimson is always trump**; the others are Gold, Azure, Verdant and Onyx (purple in the published game). 3 players use 1–9 of each colour, 4 players 1–12, 5 players 1–15, so everyone gets **15 cards**.
 2. **Rounds:** as many as players, except 6 with 3 players. The dealer moves on each round.
-3. **Prediction**, clockwise from the dealer's left: take seals in the colours of the tricks you expect to win (pool: 5 Crimson, 3 of each other colour), or become the **black magician** (one player per round, takes no seals). Taking nothing means you expect no tricks.
+3. **Prediction**, clockwise from the dealer's left: take seals in the colours of the tricks you expect to win (pool: 5 Crimson, 3 of each other colour), or become the **doomsayer** (one player per round, takes no seals). Taking nothing means you expect no tricks.
 4. **Empty pool:** if a colour runs out, the seal comes from the other player holding the most of it (the nearest to your left on a tie), who gets a **white joker seal** instead.
 5. **Play:** follow the led colour if you can; otherwise discard or trump with Crimson. Highest Crimson wins, else the highest card of the led colour.
 6. **Giving back:** the trick's winner returns one seal of the led colour. Crimson led: a Crimson seal. A Crimson card that trumped another colour: Crimson or the led colour. A white seal fits any trick. With more than one option, the winner chooses.
-7. **Black seals:** a winner with no fitting seal takes a black seal, at most 6 per round (after that, nobody does). The black magician gives back nothing and never takes a black seal.
-8. **Penalties at the end of a round:** each coloured seal left 2, black 3, white 4. The black magician scores **7** minus all the black seals the others took (never below 0); easier variant: start at 5. (The official game starts at 4 or 5; see D-071.)
+7. **Black seals:** a winner with no fitting seal takes a black seal, at most 6 per round (after that, nobody does). The doomsayer gives back nothing and never takes a black seal.
+8. **Penalties at the end of a round:** each coloured seal left 2, black 3, white 4. The doomsayer scores **7** minus all the black seals the others took (never below 0); easier variant: start at 5. (The published game starts at 4 or 5; see D-071.)
 9. **Winner:** the fewest penalty points. Players tied on the fewest share the win.
-10. Bots play each possible prediction out in their heads (40 imagined deals) and take the seals, or the black magician, that cost the least on average.
+10. Bots play each possible prediction out in their heads (40 imagined deals) and take the seals, or the doomsayer, that cost the least on average.
 
 ## 11. Boss battles (Play solo → Story mode, built 2026-12-22, D-070)
 

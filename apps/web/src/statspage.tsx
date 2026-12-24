@@ -87,7 +87,7 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
       )}
       <p className="muted small stats-note">
         A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people.
-        Not counted: games in teams or with chaos, Wizard Extreme, the lessons, rounds in which the Jester's wheel or a boss brings chaos,
+        Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos,
         and online rounds that a bot played for you while you were away.
       </p>
       <div className="row setup-actions">

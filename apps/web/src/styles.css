@@ -892,10 +892,13 @@ button.sb-btn.num { min-width: 40px; }
 .hand .cardbtn.revealed { animation: flip-in 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .mcard, .hand .cardbtn.revealed { animation: none; } }
 
-/* ---- Wizard Extreme (EX1) --------------------------------------------------------------- */
+/* ---- Sealed Fate (EX1) --------------------------------------------------------------- */
 .xmagician {
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px;
   background: #1d1622; color: var(--gold); border: 1px solid var(--gold);
+}
+@media (max-width: 359px) {
+  .table.game.extreme .seat .xmagician { padding-inline: 2px; } /* one word, as wide as the plate */
 }
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: center; min-height: 26px; font-size: 14px; }
 .xseal {
@@ -1601,7 +1604,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
 }
-/* The long explanation in Wizard Extreme would push the question over the top bar. (It is behind the badge at the top, too.) */
+/* The long explanation in Sealed Fate would push the question over the top bar. (It is behind the badge at the top, too.) */
 @media (max-width: 699px) and (max-height: 780px), (max-height: 520px) { .action-aside { display: none; } }
 /* Small phones: the cards need the room of the turn wheel; plates and prompt say whose turn it is. */
 @media (max-width: 699px) and (max-height: 620px) {
@@ -1641,7 +1644,7 @@ h2.ribbon.made { background: #2f6b2f; }
 /* Tablets: smaller plates (NARROW in shell.tsx). */
 @media (min-width: 700px) and (max-width: 1100px) and (min-height: 521px) { .arena .seat, .arena .seat.xseat { width: 172px; } .game.many-players .arena .seat { width: 158px; } }
 
-/* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
+/* ---- Sealed Fate on the same shell: seals on the plaques, the pool in the action bar ---- */
 .arena .seat.xseat { grid-template-columns: minmax(0, 1fr) auto; width: 190px; padding: 5px 8px 6px; }
 .arena .xseat .xname { grid-column: 1; min-width: 0; font-size: 18px; }
 .arena .xseat .xpen { grid-column: 2; grid-row: 1; font-size: 16px; white-space: nowrap; }

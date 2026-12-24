@@ -166,7 +166,7 @@ static class OnlineTests {
                 That(false, $"taken for good: {bad}");
             }
             That(Read("""{"t":"game","view":null}""") is Said.GameIs { Game: null, Extreme: false }, "no game");
-            That(Read("""{"t":"game","view":{"kind":"extreme"}}""") is Said.GameIs { Game: null, Extreme: true }, "Wizard Extreme");
+            That(Read("""{"t":"game","view":{"kind":"extreme"}}""") is Said.GameIs { Game: null, Extreme: true }, "Sealed Fate");
         }),
         ("a name from somebody else can do no harm on the screen", () => {
             foreach (var (name, shown) in ((string?, string)[])[(" Ana ", "Ana"), ("a\nb\u202Ec", "abc"), ("{r Eve}", "(r Eve)"), ("\u200B\u200B", "?"), (null, "?"), (new('x', 30), new('x', 20)), (new string('x', 19) + "😀", new('x', 19)), ("Zoë 😀", "Zoë 😀")])

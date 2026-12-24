@@ -57,12 +57,12 @@ function shared(lesson) {
   });
   return { ...lesson, steps };
 }
-// Wizard Extreme isn't in the C# version (NATIVE.md).
+// Sealed Fate isn't in the C# version (NATIVE.md).
 const modes = MODE_LESSONS.filter((l) => l.mode !== 'extreme');
 writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), advice: ADVICE }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Without the chapter about what isn't here, Wizard Extreme, and with other words where only those of the browser are different.
+// Without the chapter about what isn't here, Sealed Fate, and with other words where only those of the browser are different.
 const guide = howToPlay(['extreme'], [
   ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
   ['The panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.', 'Below the button you read what is on.'],

@@ -52,7 +52,7 @@ public sealed class StatsPage(App app) : Page(app) {
         var all = stats.All;
         var bids = all.AllBids;
         bool empty = bids.Made == 0 && all.Games == 0;
-        const string counts = "A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people. Not counted: games in teams or with chaos, Wizard Extreme, the lessons, rounds in which the Jester's wheel or a boss brings chaos, and online rounds that a bot played for you while you were away.";
+        const string counts = "A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people. Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos, and online rounds that a bot played for you while you were away.";
         float top = Top + 84, note = Bottom - 58 - D.Height(counts, 17, Wide, 1.12f);
         D.Para(counts, X, note, Wide, 17, Muted, 1.12f);
         if (empty) {

@@ -21,7 +21,7 @@ class FakeClient implements Client {
   }
   get room(): RoomView { return this.last('room')!.room; }
   get view(): PlayerView | null { return (this.last('game')?.view as PlayerView | null) ?? null; }
-  /** Wizard Extreme rooms send this view instead. */
+  /** Sealed Fate rooms send this view instead. */
   get xview(): ExtremeView | null { return (this.last('game')?.view as ExtremeView | null) ?? null; }
   get me(): string { return this.last('joined')!.playerId; }
 }
@@ -667,7 +667,7 @@ describe('durable rooms (H01)', () => {
   });
 });
 
-describe('Wizard Extreme rooms (EX1)', () => {
+describe('Sealed Fate rooms (EX1)', () => {
   /** Plays the humans' turns (no seals, first legal card, first seal option) and the bots' timers. */
   const playExtreme = (mgr: RoomManager, humans: FakeClient[], until: () => boolean) => {
     const byId = new Map(humans.map((c) => [c.me, c]));

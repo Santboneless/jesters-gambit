@@ -22,7 +22,7 @@ public sealed record RoomRules {
     public TrumpRule TrumpRule { get; init; }
     public bool MayTrump { get; init; } = true;
     public bool ColourAfterWizard { get; init; } = true;
-    /// <summary>Wizard Extreme, which this version can't play.</summary>
+    /// <summary>Sealed Fate, which this version can't play.</summary>
     public bool Extreme { get; init; }
     /// <summary>What this version doesn't know goes back to the server as it came.</summary>
     public string Rest { get; init; } = "{}";
@@ -36,7 +36,7 @@ public abstract record Said {
     /// <summary>You have a seat. The token leads back to it later: it is a secret, and belongs into the save file only.</summary>
     public sealed record Joined(string Code, string You, string Token) : Said;
     public sealed record RoomIs(RoomView Room) : Said;
-    /// <summary>`Game`: null in the lobby, and in Wizard Extreme. `NextRound`: ms until the next round is dealt. `Id` and `BotRounds` are for your statistics (D-110).</summary>
+    /// <summary>`Game`: null in the lobby, and in Sealed Fate. `NextRound`: ms until the next round is dealt. `Id` and `BotRounds` are for your statistics (D-110).</summary>
     public sealed record GameIs(Game? Game, int You, bool Extreme, double? NextRound, string? Id, int[] BotRounds) : Said;
     /// <summary>`Code`: for the program, `Why`: for the player. `Action`: the move that was refused.</summary>
     public sealed record Refused(string Code, string Why, string? Action) : Said;
