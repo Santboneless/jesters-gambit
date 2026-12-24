@@ -474,7 +474,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
 });
 
 test('short game (NEW-9): one click in free play and in the lobby, follows the number of players, and typed rounds win', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, { reducedMotion: 'reduce' }, FAST);
   await page.goto(`${server.url}/#free`);
   const full = page.getByRole('radio', { name: /^Full game/ });
   const short = page.getByRole('radio', { name: /^Short game/ });
@@ -501,7 +501,7 @@ test('short game (NEW-9): one click in free play and in the lobby, follows the n
   await expect(page.getByText('Round 1 / 7')).toBeVisible();
 
   // Online: a guest sees what the host chose, and can't change it.
-  const [ana, ben] = [await openPage(browser), await openPage(browser)];
+  const [ana, ben] = [await openPage(browser, { reducedMotion: 'reduce' }), await openPage(browser, { reducedMotion: 'reduce' })];
   await ana.goto(server.url);
   await ana.getByPlaceholder('e.g. Sam').fill('Ana');
   await ana.getByRole('button', { name: 'Create room' }).click();
