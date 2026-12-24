@@ -114,15 +114,22 @@ public sealed unsafe class Ui(Draw d) {
         if (best.Id is not null) Focus = best.Id;
     }
 
-    /// <summary>What is drawn until this is disposed lies over the rest and gets mouse and keys alone.</summary>
-    public Over Layer() { highest = Math.Max(highest, ++layer); return new(this); }
-    public readonly struct Over(Ui ui) : IDisposable { public void Dispose() => ui.layer--; }
+    /// <summary>What is drawn until this is disposed lies over the rest and gets mouse and keys alone. `up`: over so many layers.</summary>
+    public Over Layer(int up = 1) { highest = Math.Max(highest, layer += up); return new(this, up); }
+    public readonly struct Over(Ui ui, int up) : IDisposable { public void Dispose() => ui.layer -= up; }
     /// <summary>Nothing lies over this layer.</summary>
     public bool Active => layer == top;
 
     /// <summary>Was this key pressed? Only the first who asks gets it.</summary>
     public bool Pressed(int key) => Active && keys.Remove(key);
     public bool Pressed(char key) => Pressed((int)key);
+    /// <summary>Was the mouse clicked, or any key pressed? Nobody else gets the key. Shift and its like, and the keys for the volume, don't count.</summary>
+    public bool Any() {
+        if (!Active) return false;
+        bool any = Clicked || keys.Any(k => k is < 0x40000000 or >= 0x4000003A and <= 0x40000045 or >= 0x4000004A and <= 0x40000063);
+        keys.Clear();
+        return any;
+    }
 
     /// <summary>What lies outside of it can't be seen now, and not be pressed: a page that scrolls.</summary>
     public Box? Window;

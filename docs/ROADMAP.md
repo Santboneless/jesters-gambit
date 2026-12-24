@@ -278,3 +278,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | FIX-5 | Less motion in the C# version, with a switch and as Windows is set (D-111). Checked by comparing pictures 0.4 s apart: title, boss, bidding, cards on the table and results stand still |
 | 2026-12-24 | D-113 | The browser tests also run in Firefox and WebKit (Safari's engine), one CI job each; three faults found that way are fixed, all in WebKit: places of zoomed cards, rules on hover, the frame round the table. 187 engine, 36 server, 55 browser tests in three engines |
 | 2026-12-24 | NEW-1, D-114 | The desktop game in C#, step 3b: the Jester's welcome, the seven lessons, a lesson for each mode and How to play, with words shared from the web version |
+| 2026-12-24 | D-116 | The desktop game in C#: the bosses' entrances, you against the boss, and the Wizard's own entrance with his second life, with sound; any key or click skips them (NEW-3) |

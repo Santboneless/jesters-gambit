@@ -79,20 +79,78 @@ key q
 click story
 click at:Easy
 click boss:goblin
-wait 1700
-shot 11-boss
+# He makes an entrance: his card flies in, bursts, and he says his name.
+wait 300
+shot 11-card
+wait 650
+shot 12-burst
+wait 900
+shot 13-name
+until fight
+wait 500
+shot 14-boss
+# You against him.
 click fight
+wait 900
+shot 15-versus
 play
 wait 3500
-shot 12-battle
+shot 16-battle
 click list
 wait 400
-shot 13-story
+shot 17-story
+# The second time he is quick about it, and a click or any key is enough to see no more of it.
+click boss:goblin
+wait 500
+shot 18-again
+key x
+until fight
+wait 100
+shot 19-skipped
+click back
+click boss:goblin
+wait 250
+tap
+until fight
+click fight
+wait 400
+tap
+until menu
+wait 100
+shot 20-versus-skipped
+key q
+wait 100
+key q
+# All nine are beaten: the Wizard comes by himself, once.
+beaten
+click story
+wait 1900
+shot 21-circle
+wait 1900
+shot 22-wizard
+until face
+wait 900
+shot 23-words
+key enter
+until fight
+wait 1200
+shot 24-his-page
+# His card there brings him back. Whoever doesn't want to wait gets his words at once.
+click card
+wait 700
+tap
+until face
+wait 300
+shot 25-words-at-once
+click face
+until fight
+key esc
+wait 300
 memory
 # Sound: its panel, and off and on again.
 click sound
 wait 200
-shot 14-sound
+shot 26-sound
 key esc
 key m
 key m
@@ -103,10 +161,10 @@ click free
 click start
 play 1
 wait 1200
-shot 15-less-motion
+shot 27-less-motion
 key esc
 wait 100
-shot 16-menu
+shot 28-menu
 click calm
 key esc
 key q
@@ -114,17 +172,17 @@ wait 100
 key q
 # What some characters throw about.
 show 13 300
-shot 17-dragon
+shot 29-dragon
 show wizard 200
-shot 18-wizard
+shot 30-wizard
 show 30 250
-shot 19-titan
+shot 31-titan
 # Somebody new meets the Jester, who shows the game: with the keyboard alone, and with a wrong answer.
 newcomer
 wait 2500
 key enter
 wait 2200
-shot 20-welcome
+shot 32-welcome
 key enter
 wait 9000
 key space
@@ -133,17 +191,17 @@ wait 1000
 key 0
 key space
 wait 5000
-shot 21-wrong-answer
+shot 33-wrong-answer
 key 1
 key space
 wait 5000
-shot 22-lesson
+shot 34-lesson
 learn
 # The last lesson, played to the end, and the lesson of a mode, back to where it was started.
 lesson yours
 learn
 wait 600
-shot 23-how-to-play
+shot 35-how-to-play
 click go:sidebets
 wait 500
 key right
@@ -152,7 +210,7 @@ key enter
 until coach
 learn
 wait 600
-shot 24-chapter
+shot 36-chapter
 key esc
 wait 300
 # From a game and back: nobody plays meanwhile.
@@ -165,8 +223,8 @@ wait 400
 key end
 wait 600
 key up
-shot 25-from-the-table
+shot 37-from-the-table
 key esc
 until bid:*
 wait 500
-shot 26-back
+shot 38-back

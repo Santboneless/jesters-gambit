@@ -56,7 +56,7 @@ public sealed unsafe class Sound {
     public Sound(Save save) {
         this.save = save;
         settings = SoundSettings.Load(save);
-        clips = Open("sounds.bin").GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.ToArray());
+        clips = Open("sounds.bin").Concat(Open("entrances.bin")).GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.ToArray());
         music = Open("music.bin");
     }
     /// <summary>Opens the loudspeaker. Without one the game goes on in silence.</summary>
@@ -137,6 +137,7 @@ public sealed unsafe class Sound {
     }
 
     // ---- to be played ---------------------------------------------------------------------------------
+    public bool Knows(string name) => clips.ContainsKey(name);
     /// <summary>
     /// Plays a sound, one of its recordings if there are several. `delay`: in ms; `land`: instead of that, when a played card
     /// touches the table; `pan`: from the left (−1) to the right (1); `tag`: whose it is, to cut it short.
@@ -158,7 +159,13 @@ public sealed unsafe class Sound {
     /// <summary>What a character's move sounds like (cardsounds.ts), from now on; `x`: how far right its card lies (0 to 1).</summary>
     public void Card(Engine.Card c, float x, object? tag = null) => Play($"card/{Art.Key(c)}", pan: Math.Clamp((x - .5f) * .9f, -.45f, .45f), tag: tag);
     /// <summary>Fades out what was played with this tag: its card has been taken away. Null: everything that is still to come.</summary>
-    public void Hush(object? tag) { lock (gate) foreach (var v in voices) if (tag is null ? v.Start > clock : v.Tag == tag) v.Stop = true; }
+    public void Hush(object? tag) {
+        lock (gate) foreach (var v in voices) if (tag is null ? v.Start > clock : v.Tag == tag) {
+            // The music had stepped aside for it: it comes back.
+            if (!v.Stop && v.Start <= clock && v.Clip.Duck is not null) duckedUntil = Math.Min(duckedUntil, clock + Rate / 5);
+            v.Stop = true;
+        }
+    }
 
     public enum Tune { Menu, Game }
     public Tune Scene = Tune.Menu;

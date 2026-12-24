@@ -22,6 +22,7 @@ public sealed class Fight {
     // What the bars show: so many rounds, and the numbers of the last blow.
     int shown;
     double blowAt = -1e9;
+    bool rose;
     readonly Life you, his;
     string say;
     double sayAt;
@@ -57,6 +58,7 @@ public sealed class Fight {
         double since = now - blowAt;
         if (since < 0) return;
         bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400;
+        if (fallen && since >= 900 && !rose) { rose = true; Summon.Rise(app, Boss); }
         var (yours, bosses) = Bars();
         Move(you, seen.YourLife, yours, false);
         Move(his, fallen ? 0 : seen.BossLife, bosses, true);
@@ -153,9 +155,9 @@ public sealed class Fight {
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
         var next = Story.After(app.Save, Boss);
-        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => app.Go(new Meet(app, next)), true);
+        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
         press("again", Won ? "Fight again" : "Try again", again, !Won || next is null);
-        if (!Won && next is not null) press("next", "Next boss", () => app.Go(new Meet(app, next)), false);
+        if (!Won && next is not null) press("next", "Next boss", () => Entrance.Choose(app, next), false);
         press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
 }

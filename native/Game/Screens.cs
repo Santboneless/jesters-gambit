@@ -388,6 +388,8 @@ public sealed class Story(App app) : Page(app) {
         Head("Story mode", list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
             : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.", $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
         App.Levels(X, Top + 102);
+        // The nine are beaten: the Wizard comes by himself, once. After that he waits here.
+        if (App.Cover is null && All(s) && s[Summon.SeenKey] is null) Then = () => Entrance.Choose(App, list[^1]);
         const float w = 157, h = 184;
         for (int i = 0; i < list.Length; i++) {
             var boss = list[i];
@@ -397,11 +399,13 @@ public sealed class Story(App app) : Page(app) {
             bool hit = Ui.Hit(id, b, open), up = open && (Ui.Hover(id) || Ui.Marked(id));
             if (here) D.Fill(b.Grow(4), Gold);
             D.Sheet(b, !open ? "#ded0aa" : here ? "#f6dc95" : up ? "#fff6dd" : Light, 3, open ? 4 : 0);
-            if (open) D.Card(CardOf(boss), b.Cx, b.Y + 70 - (up ? 4 : 0), .5f); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
+            var card = (X: b.Cx, Y: b.Y + 70 - (up ? 4 : 0), Z: .5f);
+            if (App.Cover is Entrance e && e.Boss == boss) { } // its card has left the tile
+            else if (open) D.Card(CardOf(boss), card.X, card.Y, card.Z); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
             D.Text(open ? boss.Name : $"Boss {i + 1}", b.Cx, b.Y + 143, 19, Ink, .5f);
             if (open) App.Stars(b.Cx, b.Y + 165, s.Story[boss.Id].Stars.GetValueOrDefault(level), 18); else D.Text("Locked", b.Cx, b.Y + 165, 16, Muted, .5f);
             Ui.Mark(id, b);
-            if (hit) Then = () => App.Go(new Meet(App, boss));
+            if (hit) Then = () => Entrance.Choose(App, boss, card);
         }
         if (next is not null) Ui.First($"boss:{next.Id}");
         Back(() => App.Go(new Solo(App)));
@@ -413,24 +417,35 @@ public sealed class Story(App app) : Page(app) {
 public sealed class Meet : Page {
     readonly Boss boss;
     readonly string line;
-    readonly double start;
-    double showAt, shown;
-    public Meet(App app, Boss boss) : base(app) {
-        this.boss = boss;
+    double start, showAt, shown;
+    /// <summary>The entrance that lies over the page: it still has the card.</summary>
+    Entrance? coming;
+    public Meet(App app, Boss boss, Entrance? coming = null) : base(app) {
+        (this.boss, this.coming) = (boss, coming);
         var greet = boss.Lines["greet"];
-        line = greet[Random.Shared.Next(greet.Length)];
-        start = app.Ui.Now;
+        line = coming?.Line ?? greet[Random.Shared.Next(greet.Length)];
+        // What it said on its way in is there at once; after a short entrance it is still to come.
+        start = app.Ui.Now + (coming is null ? 0 : coming.Short ? 1e9 : -1e9);
         showAt = start + 700;
+    }
+    /// <summary>Where its card lies.</summary>
+    public (float X, float Y, float Z) CardAt => (X + 84, D.H / 2, 1.12f);
+    /// <summary>The entrance is over, its card has landed. After a short one the boss still shows what it can do.</summary>
+    public void Landed() {
+        if (coming!.Short) (start, showAt) = (Ui.Now - 500, Ui.Now + 250); else showAt = shown = -1e9;
+        coming = null;
     }
     protected override void Inside() {
         var level = App.Save.Level;
         var b = boss.At(level);
         double t = Ui.Now - start;
         // Its card comes down, and it shows what it can do; a click, and it does it again.
-        float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
+        float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e;
+        var (cx, cy, z) = CardAt;
+        cy -= (1 - land) * 420;
         var card = Story.CardOf(boss);
-        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) showAt = Ui.Now;
-        if (showAt != shown && Ui.Now >= showAt) {
+        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss)); else showAt = Ui.Now; }
+        if (coming is null && showAt != shown && Ui.Now >= showAt) {
             App.Effects.Stop();
             App.Sound.Hush("show");
             App.Effects.Play(card, cx, cy, z, shown = showAt);
@@ -461,19 +476,22 @@ public sealed class Meet : Page {
             y += D.Para(text, x, y, w, size, head == "" ? Muted : Ink, 1.08f) + size * .5f;
         }
         App.Levels(x, Bottom - 122);
-        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Fight(App, boss), Desktop.Look.Gold);
+        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Entrance.Fight(App, boss), Desktop.Look.Gold);
         Press("back", new(x + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
         int stars = App.Save.Story[boss.Id].Stars.GetValueOrDefault(level);
         if (stars > 0) App.Stars(x + 310, Bottom - 22, stars, 24);
         Ui.First("fight");
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
+        if (coming is not null) return;
         // Last, so that it stands in front of everything when it comes out.
         D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
         App.Particles.Show(false);
     }
-    public static void Fight(App app, Boss boss) {
+    public static void Fight(App app, Boss boss) => app.Go(Table(app, boss));
+    /// <summary>The table for the battle, with the cards about to be dealt.</summary>
+    public static Table Table(App app, Boss boss) {
         var level = app.Save.Level;
         var b = boss.At(level);
-        app.Go(new Table(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, $"Battle: {b.Name}, {level}", () => Fight(app, boss), new Fight(app, b, level)));
+        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, $"Battle: {b.Name}, {level}", () => Fight(app, boss), new Fight(app, b, level));
     }
 }
