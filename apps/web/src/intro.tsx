@@ -14,6 +14,7 @@ import { drawNight, paintNight } from './skyline.ts';
 import { play } from './fx/audio.ts';
 import { choose, nearest, onArrows, useKeys } from './keys.ts';
 import { storage } from './platform.ts';
+import { Spoken } from './spoken.tsx';
 import './intro.css';
 
 const ENTERED = 'jg-entered';
@@ -153,7 +154,7 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
       <div className={`intro-meet ${stage}`} role="dialog" aria-labelledby="meet-text">
         <span className="intro-him" aria-hidden="true"><span className="cardwrap"><LivingCard card={JESTER} delay={520} fx /></span></span>
         <div className="intro-says">
-          <p id="meet-text"><b>A new face at my table!</b> I am the Jester: I deal, and I never win a trick. Shall I show you how to play? It takes about five minutes.</p>
+          <p id="meet-text"><Spoken wait={700} text={[{ b: 'A new face at my table!' }, ' I am the Jester: I deal, and I never win a trick. Shall I show you how to play? It takes about five minutes.']} /></p>
           <div className="row">
             <button className="primary" autoFocus onClick={() => answer(true)}>Show me how</button>
             <button onClick={() => answer(false)}>I know the rules</button>

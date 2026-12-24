@@ -40,6 +40,7 @@ import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
+import { Spoken } from './spoken.tsx';
 
 /** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
 const OPEN_AFTER_LOSSES = 3;
@@ -520,7 +521,7 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
       <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={blow?.toYou ?? 0} blow={blow?.round ?? 0} />
       <Tip className="battle-face" label={`${boss.name}: rules of this battle`} tips={tips} wide onPin={onPin}><img src={cardURL(bossCard(boss))} alt="" draggable={false} /></Tip>
       <Life who="boss" name={boss.name} now={blow?.fallen ? 0 : b.boss} max={b.max.boss} hit={blow?.toBoss ?? 0} healed={blow?.healed ?? 0} blow={blow?.round ?? 0} />
-      {say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id} role="status">{say.text}</p>}
+      {say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id} role="status"><Spoken text={say.text} /></p>}
     </section>
   );
 }

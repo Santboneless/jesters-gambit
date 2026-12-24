@@ -19,7 +19,8 @@ import { hitMs, showMs } from './art/moves.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
-import { usingKeyboard } from './keys.ts';
+import { choose, useKeys, usingKeyboard } from './keys.ts';
+import { Spoken } from './spoken.tsx';
 import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
@@ -63,6 +64,7 @@ type Props = {
 export type Coach = {
   /** Changes with everything he says (the hand unlocks again after a move he didn't accept). */
   id: string;
+  /** Empty: he is about to speak. */
   text: string;
   /** He explains something: go on with this button. The table waits, and a finished trick stays on it. */
   button?: { label: string; go: () => void };
@@ -82,13 +84,23 @@ export type Coach = {
 
 const JESTER: Card = { id: 'coach', kind: 'jester' };
 
-/** The Jester's face, what he says, and the button to go on. */
+/**
+ * The Jester's face, what he says word by word (D-099), and the button to go on, once he has finished. A click on his
+ * words, or Space where he only explains, and all of them are there.
+ */
 export function CoachWords({ coach }: { coach: Coach }) {
+  const [all, setAll] = useState(false);
+  const [said, setSaid] = useState(false);
+  const next = useRef<HTMLButtonElement>(null);
+  const button = coach.button;
+  const hurry = () => setAll(true);
+  useKeys({ Space: hurry, Enter: hurry }, { on: !!button && !said });
+  useEffect(() => { if (said && usingKeyboard()) choose(next.current); }, [said]);
   return (
     <div className={`coach ${coach.no ? 'no' : ''}`}>
       <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER, 'medieval')} alt="" draggable={false} /></span>
-      <p className="coach-say">{coach.text}</p>
-      {coach.button && <button className="primary coach-next" autoFocus={usingKeyboard()} onClick={coach.button.go}>{coach.button.label}</button>}
+      <p className={`coach-say ${said ? '' : 'saying'}`} onClick={hurry}>{coach.text ? <Spoken text={coach.text} all={all} onSaid={() => setSaid(true)} /> : <span className="thinking" aria-hidden="true"><i /><i /><i /></span>}</p>
+      {button && <button className={`primary coach-next ${said ? '' : 'later'}`} ref={next} disabled={!said} onClick={button.go}>{button.label}</button>}
     </div>
   );
 }

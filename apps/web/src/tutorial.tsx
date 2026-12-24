@@ -42,16 +42,21 @@ export function TutorialGame({ id, onLesson, onClose }: { id: string; onLesson: 
   return <LessonTable key={`${lesson.id}-${again}`} lesson={lesson} label={at < 0 ? 'Lesson' : `Lesson ${at + 1} / ${LESSONS.length}`} onFinish={finish} onAgain={() => setAgain((n) => n + 1)} onClose={onClose} />;
 }
 
-/** How long after a move the Jester speaks: the card has to land, and a trick or a round to end. */
+/**
+ * How long after a move the Jester begins to speak. Short, because his words take their time (D-099): the card lands and
+ * the trick ends while he says the first of them. Until then his last words stay.
+ */
 function pause(g: LessonGame, first: boolean): number {
-  if (first) return !isExtreme(g) && g.wild ? 2800 : 0; // the wheel's rule is announced first
-  if (g.phase === 'roundOver') return !isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 3300 : 2500; // a Wizard takes longer
-  if (isExtreme(g)) return g.phase === 'predict' || !g.lastTrick ? 500 : g.currentTrick.length === 0 ? 1300 : 800;
-  if (g.phase === 'adjustBids') return 700;
-  if (g.phase === 'bidding') return 350;
+  if (first) return !isExtreme(g) && g.wild ? 700 : 0; // the wheel's rule is announced meanwhile
+  // The results come when the last trick is gone; a Wizard takes longer.
+  if (g.phase === 'roundOver') return !isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 2300 : 1500;
+  const trickOver = g.currentTrick.length === 0;
+  if (isExtreme(g)) return g.phase === 'predict' || !g.lastTrick ? 250 : trickOver ? 650 : 450;
+  if (g.phase === 'adjustBids') return 300;
+  if (g.phase === 'bidding') return 200;
   // The first trick: under chaos the hands pass first (its banner), half-blind cards turn over.
-  if (g.currentTrick.length === 0 && g.completedTricks.length === 0) return g.config.modifiers?.chaos ? 2300 : g.config.modifiers?.halfBlind ? 1000 : 350;
-  return g.currentTrick.length === 0 ? 1300 : 800;
+  if (trickOver && g.completedTricks.length === 0) return g.config.modifiers?.chaos ? 1200 : g.config.modifiers?.halfBlind ? 600 : 200;
+  return trickOver ? 650 : 450;
 }
 /** How long the others think. A table full of them doesn't take longer. */
 function think(g: LessonGame): number {
@@ -127,7 +132,7 @@ function LessonTable({ lesson, label, onFinish, onAgain, onClose }: { lesson: Le
 
   const mover = game.players.find((p) => p.id === lessonTurn(game));
   const over = game.phase === 'roundOver';
-  const coach: Coach = { label, id: `${at}`, text: '…', holds: !!step && 'next' in step };
+  const coach: Coach = { label, id: `${at}`, text: '', holds: !!step && 'next' in step };
   if (free) Object.assign(coach, { id: heard, text: heard, loose: true });
   else if (yours) {
     coach.id += `-${wrong?.n ?? 0}`;
@@ -140,6 +145,11 @@ function LessonTable({ lesson, label, onFinish, onAgain, onClose }: { lesson: Le
     coach.button = { label: step.next, go: () => (at === lesson.steps.length - 1 && !('free' in lesson) ? onFinish() : setAt(at + 1)) };
     if (step.at) coach.look = step.at;
   } else if (mover && mover.id !== YOU) coach.text = `${mover.name} ${WHAT[game.phase] ?? 'plays'}…`;
+
+  // Between two things he says, the last one stays.
+  const lastWords = useRef<Pick<Coach, 'id' | 'text'> | null>(null);
+  if (coach.text) lastWords.current = { id: coach.id, text: coach.text };
+  else Object.assign(coach, lastWords.current);
 
   const menu: MenuOptions = {
     title: `Tutorial: ${lesson.title}`,
