@@ -773,7 +773,8 @@ async function startExtreme(page: Page, bots: number) {
 }
 
 test('Wizard Extreme: every trick is held, locked and swept to its winner, then the results come; all of it can be heard (D-106)', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  test.setTimeout(180_000);
+  const page = await openPage(browser, {}, 2); // hardly faster: a busy computer can stand still for longer than a sweep takes at SLOW
   // Writes down which recordings are started (the browser itself is muted), and looks at every single frame.
   await page.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -806,11 +807,15 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
       if (cards.split(',').length === 3) {
         w.__ended.add(cards);
         if (document.querySelector('.hand .cardbtn:enabled')) w.__wrong.push(`a card could be played into ${cards}`);
-        if (document.querySelector('.trick-cards.sweep')) w.__swept.add(cards);
       }
       if (cards && document.querySelector('.table-overlay')) w.__wrong.push(`results over ${cards}`);
     };
     look();
+    // The sweep is noticed as it begins: in fast time it takes less than a tenth of a second, and a busy computer may skip its frames.
+    new MutationObserver(() => {
+      const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards.sweep figure')].map((c) => c.dataset['card']).join();
+      if (cards) w.__swept.add(cards);
+    }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
   });
   // The first click loads the recordings; a sound that isn't there yet is left out, so the game starts when they all are.
   const recordings = readdirSync(resolve(import.meta.dirname, '../apps/web/public/sounds')).filter((f) => /\.mp3$/.test(f) && !f.startsWith('music')).length;

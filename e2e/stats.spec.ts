@@ -52,8 +52,8 @@ test('statistics of online games: every round once, with reloads, a second tab, 
     await expect(ana.getByRole('heading', { name: `Players (${n})` })).toBeVisible();
   }
   await ana.getByText('Additional game modes and options').click();
-  await ana.getByLabel('Rounds').fill('2');
-  await ana.getByLabel('Rounds').press('Enter');
+  await ana.getByRole('textbox', { name: /^Rounds/ }).fill('2');
+  await ana.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
   const start = async () => {
     await ana.getByRole('button', { name: "I'm ready" }).click();
     await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
