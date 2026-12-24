@@ -21,7 +21,7 @@
     "online": "npm run build:web && npm run start -w @wizard/server",
     "start": "npm run start -w @wizard/server",
     "desktop": "npm start --prefix desktop",
-    "test:native": "node native/tools/parity.mjs 500 > native/games.txt && dotnet run -c Release --project native/Tests -- native/games.txt",
+    "test:native": "node native/tools/parity.mjs 500 > native/games.txt && node native/tools/stats.mjs > native/stats.txt && dotnet run -c Release --project native/Tests -- native/games.txt native/stats.txt",
     "test:e2e": "npm run build:web && playwright test -c e2e"
   },
   "devDependencies": {
