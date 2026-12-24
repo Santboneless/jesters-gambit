@@ -17,7 +17,7 @@ const RAMPS = {
 const WIDE = 7, DEEP = 17;
 const DOOR = 4.9;
 /** The nearest furnace: its middle, half its width, how far it stands out of the wall; its round door's height and size. */
-const FURNACE = { z: 9.1, w: 1.35, out: 0.8, y: 1.05, r: 0.74 };
+const FURNACE = { z: 9.1, w: 1.35, out: 0.8, y: 0.9, r: 0.68 };
 const FACE = -WIDE + FURNACE.out;
 /** More furnaces, further back. */
 const ROW = [12.6, 15.2];
@@ -141,7 +141,7 @@ const boilerHall: Room = {
     p.crate(-WIDE, FACE, 0, 2.3, z - w, z + w, 'iron', (u, v, q, face) => {
       const k = face === RIGHT ? glow(u - w, v - y, r, t, q) : null;
       if (k !== null) return k;
-      return v > 2.15 || v < 0.12 || (face === RIGHT && Math.abs(u - w) > w - 0.12) ? 3.4 : wrap(u, 0.55) < q.fu ? 1.6 : 2.5;
+      return v > 2.15 || v < 0.12 || (face === RIGHT && Math.abs(u - w) > w - 0.12) ? 3 : wrap(u, 0.55) < q.fu ? 1.6 : 2.5;
     });
     for (const d of [-0.7, 0.7]) p.post(-WIDE + 0.45, z + d, 0.18, 2.3, 9, 'copper', column(2.1));
     const b = BOILER;
