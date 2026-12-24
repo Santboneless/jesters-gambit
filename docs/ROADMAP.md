@@ -35,7 +35,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Help | "How to play": a **tutorial you play** (seven scenes at the real table, D-078), the illustrated rules (10 chapters) and a page on the additional modes and options (12 chapters with examples); reachable from home, setup screens, lobby and the in-game Menu (D-051); rules on hover or tap in every game (D-076) |
 | Setup and menus | The base game in three lines, everything else behind one "Additional game modes and options" button (D-047, D-077); one in-game Menu (resume, new game, scoreboard, sound, main menu) and in-game dialogs instead of browser pop-ups (D-049, D-050) |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
-| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/wizard-online`) with CI workflow, issue/PR templates, decision log (D-001…D-051), backlog, hosting guide |
+| Project | Named **Jester's Gambit**; on GitHub (`Santboneless/jesters-gambit`) with CI workflow, issue/PR templates, decision log (D-001…D-051), backlog, hosting guide |
 
 **Not done yet (most important first):** the first deploy to the permanent host (H02, ready to go: `docs/DEPLOY.md`).
 
@@ -72,7 +72,7 @@ In [PLAN.md](PLAN.md): what needs testing, fixing, adding and deciding, and how 
 
 ## Experimental features (after M5)
 
-Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Wizard Extreme (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
+Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Crimson Seals (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
 
 ### Shared foundation (EX0, ~8 h, do first)
 
@@ -89,7 +89,7 @@ Every modifier needs the same plumbing, so build it once:
 
 ### Compatibility
 
-- **Wizard Extreme (EX1)** is its own mode and combines with nothing.
+- **Crimson Seals (EX1)** is its own mode and combines with nothing.
 - **EX2–EX8** all combine with each other, in both original (3–6) and expanded (7–12) mode.
 - **Teams (EX6)** need an even number of players. **Double edge (EX7)** is skipped in rounds 1 and 2.
 
@@ -103,16 +103,16 @@ Order inside a round when several are on: deal → hide (half-blind) → bids + 
 - [x] **Hard-coded four colours (EX1, EX2).** `SUITS` is a fixed 4-tuple, `deckSize` uses `4 * maxRank`, `balancedExpandedDeck` divides by 4, and the trump picker in `table.tsx` lists four suits. Choice: **the suit list is part of `DeckSpec` (`extraSuits`, `deckSuits`)** (Martin, 4 Nov, D-041).
 - [x] **Custom deck in original mode (EX2, EX3).** `createConfig` currently refuses any non-standard deck in original mode. Choice: **allowed only when EX2/EX3 is on** (Martin, 4 Nov, D-041).
 
-### EX1 · Wizard Extreme (official rules), separate mode (~30 h)
+### EX1 · Crimson Seals, separate mode (~30 h)
 
 > **Built 4 Nov 2026** (D-044, D-045): solo against bots and in online rooms (choose it in the lobby).
 
-The official spin-off by Stefan Dorra. **You predict how many tricks you win and in which colours.** The prediction is a set of coloured seals, and you have to get rid of them. **Fewest penalty points wins.**
+After a published card game by Stefan Dorra. **You predict how many tricks you win and in which colours.** The prediction is a set of coloured seals, and you have to get rid of them. **Fewest penalty points wins.**
 
 - **Cards:** 5 colours (yellow, blue, purple, green, red), 1–15 each, no Wizards or Jesters. **Red is always trump.** 3 players use 1–9 of each colour, 4 players use 1–12, 5 players use all 75. Everyone gets 15 cards. 3–5 players.
-- **Prediction (clockwise from the dealer's left):** either take seals in the colours of the tricks you expect to win (pool: 5 red, 3 each of the other colours), or take the **black magician** (only one player per round; that player takes no seals). Taking nothing means predicting 0. If a colour runs out in the pool, you take that seal from another player, who gets a **white joker seal** in return.
-- **Play:** you must follow the led colour if you can. Otherwise you may discard or trump with red. Highest red wins, else highest card of the led colour. The winner immediately returns one seal of the led colour. If red was led, it must be a red seal; if a red card overtrumped another colour, the winner may return red *or* the led colour. A white seal may be returned for any trick. If the winner can't return a matching seal, they take a **black seal** (max 6 per round; after that, nobody takes one). The black magician returns nothing and never takes black seals.
-- **Penalties:** coloured seal left = 2, black = 3, white = 4. The black magician gets 4 minus the total number of black seals the others took (minimum 0). Optional lobby variant: start the black magician at 5.
+- **Prediction (clockwise from the dealer's left):** either take seals in the colours of the tricks you expect to win (pool: 5 red, 3 each of the other colours), or take the **Jinx** (only one player per round; that player takes no seals). Taking nothing means predicting 0. If a colour runs out in the pool, you take that seal from another player, who gets a **white joker seal** in return.
+- **Play:** you must follow the led colour if you can. Otherwise you may discard or trump with red. Highest red wins, else highest card of the led colour. The winner immediately returns one seal of the led colour. If red was led, it must be a red seal; if a red card overtrumped another colour, the winner may return red *or* the led colour. A white seal may be returned for any trick. If the winner can't return a matching seal, they take a **black seal** (max 6 per round; after that, nobody takes one). The Jinx returns nothing and never takes black seals.
+- **Penalties:** coloured seal left = 2, black = 3, white = 4. The Jinx gets 4 minus the total number of black seals the others took (minimum 0). Optional lobby variant: start the Jinx at 5.
 - **Length:** as many rounds as players (6 rounds with 3 players).
 - *Example:* Peter ends with one yellow seal and one black seal: 2 + 3 = 5 penalty points.
 
@@ -232,14 +232,14 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-11-04 | EX2/EX3 | Owner decisions answered (Wizard/Jester ids Z/N; colours in the deck spec; custom deck only with the modifier). Extra colours Pearl and Onyx with new suit art, cards per colour, fewer rounds for any game; How-to-play gained the dice duel and the special modes (D-041). 114 engine + 28 server + 8 browser tests |
 | 2026-11-04 | X03 | Playtest metrics from the design notes: computed by the engine, one anonymous line per finished game in `metrics.jsonl` (with pacing), and a bot comparison of six deck configurations. Bots suggest Wizards decide about half the tricks at 12 players (two thirds with "more specials"); try "fewer specials" with people first (D-042, `docs/BALANCE.md`). 118 engine + 30 server tests |
 | 2026-11-04 | D01 | Figures for ranks 14–30, from Griffin to Titan, with fitting voices and effects; the placeholder is gone from the 12-player decks (D-043) |
-| 2026-11-04 | EX1 | Wizard Extreme playable solo against 2–4 bots: seals, white jokers, black seals, the black magician, penalties; own table and home-page entry (D-044). 128 engine tests, 9 browser tests |
-| 2026-11-04 | EX1/O02 | Wizard Extreme in online rooms: game choice in the lobby; bots, stand-ins, reconnects and restarts work as in the classic game. Uncaught browser errors now reach the server log (D-045). 128 engine + 34 server + 10 browser tests |
-| 2026-11-04 | EX1 | Wizard Extreme on phones (compact seats, the seal picker on the first screen) and with the keyboard (focus follows your turn: Take, give back, play) |
+| 2026-11-04 | EX1 | Crimson Seals playable solo against 2–4 bots: seals, white jokers, black seals, the Jinx, penalties; own table and home-page entry (D-044). 128 engine tests, 9 browser tests |
+| 2026-11-04 | EX1/O02 | Crimson Seals in online rooms: game choice in the lobby; bots, stand-ins, reconnects and restarts work as in the classic game. Uncaught browser errors now reach the server log (D-045). 128 engine + 34 server + 10 browser tests |
+| 2026-11-04 | EX1 | Crimson Seals on phones (compact seats, the seal picker on the first screen) and with the keyboard (focus follows your turn: Take, give back, play) |
 | 2026-11-04 | F06 | Merged `tie-diceroll` into the latest work: the spot-on dice duel stays, the closest-number variant is dropped; the duel now uses real dice sounds (D-046) |
 | 2026-11-04 | UI | Cleaner setup and game screens: base rules on show and the rest behind "Experimental game modes" (D-047); practice mode removed (D-048); in-game dialogs replace the browser's confirm/prompt (D-049); one Menu button in games with Resume, New game (solo), Scoreboard, Sound, How to play and Main menu, and the bots pause while it is open (D-050); the rules guide split into the base game and an experimental page with examples (D-051). Checked at 1280 px and 390 px; 128 engine + 34 server + 10 browser tests |
-| 2026-11-06 | UI | Turn wheel: when the turn passes, a small wheel above the prompt rotates to the player to act and shows who was before and who is next, then fades (D-052). Classic and Wizard Extreme, desktop and phone (down to 320 px); 10 browser tests |
+| 2026-11-06 | UI | Turn wheel: when the turn passes, a small wheel above the prompt rotates to the player to act and shows who was before and who is next, then fades (D-052). Classic and Crimson Seals, desktop and phone (down to 320 px); 10 browser tests |
 | 2026-11-03 | H02 | Hosting prepared: Dockerfile, `fly.toml` (Frankfurt, one machine, rooms volume, sleeps when idle), a CI job that builds the image and calls `/health`, and `docs/DEPLOY.md`. The image's runtime stage was mirrored locally (production install, serves the app, survives a hard restart); the first real deploy is still to do (D-033) |
-| 2026-12-21 | UI | "Tavern table" redesign (D-053): the game fits one screen at 1366×768 and 390×844 with seats around an oval table in turn order, a top bar with trump chip and bid meter, the turn wheel in the action bar, a hand dock and the round summary as an overlay; Wizard Extreme on the same layout; design tokens; new home, two-column solo setup and lobby; your-turn tab title online. `docs/DESIGN.md`. 128 engine + 35 server + 15 browser tests |
+| 2026-12-21 | UI | "Tavern table" redesign (D-053): the game fits one screen at 1366×768 and 390×844 with seats around an oval table in turn order, a top bar with trump chip and bid meter, the turn wheel in the action bar, a hand dock and the round summary as an overlay; Crimson Seals on the same layout; design tokens; new home, two-column solo setup and lobby; your-turn tab title online. `docs/DESIGN.md`. 128 engine + 35 server + 15 browser tests |
 | 2026-12-21 | H02 | Free hosting prepared: `render.yaml` (Render free web service, Frankfurt) and `docs/DEPLOY_FREE.md` (Render, Koyeb as the alternative, browser only). The browser now answers the server's ping, so an open game keeps a free server awake; a slow first connection shows "Waking up the server…". The image was not built here (Docker Hub unreachable); its run stage was checked by hand with PORT=10000 |
 | 2026-12-22 | UI | Polish round 2. Turn wheel with three fixed slots that fit 20-character names, centred above the prompt (D-054). High cards 14–30: all 17 figures redrawn, tier frames (legendary / mythic / divine), a particle effect and a sound of their own for each, a row of them in the rules (D-055). Fixes: TURN tab and round points on the plaque's top edge, trick labels inside the card, bigger hand cards on phones when few are left, seat strip snaps and fades, rounder table on portrait tablets, a clean hand-off from the last trick to the round summary, lobby with "your name + ready" first. 128 engine + 35 server + 18 browser tests |
 | 2026-12-22 | D01 | 32×32 art for the whole game (D-057): figures, suit icons, shields, card back, castle, textures, badges and d20; Phoenix, Unicorn, Sphinx and Basilisk redrawn first (D-056) |
@@ -248,7 +248,7 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-22 | D01 | Full-card art with a scene for every character (D-061); characters step out of the card and act when played (D-062); new music, one theme in two arrangements with recorded instruments (D-063). New browser test for the card show |
 | 2026-12-22 | D01 | All 32 characters rebuilt as puppets with a signature move each, a new Dragon (D-064); a new effects engine timed to the moves (D-065); music back in the original style with a matching table version (D-066) |
 | 2026-12-22 | D01 | New sounds for all 32 cards, timed to their moves; characters pass in front of the card number; cards of a finished trick no longer replay their show (D-067) |
-| 2026-12-22 | M8 | Experimental rules tested in bot games and retuned: side bets ±10, sword from the last bidder, at most 3 hidden cards, deck no longer sets the length, Extreme's black magician at 7 (D-068, D-071); new: the Jester's wheel, a special rule per round (D-069); bots play every rule. Boss battles: nine solo opponents with life bars, stars and house rules (D-070). 156 engine, 36 server, 25 browser tests |
+| 2026-12-22 | M8 | Experimental rules tested in bot games and retuned: side bets ±10, sword from the last bidder, at most 3 hidden cards, deck no longer sets the length, the Jinx of Crimson Seals at 7 (D-068, D-071); new: the Jester's wheel, a special rule per round (D-069); bots play every rule. Boss battles: nine solo opponents with life bars, stars and house rules (D-070). 156 engine, 36 server, 25 browser tests |
 | 2026-12-23 | B03/F01 | Bosses made easier and seated opposite the player (D-072); home page split into Solo (story mode or free play) and Multiplayer (D-073). 157 engine, 36 server, 25 browser tests |
 | 2026-12-23 | B03/B04/F01 | Story mode: four difficulties, dice for draws, Restart battle, Wanda always bids 0, a secret tenth boss with his own entrance (D-074, D-075); rules on hover or tap in every game (D-076); fixed: old life-loss numbers were shown again at the end of a round. 163 engine, 36 server, 27 browser tests |
 | 2026-12-23 | D02/F01/B03 | A tutorial you play behind "How to play" (D-078); our rules are the base game and everything else sits under "Additional game modes and options" (D-077); the Wizard's second life brings chaos, and he is now harder than the Jester at every difficulty (D-079). 174 engine, 36 server, 29 browser tests |
@@ -270,7 +270,7 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-104 | The desktop game in C#, step 3a: sound, music and the effects of all 32 cards, taken over from the web version; a sound panel and the M key |
 | 2026-12-24 | – | [PLAN.md](PLAN.md): what is open for testers, coders and deciders, with a Playtest form for issues; the outdated to-do list on this page is gone |
 | 2026-12-24 | D-105 | The drama of the bid, in the browser and in C#: green plate, heartbeat, crack, "Bid made!". 56 browser tests |
-| 2026-12-24 | D-106 | Wizard Extreme feels like the other table: a finished trick is held and goes to its winner, dealing, cards and results can be heard, and on phones all 15 cards are in sight in two rows. 58 browser tests |
+| 2026-12-24 | D-106 | Crimson Seals feels like the other table: a finished trick is held and goes to its winner, dealing, cards and results can be heard, and on phones all 15 cards are in sight in two rows. 58 browser tests |
 | 2026-12-24 | D-107 | The first page loads less: main script 865 → 605 KB (compressed 300 → 210 KB); modes, table and How to play are loaded when they are opened, with a way to try again if that fails. 187 engine, 36 server, 58 browser tests |
 | 2026-12-24 | NEW-9 | A short game of about 15 minutes with one click, in free play (browser and C#) and in the lobby (D-108). 187 engine, 37 server, 56 browser tests |
 | 2026-12-24 | D-109 | A daily deal in Solo (NEW-10): the same cards against the same bots for everybody on the same date, counted once, with a line to copy for the group chat. In the browser and in C#, where the same day is the same game: `npm run test:native` plays sixty recorded days again |
@@ -284,3 +284,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-118 | Fifteen branches of one day joined and fitted to each other: teaching pages keep the old cards in every theme, entrances in the theme's names, less motion everywhere, the day's deal once in the statistics. 201 engine, 39 server, 13 web, 77 browser tests |
 | 2026-12-24 | D-122 | The daily deal takes about 6 minutes instead of a quarter of an hour: four rounds of 3 to 8 cards, another mix every day, the biggest at the end. Any game can now deal any number of cards in any round. Measured in BALANCE.md §5; browser and C# play the same |
 | 2026-12-24 | D-123 | Steampunk music (NEW-7): the Clockwork Court plays the same tune with a steam organ, brass, a dulcimer and a machine for a drummer; at the table bellows, a steel comb and an escapement. Changes over in the middle of the bar, in the browser and in C# |
+| 2026-12-24 | D-124 | Ready to be public: the repository is called jesters-gambit, the mode with the seals Crimson Seals and its odd one out the Jinx; README without other people's brand names, tests that may only read. New: [AGENTS.md](../AGENTS.md), how a coding agent works here without getting in anybody's way |

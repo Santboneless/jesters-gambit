@@ -1,4 +1,4 @@
-// The in-game screen layout shared by the classic table (table.tsx) and Wizard Extreme (extreme.tsx):
+// The in-game screen layout shared by the classic table (table.tsx) and Crimson Seals (extreme.tsx):
 //
 //   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)

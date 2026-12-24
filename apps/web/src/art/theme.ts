@@ -87,7 +87,7 @@ export function say(text: string): string {
   let out = text;
   for (const [word, kind] of [['Wizard', 'wizard'], ['Jester', 'jester']] as const) {
     const name = specialName(kind);
-    out = out.replace(new RegExp(`\\b([Aa]) ${word}\\b(?!'s wheel| Extreme)`, 'g'), (_, a: string) => `${/^[AEIOU]/.test(name) ? `${a}n` : a} ${name}`).replace(new RegExp(`(?<![Tt]he )\\b${word}(s?)\\b(?!'s wheel| Extreme)`, 'g'), `${name}$1`);
+    out = out.replace(new RegExp(`\\b([Aa]) ${word}\\b(?!'s wheel)`, 'g'), (_, a: string) => `${/^[AEIOU]/.test(name) ? `${a}n` : a} ${name}`).replace(new RegExp(`(?<![Tt]he )\\b${word}(s?)\\b(?!'s wheel)`, 'g'), `${name}$1`);
   }
   return out;
 }

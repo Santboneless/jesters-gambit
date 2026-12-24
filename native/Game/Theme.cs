@@ -64,7 +64,7 @@ public static class Theme {
             bool many = end < text.Length && text[end] == 's';
             var rest = text.AsSpan(many ? end + 1 : end);
             var front = text.AsSpan(0, i);
-            if (Letter(i - 1) || Letter(many ? end + 1 : end) || rest.StartsWith("'s wheel") || rest.StartsWith(" Extreme") || front.EndsWith("the ") || front.EndsWith("The ")) continue;
+            if (Letter(i - 1) || Letter(many ? end + 1 : end) || rest.StartsWith("'s wheel") || front.EndsWith("the ") || front.EndsWith("The ")) continue;
             made.Append(text, from, i - from);
             if (!many && (front.EndsWith("a ") || front.EndsWith("A ")) && !Letter(i - 3) && "AEIOU".Contains(name[0])) made.Insert(made.Length - 1, 'n');
             made.Append(name);

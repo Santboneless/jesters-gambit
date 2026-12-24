@@ -7,8 +7,8 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
 1. Install **Node.js 22.18 or newer** (LTS from nodejs.org) and **Git**.
 2. Clone the repo and install:
    ```sh
-   git clone https://github.com/Santboneless/wizard-online.git
-   cd wizard-online
+   git clone https://github.com/Santboneless/jesters-gambit.git
+   cd jesters-gambit
    npm install
    ```
 3. Check everything works:

@@ -537,7 +537,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
         <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>
-            {([['classic', 'Classic'], ['extreme', 'Wizard Extreme (3–5 players)']] as const).map(([value, label]) => (
+            {([['classic', 'Classic'], ['extreme', 'Crimson Seals (3–5 players)']] as const).map(([value, label]) => (
               <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
                 <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
                 {label}
@@ -553,7 +553,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
               <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
                 <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
                 <span className="rule-text">
-                  <b>Black magician starts at 5</b>
+                  <b>The Jinx starts at 5</b>
                   <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
                 </span>
               </label>
@@ -566,7 +566,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
           )}
         </OptionsPanel>
         {s.game === 'extreme' && (
-          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Wizard Extreme needs 3 to 5 players.'}</p>
+          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Crimson Seals needs 3 to 5 players.'}</p>
         )}
       </section>
       </div>

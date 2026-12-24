@@ -57,12 +57,12 @@ function shared(lesson) {
   });
   return { ...lesson, steps };
 }
-// Wizard Extreme isn't in the C# version (NATIVE.md).
+// Crimson Seals isn't in the C# version (NATIVE.md).
 const modes = MODE_LESSONS.filter((l) => l.mode !== 'extreme');
 writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), advice: ADVICE }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Chapters about what isn't here: Wizard Extreme and, until step 4, playing online. And a few words that are only true there.
+// Chapters about what isn't here: Crimson Seals and, until step 4, playing online. And a few words that are only true there.
 const guide = howToPlay(['extreme', 'online'], [
   ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
   ['When you set up a game (solo, or the host in an online lobby), press', 'When you set up a game in free play, press'],
