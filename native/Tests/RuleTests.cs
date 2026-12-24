@@ -25,6 +25,12 @@ static class RuleTests {
             Refused(g, g.Turn.Value, new Move.Play(g.Hands[g.Turn.Value][0]), "not now");
             Refused(g, -1, new Move.Next(), "not over");
         }),
+        ("a short game has as many rounds as in the web version (D-108)", () => {
+            // The numbers of the server's test: about a quarter of an hour, and no more than a small deck allows.
+            int Short(int n, int? per = null) => new Setup { Players = n, CardsPerColour = per }.ShortRounds();
+            That(Short(3) == 10 && Short(4) == 9 && Short(5) == 8 && Short(6) == 7, $"3 to 6 players: {Short(3)}, {Short(4)}, {Short(5)}, {Short(6)}");
+            That(Short(6, 5) == 4, $"6 players with 5 cards per colour: {Short(6, 5)}");
+        }),
         ("a bid lies between 0 and the cards in hand", () => {
             var g = New();
             Refused(g, g.Turn!.Value, new Move.Bid(-1), "0 to 1");
