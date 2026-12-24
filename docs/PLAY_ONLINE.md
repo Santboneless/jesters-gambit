@@ -53,7 +53,7 @@ To stop, press `Ctrl+C` in both windows.
 - **Two games:** in the lobby everyone plays the base game unless the host changes something; everything else (modifiers, deck and length, and the **Wizard Extreme** game for 3–5 players) is under **Additional game modes and options**.
 - **Restarting the server keeps the games.** Rooms are saved to `apps/server/data/rooms.json` (or the file named by `ROOMS_FILE`) a moment after every change and loaded again on start; the pages reconnect by themselves and everyone gets their seat back. Only the tunnel link changes if you restart the tunnel too. The file contains the hidden cards and session tokens, so don't share it.
 - **Rounds move on by themselves:** 6 seconds after a round's last card the server deals the next round; in between you see the scores. Nobody needs to click.
-- **Sound and music:** the speaker button (top right, outside games; in a game it is **Menu → Sound**) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
+- **Sound and music:** the speaker button (top right, in a game too) mutes the game and sets the sound and music volumes; each player's choice is saved in their own browser. Browsers stay silent until the first click or tap.
 - **New players:** the **How to play** button (home, lobby and the in-game Menu) opens a five-minute tutorial you play, and the illustrated rules, without leaving the room.
 - **Practice alone:** *Play solo* on the home page.
 - The trycloudflare.com quick tunnel is meant for testing. It's fine for friends, but there's no uptime guarantee. The plan for a permanent setup is in `docs/ROADMAP.md`.

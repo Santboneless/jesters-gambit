@@ -949,7 +949,52 @@ button.danger:hover:not(:disabled) { background: #b3281c; }
 .menu-sub { margin: -8px 0 0; text-align: center; font-size: 18px; }
 .menu-list { display: grid; gap: 10px; }
 .menu-list button { width: 100%; }
-/* In a game, Sound is in the Menu: no speaker in the corner. */
+.menu-list button { position: relative; }
+.menu-tiles { display: flex; gap: 8px; justify-content: center; margin-top: 4px; padding-top: 14px; border-top: 2px solid var(--edge); }
+button.menu-tile {
+  flex: 1 1 0; min-width: 0; display: grid; justify-items: center; align-content: center; gap: 5px; padding: 9px 2px 7px; min-height: 70px;
+  font-size: 15px; line-height: 1.1; white-space: normal; background: var(--paper-light); color: var(--ink); border-width: 2px; box-shadow: 0 3px 0 var(--ink);
+}
+button.menu-tile:hover:not(:disabled) { background: #fffaf0; }
+/* ---- the keyboard (keys.ts, D-098) ---- */
+kbd {
+  display: inline-block; min-width: 1.75em; padding: 0 6px; font: 700 15px/22px 'Pixelify Sans', system-ui, sans-serif; text-align: center;
+  color: var(--ink); background: var(--paper-light); border: 2px solid var(--ink); box-shadow: 0 2px 0 var(--ink);
+}
+.keycap { margin-left: 10px; }
+.menu-list .keycap { position: absolute; right: 12px; top: 50%; translate: 0 -55%; margin: 0; }
+.modal.keys-help { width: min(500px, 100%); }
+.key-list { margin: 0; display: grid; gap: 7px; font-size: 18px; }
+.key-list > div { display: grid; grid-template-columns: 9.4em minmax(0, 1fr); gap: 12px; align-items: center; }
+.key-list dt { text-align: right; white-space: nowrap; }
+.key-list dd { margin: 0; }
+/* No mouse, no keyboard: phones and tablets don't talk about keys. */
+.keycap, button.for-keys { display: none; }
+@media (any-hover: hover) and (any-pointer: fine) { .keycap { display: inline-block; } button.for-keys { display: grid; } }
+@media (max-height: 520px) {
+  .modal.game-menu:not(.wide) { width: min(520px, 100%); gap: 10px; padding: 12px 18px 16px; }
+  .menu-list { grid-template-columns: 1fr 1fr; }
+  .menu-list > .primary { grid-column: 1 / -1; }
+  .menu-tiles { margin-top: 0; padding-top: 10px; }
+  button.menu-tile { min-height: 56px; padding: 6px 2px 5px; }
+  .key-list { grid-template-columns: 1fr 1fr; gap: 6px 14px; font-size: 16px; }
+  .key-list > div { grid-template-columns: auto minmax(0, 1fr); }
+}
+/* You play with the keyboard: the cards you can play carry their numbers. */
+.hand.dock { counter-reset: card; }
+.hand.dock .cardbtn.legal { counter-increment: card; }
+html.keys .hand.dock .cardbtn.legal::before {
+  content: counter(card); position: absolute; left: -3px; bottom: -3px; z-index: 4; min-width: 22px; padding: 0 5px; text-align: center;
+  font-size: 20px; line-height: 21px; font-weight: 700; color: var(--ink); background: var(--paper-light); border: 2px solid var(--ink);
+}
+
+/* ---- the buttons at the top right of the table (menu.tsx) ---- */
+.bar-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
+.game .bar-tools + .bar-extra { margin-left: 0; }
+.sound-tool { position: relative; display: inline-flex; }
+button.tool { display: grid; place-items: center; width: 44px; min-height: 40px; padding: 0; }
+.sound-tool.open .sound-panel { position: absolute; right: 0; top: calc(100% + 9px); z-index: calc(var(--z-modal) - 1); padding: 12px 14px; border-width: 3px; box-shadow: var(--shadow-drop); }
+/* In a game the speaker is in the top bar, not in the corner. */
 body.in-game .sound-ctl { display: none; }
 @media (max-width: 640px) {
   .modal { padding: 16px 14px 18px; }
@@ -1454,7 +1499,17 @@ button.mod-more {
   .game .topbar .bar-extra { order: 2; }
   .game .topbar .bid-meter { order: 3; }
   .game .topbar .mod-badges { order: 4; }
-  .game .topbar .team-strip { order: 5; }
+  .game .topbar .team-strip { order: 6; }
+  /* The cup and the speaker stand at the end of the second line, next to the meter. */
+  .game .topbar .bar-tools { order: 5; gap: 6px; }
+  .game .bar-tools + .bar-extra { margin-left: auto; }
+  /* With modes the line has to hold more: the meter's colour says over or under, and a long name is cut (tap it for the rules). */
+  .topbar:has(.mod-badges) .bid-meter { min-width: 0; }
+  .topbar:has(.mod-badges) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
+  .game .topbar .mod-badges:not(.open) { flex: 1 1 0; min-width: 88px; flex-wrap: nowrap; }
+  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 100px); } /* always on the second line */
+  .mod-badges:not(.open) .mod-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .game button.tool { width: 40px; min-height: 34px; min-width: 40px; }
   .arena.strip .trick {
     position: relative; inset: auto; flex: 1 1 auto; min-height: 0; overflow: hidden;
     display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px; padding: 6px;
@@ -1506,6 +1561,8 @@ button.mod-more {
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
 }
+/* The long explanation in Wizard Extreme would push the question over the top bar. (It is behind the badge at the top, too.) */
+@media (max-width: 699px) and (max-height: 780px), (max-height: 520px) { .action-aside { display: none; } }
 /* Small phones: the cards need the room of the turn wheel; plates and prompt say whose turn it is. */
 @media (max-width: 699px) and (max-height: 620px) {
   .table.game { --wheel-h: 0px; }
@@ -1527,6 +1584,10 @@ button.mod-more {
 @media (max-height: 520px) and (min-width: 560px) {
   .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.29; }
   .game .topbar { padding-bottom: 6px; }
+  /* All on one line: the buttons at its end, as on big screens. */
+  .game .topbar :is(.bid-meter, .mod-badges, .team-strip) { order: 2; }
+  .game .topbar .bar-extra { order: 6; margin-left: 0; }
+  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 0 1 auto; }
   .actionbar .action-main { padding: 0 12px; }
   .action-main > h2 { flex: 0 1 auto; }
   .arena.strip .trick { padding: 0; }
@@ -1913,6 +1974,8 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   /* On very wide screens the seats stay in sight of each other. */
   .table.game .arena { width: 100%; max-width: 215vh; justify-self: center; }
   .game .bar-extra .menu-btn, .game button.rules-chip { min-height: calc(40px * var(--t)); font-size: calc(18px * var(--t)); }
+  .game button.tool { min-height: calc(40px * var(--t)); width: calc(44px * var(--t)); }
+  .game .tool svg { zoom: var(--t); }
   button.trump-chip { min-height: calc(40px * var(--t)); }
   .trump-chip .trump-name, .bid-meter { font-size: calc(18px * var(--t)); }
   .bid-meter { min-height: calc(36px * var(--t)); }

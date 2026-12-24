@@ -4,6 +4,7 @@ import type { Card } from '@wizard/game-engine';
 import { bossCard, storySoFar } from './boss.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
 import { inCostume } from './art/theme.ts';
+import { useKeys } from './keys.ts';
 
 const FREE_CARDS: Card[] = [
   { id: 'fan-knight', kind: 'number', suit: 'spades', rank: 7 },
@@ -23,11 +24,12 @@ export function CardFan({ cards }: { cards: readonly Card[] }) {
 export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onFree: () => void; onBack: () => void }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();
   const next = upNext && inCostume(upNext);
+  useKeys({ Escape: onBack });
   return (
     <div className="setup setup-wide solo-menu">
       <header className="setup-head">
         <h1>Solo</h1>
-        <p className="muted">You against computer players, right here in your browser.</p>
+        <p className="muted">You against computer players, whenever you like.</p>
       </header>
       <div className="choices">
         <section className="panel choice" aria-labelledby="solo-story">

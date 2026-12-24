@@ -1,7 +1,8 @@
 // Speaker button that opens the sound menu: Sound on/off + volume, Music on/off + volume.
-// Outside a game it sits in the top-right corner; in a game the same panel is in the Menu (hidden here).
+// Outside a game it sits in the top-right corner, in a game in the top bar (menu.tsx; the corner is hidden then).
 import { useEffect, useRef, useState } from 'react';
-import { play, setSoundSettings, useAudioReady, useSoundSettings } from './audio.ts';
+import { useKeys } from '../keys.ts';
+import { getSoundSettings, play, setSoundSettings, useAudioReady, useSoundSettings } from './audio.ts';
 
 /** 24×24 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
 function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
@@ -15,7 +16,16 @@ function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
   );
 }
 
-export function SoundControl() {
+/** Sound and music off, or on again (the M key). */
+export function toggleSound(): void {
+  const { muted, volume } = getSoundSettings();
+  const off = muted || volume === 0;
+  setSoundSettings({ muted: !off, ...(off && volume === 0 ? { volume: 0.7 } : {}) });
+  if (off) setTimeout(() => play('select'), 30);
+}
+
+/** `inBar`: one of the buttons of the game's top bar. */
+export function SoundControl({ inBar = false }: { inBar?: boolean }) {
   const { muted, volume } = useSoundSettings();
   const ready = useAudioReady();
   const [open, setOpen] = useState(false);
@@ -28,28 +38,29 @@ export function SoundControl() {
     window.addEventListener('pointerdown', close);
     return () => window.removeEventListener('pointerdown', close);
   }, [open]);
+  useKeys({ Escape: () => setOpen(false) }, { on: open });
 
   const off = muted || volume === 0;
   const waves = off ? 0 : volume < 0.5 ? 1 : 2;
   return (
-    <div className={`sound-ctl ${open ? 'open' : ''}`} ref={box}>
+    <div className={`${inBar ? 'sound-tool' : 'sound-ctl'} ${open ? 'open' : ''}`} ref={box}>
       {/* The speaker only opens the menu; muting is a tick box inside it. */}
       <button
-        className={`sound-btn ${ready ? '' : 'waiting'}`}
+        className={`${inBar ? 'tool' : 'sound-btn'} ${ready ? '' : 'waiting'}`}
         aria-label="Sound and music settings"
         aria-expanded={open}
-        title={off ? 'Sound is off' : 'Sound and music'}
+        title={off ? 'Sound is off (M turns it on)' : 'Sound and music (M turns them off)'}
         onClick={() => setOpen((o) => !o)}
       >
         <Speaker waves={waves} />
       </button>
-      {!ready && !open && <span className="sound-hint">Tap anywhere for sound</span>}
+      {!ready && !open && !inBar && <span className="sound-hint">Tap anywhere for sound</span>}
       {open && <SoundPanel />}
     </div>
   );
 }
 
-/** The Sound and Music rows: under the speaker button, and in the in-game menu. */
+/** The Sound and Music rows under the speaker button. */
 export function SoundPanel() {
   const { muted, volume, music, musicVolume } = useSoundSettings();
   const off = muted || volume === 0;

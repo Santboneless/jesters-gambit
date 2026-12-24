@@ -11,6 +11,8 @@ import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
 import { TutorialGame, lessonsDone } from './tutorial.tsx';
 import { reducedMotion } from './art/motion.ts';
+import { hasKeys, useKeys } from './keys.ts';
+import { KeyList } from './keycaps.tsx';
 import './rules.css';
 
 let uid = 0;
@@ -88,6 +90,7 @@ const CHAPTERS = [
   ['scoring', 'Scoring'],
   ['ties', 'Ties: the dice duel'],
   ['online', 'Playing online'],
+  ['keyboard', 'Keyboard'],
 ] as const;
 
 const EXP_CHAPTERS = [
@@ -151,7 +154,7 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
 
 const GROUPS = [
   { title: 'Tutorial', items: [['tutorial', 'Seven lessons']] },
-  { title: 'The rules', items: CHAPTERS },
+  { title: 'The rules', items: CHAPTERS.filter(([id]) => id !== 'keyboard' || hasKeys) },
   { title: 'Additional modes', items: EXP_CHAPTERS },
 ] as const;
 const PLACES: string[] = GROUPS.flatMap((g) => g.items.map(([id]) => id));
@@ -171,16 +174,8 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
   const top = useRef<HTMLDivElement>(null);
   const nav = useRef<HTMLElement>(null);
   const here = useChapterInView(lesson === null, PLACES);
-  useEffect(() => {
-    if (lesson !== null) return; // the table has a menu of its own
-    const onKey = (e: KeyboardEvent) => {
-      if (e.key !== 'Escape') return;
-      if (list) setList(false);
-      else onClose();
-    };
-    window.addEventListener('keydown', onKey);
-    return () => window.removeEventListener('keydown', onKey);
-  }, [onClose, lesson, list]);
+  // A lesson is a table with a menu of its own. Whatever is open: the screen below (a lobby, a game) gets no keys.
+  useKeys({ Escape: () => (lesson !== null ? false : list ? setList(false) : onClose()) }, { cover: true });
   useLayoutEffect(() => {
     if (lesson !== null) return;
     top.current?.focus({ preventScroll: true });
@@ -526,10 +521,20 @@ function BaseRules() {
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
           <li>Want to play alone, or try the rules first? <b>Solo</b> on the home page.</li>
-          <li>In a game, the <b>Menu</b> button (top right) has the scoreboard, the sound settings and the way out.</li>
+          <li>In a game, the buttons at the top right open the <b>scoreboard</b>, the <b>sound</b>, the <b>rules</b> of this table and the <b>Menu</b>, which has the way out.</li>
           <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
         </ul>
       </Section>
+
+      {hasKeys && (
+        <Section id="keyboard" n={11} title="Keyboard">
+          <p>
+            Everything works with the keyboard too. At the table a number or an arrow <b>chooses</b> a bid or a card, and
+            <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
+          </p>
+          <KeyList again="Restart the battle, or a new game" />
+        </Section>
+      )}
     </>
   );
 }

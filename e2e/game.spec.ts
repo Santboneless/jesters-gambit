@@ -98,8 +98,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
   await autoplay(ben, 2);
   for (const p of [ana, ben]) await expect(p.getByText('Round 2 / 20')).toBeVisible({ timeout: 30_000 });
 
-  // The score sheet (Menu → Scoreboard) lists the finished round.
-  await ana.getByRole('button', { name: 'Menu' }).click();
+  // The score sheet (the cup in the top bar) lists the finished round.
   await ana.getByRole('button', { name: 'Scoreboard' }).click();
   await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
   await ana.getByRole('button', { name: 'Resume game' }).click();
@@ -116,7 +115,6 @@ test('two players and a bot play online; the game survives a server crash', asyn
   await server.restart();
   for (const p of [ana, ben]) await expect(p.getByText('Connection lost, reconnecting…')).toBeHidden({ timeout: 30_000 });
   expect(await handOf(ana)).toEqual(before);
-  await ana.getByRole('button', { name: 'Menu' }).click();
   await ana.getByRole('button', { name: 'Scoreboard' }).click();
   await expect(ana.locator('#score-sheet tbody tr')).toHaveCount(1);
   await ana.getByRole('button', { name: 'Resume game' }).click();
@@ -184,6 +182,132 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
   await page.keyboard.press('Enter');
   await expect(page.locator('.seat').filter({ has: page.locator('.seat-name', { hasText: /^You/ }) }).locator('.seat-stats')).toContainText('bid 1');
 });
+
+test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice restart a battle and leave it', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(server.url);
+  const keys = page.keyboard;
+  const dialog = page.getByRole('dialog');
+  const focus = () => page.evaluate(() => document.activeElement?.textContent ?? '');
+
+  // From the home page to the table with arrows and Enter; Escape goes back a page. While you type, letters are letters.
+  const name = page.getByPlaceholder('e.g. Sam');
+  await name.click();
+  await keys.type('Mrs Quick 5');
+  await expect(name).toHaveValue('Mrs Quick 5');
+  await keys.press('ArrowDown'); // out of the field
+  await expect.poll(focus).toContain('Create room');
+  await keys.press('ArrowLeft');
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
+  await keys.press('Enter');
+  await keys.press('ArrowDown');
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await keys.press('Escape');
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await page.goto(`${server.url}/#story`);
+  await page.getByRole('button', { name: /^Grik/ }).click();
+  await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
+  await page.getByRole('button', { name: 'Fight' }).click();
+  await page.locator('.vs').click();
+
+  // Your bid: a number only chooses, Space sends it. No key does anything to the table while the Menu is open.
+  const bid = page.locator('button.bid');
+  await expect(bid.first()).toBeEnabled({ timeout: 20_000 });
+  await keys.press('1');
+  await expect(bid.nth(1)).toBeFocused();
+  await keys.press('ArrowLeft');
+  await expect(bid.nth(0)).toBeFocused();
+  await keys.press('Escape');
+  await expect(dialog).toContainText('Battle: Grik');
+  await keys.press('1');
+  await keys.press('ArrowDown');
+  await expect(dialog.getByRole('button', { name: 'Restart battle' })).toBeFocused();
+  await keys.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(bid.nth(0)).toBeFocused();
+  await keys.press('1');
+  await keys.press('Space');
+  const mine = page.locator('.seat.me');
+  await expect(mine.locator('.seat-stats')).not.toContainText('bidding');
+
+  // Your card: it has a number, and nothing is played until Space.
+  const card = page.locator('.hand .cardbtn.legal');
+  await expect(card).toHaveCount(1, { timeout: 20_000 });
+  await page.mouse.click(5, 400); // the mouse was used in between: nothing is chosen
+  await keys.press('Space');
+  await expect(card).toBeFocused();
+  await keys.press('Space');
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(0);
+  const next = page.getByRole('button', { name: /^Next round/ });
+  await expect(next).toBeFocused({ timeout: 20_000 });
+  await keys.press('Enter');
+  await expect(page.locator('.round')).toHaveText(/Round 2/);
+
+  // The rest of the bar.
+  for (const [key, title] of [['s', 'Scoreboard'], ['k', 'Keyboard']] as const) {
+    await keys.press(key);
+    await expect(dialog.getByRole('heading', { name: title })).toBeVisible();
+    await keys.press(key);
+    await expect(dialog).toHaveCount(0);
+  }
+  await keys.press('h');
+  await expect(page.locator('.tip-pop')).toContainText('Battle: Grik');
+  await keys.press('Escape'); // closes that, and doesn't open the Menu
+  await expect(page.locator('.tip-pop')).toHaveCount(0);
+  await expect(dialog).toHaveCount(0);
+  const sound = () => page.evaluate(() => JSON.parse(localStorage.getItem('wizard.sound.v2')!).muted as boolean);
+  expect(await sound()).toBe(true);
+  await keys.press('m');
+  expect(await sound()).toBe(false);
+
+  // Things go south: once asks, twice does it. A key held down counts once.
+  await keys.press('r');
+  await expect(dialog).toContainText('Restart this battle?');
+  await keys.press('Escape');
+  await expect(page.locator('.round')).toHaveText(/Round 2/);
+  await keys.down('r');
+  await keys.down('r');
+  await expect(dialog).toContainText('Restart this battle?');
+  await keys.up('r');
+  await keys.press('r');
+  await expect(page.locator('.round')).toHaveText(/Round 1/);
+  await expect(page.locator('.vs')).toHaveCount(0);
+  await keys.press('q');
+  await expect(dialog).toContainText('Leave to the main menu?');
+  await keys.press('q');
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+});
+
+for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
+  test(`the buttons at the top (D-098): scoreboard and sound have their own, and the Menu is short, at ${w}x${h}`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 1000 });
+    await page.goto(`${server.url}/#free`);
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    const bar = page.locator('.topbar');
+    await bar.getByRole('button', { name: 'Scoreboard' }).click();
+    await expect(page.getByRole('dialog')).toContainText('No round has finished yet');
+    await page.getByRole('button', { name: 'Resume game' }).click();
+
+    // The small menu for sound and music, inside the window; a click elsewhere closes it.
+    await bar.getByRole('button', { name: 'Sound and music settings' }).click();
+    const panel = bar.locator('.sound-panel');
+    await expect(panel.getByRole('checkbox', { name: 'Music' })).toBeVisible();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(w);
+    await panel.getByRole('checkbox', { name: 'Sound' }).check();
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wizard.sound.v2')!).muted)).toBe(false);
+    await page.mouse.click(w / 2, h - 8);
+    await expect(panel).toHaveCount(0);
+
+    // The Menu: three buttons, and small ones for the rest. All of it is in sight.
+    await bar.getByRole('button', { name: 'Menu' }).click();
+    const menu = page.getByRole('dialog', { name: 'Menu' });
+    await expect(menu.locator('.menu-list button')).toHaveText([/^Resume game/, /^New game/, /^Main menu/]);
+    await expect(menu.getByRole('button', { name: 'How to play' })).toBeVisible();
+    expect(await menu.evaluate((el) => el.scrollHeight - el.clientHeight)).toBeLessThanOrEqual(1);
+  });
+}
 
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true }, FAST);

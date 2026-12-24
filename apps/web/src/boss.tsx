@@ -39,6 +39,7 @@ import type { RuleTip } from './ruletips.tsx';
 import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
 import { storage } from './platform.ts';
+import { useKeys } from './keys.ts';
 
 /** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
 const OPEN_AFTER_LOSSES = 3;
@@ -171,6 +172,8 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     setEntering({ boss: b, from, short: met.includes(b.id), line: pick(inCostume(b).lines.greet) });
     if (!met.includes(b.id)) store.set(MET_KEY, [...met, b.id].join(' ').trim());
   };
+  // Back, one page at a time (a battle has its Menu).
+  useKeys({ Escape: () => (boss && battle ? false : boss ? meet(null) : onBack()) });
   const fight = () => {
     if (!chosen || reducedMotion() || fought.has(chosen)) return setBattle(1);
     fought.add(chosen);

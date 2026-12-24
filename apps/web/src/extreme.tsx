@@ -25,7 +25,9 @@ import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
-import { CoachWords, END_HOLD_MS, coachClass, coachShows, holdFor, phoneHandBoost, usingKeyboard } from './table.tsx';
+import { CoachWords, END_HOLD_MS, coachClass, coachShows, holdFor, phoneHandBoost } from './table.tsx';
+import { useTableKeys } from './tablekeys.ts';
+import { useKeys } from './keys.ts';
 import type { Coach } from './table.tsx';
 import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
@@ -126,6 +128,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
     onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? MAGICIAN_START_LOW : MAGICIAN_START) });
   };
   const cfg = createExtremeConfig(bots + 1);
+  useKeys({ Escape: onBack });
   return (
     <div className="setup">
       <h1>Wizard Extreme <span className="tag">solo</span></h1>
@@ -187,7 +190,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
-  /** What the Menu button offers (Resume, New game, Scoreboard, Sound, Main menu…). */
+  /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   /** Shown under the round summary: "Next round" (solo) or the countdown (online). */
   roundOverExtra?: ReactNode;
@@ -214,17 +217,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
     onAction(a);
   };
   const last = view.history.at(-1);
-  // Keyboard play (D02): on your turn, focus goes to your first possible move whenever it is lost.
   const root = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    if (!usingKeyboard() || !myTurn) return;
-    const active = document.activeElement;
-    if (active && active !== document.body && !(active as HTMLButtonElement).disabled) return;
-    // By phase: the "Take" button while predicting (Shift+Tab reaches the +/− seal buttons), the first
-    // seal to give back, or the first card you may play.
-    const target = view.phase === 'predict' ? '.xpredict .row button:enabled' : view.phase === 'returnSeal' ? '.prompt .sb-btn:enabled' : '.hand .cardbtn.legal:enabled';
-    root.current?.querySelector<HTMLButtonElement>(target)?.focus();
-  });
+  useTableKeys(root, myTurn);
   const ended = view.phase === 'roundOver' || view.phase === 'gameOver';
   // The round's last trick stays until its last character is back in the card; then the results lie over it.
   const [lastTrickDone, setLastTrickDone] = useState(ended);

@@ -1,13 +1,14 @@
 // The in-game screen layout shared by the classic table (table.tsx) and Wizard Extreme (extreme.tsx):
 //
-//   top bar     round · trump chip · bid meter · mode badges · Menu
+//   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
 //   action bar  turn wheel + prompt + controls, in the middle of the table (short screens and lessons: a row below it)
 //   hand dock   your cards in one overlapping row
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
 import { Tip } from './ruletips.tsx';
-import type { Badge, RuleTip } from './ruletips.tsx';
+import type { Badge } from './ruletips.tsx';
+import { useKeys } from './keys.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { phoneCards, phoneLayout, ringLayout, tableEllipse, TILT } from './tablelayout.ts';
 import type { Ellipse, Place, Words } from './tablelayout.ts';
@@ -258,7 +259,7 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
 
 // ---- top bar ---------------------------------------------------------------------------------
 
-export function TopBar({ round, rounds, title, children, badges, rules, onRulesOpen, menu }: {
+export function TopBar({ round, rounds, title, children, badges, menu }: {
   round: number;
   rounds: number;
   /** Instead of "Round 3 / 20" (the tutorial). */
@@ -266,10 +267,7 @@ export function TopBar({ round, rounds, title, children, badges, rules, onRulesO
   /** Chips after the round: trump, bid meter, … */
   children?: ReactNode;
   badges?: readonly Badge[];
-  /** Everything that applies at this table, behind the Rules chip. */
-  rules?: readonly RuleTip[];
-  onRulesOpen?: ((open: boolean) => void) | undefined;
-  /** The Menu button (GameMenu). */
+  /** The buttons on the right: scoreboard, sound, Rules, Menu (GameMenu). */
   menu: ReactNode;
 }) {
   return (
@@ -277,10 +275,7 @@ export function TopBar({ round, rounds, title, children, badges, rules, onRulesO
       <span className="round">{title ?? `Round ${round} / ${rounds}`}</span>
       {children}
       {badges && badges.length > 0 && <ModeBadges badges={badges} />}
-      <div className="bar-extra">
-        {rules && <Tip className="rules-chip" label="Rules" tips={rules} wide {...(onRulesOpen ? { onPin: onRulesOpen } : {})}><span aria-hidden="true">?</span> <span className="rules-chip-label">Rules</span></Tip>}
-        {menu}
-      </div>
+      {menu}
     </header>
   );
 }
@@ -322,14 +317,10 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
     const away = (e: PointerEvent) => {
       if (!ref.current?.contains(e.target as Node)) setOpen(false);
     };
-    const esc = (e: KeyboardEvent) => e.key === 'Escape' && setOpen(false);
     document.addEventListener('pointerdown', away);
-    document.addEventListener('keydown', esc);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      document.removeEventListener('keydown', esc);
-    };
+    return () => document.removeEventListener('pointerdown', away);
   }, [open]);
+  useKeys({ Escape: () => setOpen(false) }, { on: open });
   useEffect(() => setOpen(false), [roundKey]);
   const name = suit ? SUIT_NAME[suit] : (label ?? 'No trump');
   return (
