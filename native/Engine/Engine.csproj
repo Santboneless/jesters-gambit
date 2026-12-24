@@ -1,0 +1,10 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net8.0</TargetFramework>
+    <AssemblyName>JestersGambit.Engine</AssemblyName>
+    <RootNamespace>JestersGambit.Engine</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="data/*.json" LogicalName="%(Filename)%(Extension)" />
+  </ItemGroup>
+</Project>
