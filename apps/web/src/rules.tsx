@@ -114,7 +114,9 @@ const placeOf = (page: RulesPage) => (page === 'base' ? 'goal' : page === 'optio
 
 /** The lesson that teaches a chapter of the rules at the table (the modes have their own, `MODE_LESSONS`). */
 const LESSON_OF: Partial<Record<string, string>> = { goal: 'goal', cards: 'specials', trump: 'trump', bidding: 'yours', playing: 'follow', winning: 'afterwizard' };
-const lessonsFor = (chapter: string): readonly Lesson[] => {
+/** What a button for a lesson shows. */
+type LessonLabel = Pick<Lesson, 'id' | 'title' | 'about'>;
+const lessonsFor = (chapter: string): readonly LessonLabel[] => {
   const base = LESSONS.find((l) => l.id === LESSON_OF[chapter]);
   return base ? [base] : MODE_LESSONS.filter((l) => l.mode === chapter);
 };
@@ -261,7 +263,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
   );
 }
 
-function LessonButton({ lesson, mark, done, next, onPlay }: { lesson: Lesson; mark: string; done: boolean; next?: boolean; onPlay: (id: string) => void }) {
+function LessonButton({ lesson, mark, done, next, onPlay }: { lesson: LessonLabel; mark: string; done: boolean; next?: boolean; onPlay: (id: string) => void }) {
   return (
     <li>
       <button className={`lesson ${done ? 'done' : ''} ${next ? 'next' : ''}`} onClick={() => onPlay(lesson.id)}>
