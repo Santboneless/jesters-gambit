@@ -97,7 +97,7 @@ export type GameSettings = {
   rounds: number | null;
   /** Which game the room plays: the classic one, or Sealed Fate (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Sealed Fate variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
+  /** Sealed Fate variant: the doomsayer starts at 5 instead of 7 (easier, nearer to the official game's 4). */
   magicianStart5: boolean;
 };
 

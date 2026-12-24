@@ -888,6 +888,9 @@ button.sb-btn.num { min-width: 40px; }
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px;
   background: #1d1622; color: var(--gold); border: 1px solid var(--gold);
 }
+@media (max-width: 359px) {
+  .table.game.extreme .seat .xmagician { padding-inline: 2px; } /* one word, as wide as the plate */
+}
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: center; min-height: 26px; font-size: 14px; }
 .xseal {
   display: inline-flex; align-items: center; justify-content: center; gap: 1px; min-width: 24px; height: 24px; padding: 0 4px;

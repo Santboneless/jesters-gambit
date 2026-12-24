@@ -1466,7 +1466,7 @@ async function makeMove(page: Page, m: LessonMove) {
   } else if ('seals' in m) {
     for (const [c, n] of Object.entries(m.seals)) for (let i = 0; i < n; i++) await page.getByRole('button', { name: `One ${COLOUR[c]} seal more` }).click();
     await page.locator('.xpredict').getByRole('button', { name: /^Take / }).click();
-  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the black magician' }).click();
+  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the doomsayer' }).click();
   else await page.locator('.actionbar').getByRole('button', { name: m.giveBack === 'white' ? 'White seal' : `${COLOUR[m.giveBack]} seal` }).click();
 }
 

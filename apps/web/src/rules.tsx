@@ -803,7 +803,7 @@ function OptionRules() {
           <li><b>Rounds:</b> as many as players (6 with 3 players).</li>
           <li>
             <b>Predict:</b> in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson,
-            3 of each other colour). No seals means you expect none. Or become the <b>black magician</b> (one per round): no seals.
+            3 of each other colour). No seals means you expect none. Or become the <b>doomsayer</b> (one per round): no seals.
           </li>
           <li>
             <b>Empty pool:</b> the seal is taken from the player holding the most of that colour, who gets a <b>white seal</b>{' '}
@@ -831,7 +831,7 @@ function OptionRules() {
             <tr><td>each coloured seal</td><td>2</td></tr>
             <tr><td>each black seal</td><td>3</td></tr>
             <tr><td>each white seal</td><td>4</td></tr>
-            <tr><td>black magician</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
+            <tr><td>doomsayer</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
           </tbody>
         </table>
         <p className="muted">

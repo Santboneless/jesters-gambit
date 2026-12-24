@@ -151,8 +151,8 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       <label className={`rule-toggle ${magician5 ? 'on' : ''}`}>
         <input type="checkbox" checked={magician5} onChange={(e) => setMagician5(e.target.checked)} />
         <span className="rule-text">
-          <b>Black magician starts at 5</b>
-          <span className="rule-desc">{magician5 ? 'Easier: the black magician scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
+          <b>Doomsayer starts at 5</b>
+          <span className="rule-desc">{magician5 ? 'Easier: the doomsayer scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
         </span>
       </label>
       <p className="muted">
@@ -290,7 +290,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
               </span>
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
               <span className="xseat-seals">
-                {view.magician === p.id ? <span className="xmagician">Black magician</span> : <Seals seals={p.seals} />}
+                {view.magician === p.id ? <span className="xmagician">Doomsayer</span> : <Seals seals={p.seals} />}
                 <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
               </span>
             </div>
@@ -316,7 +316,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
                     <td>{p.id === me ? 'You' : p.name}</td>
-                    <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
+                    <td>{last.magician === p.id ? 'Doomsayer' : <Seals seals={last.predicted[p.id]!} />}</td>
                     <td>{last.tricksWon[p.id]}</td>
                     <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
                     <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
@@ -361,7 +361,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 <button className={`primary ${goal && 'seals' in goal && !off ? 'pointed' : ''}`} disabled={!possible} onClick={() => send({ type: 'predict', seals: want })}>
                   {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
                 </button>
-                {!view.magician && <button onClick={() => send({ type: 'takeMagician' })}>Be the black magician</button>}
+                {!view.magician && <button onClick={() => send({ type: 'takeMagician' })}>Be the doomsayer</button>}
               </div>
             </div>
           )}
@@ -380,8 +380,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           <aside className="action-aside muted small">
             <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
             <p>
-              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The black
-              magician takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
+              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The
+              doomsayer takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
             </p>
           </aside>
         )}
@@ -422,7 +422,7 @@ function ExtremeSheet({ view }: { view: ExtremeView }) {
                 <td key={p.id} className={p.id === view.you ? 'me' : undefined}>
                   <span className="sheet-total">{r.totals[p.id]}</span>
                   <span className="sheet-detail">
-                    {r.magician === p.id ? 'magician ' : `won ${r.tricksWon[p.id]} `}
+                    {r.magician === p.id ? 'doomsayer ' : `won ${r.tricksWon[p.id]} `}
                     <span className={r.penalty[p.id] ? 'neg' : 'pos'}>{r.penalty[p.id] ? `+${r.penalty[p.id]}` : '0'}</span>
                   </span>
                 </td>

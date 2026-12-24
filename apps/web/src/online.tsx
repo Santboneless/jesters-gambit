@@ -582,7 +582,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
               <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
                 <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
                 <span className="rule-text">
-                  <b>Black magician starts at 5</b>
+                  <b>Doomsayer starts at 5</b>
                   <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
                 </span>
               </label>
