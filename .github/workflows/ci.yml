@@ -49,9 +49,12 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      # The daily deal (D-109) is compared with the web app itself, which finds the engine as a package.
+      - run: npm ci
       - name: The shared data is up to date
         run: node native/tools/share.mjs && git diff --exit-code native
       - run: npm run test:native
