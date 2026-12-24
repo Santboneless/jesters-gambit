@@ -1,5 +1,6 @@
 // The sounds of the bosses' entrances, taken over from the web version (fx/cardsounds.ts), where they are played live:
-//   node native/tools/entrances.mjs   → Game/data/entrances.bin
+//   node native/tools/entrances.mjs              → Game/data/entrances.bin
+//   node native/tools/entrances.mjs clockwork    → entrances-clockwork.bin: only what sounds different in that theme (D-121)
 // A file of its own beside sounds.bin, so that either can be made without the other. Run it after changing those sounds, a
 // time in the entrances (bossentrance.tsx, summon.tsx; the same numbers are in Entrance.cs and Summon.cs) or a boss's name.
 import { readFileSync } from 'node:fs';
@@ -7,22 +8,28 @@ import { inWebApp } from './browser.mjs';
 import { write } from './qoa.mjs';
 
 const RATE = 44100;
+const look = process.argv[2] ?? null;
+if (look && look !== 'clockwork') throw new Error(`no entrances of its own: ${look}`);
+/** Gears and steam instead of stone and fire. */
+const brass = look === 'clockwork';
 const data = (file) => JSON.parse(readFileSync(new URL(`../Engine/data/${file}`, import.meta.url), 'utf8'));
 /** The bosses, and as whom the other themes play them. */
 const bosses = [...data('bosses.json'), ...Object.values(data('costumes.json')).flatMap((theme) => Object.values(theme.bosses).filter((b) => b.name))];
 // A name falls letter by letter; a sound for every length there is. It is cut off the end of an entrance whose name comes late.
 const LATE = 5000;
-const boss = { arrive: 400, burst: 860, name: LATE, letters: 0, brass: false, short: false };
+const boss = { arrive: 400, burst: 860, name: LATE, letters: 0, brass, short: false };
 const letters = [...new Set(bosses.map((b) => Math.min(12, b.name.length)))].sort((a, b) => a - b);
 /** What is played, which part of it is kept (ms), and how far the music steps aside for how long (as in cardsounds.ts). */
-const LIST = [
+const ALL = [
   { name: 'entrance/boss', play: ['entranceSound', boss], to: LATE, duck: [0.2, 2.6] },
   ...letters.map((n) => ({ name: `entrance/name/${n}`, play: ['entranceSound', { ...boss, letters: n }], from: LATE })),
   { name: 'entrance/short', play: ['entranceSound', { ...boss, arrive: 330, burst: 330, short: true }], duck: [0.45, 0.9] },
-  { name: 'entrance/versus', play: ['versusSound', { shut: 270, clash: 660, part: 1660, brass: false }], duck: [0.22, 1.86] },
+  { name: 'entrance/versus', play: ['versusSound', { shut: 270, clash: 660, part: 1660, brass }], duck: [0.22, 1.86] },
   { name: 'entrance/wizard', play: ['summonSound', 3300, false], duck: [0.12, 6.3] },
   { name: 'entrance/rise', play: ['summonSound', 750, true], duck: [0.12, 3.75] },
 ];
+// The names fall alike in every theme, and the Wizard comes the same way.
+const LIST = look ? ALL.filter((s) => ['entrance/boss', 'entrance/short', 'entrance/versus'].includes(s.name)) : ALL;
 
 const sounds = await inWebApp(async ({ LIST, RATE }) => {
   const [audio, score] = await Promise.all(['fx/audio.ts', 'fx/cardsounds.ts'].map((p) => import(/* @vite-ignore */ `/src/${p}`)));
@@ -61,4 +68,4 @@ const sounds = await inWebApp(async ({ LIST, RATE }) => {
   });
 }, { LIST, RATE });
 for (const s of sounds) console.log(`${s.name}: ${(s.samples / RATE).toFixed(1)} s, gain ${s.gain.toFixed(2)}`);
-write('entrances.bin', sounds);
+write(look ? `entrances-${look}.bin` : 'entrances.bin', sounds);

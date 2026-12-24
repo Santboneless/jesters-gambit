@@ -316,9 +316,14 @@ click story
 wait 300
 shot 49-its-story
 click boss:witch
-wait 5000
+# Its bosses come with gears and steam, on plates of brass.
+wait 1950
+shot 49-its-entrance
+wait 3050
 shot 50-its-boss
 click fight
+wait 1000
+shot 50-its-versus
 until bid:*
 wait 1000
 key h
