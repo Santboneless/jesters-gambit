@@ -11,7 +11,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take NEW-7 if you like music, or NEW-13: everything it needs is already drawn in the browser version.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take NEW-7 if you like music.
 
 ## Where the game stands
 
@@ -55,7 +55,6 @@ Step 3 of the C# version is done. The big one that is left there is online.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
 | **NEW-5** | C#: online | The same server and messages as the browser (`packages/shared-types`), so both can sit at one table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
