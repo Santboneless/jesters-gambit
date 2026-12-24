@@ -19,7 +19,7 @@ public sealed unsafe partial class Draw {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
         return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); return new Limb(p, px, Texture(px)); })];
     }
-    void ForgetCards() { limbs.Clear(); faces.Clear(); bends.Clear(); }
+    void ForgetCards() { limbs.Clear(); faces.Clear(); bends.Clear(); kept.Clear(); }
 
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
@@ -50,6 +50,27 @@ public sealed unsafe partial class Draw {
     public IEnumerable<Action> Prepare(Card c, float hand, float table) {
         float a = CardW * hand * K, b = CardW * table * K;
         return [() => FaceOf(c, false, a), () => FaceOf(c, false, b), () => FaceOf(c, true, b), () => Limbs(c)];
+    }
+
+    readonly Dictionary<string, (float K, Picture P)> kept = [];
+    /// <summary>Something that takes many strokes and doesn't change: drawn once, then shown as one picture.</summary>
+    public void Keep(string name, Box b, Action paint, double a = 1) {
+        if (!kept.TryGetValue(name, out var known) || known.K != K) {
+            if (known.P is not null) SDL_DestroyTexture(known.P.T);
+            int w = (int)MathF.Ceiling(b.W * K), h = (int)MathF.Ceiling(b.H * K);
+            var t = SDL_CreateTexture(R, Rgba, 2, w, h);
+            SDL_SetTextureBlendMode(t, 1);
+            var (dx, dy, a0) = (Dx, Dy, alpha);
+            (Dx, Dy, alpha) = (-b.X, -b.Y, 1);
+            SDL_SetRenderTarget(R, t);
+            SDL_SetRenderDrawColor(R, 0, 0, 0, 0);
+            SDL_RenderClear(R);
+            paint();
+            SDL_SetRenderTarget(R, 0);
+            (Dx, Dy, alpha) = (dx, dy, a0);
+            kept[name] = known = (K, new(t, w, h));
+        }
+        Put(known.P, b, a);
     }
 
     void Outline() { Fill(2, 0, CardW - 4, CardH, Ink); Fill(0, 2, CardW, CardH - 4, Ink); }

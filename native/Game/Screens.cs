@@ -62,17 +62,20 @@ public sealed class Title(App app) : IScreen {
         float gone = leaving < 0 ? 0 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
         if (gone >= 1) { app.Go(new Solo(app)); return; }
         float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
-        for (int pass = 0; pass < 2; pass++) {
-            float at = x;
-            for (int i = 0; i < name.Length; i++) {
-                var ch = name[i].ToString();
-                float w = d.Width(ch, size), e = (float)Math.Clamp((t - 250 - i * 45) / 420, 0, 1), up = (1 - Spring(e)) * -size * .7f;
-                if (e > 0 && ch != " ") using (d.With(Math.Min(1, e * 2) * (1 - gone))) {
-                    if (pass == 0) { d.Outlined(ch, at, y + up + 8, size, "#7a1522", "#7a1522", k, 0); d.Outlined(ch, at, y + up, size, Ink, Ink, k, 0); } else d.Text(ch, at, y + up, size, "#ffe27a");
+        void Logo(double time) {
+            for (int pass = 0; pass < 2; pass++) {
+                float at = x;
+                for (int i = 0; i < name.Length; i++) {
+                    var ch = name[i].ToString();
+                    float w = d.Width(ch, size), e = (float)Math.Clamp((time - 250 - i * 45) / 420, 0, 1), up = (1 - Spring(e)) * -size * .7f;
+                    if (e > 0 && ch != " ") using (d.With(Math.Min(1, e * 2) * (1 - gone))) {
+                        if (pass == 0) { d.Outlined(ch, at, y + up + 8, size, "#7a1522", "#7a1522", k, 0); d.Outlined(ch, at, y + up, size, Ink, Ink, k, 0); } else d.Text(ch, at, y + up, size, "#ffe27a");
+                    }
+                    at += w;
                 }
-                at += w;
             }
         }
+        if (t < 1500 || gone > 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
         int turn = t < 1900 ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
         double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
         float down = gone * gone * 460;
