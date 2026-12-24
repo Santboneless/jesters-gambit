@@ -1,6 +1,6 @@
 // Parts of the game that are loaded when somebody opens them (D-107), so that the first page comes sooner: which parts there
 // are, and what the player sees meanwhile. A part that was loaded once is there at once from then on.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { CardBack } from './art/PixelCard.tsx';
 import { useKeys } from './keys.ts';
@@ -28,17 +28,67 @@ export const fetchEarly = (...parts: Part<unknown>[]): void => {
 
 /** Looking for the server takes at least this long, or nobody sees that "Try again" did something. */
 const LOOK_MS = 500;
+/** A connection on which nothing comes for this long counts as lost. */
+const QUIET_MS = 6000;
+/** How long until the next try to fetch what is missing during a solo game. */
+const LATER_MS = 10_000;
+const pause = (ms: number) => new Promise<void>((done) => setTimeout(done, ms));
+
+const isServerThere = (): Promise<boolean> => Promise.race([
+  fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false),
+  pause(QUIET_MS).then(() => false),
+]);
 /**
  * Chromium remembers that a file didn't load for as long as the page is open, so asking for it again is no use: the page
- * itself is loaded again. That also gets the new version, if the game was updated and the old files are gone. But first a
- * look if the server is there: without a connection the page would be lost as well.
+ * itself is loaded again. That also gets the new version, if the game was updated and the old files are gone. But only if
+ * the server is there, looked at right before: without a connection the page would be lost as well. And not once the
+ * player has left (`gone`): they may be in a game by then. Returns false if there was no connection.
  */
-async function freshPage(): Promise<boolean> {
-  const wait = new Promise((done) => setTimeout(done, LOOK_MS));
-  const there = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false);
+async function freshPage(gone: AbortSignal): Promise<boolean> {
+  const wait = pause(LOOK_MS);
+  let there = await isServerThere();
+  if (there && !gone.aborted) {
+    await forgetFailures(partFiles(), gone);
+    there = await isServerThere();
+  }
   await wait;
-  if (there) location.reload();
+  if (there && !gone.aborted) location.reload();
   return there;
+}
+/** All files of the parts opened so far, loaded or not: Vite puts a link to each of them into the page. */
+const partFiles = (): string[] => [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"], link[rel="stylesheet"]')].map((l) => l.href);
+/**
+ * Safari remembers it even when the page is loaded again, and never asks the server for that file (D-119). Fetching the
+ * file once puts an end to that. Which one it was, Safari doesn't say, so it is all of them. Returns those that got no
+ * answer; it gives up when nothing comes any more. A file that an updated game no longer has is answered too.
+ */
+async function forgetFailures(files: string[], gone?: AbortSignal): Promise<string[]> {
+  const stop = new AbortController();
+  const end = () => stop.abort();
+  gone?.addEventListener('abort', end);
+  let quiet = 0;
+  const heard = () => { clearTimeout(quiet); quiet = window.setTimeout(end, QUIET_MS); };
+  heard();
+  const missing: string[] = [];
+  await Promise.all(files.map(async (file) => {
+    try {
+      const r = await fetch(file, { cache: 'reload', signal: stop.signal });
+      const body = r.body?.getReader();
+      do heard(); while (body && !(await body.read()).done);
+      if (r.status >= 500) missing.push(file);
+    } catch { missing.push(file); }
+  }));
+  clearTimeout(quiet);
+  gone?.removeEventListener('abort', end);
+  return missing;
+}
+let mending = false;
+/** The same without loading the page again, while a solo game is running: then it works once the player does that. */
+async function mendLater(): Promise<void> {
+  if (mending) return;
+  mending = true;
+  for (let files = partFiles(); (files = await forgetFailures(files)).length;) await pause(LATER_MS);
+  mending = false;
 }
 
 type Props<M> = {
@@ -66,6 +116,10 @@ function Loader<M>({ part, children, onBack, cover = false, keepPage = false, no
     part.load().then(() => here && setState('ready'), () => here && setState('failed'));
     return () => { here = false; };
   }, [part]);
+  /** Ends "Try again" when the player leaves. */
+  const trying = useRef<AbortController | null>(null);
+  useEffect(() => () => trying.current?.abort(), []);
+  useEffect(() => { if (state === 'failed' && keepPage) void mendLater(); }, [state, keepPage]);
   useKeys({ Escape: () => (onBack ? onBack() : false) }, { on: state !== 'ready', cover });
 
   if (state === 'ready') return children(part.now!);
@@ -80,7 +134,8 @@ function Loader<M>({ part, children, onBack, cover = false, keepPage = false, no
   const tryAgain = async () => {
     if (state === 'looking') return;
     setState('looking');
-    if (await freshPage()) return;
+    const mine = (trying.current = new AbortController());
+    if (await freshPage(mine.signal) || mine.signal.aborted) return;
     setStill(true);
     setState('failed');
   };

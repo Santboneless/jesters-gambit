@@ -1460,7 +1460,9 @@ h2.ribbon.made { background: #2f6b2f; }
 }
 .hand.dock .cardbtn.illegal { opacity: 1; filter: saturate(0.3) brightness(0.72); }
 .hand.dock .cardbtn.legal { transform: translateY(-10px); }
-.hand.dock .cardbtn.legal:hover, .hand.dock .cardbtn.legal:focus-visible { transform: translateY(-18px); z-index: 2; }
+.hand.dock .cardbtn.legal:focus-visible { transform: translateY(-18px); z-index: 2; }
+/* Not for fingers: after a tap, the card that moves up under it would stand out and cover its neighbours. */
+@media (hover: hover) { .hand.dock .cardbtn.legal:hover { transform: translateY(-18px); z-index: 2; } }
 .hand.dock .cardbtn:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; z-index: 3; }
 .hand.dock.your-turn { background: radial-gradient(ellipse 46% 74% at 50% 100%, rgba(255, 214, 92, 0.42), transparent 72%); }
 @media (prefers-reduced-motion: reduce) { .hand.dock { transition: none; } }

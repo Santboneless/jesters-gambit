@@ -193,6 +193,8 @@ test('controller: hints and the frame only while it is used; without one nobody 
   await page.goto(`${server.url}/#free`);
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
   const asked = () => page.evaluate(() => (window as unknown as { __pads: Fake }).__pads.asked);
+  // At the start the page looks once if there is one already.
+  await expect.poll(asked).toBeGreaterThan(0);
   const before = await asked();
   for (let i = 0; i < 5; i++) await looked(page);
   expect(await asked()).toBe(before);
