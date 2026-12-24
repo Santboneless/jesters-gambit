@@ -1,6 +1,7 @@
 // Sound manager: Web Audio, one master volume, mute, settings remembered per browser.
 // Browsers only allow sound after a user gesture, so the context starts on the first tap/click/key.
 import { useSyncExternalStore } from 'react';
+import { desktop, storage } from '../platform.ts';
 
 export type SampleName =
   | 'play' | 'deal' | 'shuffle' | 'sweep' | 'chip' | 'coins' | 'page'
@@ -50,7 +51,7 @@ const KEY = 'wizard.sound.v2';
 
 function loadSettings(): SoundSettings {
   try {
-    const raw = JSON.parse(localStorage.getItem(KEY) ?? 'null') as Partial<SoundSettings> | null;
+    const raw = JSON.parse(storage.get(KEY) ?? 'null') as Partial<SoundSettings> | null;
     if (raw && typeof raw === 'object')
       return {
         muted: !!raw.muted,
@@ -186,11 +187,7 @@ export function getSoundSettings(): SoundSettings {
 
 export function setSoundSettings(next: Partial<SoundSettings>) {
   settings = { ...settings, ...next };
-  try {
-    localStorage.setItem(KEY, JSON.stringify(settings));
-  } catch {
-    /* ignore */
-  }
+  storage.set(KEY, JSON.stringify(settings));
   applyVolume();
   applyMusic();
   listeners.forEach((l) => l());
@@ -296,6 +293,7 @@ if (typeof window !== 'undefined') {
   for (const ev of ['pointerdown', 'mousedown', 'click', 'keydown', 'touchstart', 'touchend'] as const) {
     window.addEventListener(ev, unlock, { capture: true, passive: true });
   }
+  if (desktop) unlock(); // a program may play at once
   // Phones suspend audio in the background; resume when the tab comes back.
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'visible' && ctx?.state === 'suspended') void ctx.resume();

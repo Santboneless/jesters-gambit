@@ -4,8 +4,9 @@ import { CardFan } from './solomenu.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
-import { GameConnection, loadName, loadSession, saveName, saveSession } from './connection.ts';
-import type { ConnectionStatus } from './connection.ts';
+import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
+import type { ConnectionStatus, GameServer } from './connection.ts';
+import { desktop } from './platform.ts';
 import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
@@ -41,10 +42,12 @@ const WAKE_HINT_AFTER_MS = 4000;
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
+// The room's code is in the address of the page, so that a reload or a shared address leads back to it. The program has no address.
 function roomFromUrl(): string {
   return new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
 }
 function setUrlRoom(code: string | null): void {
+  if (desktop) return;
   const url = new URL(location.href);
   if (code) url.searchParams.set('room', code);
   else url.searchParams.delete('room');
@@ -52,6 +55,12 @@ function setUrlRoom(code: string | null): void {
 }
 
 export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenRules }) {
+  /** The server to talk to. The program may have none yet (D-097): then the home page asks for one. */
+  const [server, setServer] = useState<GameServer | null>(firstServer);
+  /** What to do as soon as the new server answers. */
+  const pending = useRef<ClientMessage | null>(null);
+  /** The room to open at our own table if the seat we had there is gone. */
+  const otherwise = useRef<ClientMessage | null>(null);
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
@@ -63,15 +72,17 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
+  const showError = (m: string) => {
+    setError(m);
+    if (errorTimer.current) clearTimeout(errorTimer.current);
+    errorTimer.current = setTimeout(() => setError(null), 5000);
+  };
   useEffect(() => {
-    const showError = (m: string) => {
-      setError(m);
-      if (errorTimer.current) clearTimeout(errorTimer.current);
-      errorTimer.current = setTimeout(() => setError(null), 5000);
-    };
+    if (!server) return;
     const onMessage = (msg: ServerMessage) => {
       switch (msg.t) {
         case 'joined':
+          otherwise.current = null;
           saveSession({ token: msg.token, code: msg.code });
           setUrlRoom(msg.code);
           setMe(msg.playerId);
@@ -93,17 +104,56 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setResuming(false);
           break;
         case 'error':
-          if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
+          if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
+          else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
           else showError(msg.message);
           break;
         case 'ping':
           break;
       }
     };
-    const c = new GameConnection(onMessage, setStatus);
+    setStatus('connecting');
+    const c = new GameConnection(server.origin, onMessage, (s) => {
+      setStatus(s);
+      if (s !== 'open' || !pending.current) return;
+      c.send(pending.current);
+      pending.current = null;
+    });
     conn.current = c;
-    return () => c.close();
-  }, []);
+    return () => {
+      conn.current = null;
+      c.close();
+    };
+  }, [server?.origin]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  /** Goes to another server, and does this there first. */
+  const moveTo = (next: GameServer | null, first: ClientMessage | null = null) => {
+    if (server?.own && !next?.own) void desktop?.closeTable();
+    saveSession(null);
+    rememberServer(next);
+    setResuming(false);
+    setEverOpen(false);
+    if (next && next.origin === server?.origin && status === 'open') {
+      if (first) send(first);
+      return;
+    }
+    pending.current = first;
+    setServer(next);
+  };
+  const openTable = async (name: string) => {
+    try {
+      const t = await desktop!.openTable();
+      const own: GameServer = { origin: t.origin, link: `${t.links[0] ?? t.origin}/`, own: true };
+      const create: ClientMessage = { t: 'create', name };
+      if (!loadSession()) return moveTo(own, create);
+      // The program was closed in the middle of a game at this table: the table has kept it, and our seat (connection.ts).
+      otherwise.current = create;
+      rememberServer(own);
+      setServer(own);
+    } catch (e) {
+      showError(`The table could not be opened: ${(e as Error).message}`);
+    }
+  };
 
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) setError('Not connected, retrying…');
@@ -123,7 +173,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return () => clearTimeout(t);
   }, []);
   const waking = !everOpen && slowStart && status !== 'open';
-  const banner = status !== 'open' && (
+  const banner = server && status !== 'open' && (
     <div className="banner" role="status">
       {waking ? 'Waking up the server… (free hosting can take up to a minute)' : !everOpen ? 'Connecting…' : 'Connection lost, reconnecting…'}
     </div>
@@ -136,7 +186,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} />
+          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
+            server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
     );
@@ -204,12 +255,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   return (
     <>
       {banner}
-      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} />
+      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} server={server!} />
     </>
   );
 }
 
-function Home({ send, error, connected, waking, onSolo, onRules }: {
+function Home({ send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
@@ -217,6 +268,9 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   waking: boolean;
   onSolo: () => void;
   onRules: OpenRules;
+  server: GameServer | null;
+  onServer: (s: GameServer | null, first?: ClientMessage) => void;
+  onOpenTable: (name: string) => Promise<void>;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
@@ -230,6 +284,14 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
     return () => clearInterval(t);
   }, []);
   const ok = name.trim().length > 0 && connected;
+  /** The program: an invite link, or the address of a server. */
+  const [link, setLink] = useState('');
+  const target = readLink(link);
+  const follow = () => {
+    if (!target || !name.trim()) return;
+    saveName(name.trim());
+    onServer(target.server, target.code.length === 4 ? { t: 'join', code: target.code, name } : undefined);
+  };
 
   const create = () => {
     saveName(name.trim());
@@ -261,7 +323,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
         </section>
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>
-          <p className="muted">Create a room and send your friends the link, or join with a code.</p>
+          <p className="muted">{server ? 'Create a room and send your friends the link, or join with a code.' : 'Open a table for your friends, or join theirs with the link they sent you.'}</p>
           <label>
             Your name
             <input
@@ -273,24 +335,42 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
               placeholder="e.g. Sam"
             />
           </label>
-          <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
-          <div className="join-row">
-            <label>
-              Room code
-              <input
-                value={code}
-                maxLength={4}
-                className="code-input"
-                onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
-                onKeyDown={(e) => e.key === 'Enter' && ok && code.length === 4 && join()}
-                placeholder="ABCD"
-              />
-            </label>
-            <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
-          </div>
-          <p className="muted small link-note" role="status">
-            {connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
-          </p>
+          {!server ? (
+            <>
+              <button className="primary" disabled={!name.trim()} onClick={() => { saveName(name.trim()); void onOpenTable(name); }}>{loadSession() ? 'Back to your table' : 'Open a table'}</button>
+              <p className="muted small">The table is on this computer. Friends on the same Wi-Fi join with your link, in a browser or in this program.</p>
+              <div className="join-row">
+                <label>
+                  Invite link
+                  <input value={link} onChange={(e) => setLink(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && follow()} placeholder="Paste it here" spellCheck={false} />
+                </label>
+                <button disabled={!name.trim() || !target} onClick={follow}>{target && !target.code ? 'Connect' : 'Join'}</button>
+              </div>
+              <p className="muted small link-note" role="status">{link.trim() && !target ? "That doesn't look like a link." : ''}</p>
+            </>
+          ) : (
+            <>
+              <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
+              <div className="join-row">
+                <label>
+                  Room code
+                  <input
+                    value={code}
+                    maxLength={4}
+                    className="code-input"
+                    onChange={(e) => setCode(e.target.value.toUpperCase().replace(/[^A-Z0-9]/g, ''))}
+                    onKeyDown={(e) => e.key === 'Enter' && ok && code.length === 4 && join()}
+                    placeholder="ABCD"
+                  />
+                </label>
+                <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
+              </div>
+              <p className="muted small link-note" role="status">
+                {connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+                {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
+              </p>
+            </>
+          )}
         </section>
       </div>
 
@@ -301,6 +381,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
         <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
           <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
         </button>
+        {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
       {theme && <LookPicker onClose={() => setTheme(false)} />}
 
@@ -309,13 +390,14 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   );
 }
 
-function Lobby({ room, me, isHost, send, error, onRules }: {
+function Lobby({ room, me, isHost, send, error, onRules, server }: {
   room: RoomView;
   me: string;
   isHost: boolean;
   send: (m: ClientMessage) => void;
   error: string | null;
   onRules: OpenRules;
+  server: GameServer;
 }) {
   const [copied, setCopied] = useState(false);
   /** The clipboard is blocked (e.g. no HTTPS): show the link to copy by hand. */
@@ -332,7 +414,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
     saveName(name);
     send({ t: 'rename', name });
   };
-  const link = `${location.origin}${location.pathname}?room=${room.code}`;
+  const link = `${server.link}?room=${room.code}`;
   const n = room.players.length;
   const canStart = n >= MIN_PLAYERS && notReady.length === 0 && !clash;
   // Rooms saved by an older server may miss newer settings.
@@ -357,6 +439,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
           <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
         </div>
+        {server.own && <p className="muted small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
       </header>
       <LobbyTip onLearn={() => onRules('tutorial', 'goal')} />
 

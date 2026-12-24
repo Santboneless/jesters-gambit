@@ -1,0 +1,62 @@
+// Where the game runs (D-097): in a browser tab, or as a program of its own (the `desktop` folder). Everything that differs
+// between the two goes through this file: saves, full screen, quitting, and opening a table for friends. A Steam version
+// would add its own things in the same place.
+
+/** A table server running inside the program: the address for this window, and the links friends can use. */
+export type OwnTable = { origin: string; links: string[] };
+
+/** What the program offers the page (desktop/src/preload.ts). */
+export type DesktopBridge = {
+  version: string;
+  /** Everything that was saved, as it was at the start. */
+  saved: Record<string, string>;
+  /** Writes one entry to the save file; null removes it. */
+  save(key: string, value: string | null): void;
+  quit(): void;
+  fullScreen: { now(): boolean; set(on: boolean): void; onChange(cb: (on: boolean) => void): () => void };
+  /** Opens a table on this computer (or says where the open one is). */
+  openTable(): Promise<OwnTable>;
+  closeTable(): Promise<void>;
+};
+
+export const desktop: DesktopBridge | null = typeof window === 'undefined' ? null : ((window as unknown as { jgDesktop?: DesktopBridge }).jgDesktop ?? null);
+
+/** In the program: the save file, kept in memory. In a browser: the browser's storage (it can be missing, in a private window). */
+const file = desktop && new Map(Object.entries(desktop.saved));
+export const storage = {
+  get(key: string): string | null {
+    if (file) return file.get(key) ?? null;
+    try { return localStorage.getItem(key); } catch { return null; }
+  },
+  set(key: string, value: string): void {
+    if (file) {
+      if (file.get(key) === value) return;
+      file.set(key, value);
+      desktop!.save(key, value);
+      return;
+    }
+    try { localStorage.setItem(key, value); } catch { /* until the page is closed */ }
+  },
+  remove(key: string): void {
+    if (file) {
+      if (file.delete(key)) desktop!.save(key, null);
+      return;
+    }
+    try { localStorage.removeItem(key); } catch { /* nothing was saved */ }
+  },
+};
+
+/** Full screen, asked of the program or of the browser. */
+export const fullScreen = {
+  possible: (): boolean => !!desktop || document.fullscreenEnabled,
+  now: (): boolean => (desktop ? desktop.fullScreen.now() : !!document.fullscreenElement),
+  set(on: boolean): void {
+    if (desktop) return desktop.fullScreen.set(on);
+    (on ? document.documentElement.requestFullscreen() : document.exitFullscreen()).catch(() => {});
+  },
+  onChange(cb: () => void): () => void {
+    if (desktop) return desktop.fullScreen.onChange(cb);
+    document.addEventListener('fullscreenchange', cb);
+    return () => document.removeEventListener('fullscreenchange', cb);
+  },
+};

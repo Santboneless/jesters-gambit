@@ -1,0 +1,28 @@
+{
+  "name": "jesters-gambit",
+  "productName": "Jesters Gambit",
+  "version": "0.2.0",
+  "private": true,
+  "description": "Jester's Gambit as a program for Windows and Linux",
+  "author": "Santboneless and MMaire",
+  "repository": "github:Santboneless/wizard-online",
+  "homepage": "https://github.com/Santboneless/wizard-online",
+  "main": "dist/main.cjs",
+  "scripts": {
+    "build": "node build.mjs",
+    "start": "npm run build && electron .",
+    "typecheck": "tsc -p tsconfig.json",
+    "test:unit": "node --test test/save.test.ts test/link.test.mjs",
+    "test": "npm run typecheck && npm run test:unit && npm run build && node test/smoke.mjs",
+    "dist": "npm run build && electron-builder --publish never"
+  },
+  "devDependencies": {
+    "@types/node": "^22.15.0",
+    "@types/ws": "^8.5.12",
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "esbuild": "^0.25.0",
+    "playwright-core": "^1.56.1",
+    "typescript": "^5.8.3"
+  }
+}

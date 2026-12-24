@@ -9,6 +9,7 @@ import { play } from './fx/audio.ts';
 import { isClassic } from './art/theme.ts';
 import { LookPicker } from './lookpicker.tsx';
 import { bodyClass } from './shell.tsx';
+import { fullScreen } from './platform.ts';
 
 export type MenuOptions = {
   /** Shown at the top of the menu, e.g. "Solo vs bots" or "Room ABCD". */
@@ -41,15 +42,10 @@ function MenuIcon() {
 
 /** Hides the browser's own bars too. Not shown where the browser can't (iPhones). */
 function FullScreenButton() {
-  const [on, setOn] = useState(() => !!document.fullscreenElement);
-  useEffect(() => {
-    const sync = () => setOn(!!document.fullscreenElement);
-    document.addEventListener('fullscreenchange', sync);
-    return () => document.removeEventListener('fullscreenchange', sync);
-  }, []);
-  if (!document.fullscreenEnabled) return null;
-  const toggle = () => { (on ? document.exitFullscreen() : document.documentElement.requestFullscreen()).catch(() => {}); };
-  return <button onClick={toggle}>{on ? 'Leave full screen' : 'Full screen'}</button>;
+  const [on, setOn] = useState(fullScreen.now);
+  useEffect(() => fullScreen.onChange(() => setOn(fullScreen.now())), []);
+  if (!fullScreen.possible()) return null;
+  return <button onClick={() => fullScreen.set(!on)}>{on ? 'Leave full screen' : 'Full screen'}</button>;
 }
 
 export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreboard: ReactNode }) {

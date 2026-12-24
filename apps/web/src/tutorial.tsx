@@ -9,21 +9,20 @@ import { ExtremeTable } from './extreme.tsx';
 import { GameTable } from './table.tsx';
 import type { Coach } from './table.tsx';
 import type { MenuOptions } from './menu.tsx';
+import { storage } from './platform.ts';
 
 const YOU = 'you';
 const KEY = 'wizard.tutorial.v1';
 /** The ids of the lessons played to the end, in this browser. */
 export function lessonsDone(): Set<string> {
   try {
-    return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
+    return new Set(JSON.parse(storage.get(KEY) ?? '[]') as string[]);
   } catch {
     return new Set();
   }
 }
 function markDone(id: string): void {
-  try {
-    localStorage.setItem(KEY, JSON.stringify([...lessonsDone().add(id)]));
-  } catch { /* private window */ }
+  storage.set(KEY, JSON.stringify([...lessonsDone().add(id)]));
 }
 
 /** One lesson at the table, by its id: one of the seven (the next one follows), or the lesson of an additional mode. */

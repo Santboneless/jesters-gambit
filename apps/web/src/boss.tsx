@@ -38,6 +38,7 @@ import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
+import { storage } from './platform.ts';
 
 /** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
 const OPEN_AFTER_LOSSES = 3;
@@ -50,11 +51,7 @@ const LEVEL_KEY = 'jg-boss-level';
 const SEEN_KEY = 'jg-wizard-seen';
 /** The bosses that have made their entrance: next time it is a short one. */
 const MET_KEY = 'jg-boss-met';
-const store = {
-  get: (k: string) => { try { return localStorage.getItem(k); } catch { return null; } },
-  // Private window: it lasts until you leave the page.
-  set: (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* see above */ } },
-};
+const store = storage;
 /** The nine of the list. The Wizard comes when they are all beaten. */
 const NINE = BOSSES.filter((b) => !b.secret);
 const WIZARD = BOSSES.find((b) => b.secret)!;

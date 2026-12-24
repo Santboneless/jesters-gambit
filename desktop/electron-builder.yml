@@ -1,0 +1,32 @@
+# How the program is packed: `npm run dist` in this folder (docs/DESKTOP.md).
+appId: com.jestersgambit.game
+productName: Jesters Gambit
+copyright: Santboneless and MMaire
+publish: null # no updates from inside the program: a new version is a new download (or Steam's job)
+directories: { output: release, buildResources: build }
+files: [dist/**, package.json]
+extraResources:
+  - { from: web, to: web }
+  - { from: build/icon.png, to: icon.png }
+electronLanguages: [en-US]
+electronFuses:
+  runAsNode: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+win:
+  icon: build/icon.ico
+  target:
+    - { target: nsis, arch: [x64] }
+nsis:
+  # Asks nothing: installs for this user, no administrator needed. Saves stay when it is removed.
+  oneClick: true
+  perMachine: false
+  shortcutName: Jesters Gambit
+  deleteAppDataOnUninstall: false
+  artifactName: Jesters-Gambit-Setup-${version}.${ext}
+linux:
+  icon: build/icon.png
+  category: Game
+  target:
+    - { target: AppImage, arch: [x64] }
+artifactName: Jesters-Gambit-${version}-${os}.${ext}

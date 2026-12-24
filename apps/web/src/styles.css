@@ -5,6 +5,37 @@
   src: url('/fonts/alagard.ttf') format('truetype');
   font-display: swap;
 }
+/* Pixelify Sans, in the game's own files: nothing is loaded from other websites, and it is there without internet (D-097). */
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 400; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-ext-400-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 400; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-400-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 600; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-ext-600-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 600; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-600-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 700; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-ext-700-normal.woff2') format('woff2');
+  unicode-range: U+0100-02BA,U+02BD-02C5,U+02C7-02CC,U+02CE-02D7,U+02DD-02FF,U+0304,U+0308,U+0329,U+1D00-1DBF,U+1E00-1E9F,U+1EF2-1EFF,U+2020,U+20A0-20AB,U+20AD-20C0,U+2113,U+2C60-2C7F,U+A720-A7FF;
+}
+@font-face {
+  font-family: 'Pixelify Sans'; font-weight: 700; font-display: swap;
+  src: url('/fonts/pixelify-sans-latin-700-normal.woff2') format('woff2');
+  unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
+}
 
 /* ---- tokens ------------------------------------------------------------------
    One place for the design's numbers (see docs/DESIGN.md). Pixel look: no rounded corners,
@@ -72,6 +103,10 @@
 * { box-sizing: border-box; }
 /* The menus always keep the room for a scroll bar, so a longer page isn't narrower than a short one. */
 html:not(:has(body.game-screen)) { overflow-y: scroll; }
+html:has(.intro:not(.gone)) { overflow-y: hidden; } /* the title page fills the window */
+/* Scroll bars, where the system shows them: night outside, parchment inside. */
+html { scrollbar-color: #57467f #110d24; }
+.parchment, .modal, .rules { scrollbar-color: var(--edge) transparent; }
 body { margin: 0; min-height: 100vh; background: var(--night); }
 h1, h2 { line-height: 1.15; }
 
