@@ -65,7 +65,7 @@ native/
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
     Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels
     Effects.cs    What each card throws about, and when      Sound.cs     Sounds and music, mixed here
-    Spoken.cs     Words that come letter by letter
+    Spoken.cs     Words that come letter by letter          Controller.cs Its buttons as keys of Ui.cs
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs and sounds.mjs, and the two fonts
   Tests/        Rule tests and the comparison, without a test framework; robot.txt: a visit to every screen
@@ -88,4 +88,4 @@ dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2
 
 Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.9) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-2.22.0) (`win32-x64.zip`), into `native/Game/bin/Debug/net8.0/`.
 
-**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle, some effects. `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, another with only a controller, all modes at once with six players, the dice, a whole battle, some effects. `record NAME` in its script writes the sound into a WAV file, `pad bottom` presses a button of a controller that isn't there (the names are in `Program.cs`), `unplug` pulls it out. GitHub does this with every change, on Windows and Linux.

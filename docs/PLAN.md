@@ -63,7 +63,6 @@ In the order that makes sense. The first three finish step 3 of the C# version; 
 | **NEW-1** | C#: tutorial and How to play | Texts and cards exist: `tutorial.ts`, `rules.tsx`. Share them as data, as with the bosses (`native/tools/share.mjs`) | L |
 | **NEW-2** | C#: the steampunk theme | Art, effects and sounds exist: teach `bake.mjs` and `sounds.mjs` a second look | M |
 | **NEW-3** | C#: the bosses' entrances, and the Wizard's | `bossentrance.tsx`, `summon.tsx` | M |
-| **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |
 | **NEW-5** | C#: online | The same server and messages as the browser (`packages/shared-types`), so both can sit at one table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
