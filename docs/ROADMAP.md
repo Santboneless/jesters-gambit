@@ -271,3 +271,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-101 | The desktop game in C#, step 2 of 4: free play with every option and the whole story mode can be played, with mouse or keyboard, in any window shape. No sound yet. Built for Windows and Linux on GitHub, where it plays itself once through |
 | 2026-12-24 | D-102, D-103 | After the first test of the C# version, in both versions: portraits of the bosses, life bars that crumble instead of flashing, words letter by letter, a turn wheel that stays, numbers to type in, the scoreboard with the players at the side. 55 browser tests |
 | 2026-12-24 | D-104 | The desktop game in C#, step 3a: sound, music and the effects of all 32 cards, taken over from the web version; a sound panel and the M key |
+| 2026-12-24 | NEW-9 | A short game of about 15 minutes with one click, in free play and in the lobby (D-108). 187 engine, 37 server, 56 browser tests |

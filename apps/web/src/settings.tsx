@@ -298,7 +298,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & { pla
         return (
           <label key={label} className={`chip ${on ? 'on' : ''}`}>
             <input type="radio" name={name} checked={on} disabled={!onChange} onChange={() => onChange?.({ short, rounds: null })} />
-            <span><b>{label}</b>{rounds !== undefined && <span className="length-desc"> {rounds} rounds, about {minutes(playerCount, rounds)} min</span>}</span>
+            <span><b>{label}</b>{rounds !== undefined && <span className="length-desc"> {rounds} rounds, about&nbsp;{minutes(playerCount, rounds)}&nbsp;min</span>}</span>
           </label>
         );
       })}
