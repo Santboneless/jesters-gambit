@@ -349,7 +349,7 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       { you: { bid: 1 }, say: 'Here are your two cards. Pip, on your left, will have to play them. How many tricks can he win with them?',
         instead: 'The Wizard wins one for sure, the little 2 wins nothing. Say 1: Pip can manage that.' },
       pip({ bid: 0 }), kay({ bid: 0 }),
-      { say: "Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Wizard, and your bid of 1.", next: 'Go on', at: ['you', 'pip'] },
+      { say: "Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Wizard, and your bid of 1.", next: 'Go on', at: ['pip', 'you'] },
       { you: { play: 'C3' }, say: "So now you must win 0 tricks, because Sir Kay said 0. If you manage it, BOTH of you get 20. You lead: which card?",
         instead: 'The 8 could win. A trick too many costs 10, and YOU would pay for it, not Sir Kay. Lead the 3.' },
       pip({ play: 'C2' }), kay({ play: 'C9' }), kay({ play: 'H4' }),

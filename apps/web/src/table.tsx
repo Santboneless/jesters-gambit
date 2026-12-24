@@ -4,7 +4,7 @@ import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
-import type { Card, CompletedTrick, LessonMove, Look, PlayedCard, PlayerView, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
+import type { Card, CompletedTrick, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -441,7 +441,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const n = view.players.length;
   const spots = seatSpots(view.players.map((p) => p.id), hotseat ? actor : view.you);
   const seatsRef = useRef<HTMLElement>(null);
-  useActiveChipInView(seatsRef, actor);
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : actor);
   const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
   const yourMove = myTurn && turnPhase && !holding;
 
@@ -1123,6 +1123,23 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
   );
 }
 
+/** Chaos: everybody scores twice, so each half says what it is for: the own bid (somebody else played it) and the hand played (with somebody else's bid). */
+function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; id: string }) {
+  const name = (p: string) => (p === view.you ? 'you' : (view.players.find((x) => x.id === p)?.name ?? ''));
+  const from = last.handFrom?.[id] ?? id;
+  const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
+  const { asBidder, asHolder } = last.chaos![id]!;
+  const half = (points: number, why: string) => (
+    <td className="chaos-cell"><span className={points > 0 ? 'pos' : points < 0 ? 'neg' : ''}>{fmt(points)}</span><small>{why}</small></td>
+  );
+  return (
+    <>
+      {half(asBidder, `bid ${last.bids[id]}, ${name(holder)} won ${last.tricksWon[holder]}`)}
+      {half(asHolder, `${from === view.you ? 'your' : `${name(from)}'s`} bid ${last.bids[from]}, won ${last.tricksWon[id]}`)}
+    </>
+  );
+}
+
 function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boolean; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
@@ -1133,23 +1150,20 @@ function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boo
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
-          <tr><th>Player</th><th>Bid</th><th>Won</th>{last.chaos && <th title="Chaos: points as bidder (your bid, played by your left neighbour) / as holder">Bidder / holder</th>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
+          <tr><th>Player</th>{last.chaos ? <><th>Own bid</th><th>Hand played</th></> : <><th>Bid</th><th>Won</th></>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
         </thead>
         <tbody>
           {ranking.map((p, i) => (
             <tr key={p.id} style={{ '--i': i } as CSSProperties}>
               <td>{p.name}</td>
-              <td>
-                {last.bids[p.id]}
-                {last.originalBids && last.originalBids[p.id] !== last.bids[p.id] && <span className="muted"> (was {last.originalBids[p.id]})</span>}
-              </td>
-              <td>{last.tricksWon[p.id]}</td>
-              {last.chaos && (
-                <td className="chaos-cell" title={`Played ${last.handFrom?.[p.id] ? view.players.find((x) => x.id === last.handFrom![p.id])?.name + "'s cards" : ''}`}>
-                  <span className={last.chaos[p.id]!.asBidder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asBidder)}</span>
-                  {' / '}
-                  <span className={last.chaos[p.id]!.asHolder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asHolder)}</span>
-                </td>
+              {last.chaos ? <ChaosCells view={view} last={last} id={p.id} /> : (
+                <>
+                  <td>
+                    {last.bids[p.id]}
+                    {last.originalBids && last.originalBids[p.id] !== last.bids[p.id] && <span className="muted"> (was {last.originalBids[p.id]})</span>}
+                  </td>
+                  <td>{last.tricksWon[p.id]}</td>
+                </>
               )}
               {bets && <td className="sb-cell">{bets[p.id] ? <SideBetCell bet={bets[p.id]!} view={view} /> : '–'}</td>}
               <td className={(last.scoreDelta[p.id] ?? 0) >= 0 ? 'pos' : 'neg'}>{last.scoreDelta[p.id]}</td>

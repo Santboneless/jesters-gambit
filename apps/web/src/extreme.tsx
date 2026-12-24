@@ -226,14 +226,14 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
     root.current?.querySelector<HTMLButtonElement>(target)?.focus();
   });
   const ended = view.phase === 'roundOver' || view.phase === 'gameOver';
-  // Lessons: the round's last trick stays until its last character is back in the card; then the results lie over it.
+  // The round's last trick stays until its last character is back in the card; then the results lie over it.
   const [lastTrickDone, setLastTrickDone] = useState(ended);
   useEffect(() => {
     if (!ended) return setLastTrickDone(false);
     const t = setTimeout(() => setLastTrickDone(true), view.lastTrick ? holdFor(view.lastTrick, END_HOLD_MS) : 0);
     return () => clearTimeout(t);
   }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
-  const roundOver = ended && (!coach || lastTrickDone);
+  const roundOver = ended && lastTrickDone;
   /** The tutorial: the move he points at, one button at a time. */
   const goal = coach?.point;
   const off = goal && 'seals' in goal ? EXTREME_COLOURS.find((c) => (want[c] ?? 0) !== (goal.seals[c] ?? 0)) : undefined;
@@ -253,7 +253,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const spots = seatSpots(view.players.map((p) => p.id), me);
   const seatsRef = useRef<HTMLElement>(null);
   const turnPhase = !ended;
-  useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : turnPhase ? view.currentPlayer : null);
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
