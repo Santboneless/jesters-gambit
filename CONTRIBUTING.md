@@ -28,7 +28,7 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
 
 ### Browser tests in Firefox and Safari
 
-`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. CI runs every test in three engines, one job each (`e2e (chromium)`, `e2e (firefox)`, `e2e (webkit)`), so a pull request always tells you about the other two (D-105). To run them yourself:
+`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. CI runs every test in three engines, one job each (`e2e (chromium)`, `e2e (firefox)`, `e2e (webkit)`), so a pull request always tells you about the other two (D-113). To run them yourself:
 
 ```sh
 npx playwright install firefox webkit   # first time only

@@ -29,7 +29,7 @@ declare global {
   interface Window {
     /**
      * For code inside the page: where an element is on the screen. Cards are scaled with the CSS `zoom`, and WebKit leaves
-     * that out of getBoundingClientRect (D-105). The game has its own (rect.ts); this one is written separately on purpose.
+     * that out of getBoundingClientRect (D-113). The game has its own (rect.ts); this one is written separately on purpose.
      */
     rectOf(el: Element): DOMRect;
   }
@@ -741,7 +741,7 @@ for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
     expect(await inView('.seat')).toHaveLength(5);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    // The room behind the table reaches the frame of the page on all four sides (D-105).
+    // The room behind the table reaches the frame of the page on all four sides (D-113).
     const bare = await page.evaluate(() => {
       const page = document.querySelector('.parchment')!;
       const r = page.getBoundingClientRect();

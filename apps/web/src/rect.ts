@@ -1,4 +1,4 @@
-// Where an element is on the screen, in every browser (D-105). Cards get their size with the CSS `zoom`, and WebKit (Safari)
+// Where an element is on the screen, in every browser (D-113). Cards get their size with the CSS `zoom`, and WebKit (Safari)
 // answers getBoundingClientRect for whatever lies in a zoom in the element's own units: divided by the zoom, far from where
 // it really is. Chrome, Edge and Firefox give the place on the screen. Use this for cards and everything inside them.
 

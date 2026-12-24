@@ -77,7 +77,7 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
 
 /**
  * Whether the mouse really moved with the last pointermove: browsers also send one when the page changes under a mouse at
- * rest. Compared by hand, because movementX was always 0 in the WebKit of the browser tests (D-105).
+ * rest. Compared by hand, because movementX was always 0 in the WebKit of the browser tests (D-113).
  */
 let mouse: { x: number; y: number } | null = null;
 let mouseMoved = false;
