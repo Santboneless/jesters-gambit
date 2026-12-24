@@ -1,4 +1,4 @@
-// The few functions of SDL2 and SDL2_ttf the game needs: a window, textures, triangles, text, mouse and keyboard.
+// The few functions of SDL2 and SDL2_ttf the game needs: a window, textures, triangles, text, mouse, keyboard and controller.
 using System.Runtime.InteropServices;
 
 namespace JestersGambit.Desktop;
@@ -32,6 +32,12 @@ public static unsafe partial class Sdl {
     [DllImport("user32")] static extern int SystemParametersInfoW(uint what, uint n, int* value, uint how);
     [DllImport(L)] public static extern int SDL_Init(uint flags);
     [DllImport(L)] public static extern void SDL_Quit();
+    // Controllers (Controller.cs): looked for only when they are called, so an SDL2 without them does no harm.
+    [DllImport(L)] public static extern int SDL_InitSubSystem(uint flags);
+    [DllImport(L)] public static extern nint SDL_GameControllerOpen(int index);
+    [DllImport(L)] public static extern nint SDL_GameControllerFromInstanceID(int id);
+    [DllImport(L)] public static extern void SDL_GameControllerClose(nint controller);
+    [DllImport(L)] public static extern int SDL_PushEvent(byte* e);
     [DllImport(L)] public static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport(L)] public static extern nint SDL_CreateWindow([MarshalAs(UnmanagedType.LPUTF8Str)] string title, int x, int y, int w, int h, uint flags);
     [DllImport(L)] public static extern void SDL_SetWindowMinimumSize(nint win, int w, int h);

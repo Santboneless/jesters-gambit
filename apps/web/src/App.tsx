@@ -6,8 +6,9 @@ import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
 import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
-import { choose, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
+import { choose, fromController, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
 import type { Arrow } from './keys.ts';
+import { Controller } from './controllerhints.tsx';
 import { fullScreen } from './platform.ts';
 import { play } from './fx/audio.ts';
 
@@ -71,6 +72,10 @@ export function App() {
     const at = document.activeElement;
     const here = at instanceof HTMLElement && at !== document.body && screen.current?.contains(at) && ready(at) ? at : null;
     if (!here && !usedKeyboard()) return false; // the page scrolls, as always
+    // The speaker in the corner isn't part of the screen: Enter presses it.
+    if (!here && !a && at instanceof HTMLElement && at.matches('button, input') && ready(at)) return false;
+    // At the table, while the others play, a controller doesn't wander off to the buttons at the top.
+    if (!here && fromController() && document.body.classList.contains('in-game')) return false;
     const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input') ?? [])].filter(ready);
     if (here) return a ? choose(nearest(here, all, a)) : false;
     choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all[0]);
@@ -133,6 +138,7 @@ export function App() {
       )}
       {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
       <SoundControl />
+      <Controller />
     </Castle>
   );
 }

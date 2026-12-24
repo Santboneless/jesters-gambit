@@ -227,7 +227,10 @@
       {
        "p": "Everything works with the keyboard too. At the table a number or an arrow {b chooses} a bid or a card, and {b Space plays it}: nothing is played before that. On the other pages the arrows go from button to button."
       },
-      {"keys":true}
+      {"keys":true},
+      {
+       "p": "{b With a controller} it is the same: choosing plays nothing yet. The buttons are named by where they are, because every maker writes something else on them."
+      }
      ]
     }
    ]

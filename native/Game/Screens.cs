@@ -101,7 +101,7 @@ public sealed class Title(App app) : IScreen {
         }
         app.Speaker(new(d.W - 60, 14, 44, 40));
         ui.First("play");
-        if (leaving < 0 && ui.Pressed(Key.Esc)) app.Quit();
+        if (leaving < 0 && ui.Pressed(Key.Esc) && !ui.Pad) app.Quit(); // one press too many on a controller doesn't end the game
     }
     static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
 

@@ -28,6 +28,7 @@ export function Modal({ title, onClose, children, className = '', labelledBy, ke
       choose(nearest(at, [...box.querySelectorAll('button')].filter(ready), a));
     }),
     Escape: onClose,
+    Start: onClose, // of a controller
     ...keys,
   }, { cover: true });
   useEffect(() => {

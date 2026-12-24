@@ -152,6 +152,9 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 - What can't be undone asks once; the same key again says yes (`confirmKey` in `dialog.tsx`).
 - Every shortcut stands on its button (`<KeyCap>`), in the Menu under Keyboard and in How to play (`KeyList`), where there is a
   mouse; phones don't show them.
+- **A controller** (D-117) presses these same keys (`controller.ts`; in C# `Controller.cs`), so a new screen works with it if it
+  works with the keyboard. While one is used, `html.pad` is set: thicker frames, buttons instead of keys (`<PadButton>`), and the
+  hints at the lower right (`controllerhints.tsx`). Name buttons by their place, never by a letter, colour or brand.
 
 ## The room (D-092, D-095)
 

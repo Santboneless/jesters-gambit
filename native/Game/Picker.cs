@@ -38,7 +38,7 @@ public sealed class Picker(App app) {
         var last = back is null ? "Done" : "Resume game";
         float lw = ui.Wide(last), left = b.Cx - (back is null ? lw : lw + 12 + 90) / 2, y = b.B - 44;
         if (back is not null) { if (ui.Button("back", new(left, y, 90, 44), "Back")) Leave(back); left += 102; }
-        if (ui.Button("done", new(left, y, lw, 44), last, Desktop.Look.Gold) || ui.Pressed(Key.Esc)) Leave(close);
+        if (ui.Button("done", new(left, y, lw, 44), last, Desktop.Look.Gold) || ui.Shut()) Leave(close);
         ui.First($"look:{Theme.Worn}");
     }
 }

@@ -122,7 +122,7 @@ public sealed class StatsPage(App app) : Page(app) {
         var b = Ui.Panel(560, 178 + D.Height(about, 20, 500), "Start from zero?");
         D.Para(about, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes), left = b.Cx - (w + 122) / 2;
-        if (Ui.Button("no", new(left, b.B - 40, 110, 44), "Cancel") || Ui.Pressed(Key.Esc)) asking = false;
+        if (Ui.Button("no", new(left, b.B - 40, 110, 44), "Cancel") || Ui.Shut()) asking = false;
         if (Danger("yes", new(left + 122, b.B - 40, w, 44), yes)) {
             stats = stats.FromZero();
             App.Save[Counter.Key] = stats.Text();

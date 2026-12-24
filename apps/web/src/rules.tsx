@@ -13,6 +13,7 @@ import { TutorialGame } from './tutorial.tsx';
 import { lessonsDone } from './lessons.ts';
 import { reducedMotion } from './art/motion.ts';
 import { hasKeys, useKeys } from './keys.ts';
+import { ControllerList } from './controllerhints.tsx';
 import { KeyList } from './keycaps.tsx';
 import './rules.css';
 
@@ -538,6 +539,11 @@ function BaseRules() {
             <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
           </p>
           <KeyList again="Restart the battle, or a new game" />
+          <p>
+            <b>With a controller</b> it is the same: choosing plays nothing yet. The buttons are named by where they are, because
+            every maker writes something else on them.
+          </p>
+          <ControllerList />
         </Section>
       )}
     </>

@@ -9,6 +9,7 @@ using static Sdl;
 public sealed unsafe class App {
     public readonly Draw Draw;
     public readonly Ui Ui;
+    public readonly Controller Controller;
     public readonly Save Save;
     public readonly Particles Particles;
     public readonly Effects Effects;
@@ -47,6 +48,7 @@ public sealed unsafe class App {
         // As it was chosen here, or else as the computer is set; the robot always begins with everything moving.
         Draw.Calm = Save[CalmKey] is { } chosen ? chosen == "on" : wait && LessMotion();
         Ui = new(Draw);
+        Controller = new(Ui, Draw);
         Particles = new(Draw);
         Effects = new(Particles);
         Sound = new(Save);
@@ -110,6 +112,7 @@ public sealed unsafe class App {
         if (next is Title or Solo) Entrance.Leave();
         changedAt = Ui.Now;
         Ui.Reset();
+        Controller.Rest();
         Effects.Stop();
         Particles.Clear();
         Sound.Hush("show");
@@ -172,7 +175,7 @@ public sealed unsafe class App {
         Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
         if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
         Ui.First("sound:all", atOnce: false);
-        if (Ui.Pressed(Key.Esc) || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
+        if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
     }
 
     // ---- shared by the screens ------------------------------------------------------------------------
@@ -205,7 +208,7 @@ public sealed unsafe class App {
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
         if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
-        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Pressed(Key.Esc)) no();
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
@@ -214,6 +217,7 @@ public sealed unsafe class App {
         (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[(["S"], "Scoreboard")], (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
     /// <summary>The list of them. Without `again` this game can't be started again (the daily deal).</summary>
     public void KeyList(string? again, Action close, bool lesson) {
+        if (Ui.Pad) { Controller.List(close, lesson); return; }
         var rows = Shortcuts(again ?? "", lesson);
         if (again is null) rows = [.. rows.Where(r => r.Keys[0] != "R")];
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
@@ -252,7 +256,8 @@ public sealed unsafe class App {
                 case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
                 case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
                 case 0x403: { float by = *(float*)(e + 32); Ui.Roll(by != 0 ? by : *(int*)(e + 20)); break; }
-                case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
+                case >= 0x650 and <= 0x654: Controller.Event(e); break;
+                case 0x200: if (e[12] == 13) Controller.Rest(); else if (e[12] == 12) Controller.Wake(); if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
                 case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); Cover?.Forget(); break;
             }
         }
@@ -267,12 +272,14 @@ public sealed unsafe class App {
     void Picture(double now, double ms) {
         Draw.Begin();
         Ui.Begin(now);
+        Controller.Update(now);
         Particles.Update(now);
         Effects.Update(now);
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
         SoundPanel();
+        if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
@@ -300,7 +307,7 @@ public sealed unsafe class App {
             Events();
             if (hidden) { Thread.Sleep(50); continue; }
             Picture(now, ms);
-            if (pictures == 1) Sound.Start(); // after the first picture, so that nobody waits for it
+            if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
             SDL_RenderPresent(Draw.R);
             if (benchmark > 0 && frames.Count == 0) Console.WriteLine($"the first picture {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start");
@@ -335,7 +342,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -365,6 +372,23 @@ public sealed unsafe class App {
             app.Go(new Stage(app, c));
             app.changedAt = -1e9;
             Step((int)((Art.Of(c).Show.Ms * Art.Of(c).Show.Hit + (w.Length > 1 ? double.Parse(w[1]) : 0)) / tick));
+        }
+        /// <summary>What SDL would tell about a controller, through the same events as a real one. None has this number.</summary>
+        static void Tell(uint type, int button, int down) {
+            var e = stackalloc byte[64];
+            new Span<byte>(e, 64).Clear();
+            (*(uint*)e, *(int*)(e + 8), e[12], e[13]) = (type, 4711, (byte)button, (byte)down);
+            if (type == 0x650) *(short*)(e + 16) = (short)down;
+            SDL_PushEvent(e);
+        }
+        /// <summary>A button by its place, or the left stick; pressed and let go, unless only one of the two is asked for.</summary>
+        void Pad(string[] w) {
+            var how = w.Length > 1 ? w[1] : "";
+            var (axis, to) = w[0] switch { "stick-left" => (0, -30000), "stick-right" => (0, 30000), "stick-up" => (1, -30000), "stick-down" => (1, 30000), "right-up" => (3, -30000), "right-down" => (3, 30000), _ => (-1, 0) };
+            int button = axis >= 0 ? 0 : Array.IndexOf((string[])["bottom", "right", "left", "top", "select", "", "start", "", "", "l", "r", "d-up", "d-down", "d-left", "d-right"], w[0]);
+            if (button < 0) throw new InvalidOperationException($"a controller has no \"{w[0]}\"");
+            if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
+            if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
         Box? Find(string id) => app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
@@ -396,6 +420,8 @@ public sealed unsafe class App {
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
                         foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
                         break;
+                    case "pad": Pad(what.Split(' ')); break;
+                    case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
                     case "date": app.Today = () => what; break;

@@ -39,6 +39,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-8** | **A big table with 7 to 12** | Too long? Too many bids of 0? Bots say Wizards win half of the tricks with 12 players: try the deck with fewer specials too | 7 or more people | M |
 | **TEST-9** | **Wizard Extreme** | Is the black magician worth 7 points a real choice? (ASK-2) | 3 to 5 people | S |
 | **TEST-10** | **A table on the same Wi-Fi** | *Open a table* in the Electron version, the others join with the link. Does Windows let them in? | 2 computers, Actions > *Desktop* | S |
+| **TEST-11** | **A real controller** | Only pretended ones have been tried so far. Can you play a whole round without mouse and keyboard, in the browser and in C#? Do the pictures of the buttons fit yours? | Any controller, or a Steam Deck | S |
 
 ## Fix: what is there but not good enough
 
@@ -50,12 +51,11 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 ## Add: what is still missing
 
-Step 3 of the C# version is done; what is left of it is a controller and online.
+Step 3 of the C# version is done. The big one that is left there is online.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
 | **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
-| **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |
 | **NEW-5** | C#: online | The same server and messages as the browser (`packages/shared-types`), so both can sit at one table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |

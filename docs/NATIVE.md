@@ -22,7 +22,7 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 1 | Rules, bots and bosses, checked move by move against the web version | done |
 | 2 | Free play and story mode | done |
 | 3 | Sound, music and the effects of the cards | done |
-| | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion | done |
+| | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion, playing with a controller | done |
 | 4 | Online: the same game server, so C# and browser players can sit at one table | |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
@@ -35,7 +35,7 @@ Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 
-What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the daily deal, your statistics, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (Solo page or Menu, also in the middle of a game), all shortcuts, full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there yet: online.
+What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the daily deal, your statistics, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (Solo page or Menu, also in the middle of a game), all shortcuts, playing with a controller, full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there yet: online.
 
 ## Two versions, one game
 The danger of a second version is that the two drift apart. These things keep them together:
@@ -81,7 +81,7 @@ native/
     Entrance.cs   A boss's entrance, you against it          Summon.cs    The Wizard's entrance, and his second life
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
-    Statistics.cs The page with your numbers
+    Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs, entrances.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
@@ -107,4 +107,4 @@ dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2
 
 Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.9) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-2.22.0) (`win32-x64.zip`), into `native/Game/bin/Debug/net8.0/`.
 
-**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a boss's entrance and you against it, a whole battle, the Wizard's entrance, a daily deal over midnight, the statistics, less motion, the other theme and back in the middle of a battle, some effects, somebody new with the Jester, How to play. `lesson ID` starts a lesson and `learn NAME` does what the Jester asks to its end, with a picture whenever he has spoken: `known; lesson sword; learn look`. `date 2026-12-24` sets the day of the daily deal, and what is copied stays with the robot instead of going to your clipboard. `beaten` marks the nine bosses as beaten, so that the Wizard comes; it only works with a save file of its own (set `JESTERS_GAMBIT_DATA` to an empty folder, always a good idea with the robot). `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, another with only a controller, all modes at once with six players, the dice, a boss's entrance and you against it, a whole battle, the Wizard's entrance, a daily deal over midnight, the statistics, less motion, the other theme and back in the middle of a battle, some effects, somebody new with the Jester, How to play. `lesson ID` starts a lesson and `learn NAME` does what the Jester asks to its end, with a picture whenever he has spoken: `known; lesson sword; learn look`. `date 2026-12-24` sets the day of the daily deal, and what is copied stays with the robot instead of going to your clipboard. `beaten` marks the nine bosses as beaten, so that the Wizard comes; it only works with a save file of its own (set `JESTERS_GAMBIT_DATA` to an empty folder, always a good idea with the robot). `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
