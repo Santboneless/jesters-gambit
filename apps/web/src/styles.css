@@ -1355,7 +1355,7 @@ button.mod-more {
   .game .bar-extra .menu-btn { font-size: 16px; padding: 4px 10px; }
   .trump-chip-label { display: none; }
   .trump-chip .trump-pic, :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { zoom: 0.23; margin: 0 8px 0 0; }
-  .trump-chip > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
+  .trump-chip:has(> .trump-pic) > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
   button.trump-chip { min-height: 36px; padding: 2px 8px 2px 4px; font-size: 16px; }
   .trump-chip .trump-name { font-size: 16px; max-width: 3.8em; white-space: normal; line-height: 1; text-align: left; }
   .bid-meter { font-size: 15px; padding: 2px 8px; gap: 4px; min-height: 32px; }
@@ -1446,6 +1446,7 @@ button.mod-more {
   .has-coach .bid-meter { min-width: 0; }
   .has-coach .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
   .has-coach.extreme .topbar .mod-badges { order: 1; }
+  .has-coach .topbar:has(.team-strip) .mod-badges { display: none; } /* the two teams say it */
   .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
   .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .action-main { grid-column: 1 !important; gap: 4px; }
@@ -1779,7 +1780,20 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .coach-say::before { top: 24px; }
   .coach-next { grid-column: 1 / -1; justify-self: center; min-height: 40px; padding: 6px 22px; }
 }
-@media (max-height: 520px) { .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; } .coach-next { grid-column: auto; } }
+@media (max-width: 360px) {
+  .prompt p.coach-say { font-size: 15px; line-height: 1.25; }
+  .coach-face { width: 40px; height: 40px; }
+  .has-coach.extreme .topbar .mod-badges { order: 4; }
+  .has-coach.extreme .xpool > .muted:last-child { display: none; }
+}
+@media (max-height: 520px) {
+  .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; }
+  .coach-next { grid-column: auto; }
+  .table.game.has-coach.no-wheel { --line-h: 74px; --more-h: 0px; }
+  .table.game.extreme.has-coach.no-wheel { --line-h: 96px; }
+  .coach-end .overlay-panel { padding: 6px; }
+  .coach-end .overlay-panel .ribbon { display: none; } /* room for the results */
+}
 @media (prefers-reduced-motion: reduce) { .prompt p.coach-say, .coach.no .coach-say, .pointed::after, .hand.dock .cardbtn.pointed { animation: none; } }
 
 /* ---- trump comes up in the middle (trumpreveal.tsx, D-080) ---- */

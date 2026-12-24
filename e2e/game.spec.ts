@@ -1,7 +1,8 @@
 // End-to-end: real browsers against the real server and the built web app.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { LESSONS } from '@wizard/game-engine';
+import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
+import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { installSpeed, setSpeed } from './speed.ts';
@@ -809,6 +810,30 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   expect(attempts).toBeGreaterThan(1);
 });
 
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
+/** How the name of a card's button begins, from its id. */
+const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
+/** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
+async function jesterSays(page: Page, text: string) {
+  const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
+  await expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+}
+/** A move in a lesson, with the buttons of the table. */
+async function makeMove(page: Page, m: LessonMove) {
+  const panel = page.locator('.de-panel');
+  if ('bid' in m) await page.locator('.bids .bid', { hasText: String(m.bid) }).click();
+  else if ('play' in m) await page.locator(`.hand .cardbtn.legal[aria-label^="${cardLabel(m.play)}"]`).click();
+  else if ('decline' in m) await panel.getByRole('button', { name: 'Decline' }).click();
+  else if ('push' in m) {
+    await panel.getByRole('button', { name: m.push === 'kay' ? /^Sir Kay \(/ : /^Pip \(/ }).click();
+    await panel.locator('.sb-btn.num', { hasText: `${m.by > 0 ? '+' : ''}${m.by}` }).click();
+  } else if ('seals' in m) {
+    for (const [c, n] of Object.entries(m.seals)) for (let i = 0; i < n; i++) await page.getByRole('button', { name: `One ${COLOUR[c]} seal more` }).click();
+    await page.locator('.xpredict').getByRole('button', { name: /^Take / }).click();
+  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the black magician' }).click();
+  else await page.locator('.actionbar').getByRole('button', { name: m.giveBack === 'white' ? 'White seal' : `${COLOUR[m.giveBack]} seal` }).click();
+}
+
 test('tutorial: "How to play" teaches the game at the table, says why a move is wrong, and keeps your lobby seat', async ({ browser }) => {
   test.setTimeout(240_000);
   const page = await openPage(browser, {}, FAST);
@@ -819,11 +844,7 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   await page.getByRole('button', { name: 'How to play' }).click();
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
 
-  const names: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
-  const label = (id: string) => (/[ZN]/.test(id) ? names[id[0]!]! : `${names[id[0]!]} ${id.slice(1)},`);
-  const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
-  // Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps.
-  const says = (text: string) => expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+  const says = (text: string) => jesterSays(page, text);
   for (const [i, lesson] of LESSONS.entries()) {
     await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();
     let erred = false;
@@ -834,16 +855,14 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
         await page.locator('.coach-next').click();
         continue;
       }
-      const right = 'bid' in step.you
-        ? page.locator('.bids .bid', { hasText: String(step.you.bid) })
-        : page.locator(`.hand .cardbtn.legal[aria-label^="${label(step.you.play)}"]`);
+      const asked = step.you;
       if (step.instead && !step.show && !erred) {
         erred = true;
-        const other = 'bid' in step.you ? page.locator('.bids .bid').first() : page.locator(`.hand .cardbtn.legal:not([aria-label^="${label(step.you.play)}"])`).first();
+        const other = 'play' in asked ? page.locator(`.hand .cardbtn.legal:not([aria-label^="${cardLabel(asked.play)}"])`).first() : page.locator('.bids .bid').first();
         await other.click();
-        await says(step.instead);
+        await says(step.instead as string);
       }
-      await right.click();
+      await makeMove(page, asked);
     }
   }
   // The last round is yours: any bid, any card.
@@ -864,6 +883,43 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   // Still in the room.
   await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-screen/);
+});
+
+test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('tab', { name: /Additional modes/ }).click();
+  // One move he doesn't accept in each, and the steps where the learner makes it.
+  for (const [mode, wrong] of [['sword', { decline: true }], ['extreme', { magician: true }]] as const) {
+    await page.locator(`#rules-${mode}`).getByRole('button', { name: 'Try it' }).click();
+    const lesson = MODE_LESSONS.find((l) => l.mode === mode)!;
+    const sizes = new Set<string>();
+    for (const step of lesson.steps) {
+      if ('by' in step) continue;
+      await jesterSays(page, step.say);
+      // Nothing changes its size, whatever panel is open (D-085).
+      sizes.add(await page.locator('.arena, .hand').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height).join(' ')));
+      if ('next' in step) {
+        await page.locator('.coach-next').click();
+        continue;
+      }
+      if ('push' in step.you || 'seals' in step.you) {
+        await makeMove(page, wrong);
+        await jesterSays(page, answerTo(step, wrong));
+        await expect(page.locator('.actionbar .sb-btn.pointed')).toHaveCount(1); // and shows where to begin
+      }
+      await makeMove(page, step.you);
+    }
+    expect(sizes.size).toBe(1);
+    if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
+  }
+  // Wizard Extreme has a second lesson, and the Menu leads out of it.
+  await jesterSays(page, (MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps[0] as { say: string }).say);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'All lessons' }).click();
+  await expect(page.locator('.table.game')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('wizard.tutorial.v1'))).toBe('["sword","extreme"]');
 });
 
 test('setup: only the base game on show; everything else is behind one button and off', async ({ browser }) => {

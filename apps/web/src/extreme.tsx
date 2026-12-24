@@ -252,7 +252,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const spots = seatSpots(view.players.map((p) => p.id), me);
   const seatsRef = useRef<HTMLElement>(null);
   const turnPhase = !ended;
-  useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : turnPhase ? view.currentPlayer : null);
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);

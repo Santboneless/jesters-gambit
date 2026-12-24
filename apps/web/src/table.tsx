@@ -419,7 +419,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const n = view.players.length;
   const spots = seatSpots(view.players.map((p) => p.id), hotseat ? actor : view.you);
   const seatsRef = useRef<HTMLElement>(null);
-  useActiveChipInView(seatsRef, actor);
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : actor);
   const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
   const yourMove = myTurn && turnPhase && !holding;
 
