@@ -6,7 +6,7 @@ A browser-based, real-time, room-code multiplayer trick-taking game that follows
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and a table in perspective, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a title page where the Jester welcomes new players · a tutorial you play, with a lesson for every additional mode, and all the rules on one illustrated page · an in-game menu · playable with the keyboard alone, with shortcuts.
+**What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a daily deal, the same cards for everybody · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and a table in perspective, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a title page where the Jester welcomes new players · a tutorial you play, with a lesson for every additional mode, and all the rules on one illustrated page · an in-game menu · playable with the keyboard alone, with shortcuts.
 
 ## Quick start
 
@@ -14,7 +14,7 @@ Requires Node.js ≥ 22.18.
 
 ```sh
 npm install
-npm test            # engine + server tests
+npm test            # engine, server and web tests
 npm run online      # build + start the game at http://localhost:3001
 ```
 

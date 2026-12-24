@@ -1,7 +1,8 @@
-// The solo page: story mode (the bosses) or free play (a normal game against bots).
+// The solo page: story mode (the bosses), free play (a normal game against bots) or the daily deal.
 import { bossById } from '@wizard/game-engine';
 import type { Card } from '@wizard/game-engine';
 import { bossCard, storySoFar } from './boss.tsx';
+import { DailyPanel } from './daily.tsx';
 import { PixelCard } from './art/PixelCard.tsx';
 import { inCostume } from './art/theme.ts';
 import { useKeys } from './keys.ts';
@@ -21,7 +22,7 @@ export function CardFan({ cards }: { cards: readonly Card[] }) {
   );
 }
 
-export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onFree: () => void; onBack: () => void }) {
+export function SoloMenu({ onStory, onFree, onDaily, onBack }: { onStory: () => void; onFree: () => void; onDaily: () => void; onBack: () => void }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();
   const next = upNext && inCostume(upNext);
   useKeys({ Escape: onBack });
@@ -46,6 +47,7 @@ export function SoloMenu({ onStory, onFree, onBack }: { onStory: () => void; onF
           <p className="muted small choice-note">Easy, medium or hard. More game modes and options if you like.</p>
           <button className="primary" onClick={onFree}>Set up a game</button>
         </section>
+        <DailyPanel onPlay={onDaily} />
       </div>
       <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>

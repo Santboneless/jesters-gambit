@@ -13,7 +13,7 @@ Welcome! This is a small hobby project run by friends, part-time. Read this page
    ```
 3. Check everything works:
    ```sh
-   npm test            # engine + server tests
+   npm test            # engine, server and web tests
    npm run typecheck   # TypeScript across all packages
    npm run test:e2e    # browser tests (first time only: npx playwright install chromium)
    npm run dev:server  # game server on :3001 (restarts on changes)

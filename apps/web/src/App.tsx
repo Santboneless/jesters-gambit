@@ -3,6 +3,7 @@ import { Online } from './online.tsx';
 import { SoloMode } from './solo.tsx';
 import { BossMode } from './boss.tsx';
 import { SoloMenu } from './solomenu.tsx';
+import { DailyMode } from './daily.tsx';
 import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
 import { Intro, introWanted } from './intro.tsx';
@@ -17,7 +18,7 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#daily" is the daily deal; "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
@@ -94,9 +95,11 @@ export function App() {
     <Castle>
       <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
-          <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
+          <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onDaily={() => go('daily')} onBack={() => go('')} />
         ) : mode === '#free' ? (
           <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+        ) : mode === '#daily' ? (
+          <DailyMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
         ) : mode === '#story' || mode === '#bosses' ? (
           <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
         ) : mode === '#extreme' ? (
