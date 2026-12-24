@@ -164,7 +164,7 @@ public sealed class Solo(App app) : Page(app) {
         D.Text(name, x + 19, b.Y + 35, 28, Ink);
         D.Fan(cards, b.Cx, b.Y + 138, .6f);
         D.Para(about, x + 19, b.Y + 228, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 304, 370, 18, Muted, 1.05f);
+        D.Para(note, x + 19, b.Y + 297, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
         Press(id, new(x + 19, b.B - 72, 370, 52), label, go, Desktop.Look.Gold, 22);
     }
 }
