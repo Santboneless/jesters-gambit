@@ -86,6 +86,7 @@ native/
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
+    Online.cs     The way into a room, and the room
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs, entrances.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
