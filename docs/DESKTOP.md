@@ -70,7 +70,7 @@ Ready: a program that works offline, a save file in one fixed place, a window wi
 
 | Still to do | Where |
 |---|---|
-| **Rights and names first**: "Wizard" and Wizard Extreme, written permission for the Alagard font (phase 1 of the Steam plan) | everywhere |
+| **Rights and names first**: "Wizard" as a character (the names of the game and of Sealed Fate are done, D-124), written permission for the Alagard font (phase 1 of the Steam plan) | everywhere |
 | A Steam developer account and the $100 fee; that gives the app number everything below needs | Steamworks |
 | Start Steam's part of the program (for Electron there is `steamworks.js`) | `main.ts` |
 | Achievements. They can be worked out from the save: bosses beaten, stars, lessons | next to `save.ts` |

@@ -31,7 +31,7 @@ export type Scenario = Table & {
   /** Cards that already lie on the table when the scene starts, in turn order. */
   plays?: string[];
 };
-/** A round of Wizard Extreme. Everything is as in the real game, only with fewer cards than 15 each. */
+/** A round of Sealed Fate. Everything is as in the real game, only with fewer cards than 15 each. */
 export type ExtremeScenario = Table & { game: 'extreme' };
 
 /** The cards of a deck by id, each to be dealt once. */
@@ -86,7 +86,7 @@ export type LessonMove =
   | { play: string }
   /** The double-edged sword. */
   | { push: PlayerId; by: number } | { decline: true }
-  /** Wizard Extreme: a prediction, the black magician, the seal to give back. */
+  /** Sealed Fate: a prediction, the doomsayer, the seal to give back. */
   | { seals: Record<string, number> } | { magician: true } | { giveBack: string };
 
 /** What the Jester points at while he explains something: a place at the table, or the plates of these players. */
@@ -411,14 +411,14 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     ],
   },
   {
-    id: 'extreme', mode: 'extreme', title: 'Wizard Extreme', about: 'Seals instead of bids, and the fewest points win',
+    id: 'extreme', mode: 'extreme', title: 'Sealed Fate', about: 'Seals instead of bids, and the fewest points win',
     scene: { game: 'extreme', players: PLAYERS, dealer: 2,
       hands: { you: ['H9', 'D9', 'S7', 'S2'], pip: ['D4', 'H3', 'S5', 'C8'], kay: ['D6', 'H5', 'S8', 'C5'] } },
     steps: [
-      { say: 'Wizard Extreme is a game of its own. There are no Wizards and no Jesters (I am only here to teach), and Crimson is always trump. Instead of a bid you take SEALS.', next: 'Seals?', at: 'pool' },
+      { say: 'Sealed Fate is a game of its own. There are no Wizards and no Jesters (I am only here to teach), and Crimson is always trump. Instead of a bid you take SEALS.', next: 'Seals?', at: 'pool' },
       { say: 'Take one seal for every trick you want to win, in the colour of that trick. Win it, and you give the seal back. Seals left at the end are penalty points!', next: 'Go on' },
       { you: { seals: { hearts: 1, diamonds: 1 } }, say: 'We start small, with 4 cards instead of 15. The numbers only go up to 9 here. Which of your cards will win? Take a seal of their colour, one for each.',
-        instead: (m) => ('magician' in m ? 'The black magician takes no seals and hopes that the others fail. That is for part 2! Here: one Crimson seal, one Gold seal.'
+        instead: (m) => ('magician' in m ? 'The doomsayer takes no seals and hopes that the others fail. That is for part 2! Here: one Crimson seal, one Gold seal.'
           : 'Your two 9s are the highest, so they should win. The Azure cards should not. That makes one Crimson seal and one Gold seal.') },
       pip({ seals: {} }), kay({ seals: { spades: 1, clubs: 1 } }),
       { you: { play: 'D9' }, say: 'Pip takes none: he wants to win nothing. Sir Kay wants two tricks. You lead, so start with your Gold 9.', show: true, instead: 'All in good time! First the Gold 9.' },
@@ -436,13 +436,13 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     ],
   },
   {
-    id: 'extreme-2', mode: 'extreme', title: 'Wizard Extreme, part 2', about: 'White seals, the black magician, and winning with Crimson',
+    id: 'extreme-2', mode: 'extreme', title: 'Sealed Fate, part 2', about: 'White seals, the doomsayer, and winning with Crimson',
     scene: { game: 'extreme', players: PLAYERS, dealer: 0,
       hands: { you: ['H9', 'H7', 'D9', 'S1'], pip: ['D8', 'D5', 'S6', 'H4'], kay: ['D3', 'D2', 'S4', 'C7'] } },
     steps: [
       { say: 'Seals can run out! In the pool there are 5 Crimson ones, but only 3 of every other colour. Watch the Gold ones.', next: 'Go on', at: 'pool' },
       pip({ seals: { diamonds: 2 } }), kay({ magician: true }),
-      { say: "Sir Kay is the black magician. He takes no seals. He gets 7 points at the end, minus the black seals the others took. So he wants US to fail!", next: 'Charming', at: ['kay'] },
+      { say: "Sir Kay is the doomsayer. He takes no seals. He gets 7 points at the end, minus the black seals the others took. So he wants US to fail!", next: 'Charming', at: ['kay'] },
       { you: { seals: { diamonds: 2, hearts: 1 } }, say: 'Your Gold 9 wins a Gold trick. After it you have no Gold left, so Crimson 7 can trump the next one. And Crimson 9 wins too: take 2 Gold, 1 Crimson.',
         instead: 'You want three tricks: two in Gold, the second one with your Crimson 7, and one in Crimson. So take 2 Gold seals and 1 Crimson.' },
       { say: "Only one Gold seal was left, so the other one came from Pip. He got a WHITE seal for it: it fits any trick, but costs 4 points if he still has it at the end.", next: 'Poor Pip', at: ['pip'] },

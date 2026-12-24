@@ -5,7 +5,7 @@
 import { createConfig } from '@wizard/game-engine';
 import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
-/** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
+/** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
 export type AnyView = PlayerView | ExtremeView;
 
 export const WS_PATH = '/ws';
@@ -98,9 +98,9 @@ export type GameSettings = {
   rounds: number | null;
   /** NEW-9: a short game of about a quarter of an hour. A number under `rounds` wins. */
   short: boolean;
-  /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
+  /** Which game the room plays: the classic one, or Sealed Fate (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Wizard Extreme variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
+  /** Sealed Fate variant: the doomsayer starts at 5 instead of 7 (easier, nearer to the published game's 4). */
   magicianStart5: boolean;
 };
 
@@ -176,7 +176,7 @@ export type ClassicClientAction =
   | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
-/** A move in Wizard Extreme (EX1); `play` has the same shape as in the classic game. */
+/** A move in Sealed Fate (EX1); `play` has the same shape as in the classic game. */
 export type ExtremeClientAction =
   | { type: 'predict'; seals: Record<string, number> }
   | { type: 'takeMagician' }
