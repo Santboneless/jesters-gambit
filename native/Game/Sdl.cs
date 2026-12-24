@@ -1,4 +1,4 @@
-// The few functions of SDL2 and SDL2_ttf the game needs: a window, textures, triangles, text, mouse and keyboard.
+// The few functions of SDL2 and SDL2_ttf the game needs: a window, textures, triangles, text, mouse, keyboard and controller.
 using System.Runtime.InteropServices;
 
 namespace JestersGambit.Desktop;
@@ -24,8 +24,20 @@ public static unsafe partial class Sdl {
         foreach (var t in tries) if (NativeLibrary.TryLoad(t, asm, path, out var h)) return h;
         return 0;
     });
+    /// <summary>Has somebody switched animations off in Windows (Settings > Accessibility > Visual effects)?</summary>
+    public static bool LessMotion() {
+        int on = 1;
+        return OperatingSystem.IsWindows() && SystemParametersInfoW(0x1042, 0, &on, 0) != 0 && on == 0;
+    }
+    [DllImport("user32")] static extern int SystemParametersInfoW(uint what, uint n, int* value, uint how);
     [DllImport(L)] public static extern int SDL_Init(uint flags);
     [DllImport(L)] public static extern void SDL_Quit();
+    // Controllers (Controller.cs): looked for only when they are called, so an SDL2 without them does no harm.
+    [DllImport(L)] public static extern int SDL_InitSubSystem(uint flags);
+    [DllImport(L)] public static extern nint SDL_GameControllerOpen(int index);
+    [DllImport(L)] public static extern nint SDL_GameControllerFromInstanceID(int id);
+    [DllImport(L)] public static extern void SDL_GameControllerClose(nint controller);
+    [DllImport(L)] public static extern int SDL_PushEvent(byte* e);
     [DllImport(L)] public static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);
     [DllImport(L)] public static extern nint SDL_CreateWindow([MarshalAs(UnmanagedType.LPUTF8Str)] string title, int x, int y, int w, int h, uint flags);
     [DllImport(L)] public static extern void SDL_SetWindowMinimumSize(nint win, int w, int h);
@@ -37,6 +49,7 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern int SDL_GetRendererOutputSize(nint r, int* w, int* h);
     [DllImport(L)] public static extern nint SDL_CreateSystemCursor(int id);
     [DllImport(L)] public static extern void SDL_SetCursor(nint cursor);
+    [DllImport(L)] public static extern int SDL_SetClipboardText([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
     [DllImport(L)] public static extern void SDL_StartTextInput();
     [DllImport(L)] public static extern void SDL_StopTextInput();
     [DllImport(L)] public static extern void SDL_DestroyTexture(nint t);

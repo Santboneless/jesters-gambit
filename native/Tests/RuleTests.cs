@@ -25,6 +25,16 @@ static class RuleTests {
             Refused(g, g.Turn.Value, new Move.Play(g.Hands[g.Turn.Value][0]), "not now");
             Refused(g, -1, new Move.Next(), "not over");
         }),
+        ("how a bid stands: open, exactly reached, one too many, out of reach", () => {
+            foreach (var (bid, won, left, stand) in ((int, int, int, Stand)[])[(2, 1, 1, Stand.Open), (2, 2, 3, Stand.Exact), (0, 0, 5, Stand.Exact), (1, 1, 0, Stand.Exact), (0, 1, 4, Stand.Over), (3, 1, 1, Stand.Short), (1, 0, 0, Stand.Short)])
+                That(Rules.Stands(bid, won, left) == stand, $"bid {bid}, won {won}, {left} left: {Rules.Stands(bid, won, left)}");
+        }),
+        ("a short game has as many rounds as in the web version (D-108)", () => {
+            // The numbers of the server's test: about a quarter of an hour, and no more than a small deck allows.
+            int Short(int n, int? per = null) => new Setup { Players = n, CardsPerColour = per }.ShortRounds();
+            That(Short(3) == 10 && Short(4) == 9 && Short(5) == 8 && Short(6) == 7, $"3 to 6 players: {Short(3)}, {Short(4)}, {Short(5)}, {Short(6)}");
+            That(Short(6, 5) == 4, $"6 players with 5 cards per colour: {Short(6, 5)}");
+        }),
         ("a bid lies between 0 and the cards in hand", () => {
             var g = New();
             Refused(g, g.Turn!.Value, new Move.Bid(-1), "0 to 1");
@@ -72,6 +82,16 @@ static class RuleTests {
                 var boss = b.At(d);
                 var battle = new Battle(boss, Battle.Players(boss, "Ana"), []);
                 That(battle.BossLife == boss.Life.Boss && battle.Won is null && boss.Lines["greet"].Length > 0, boss.Name);
+            }
+        }),
+        ("another theme gives the bosses other names and words, and nothing else", () => {
+            foreach (var b in Bosses.All) {
+                var hard = b.At(Difficulty.Hard);
+                var c = hard.Dress("clockwork");
+                That(c.Name != b.Name && c.Lines.Keys.Order().SequenceEqual(b.Lines.Keys.Order()), $"{b.Id} has no costume");
+                That(c.Heads.Length == b.Heads.Length && c.Bystanders.Length == b.Bystanders.Length && c.Twists.Select(t => t.Modifier).SequenceEqual(b.Twists.Select(t => t.Modifier)), $"{b.Id}: other seats or rules");
+                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Lines = b.Lines, Rise = b.Rise, She = b.She } == hard, $"{b.Id} plays differently");
+                That(c.Dress("medieval") == hard && b.Dress("no such theme") == b, $"{b.Id} does not come back");
             }
         }),
     ];

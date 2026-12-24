@@ -19,18 +19,33 @@ public sealed record Tint(string Name, Color Main, Color Dark, Color Light, Colo
 public sealed record Pixels(int W, int H, int[] Px);
 public sealed record Live(int I, int X, int Y, int Frames, int Ms, bool Jumpy);
 public sealed record Room(int W, int H, bool Battle, Live[] Live);
-public sealed record Night((int X, int Y, double P, bool Big)[] Stars, (int X, int Y, int W, int H, double P)[] Windows, (int X, int Y)[] Smoke, (int X, int Y)[] Flags, int Ground, Color[] Lit, Color Cloud, Color Flag, Color Mist);
+public sealed record Night((int X, int Y, double P, bool Big)[] Stars, (int X, int Y, int W, int H, double P)[] Windows, (int X, int Y)[] Smoke, (int X, int Y)[] Flags, (int X, int Y, double R)? Hands, int Ground, Color[] Lit, Color Cloud, Color Flag, Color Mist);
+/// <summary>The drawings of one theme. `Index`: of its place in the list of themes.</summary>
+public sealed class Pack(string look, int index) {
+    public readonly string Look = look;
+    public readonly int Index = index;
+    public string Codes = "";
+    public Color[] Fixed = [];
+    public readonly Dictionary<string, Figure> Figures = [];
+    public readonly Dictionary<string, Pixels> Pictures = [];
+    public readonly Dictionary<string, (int X, int Y)> Faces = [];
+    public Room[] Rooms = [];
+    public Night Night = null!;
+    public Skin Skin = Skin.Old;
+}
 
 public static class Art {
     public const int CardW = 48, CardH = 70, O = 21, FigRow = 16, Steps = 120;
     public const float Unit = 1.5f;
-    static string codes = "";
-    static Color[] fixedTones = [];
-    static readonly Dictionary<string, Figure> figures = [];
-    static readonly Dictionary<string, Pixels> pictures = [];
+    /// <summary>What all themes have in common.</summary>
+    static readonly Dictionary<string, Pixels> shared = [];
+    /// <summary>The theme that is worn; the one whose characters are on the cards (another one only while Theme.Teaching); and the one whose cards are being drawn (another one only for its preview, Draw.In).</summary>
+    public static Pack Worn { get; set; } = null!;
+    public static Pack Cast { get; set; } = null!;
+    public static Pack On { get; set; } = null!;
     public static Tint[] Suits { get; private set; } = [];
-    public static Room[] Rooms { get; private set; } = [];
-    public static Night Night { get; private set; } = null!;
+    public static Room[] Rooms => Worn.Rooms;
+    public static Night Night => Worn.Night;
 
     public static byte[] Resource(string name) {
         using var s = typeof(Art).Assembly.GetManifestResourceStream(name)!;
@@ -38,20 +53,47 @@ public static class Art {
         s.ReadExactly(b);
         return b;
     }
-    public static Pixels Picture(string name) => pictures[name];
+    public static Pixels Picture(string name) => Worn.Pictures.TryGetValue(name, out var p) ? p : shared[name];
+    /// <summary>The picture of the program: the Jester's, whatever is worn.</summary>
+    public static Pixels Emblem => shared["emblem"];
+    /// <summary>Pictures that are another one in every theme.</summary>
+    public static bool Own(string name) => name is "emblem" or "cog" or "tex/parchment-edge" or "tex/stars" or "tex/cardback" || name.StartsWith("room/", StringComparison.Ordinal) || name.StartsWith("night/", StringComparison.Ordinal) || name.StartsWith("tower/", StringComparison.Ordinal);
     public static Tint Of(Suit s) => Suits[(int)s];
-    public static Figure Of(Card c) => figures[Key(c)];
-    static readonly Dictionary<string, (int X, int Y)> faces = [];
+    public static Figure Of(Card c) => On.Figures[Key(c)];
     /// <summary>The size of a portrait, and where on its card a character's face is, in pixels of the card.</summary>
-    public static (int W, int H) FaceSize { get; private set; }
-    public static (int X, int Y) FaceOf(Card c) => faces.TryGetValue(Key(c), out var f) ? f : faces["else"];
+    public static (int W, int H) FaceSize => On.Faces["size"];
+    public static (int X, int Y) FaceOf(Card c) => On.Faces.TryGetValue(Key(c), out var f) ? f : On.Faces["else"];
     public static string Key(Card c) => c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ => c.Rank.ToString() };
     public static string Name(Card c) => Of(c).Name;
     /// <summary>"Crimson 13, Dragon"</summary>
     public static string FullName(Card c) => c.IsNumber ? $"{Of(c.Suit).Name} {c.Rank}, {Name(c)}" : Name(c);
 
-    public static void Load() {
-        using var z = new ZLibStream(new MemoryStream(Resource("art.bin")), CompressionMode.Decompress);
+    /// <summary>Reads what is shared and one theme, side by side if they are two files.</summary>
+    public static Pack Load(string look) {
+        var other = look == Theme.Old ? null : Task.Run(() => Open(look));
+        var old = new Pack(Theme.Old, 0);
+        Unpack("art.bin", d => {
+            Suits = [.. d.GetProperty("suits").EnumerateArray().Select(s => new Tint(s.GetProperty("name").GetString()!, Hex(s, "main"), Hex(s, "dark"), Hex(s, "light"), Hex(s, "tint")))];
+            if (other is null) Read(d, old);
+        }, name => !Own(name) || name == "emblem" ? shared : other is null ? old.Pictures : null);
+        return Worn = Cast = On = other?.Result ?? old;
+    }
+    /// <summary>One theme alone.</summary>
+    public static Pack Open(string look) {
+        var p = new Pack(look, Array.FindIndex(Theme.All, t => t.Id == look));
+        Unpack(look == Theme.Old ? "art.bin" : $"art-{look}.bin", d => Read(d, p), name => look != Theme.Old || Own(name) ? p.Pictures : null);
+        return p;
+    }
+    /// <summary>What the themes are called.</summary>
+    public static (string, string, string)[] Themes() {
+        (string, string, string)[] all = [];
+        Unpack("looks.bin", d => all = [.. d.EnumerateArray().Select(l => (l.GetProperty("id").GetString()!, l.GetProperty("name").GetString()!, l.GetProperty("about").GetString()!))], _ => shared);
+        return all;
+    }
+
+    /// <summary>A file of bake.mjs: its words and numbers, then its pictures. `where` says where a picture goes; null: it isn't wanted.</summary>
+    static void Unpack(string file, Action<JsonElement> read, Func<string, Dictionary<string, Pixels>?> where) {
+        using var z = new ZLibStream(new MemoryStream(Resource(file)), CompressionMode.Decompress);
         using var ms = new MemoryStream();
         z.CopyTo(ms);
         var raw = ms.GetBuffer();
@@ -60,32 +102,31 @@ public static class Art {
         int Short() { at += 2; return BitConverter.ToUInt16(raw, at - 2); }
         ReadOnlyMemory<byte> Bytes() { int n = Int(); at += n; return raw.AsMemory(at - n, n); }
         using var doc = JsonDocument.Parse(Bytes());
-        Read(doc.RootElement);
+        read(doc.RootElement);
         for (int count = Int(); count > 0; count--) {
             var name = Encoding.UTF8.GetString(Bytes().Span);
             int w = Short(), h = Short(), colours = Short();
+            if (where(name) is not { } to) { at += colours == 0 ? w * h * 4 : colours * 4 + w * h; continue; }
             var px = new int[w * h];
             if (colours == 0) { Buffer.BlockCopy(raw, at, px, 0, px.Length * 4); at += px.Length * 4; } else {
                 var c = new int[colours];
                 for (int i = 0; i < colours; i++) c[i] = Int();
                 for (int i = 0; i < px.Length; i++) px[i] = c[raw[at++]];
             }
-            pictures[name] = new(w, h, px);
+            to[name] = new(w, h, px);
         }
     }
 
     static float F(JsonElement e, string n) => e.GetProperty(n).GetSingle();
     static int I(JsonElement e, string n) => e.GetProperty(n).GetInt32();
     static Color Hex(JsonElement e, string n) => e.GetProperty(n).GetString()!;
-    static void Read(JsonElement d) {
-        codes = d.GetProperty("codes").GetString()!;
-        fixedTones = [.. d.GetProperty("fixed").EnumerateArray().Select(x => (Color)x.GetString()!)];
-        foreach (var f in d.GetProperty("faces").EnumerateObject()) faces[f.Name] = (f.Value[0].GetInt32(), f.Value[1].GetInt32());
-        FaceSize = faces["size"];
-        Suits = [.. d.GetProperty("suits").EnumerateArray().Select(s => new Tint(s.GetProperty("name").GetString()!, Hex(s, "main"), Hex(s, "dark"), Hex(s, "light"), Hex(s, "tint")))];
+    static void Read(JsonElement d, Pack to) {
+        to.Codes = d.GetProperty("codes").GetString()!;
+        to.Fixed = [.. d.GetProperty("fixed").EnumerateArray().Select(x => (Color)x.GetString()!)];
+        foreach (var f in d.GetProperty("faces").EnumerateObject()) to.Faces[f.Name] = (f.Value[0].GetInt32(), f.Value[1].GetInt32());
         foreach (var c in d.GetProperty("cards").EnumerateObject()) {
             var m = c.Value.GetProperty("move");
-            figures[c.Name] = new() {
+            to.Figures[c.Name] = new() {
                 Name = c.Value.GetProperty("name").GetString()!, Scene = c.Value.GetProperty("scene").GetString()!,
                 Parts = [.. c.Value.GetProperty("parts").EnumerateArray().Select(p => {
                     bool tip = p.TryGetProperty("tip", out var t);
@@ -103,13 +144,20 @@ public static class Art {
                 },
             };
         }
-        Rooms = [.. d.GetProperty("rooms").EnumerateArray().Select(r => new Room(I(r, "w"), I(r, "h"), r.GetProperty("battle").GetBoolean(),
+        to.Rooms = [.. d.GetProperty("rooms").EnumerateArray().Select(r => new Room(I(r, "w"), I(r, "h"), r.GetProperty("battle").GetBoolean(),
             [.. r.GetProperty("live").EnumerateArray().Select(l => new Live(I(l, "i"), I(l, "x"), I(l, "y"), I(l, "frames"), I(l, "ms"), l.GetProperty("jumpy").GetBoolean()))]))];
         var n = d.GetProperty("night");
         IEnumerable<JsonElement> All(string k) => n.GetProperty(k).EnumerateArray();
-        Night = new(
+        to.Night = new(
             [.. All("stars").Select(s => (I(s, "x"), I(s, "y"), (double)F(s, "p"), s.GetProperty("big").GetBoolean()))], [.. All("windows").Select(w => (I(w, "x"), I(w, "y"), I(w, "w"), I(w, "h"), (double)F(w, "p")))],
-            [.. All("smoke").Select(s => ((int)F(s, "x"), (int)F(s, "y")))], [.. All("flags").Select(s => ((int)F(s, "x"), (int)F(s, "y")))], I(n, "ground"), [.. All("lit").Select(x => (Color)x.GetString()!)], Hex(n, "cloud"), Hex(n, "flag"), Hex(n, "mist"));
+            [.. All("smoke").Select(s => ((int)F(s, "x"), (int)F(s, "y")))], [.. All("flags").Select(s => ((int)F(s, "x"), (int)F(s, "y")))],
+            n.TryGetProperty("hands", out var clock) ? (I(clock, "x"), I(clock, "y"), clock.GetProperty("r").GetDouble()) : null, I(n, "ground"), [.. All("lit").Select(x => (Color)x.GetString()!)], Hex(n, "cloud"), Hex(n, "flag"), Hex(n, "mist"));
+        if (!d.TryGetProperty("skin", out var skin)) return;
+        var c1 = skin.GetProperty("colours");
+        var back = skin.GetProperty("back");
+        to.Skin = new(Hex(c1, "paper"), Hex(c1, "paper-light"), Hex(c1, "edge"), Hex(c1, "wood"), Hex(c1, "wood-hover"), Hex(c1, "wood-dark"), Hex(c1, "plum"), Hex(c1, "plum-light"), Hex(c1, "night"),
+            [.. skin.GetProperty("sky").EnumerateArray().Select(s => (s[0].GetSingle(), (Color)s[1].GetString()!))], (Hex(back, "fill"), F(back, "tile"), Hex(back, "emblem")),
+            [.. skin.GetProperty("cogs").EnumerateArray().Select(c => new Cog(c.GetProperty("side").GetString() == "right", F(c, "x"), F(c, "y"), F(c, "w"), F(c, "seconds"), I(c, "steps")))]);
     }
 
     static readonly Tint Plain = new("", "#7a55b0", "#3a2566", "#cfb3f3", "#e6dcf2");
@@ -126,9 +174,9 @@ public static class Art {
         int run = 0;
         foreach (char ch in code) {
             if (ch is >= '0' and <= '9') { run = run * 10 + ch - '0'; continue; }
-            int c = codes.IndexOf(ch, StringComparison.Ordinal), v = 0;
+            int c = On.Codes.IndexOf(ch, StringComparison.Ordinal), v = 0;
             if (c > 0) {
-                var col = (c <= tones.Length ? tones[c - 1] : fixedTones[c - 1 - tones.Length]).Mix(over, haze);
+                var col = (c <= tones.Length ? tones[c - 1] : On.Fixed[c - 1 - tones.Length]).Mix(over, haze);
                 v = col.R | col.G << 8 | col.B << 16 | 255 << 24;
             }
             for (int n = Math.Max(1, run); n > 0; n--) at.Add(v);

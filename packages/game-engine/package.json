@@ -4,6 +4,7 @@
   "private": true,
   "description": "Pure, deterministic rules engine (deck, deal, trump, legal plays, tricks, scoring).",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts"
   },

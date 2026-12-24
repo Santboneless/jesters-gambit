@@ -12,6 +12,15 @@ export default defineConfig({
   retries: process.env.CI ? 1 : 0,
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never', outputFolder: '../playwright-report' }]] : 'list',
   outputDir: '../test-results',
-  // Tests run silently: the browser is muted (and the game's own sound setting is off, see game.spec.ts).
-  use: { ...devices['Desktop Chrome'], trace: 'retain-on-failure', launchOptions: { args: ['--mute-audio'] } },
+  use: { trace: 'retain-on-failure' },
+  // The engines of Chrome and Edge, of Firefox and of Safari (D-113). `npm run test:e2e` takes only the first; CI runs all.
+  // Tests run silently: the browser is muted where it can be (WebKit has no such switch), and the game's own sound
+  // setting is off, see game.spec.ts.
+  projects: [
+    { name: 'chromium', use: { ...devices['Desktop Chrome'], launchOptions: { args: ['--mute-audio'] } } },
+    { name: 'firefox', use: { ...devices['Desktop Firefox'], launchOptions: { firefoxUserPrefs: { 'media.volume_scale': '0.0' } } } },
+    // Not the two pixels per point of a Mac: without a graphics card that is 20 pictures a second instead of 55, and too
+    // slow for tests that click while the game moves on.
+    { name: 'webkit', use: { ...devices['Desktop Safari'], deviceScaleFactor: 1 } },
+  ],
 });

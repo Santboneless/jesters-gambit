@@ -12,8 +12,8 @@ public sealed class Wheel {
     double nextAt, start, end = -1e9, cameAt;
     float from, steps, pos, top;
 
-    /// <summary>`actor`: whose turn it is; null: nobody's, and the wheel goes. `wait`: something else is on the screen, it stands still.</summary>
-    public void Update(int n, int? actor, bool wait, double now) {
+    /// <summary>`actor`: whose turn it is; null: nobody's, and the wheel goes. `wait`: something else is on the screen, it stands still. `calm`: it doesn't roll, the next name is just there.</summary>
+    public void Update(int n, int? actor, bool wait, double now, bool calm = false) {
         if (actor is null) shownFor = null;
         if (wait || actor is null) next = null;
         else if (actor != shownFor && next != actor) (next, nextAt) = (actor, now + Waits);
@@ -22,7 +22,7 @@ public sealed class Wheel {
             if (first) (pos, cameAt) = (target, now);
             from = pos;
             steps = ((target - from) % n + n) % n;
-            (start, end) = (now, now + (first ? 0 : Math.Min(Longest, Spin + steps * PerStep)));
+            (start, end) = (now, now + (first || calm ? 0 : Math.Min(Longest, Spin + steps * PerStep)));
             (shownFor, next) = (target, null);
         }
         float t = end <= start ? 1 : (float)Math.Clamp((now - start) / (end - start), 0, 1);
@@ -33,8 +33,8 @@ public sealed class Wheel {
     /// <summary>`at`: its upper edge. When the words below need more room or less, it slides there.</summary>
     public void Draw(Draw d, float cx, float at, string[] names, int me, double now, double ms) {
         if (!Shown) return;
-        float shown = (float)Math.Clamp((now - cameAt) / 250, 0, 1);
-        top = shown < 1 ? at : top + (at - top) * (1 - MathF.Exp(-(float)ms / 70));
+        float shown = d.Calm ? 1 : (float)Math.Clamp((now - cameAt) / 250, 0, 1);
+        top = shown < 1 || d.Calm ? at : top + (at - top) * (1 - MathF.Exp(-(float)ms / 70));
         using var _ = d.With(shown);
         int n = names.Length;
         d.Clip(new(cx - W / 2, top, W, H));

@@ -5,16 +5,18 @@ using Engine;
 using static Draw;
 
 public sealed class Fight {
-    public Boss Boss { get; }
+    public Boss Boss { get; private set; }
     public Difficulty Level { get; }
-    public Tip[] Tips { get; }
-    public Badge[] Badges { get; }
+    public Tip[] Tips { get; private set; } = [];
+    public Badge[] Badges { get; private set; } = [];
     readonly App app;
     Battle state;
     /// <summary>A draw: you and the boss roll for it.</summary>
     public bool Dicing { get; private set; }
     public bool Over => state.Won is not null;
     public bool Won => state.Won == true;
+    public string Title => TitleOf(Boss, Level);
+    public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
     public bool Diced => Dicing && Over;
     public int Stars => state.Stars;
     bool written;
@@ -22,6 +24,7 @@ public sealed class Fight {
     // What the bars show: so many rounds, and the numbers of the last blow.
     int shown;
     double blowAt = -1e9;
+    bool rose;
     readonly Life you, his;
     string say;
     double sayAt;
@@ -29,14 +32,19 @@ public sealed class Fight {
 
     public Fight(App app, Boss boss, Difficulty level) {
         (this.app, Boss, Level) = (app, boss, level);
-        Tips = Words.Battle(boss, level);
-        Badges = [.. boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {t.Title}", t.Text)]))];
+        Dress();
         seen = state = new(boss, Battle.Players(boss, app.Save.Name), []);
         (you, his) = (new(boss.Life.You), new(boss.Life.Boss));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }
+    /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
+    public void Dress() {
+        Boss = Theme.Dress(Boss);
+        Tips = Words.Battle(Boss, Level);
+        Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
+    }
     string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
-    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? "HEAD" : null;
+    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? Boss.HeadTag : null;
 
     public void Update(Table t) {
         var g = t.Game;
@@ -57,12 +65,13 @@ public sealed class Fight {
         double since = now - blowAt;
         if (since < 0) return;
         bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400;
+        if (fallen && since >= 900 && !rose) { rose = true; Summon.Rise(app, Boss); }
         var (yours, bosses) = Bars();
         Move(you, seen.YourLife, yours, false);
         Move(his, fallen ? 0 : seen.BossLife, bosses, true);
         void Move(Life l, int to, Box bar, bool boss) {
             float from = l.At(now);
-            if (l.Set(to, now)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
+            if (l.Set(to, now, app.Calm)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
         }
     }
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
@@ -72,9 +81,9 @@ public sealed class Fight {
         float from = most, to = most;
         double since = -1e9;
         public float At(double now) => from + (to - from) * (float)Math.Clamp((now - since) / Ms, 0, 1);
-        public bool Set(float goal, double now) {
+        public bool Set(float goal, double now, bool atOnce) {
             if (goal == to) return false;
-            (from, to, since) = (At(now), goal, now);
+            (from, to, since) = (atOnce ? goal : At(now), goal, now);
             return true;
         }
     }
@@ -134,7 +143,7 @@ public sealed class Fight {
         Fill(now, light, 0, 4.5f); Fill(now, dark, 4.5f, 5.5f);
         if (hit <= 0 && healed <= 0) return;
         using var _ = d.With(t < .1 ? (float)t * 10 : t > .7 ? (float)(1 - t) / .3f : 1);
-        float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (float)Math.Min(1, t * 2) * 12;
+        float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (d.Calm ? 1 : (float)Math.Min(1, t * 2)) * 12;
         x += (right ? -1 : 1) * 30;
         if (hit > 0) d.Outlined($"−{hit}", x, y, 32, "#ffe9a8", Ink, 3);
         if (healed > 0) d.Outlined($"+{healed}", x + (right ? 1 : -1) * 64, y, 32, "#9be38d", Ink, 3);
@@ -153,9 +162,9 @@ public sealed class Fight {
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
         var next = Story.After(app.Save, Boss);
-        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => app.Go(new Meet(app, next)), true);
+        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
         press("again", Won ? "Fight again" : "Try again", again, !Won || next is null);
-        if (!Won && next is not null) press("next", "Next boss", () => app.Go(new Meet(app, next)), false);
+        if (!Won && next is not null) press("next", "Next boss", () => Entrance.Choose(app, next), false);
         press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
 }

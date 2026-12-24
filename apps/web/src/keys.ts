@@ -1,7 +1,7 @@
 // The keyboard (D-098). One listener for the whole app; screens, tables and dialogs say what their keys do with
 // `useKeys`. What was opened last is asked first, and a dialog or a page on top keeps keys away from what is under it.
 // Shortcuts are written on the buttons themselves (<KeyCap> in keycaps.tsx) and listed in the game's Menu.
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 
 /**
@@ -36,16 +36,35 @@ export function useKeys(keys: Keys, { on = true, cover = false, always = false }
 export const hasKeys = typeof window !== 'undefined' && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches;
 
 // ---- playing with the keyboard ---------------------------------------------------------------------
-let keyboardMode = false;
+type Mode = 'mouse' | 'keys' | 'pad';
+let mode: Mode = 'mouse';
 let before = false;
-/** True while the player uses the keyboard (Tab, arrows, digits, Enter, Space); a click or tap turns it off. */
-export const usingKeyboard = (): boolean => keyboardMode;
+/** True while the player uses the keyboard (Tab, arrows, digits, Enter, Space) or a controller; a click or tap turns it off. */
+export const usingKeyboard = (): boolean => mode !== 'mouse';
 /** The same, without the key that is being pressed. */
 export const usedKeyboard = (): boolean => before;
-function setMode(on: boolean): void {
-  if (keyboardMode === on) return;
-  keyboardMode = on;
-  document.documentElement.classList.toggle('keys', on); // the numbers on your cards
+const watchers = new Set<() => void>();
+export function setMode(to: Mode): void {
+  if (mode === to) return;
+  mode = to;
+  document.documentElement.classList.toggle('keys', to === 'keys'); // the numbers on your cards
+  document.documentElement.classList.toggle('pad', to === 'pad'); // the hints for a controller, and a thicker frame
+  for (const w of watchers) w();
+}
+/** A controller was used last (controller.ts). */
+export const usingController = (): boolean => mode === 'pad';
+const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+export const useController = (): boolean => useSyncExternalStore(watch, usingController);
+
+let byPad = false;
+/** The key that is being pressed comes from a controller. */
+export const fromController = (): boolean => byPad;
+/** A button of a controller presses a key, so that everything the keyboard can do needs no second set of rules. Did anybody want it? */
+export function pressKey(name: string, repeat = false): boolean {
+  const e = new KeyboardEvent('keydown', { key: name === 'Space' ? ' ' : name, code: name, bubbles: true, cancelable: true, repeat });
+  byPad = true;
+  try { (document.activeElement ?? document.body).dispatchEvent(e); } finally { byPad = false; }
+  return e.defaultPrevented;
 }
 const isMove = (name: string) => /^(\d|Tab|Enter|Space|Arrow\w+)$/.test(name);
 
@@ -58,6 +77,8 @@ function nameOf(e: KeyboardEvent): string {
 /** Keys that belong to the field somebody is in: nearly all of them while typing, the arrows of a slider or a row of choices. */
 function isTheirs(target: EventTarget | null, name: string): boolean {
   const el = target instanceof HTMLElement ? target : null;
+  // With a controller nobody types, and no field holds you: only a number is changed with left and right.
+  if (byPad) return !!el?.matches('.number-field') && (name === 'ArrowLeft' || name === 'ArrowRight');
   if (!el || (name === 'Escape' && !el.matches('select'))) return false;
   if (el.matches('textarea, select')) return true;
   // Up and down lead out of a line of text.
@@ -66,13 +87,13 @@ function isTheirs(target: EventTarget | null, name: string): boolean {
 }
 
 if (typeof window !== 'undefined') {
-  window.addEventListener('pointerdown', () => setMode(false), true);
+  window.addEventListener('pointerdown', () => setMode('mouse'), true);
   window.addEventListener('keydown', (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const name = nameOf(e);
-    before = keyboardMode;
+    before = byPad || mode !== 'mouse';
     const theirs = isTheirs(e.target, name);
-    if (isMove(name) && (!theirs || name === 'Tab' || name === 'Enter')) setMode(true);
+    if (!byPad && (mode === 'pad' || (isMove(name) && (!theirs || name === 'Tab' || name === 'Enter')))) setMode('keys');
     if (theirs) return;
     // A key that is held down moves on, but it doesn't play one card after the other.
     if (e.repeat && !name.startsWith('Arrow')) {
@@ -103,16 +124,23 @@ export const choose = (el: HTMLElement | null | undefined): void => el?.focus({ 
 /** Can be pressed now, and is on the screen. */
 export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
 
+/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge of a phone belong below the whole page. */
+function spot(el: HTMLElement): DOMRect {
+  const r = (el.closest('.rule-toggle, .chip') ?? el).getBoundingClientRect();
+  const bar = el.closest('.setup-actions');
+  if (!bar?.parentElement || getComputedStyle(bar).position !== 'sticky') return r;
+  return new DOMRect(r.x, r.y + bar.parentElement.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom, r.width, r.height);
+}
 /** The nearest of these in the direction of the arrow. */
 export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: Arrow): HTMLElement | undefined {
-  const a = from.getBoundingClientRect();
+  const a = spot(from);
   const flat = arrow === 'ArrowLeft' || arrow === 'ArrowRight';
   const sign = arrow === 'ArrowRight' || arrow === 'ArrowDown' ? 1 : -1;
   let best: HTMLElement | undefined;
   let least = Infinity;
   for (const el of all) {
     if (el === from) continue;
-    const b = el.getBoundingClientRect();
+    const b = spot(el);
     const [dx, dy] = [b.left + b.width / 2 - a.left - a.width / 2, b.top + b.height / 2 - a.top - a.height / 2];
     const ahead = sign * (flat ? dx : dy);
     if (ahead <= (flat ? a.width : a.height) / 2) continue; // its middle lies past our edge, or it isn't on that side

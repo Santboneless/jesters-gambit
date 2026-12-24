@@ -2,6 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
+import { createConfig } from '@wizard/game-engine';
 import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
 /** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
@@ -95,6 +96,8 @@ export type GameSettings = {
   cardsPerColour: number | null;
   /** Fewer rounds than the deck allows, or null for all of them. */
   rounds: number | null;
+  /** NEW-9: a short game of about a quarter of an hour. A number under `rounds` wins. */
+  short: boolean;
   /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
   /** Wizard Extreme variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
@@ -117,6 +120,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   extraColours: 0,
   cardsPerColour: null,
   rounds: null,
+  short: false,
   game: 'classic',
   magicianStart5: false,
 };
@@ -128,6 +132,32 @@ export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColo
     ...(s.cardsPerColour !== null ? { cardsPerColour: s.cardsPerColour } : {}),
     ...(s.rounds !== null ? { rounds: s.rounds } : {}),
   };
+}
+
+/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds. */
+export function gameMinutes(playerCount: number, rounds: number): number {
+  const tricks = (rounds * (rounds + 1)) / 2;
+  return (rounds * playerCount * 6 + tricks * playerCount * 3 + tricks * 2.3 + rounds * 8) / 60;
+}
+
+/** A short game (NEW-9) stays below this many minutes, which the setup page then calls "about 15". */
+const SHORT_GAME_MINUTES = 17;
+
+/** The rounds of a full and of a short game with this deck and this many players. Throws if no such game exists. */
+export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset'>, playerCount: number): { full: number; short: number } {
+  const full = createConfig({
+    playerCount,
+    ...(playerCount === 12 ? { preset: s.preset } : {}),
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
+  }).rounds;
+  let short = 1;
+  while (short < full && gameMinutes(playerCount, short + 1) < SHORT_GAME_MINUTES) short++;
+  return { full, short };
+}
+
+/** The rounds the settings ask for, or null for all of them: a number typed in wins over the short game. */
+export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
+  return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
 }
 
 export type RoomView = {
@@ -204,8 +234,10 @@ export type ServerMessage =
   /**
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
+   * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
+   * which a bot played for you. Both are for your own statistics (D-110).
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[] }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }

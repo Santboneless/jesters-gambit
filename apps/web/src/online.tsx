@@ -1,22 +1,22 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
 import type { OpenRules } from './rules.tsx';
-import { CardFan } from './solomenu.tsx';
+import { CardFan } from './cardfan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop } from './platform.ts';
-import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
-import { ExtremeTable } from './extreme.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import type { BotLevel } from '@wizard/game-engine';
-import { GameTable } from './table.tsx';
+import { Later, PARTS, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
+import { STATS_ICON, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
@@ -35,6 +35,9 @@ const SOLO_CARDS: Card[] = [
   { id: 'solo-jester', kind: 'jester' },
   { id: 'solo-dragon', kind: 'number', suit: 'hearts', rank: 13 },
 ];
+
+/** If the table can't be loaded (later.tsx). */
+const SEAT = 'Your seat at the table is kept.';
 
 /** No connection after this long on first load: probably a sleeping free server waking up (B4). */
 const WAKE_HINT_AFTER_MS = 4000;
@@ -64,6 +67,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
+  /** For your statistics (D-110): which game this is, and the rounds a bot played for you. */
+  const [game, setGame] = useState<{ id: string; botRounds: number[] } | null>(null);
   /** Local time at which the server will deal the next round (during a round break). */
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
@@ -93,6 +98,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           break;
         case 'game':
           setView(msg.view);
+          setGame(msg.gameId ? { id: msg.gameId, botRounds: msg.botRounds ?? [] } : null);
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
         case 'left':
@@ -155,6 +161,10 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     }
   };
 
+  // The table is loaded while everybody is still in the lobby: nobody waits for it when the cards are dealt.
+  const kind = room?.settings.game;
+  useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
+
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) setError('Not connected, retrying…');
   };
@@ -178,6 +188,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
       {waking ? 'Waking up the server… (free hosting can take up to a minute)' : !everOpen ? 'Connecting…' : 'Connection lost, reconnecting…'}
     </div>
   );
+
+  useStats(room && game && view?.kind === 'classic' && view.you ? {
+    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history,
+    against: room.players.some((p) => !p.bot && p.id !== view.you) ? 'people' : 'bots',
+    won: view.phase === 'gameOver' ? view.winner === view.you : null,
+  } : null);
 
   if (!room || !me) {
     return (
@@ -219,16 +235,20 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
-        <ExtremeTable
-          view={view}
-          onAction={(a) => a.type !== 'startNextRound' && act(a)}
-          error={error}
-          seatTags={seatTags}
-          turnTitle
-          menu={menu}
-          roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
-          gameOverExtra={afterGame}
-        />
+        <Later part={PARTS.extreme} note={SEAT}>
+          {({ ExtremeTable }) => (
+            <ExtremeTable
+              view={view}
+              onAction={(a) => a.type !== 'startNextRound' && act(a)}
+              error={error}
+              seatTags={seatTags}
+              turnTitle
+              menu={menu}
+              roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
+              gameOverExtra={afterGame}
+            />
+          )}
+        </Later>
       </>
     );
   }
@@ -236,18 +256,22 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
-        <GameTable
-          view={view}
-          onAction={act}
-          offline={offline}
-          seatTags={seatTags}
-          turnTitle
-          nextRoundAt={nextRoundAt}
-          disabled={status !== 'open'}
-          error={error}
-          menu={menu}
-          gameOverExtra={afterGame}
-        />
+        <Later part={PARTS.table} note={SEAT}>
+          {({ GameTable }) => (
+            <GameTable
+              view={view}
+              onAction={act}
+              offline={offline}
+              seatTags={seatTags}
+              turnTitle
+              nextRoundAt={nextRoundAt}
+              disabled={status !== 'open'}
+              error={error}
+              menu={menu}
+              gameOverExtra={afterGame}
+            />
+          )}
+        </Later>
       </>
     );
   }
@@ -381,6 +405,9 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
         <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
           <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
         </button>
+        <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
+          <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
+        </button>
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
       {theme && <LookPicker onClose={() => setTheme(false)} />}
@@ -501,7 +528,12 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
 
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
-        {s.game !== 'extreme' && <BaseRules><DeckInfo playerCount={n} settings={s} /></BaseRules>}
+        {s.game !== 'extreme' && (
+          <BaseRules>
+            <GameLength settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
+            <DeckInfo playerCount={n} settings={s} />
+          </BaseRules>
+        )}
         <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>

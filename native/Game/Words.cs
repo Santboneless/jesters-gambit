@@ -59,13 +59,13 @@ public static class Words {
             $"Whoever runs out of life first loses. After {b.Rounds} rounds the one with the greater share of life left wins.",
             "If you both fall in the same round, or are exactly even at the end, it is a draw: a dice duel between the two of you decides.",
             .. b.Ganged && b.Heads.Length == 0 ? ["Challenge: the other two players help the boss and play against you."] : (string[])[]]),
-        .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {t.Title}", t.Text))];
+        .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {Theme.Say(t.Title)}", t.Text))];
 
     /// <summary>Why this trick is won, in a few words: most of all when two Wizards were played.</summary>
     public static string WhyWon(IReadOnlyList<Played> trick, Suit? trump) {
         var best = trick[Engine.Rules.Winner(trick, trump)].Card;
-        if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? "The first Wizard wins" : "A Wizard always wins";
-        if (best.Kind == Kind.Jester) return "Only Jesters: the first one wins";
+        if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? Theme.Say("The first Wizard wins") : Theme.Say("A Wizard always wins");
+        if (best.Kind == Kind.Jester) return Theme.Say("Only Jesters: the first one wins");
         bool more = trick.Count(p => p.Card.Is(best.Suit)) > 1;
         if (best.Suit == trump) return more ? "The highest trump wins" : "The only trump wins";
         return more ? $"The highest {SuitName(best.Suit)} wins" : $"Nobody else played {SuitName(best.Suit)}";

@@ -23,7 +23,7 @@ import {
   currentPlayerId,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { Battle, Blows, Boss, BossId, BossLines, Card, Difficulty, GameState, RoundResult } from '@wizard/game-engine';
+import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, RoundResult } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
@@ -41,66 +41,18 @@ import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
+import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
 import { Spoken } from './spoken.tsx';
+import { newGameId, useStats } from './stats.ts';
 
-/** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
-const OPEN_AFTER_LOSSES = 3;
-
-// ---- progress, kept in this browser -----------------------------------------------------------
-type Record_ = { stars: Partial<Record<Difficulty, number>>; losses: number };
-type Progress = Partial<Record<BossId, Record_>>;
-const KEY = 'jg-bosses';
+// ---- what is remembered in this browser (the progress itself: story.ts) -------------------------
 const LEVEL_KEY = 'jg-boss-level';
 const SEEN_KEY = 'jg-wizard-seen';
 /** The bosses that have made their entrance: next time it is a short one. */
 const MET_KEY = 'jg-boss-met';
 const store = storage;
-/** The nine of the list. The Wizard comes when they are all beaten. */
-const NINE = BOSSES.filter((b) => !b.secret);
 const WIZARD = BOSSES.find((b) => b.secret)!;
 const sheOf = (b: Boss) => (PACKS[chosenLook()]?.bosses?.[b.id]?.she ? { she: true } : {});
-
-const count = (v: unknown, most: number) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0));
-function loadProgress(): Progress {
-  const p: Progress = {};
-  try {
-    const raw = JSON.parse(store.get(KEY) ?? '{}') as Record<string, { stars?: unknown; losses?: unknown }> | null;
-    for (const b of BOSSES) {
-      const r = raw?.[b.id];
-      if (!r) continue;
-      const stars: Record_['stars'] = {};
-      // Before the difficulties there was one number of stars: that was today's medium.
-      if (typeof r.stars === 'number') stars.medium = count(r.stars, 3);
-      else for (const d of DIFFICULTIES) stars[d] = count((r.stars as Record<string, unknown> | null)?.[d], 3);
-      p[b.id] = { stars, losses: count(r.losses, 1e6) };
-    }
-  } catch { /* unreadable: start afresh */ }
-  return p;
-}
-function record(p: Progress, id: BossId, level: Difficulty, stars: number): Progress {
-  const was = p[id] ?? { stars: {}, losses: 0 };
-  const next = { ...p, [id]: { stars: { ...was.stars, [level]: Math.max(was.stars[level] ?? 0, stars) }, losses: was.losses + (stars ? 0 : 1) } };
-  store.set(KEY, JSON.stringify(next));
-  return next;
-}
-/** Beaten at any difficulty. */
-const isBeaten = (p: Progress, b: Boss) => Object.values(p[b.id]?.stars ?? {}).some((n) => n > 0);
-const allBeaten = (p: Progress) => NINE.every((b) => isBeaten(p, b));
-function isOpen(p: Progress, b: Boss): boolean {
-  if (b.secret) return allBeaten(p);
-  const before = NINE[NINE.findIndex((x) => x.id === b.id) - 1];
-  return !before || isBeaten(p, before) || (p[before.id]?.losses ?? 0) >= OPEN_AFTER_LOSSES;
-}
-
-/** For the solo page: how far the story is, who comes next, and three faces for the picture. */
-export function storySoFar(): { beaten: number; total: number; next: Boss | null; faces: Boss[]; secret: boolean } {
-  const p = loadProgress();
-  const list = allBeaten(p) ? BOSSES : NINE;
-  // The first boss still to beat that is open; the picture shows it between its neighbours.
-  const i = list.findIndex((b) => !isBeaten(p, b) && isOpen(p, b));
-  const mid = Math.min(NINE.length - 2, Math.max(1, i < 0 ? NINE.length - 2 : i));
-  return { beaten: list.filter((b) => isBeaten(p, b)).length, total: list.length, next: list[i]?.secret ? null : (list[i] ?? null), faces: NINE.slice(mid - 1, mid + 2), secret: !!list[i]?.secret };
-}
 
 const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   easy: { name: 'Easy', text: 'The bosses think less, and you have more life.' },
@@ -128,13 +80,6 @@ function LevelPicker({ level, onChange }: { level: Difficulty; onChange: (d: Dif
 }
 
 // ---- small pieces -----------------------------------------------------------------------------
-const SUIT_OF: Partial<Record<BossId, 'hearts' | 'diamonds' | 'clubs' | 'spades'>> = {
-  goblin: 'clubs', witch: 'clubs', crusader: 'diamonds', basilisk: 'clubs', hydra: 'spades', sphinx: 'diamonds', dragon: 'hearts', lich: 'spades',
-};
-export function bossCard(boss: Boss): Card {
-  if (typeof boss.card !== 'number') return { id: `boss-${boss.id}`, kind: boss.card };
-  return { id: `boss-${boss.id}`, kind: 'number', suit: SUIT_OF[boss.id] ?? 'hearts', rank: boss.card };
-}
 const pick = (lines: readonly string[]) => lines[Math.floor(Math.random() * lines.length)] ?? '';
 
 function Stars({ n, label = true }: { n: number; label?: boolean }) {
@@ -370,6 +315,8 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     return () => clearTimeout(t);
   }, [key, paused, over]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [id] = useState(newGameId);
+  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
   // Written down once, as soon as it is decided.
   useEffect(() => {
     if (over) onEnd(battleStars(battle));

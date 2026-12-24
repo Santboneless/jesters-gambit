@@ -35,7 +35,8 @@ public sealed unsafe class Sound {
     sealed class Clip { public string Name = ""; public byte* Data; public int Samples, Channels, Rate; public float Gain; public double Slap; public (float To, double Seconds)? Duck; public short[]? Pcm; }
     sealed class Voice { public required Clip Clip; public long Start; public double At, Step; public float Left, Right, Fade = 1; public bool Stop; public object? Tag; }
 
-    readonly Dictionary<string, Clip[]> clips;
+    /// <summary>The characters' own sounds ("card/7") are the theme's.</summary>
+    Dictionary<string, Clip[]> clips;
     readonly Clip[] music;
     readonly List<Voice> voices = [];
     readonly object gate = new();
@@ -56,9 +57,19 @@ public sealed unsafe class Sound {
     public Sound(Save save) {
         this.save = save;
         settings = SoundSettings.Load(save);
-        clips = Open("sounds.bin").GroupBy(c => c.Name).ToDictionary(g => g.Key, g => g.ToArray());
+        clips = Read([]);
         music = Open("music.bin");
     }
+    /// <summary>All sounds with those of the characters on the cards; those that are in `known` already stay as they are.</summary>
+    static Dictionary<string, Clip[]> Read(Dictionary<string, Clip[]> known) {
+        static bool Card(string name) => name.StartsWith("card/", StringComparison.Ordinal);
+        var all = Open("sounds.bin").Concat(Open("entrances.bin")).GroupBy(c => c.Name).ToDictionary(g => g.Key, g => !Card(g.Key) && known.TryGetValue(g.Key, out var k) ? k : g.ToArray());
+        if (Art.Cast.Look != Theme.Old) foreach (var c in Open($"sounds-{Art.Cast.Look}.bin")) all[c.Name] = [c];
+        return all;
+    }
+    /// <summary>Another theme is worn: its characters are unpacked beside the game, the old ones are let go.</summary>
+    public void Dress() { clips = Read(clips); if (On) Unpack(); }
+    void Unpack() { var all = clips; Task.Run(() => { foreach (var c in all.Values.SelectMany(x => x)) Unpacked(c); }); }
     /// <summary>Opens the loudspeaker. Without one the game goes on in silence.</summary>
     public void Start() {
         it = this;
@@ -67,7 +78,7 @@ public sealed unsafe class Sound {
         On = true;
         SDL_PauseAudioDevice(device, 0);
         // The sounds are unpacked beside the first pictures.
-        Task.Run(() => { foreach (var c in clips.Values.SelectMany(x => x)) Unpacked(c); });
+        Unpack();
     }
     [StructLayout(LayoutKind.Sequential)] struct Spec { public int Freq; public ushort Format; public byte Channels, Silence; public ushort Samples, Padding; public uint Size; public nint Callback, User; }
     [DllImport("SDL2")] static extern int SDL_InitSubSystem(uint flags);
@@ -137,6 +148,7 @@ public sealed unsafe class Sound {
     }
 
     // ---- to be played ---------------------------------------------------------------------------------
+    public bool Knows(string name) => clips.ContainsKey(name);
     /// <summary>
     /// Plays a sound, one of its recordings if there are several. `delay`: in ms; `land`: instead of that, when a played card
     /// touches the table; `pan`: from the left (−1) to the right (1); `tag`: whose it is, to cut it short.
@@ -158,7 +170,13 @@ public sealed unsafe class Sound {
     /// <summary>What a character's move sounds like (cardsounds.ts), from now on; `x`: how far right its card lies (0 to 1).</summary>
     public void Card(Engine.Card c, float x, object? tag = null) => Play($"card/{Art.Key(c)}", pan: Math.Clamp((x - .5f) * .9f, -.45f, .45f), tag: tag);
     /// <summary>Fades out what was played with this tag: its card has been taken away. Null: everything that is still to come.</summary>
-    public void Hush(object? tag) { lock (gate) foreach (var v in voices) if (tag is null ? v.Start > clock : v.Tag == tag) v.Stop = true; }
+    public void Hush(object? tag) {
+        lock (gate) foreach (var v in voices) if (tag is null ? v.Start > clock : v.Tag == tag) {
+            // The music had stepped aside for it: it comes back.
+            if (!v.Stop && v.Start <= clock && v.Clip.Duck is not null) duckedUntil = Math.Min(duckedUntil, clock + Rate / 5);
+            v.Stop = true;
+        }
+    }
 
     public enum Tune { Menu, Game }
     public Tune Scene = Tune.Menu;

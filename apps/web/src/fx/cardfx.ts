@@ -7,6 +7,7 @@ import { artKey } from '../art/cardart.ts';
 import { suitColours } from '../art/Pixel.tsx';
 import { reducedMotion } from '../art/motion.ts';
 import { FOOT, moveOf } from '../art/moves.ts';
+import { rectOf } from '../rect.ts';
 
 const INK = '#1d1622';
 const TAU = Math.PI * 2;
@@ -199,7 +200,7 @@ function paint() {
   shows = shows.filter((q) => q.until > t && q.el.isConnected);
   g.globalCompositeOperation = 'destination-out';
   for (const { el } of shows) {
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     g.drawImage(el, r.left / cell, r.top / cell, r.width / cell, r.height / cell);
   }
   g.globalCompositeOperation = 'source-over';
@@ -674,7 +675,7 @@ export const quake = (card: Card): 0 | 1 | 2 => (reducedMotion() ? 0 : (QUAKE[ar
 /** Plays the effects of a card's show, which starts now. `puppet` is the canvas its character moves on. */
 export function cardShowFx(card: Card, el: Element, puppet?: HTMLCanvasElement) {
   const make = EFFECTS[artKey(card)];
-  const rect = el.getBoundingClientRect();
+  const rect = rectOf(el);
   if (!make || reducedMotion() || !rect.width || !stage((rect.width / 48) * moveOf(card).pop)) return;
   if (puppet) shows.push({ el: puppet, until: performance.now() + moveOf(card).ms });
   make(new Fx(card, rect));
@@ -695,6 +696,32 @@ export function scoreEffect(x: number, y: number, gain: boolean) {
   for (let i = 0; i < n; i++) {
     if (gain) add({ kind: 'sprite', im, x: x / cell, y: y / cell, vx: rnd(-100, 100) / cell, vy: rnd(-300, -150) / cell, g: 640 / cell, max: rnd(0.65, 0.95), rot: rnd(0, TAU), vr: rnd(-8, 8), size: 2.4 / cell });
     else add({ kind: 'puff', x: (x + rnd(-14, 14)) / cell, y: (y + rnd(-6, 6)) / cell, vx: rnd(-40, 40) / cell, vy: rnd(-70, -20) / cell, r0: 4 / cell, r1: rnd(7, 13) / cell, ramp: SMOKE, max: rnd(0.5, 0.9) });
+  }
+}
+
+const PAPER = { main: '#ecdcb3', dark: '#94795a', light: '#c9a96e', tint: '#fffdf2' };
+const KEPT: Ramp = ['#fffbe0', '#d6f29a', '#8fd05a', '#4c9a3f'];
+/**
+ * A bid at a player's plate (D-105). `exact`: it is reached, sparks fly off its sides. `broken`: bits of the plate
+ * fall. `made` (at the sign over the results): paper and stars fly up to both sides.
+ */
+export function bidEffect(at: Element, kind: 'exact' | 'broken' | 'made') {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const px = (v: number) => v / cell;
+  if (kind === 'exact') {
+    for (let i = 0; i < 24; i++) add({ kind: 'spark', x: px(i % 3 ? (i % 2 ? r.left : r.right) + rnd(-3, 3) : rnd(r.left, r.right)), y: px(i % 3 ? rnd(r.top, r.bottom) : r.bottom), vx: px((i % 3 ? (i % 2 ? -1 : 1) : 0) * rnd(20, 120)), vy: px(rnd(-130, -40)), life: -rnd(0, 0.2), max: rnd(0.4, 0.8), size: px(10), w: 2, ramp: KEPT, outline: false });
+  } else if (kind === 'broken') {
+    const x = r.left + r.width * 0.55;
+    const y = r.top + r.height * 0.7;
+    for (let i = 0; i < 20; i++) add({ kind: 'sprite', im: sprite(i % 3 ? 'scrap' : 'chip', PAPER), x: px(x + rnd(-24, 60)), y: px(y + rnd(-14, 14)), vx: px(rnd(-130, 150)), vy: px(rnd(-210, -40)), g: px(640), max: rnd(0.6, 1.1), rot: rnd(0, TAU), vr: rnd(-10, 10), size: px(rnd(1.4, 2.8)) });
+    for (let i = 0; i < 7; i++) add({ kind: 'puff', x: px(x + rnd(-20, 40)), y: px(y + rnd(-8, 8)), vx: px(rnd(-40, 40)), vy: px(rnd(-40, -5)), r0: px(3), r1: px(rnd(6, 11)), ramp: DUST, max: rnd(0.4, 0.7) });
+  } else {
+    for (const side of [-1, 1]) for (let i = 0; i < 26; i++) {
+      const c = { ...PAPER, main: PARTY[i % PARTY.length]!, light: PARTY[(i + 2) % PARTY.length]! };
+      add({ kind: 'sprite', im: sprite(i % 6 ? 'scrap' : 'star', c), x: px(r.left + r.width / 2 + side * r.width * 0.46), y: px(r.top + r.height * rnd(0.3, 0.8)), vx: px(side * rnd(20, 260)), vy: px(rnd(-430, -140)), g: px(520), drag: 0.8, life: -rnd(0, 0.18), max: rnd(0.9, 1.7), rot: rnd(0, TAU), vr: rnd(-10, 10), size: px(i % 6 ? rnd(1.8, 3) : rnd(1.6, 2.4)) });
+    }
   }
 }
 

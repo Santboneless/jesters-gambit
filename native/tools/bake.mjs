@@ -1,7 +1,10 @@
 // Takes the art over from the web version, so that it is drawn only once: the cards with their characters and moves, the
 // room around the table, the night of the title page, frames and icons. Run it after changing any of them:
-//   node native/tools/bake.mjs        → Game/data/art.bin, effects.bin and the fonts
+//   node native/tools/bake.mjs              → Game/data/art.bin, effects.bin, and the same two for every other theme
+//   node native/tools/bake.mjs clockwork    → only that theme's: art-clockwork.bin, effects-clockwork.bin
+// Every time also looks.bin: what the themes are called, and the palette on the button that opens them.
 // It opens the web app's own modules in a browser (browser.mjs) and lets them paint. The sounds: sounds.mjs.
+// art.bin holds what all themes share and the Old Kingdom. A theme's file holds only what is different in it (D-115).
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
 import { inWebApp } from './browser.mjs';
@@ -12,9 +15,20 @@ mkdirSync(out, { recursive: true });
 /** The shapes of a window the room is painted for; the nearest is used. Never narrower than 1366 or lower than 768 (Layout.cs). */
 const SHAPES = [[1366, 1024], [1366, 854], [1366, 768], [1536, 768], [1820, 768]];
 
-const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
+/** Everything of one look, painted in a page of its own, so that it doesn't matter which others are painted too. */
+const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
-  const [cards, moves, pixel, data, room, hall, sky, faces, fx] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts'].map(load));
+  const [cards, moves, pixel, data, room, hall, sky, faces, fx, crack] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts', 'art/crack.ts'].map(load));
+  // Another look puts its moves and effects beside the old ones ("clockwork:7"), and its colours on the page.
+  const theme = look === 'medieval' ? null : await load('art/theme.ts');
+  if (theme) await theme.setLook(look);
+  const pack = theme?.PACKS[look] ?? { cards: cards.CARDS, codes: cards.CODES, fixed: cards.FIXED };
+  const skin = pack.skin;
+  const mine = (k) => (theme ? `${look}:${k}` : k);
+  const missing = Object.keys(cards.CARDS).filter((k) => !pack.cards[k]);
+  if (missing.length) throw new Error(`${look} has no cards ${missing.join(', ')}`);
+  const table = skin?.table ?? hall.OLD_TABLE;
+  const emblem = skin?.emblem ?? data.EMBLEM;
   const pictures = [];
   const add = (name, img) => {
     let s = '';
@@ -45,8 +59,8 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
   const N = 120;
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const deck = {};
-  for (const [k, v] of Object.entries(cards.CARDS)) {
-    const mv = moves.MOVES[k];
+  for (const [k, v] of Object.entries(pack.cards)) {
+    const mv = moves.MOVES[mine(k)];
     const tracks = {};
     for (const n of new Set(['all', ...v.parts.map((q) => q.n)])) {
       if (!mv.parts[n]) continue;
@@ -77,7 +91,7 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
     glow: (x, y, rad, col, o = {}) => ({ x, y, rad, ramp: [col], ...o }), cracks: (x, y, n, o) => ({ x, y, n, ...o }), shout: (name, x, y, o) => ({ name, x, y, ...o }),
   };
   const record = (key) => {
-    const mv = moves.MOVES[key];
+    const mv = moves.MOVES[mine(key)];
     const f = Object.create(fx.Fx.prototype);
     const calls = [];
     const plans = [];
@@ -87,7 +101,7 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
       const { life, ...o } = shape(...a);
       calls.push(JSON.parse(JSON.stringify({ t: Math.round(t), is: what, back: f.back || undefined, life: both(life), ...o }), (_, v) => (typeof v === 'number' ? r3(v) : v)));
     };
-    fx.EFFECTS[key](f);
+    fx.EFFECTS[mine(key)](f);
     while (plans.length) {
       plans.sort((a, b) => a[0] - b[0]);
       const [ms, fn] = plans.shift();
@@ -96,7 +110,9 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
     }
     return calls;
   };
-  const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[k] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
+  const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[mine(k)] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
+
+  grid('crack', crack.crackRows(), { K: crack.CRACK.line, L: crack.CRACK.edge });
 
   // ---- the room around the table, for some shapes of the window; in battles the table lies lower
   const P = 3;
@@ -112,27 +128,29 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
     const b = ((bottom - top + (h - 24 - bottom + 12)) * 1.03 - far) / 2;
     const s = room.stageOf(W, H, { x: (w / 2 - PAD) / P, y: (top + far + b - PAD) / P, a: Math.min((w - 56) / 2 - 12, b * 1.9) / P, b: b / P }, ((top + bottom) / 2 - PAD) / P);
     const name = `room/${w}x${h}${battle ? 'b' : ''}`;
-    add(name, room.paintScene(s, hall.OLD_TABLE, data.EMBLEM));
-    const live = (hall.OLD_TABLE.room.live?.(s) ?? []).flatMap((l, i) => {
+    add(name, room.paintScene(s, table, emblem));
+    const live = (table.room.live?.(s) ?? []).flatMap((l, i) => {
       const x = Math.max(0, l.x - (l.x & 1));
       const y = Math.max(0, l.y);
       const box = { x, y, w: Math.min(W, l.x + l.w) - x, h: Math.min(H, l.y + l.h) - y };
       if (box.w <= 0 || box.h <= 0) return [];
-      for (let f = 0; f < l.frames; f++) add(`${name}/${i}/${f}`, room.paintScene(s, hall.OLD_TABLE, data.EMBLEM, box, f / l.frames));
+      for (let f = 0; f < l.frames; f++) add(`${name}/${i}/${f}`, room.paintScene(s, table, emblem, box, f / l.frames));
       return [{ i, x, y, frames: l.frames, ms: l.ms, jumpy: !!l.jumpy }];
     });
     rooms.push({ w, h, battle, live });
   }
 
   // ---- the night of the title page
-  const night = sky.paintNight(640, 256, 'medieval', 0.66, 0.36);
+  const night = sky.paintNight(640, 256, look, 0.66, 0.36);
   for (const k of ['still', 'front']) add(`night/${k}`, night[k].getContext('2d').getImageData(0, 0, 640, 256));
 
   // ---- frames, icons, textures
-  const flag = (c) => ({ ...data.STONE_PALETTE, F: data.SUIT_COLOURS[c].main, f: data.SUIT_COLOURS[c].dark });
-  grid('tower/left', data.TOWER, flag('crimson'));
-  grid('tower/right', data.TOWER.map((r) => [...r.padEnd(64, '.')].reverse().join('')), flag('azure'));
-  grid('emblem', data.EMBLEM);
+  const tower = skin?.tower ?? data.TOWER;
+  const flag = (c) => ({ ...(skin?.towerPalette ?? data.STONE_PALETTE), F: data.SUIT_COLOURS[c].main, f: data.SUIT_COLOURS[c].dark });
+  grid('tower/left', tower, flag('crimson'));
+  grid('tower/right', tower.map((r) => [...r.padEnd(64, '.')].reverse().join('')), flag('azure'));
+  grid('emblem', emblem, skin?.brass);
+  if (skin) grid('cog', skin.cog, skin.brass);
   grid('bot', data.BOT_ICON);
   grid('coin', data.DEALER_COIN);
   grid('d20', data.D20, { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y: '#b8862b', u: '#8a5f14' });
@@ -163,38 +181,90 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
     g.drawImage(img, 0, 0);
     add(`tex/${t}`, g.getImageData(0, 0, img.width, img.height));
   }
-  const { stars, windows, smoke, flags, look, ground } = night;
-  const portraits = { size: [faces.PORTRAIT.w, faces.PORTRAIT.h], else: faces.FACE_ELSE, ...Object.fromEntries(Object.entries(faces.FACES).filter(([k]) => !k.includes(':'))) };
-  return { effects, info: { faces: portraits, codes: cards.CODES, fixed: cards.FIXED, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: look.lit, cloud: look.cloud, flag: look.flag, mist: look.sky[5] } }, pictures };
-}, SHAPES);
+  const { stars, windows, smoke, flags, look: air, ground } = night;
+  const portraits = { size: [faces.PORTRAIT.w, faces.PORTRAIT.h], else: faces.FACE_ELSE, ...Object.fromEntries(Object.entries(faces.FACES).flatMap(([k, v]) => (theme ? k.startsWith(`${look}:`) : !k.includes(':')) ? [[k.split(':').at(-1), v]] : [])) };
+  const info = { faces: portraits, codes: pack.codes, fixed: pack.fixed, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: air.lit, cloud: air.cloud, flag: air.flag, mist: air.sky[5] } };
+  if (!theme) return { effects, info, pictures };
+
+  // ---- what only another look has to say: its colours, and what stands and turns beside the menus. Asked of the page itself,
+  // so that the numbers stay in its style sheet (look.css).
+  delete info.suits; // the same in every look
+  if (night.hands) info.night.hands = night.hands;
+  const hex = (c) => `#${c.match(/[\d.]+/g).slice(0, 3).map((v) => Number(v).toString(16).padStart(2, '0')).join('')}`;
+  const show = (html) => { const el = document.body.appendChild(document.createElement('div')); el.innerHTML = html; return el; };
+  const of = (el, sel) => getComputedStyle(el.querySelector(sel));
+  const page = show(`<div class="sky"></div><span class="pcard back"><span class="pc-emblem"></span></span>
+    ${['left', 'right'].map((side) => `<div class="tower tower-${side}" style="display: block; width: 1000px"><svg viewBox="0 0 ${tower[0].length} ${tower.length}"></svg>${['one', 'two'].map((n) => `<span class="tower-cog ${n}"></span>`).join('')}</div>`).join('')}`);
+  const colours = Object.fromEntries(['paper', 'paper-light', 'edge', 'wood', 'wood-hover', 'wood-dark', 'plum', 'plum-light', 'night'].map((n) => [n, css.getPropertyValue(`--${n}`).trim()]));
+  const fade = of(page, '.sky').backgroundImage.match(/linear-gradient\((.*)\)$/)[1];
+  const back = of(page, '.pcard.back');
+  const cogs = ['left', 'right'].flatMap((side) => ['one', 'two'].map((n) => {
+    const el = page.querySelector(`.tower-${side} .${n}`);
+    const how = getComputedStyle(el);
+    const part = (v) => r3(v / 1000);
+    return { side, x: part(el.offsetLeft), y: part(el.offsetTop), w: part(el.offsetWidth), seconds: parseFloat(how.animationDuration) * (how.animationDirection === 'reverse' ? -1 : 1), steps: Number(how.animationTimingFunction.match(/\d+/)[0]) };
+  }));
+  info.skin = {
+    colours, cogs, sky: [...fade.matchAll(/(rgb\([^)]*\)) ([\d.]+)/g)].map(([, c, at]) => [Number(at) / 100, hex(c)]),
+    back: { fill: hex(back.backgroundColor), tile: parseFloat(back.backgroundSize), emblem: hex(of(page, '.pc-emblem').backgroundColor) },
+  };
+  return { effects, info, pictures };
+}, { SHAPES, look });
 
 // ---- one file: the words and numbers, then every picture as an index into its own colours (or as it is, with too many)
-const parts = [];
-const int = (v, bytes = 4) => { const b = Buffer.alloc(bytes); b.writeUIntLE(v, 0, bytes); parts.push(b); };
-const text = (s) => { const b = Buffer.from(s); int(b.length); parts.push(b); };
-text(JSON.stringify(info));
-int(pictures.length);
-for (const { name, w, h, px } of pictures) {
-  const raw = Buffer.from(px, 'base64');
-  const colours = new Map();
-  const at = Buffer.alloc(w * h);
-  for (let i = 0; i < w * h; i++) {
-    const c = raw[i * 4 + 3] ? raw.readUInt32LE(i * 4) : 0;
-    if (!colours.has(c)) colours.set(c, colours.size);
-    at[i] = colours.get(c) & 255;
+function pack(info, pictures) {
+  const parts = [];
+  const int = (v, bytes = 4) => { const b = Buffer.alloc(bytes); b.writeUIntLE(v, 0, bytes); parts.push(b); };
+  const text = (s) => { const b = Buffer.from(s); int(b.length); parts.push(b); };
+  text(JSON.stringify(info));
+  int(pictures.length);
+  for (const { name, w, h, px } of pictures) {
+    const raw = Buffer.from(px, 'base64');
+    const colours = new Map();
+    const at = Buffer.alloc(w * h);
+    for (let i = 0; i < w * h; i++) {
+      const c = raw[i * 4 + 3] ? raw.readUInt32LE(i * 4) : 0;
+      if (!colours.has(c)) colours.set(c, colours.size);
+      at[i] = colours.get(c) & 255;
+    }
+    text(name);
+    int(w, 2);
+    int(h, 2);
+    if (colours.size > 256) { int(0, 2); parts.push(raw); continue; }
+    int(colours.size, 2);
+    for (const c of colours.keys()) int(c);
+    parts.push(at);
   }
-  text(name);
-  int(w, 2);
-  int(h, 2);
-  if (colours.size > 256) { int(0, 2); parts.push(raw); continue; }
-  int(colours.size, 2);
-  for (const c of colours.keys()) int(c);
-  parts.push(at);
+  const whole = Buffer.concat(parts);
+  return { packed: deflateSync(whole, { level: 9 }), size: whole.length };
 }
-const whole = Buffer.concat(parts);
-const packed = deflateSync(whole, { level: 9 });
-writeFileSync(new URL('art.bin', out), packed);
-const played = deflateSync(JSON.stringify(effects), { level: 9 });
-writeFileSync(new URL('effects.bin', out), played);
-console.log(`the effects: ${(played.length / 1024).toFixed(0)} KB`);
-console.log(`${Object.keys(info.cards).length} cards, ${pictures.length} pictures: ${(packed.length / 1024).toFixed(0)} KB (${(whole.length / 1048576).toFixed(1)} MB unpacked)`);
+function write(name, { info, pictures, effects }) {
+  const { packed, size } = pack(info, pictures);
+  writeFileSync(new URL(`art${name}.bin`, out), packed);
+  const played = deflateSync(JSON.stringify(effects), { level: 9 });
+  writeFileSync(new URL(`effects${name}.bin`, out), played);
+  console.log(`effects${name}.bin: ${(played.length / 1024).toFixed(0)} KB`);
+  console.log(`art${name}.bin: ${Object.keys(info.cards).length} cards, ${pictures.length} pictures: ${(packed.length / 1024).toFixed(0)} KB (${(size / 1048576).toFixed(1)} MB unpacked)`);
+}
+
+// ---- the list to choose from
+const { looks, icon } = await inWebApp(async () => {
+  const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
+  const [theme, picker] = await Promise.all(['art/theme.ts', 'lookpicker.tsx'].map(load));
+  const rows = picker.THEME_ICON;
+  const dots = rows.flatMap((r) => [...r].flatMap((ch) => (ch === '.' ? [0, 0, 0, 0] : [...[1, 3, 5].map((i) => parseInt(picker.THEME_COLOURS[ch].slice(i, i + 2), 16)), 255])));
+  return { looks: Object.entries(theme.LOOKS).map(([id, l]) => ({ id, ...l })), icon: { name: 'icon/theme', w: rows[0].length, h: rows.length, px: btoa(String.fromCharCode(...dots)) } };
+});
+writeFileSync(new URL('looks.bin', out), pack(looks, [icon]).packed);
+const THEMES = looks.map((l) => l.id).filter((id) => id !== 'medieval');
+const asked = process.argv.slice(2);
+const wanted = asked.length ? asked : ['medieval', ...THEMES];
+for (const w of wanted) if (w !== 'medieval' && !THEMES.includes(w)) throw new Error(`there is no theme "${w}"; there are: medieval, ${THEMES.join(', ')}`);
+// Always painted, because the others leave out what is the same in it.
+const old = await paint('medieval');
+if (wanted.includes('medieval')) write('', old);
+const known = new Map(old.pictures.map((p) => [p.name, p.px]));
+for (const id of THEMES.filter((t) => wanted.includes(t))) {
+  const all = await paint(id);
+  write(`-${id}`, { ...all, pictures: all.pictures.filter((p) => known.get(p.name) !== p.px) });
+}

@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExtremeView, PlayerView } from '@wizard/game-engine';
-import type { RoomView, ServerMessage } from '@wizard/shared-types';
+import type { GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -154,6 +154,31 @@ describe('lobby', () => {
     assert.equal(cfg.deckSize, 56);
     assert.equal(cfg.rounds, 5);
     assert.equal(parseMessage({ t: 'settings', settings: { ...DEFAULT_SETTINGS, extraColours: 3 } }), null);
+  });
+
+  test('a short game (NEW-9): the rounds follow the number of players; a number typed in wins', () => {
+    const rounds = (players: number, patch: Partial<GameSettings>) => {
+      const { mgr, clients } = setup(players);
+      mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, ...patch } });
+      startGame(mgr, clients);
+      return clients[1]!.view!.config.rounds;
+    };
+    assert.deepEqual([3, 4, 5, 6].map((n) => rounds(n, { short: true })), [10, 9, 8, 7]);
+    assert.deepEqual([3, 4, 5, 6].map((n) => rounds(n, {})), [20, 15, 12, 10]);
+    assert.equal(rounds(4, { short: true, rounds: 3 }), 3);
+    assert.equal(rounds(6, { short: true, cardsPerColour: 5 }), 4, 'a small deck: no more rounds than it has cards for');
+
+    // Chosen with two players in the room; the third one changes how many rounds are right.
+    const { mgr, clients } = setup(2);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, short: true } });
+    assert.equal(clients[1]!.room.settings.short, true, 'guests see what the host chose');
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    startGame(mgr, clients);
+    assert.equal(clients[1]!.view!.config.rounds, 10);
+
+    const { short: _, ...older } = DEFAULT_SETTINGS;
+    const parsed = parseMessage({ t: 'settings', settings: older });
+    assert.equal(parsed?.t === 'settings' && parsed.settings.short, false, 'older clients do not send it');
   });
 
   const playRoundOne = (mgr: RoomManager, clients: FakeClient[]) => {
@@ -548,6 +573,44 @@ describe('durable rooms (H01)', () => {
     assert.equal(back[0]!.view!.players.filter((p) => p.bid !== null).length, 2);
   });
 
+  test('statistics (D-110): one id per game, the same after a reload and a restart; rounds a bot played are marked', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    const id = clients[0]!.last('game')!.gameId;
+    assert.match(id!, /^[\w-]{12}$/);
+    for (const c of clients) assert.deepEqual([c.last('game')!.gameId, c.last('game')!.botRounds], [id, []]);
+    // A bot plays round 1 for the third player.
+    mgr.disconnect(clients[2]!);
+    const here = new Map(clients.slice(0, 2).map((c) => [c.me, c]));
+    for (let i = 0; i < 20 && clients[0]!.view!.phase !== 'roundOver'; i++) {
+      const c = here.get(clients[0]!.view!.currentPlayer!);
+      if (!c) fireTimers();
+      else if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+      else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+    }
+    assert.equal(clients[0]!.view!.phase, 'roundOver');
+    const next = restart(mgr);
+    const back = clients.map((c) => resume(next, c));
+    assert.deepEqual(back.map((c) => c.last('game')!.gameId), [id, id, id]);
+    assert.deepEqual(back.map((c) => c.last('game')!.botRounds), [[], [], [1]]);
+    // The next game in the same room is another one.
+    next.handle(back[0]!, { t: 'backToLobby' });
+    assert.equal(back[0]!.last('game')!.gameId, undefined);
+    startGame(next, back);
+    assert.match(back[2]!.last('game')!.gameId!, /^[\w-]{12}$/);
+    assert.notEqual(back[2]!.last('game')!.gameId, id);
+    assert.deepEqual(back[2]!.last('game')!.botRounds, []);
+    // A game saved by an older server has no id, and goes on without one.
+    const old = JSON.parse(JSON.stringify(next.snapshot()));
+    delete old[0].gameId;
+    for (const s of old[0].seats) delete s.botRounds;
+    const later = newManager();
+    later.restore(old);
+    const again = resume(later, back[1]!);
+    assert.equal(again.view!.round, 1);
+    assert.equal(again.last('game')!.gameId, undefined);
+  });
+
   test('a restart during the round break deals the next round after a new break', () => {
     const { mgr, clients } = setup(3);
     startGame(mgr, clients);
@@ -674,6 +737,14 @@ describe('error reporting (O02)', () => {
     const reports = logs.filter((l) => l.startsWith('[client error]'));
     assert.equal(reports.length, 5);
     assert.equal(reports[0], `[client error] [${code}] Ana: boom 0 next line`);
+  });
+
+  test('every control character becomes a space, so a client cannot forge log lines; other characters stay', () => {
+    const logs: string[] = [];
+    const { mgr, clients, code } = setup(1, { log: (m) => logs.push(m) });
+    mgr.handle(clients[0]!, { t: 'report', message: 'a\x00b\x1b[2Jc\r\nd\x1fe-f @^_ ü' });
+    const reports = logs.filter((l) => l.startsWith('[client error]'));
+    assert.deepEqual(reports, [`[client error] [${code}] Ana: a b [2Jc  d e-f @^_ ü`]);
   });
 });
 

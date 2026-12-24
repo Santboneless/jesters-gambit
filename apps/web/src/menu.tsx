@@ -12,8 +12,9 @@ import { EMBLEM } from './art/data.ts';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
 import { bodyClass } from './shell.tsx';
 import { fullScreen } from './platform.ts';
+import { ControllerList, PadButton, PadIcon } from './controllerhints.tsx';
 import { KeyCap, KeyList } from './keycaps.tsx';
-import { useKeys } from './keys.ts';
+import { fromController, useController, useKeys } from './keys.ts';
 import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -132,7 +133,9 @@ export function GameMenu({ options, scoreboard, rules }: {
     ...(options.lesson ? {} : { s: () => go('scores') }),
     k: () => go('keys'),
   };
-  useKeys({ ...keys, Escape: () => go('main'), h: showRules, '?': showRules });
+  // A controller has a button of its own for the Menu; its button to go back only goes back.
+  useKeys({ ...keys, Escape: () => (fromController() ? false : go('main')), Start: () => go('main'), h: showRules, '?': showRules });
+  const pad = useController();
 
   return (
     <>
@@ -159,7 +162,7 @@ export function GameMenu({ options, scoreboard, rules }: {
         <Modal title="Menu" onClose={close} className="game-menu" keys={keys}>
           <p className="menu-sub muted">{options.title}</p>
           <nav className="menu-list" aria-label="Game menu">
-            <button className="primary" data-autofocus onClick={close}>Resume game<KeyCap>Esc</KeyCap></button>
+            <button className="primary" data-autofocus onClick={close}>Resume game<KeyCap>Esc</KeyCap><PadButton name="Start" /></button>
             {askAgain && <button onClick={askAgain} aria-keyshortcuts="R">{options.again?.label ?? 'New game'}<KeyCap>R</KeyCap></button>}
             {options.onEndForAll && <button onClick={() => go('end')}>End game for everyone</button>}
             <button onClick={leave} aria-keyshortcuts="Q">{options.lesson ? 'Leave the lesson' : 'Main menu'}<KeyCap>Q</KeyCap></button>
@@ -168,7 +171,7 @@ export function GameMenu({ options, scoreboard, rules }: {
             {howToPlay && <button className="menu-tile" onClick={howToPlay}><Sprite rows={EMBLEM} size={26} smooth />How to play</button>}
             {!isClassic() && <button className="menu-tile" onClick={() => go('theme')}><Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth />Theme</button>}
             <FullScreenTile />
-            <button className="menu-tile for-keys" title="K" aria-keyshortcuts="K" onClick={() => go('keys')}><KeyboardIcon />Keyboard</button>
+            <button className="menu-tile for-keys" title="K" aria-keyshortcuts="K" onClick={() => go('keys')}>{pad ? <><PadIcon />Controller</> : <><KeyboardIcon />Keyboard</>}</button>
           </div>
         </Modal>
       )}
@@ -183,8 +186,8 @@ export function GameMenu({ options, scoreboard, rules }: {
       )}
 
       {view === 'keys' && (
-        <Modal title="Keyboard" onClose={close} className="game-menu keys-help" keys={{ k: close }}>
-          <KeyList again={options.onNewGame ? (options.again?.label ?? 'New game') : null} />
+        <Modal title={pad ? 'Controller' : 'Keyboard'} onClose={close} className="game-menu keys-help" keys={{ k: close }}>
+          {pad ? <ControllerList /> : <KeyList again={options.onNewGame ? (options.again?.label ?? 'New game') : null} />}
           <div className="modal-actions">
             <button onClick={back}>Menu</button>
             <button className="primary" data-autofocus onClick={close}>Resume game</button>

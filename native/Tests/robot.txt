@@ -1,5 +1,7 @@
 # The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
+# (Somebody new meets the Jester first: that comes at the end.)
 seed 11
+known
 record
 wait 2500
 memory
@@ -7,6 +9,13 @@ shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
+# Your statistics: nothing yet, and back again.
+key up
+key enter
+wait 300
+shot 2-no-statistics
+key esc
+wait 300
 key right
 key enter
 wait 200
@@ -17,23 +26,92 @@ key 1
 key space
 until card:*
 key 1
-shot 2-table
+shot 3-table
 key enter
 until next
 wait 1200
-shot 3-results
+shot 4-results
 key s
-shot 4-scoreboard
+shot 5-scoreboard
 key esc
 key h
 wait 200
-shot 5-rules
+shot 6-rules
 key esc
 key q
 wait 100
 key q
+# With a controller alone: free play, a line to type in that holds nobody, a round, the Menu.
+until story
+pad stick-right
+pad bottom
+until start
+pad l
+pad bottom
+until done
+pad d-up
+pad bottom
+shot 7-controller-options
+pad bottom
+pad right
+until start
+# (a direction that is held goes on)
+pad d-up down
+wait 700
+pad d-up up
+pad d-up
+pad bottom
+shot 8-controller-setup
+pad right
+until story
+pad d-right
+pad bottom
+until start
+# Held while the next screen comes up: it presses nothing there.
+pad bottom down
+until bid:*
+pad bottom up
+wait 3000
+pad d-right
+pad d-left
+shot 9-controller-bid
+pad bottom
+until card:*
+wait 200
+shot 10-controller-card
+pad bottom
+until next
+unplug
+wait 1200
+pad bottom
+until bid:*
+wait 3000
+pad left
+wait 200
+shot 11-controller-rules
+pad right
+pad select
+shot 12-controller-list
+pad start
+pad top
+pad right
+pad start
+wait 100
+shot 13-controller-menu
+pad d-down
+pad d-down
+pad bottom
+until yes
+pad bottom
+until story
 # Everything at once, six players.
+# A short game with one click, and back.
 click free
+click length:short
+wait 100
+shot 14-short-game
+click length:full
+# Everything at once, six players.
 click more
 click mod:Wheel
 click mod:HalfBlind
@@ -45,7 +123,7 @@ click mod:Chaos
 click per
 type 99
 key enter
-shot 6-options
+shot 15-options
 click per
 key back
 key enter
@@ -55,14 +133,14 @@ click bots+
 click start
 play 4
 wait 1500
-shot 7-all-modes
+shot 16-all-modes
 click next
 wait 6500
-shot 8-half-blind
+shot 17-half-blind
 tie
 wait 5000
 until pick:*
-shot 9-dice
+shot 18-dice
 click pick:*
 key esc
 key q
@@ -72,27 +150,283 @@ key q
 click story
 click at:Easy
 click boss:goblin
-wait 1700
-shot 10-boss
+# He makes an entrance: his card flies in, bursts, and he says his name.
+wait 300
+shot 19-card
+wait 650
+shot 20-burst
+wait 900
+shot 21-name
+until fight
+wait 500
+shot 22-boss
+# You against him.
 click fight
+wait 900
+shot 23-versus
 play
 wait 3500
-shot 11-battle
+shot 24-battle
 click list
 wait 400
-shot 12-story
+shot 25-story
+# The second time he is quick about it, and a click or any key is enough to see no more of it.
+click boss:goblin
+wait 500
+shot 26-again
+key x
+until fight
+wait 100
+shot 27-skipped
+click back
+click boss:goblin
+wait 250
+tap
+until fight
+click fight
+wait 400
+tap
+until menu
+wait 100
+shot 28-versus-skipped
+key q
+wait 100
+key q
+# All nine are beaten: the Wizard comes by himself, once.
+beaten
+click story
+wait 1900
+shot 29-circle
+wait 1900
+shot 30-wizard
+until face
+wait 900
+shot 31-words
+key enter
+until fight
+wait 1200
+shot 32-his-page
+# His card there brings him back. Whoever doesn't want to wait gets his words at once.
+click card
+wait 700
+tap
+until face
+wait 300
+shot 33-words-at-once
+click face
+until fight
+key esc
+wait 300
 memory
+# The daily deal, on a date of its own: begun, left, and finished after midnight. It counts once.
+date 2026-12-24
+key esc
+wait 300
+shot 34-solo
+click daily
+play 2
+click next
+until bid:*
+wait 300
+shot 35-daily
+key q
+wait 100
+shot 36-daily-leave
+key q
+date 2026-12-25
+wait 300
+shot 37-solo-yesterday
+click daily
+until bid:*
+play
+wait 2000
+click copy
+shot 38-daily-result
+copied Jester's Gambit, 24 Dec:
+click home
+date 2026-12-24
+wait 300
+shot 39-solo-played
+click daily
+click again
+until bid:*
+shot 40-daily-no-score
+key q
+wait 100
+key q
 # Sound: its panel, and off and on again.
 click sound
 wait 200
-shot 13-sound
+shot 41-sound
 key esc
 key m
 key m
+# Your statistics after these games: the round with the keyboard, the battle and the day's deal once, not the one with teams and chaos.
+click stats
+wait 300
+shot 42-statistics
+# From zero: Enter alone deletes nothing.
+key right
+key right
+key enter
+wait 200
+shot 43-from-zero
+key enter
+until zero
+click zero
+click yes
+wait 200
+shot 44-zero-again
+key esc
+wait 300
+# Less motion: switched on, a round of play and its results, switched off again in the Menu.
+click calm
+click free
+click start
+play 1
+wait 1200
+shot 45-less-motion
+key esc
+wait 100
+shot 46-menu
+click calm
+key esc
+key q
+wait 100
+key q
+# The other theme, chosen with the keyboard alone: its page, story, a boss, and a round against it.
+wait 500
+key down
+key down
+key right
+key right
+key enter
+until look:clockwork
+wait 200
+key right
+wait 100
+shot 47-theme
+key enter
+wait 200
+key down
+key enter
+wait 200
+shot 48-clockwork
+click story
+wait 300
+shot 49-its-story
+click boss:witch
+wait 5000
+shot 50-its-boss
+click fight
+until bid:*
+wait 1000
+key h
+wait 200
+shot 51-its-rules
+key esc
+play 1
+wait 3500
+shot 52-its-battle
+# Back to the old one in the middle of the battle: names, cards and room change, the battle goes on.
+key esc
+click theme
+until look:medieval
+click look:medieval
+wait 200
+shot 53-theme-in-game
+click done
+wait 300
+shot 54-old-again
+click next
+play 1
+memory
 # What some characters throw about.
 show 13 300
-shot 14-dragon
+shot 55-dragon
 show wizard 200
-shot 15-wizard
+shot 56-wizard
 show 30 250
-shot 16-titan
+shot 57-titan
+# Somebody new meets the Jester, who shows the game: with the keyboard alone, and with a wrong answer.
+newcomer
+wait 2500
+key enter
+wait 2200
+shot 58-welcome
+key enter
+wait 9000
+key space
+until bid:0
+wait 1000
+key 0
+key space
+wait 5000
+shot 59-wrong-answer
+key 1
+key space
+wait 5000
+shot 60-lesson
+learn
+# The last lesson, played to the end, and the lesson of a mode, back to where it was started.
+lesson yours
+learn
+wait 600
+shot 61-how-to-play
+click go:sidebets
+wait 500
+key right
+key right
+key enter
+until coach
+learn
+wait 600
+shot 62-chapter
+key esc
+wait 300
+# From a game and back: nobody plays meanwhile.
+click free
+click start
+until bid:*
+key esc
+click guide
+wait 400
+key end
+wait 600
+key up
+shot 63-from-the-table
+key esc
+until bid:*
+wait 500
+shot 64-back
+# The parts of one day together, with a controller: How to play rolls with the right stick, any button ends an entrance, and the day's deal can't be started again.
+key q
+wait 100
+key q
+until guide
+click guide
+wait 400
+pad d-down
+pad right-down down
+wait 1200
+pad right-down up
+wait 400
+shot 65-guide-controller
+pad right
+until story
+click story
+click boss:witch
+wait 300
+pad bottom
+until fight
+pad right
+wait 300
+pad right
+date 2026-12-30
+until daily
+click daily
+until bid:*
+pad start
+wait 100
+shot 66-daily-menu
+pad right

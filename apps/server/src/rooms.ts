@@ -47,6 +47,7 @@ import {
   BOT_DELAY,
   awaitsMove,
   botDelay,
+  chosenRounds,
   deckOptions,
   turnKey,
   ROUND_BREAK_MS,
@@ -86,6 +87,8 @@ type Seat = {
   standIn: boolean;
   /** Lobby: ready to start. */
   ready: boolean;
+  /** Rounds of this game in which a bot stood in for them (D-110). */
+  botRounds: number[];
 };
 
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
@@ -97,6 +100,8 @@ type Room = {
   status: 'lobby' | 'inGame';
   settings: GameSettings;
   game: AnyGame | null;
+  /** Names the running game for the players' statistics (D-110): random, says nothing about the cards. */
+  gameId: string | null;
   emptySince: number | null;
   /** When the next round is dealt automatically (during a round break). */
   nextRoundAt: number | null;
@@ -167,9 +172,11 @@ export type RoomSnapshot = {
   status: 'lobby' | 'inGame';
   settings: GameSettings;
   game: AnyGame | null;
+  /** Missing in rooms saved before D-110, as are the `botRounds` below: such a game isn't in the statistics. */
+  gameId?: string | null;
   /** The round break was running: the next round is dealt again after a fresh break. */
   roundBreak: boolean;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[] }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[] }[];
 };
 
 // ---- either game: the classic one or Wizard Extreme (EX1) --------------------------------------
@@ -239,8 +246,9 @@ export class RoomManager {
       status: r.status,
       settings: r.settings,
       game: r.game,
+      gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds })),
     }));
   }
 
@@ -259,8 +267,10 @@ export class RoomManager {
         status: snap.status,
         settings: { ...DEFAULT_SETTINGS, ...snap.settings },
         game: snap.game ? (isExtreme(snap.game) ? snap.game : { ...snap.game, duel: snap.game.duel ?? null }) : null,
+        gameId: snap.gameId ?? null,
         seats: snap.seats.map((s) => ({
           ...s,
+          botRounds: s.botRounds ?? [],
           clients: new Set<Client>(),
           disconnectedAt: s.bot ? null : t,
           standIn: false,
@@ -326,7 +336,7 @@ export class RoomManager {
     this.reports.set(client, n);
     if (n > MAX_REPORTS) return;
     const ctx = this.context(client);
-    this.log(`[client error]${ctx ? ` [${ctx.room.code}] ${ctx.seat.name}:` : ''} ${message.replace(/[ -]/g, ' ')}`);
+    this.log(`[client error]${ctx ? ` [${ctx.room.code}] ${ctx.seat.name}:` : ''} ${message.replace(/[\x00-\x1f]/g, ' ')}`);
   }
 
   disconnect(client: Client): void {
@@ -374,6 +384,7 @@ export class RoomManager {
       status: 'lobby',
       settings: { ...DEFAULT_SETTINGS },
       game: null,
+      gameId: null,
       emptySince: null,
       nextRoundAt: null,
       cancelNextRound: null,
@@ -522,6 +533,8 @@ export class RoomManager {
           seed: randomInt(2 ** 32),
         });
       } else {
+      // Rooms saved by an older server may miss newer settings.
+      const s = { ...DEFAULT_SETTINGS, ...room.settings };
       const config = createConfig({
         playerCount: n,
         ...(n === 12 ? { preset: room.settings.preset } : {}),
@@ -529,7 +542,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
-        ...deckOptions({ extraColours: room.settings.extraColours ?? 0, cardsPerColour: room.settings.cardsPerColour ?? null, rounds: room.settings.rounds ?? null }),
+        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, n) }),
         modifiers: {
           halfBlind: room.settings.halfBlind,
           teams: room.settings.teams,
@@ -551,6 +564,8 @@ export class RoomManager {
       return sendError(client, 'BAD_MESSAGE', (e as Error).message);
     }
     room.status = 'inGame';
+    room.gameId = randomBytes(9).toString('base64url');
+    for (const s of room.seats) s.botRounds = [];
     room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
     this.log(`[${room.code}] game started with ${n} players`);
     this.broadcastRoom(room);
@@ -667,6 +682,8 @@ export class RoomManager {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
     }
+    // The dice after the last round are luck, not play.
+    if (away && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
     if (away && !seat.standIn) {
       seat.standIn = true;
       this.log(`[${room.code}] a bot is playing for ${seat.name}`);
@@ -709,8 +726,7 @@ export class RoomManager {
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
-    const view = room.game ? viewOf(room.game, seat.id) : null;
-    client.send(room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view });
+    client.send(this.gameMessage(room, seat));
     this.scheduleBot(room); // cancels a pending stand-in move for this player
   }
 
@@ -803,13 +819,21 @@ export class RoomManager {
   private broadcastGame(room: Room): void {
     for (const seat of room.seats) {
       if (seat.clients.size === 0) continue;
-      const view = room.game ? viewOf(room.game, seat.id) : null;
-      const msg: ServerMessage =
-        room.nextRoundAt !== null ? { t: 'game', view, nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : { t: 'game', view };
+      const msg = this.gameMessage(room, seat);
       for (const c of seat.clients) c.send(msg);
     }
     this.scheduleBot(room);
     this.onChange();
+  }
+
+  /** The game as this seat may see it. */
+  private gameMessage(room: Room, seat: Seat): ServerMessage {
+    return {
+      t: 'game',
+      view: room.game ? viewOf(room.game, seat.id) : null,
+      ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
+      ...(room.game && room.gameId ? { gameId: room.gameId, botRounds: seat.botRounds } : {}),
+    };
   }
 
   private newSeat(name: string): Seat {
@@ -823,6 +847,7 @@ export class RoomManager {
       bot: null,
       standIn: false,
       ready: false,
+      botRounds: [],
     };
     return seat;
   }
@@ -926,7 +951,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
-      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'short' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
       if (s.game !== undefined && s.game !== 'classic' && s.game !== 'extreme') return null;
       // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
       const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
@@ -953,6 +978,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           extraColours: (s.extraColours as number | undefined) ?? 0,
           cardsPerColour: (s.cardsPerColour as number | null | undefined) ?? null,
           rounds: (s.rounds as number | null | undefined) ?? null,
+          short: flag('short'),
         },
       };
     }

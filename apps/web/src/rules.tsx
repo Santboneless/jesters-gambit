@@ -9,9 +9,11 @@ import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
-import { TutorialGame, lessonsDone } from './tutorial.tsx';
+import { TutorialGame } from './tutorial.tsx';
+import { lessonsDone } from './lessons.ts';
 import { reducedMotion } from './art/motion.ts';
 import { hasKeys, useKeys } from './keys.ts';
+import { ControllerList } from './controllerhints.tsx';
 import { KeyList } from './keycaps.tsx';
 import './rules.css';
 
@@ -314,6 +316,10 @@ function BaseRules() {
           your bid <b>exactly</b>. Winning more tricks than you bid is just as bad as winning fewer.
         </p>
         <p>After the last round, the player with the most points wins.</p>
+        <p>
+          At the table your name plate turns <b>green</b> when you have exactly what you bid. From then on you don't want another trick:
+          if your heart starts beating, your card is about to win one. One too many, and the plate <b>cracks</b>.
+        </p>
         <Shot caption="Ana bid 1 and has won 1: on target. Ben bid 0 but already won a trick: he will lose points.">
           <div className="shields">
             <MiniSeat name="Ana" score={60} bid={1} won={1} />
@@ -533,6 +539,11 @@ function BaseRules() {
             <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
           </p>
           <KeyList again="Restart the battle, or a new game" />
+          <p>
+            <b>With a controller</b> it is the same: choosing plays nothing yet. The buttons are named by where they are, because
+            every maker writes something else on them.
+          </p>
+          <ControllerList />
         </Section>
       )}
     </>

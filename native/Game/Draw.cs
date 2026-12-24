@@ -26,13 +26,23 @@ public sealed record Picture(nint T, int W, int H);
 public enum Face { Alagard, Small, Bold }
 
 public sealed unsafe partial class Draw(nint r) {
-    public static readonly Color Ink = "#1d1622", Paper = "#ecdcb3", Light = "#f7ecd2", Cream = "#f3e6c8", White = "#ffffff", Gold = "#f4c542", Muted = "#5e4a2e", Red = "#9b1c12", Crimson = "#7e1d18", Green = "#2f6b2f",
-        Wood = "#7a4e24", Edge = "#c9a96e", Plum = "#2f2350", Blue = "#1b3f80", Black = "#0f0b09";
+    public static readonly Color Ink = "#1d1622", Cream = "#f3e6c8", White = "#ffffff", Gold = "#f4c542", Muted = "#5e4a2e", Red = "#9b1c12", Crimson = "#7e1d18", Green = "#2f6b2f",
+        Blue = "#1b3f80", Black = "#0f0b09";
+    // These are the theme's.
+    public static Color Paper => Art.Worn.Skin.Paper;
+    public static Color Light => Art.Worn.Skin.Light;
+    public static Color Edge => Art.Worn.Skin.Edge;
+    public static Color Wood => Art.Worn.Skin.Wood;
+    public static Color WoodDark => Art.Worn.Skin.WoodDark;
+    public static Color Plum => Art.Worn.Skin.Plum;
+    public static Color PlumOver => Art.Worn.Skin.PlumOver;
     public readonly nint R = r;
     /// <summary>Pixels to a unit, and the size of the window in units.</summary>
     public float K { get; private set; } = 1;
     public float W { get; private set; } = 1366;
     public float H { get; private set; } = 768;
+    /// <summary>Less motion (D-111): nothing shakes, flies or flickers. Whatever moves on the screen asks here.</summary>
+    public bool Calm;
     /// <summary>Everything is moved by this much (the table shakes).</summary>
     public float Dx, Dy;
     float zoom = 1, zx, zy, alpha = 1;
@@ -46,7 +56,8 @@ public sealed unsafe partial class Draw(nint r) {
         (zoom, alpha, Dx, Dy) = (1, 1, 0, 0);
         if (++frame % 300 == 0) Sweep();
         SDL_RenderSetClipRect(R, null);
-        SDL_SetRenderDrawColor(R, 0x1a, 0x1d, 0x33, 255);
+        var night = Art.Worn.Skin.Night;
+        SDL_SetRenderDrawColor(R, night.R, night.G, night.B, 255);
         SDL_RenderClear(R);
     }
 
@@ -277,7 +288,7 @@ public sealed unsafe partial class Draw(nint r) {
         while (n > 1 && Width(text[..n].TrimEnd() + "…", size, font) > room) n--;
         return text[..n].TrimEnd() + "…";
     }
-    /// <summary>Breaks a text into lines. {r …}, {g …} and {b …} inside it are red, green and dark red.</summary>
+    /// <summary>Breaks a text into lines. {r …}, {g …} and {b …} inside it are red, green and dark red, {0 …} to {5 …} the colours of the suits.</summary>
     readonly Dictionary<(string, int, float), string[]> broken = [];
     public string[] Lines(string text, float size, float w) {
         if (broken.TryGetValue((text, Px(size), w), out var known)) return known;
@@ -298,10 +309,11 @@ public sealed unsafe partial class Draw(nint r) {
         if (broken.Count > 2000) broken.Clear();
         return broken[(text, Px(size), w)] = [.. lines];
     }
-    static string Plain(string s) {
+    /// <summary>The text without its marks.</summary>
+    public static string Plain(string s) {
         if (!s.Contains('{') && !s.Contains('}')) return s;
         var b = new System.Text.StringBuilder();
-        for (int i = 0; i < s.Length; i++) { if (s[i] == '{') { i++; continue; } if (s[i] != '}') b.Append(s[i]); }
+        for (int i = 0; i < s.Length; i++) { if (s[i] == '{') { i += i + 2 < s.Length && s[i + 2] == ' ' ? 2 : 1; continue; } if (s[i] != '}') b.Append(s[i]); }
         return b.ToString();
     }
     public float Height(string text, float size, float w, float line = 1.2f) => Lines(text, size, w).Length * size * line;
@@ -313,7 +325,7 @@ public sealed unsafe partial class Draw(nint r) {
             foreach (var bit in lines[i].Split('}')) {
                 int open = bit.IndexOf('{');
                 at += Text(open < 0 ? bit : bit[..open], at, mid, size, c);
-                if (open >= 0) at += Text(bit[(open + 2)..], at, mid, size, bit[open + 1] switch { 'r' => Red, 'g' => Green, _ => Crimson });
+                if (open >= 0) at += Text(bit[(open + 2)..].TrimStart(), at, mid, size, bit[open + 1] switch { 'r' => Red, 'g' => Green, >= '0' and <= '5' and var suit => Art.Of((Engine.Suit)(suit - '0')).Dark, _ => Crimson });
             }
         }
         return lines.Length * size * line;
@@ -331,6 +343,8 @@ public sealed unsafe partial class Draw(nint r) {
         words.Clear();
         letters.Clear(lost);
     }
+    /// <summary>Another theme is worn: its pictures instead of the old ones.</summary>
+    public void Dress() { foreach (var n in pictures.Keys.Where(Art.Own).ToArray()) { SDL_DestroyTexture(pictures[n].T); pictures.Remove(n); } }
     /// <summary>The graphics card has lost its textures (a new screen, sleep): everything is made again when it is needed.</summary>
     public void Forget() {
         pictures.Clear(); glow = null;
