@@ -447,19 +447,25 @@ button.bid { min-width: 48px; font-size: 24px; }
 .duel-picks button.bid { min-width: 0; padding: 6px 0; font-size: 20px; }
 .duel-past { font-size: 16px; }
 
-.sheet-wrap { width: 100%; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.sheet-wrap > table { display: block; max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
+.sheet-wrap { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.sheet-box { max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
-.sheet th, .sheet td { padding: 4px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
-.sheet thead th { position: sticky; top: 0; z-index: 1; border-bottom-color: var(--ink); }
-.sheet th[scope='row'] { position: sticky; left: 0; text-align: left; border-right: 2px solid var(--ink); }
-.sheet thead th:first-child { left: 0; z-index: 2; border-right: 2px solid var(--ink); }
-.sheet th[scope='row'] svg, .sheet-notrump { margin-left: 6px; vertical-align: -1px; color: var(--muted); }
-.sheet .me { background: #f3e2b0; }
-.sheet tr.latest td, .sheet tr.latest th { border-bottom-color: var(--ink); }
+.sheet th, .sheet td { padding: 5px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
+.sheet tbody tr:last-child > * { border-bottom: none; }
+.sheet thead th { position: sticky; top: 0; z-index: 1; border-bottom-color: var(--ink); color: var(--muted); }
+/* the names stay when the rounds slide */
+.sheet th[scope='row'], .sheet thead th:first-child { position: sticky; left: 0; text-align: left; border-right: 2px solid var(--ink); }
+.sheet th[scope='row'] { color: var(--ink); max-width: 230px; overflow: hidden; text-overflow: ellipsis; }
+.sheet thead th:first-child { z-index: 2; }
+.sheet thead th svg, .sheet-notrump { margin-left: 5px; vertical-align: -1px; color: var(--muted); }
+.sheet .me > * { background: #f3e2b0; }
+.sheet thead th.latest { color: var(--ink); }
+.sheet td.latest { box-shadow: inset 2px 0 0 var(--edge); }
+.sheet td.latest .sheet-total { font-size: 1.2em; line-height: 1; }
 .sheet-total { display: block; font-weight: 700; }
 .sheet-detail { display: block; font-size: 14px; color: var(--muted); }
 .sheet-wrap > p { margin: 0; }
+@media (max-width: 640px) { .sheet { font-size: 16px; } .sheet th, .sheet td { padding: 5px 7px; } .sheet th[scope='row'] { max-width: 116px; } }
 
 /* ---- tablets ------------------------------------------------------------------------ */
 @media (max-width: 900px) {
@@ -855,6 +861,7 @@ button.sb-btn.num { min-width: 40px; }
 .deck-row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; font-weight: 400; }
 .deck-row select { width: auto; min-width: 120px; font-size: 18px; padding: 4px 8px; }
 .deck-label { font-weight: 700; min-width: 140px; }
+.deck-row input.number-field { width: 150px; font-size: 18px; padding: 4px 8px; }
 .deck-row .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 2px solid var(--edge); background: var(--paper-light); font-size: 17px; cursor: pointer; }
 .deck-row .chip.on { background: #f6e3a6; border-color: var(--ink); }
 .deck-row .chip input { width: 16px; height: 16px; margin: 0; accent-color: var(--wood); }
@@ -1042,7 +1049,6 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
   position: relative; width: min(520px, 100%); height: 74px; margin: 0 auto; overflow: hidden; pointer-events: none;
   animation: tw-in 0.25s ease-out;
 }
-.turn-wheel.out { opacity: 0; transform: translateY(6px); transition: opacity 0.35s, transform 0.35s; }
 /* The rim: a big wooden ring whose top arc shows; its spokes turn with the names. */
 .tw-rim {
   position: absolute; left: 50%; top: 10px; width: calc(2 * var(--tw-r, 300px)); height: calc(2 * var(--tw-r, 300px));
@@ -1074,7 +1080,7 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
   .tw-name { top: 13px; padding-top: 2px; padding-bottom: 3px; }
   .tw-name small { font-size: 10px; }
 }
-@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } .turn-wheel.out { transform: none; } }
+@media (prefers-reduced-motion: reduce) { .turn-wheel { animation: none; } }
 
 /* =================================================================================================
    GAME SCREEN (shell.tsx; table.tsx and extreme.tsx). One viewport, no page scroll:
@@ -1689,22 +1695,19 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 .life-num { font-size: 16px; color: var(--muted); }
 .life-num b { font-size: 20px; color: var(--ink); }
 .life-bar { grid-column: 1 / -1; position: relative; height: 16px; background: #3a2b33; border: 3px solid var(--ink); overflow: hidden; }
-.life-fill, .life-lost, .life-flash { position: absolute; left: 0; top: 0; bottom: 0; }
-.life-fill { background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); transition: width 0.35s ease-out; }
+/* What is lost crumbles away (lifeEffect in cardfx.ts): the bar shrinks at an even pace (LIFE_MS in boss.tsx), nothing flashes. */
+.life-fill { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); transition: width 0.7s linear; }
 .life.boss .life-fill { background: linear-gradient(#e2604c 0 45%, #b3281c 45%); }
 .life.boss .life-bar { direction: rtl; }
-.life.boss .life-fill, .life.boss .life-lost { left: auto; right: 0; }
-.life-lost { background: #f7ecd2; transition: width 0.7s ease-in 0.6s; }
-.life-flash { right: 0; background: #fff; opacity: 0; animation: life-flash 0.45s steps(4) 1; }
-@keyframes life-flash { from { opacity: 0.9; } to { opacity: 0; } }
+.life.boss .life-fill { left: auto; right: 0; }
 .life.low .life-num b { color: var(--red); }
-.life-hit { position: absolute; right: 25%; bottom: -8px; display: flex; gap: 8px; font-size: 32px; pointer-events: none; opacity: 0; animation: life-hit 1.8s ease-out 1; }
-.life.boss .life-hit { right: auto; left: 25%; }
+.life-hit { position: absolute; bottom: -8px; display: flex; gap: 8px; font-size: 32px; pointer-events: none; opacity: 0; animation: life-hit 1.8s ease-out 1; }
 .life-hit b { color: #ffe9a8; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
 .life-hit b.heal { color: #9be38d; }
 @keyframes life-hit { 0% { opacity: 0; transform: translateY(10px) scale(0.6); } 14% { opacity: 1; transform: translateY(-4px) scale(1.15); } 24%, 75% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-14px); } }
-button.battle-face { width: 52px; min-width: 0; height: 48px; min-height: 0; padding: 0; box-shadow: none; cursor: help; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; }
-.battle-face img { display: block; width: 100%; height: auto; margin-top: -6px; image-rendering: pixelated; }
+/* The boss's face, two screen pixels to one of its own (portraits.ts); a little taller than the bar. */
+button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; margin: -9px 0; padding: 0; box-shadow: none; cursor: help; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; }
+.battle-face img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
 .battle-bar.fierce .battle-face { box-shadow: 0 0 0 3px #f08a24; }
 .battle-say {
   /* Beside the boss's seat, which is at the top of the table (its plaque is about 210 px wide). */
@@ -1740,7 +1743,7 @@ button.battle-face { width: 52px; min-width: 0; height: 48px; min-height: 0; pad
   .life-num { font-size: 13px; }
   .life-num b { font-size: 16px; }
   .life-bar { height: 12px; border-width: 2px; }
-  button.battle-face { width: 38px; height: 36px; border-width: 2px; }
+  button.battle-face { width: 37px; height: 34px; margin: 0; border-width: 2px; }
   .battle-say { font-size: 16px; left: 0; right: 0; top: calc(100% + 10px); width: fit-content; max-width: 86%; margin: 0 auto; }
   .battle-say::before { left: calc(50% - 7px); top: -10px; border: 2px solid var(--ink); border-right: none; border-bottom: none; }
   .life-hit { font-size: 24px; }
@@ -1750,8 +1753,8 @@ button.battle-face { width: 52px; min-width: 0; height: 48px; min-height: 0; pad
   .has-banner .arena.ring .seat:not(.me) { translate: -50% calc(var(--plate-h) / -2); }
 }
 @media (prefers-reduced-motion: reduce) {
-  .life-fill, .life-lost { transition: none; }
-  .life-flash, .battle-say { animation: none; }
+  .life-fill { transition: none; }
+  .battle-say { animation: none; }
   .life-hit { animation-timing-function: steps(1); }
 }
 
@@ -1842,10 +1845,9 @@ button.lesson.done .rules-num { background: #2f6b2f; color: #fff; }
   content: ''; position: absolute; left: -10px; top: 50%; width: 14px; height: 14px; margin-top: -8px; background: #fffaf0;
   border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
-/* Words that are being said (spoken.tsx, D-099): each piece appears at its moment. */
-.said { animation: word-said 0.14s ease-out backwards; }
-.spoken.all .said { animation: none; }
-@keyframes word-said { from { opacity: 0; } }
+/* What is being said (spoken.tsx, D-102): the rest is there already, so nothing moves when it comes. */
+.spoken { font-kerning: none; }
+.unsaid { opacity: 0; }
 .coach-say.saying { cursor: pointer; }
 .coach-next.later { visibility: hidden; }
 .thinking { display: inline-flex; gap: 6px; padding: 4px 0; }
@@ -2028,7 +2030,7 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .life-name { font-size: calc(20px * var(--t)); }
   .life-num { font-size: calc(16px * var(--t)); } .life-num b { font-size: calc(20px * var(--t)); }
   .life-bar { height: calc(16px * var(--t)); }
-  button.battle-face { width: calc(52px * var(--t)); height: calc(48px * var(--t)); }
+  button.battle-face { width: calc(72px * var(--t)); height: calc(66px * var(--t)); margin: calc(-9px * var(--t)) 0; }
   .battle-say { font-size: calc(19px * var(--t)); left: calc(50% + 122px * var(--t)); max-width: calc(300px * var(--t)); }
   .battle-damage { font-size: calc(22px * var(--t)); }
   .coach { width: min(calc(900px * var(--t)), 100%); }

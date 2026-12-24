@@ -10,6 +10,7 @@ public sealed unsafe class App {
     public readonly Draw Draw;
     public readonly Ui Ui;
     public readonly Save Save;
+    public readonly Particles Particles;
     public Options Options = new();
     IScreen screen = null!;
     readonly nint window;
@@ -38,6 +39,7 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
         Ui = new(Draw);
+        Particles = new(Draw);
         var icon = Art.Picture("emblem");
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
         SDL_StartTextInput();
@@ -61,7 +63,7 @@ public sealed unsafe class App {
         Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
     }
 
-    public void Go(IScreen next) { screen = next; changedAt = Ui.Now; Ui.Reset(); }
+    public void Go(IScreen next) { screen = next; changedAt = Ui.Now; Ui.Reset(); Particles.Clear(); }
     public void Home() => Go(new Solo(this));
     public void Quit() => running = false;
     public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
@@ -138,7 +140,7 @@ public sealed unsafe class App {
                 case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
                 case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
                 case 0x200: if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
-                case 0x2000 or 0x2001: Draw.Forget(); break;
+                case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); break;
             }
         }
     }
@@ -152,6 +154,7 @@ public sealed unsafe class App {
     void Picture(double now, double ms) {
         Draw.Begin();
         Ui.Begin(now);
+        Particles.Update(now);
         screen.Frame(ms);
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;

@@ -698,6 +698,30 @@ export function scoreEffect(x: number, y: number, gain: boolean) {
   }
 }
 
+const LIFE = { you: { main: '#2f8f45', dark: '#1d5c2c', light: '#8be09a', tint: '#d8f5dc' }, boss: { main: '#c9402f', dark: '#7c1d22', light: '#ff9a80', tint: '#ffe0d6' } };
+/**
+ * Life that is lost doesn't just disappear (D-102): the end of the bar breaks into crumbs where it is just now, on its way
+ * from one share of `bar` to the other. Life that comes back rises into the bar as light. `who`: your bar begins on the left, the boss's on the right.
+ */
+export function lifeEffect(bar: Element, from: number, to: number, who: 'you' | 'boss', ms: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = bar.getBoundingClientRect();
+  const c = LIFE[who];
+  const im = sprite('scrap', c);
+  const n = Math.round(Math.min(90, Math.max(14, (Math.abs(from - to) * r.width) / 4)));
+  const away = who === 'you' ? 1 : -1;
+  for (let i = 0; i < n; i++) {
+    const q = (i + Math.random()) / n;
+    const at = from + (to - from) * q;
+    const x = (who === 'you' ? r.left + at * r.width : r.right - at * r.width) / cell;
+    const y = rnd(r.top + 3, r.bottom - 3) / cell;
+    const life = (-q * ms) / 1000;
+    if (to > from) add({ kind: 'spark', x, y: y + 20 / cell, vy: rnd(-90, -40) / cell, life, max: rnd(0.3, 0.6), size: 7 / cell, w: 2, ramp: [c.tint, c.light, c.main], outline: false });
+    else if (i % 4 === 3) add({ kind: 'spark', x, y, vx: (away * rnd(60, 260)) / cell, vy: rnd(-230, -60) / cell, g: 420 / cell, life, max: rnd(0.35, 0.7), size: 9 / cell, w: 2, ramp: ['#fffbe0', '#ffe65a', c.light, c.main], outline: false });
+    else add({ kind: 'sprite', im, x, y, vx: (away * rnd(-30, 130)) / cell, vy: rnd(-190, -30) / cell, g: 640 / cell, life, max: rnd(0.6, 1.1), rot: rnd(0, TAU), vr: rnd(-9, 9), size: rnd(1.4, 2.6) / cell });
+  }
+}
+
 /** A short shake of an element. */
 export function shake(el: Element | null, big = false) {
   if (!el || reducedMotion()) return;

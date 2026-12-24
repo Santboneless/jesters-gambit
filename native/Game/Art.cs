@@ -40,7 +40,12 @@ public static class Art {
     }
     public static Pixels Picture(string name) => pictures[name];
     public static Tint Of(Suit s) => Suits[(int)s];
-    public static Figure Of(Card c) => figures[c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ => c.Rank.ToString() }];
+    public static Figure Of(Card c) => figures[Key(c)];
+    static readonly Dictionary<string, (int X, int Y)> faces = [];
+    /// <summary>The size of a portrait, and where on its card a character's face is, in pixels of the card.</summary>
+    public static (int W, int H) FaceSize { get; private set; }
+    public static (int X, int Y) FaceOf(Card c) => faces.TryGetValue(Key(c), out var f) ? f : faces["else"];
+    public static string Key(Card c) => c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ => c.Rank.ToString() };
     public static string Name(Card c) => Of(c).Name;
     /// <summary>"Crimson 13, Dragon"</summary>
     public static string FullName(Card c) => c.IsNumber ? $"{Of(c.Suit).Name} {c.Rank}, {Name(c)}" : Name(c);
@@ -75,6 +80,8 @@ public static class Art {
     static void Read(JsonElement d) {
         codes = d.GetProperty("codes").GetString()!;
         fixedTones = [.. d.GetProperty("fixed").EnumerateArray().Select(x => (Color)x.GetString()!)];
+        foreach (var f in d.GetProperty("faces").EnumerateObject()) faces[f.Name] = (f.Value[0].GetInt32(), f.Value[1].GetInt32());
+        FaceSize = faces["size"];
         Suits = [.. d.GetProperty("suits").EnumerateArray().Select(s => new Tint(s.GetProperty("name").GetString()!, Hex(s, "main"), Hex(s, "dark"), Hex(s, "light"), Hex(s, "tint")))];
         foreach (var c in d.GetProperty("cards").EnumerateObject()) {
             var m = c.Value.GetProperty("move");

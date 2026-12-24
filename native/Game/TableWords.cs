@@ -11,7 +11,18 @@ public sealed partial class Table {
         f.Add(w > 0 ? w : ui.Wide(label, size), h, (x, y) => { if (ui.Button(id, new(x, y, w > 0 ? w : ui.Wide(label, size), h - 4), label, look, on, size, inside: inside)) then = go; });
     }
 
-    void Panel() {
+    /// <summary>The upper edge of the words, also while there are none.</summary>
+    float wordsTop;
+    void Panel(double ms) {
+        // The turn wheel stays above the words while the round goes on; a finished trick stops it until it has gone.
+        bool turns = g.Phase is not Phase.Duel && !Results;
+        wheel.Update(g.Seats, turns ? g.Turn : null, Holding || herald is not null || Revealing || now - roundAt < DealMs, now);
+        if (Announcing) return;
+        Say();
+        float wheelY = wordsTop - Desktop.Wheel.H - 2;
+        if (wheelY > l.Arena.Y + l.PlateH + 6 && !Revealing && herald is null) wheel.Draw(d, d.W / 2, wheelY, [.. g.Players.Select(p => p.Name)], me, now, ms);
+    }
+    void Say() {
         var f = new Flow();
         bool mine = g.Turn == me && !Over;
         Color ink = Ink;
@@ -46,11 +57,7 @@ public sealed partial class Table {
         float most = (cards ? l.WordsW : l.WordsWide) - 40, cx = d.W / 2;
         var (fw, fh) = f.Size(most);
         var b = new Box(cx - fw / 2 - 20, l.WordsY - fh - 14, fw + 40, fh + 8);
-        // The wheel turns up above the words, where there is room for it.
-        float wheelY = b.Y - Desktop.Wheel.H - 2;
-        bool turns = g.Phase is not Phase.Duel && !Results;
-        wheel.Update(g.Seats, turns ? g.Turn : null, Holding || herald is not null || Revealing || now - roundAt < DealMs, now);
-        if (wheelY > l.Arena.Y + l.PlateH + 6 && !Revealing && herald is null) wheel.Draw(d, cx, wheelY, [.. g.Players.Select(p => p.Name)], me, now);
+        wordsTop = b.Y;
         d.Sheet(b, mine && !Holding ? Paper : "#e4d3a8", 3, 4);
         f.Draw(cx, b.Y + 4, most);
     }
@@ -419,37 +426,50 @@ public sealed partial class Table {
         }
     }
 
-    /// <summary>Every finished round: bid and tricks, the points it brought, and the total.</summary>
+    /// <summary>Every finished round (scores.tsx, D-103): the rounds across the top, the players at the side with the best first. A cell: the total, then bid and tricks and the points of that round.</summary>
     void Sheet(Action close) {
-        int n = g.Seats, rounds = g.History.Count, fits = (int)((d.H - 290) / 40), from = Math.Max(0, rounds - fits);
-        bool tight = n > 7;
-        float first = 86, col = tight ? Math.Min(112, (d.W - 200 - first) / n) : g.Players.Max(p => Math.Max(96, d.Width(p.Name, 18) + 24)), w = Math.Max(520, first + col * n + 70), h = rounds == 0 ? 220 : 226 + (rounds - from) * 40;
+        var rounds = g.History;
+        int n = g.Seats;
+        const float head = 40;
+        float first = g.Players.Max(p => d.Width(p.Name, 19)) + 26, col = rounds.Count == 0 ? 0 : Math.Clamp((d.W - 150 - first) / rounds.Count, 50, 92);
+        // Many rounds: narrow cells, in three lines if there is room for them.
+        bool narrow = col < 74, three = narrow && n <= 8;
+        float row = three ? 56 : n > 10 ? 38 : 46, w = Math.Max(620, first + col * rounds.Count + 80), h = rounds.Count == 0 ? 230 : 190 + head + n * row;
         var b = ui.Panel(w, h, "Scoreboard");
-        float y = b.Y + 4, x0 = b.Cx - (first + col * n) / 2;
-        if (rounds == 0) d.Para("No round has finished yet. The scores of every round appear here.", b.X, y + 6, b.W, 20, Muted, 1.2f, .5f);
+        float y = b.Y + 4, x0 = b.Cx - (first + col * rounds.Count) / 2;
+        if (rounds.Count == 0) d.Para("No round has finished yet. The scores of every round appear here.", b.X, y + 12, b.W, 20, Muted, 1.2f, .5f);
         else {
-            var t = new Box(x0, y, first + col * n, 36 + (rounds - from) * 40);
+            var t = new Box(x0, y, first + col * rounds.Count, head + n * row);
+            var last = rounds[^1];
             d.Fill(t.Grow(3), Ink); d.Fill(t, Light);
-            d.Fill(x0 + first + col * me, y, col, t.H, "#f3e2b0");
-            d.Text("Round", x0 + 10, y + 18, 18, Ink);
-            for (int s = 0; s < n; s++) d.Text(NameOf(s), x0 + first + col * (s + 1) - 10, y + 18, d.Fit(NameOf(s), col - 16, 18, 10), Ink, 1);
-            y += 36;
-            d.Fill(x0, y - 2, t.W, 2, Ink); d.Fill(x0 + first - 2, t.Y, 2, t.H, Ink);
-            foreach (var r in g.History.Skip(from)) {
-                d.Text($"{r.Round}", x0 + 10, y + 19, 18, Ink);
-                if (r.Trump is { } suit) d.Icon(suit, x0 + 50, y + 19, 16); else d.Text("–", x0 + 44, y + 19, 16, Muted);
-                for (int s = 0; s < n; s++) {
-                    float right = x0 + first + col * (s + 1) - 10;
-                    d.Text($"{r.Totals[s]}", right, y + 13, 18, Ink, 1);
-                    float pw = d.Text(Words.Signed(r.Delta[s]), right, y + 29, 13, r.Delta[s] >= 0 ? Green : Red, 1);
-                    d.Text($"{r.Bids[s]}/{r.Won[s]}", right - pw - 6, y + 29, 13, Muted, 1);
-                }
-                y += 40;
-                d.Fill(x0, y - 2, t.W, 2, Edge);
+            d.Fill(t.R - col, t.Y, col, t.H, new(244, 197, 66, 50));
+            d.Text("Round", x0 + 12, y + head / 2, 18, Ink);
+            for (int k = 0; k < rounds.Count; k++) {
+                float right = x0 + first + col * (k + 1) - 11;
+                if (rounds[k].Trump is { } suit) d.Icon(suit, right - 8, y + head / 2, 16);
+                d.Text($"{rounds[k].Round}", rounds[k].Trump is null ? right : right - 21, y + head / 2, 18, k == rounds.Count - 1 ? Ink : Muted, 1);
             }
-            d.Text("Each cell: total, then bid / won and the points of that round.", b.Cx, y + 20, 16, Muted, .5f);
+            y += head;
+            foreach (int s in Enumerable.Range(0, n).OrderByDescending(s => last.Totals[s]).ThenBy(Order)) {
+                if (s == me) d.Fill(x0, y, t.W, row, new(244, 197, 66, 60));
+                d.Fill(x0, y - 2, t.W, 2, y == t.Y + head ? Ink : Edge);
+                d.Text(NameOf(s), x0 + 12, y + row / 2 - 1, 19, Ink);
+                for (int k = 0; k < rounds.Count; k++) {
+                    var r = rounds[k];
+                    float right = x0 + first + col * (k + 1) - 11;
+                    bool now = k == rounds.Count - 1;
+                    var points = Words.Signed(r.Delta[s]);
+                    Color tone = r.Delta[s] >= 0 ? Green : Red;
+                    d.Text($"{r.Totals[s]}", right, y + (three ? 13 : row * .32f), now ? 21 : 18, Ink, 1);
+                    float pw = d.Text(points, right, three ? y + 45 : y + row * .72f, 14, tone, 1);
+                    if (three) d.Text($"{r.Bids[s]}/{r.Won[s]}", right, y + 30, 14, Muted, 1); else if (!narrow) d.Text($"{r.Bids[s]}/{r.Won[s]}", right - pw - 6, y + row * .72f, 14, Muted, 1);
+                }
+                y += row;
+            }
+            d.Fill(x0 + first - 2, t.Y, 2, t.H, Ink);
+            d.Text($"Best first. In each round: the total, then {(narrow && !three ? "" : "bid / won and ")}the points.", b.Cx, y + 20, 17, Muted, .5f);
         }
-        if (ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
+        if (ui.Button("resume", Box.Mid(b.Cx, b.B - 12, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
         ui.First("resume");
         if (ui.Pressed(Key.Esc) || ui.Pressed('s')) then = close;
     }

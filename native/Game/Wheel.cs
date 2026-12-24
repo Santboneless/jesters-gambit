@@ -1,38 +1,42 @@
-// The turn wheel (turnwheel.tsx): when the turn passes, a small wheel turns up above the words and rolls to the player
-// whose turn it is, with the player before on its left and the next one on its right. After a moment it fades.
+// The turn wheel (turnwheel.tsx): above the words, as long as somebody has to move. It shows whose turn it is, with the
+// player before on the left and the next one on the right, and rolls on when the turn passes. It stays where it is (D-102):
+// coming and going with every turn was one long flicker with quick players. A turn that passes on while it is still rolling
+// lets it roll on from there.
 namespace JestersGambit.Desktop;
 
 public sealed class Wheel {
     const float StepDeg = 24, Margin = .02f, Gap = .03f, Side = .26f, Centre = 1 - 2 * (Margin + Gap + Side), Pitch = Centre / 2 + Gap + Side / 2, Leave = .5f;
     public const float W = 520, H = 74;
-    const double PerStep = 420, Longest = 1100, Stays = 1500, Fades = 350, Waits = 150;
+    const double Spin = 220, PerStep = 170, Longest = 1000, Waits = 60;
     int? shownFor, next;
-    double nextAt, start, end = -1e9;
-    float from, steps, pos;
+    double nextAt, start, end = -1e9, cameAt;
+    float from, steps, pos, top;
 
-    /// <summary>`actor`: whose turn it is; null: nobody's. `wait`: something else is on the screen.</summary>
+    /// <summary>`actor`: whose turn it is; null: nobody's, and the wheel goes. `wait`: something else is on the screen, it stands still.</summary>
     public void Update(int n, int? actor, bool wait, double now) {
         if (actor is null) shownFor = null;
         if (wait || actor is null) next = null;
         else if (actor != shownFor && next != actor) (next, nextAt) = (actor, now + Waits);
         if (next is { } target && now >= nextAt) {
             bool first = shownFor is null;
-            from = MathF.Round(pos);
+            if (first) (pos, cameAt) = (target, now);
+            from = pos;
             steps = ((target - from) % n + n) % n;
-            (start, end) = (now, now + (first ? 0 : Math.Min(Longest, steps * PerStep)));
+            (start, end) = (now, now + (first ? 0 : Math.Min(Longest, Spin + steps * PerStep)));
             (shownFor, next) = (target, null);
         }
         float t = end <= start ? 1 : (float)Math.Clamp((now - start) / (end - start), 0, 1);
-        pos = from + steps * (1 - (1 - t) * (1 - t) * (1 - t));
+        pos = t >= 1 && shownFor is { } there ? there : from + steps * (1 - (1 - t) * (1 - t) * (1 - t));
     }
+    public bool Shown => shownFor is not null;
 
-    public void Draw(Draw d, float cx, float top, string[] names, int me, double now) {
-        double gone = now - end - Stays;
-        if (gone > Fades || end < 0) return;
-        int n = names.Length;
-        float shown = Math.Clamp((float)(now - start) / 250, 0, 1) * (gone > 0 ? 1 - (float)(gone / Fades) : 1);
+    /// <summary>`at`: its upper edge. When the words below need more room or less, it slides there.</summary>
+    public void Draw(Draw d, float cx, float at, string[] names, int me, double now, double ms) {
+        if (!Shown) return;
+        float shown = (float)Math.Clamp((now - cameAt) / 250, 0, 1);
+        top = shown < 1 ? at : top + (at - top) * (1 - MathF.Exp(-(float)ms / 70));
         using var _ = d.With(shown);
-        if (gone > 0) top += (float)(6 * gone / Fades);
+        int n = names.Length;
         d.Clip(new(cx - W / 2, top, W, H));
         // The rim: the top of a big wooden ring; its studs turn with the names.
         const float R = W * .9f;

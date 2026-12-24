@@ -42,7 +42,7 @@ The danger of a second version is that the two drift apart. Three things keep th
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`.
-- **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). Run it after changing any of these.
+- **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
 
 ## Where things are
 
@@ -61,7 +61,8 @@ native/
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
-    Atlas.cs      Many small pictures on few textures
+    Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels
+    Spoken.cs     Words that come letter by letter
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, and the two fonts
   Tests/        Rule tests and the comparison, without a test framework; robot.txt: a visit to every screen

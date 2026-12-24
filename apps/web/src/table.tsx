@@ -20,6 +20,7 @@ import { warmUp } from './fx/cardsounds.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { GameMenu } from './menu.tsx';
 import { choose, useKeys, usingKeyboard } from './keys.ts';
+import { Sheet } from './scores.tsx';
 import { Spoken } from './spoken.tsx';
 import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
@@ -1069,46 +1070,24 @@ function SideBetCell({ bet, view }: { bet: SideBetResult; view: PlayerView }) {
   );
 }
 
-/** Every finished round: each player's bid / tricks won, the points it scored and the running total. */
+/** Every finished round: the running total, each player's bid / tricks won and the points it scored. */
 function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
-  const lastRound = view.history.at(-1)?.round;
+  const of = (round: number) => view.history.find((r) => r.round === round)!;
   return (
-    <section className="sheet-wrap" id="score-sheet" aria-label="Score sheet">
-      <table className="sheet">
-        <thead>
-          <tr>
-            <th scope="col">Round</th>
-            {view.players.map((p) => (
-              <th key={p.id} scope="col" className={!hotseat && p.id === view.you ? 'me' : undefined}>{p.name}</th>
-            ))}
-          </tr>
-        </thead>
-        <tbody>
-          {view.history.map((r) => (
-            <tr key={r.round} className={r.round === lastRound ? 'latest' : undefined}>
-              <th scope="row">
-                {r.round}
-                {r.trumpSuit
-                  ? <SuitIcon suit={r.trumpSuit} size={14} label={`trump ${SUIT_NAME[r.trumpSuit]}`} />
-                  : <span className="sheet-notrump" title="No trump">–</span>}
-              </th>
-              {view.players.map((p) => {
-                const d = r.scoreDelta[p.id] ?? 0;
-                return (
-                  <td key={p.id} className={!hotseat && p.id === view.you ? 'me' : undefined}>
-                    <span className="sheet-total">{r.totals[p.id]}</span>
-                    <span className="sheet-detail">
-                      {r.bids[p.id]}/{r.tricksWon[p.id]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span>
-                    </span>
-                  </td>
-                );
-              })}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted small">Each cell: total, then bid / won and the points that round.</p>
-    </section>
+    <Sheet
+      rounds={view.history.map((r) => ({
+        round: r.round,
+        mark: r.trumpSuit ? <SuitIcon suit={r.trumpSuit} size={14} label={`trump ${SUIT_NAME[r.trumpSuit]}`} /> : <span className="sheet-notrump" title="No trump">–</span>,
+      }))}
+      players={[...view.players].sort((a, b) => b.score - a.score || Number(b.id === view.winner) - Number(a.id === view.winner))}
+      you={hotseat ? null : view.you}
+      cell={(round, id) => {
+        const r = of(round);
+        const d = r.scoreDelta[id] ?? 0;
+        return { total: r.totals[id] ?? 0, detail: <>{r.bids[id]}/{r.tricksWon[id]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span></> };
+      }}
+      about="Best first. In each round: the total, then bid / won and the points."
+    />
   );
 }
 

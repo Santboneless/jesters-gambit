@@ -31,6 +31,7 @@ import { useKeys } from './keys.ts';
 import type { Coach } from './table.tsx';
 import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
+import { Sheet } from './scores.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { TableScene } from './tablescene.tsx';
 import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
@@ -402,34 +403,18 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
 
 /** Scoreboard for the menu: every finished round's penalty points and the running totals (fewest win). */
 function ExtremeSheet({ view }: { view: ExtremeView }) {
-  const lastRound = view.history.at(-1)?.round;
+  const last = view.history.at(-1);
   return (
-    <section className="sheet-wrap" id="score-sheet" aria-label="Score sheet">
-      <table className="sheet">
-        <thead>
-          <tr>
-            <th scope="col">Round</th>
-            {view.players.map((p) => <th key={p.id} scope="col" className={p.id === view.you ? 'me' : undefined}>{p.id === view.you ? 'You' : p.name}</th>)}
-          </tr>
-        </thead>
-        <tbody>
-          {view.history.map((r) => (
-            <tr key={r.round} className={r.round === lastRound ? 'latest' : undefined}>
-              <th scope="row">{r.round}</th>
-              {view.players.map((p) => (
-                <td key={p.id} className={p.id === view.you ? 'me' : undefined}>
-                  <span className="sheet-total">{r.totals[p.id]}</span>
-                  <span className="sheet-detail">
-                    {r.magician === p.id ? 'magician ' : `won ${r.tricksWon[p.id]} `}
-                    <span className={r.penalty[p.id] ? 'neg' : 'pos'}>{r.penalty[p.id] ? `+${r.penalty[p.id]}` : '0'}</span>
-                  </span>
-                </td>
-              ))}
-            </tr>
-          ))}
-        </tbody>
-      </table>
-      <p className="muted small">Each cell: penalty total, then tricks won and the penalty points that round. Fewest points win.</p>
-    </section>
+    <Sheet
+      rounds={view.history}
+      players={view.players.map((p) => ({ id: p.id, name: p.id === view.you ? 'You' : p.name })).sort((a, b) => (last?.totals[a.id] ?? 0) - (last?.totals[b.id] ?? 0))}
+      you={view.you}
+      cell={(round, id) => {
+        const r = view.history.find((h) => h.round === round)!;
+        const lost = r.penalty[id];
+        return { total: r.totals[id] ?? 0, detail: <>{r.magician === id ? 'magician ' : `won ${r.tricksWon[id]} `}<span className={lost ? 'neg' : 'pos'}>{lost ? `+${lost}` : '0'}</span></> };
+      }}
+      about="Fewest points win, so the fewest are at the top. In each round: the penalty total, then tricks won and the penalty points."
+    />
   );
 }
