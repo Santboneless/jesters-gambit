@@ -10,6 +10,7 @@
 .guide-part { margin: 34px 0 -8px; padding: 6px 18px 9px; justify-self: start; align-self: start; font-size: 34px; color: var(--gold); background: var(--plum); border: 3px solid var(--ink); box-shadow: var(--shadow-drop); scroll-margin-top: 16px; }
 .guide .rules-section h3 { margin: 0; font-size: 30px; line-height: 1.15; display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; }
 .try-it { margin-left: auto; min-height: 40px; padding: 5px 14px 7px; font-size: 19px; background: #23304a; color: var(--gold); }
+.try-it + .try-it { margin-left: 0; }
 .try-it:hover:not(:disabled) { background: #2f3f60; }
 .try-it span { font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 0.8em; }
 

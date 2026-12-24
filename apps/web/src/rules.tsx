@@ -110,7 +110,6 @@ type Chapter = (typeof CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
 export type RulesPage = 'tutorial' | 'base' | 'options' | Chapter;
 /** Opens it; with a lesson: straight at the table, and closing the lesson closes everything. */
 export type OpenRules = (page?: RulesPage, lesson?: string) => void;
-const placeOf = (page: RulesPage) => (page === 'base' ? 'goal' : page === 'options' ? 'about' : page);
 
 /** The lesson that teaches a chapter of the rules at the table (the modes have their own, `MODE_LESSONS`). */
 const LESSON_OF: Partial<Record<string, string>> = { goal: 'goal', cards: 'specials', trump: 'trump', bidding: 'yours', playing: 'follow', winning: 'afterwizard' };
@@ -133,7 +132,8 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
       raf = 0;
       let last = places[0]!;
       for (const id of places) {
-        const top = document.getElementById(`rules-${id}`)?.getBoundingClientRect().top;
+        // The head of a part belongs to its first chapter.
+        const top = document.getElementById(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`)?.getBoundingClientRect().top;
         if (top !== undefined && top < window.innerHeight * 0.3) last = id;
       }
       // At the very end the last chapter is the one, however short it is.
@@ -165,7 +165,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
   /** The lesson at the table; null: the page. */
   const [lesson, setLesson] = useState<string | null>(first ?? null);
   /** Where the page opens (again after a lesson). */
-  const [at, setAt] = useState<string>(placeOf(page));
+  const [at, setAt] = useState<string>(page);
   /** Phones: the list of chapters is open. */
   const [list, setList] = useState(false);
   const top = useRef<HTMLDivElement>(null);
