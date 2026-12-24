@@ -1,0 +1,60 @@
+name: Desktop
+
+# The program for Windows and Linux (docs/DESKTOP.md). By hand: Actions > Desktop > Run workflow. By itself: in pull requests
+# that touch the program or what it is made of outside the web app, so that it keeps working.
+on:
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - desktop/**
+      - apps/web/src/platform.ts
+      - apps/web/src/connection.ts
+      - apps/server/src/server.ts
+      - .github/workflows/desktop.yml
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: ${{ matrix.name }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { os: windows-latest, name: Windows, files: 'desktop/release/*.exe', program: 'release/win-unpacked/Jesters Gambit.exe' }
+          - { os: ubuntu-24.04, name: Linux, files: 'desktop/release/*.AppImage', program: release/linux-unpacked/jesters-gambit, screen: xvfb-run -a }
+    runs-on: ${{ matrix.os }}
+    defaults:
+      run:
+        shell: bash
+        working-directory: desktop
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: '**/package-lock.json'
+      - run: npm ci
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck && npm run test:unit
+      - run: npm run dist
+      - name: Play the packed program once through
+        run: ${{ matrix.screen }} node test/smoke.mjs "$PWD/${{ matrix.program }}"
+        env:
+          SHOTS: ${{ runner.temp }}/shots
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: pictures-${{ matrix.name }}
+          path: ${{ runner.temp }}/shots
+          retention-days: 5
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Jesters-Gambit-${{ matrix.name }}
+          path: ${{ matrix.files }}
+          compression-level: 0
+          retention-days: 5

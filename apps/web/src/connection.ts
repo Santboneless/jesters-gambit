@@ -1,6 +1,7 @@
 // WebSocket connection with automatic reconnect + session resume.
 import { WS_PATH } from '@wizard/shared-types';
 import type { ClientMessage, ServerMessage } from '@wizard/shared-types';
+import { desktop, storage } from './platform.ts';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
 
@@ -11,32 +12,54 @@ export type StoredSession = { token: string; code: string };
 
 export function loadSession(): StoredSession | null {
   try {
-    const raw = localStorage.getItem(SESSION_KEY);
+    const raw = storage.get(SESSION_KEY);
     return raw ? (JSON.parse(raw) as StoredSession) : null;
   } catch {
     return null;
   }
 }
 export function saveSession(s: StoredSession | null): void {
-  try {
-    if (s) localStorage.setItem(SESSION_KEY, JSON.stringify(s));
-    else localStorage.removeItem(SESSION_KEY);
-  } catch {
-    /* storage unavailable: refresh will just lose the session */
-  }
+  if (s) storage.set(SESSION_KEY, JSON.stringify(s));
+  else storage.remove(SESSION_KEY);
 }
-export function loadName(): string {
-  try {
-    return localStorage.getItem(NAME_KEY) ?? '';
-  } catch {
-    return '';
-  }
+export const loadName = (): string => storage.get(NAME_KEY) ?? '';
+export const saveName = (name: string): void => storage.set(NAME_KEY, name);
+
+// ---- which game server ---------------------------------------------------------------------------
+/** A game server: its address, and the start of the links that lead friends to it. `own`: it runs in this program. */
+export type GameServer = { origin: string; link: string; own: boolean };
+const SERVER_KEY = 'jg-server';
+/** The address the program knows from the start (set VITE_GAME_SERVER when you build it), if there is one. */
+const HOME_SERVER = (import.meta.env?.VITE_GAME_SERVER as string | undefined)?.replace(/\/+$/, '') || null;
+
+/** The table on this computer stays open while you do something else in the program. */
+let ownTable: GameServer | null = null;
+const remote = (origin: string): GameServer => ({ origin, link: `${origin}/`, own: false });
+/** A page in a browser talks to the server it came from. The program: to the one used last, or to none yet. */
+export function firstServer(): GameServer | null {
+  if (!desktop) return { origin: location.origin, link: `${location.origin}${location.pathname}`, own: false };
+  if (ownTable) return ownTable;
+  // None, but a saved seat: the program was closed in the middle of a game at its own table. Opening the table again leads back to it.
+  const last = storage.get(SERVER_KEY) ?? HOME_SERVER;
+  return last ? remote(last) : null;
 }
-export function saveName(name: string): void {
+export function rememberServer(s: GameServer | null): void {
+  if (!desktop) return;
+  ownTable = s?.own ? s : null;
+  if (s && !s.own) storage.set(SERVER_KEY, s.origin);
+  else storage.remove(SERVER_KEY);
+}
+/** Reads what somebody was sent: a whole invite link, or only the address of a server ("192.168.1.20:3001" too). */
+export function readLink(text: string): { server: GameServer; code: string } | null {
+  const t = text.trim();
+  if (!t || /\s/.test(t)) return null;
   try {
-    localStorage.setItem(NAME_KEY, name);
+    const local = /^(localhost|[\d.]+)(:|\/|$)/.test(t);
+    const url = new URL(/^https?:\/\//i.test(t) ? t : `${local ? 'http' : 'https'}://${t}`);
+    if (!url.hostname.includes('.') && url.hostname !== 'localhost') return null;
+    return { server: remote(url.origin), code: (url.searchParams.get('room') ?? '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 4) };
   } catch {
-    /* ignore */
+    return null;
   }
 }
 
@@ -46,10 +69,12 @@ export class GameConnection {
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
 
+  private readonly url: string;
   private onMessage: (msg: ServerMessage) => void;
   private onStatus: (s: ConnectionStatus) => void;
 
-  constructor(onMessage: (msg: ServerMessage) => void, onStatus: (s: ConnectionStatus) => void) {
+  constructor(origin: string, onMessage: (msg: ServerMessage) => void, onStatus: (s: ConnectionStatus) => void) {
+    this.url = `${origin.replace(/^http/, 'ws')}${WS_PATH}`; // http → ws, https → wss
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.connect();
@@ -80,8 +105,7 @@ export class GameConnection {
   }
 
   private connect(): void {
-    const proto = location.protocol === 'https:' ? 'wss:' : 'ws:';
-    const ws = new WebSocket(`${proto}//${location.host}${WS_PATH}`);
+    const ws = new WebSocket(this.url);
     this.ws = ws;
     this.onStatus(this.retry === 0 ? 'connecting' : 'reconnecting');
 

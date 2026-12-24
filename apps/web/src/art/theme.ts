@@ -6,6 +6,7 @@ import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
 import type { Grid } from './data.ts';
 import type { TableLook } from '../room.ts';
+import { storage } from '../platform.ts';
 
 export type LookId = 'medieval' | 'clockwork';
 /** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
@@ -22,12 +23,8 @@ export const PACKS: Partial<Record<LookId, Pack>> = { medieval: { codes: CODES, 
 
 const KEY = 'jg-look';
 const saved = (): LookId => {
-  try {
-    const v = localStorage.getItem(KEY);
-    return v && v in LOOKS ? (v as LookId) : 'medieval';
-  } catch {
-    return 'medieval';
-  }
+  const v = storage.get(KEY);
+  return v && v in LOOKS ? (v as LookId) : 'medieval';
 };
 let chosen: LookId = 'medieval';
 /** Screens that teach with the old kingdom's cards (the tutorial, the rules) keep its cast while they are open. */
@@ -48,9 +45,7 @@ export async function loadLook(id: LookId): Promise<void> {
 export async function setLook(id: LookId): Promise<void> {
   await loadLook(id);
   chosen = id;
-  try {
-    localStorage.setItem(KEY, id);
-  } catch { /* private window: until the page is closed */ }
+  storage.set(KEY, id);
   changed();
 }
 /** At the start: last time's look. If it can't be loaded, the game starts in the old one. */

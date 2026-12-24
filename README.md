@@ -20,6 +20,8 @@ npm run online      # build + start the game at http://localhost:3001
 
 **Play with friends over the internet:** see [docs/PLAY_ONLINE.md](docs/PLAY_ONLINE.md) (Cloudflare Tunnel, about 5 minutes). For a permanent address, see [docs/DEPLOY_FREE.md](docs/DEPLOY_FREE.md) (free: Render or Koyeb, browser only) or [docs/DEPLOY.md](docs/DEPLOY.md) (Fly.io, always quick to wake).
 
+**As a program for Windows or Linux** (no internet needed): see [docs/DESKTOP.md](docs/DESKTOP.md).
+
 ## Structure
 
 ```
@@ -31,6 +33,7 @@ apps/
 packages/
   game-engine/      Pure, deterministic rules engine + tests (zero dependencies)
   shared-types/     WebSocket protocol types shared by web and server
+desktop/            The program for Windows and Linux (Electron): window, save file, a table for the same Wi-Fi
 docs/
   RULES.md          Rules reference: the engine implements exactly this
   DECISIONS.md      Decision log
@@ -39,6 +42,7 @@ docs/
   PLAY_ONLINE.md    Hosting a game night from your PC via Cloudflare Tunnel
   DESIGN.md         Game-screen layout, design tokens, seat placement maths, breakpoints
   DEPLOY_FREE.md    Free hosting on Render (render.yaml in the root) or Koyeb, step by step in the browser
+  DESKTOP.md        The program: how to get and build it, and what Steam needs on top
   DEPLOY.md         Permanent hosting on Fly.io (Dockerfile + fly.toml in the root)
   BALANCE.md        Playtest metrics (one line per game) and the bot balance comparison, the rules lab, boss tuning
   planning/         Original roadmap + 7–12 player design notes (.docx)

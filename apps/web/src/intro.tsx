@@ -8,27 +8,31 @@ import type { Card } from '@wizard/game-engine';
 import { LivingCard } from './art/LivingCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { useLook } from './art/theme.ts';
-import { loadSession } from './connection.ts';
+import { firstServer, loadSession } from './connection.ts';
 import { lessonsDone } from './tutorial.tsx';
 import { drawNight, paintNight } from './skyline.ts';
 import { play } from './fx/audio.ts';
+import { storage } from './platform.ts';
 import './intro.css';
 
 const ENTERED = 'jg-entered';
 const MET = 'jg-met-jester';
 /** Things only somebody who has played before has in their browser. */
 const TRACES = ['jg-bosses', 'jg-boss-met', 'jg-look', 'wizard.name'];
-const read = (s: () => Storage, key: string) => { try { return s().getItem(key); } catch { return null; } };
-const write = (s: () => Storage, key: string) => { try { s().setItem(key, '1'); } catch { /* private window */ } };
+/** This visit only: gone when the tab or the program is closed. */
+const visit = {
+  get: (key: string) => { try { return sessionStorage.getItem(key); } catch { return null; } },
+  set: (key: string) => { try { sessionStorage.setItem(key, '1'); } catch { /* private window */ } },
+};
 
 /** The title page comes once per visit, and not to somebody on the way to a room, a running game or a certain page. */
 export const introWanted = (): boolean =>
-  !read(() => sessionStorage, ENTERED) && !location.hash && !new URLSearchParams(location.search).has('room') && !loadSession();
+  !visit.get(ENTERED) && !location.hash && !new URLSearchParams(location.search).has('room') && !(loadSession() && firstServer());
 /** Looked at once, when the page loads: whoever types a name to join a room is still new to the game. */
-const unknown = lessonsDone().size === 0 && !TRACES.some((k) => read(() => localStorage, k));
+const unknown = lessonsDone().size === 0 && !TRACES.some((k) => storage.get(k));
 /** Never met the Jester, never finished a lesson, never played. */
-const isNewcomer = (): boolean => unknown && !read(() => localStorage, MET);
-const metJester = (): void => write(() => localStorage, MET);
+const isNewcomer = (): boolean => unknown && !storage.get(MET);
+const metJester = (): void => storage.set(MET, '1');
 
 const CARDS: Card[] = [
   { id: 'intro-king', kind: 'number', suit: 'spades', rank: 12 },
@@ -93,7 +97,7 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
   }, [onDone, still]);
   const enter = useCallback(() => {
     if (stage !== 'title') return;
-    write(() => sessionStorage, ENTERED);
+    visit.set(ENTERED);
     play('shuffle');
     const fresh = isNewcomer();
     if (!fresh) return leave(false);

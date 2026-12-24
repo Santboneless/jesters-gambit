@@ -1,0 +1,189 @@
+// The game server as a part: `startServer` opens a table on a port. `index.ts` is the program for a host or a laptop
+// (`npm start`); the desktop version (the `desktop` folder) opens one inside itself for friends on the same Wi-Fi (D-097).
+import { appendFileSync, createReadStream, existsSync, mkdirSync, statSync } from 'node:fs';
+import { createServer } from 'node:http';
+import type { IncomingMessage, ServerResponse } from 'node:http';
+import type { AddressInfo } from 'node:net';
+import { dirname, extname, join, normalize, resolve, sep } from 'node:path';
+import { WebSocketServer, WebSocket } from 'ws';
+import { WS_PATH } from '@wizard/shared-types';
+import type { ServerMessage } from '@wizard/shared-types';
+import { RoomManager } from './rooms.ts';
+import type { Client } from './rooms.ts';
+import { FileStore } from './store.ts';
+
+const HEARTBEAT_MS = 25_000;
+
+/** What the files of the web app are. */
+const TYPES: Record<string, string> = {
+  '.html': 'text/html; charset=utf-8',
+  '.js': 'text/javascript; charset=utf-8',
+  '.css': 'text/css; charset=utf-8',
+  '.svg': 'image/svg+xml',
+  '.png': 'image/png',
+  '.ico': 'image/x-icon',
+  '.json': 'application/json',
+  '.woff2': 'font/woff2',
+  '.ttf': 'font/ttf',
+  '.mp3': 'audio/mpeg',
+  '.md': 'text/markdown; charset=utf-8',
+  '.map': 'application/json',
+};
+
+export type ServerOptions = {
+  port: number;
+  /** 127.0.0.1: only this computer (and a tunnel on it). 0.0.0.0: every device in the network. */
+  host: string;
+  /** The built web app. */
+  webDist: string;
+  /** Rooms are saved here and reloaded on start (H01). */
+  roomsFile: string;
+  /** One JSON line per finished game, no names (X03); null: don't write any. */
+  metricsFile: string | null;
+  log?: (m: string) => void;
+};
+export type GameServer = {
+  port: number;
+  /** Saves the rooms, says goodbye and lets go of the port. */
+  close(): Promise<void>;
+};
+
+/** Starts listening. Fails if the port is taken. */
+export function startServer(options: ServerOptions): Promise<GameServer> {
+  const log = options.log ?? (() => {});
+  const webDist = resolve(options.webDist);
+  const store = new FileStore(options.roomsFile, { log });
+  const rooms = new RoomManager({
+    log,
+    onChange: () => store.changed(),
+    onGameOver: (record) => {
+      if (!options.metricsFile) return;
+      try {
+        mkdirSync(dirname(options.metricsFile), { recursive: true });
+        appendFileSync(options.metricsFile, JSON.stringify(record) + '\n');
+      } catch (e) {
+        log(`could not write metrics: ${(e as Error).message}`);
+      }
+    },
+  });
+  store.snapshot = () => rooms.snapshot();
+  rooms.restore(store.load());
+
+  // ---- static files -------------------------------------------------------------
+
+  function serveStatic(req: IncomingMessage, res: ServerResponse): void {
+    const url = new URL(req.url ?? '/', 'http://x');
+    if (url.pathname === '/health') {
+      res.writeHead(200, { 'content-type': 'application/json' });
+      res.end(JSON.stringify({ ok: true, rooms: rooms.roomCount }));
+      return;
+    }
+    if (req.method !== 'GET' && req.method !== 'HEAD') {
+      res.writeHead(405).end();
+      return;
+    }
+    let decoded: string;
+    try {
+      decoded = decodeURIComponent(url.pathname);
+    } catch {
+      res.writeHead(400).end();
+      return;
+    }
+    let path = normalize(join(webDist, decoded));
+    if (!path.startsWith(webDist + sep) && path !== webDist) {
+      res.writeHead(403).end();
+      return;
+    }
+    if (!existsSync(path) || statSync(path).isDirectory()) {
+      // Single-page app: unknown paths without an extension get index.html.
+      path = extname(path) ? '' : join(webDist, 'index.html');
+    }
+    if (!path || !existsSync(path)) {
+      if (!existsSync(join(webDist, 'index.html'))) {
+        res.writeHead(503, { 'content-type': 'text/plain; charset=utf-8' });
+        res.end('Web app not built yet. Run "npm run build:web" (or "npm run online") and reload.');
+        return;
+      }
+      res.writeHead(404).end();
+      return;
+    }
+    const isHtml = path.endsWith('.html');
+    // Vite's /assets/ files have content hashes in their names and never change; other files (sounds) might.
+    const hashed = path.startsWith(join(webDist, 'assets') + sep);
+    res.writeHead(200, {
+      'content-type': TYPES[extname(path)] ?? 'application/octet-stream',
+      'cache-control': isHtml ? 'no-cache' : hashed ? 'public, max-age=31536000, immutable' : 'public, max-age=3600',
+      'x-content-type-options': 'nosniff',
+    });
+    if (req.method === 'HEAD') res.end();
+    else createReadStream(path).pipe(res);
+  }
+
+  // ---- WebSocket ----------------------------------------------------------------
+
+  const http = createServer(serveStatic);
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
+  const alive = new WeakMap<WebSocket, boolean>();
+
+  http.on('upgrade', (req, socket, head) => {
+    if (new URL(req.url ?? '/', 'http://x').pathname !== WS_PATH) {
+      socket.destroy();
+      return;
+    }
+    wss.handleUpgrade(req, socket, head, (ws) => wss.emit('connection', ws, req));
+  });
+
+  wss.on('connection', (ws: WebSocket) => {
+    alive.set(ws, true);
+    const client: Client = {
+      send(msg: ServerMessage) {
+        if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
+      },
+    };
+    ws.on('pong', () => alive.set(ws, true));
+    ws.on('message', (data, isBinary) => {
+      if (isBinary) return;
+      try {
+        rooms.handle(client, data.toString());
+      } catch (e) {
+        log(`error handling message: ${(e as Error).stack ?? String(e)}`);
+        client.send({ t: 'error', code: 'BAD_MESSAGE', message: 'server error' });
+      }
+    });
+    ws.on('close', () => rooms.disconnect(client));
+    ws.on('error', () => ws.terminate());
+  });
+
+  // Heartbeat: drop dead connections, and send a small message so tunnels keep the socket open.
+  const heartbeat = setInterval(() => {
+    for (const ws of wss.clients) {
+      if (alive.get(ws) === false) {
+        ws.terminate();
+        continue;
+      }
+      alive.set(ws, false);
+      ws.ping();
+      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping' } satisfies ServerMessage));
+    }
+  }, HEARTBEAT_MS);
+
+  const sweeper = setInterval(() => rooms.sweep(), 10_000);
+
+  const close = () => new Promise<void>((done) => {
+    store.flush();
+    clearInterval(heartbeat);
+    clearInterval(sweeper);
+    for (const ws of wss.clients) ws.close(1001, 'server shutting down');
+    http.close(() => done());
+    setTimeout(done, 1000).unref();
+  });
+
+  return new Promise((ready, failed) => {
+    http.once('error', (e) => {
+      clearInterval(heartbeat);
+      clearInterval(sweeper);
+      failed(e);
+    });
+    http.listen(options.port, options.host, () => ready({ port: (http.address() as AddressInfo).port, close }));
+  });
+}
