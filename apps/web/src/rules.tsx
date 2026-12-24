@@ -107,7 +107,7 @@ const EXP_CHAPTERS = [
   ['chaos', 'Absolute chaos'],
   ['base-changes', 'Changing a base rule'],
   ['combine', 'Combining modes'],
-  ['extreme', 'Crimson Seals'],
+  ['extreme', 'Sealed Fate'],
 ] as const;
 
 type Chapter = (typeof CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
@@ -798,7 +798,7 @@ function OptionRules() {
         </ol>
       </Section>
 
-      <Section id="extreme" n={12} title="Crimson Seals">
+      <Section id="extreme" n={12} title="Sealed Fate">
         <p>
           A <b>different game</b> for 3 to 5 players. Play it against bots (in free play, under
           Additional game modes and options) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
@@ -812,7 +812,7 @@ function OptionRules() {
           <li><b>Rounds:</b> as many as players (6 with 3 players).</li>
           <li>
             <b>Predict:</b> in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson,
-            3 of each other colour). No seals means you expect none. Or become the <b>Jinx</b> (one per round): no seals, and you hope that the others fail.
+            3 of each other colour). No seals means you expect none. Or become the <b>doomsayer</b> (one per round): no seals, and you hope that the others fail.
           </li>
           <li>
             <b>Empty pool:</b> the seal is taken from the player holding the most of that colour, who gets a <b>white seal</b>{' '}
@@ -840,7 +840,7 @@ function OptionRules() {
             <tr><td>each coloured seal</td><td>2</td></tr>
             <tr><td>each black seal</td><td>3</td></tr>
             <tr><td>each white seal</td><td>4</td></tr>
-            <tr><td>the Jinx</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
+            <tr><td>the doomsayer</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
           </tbody>
         </table>
         <p className="muted">

@@ -1,6 +1,6 @@
 // Game settings for the setup screens (solo and the online lobby).
 // On show: the base game, in a few lines. Behind the "Additional game modes and options" button: the modes, big tables
-// (7–12 players), deck and length, changes to the base rules, and Crimson Seals. Read-only without onChange.
+// (7–12 players), deck and length, changes to the base rules, and Sealed Fate. Read-only without onChange.
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
@@ -111,7 +111,7 @@ function RuleVariants({ settings: s, onChange }: Props) {
 
 /** Names of the additional modes and options that are switched on (shown on the closed panel). */
 export function activeOptions(s: GameSettings, playerCount: number): string[] {
-  if (s.game === 'extreme') return ['Crimson Seals'];
+  if (s.game === 'extreme') return ['Sealed Fate'];
   return [
     playerCount > 6 && `${playerCount} players`,
     s.wild && "Jester's wheel",

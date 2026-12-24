@@ -1,4 +1,4 @@
-// Crimson Seals (EX1): the game with seals instead of bids, solo against bots in the browser and in online
+// Sealed Fate (EX1): the game with seals instead of bids, solo against bots in the browser and in online
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
@@ -41,7 +41,7 @@ import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpo
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
-const EXTREME_TIP: RuleTip = { title: 'Crimson Seals', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
+const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -96,7 +96,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}
       menu={{
-        title: 'Crimson Seals, solo vs bots',
+        title: 'Sealed Fate, solo vs bots',
         onNewGame: () => start(solo.setup),
         onRules: () => onRules('extreme'),
         onMainMenu: onExit,
@@ -132,7 +132,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
   useKeys({ Escape: onBack });
   return (
     <div className="setup">
-      <h1>Crimson Seals <span className="tag">solo</span></h1>
+      <h1>Sealed Fate <span className="tag">solo</span></h1>
       <p className="muted">
         Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
         back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
@@ -150,8 +150,8 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       <label className={`rule-toggle ${magician5 ? 'on' : ''}`}>
         <input type="checkbox" checked={magician5} onChange={(e) => setMagician5(e.target.checked)} />
         <span className="rule-text">
-          <b>The Jinx starts at 5</b>
-          <span className="rule-desc">{magician5 ? 'Easier: the Jinx scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
+          <b>Doomsayer starts at 5</b>
+          <span className="rule-desc">{magician5 ? 'Easier: the doomsayer scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
         </span>
       </label>
       <p className="muted">
@@ -303,10 +303,10 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         round={view.round}
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
-        badges={[{ label: 'Crimson Seals', tips: [EXTREME_TIP] }]}
+        badges={[{ label: 'Sealed Fate', tips: [EXTREME_TIP] }]}
         menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
-        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Crimson Seals" roundKey={view.round} />
+        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Sealed Fate" roundKey={view.round} />
       </TopBar>
 
       <TableScene table={seating.table} arena={arenaRef} />
@@ -323,7 +323,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
               </span>
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
               <span className="xseat-seals">
-                {view.magician === p.id ? <span className="xmagician">Jinx</span> : <Seals seals={p.seals} />}
+                {view.magician === p.id ? <span className="xmagician">Doomsayer</span> : <Seals seals={p.seals} />}
                 <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
               </span>
             </div>
@@ -396,7 +396,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 <button className={`primary ${goal && 'seals' in goal && !off ? 'pointed' : ''}`} disabled={!possible || dealing} onClick={() => send({ type: 'predict', seals: want })}>
                   {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
                 </button>
-                {!view.magician && <button disabled={dealing} onClick={() => send({ type: 'takeMagician' })}>Be the Jinx</button>}
+                {!view.magician && <button disabled={dealing} onClick={() => send({ type: 'takeMagician' })}>Be the doomsayer</button>}
               </div>
             </div>
           )}
@@ -416,7 +416,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
             <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
             <p>
               When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The
-              Jinx takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
+              doomsayer takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
             </p>
           </aside>
         )}

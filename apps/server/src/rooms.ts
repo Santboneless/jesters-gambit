@@ -179,7 +179,7 @@ export type RoomSnapshot = {
   seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[] }[];
 };
 
-// ---- either game: the classic one or Crimson Seals (EX1) --------------------------------------
+// ---- either game: the classic one or Sealed Fate (EX1) --------------------------------------
 // The room logic (turns, bots, round breaks, saving) is the same for both; these few functions pick
 // the right engine.
 type AnyGame = GameState | ExtremeState;
@@ -618,7 +618,7 @@ export class RoomManager {
 
   /** Metrics (X03): one anonymous record per finished game. */
   private recordGame(room: Room): void {
-    // Metrics cover the classic game (design notes §9); Crimson Seals has its own measures, not defined yet.
+    // Metrics cover the classic game (design notes §9); Sealed Fate has its own measures, not defined yet.
     if (!room.game || isExtreme(room.game) || !room.pace || room.pace.recorded) return;
     room.pace.recorded = true;
     const bots = room.seats.filter((s) => s.bot).length;
@@ -998,7 +998,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
       else if (a.type === 'adjustBid' && isStr(a.target, 40) && typeof a.delta === 'number') action = { type: 'adjustBid', target: a.target, delta: a.delta };
       else if (a.type === 'skipAdjust') action = { type: 'skipAdjust' };
-      // Crimson Seals (EX1)
+      // Sealed Fate (EX1)
       else if (a.type === 'takeMagician') action = { type: 'takeMagician' };
       else if (a.type === 'returnSeal' && isStr(a.seal, 10)) action = { type: 'returnSeal', seal: a.seal };
       else if (a.type === 'predict' && a.seals && typeof a.seals === 'object') {

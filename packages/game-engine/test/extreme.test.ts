@@ -24,7 +24,7 @@ function must(s: ExtremeState, a: ExtremeAction): ExtremeState {
 }
 const none = () => ({});
 
-describe('Crimson Seals (EX1)', () => {
+describe('Sealed Fate (EX1)', () => {
   test('3 / 4 / 5 players: 1–9 / 1–12 / 1–15 in five colours, 15 cards each, 6 / 4 / 5 rounds', () => {
     for (const [n, rank, rounds] of [[3, 9, 6], [4, 12, 4], [5, 15, 5]] as const) {
       const s = game(n);
@@ -56,7 +56,7 @@ describe('Crimson Seals (EX1)', () => {
     assert.equal(s.phase, 'playing');
   });
 
-  test('the Jinx: only one per round, takes no seals', () => {
+  test('the doomsayer: only one per round, takes no seals', () => {
     let s = game(4);
     const ids = s.players.map((p) => p.id);
     s = must(s, { type: 'takeMagician', playerId: ids[0]! });

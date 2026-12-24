@@ -1,4 +1,4 @@
-// Crimson Seals (EX1): a game of its own; its rules follow a published card game by Stefan Dorra. You predict how many tricks you win
+// Sealed Fate (EX1): a game of its own; its rules follow a published card game by Stefan Dorra. You predict how many tricks you win
 // *and in which colours*, by taking coloured seals; every trick you win lets you give one back.
 // Fewest penalty points wins. Rules: docs/RULES.md §10, decisions D-044.
 //
@@ -32,7 +32,7 @@ export type ExtremeConfig = {
   playerCount: number;
   maxRank: number;
   rounds: number;
-  /** The Jinx scores this minus the black seals the others took. */
+  /** The doomsayer scores this minus the black seals the others took. */
   magicianStart: number;
 };
 
@@ -90,7 +90,7 @@ const emptySeals = (): SealSet => ({ colours: Object.fromEntries(EXTREME_COLOURS
 const sealCount = (s: SealSet) => Object.values(s.colours).reduce((a, b) => a + b, 0) + s.white + s.black;
 
 /**
- * What the Jinx starts at, before the black seals the others took come off. The 4 (or 5) of the published game makes it the
+ * What the doomsayer starts at, before the black seals the others took come off. The 4 (or 5) of the published game makes it the
  * obvious choice for whoever goes first; at 7 it is a real decision for every seat (D-069).
  */
 export const MAGICIAN_START = 7;
@@ -99,8 +99,8 @@ export const MAGICIAN_START_LOW = 5;
 /** 3 players: 1–9 per colour and 6 rounds; 4: 1–12 and 4 rounds; 5: 1–15 and 5 rounds. */
 export function createExtremeConfig(playerCount: number, magicianStart = MAGICIAN_START): ExtremeConfig {
   const ranks: Record<number, number> = { 3: 9, 4: 12, 5: 15 };
-  if (!ranks[playerCount]) throw new Error('Crimson Seals is for 3 to 5 players');
-  if (!Number.isInteger(magicianStart) || magicianStart < 4 || magicianStart > 9) throw new Error('the Jinx starts at 4 to 9');
+  if (!ranks[playerCount]) throw new Error('Sealed Fate is for 3 to 5 players');
+  if (!Number.isInteger(magicianStart) || magicianStart < 4 || magicianStart > 9) throw new Error('the doomsayer starts at 4 to 9');
   return { playerCount, maxRank: ranks[playerCount]!, rounds: playerCount === 3 ? 6 : playerCount, magicianStart };
 }
 
@@ -263,7 +263,7 @@ function predict(state: ExtremeState, playerId: PlayerId, want: unknown): Extrem
 
 function takeMagician(state: ExtremeState, playerId: PlayerId): ExtremeResult {
   if (state.phase !== 'predict') return fail('WRONG_PHASE', 'not predicting now');
-  if (state.magician) return fail('INVALID_PREDICTION', 'the Jinx is already taken this round');
+  if (state.magician) return fail('INVALID_PREDICTION', 'the doomsayer is already taken this round');
   const s = clone(state);
   s.magician = playerId;
   s.predicted[playerId] = emptySeals();
@@ -306,7 +306,7 @@ function playCard(state: ExtremeState, playerId: PlayerId, cardId: unknown): Ext
   }
   if (options.length === 1) giveBack(s, winner, options[0]!);
   else if (winner !== s.magician && s.blackLeft > 0) {
-    // Nothing to give back: a black seal (the Jinx never takes one).
+    // Nothing to give back: a black seal (the doomsayer never takes one).
     s.seals[winner]!.black += 1;
     s.blackLeft -= 1;
   }
@@ -317,7 +317,7 @@ function playCard(state: ExtremeState, playerId: PlayerId, cardId: unknown): Ext
 /**
  * Which seals the trick's winner may give back. Red led → a Crimson seal. A Crimson card that trumped
  * another colour → Crimson or the led colour. Otherwise → the led colour. A white joker always works.
- * The Jinx gives back nothing.
+ * The doomsayer gives back nothing.
  */
 export function returnOptions(s: ExtremeState, winner: PlayerId, trick: readonly PlayedCard[]): string[] {
   if (winner === s.magician) return [];
@@ -447,7 +447,7 @@ export function getExtremeView(s: ExtremeState, viewer: PlayerId | null): Extrem
 
 /**
  * The Extreme bot imagines deals of the cards it can't see and plays them out (like the classic bots, see sim.ts).
- * Predicting: it looks at which colours its tricks come in, tries seal sets around that and the Jinx, and
+ * Predicting: it looks at which colours its tricks come in, tries seal sets around that and the doomsayer, and
  * takes what costs least. Playing: the card that leaves it the fewest penalty points.
  */
 export type ExtremeBotMove =

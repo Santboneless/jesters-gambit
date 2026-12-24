@@ -55,7 +55,7 @@ static class LessonTests {
     ];
 
     public static readonly (string Name, Action Run)[] All = [
-        ("lessons: seven for the tutorial, one for each additional mode, none for Crimson Seals", () => {
+        ("lessons: seven for the tutorial, one for each additional mode, none for Sealed Fate", () => {
             That(Lessons.Base.Count == 7 && Lessons.Base[^1].Free, "the seven");
             That(string.Join(' ', Lessons.Modes.Select(l => l.Mode)) == "halfblind sidebets sword chaos teams wheel big", "the modes");
             That(All_.Select(l => l.Id).Distinct().Count() == All_.Count(), "what is done is kept by id");

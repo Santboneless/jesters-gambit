@@ -2,7 +2,7 @@
 
 The look stays the same (pixel-art cards, Alagard, parchment, wood and ink, sounds, particles, the turn
 wheel); this is about layout, hierarchy and spacing. Code: `apps/web/src/shell.tsx` (shared pieces),
-`table.tsx` (classic), `extreme.tsx` (Crimson Seals), `styles.css` (the "GAME SCREEN" section at the end).
+`table.tsx` (classic), `extreme.tsx` (Sealed Fate), `styles.css` (the "GAME SCREEN" section at the end).
 
 ## The game screen: one viewport
 
@@ -28,7 +28,7 @@ In lessons and on screens with hardly any height (`.apart`) the action bar has a
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
   `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
-- **Crimson Seals on upright phones** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
+- **Sealed Fate on upright phones** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
   no scrolling. The dock keeps the height of two rows for the whole round; the turn wheel gives up its room on phones up to 780 px high.
 - **The connection banner** floats over the game instead of pushing it down.
 - **End of a round**: the last trick is held until its last character is back in the card (1.7–2.3 s) ("Ana wins the trick · Round 3 results in a moment…")

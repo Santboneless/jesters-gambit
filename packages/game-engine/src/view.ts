@@ -37,7 +37,7 @@ export type PublicPlayer = Player & {
 };
 
 export type PlayerView = {
-  /** The classic game (Crimson Seals views say `kind: 'extreme'`). */
+  /** The classic game (Sealed Fate views say `kind: 'extreme'`). */
   kind: 'classic';
   /** With the modifiers that count this round (the Jester's wheel adds one). */
   config: GameConfig;

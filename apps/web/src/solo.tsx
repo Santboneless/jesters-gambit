@@ -196,9 +196,9 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
             </label>
             <OptionFields settings={s} onChange={change} playerCount={count} />
             <div className="exp-game">
-              <b>Crimson Seals</b>
+              <b>Sealed Fate</b>
               <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
-              <button onClick={() => (location.hash = 'extreme')}>Play Crimson Seals instead</button>
+              <button onClick={() => (location.hash = 'extreme')}>Play Sealed Fate instead</button>
             </div>
           </OptionsPanel>
         </div>
