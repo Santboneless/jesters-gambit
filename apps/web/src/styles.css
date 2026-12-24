@@ -865,6 +865,8 @@ button.sb-btn.num { min-width: 40px; }
 .deck-row .chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 2px solid var(--edge); background: var(--paper-light); font-size: 17px; cursor: pointer; }
 .deck-row .chip.on { background: #f6e3a6; border-color: var(--ink); }
 .deck-row .chip input { width: 16px; height: 16px; margin: 0; accent-color: var(--wood); }
+.game-length .chip { flex: 1 1 200px; font-size: 18px; }
+.length-desc { font-size: 16px; color: var(--plum-light); }
 .deck-row .chip:has(input:focus-visible) { outline: 3px solid var(--focus); outline-offset: 2px; }
 
 .chaos-marker, .de-marker {

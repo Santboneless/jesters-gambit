@@ -7,7 +7,7 @@ import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, Serv
 import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop } from './platform.ts';
-import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { ExtremeTable } from './extreme.tsx';
@@ -501,7 +501,12 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
 
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
-        {s.game !== 'extreme' && <BaseRules><DeckInfo playerCount={n} settings={s} /></BaseRules>}
+        {s.game !== 'extreme' && (
+          <BaseRules>
+            <GameLength settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
+            <DeckInfo playerCount={n} settings={s} />
+          </BaseRules>
+        )}
         <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>

@@ -11,11 +11,11 @@ import {
   getPlayerView,
 } from '@wizard/game-engine';
 import type { BotLevel, GameConfig, GameState } from '@wizard/game-engine';
-import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
+import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, chosenRounds, deckOptions, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
 import { useKeys } from './keys.ts';
 
@@ -143,7 +143,7 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
         trumpRule: s.trumpRule,
         mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: s.colourAfterWizardLead,
-        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: s.rounds }),
+        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, count) }),
         modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild },
         firstDealer: Math.floor(Math.random() * count),
       });
@@ -178,7 +178,10 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
         </div>
         <div className="setup-col">
           <h2 className="col-title">Rules</h2>
-          <BaseRules><DeckInfo playerCount={count} settings={s} /></BaseRules>
+          <BaseRules>
+            <GameLength settings={s} onChange={change} playerCount={count} />
+            <DeckInfo playerCount={count} settings={s} />
+          </BaseRules>
           <OptionsPanel active={activeOptions(s, count)} onRules={onRules}>
             <label className="deck-row">
               <span className="deck-label">Big table</span>

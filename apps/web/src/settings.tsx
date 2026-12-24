@@ -4,7 +4,7 @@
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
-import { deckOptions } from '@wizard/shared-types';
+import { chosenRounds, deckOptions, gameLengths, gameMinutes } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
 import { say } from './art/theme.ts';
 
@@ -254,8 +254,8 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         </div>
         <NumberField label="Cards per colour" value={s.cardsPerColour} usual="Standard" least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={ro}
           onChange={(n) => set({ cardsPerColour: n })} />
-        <NumberField label="Rounds" value={s.rounds} usual={`Standard (${limits?.standard ?? '–'})`} least={1} most={limits?.most ?? 1} disabled={ro || !limits}
-          onChange={(n) => set({ rounds: n === limits?.standard ? null : n })} />
+        <NumberField label="Rounds" value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `Standard (${limits?.standard ?? '–'})`} least={1} most={limits?.most ?? 1} disabled={ro || !limits}
+          onChange={(n) => set(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
       </fieldset>
       {playerCount === 12 && (
         <fieldset className="rule-choice">
@@ -276,10 +276,34 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
   );
 }
 
-/** A rough length: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds; to the nearest 5 minutes. */
+/** A rough length, to the nearest 5 minutes. */
 function minutes(players: number, rounds: number): number {
-  const tricks = (rounds * (rounds + 1)) / 2;
-  return Math.max(5, Math.round((rounds * players * 6 + tricks * players * 3 + tricks * 2.3 + rounds * 8) / 60 / 5) * 5);
+  return Math.max(5, Math.round(gameMinutes(players, rounds) / 5) * 5);
+}
+
+/** Full or short game (NEW-9), on show in every setup screen. A number typed in under "Rounds" wins; then neither is on. */
+export function GameLength({ settings: s, onChange, playerCount }: Props & { playerCount: number }) {
+  const name = useId();
+  let lengths: { full: number; short: number } | null = null;
+  try {
+    lengths = gameLengths(s, playerCount);
+  } catch {
+    /* not a game yet (e.g. too few players): the choice is there, without its numbers */
+  }
+  if (lengths && lengths.short === lengths.full) return null; // a tiny deck: there is nothing to choose
+  return (
+    <div className="deck-row game-length" role="radiogroup" aria-label="Length">
+      {([['Full game', false, lengths?.full], ['Short game', true, lengths?.short]] as const).map(([label, short, rounds]) => {
+        const on = s.rounds === null && s.short === short;
+        return (
+          <label key={label} className={`chip ${on ? 'on' : ''}`}>
+            <input type="radio" name={name} checked={on} disabled={!onChange} onChange={() => onChange?.({ short, rounds: null })} />
+            <span><b>{label}</b>{rounds !== undefined && <span className="length-desc"> {rounds} rounds, about {minutes(playerCount, rounds)} min</span>}</span>
+          </label>
+        );
+      })}
+    </div>
+  );
 }
 
 /** One line under the settings: the deck and the number of rounds these settings give. */
@@ -288,7 +312,7 @@ export function DeckInfo({ playerCount, settings: s }: { playerCount: number; se
     const cfg = createConfig({
       playerCount,
       ...(playerCount === 12 ? { preset: s.preset } : {}),
-      ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: s.rounds }),
+      ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, playerCount) }),
     });
     const colours = 4 + (cfg.deck.extraSuits?.length ?? 0);
     return (

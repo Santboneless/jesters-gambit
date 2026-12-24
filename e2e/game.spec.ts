@@ -454,8 +454,9 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
     await cards.press('Enter');
     await expect(cards).toHaveValue(becomes);
   }
-  await page.getByLabel('Rounds').fill('3');
-  await page.getByLabel('Rounds').blur(); // leaving the field is enough
+  const rounds = page.getByRole('textbox', { name: /^Rounds/ });
+  await rounds.fill('3');
+  await rounds.blur(); // leaving the field is enough
   await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 3')).toBeVisible();
@@ -470,6 +471,53 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   const end = page.locator('.ribbon', { hasText: 'Game over' }).or(page.getByRole('region', { name: 'Dice duel' }));
   await expect(end.first()).toBeVisible({ timeout: 40_000 });
   await stopAutoplay(page);
+});
+
+test('short game (NEW-9): one click in free play and in the lobby, follows the number of players, and typed rounds win', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  await page.goto(`${server.url}/#free`);
+  const full = page.getByRole('radio', { name: /^Full game/ });
+  const short = page.getByRole('radio', { name: /^Short game/ });
+  await expect(full).toBeChecked();
+  await expect(page.getByText('Full game 15 rounds, about 35 min')).toBeVisible();
+  await page.getByText('Short game 9 rounds, about 15 min').click();
+  await expect(short).toBeChecked();
+  await expect(page.getByText('9 rounds, about 15 minutes')).toBeVisible();
+  await page.getByLabel('Opponents').selectOption('5');
+  await expect(page.getByText('7 rounds, about 15 minutes')).toBeVisible();
+
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+  const rounds = page.getByRole('textbox', { name: /^Rounds/ });
+  await rounds.fill('4');
+  await rounds.blur();
+  await expect(page.getByText(/ 4 rounds, about/)).toBeVisible();
+  for (const r of [full, short]) await expect(r).not.toBeChecked();
+  // The usual number typed in is the full game, not the short one.
+  await rounds.fill('10');
+  await rounds.blur();
+  await expect(full).toBeChecked();
+  await page.getByText('Short game 7 rounds').click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 7')).toBeVisible();
+
+  // Online: a guest sees what the host chose, and can't change it.
+  const [ana, ben] = [await openPage(browser), await openPage(browser)];
+  await ana.goto(server.url);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await expect(ana).toHaveURL(/room=[A-Z0-9]{4}/);
+  await ana.getByText('Short game', { exact: true }).click();
+  await ben.goto(ana.url());
+  await ben.getByPlaceholder('e.g. Sam').fill('Ben');
+  await ben.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ben.getByRole('radio', { name: /^Short game/ })).toBeChecked();
+  await expect(ben.getByRole('radio', { name: /^Full game/ })).toBeDisabled();
+  await ana.getByRole('button', { name: 'Add medium bot' }).click();
+  await expect(ben.getByText('Short game 10 rounds, about 15 min')).toBeVisible();
+  await ana.getByRole('button', { name: "I'm ready" }).click();
+  await ben.getByRole('button', { name: "I'm ready" }).click();
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  for (const p of [ana, ben]) await expect(p.getByText('Round 1 / 10')).toBeVisible();
 });
 
 test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {

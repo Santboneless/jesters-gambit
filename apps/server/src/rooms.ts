@@ -47,6 +47,7 @@ import {
   BOT_DELAY,
   awaitsMove,
   botDelay,
+  chosenRounds,
   deckOptions,
   turnKey,
   ROUND_BREAK_MS,
@@ -522,6 +523,8 @@ export class RoomManager {
           seed: randomInt(2 ** 32),
         });
       } else {
+      // Rooms saved by an older server may miss newer settings.
+      const s = { ...DEFAULT_SETTINGS, ...room.settings };
       const config = createConfig({
         playerCount: n,
         ...(n === 12 ? { preset: room.settings.preset } : {}),
@@ -529,7 +532,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: room.settings.colourAfterWizardLead,
         trumpRule: room.settings.trumpRule,
-        ...deckOptions({ extraColours: room.settings.extraColours ?? 0, cardsPerColour: room.settings.cardsPerColour ?? null, rounds: room.settings.rounds ?? null }),
+        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, n) }),
         modifiers: {
           halfBlind: room.settings.halfBlind,
           teams: room.settings.teams,
@@ -926,7 +929,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
-      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'short' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
       if (s.game !== undefined && s.game !== 'classic' && s.game !== 'extreme') return null;
       // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
       const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
@@ -953,6 +956,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           extraColours: (s.extraColours as number | undefined) ?? 0,
           cardsPerColour: (s.cardsPerColour as number | null | undefined) ?? null,
           rounds: (s.rounds as number | null | undefined) ?? null,
+          short: flag('short'),
         },
       };
     }
