@@ -24,12 +24,15 @@ public sealed class Effects {
     sealed class Running { public required Throw[] Throws; public required Card Card; public double Since; public int Next; public float Left, Top, U; public object? Tag; }
 
     readonly Particles all;
-    readonly Task<Dictionary<string, Script>> scripts = Task.Run(Read);
+    Task<Dictionary<string, Script>> scripts = Fetch();
     readonly List<Running> running = [];
     public Effects(Particles all) => this.all = all;
 
-    static Dictionary<string, Script> Read() {
-        using var z = new ZLibStream(new MemoryStream(Art.Resource("effects.bin")), CompressionMode.Decompress);
+    /// <summary>Another theme is worn: what its characters throw. What still flies is the old one's, but nothing new of it comes.</summary>
+    public void Dress() { Stop(); scripts = Fetch(); }
+    static Task<Dictionary<string, Script>> Fetch() { var theme = Theme.Worn; return Task.Run(() => Read(theme == Theme.Old ? "effects.bin" : $"effects-{theme}.bin")); }
+    static Dictionary<string, Script> Read(string file) {
+        using var z = new ZLibStream(new MemoryStream(Art.Resource(file)), CompressionMode.Decompress);
         var doc = JsonDocument.Parse(z);
         return doc.RootElement.EnumerateObject().ToDictionary(c => c.Name, c => new Script(c.Value.GetProperty("quake").GetInt32(), [.. c.Value.GetProperty("runs").EnumerateArray().Select(r => r.EnumerateArray().Select(e => new Throw {
             T = e.GetProperty("t").GetInt32(), Is = e.GetProperty("is").GetString()!, Name = e.TryGetProperty("name", out var n) ? n.GetString()! : "", Behind = e.TryGetProperty("back", out _), E = e,

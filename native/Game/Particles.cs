@@ -269,6 +269,8 @@ public sealed unsafe class Particles(Draw d) {
         int Of(int c) => c == Marks[0] ? Int(main) : c == Marks[1] ? Int(light) : c == Marks[2] ? Int(pale) : c;
         return sprites[(name, main, light)] = p with { Px = [.. p.Px.Select(Of)] };
     }
+    /// <summary>Another theme throws other things.</summary>
+    public void Dress() => sprites.Clear();
     /// <summary>In the pictures of the sprites these three stand for the colours of a suit (bake.mjs).</summary>
     static readonly int[] Marks = [Int("#010203"), Int("#010204"), Int("#010205")];
 

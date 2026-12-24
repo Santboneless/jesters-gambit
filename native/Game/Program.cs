@@ -37,7 +37,7 @@ public sealed unsafe class App {
         if (r == 0) r = SDL_CreateRenderer(window, -1, 0x1 | 0x8);
         if (r == 0) throw new InvalidOperationException("no way to draw on this computer");
         SDL_SetRenderDrawBlendMode(r, 1);
-        Art.Load();
+        Theme.Load(Save[Theme.Key]);
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
         Ui = new(Draw);
@@ -45,7 +45,7 @@ public sealed unsafe class App {
         Effects = new(Particles);
         Sound = new(Save);
         Ui.OnPress = Pressed;
-        var icon = Art.Picture("emblem");
+        var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
         SDL_StartTextInput();
         if (full) ToggleFull();
@@ -78,6 +78,24 @@ public sealed unsafe class App {
         Sound.Scene = next is Table ? Sound.Tune.Game : Sound.Tune.Menu;
         Sound.Play("page", 40);
     }
+    /// <summary>Another theme, at once and everywhere; also a game that is running goes on in it.</summary>
+    public void Wear(string theme) {
+        Save[Theme.Key] = theme;
+        Sound.Play("page");
+        if (theme == Theme.Worn) return;
+        Theme.Wear(theme);
+        Draw.Dress();
+        Effects.Dress();
+        Particles.Dress();
+        Sound.Dress();
+        screen.Dressed();
+    }
+    /// <summary>A theme has been chosen: the others leave the memory.</summary>
+    public void Tidy() {
+        Theme.Tidy();
+        Draw.Tidy();
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+    }
     public void Home() => Go(new Solo(this));
     public void Quit() => running = false;
     public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
@@ -86,8 +104,8 @@ public sealed unsafe class App {
     /// <summary>What a button sounds like.</summary>
     void Pressed(string id) {
         bool Is(params string[] names) => names.Any(n => id.StartsWith(n, StringComparison.Ordinal));
-        if (Is("card", "sound", "volume")) return;
-        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:") ? "toggle" : Is("rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
+        if (Is("card", "sound", "volume", "look:")) return;
+        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:") ? "toggle" : Is("theme", "rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
     }
     bool soundOpen;
     Box speaker;

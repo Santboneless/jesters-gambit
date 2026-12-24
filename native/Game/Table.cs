@@ -16,7 +16,7 @@ public sealed partial class Table : IScreen {
     readonly Ui ui;
     readonly int me;
     readonly Func<string, (Level, Persona?)> bots;
-    readonly string title;
+    string title;
     readonly Action again;
     Game g = null!;
     View v = null!;
@@ -38,8 +38,9 @@ public sealed partial class Table : IScreen {
     readonly Wheel wheel = new();
     SideBet? bet;
     int? betOn, swordAt;
-    enum Menu { None, Main, Scores, Keys, Again, Leave }
+    enum Menu { None, Main, Scores, Keys, Theme, Again, Leave }
     Menu menu;
+    readonly Picker picker;
     (string Id, Tip[] Tips, float Cx, float Y)? tip;
     bool pinned;
     readonly List<string> moves = [];
@@ -49,6 +50,7 @@ public sealed partial class Table : IScreen {
     /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh.</summary>
     public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null) {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight) = (app, app.Draw, app.Ui, bots, title, again, fight);
+        picker = new(app);
         now = ui.Now;
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
         scoresWere = new int[game.Seats];
@@ -72,7 +74,7 @@ public sealed partial class Table : IScreen {
         if (round) {
             roundAt = now;
             toDo.Clear();
-            foreach (var c in g.Hands.SelectMany(h => h).Concat(g.Trump.Card is { } up ? [up] : [])) foreach (var job in d.Prepare(c, HandZoom, .5f)) toDo.Enqueue(job);
+            Paint();
             trick.Clear();
             done = null;
             (best, nextBest) = (null, null);
@@ -107,6 +109,17 @@ public sealed partial class Table : IScreen {
 
     /// <summary>Pictures of the cards of this round that will be needed, painted a few at a time.</summary>
     readonly Queue<Action> toDo = [];
+    void Paint() { foreach (var c in g.Hands.SelectMany(h => h).Concat(g.Trump.Card is { } up ? [up] : [])) foreach (var job in d.Prepare(c, HandZoom, .5f)) toDo.Enqueue(job); }
+    /// <summary>The names in a battle go with the theme, also when it is changed during the battle.</summary>
+    public void Dressed() {
+        toDo.Clear();
+        Paint();
+        if (fight is null) return;
+        fight.Dress();
+        title = fight.Title;
+        g = g.Named(Battle.Players(fight.Boss, g.Players[me].Name));
+        v = new View(g, me);
+    }
     void Prepare() {
         long start = System.Diagnostics.Stopwatch.GetTimestamp();
         while (toDo.Count > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < 3) toDo.Dequeue()();
@@ -523,7 +536,7 @@ public sealed partial class Table : IScreen {
         // What it means.
         string dealer = g.Dealer == me ? "You" : NameOf(g.Dealer);
         bool choosing = g.Phase == Phase.ChooseTrump;
-        var head = back ? "Trump is…" : tr.Suit is { } x ? $"{Words.SuitName(x)} is trump" : choosing ? "A Wizard!" : "No trump";
+        var head = back ? "Trump is…" : tr.Suit is { } x ? $"{Words.SuitName(x)} is trump" : choosing ? Theme.Say("A Wizard!") : "No trump";
         var sub = back ? "" : tr.Suit is not null ? tr.ByDealer ? $"{dealer} chose it" : "It beats every other colour" : choosing ? $"{dealer} {(g.Dealer == me ? "choose" : "chooses")} the trump colour"
             : $"{(tr.Card is null ? "Last round: the" : "The")} colour that is led {(tr.LeadColour ? "is the one to beat" : "wins")}";
         float w = Math.Max(d.Width(head, 32) + (tr.Suit is null || back ? 0 : 40), d.Width(sub, 18)) + 52, y = tr.Card is null ? cy : cy + 158;

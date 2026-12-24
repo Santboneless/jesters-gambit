@@ -89,6 +89,53 @@ shot 13-sound
 key esc
 key m
 key m
+# The other theme, chosen with the keyboard alone: its page, story, a boss, and a round against it.
+key esc
+wait 300
+key down
+key down
+key right
+key enter
+until look:clockwork
+wait 200
+key right
+wait 100
+shot 17-theme
+key enter
+wait 200
+key down
+key enter
+wait 200
+shot 18-clockwork
+click story
+wait 300
+shot 19-its-story
+click boss:witch
+wait 5000
+shot 20-its-boss
+click fight
+until bid:*
+wait 1000
+key h
+wait 200
+shot 21-its-rules
+key esc
+play 1
+wait 3500
+shot 22-its-battle
+# Back to the old one in the middle of the battle: names, cards and room change, the battle goes on.
+key esc
+click theme
+until look:medieval
+click look:medieval
+wait 200
+shot 23-theme-in-game
+click done
+wait 300
+shot 24-old-again
+click next
+play 1
+memory
 # What some characters throw about.
 show 13 300
 shot 14-dragon

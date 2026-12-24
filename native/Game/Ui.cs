@@ -141,7 +141,7 @@ public sealed unsafe class Ui(Draw d) {
 
     // ---- things to press ------------------------------------------------------------------------------
     static (Color Back, Color Over, Color Text) Of(Look l) => l switch {
-        Look.Gold => (Draw.Gold, "#f7d36b", Draw.Ink), Look.Paper => (Draw.Light, "#fff6dd", Draw.Ink), Look.Night => ("#23304a", "#2e3f60", Draw.Gold), Look.Plum => (Draw.Plum, "#3b2d63", Draw.Gold), _ => (Draw.Wood, "#8f5d2c", Draw.Cream),
+        Look.Gold => (Draw.Gold, "#f7d36b", Draw.Ink), Look.Paper => (Draw.Light, "#fff6dd", Draw.Ink), Look.Night => ("#23304a", "#2e3f60", Draw.Gold), Look.Plum => (Draw.Plum, Draw.PlumOver, Draw.Gold), _ => (Draw.Wood, Art.Worn.Skin.WoodOver, Draw.Cream),
     };
     public float Wide(string label, float size = 20) => d.Width(label, size) + 40;
     /// <summary>`key`: the key that does the same, shown on it. `inside` draws on it instead of the label.</summary>
