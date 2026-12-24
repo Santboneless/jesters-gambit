@@ -732,6 +732,8 @@ h2.ribbon {
 .sound-music input { accent-color: #b8862b; margin: 0; }
 .sound-row input[type=range] { width: 110px; accent-color: #b8862b; }
 .sound-row input[type=range]:disabled { opacity: 0.4; }
+.sound-bands { display: grid; grid-template-columns: 74px 1fr; align-items: center; gap: 4px 8px; }
+.sound-bands label { grid-column: 2; display: flex; align-items: center; gap: 6px; cursor: pointer; white-space: nowrap; }
 .sound-pct { min-width: 3ch; text-align: right; font-variant-numeric: tabular-nums; }
 @media (max-width: 640px) {
   .sound-ctl { top: 2px; right: 4px; }

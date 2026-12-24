@@ -8,8 +8,8 @@ using System.Text.Json;
 namespace JestersGambit.Desktop;
 using static Sdl;
 
-/// <summary>The same settings as in the browser version, under the same key of the save file.</summary>
-public sealed record SoundSettings(bool Muted, double Volume, bool Music, double MusicVolume) {
+/// <summary>The same settings as in the browser version, under the same key of the save file. `Band` is who plays the music where a theme has several; empty: its first.</summary>
+public sealed record SoundSettings(bool Muted, double Volume, bool Music, double MusicVolume, string Band = "") {
     const string Key = "wizard.sound.v2";
     public static SoundSettings Load(Save save) {
         var s = new SoundSettings(false, .7, true, .6);
@@ -18,13 +18,13 @@ public sealed record SoundSettings(bool Muted, double Volume, bool Music, double
             var r = doc.RootElement;
             double Part(string n, double d) => r.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.Number ? Math.Clamp(v.GetDouble(), 0, 1) : d;
             bool Yes(string n, bool d) => r.TryGetProperty(n, out var v) ? v.ValueKind == JsonValueKind.True || (v.ValueKind != JsonValueKind.False && d) : d;
-            return new(Yes("muted", false), Part("volume", s.Volume), Yes("music", true), Part("musicVolume", s.MusicVolume));
+            return new(Yes("muted", false), Part("volume", s.Volume), Yes("music", true), Part("musicVolume", s.MusicVolume), r.TryGetProperty("band", out var b) && b.ValueKind == JsonValueKind.String ? b.GetString()! : "");
         } catch (Exception e) when (e is JsonException or InvalidOperationException) { return s; }
     }
     public void Store(Save save) {
         static string N(double v) => Math.Round(v, 2).ToString(System.Globalization.CultureInfo.InvariantCulture);
         static string B(bool v) => v ? "true" : "false";
-        save[Key] = $$"""{"muted":{{B(Muted)}},"volume":{{N(Volume)}},"music":{{B(Music)}},"musicVolume":{{N(MusicVolume)}}}""";
+        save[Key] = $$"""{"muted":{{B(Muted)}},"volume":{{N(Volume)}},"music":{{B(Music)}},"musicVolume":{{N(MusicVolume)}},"band":"{{JsonEncodedText.Encode(Band)}}"}""";
     }
     public bool Off => Muted || Volume == 0;
 }
@@ -37,8 +37,8 @@ public sealed unsafe class Sound {
 
     /// <summary>The characters' own sounds ("card/7") are the theme's, and those of an entrance where it has its own.</summary>
     Dictionary<string, Clip[]> clips;
-    /// <summary>Whose band plays: each has a version for the menu and one for the table, one after the other in `music`.</summary>
-    static readonly string[] bands = [Theme.Old, "clockwork"];
+    /// <summary>Who can play in which theme: each has a version for the menu and one for the table, one after the other in `music`. A theme's first one plays until the player chooses another (D-125).</summary>
+    static readonly (string Theme, string Id, string Name)[] bands = [(Theme.Old, "tavern", "Tavern band"), ("clockwork", "clockwork", "Steam machine"), ("clockwork", "airship", "Airship band")];
     int band;
     readonly Clip[] music;
     readonly List<Voice> voices = [];
@@ -54,14 +54,14 @@ public sealed unsafe class Sound {
     public double Heard => clock / (double)Rate;
 
     SoundSettings settings;
-    public SoundSettings Settings { get => settings; set { if (settings == value) return; lock (gate) settings = value; value.Store(save); } }
+    public SoundSettings Settings { get => settings; set { if (settings == value) return; lock (gate) settings = value; value.Store(save); Band(); } }
     public void Toggle() { bool off = Settings.Off; Settings = Settings with { Muted = !off, Volume = off && Settings.Volume == 0 ? .7 : Settings.Volume }; if (off) Play("select", 30); }
 
     public Sound(Save save) {
         this.save = save;
         settings = SoundSettings.Load(save);
         clips = Read([]);
-        music = [.. Open("music.bin"), .. bands[1..].SelectMany(b => Open($"music-{b}.bin"))];
+        music = [.. Open("music.bin"), .. bands[1..].SelectMany(b => Open($"music-{b.Id}.bin"))];
         (tuneGain, frames, frameAt) = (new float[music.Length], [.. music.Select(_ => new short[FrameLength * 2])], [.. music.Select(_ => -1)]);
         Band();
     }
@@ -74,8 +74,13 @@ public sealed unsafe class Sound {
     }
     /// <summary>Another theme is worn: its characters are unpacked beside the game, the old ones are let go.</summary>
     public void Dress() { clips = Read(clips); Band(); if (On) Unpack(); }
-    /// <summary>The theme's own band, or the old one if it has none. It is the player's theme, also while somebody teaches with the old cards.</summary>
-    void Band() => band = Math.Max(0, Array.IndexOf(bands, Theme.Worn));
+    /// <summary>The theme's own band, the chosen one if it has several, or the old one if it has none. It is the player's theme, also while somebody teaches with the old cards.</summary>
+    void Band() {
+        int one = Array.FindIndex(bands, b => b.Theme == Theme.Worn && b.Id == settings.Band);
+        band = one >= 0 ? one : Math.Max(0, Array.FindIndex(bands, b => b.Theme == Theme.Worn));
+    }
+    /// <summary>Who can play in the theme that is worn, and whether they do.</summary>
+    public (string Id, string Name, bool Plays)[] Bands => [.. bands.Select((b, i) => (b, i)).Where(x => x.b.Theme == Theme.Worn).Select(x => (x.b.Id, x.b.Name, x.i == band))];
     void Unpack() { var all = clips; Task.Run(() => { foreach (var c in all.Values.SelectMany(x => x)) Unpacked(c); }); }
     /// <summary>Opens the loudspeaker. Without one the game goes on in silence.</summary>
     public void Start() {

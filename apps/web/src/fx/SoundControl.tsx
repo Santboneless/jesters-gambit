@@ -2,7 +2,7 @@
 // Outside a game it sits in the top-right corner, in a game in the top bar (menu.tsx; the corner is hidden then).
 import { useEffect, useRef, useState } from 'react';
 import { useKeys } from '../keys.ts';
-import { getSoundSettings, play, setSoundSettings, useAudioReady, useSoundSettings } from './audio.ts';
+import { getSoundSettings, play, setSoundSettings, useAudioReady, useBands, useSoundSettings } from './audio.ts';
 
 /** 24×24 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
 function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
@@ -60,9 +60,10 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
   );
 }
 
-/** The Sound and Music rows under the speaker button. */
+/** The Sound and Music rows under the speaker button, and who plays the music where a theme has more than one band. */
 export function SoundPanel() {
   const { muted, volume, music, musicVolume } = useSoundSettings();
+  const { bands, playing } = useBands();
   const off = muted || volume === 0;
   return (
     <div className="sound-panel">
@@ -113,6 +114,17 @@ export function SoundPanel() {
         />
         <span className="sound-pct">{music && musicVolume > 0 ? `${Math.round(musicVolume * 100)}%` : 'off'}</span>
       </div>
+      {bands.length > 1 && (
+        <div className="sound-bands" role="radiogroup" aria-label="Band">
+          <span className="sound-label">Band</span>
+          {bands.map((b) => (
+            <label key={b.id} className="sound-music">
+              <input type="radio" name="band" checked={b.id === playing} onChange={() => setSoundSettings({ band: b.id })} />
+              {b.name}
+            </label>
+          ))}
+        </div>
+      )}
       {muted && music && <p className="sound-note">Music is silent while Sound is off.</p>}
     </div>
   );
