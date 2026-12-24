@@ -346,7 +346,7 @@ public sealed unsafe class App {
         }
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
         void Play(int rounds) {
-            tick = 50;
+            tick = 500; // getting through, not looking: nearly every animation is over in one picture
             for (int i = 0, done = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (Find("again") is not null) break;
