@@ -1,5 +1,6 @@
 # The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
 seed 11
+record
 wait 2500
 memory
 shot 1-title
@@ -40,7 +41,14 @@ click mod:Teams
 click mod:SideBets
 click mod:DoubleEdge
 click mod:Chaos
+# Numbers are typed in: too many becomes the most there can be.
+click per
+type 99
+key enter
 shot 6-options
+click per
+key back
+key enter
 click done
 click bots+
 click bots+
@@ -74,3 +82,17 @@ click list
 wait 400
 shot 12-story
 memory
+# Sound: its panel, and off and on again.
+click sound
+wait 200
+shot 13-sound
+key esc
+key m
+key m
+# What some characters throw about.
+show 13 300
+shot 14-dragon
+show wizard 200
+shot 15-wizard
+show 30 250
+shot 16-titan

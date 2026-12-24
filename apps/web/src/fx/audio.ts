@@ -9,7 +9,7 @@ export type SampleName =
   | 'round-good' | 'round-bad' | 'round-start' | 'game-over' | 'trick-won';
 
 /** Files in /sounds (see public/sounds/CREDITS.md); several files = random variation. */
-const FILES: Record<SampleName, string[]> = {
+export const FILES: Record<SampleName, string[]> = {
   play: ['play-1', 'play-2', 'play-3', 'play-4'],
   deal: ['deal-1', 'deal-2', 'deal-3'],
   shuffle: ['shuffle'],
@@ -32,14 +32,14 @@ const FILES: Record<SampleName, string[]> = {
 };
 
 /** Per-sound mix level, so the jingles don't drown the card sounds. */
-const LEVEL: Partial<Record<SampleName, number>> = {
+export const LEVEL: Partial<Record<SampleName, number>> = {
   play: 1, sweep: 0.9, coins: 0.9,
   click: 0.35, toggle: 0.45, select: 0.5, turn: 0.55, chip: 0.7, deal: 0.65, shuffle: 0.7,
   'round-good': 0.65, 'round-bad': 0.65, 'round-start': 0.6, 'game-over': 0.7, 'trick-won': 0.6,
 };
 
 /** The recordings of a card being played: when the slap comes (seconds), and a gain that makes them equally loud. */
-const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
+export const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
 
 /** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop. */
 export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number };
@@ -158,7 +158,7 @@ export function duckMusic(level: number, seconds: number) {
 }
 
 /** How much each effect dips the music, and for how long (seconds; null = the sound's length). */
-const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
+export const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
   play: [0.55, 0.7],
   'dice-shake': [0.4, 1.2],
   dice: [0.4, 1.4],

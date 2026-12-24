@@ -274,6 +274,18 @@ public sealed unsafe class Particles(Draw d) {
     /// <summary>In the pictures of the sprites these three stand for the colours of a suit (bake.mjs).</summary>
     static readonly int[] Marks = [Int("#010203"), Int("#010204"), Int("#010205")];
 
+    // ---- points ---------------------------------------------------------------------------------------
+    static readonly Color[] smoke = ["#c9c3cc", "#9c95a6", "#6f6880", "#4b4560"];
+    /// <summary>Coins jump out of a shield, or a little cloud of grey smoke.</summary>
+    public void Score(float x, float y, bool gain) {
+        Stage(2);
+        var coin = Sprite("coin", Draw.Gold, Draw.Gold, Draw.Gold);
+        for (int i = 0; i < 12; i++) {
+            if (gain) Add(new() { Is = Bit.Sprite, Im = coin, X = x / Cell, Y = y / Cell, Vx = Rnd(-100, 100) / Cell, Vy = Rnd(-300, -150) / Cell, G = 640 / Cell, Max = Rnd(.65f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-8, 8), Size = 2.4f / Cell });
+            else Add(new() { Is = Bit.Puff, X = (x + Rnd(-14, 14)) / Cell, Y = (y + Rnd(-6, 6)) / Cell, Vx = Rnd(-40, 40) / Cell, Vy = Rnd(-70, -20) / Cell, R0 = 4 / Cell, R1 = Rnd(7, 13) / Cell, Ramp = smoke, Max = Rnd(.5f, .9f) });
+        }
+    }
+
     // ---- the life bar ---------------------------------------------------------------------------------
     static readonly (Color Main, Color Light, Color Pale)[] lives = [("#2f8f45", "#8be09a", "#d8f5dc"), ("#c9402f", "#ff9a80", "#ffe0d6")];
     /// <summary>

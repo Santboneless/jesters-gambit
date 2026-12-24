@@ -24,6 +24,7 @@ public abstract class Page(App app) : IScreen {
         D.Fill(paper, Paper);
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
+        App.Speaker(new(D.W - 60, 14, 44, 40));
         Inside();
         var act = Then;
         Then = null;
@@ -92,6 +93,7 @@ public sealed class Title(App app) : IScreen {
             if (ui.Button("play", b, "Play", Desktop.Look.Gold, size: 42)) leaving = ui.Now;
             d.Text("Bid what you will win. Win what you bid.", d.W / 2, 680 + down, 23, "#d9c9ef", .5f);
         }
+        app.Speaker(new(d.W - 60, 14, 44, 40));
         ui.First("play");
         if (leaving < 0 && ui.Pressed(Key.Esc)) app.Quit();
     }
@@ -147,7 +149,7 @@ public sealed class Solo(App app) : Page(app) {
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
-        D.Text("C# version, step 2 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
+        D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
     }
     void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
@@ -380,7 +382,7 @@ public sealed class Meet : Page {
     readonly Boss boss;
     readonly string line;
     readonly double start;
-    double showAt;
+    double showAt, shown;
     public Meet(App app, Boss boss) : base(app) {
         this.boss = boss;
         var greet = boss.Lines["greet"];
@@ -396,6 +398,12 @@ public sealed class Meet : Page {
         float e = (float)Math.Clamp(t / 420, 0, 1) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
         var card = Story.CardOf(boss);
         if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) showAt = Ui.Now;
+        if (showAt != shown && Ui.Now >= showAt) {
+            App.Effects.Stop();
+            App.Sound.Hush("show");
+            App.Effects.Play(card, cx, cy, z, shown = showAt);
+            App.Sound.Card(card, cx / D.W, "show");
+        }
         float x = X + 204, w = Wide - 204, y = Top + 2;
         float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
         D.Text(b.Title, x + nw, y + 25, 24, Muted);
@@ -428,7 +436,8 @@ public sealed class Meet : Page {
         Ui.First("fight");
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
         // Last, so that it stands in front of everything when it comes out.
-        D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)));
+        D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
+        App.Particles.Show(false);
     }
     public static void Fight(App app, Boss boss) {
         var level = app.Save.Level;

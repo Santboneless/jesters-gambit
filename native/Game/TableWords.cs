@@ -146,7 +146,8 @@ public sealed partial class Table {
         d.Text("? Rules", rules.Cx, rules.Cy, 20, Ink, .5f);
         ui.Mark("rules", rules);
         Opens("rules", rules, AllRules());
-        var cup = new Box(rules.X - 56, 26, 44, 40);
+        app.Speaker(new(rules.X - 56, 26, 44, 40));
+        var cup = new Box(rules.X - 108, 26, 44, 40);
         if (ui.Button("scores", cup, "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
         float teams = g.InTeams ? Teams(cup.X - 12) : cup.X - 12;
         // The special rules in play, as many as there is room for; the last chip then holds the rest.
@@ -321,7 +322,13 @@ public sealed partial class Table {
     const double RollMs = 1400;
     void Dice() {
         var duel = g.Duel!;
-        if (duel.Rolls.Length != rolls) { rolls = duel.Rolls.Length; if (rolls > 0) rolledAt = now; }
+        if (duel.Rolls.Length != rolls) { rolls = duel.Rolls.Length; if (rolls > 0) { rolledAt = now; app.Sound.Play("dice-shake"); } }
+        if (before - rolledAt < RollMs && now - rolledAt >= RollMs) {
+            bool hit = duel.Rolls[^1].Winner is not null;
+            app.Sound.Play("dice");
+            app.Sound.Play(hit ? "round-good" : "chip", 150, hit ? 1 : .6);
+            if (duel.Winner is not null) app.Sound.Play("game-over", 2200);
+        }
         bool rolling = now - rolledAt < RollMs, mine = g.Turn == me && !Over;
         Roll? last = duel.Rolls.Length > 0 ? duel.Rolls[^1] : null;
         // The winner is known to the rules at once; the screen lets the die roll first, then shows the end.
