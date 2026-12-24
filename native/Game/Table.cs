@@ -51,6 +51,7 @@ public sealed partial class Table : IScreen {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight) = (app, app.Draw, app.Ui, bots, title, again, fight);
         now = ui.Now;
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
+        counter = new(app, fight is null ? Opponents.Bots : Opponents.Bosses);
         scoresWere = new int[game.Seats];
         Take(game);
     }
@@ -60,6 +61,8 @@ public sealed partial class Table : IScreen {
     public bool Settled => !Holding;
     public void Swap(Game next) => Take(next);
     readonly Fight? fight;
+    /// <summary>Your statistics.</summary>
+    readonly Counter counter;
 
     // ---- the game goes on -----------------------------------------------------------------------------
     /// <summary>A new state: what does it change on the screen, and when do the bots go on?</summary>
@@ -169,6 +172,7 @@ public sealed partial class Table : IScreen {
         Prepare();
         Bots(ms);
         fight?.Update(this);
+        counter.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
         moves.Clear();
         bool many = g.Seats > 6;

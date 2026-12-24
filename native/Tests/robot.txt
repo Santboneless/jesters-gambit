@@ -7,6 +7,13 @@ shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
+# Your statistics: nothing yet, and back again.
+key up
+key enter
+wait 300
+shot 17-no-statistics
+key esc
+wait 300
 key right
 key enter
 wait 200
@@ -89,6 +96,23 @@ shot 13-sound
 key esc
 key m
 key m
+# Your statistics after these games: the round with the keyboard and the battle, not the one with teams and chaos.
+click back
+click stats
+wait 300
+shot 18-statistics
+# From zero: Enter alone deletes nothing.
+key right
+key right
+key enter
+wait 200
+shot 19-from-zero
+key enter
+until zero
+click zero
+click yes
+wait 200
+shot 20-zero-again
 # What some characters throw about.
 show 13 300
 shot 14-dragon

@@ -147,6 +147,7 @@ public sealed class Solo(App app) : Page(app) {
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], "Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
         Ui.First("story");
+        if (Ui.Button("stats", new(X + Wide - 160, Top, 160, 44), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
         D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
