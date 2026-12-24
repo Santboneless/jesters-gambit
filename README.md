@@ -4,7 +4,7 @@
 
 A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
 
-> Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
+> Status: **playable online (friends beta), playtested with friends.** **Want to help?** [docs/PLAN.md](docs/PLAN.md) says what needs testing, fixing, adding and deciding, also for people who don't code.
 
 **What's in it:** room codes and invite links · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and a table in perspective, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a title page where the Jester welcomes new players · a tutorial you play, with a lesson for every additional mode, and all the rules on one illustrated page · an in-game menu · playable with the keyboard alone, with shortcuts.
 
@@ -36,6 +36,7 @@ packages/
 native/             The C# version for the desktop, being built (docs/NATIVE.md)
 desktop/            The program for Windows and Linux (Electron): window, save file, a table for the same Wi-Fi
 docs/
+  PLAN.md           What is open and how to help
   RULES.md          Rules reference: the engine implements exactly this
   DECISIONS.md      Decision log
   ROADMAP.md        Milestone gates, solo plan, progress log
@@ -68,7 +69,7 @@ const view = getPlayerView(state, 'p2');                  // the only thing a cl
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md).
+What there is to do: [docs/PLAN.md](docs/PLAN.md). How to work on the code: [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Rights note
 
