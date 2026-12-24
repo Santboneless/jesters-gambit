@@ -1053,6 +1053,49 @@ test('title page (D-093): every visit starts there, a newcomer meets the Jester 
   expect(errors).toEqual([]);
 });
 
+test('the Jester speaks word by word (D-099): the bubble keeps its size and is never empty, a click or Space brings the rest', async ({ browser }) => {
+  const page = await openPage(browser, {}, 0.4); // slowly, to see him in the middle of a sentence
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: /Start the tutorial/ }).click();
+  const say = page.locator('.coach-say');
+  const next = page.locator('.coach-next');
+  /** How many of his words can be seen, of how many; and the height of the bubble. */
+  const now = () => say.evaluate((el) => {
+    const words = [...el.querySelectorAll('.said')];
+    return { seen: words.filter((w) => Number(getComputedStyle(w).opacity) > 0.5).length, of: words.length, height: (el as HTMLElement).offsetHeight };
+  });
+  await expect(say).toContainText('Welcome to my table!');
+  const first = await now();
+  expect(first.seen).toBeLessThan(first.of / 2);
+  await expect.poll(async () => (await now()).seen).toBeGreaterThan(first.seen);
+  await expect(next).toBeHidden(); // he hasn't finished
+  await say.click();
+  const all = await now();
+  expect(all.seen).toBe(all.of);
+  expect(all.height).toBe(first.height);
+  await setSpeed(page, 1);
+  await next.click();
+
+  // Without a mouse: Space first brings the rest, then goes on. From here on his bubble is never empty.
+  await page.evaluate(() => {
+    const w = window as unknown as { empty: number };
+    w.empty = 0;
+    const look = () => { if (!document.querySelector('.coach-say')?.textContent) w.empty++; requestAnimationFrame(look); };
+    look();
+  });
+  await expect(page.locator('.bids .bid').nth(1)).toBeEnabled({ timeout: 20_000 });
+  await page.keyboard.press('1');
+  await page.keyboard.press('Space');
+  await expect(page.locator('.hand .cardbtn.legal')).toBeFocused({ timeout: 20_000 });
+  await page.keyboard.press('Space');
+  await expect(next).toHaveCount(1, { timeout: 20_000 });
+  await expect(next).toBeHidden();
+  await page.keyboard.press('Space');
+  await expect(next).toBeFocused({ timeout: 1500 });
+  expect(await page.evaluate(() => (window as unknown as { empty: number }).empty)).toBe(0);
+});
+
 test('an invite link leads straight to the room; the Jester offers a newcomer his lessons there, and the seat stays (D-093)', async ({ browser }) => {
   const host = await openPage(browser);
   await host.goto(server.url);

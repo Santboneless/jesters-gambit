@@ -1842,6 +1842,17 @@ button.lesson.done .rules-num { background: #2f6b2f; color: #fff; }
   content: ''; position: absolute; left: -10px; top: 50%; width: 14px; height: 14px; margin-top: -8px; background: #fffaf0;
   border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
+/* Words that are being said (spoken.tsx, D-099): each piece appears at its moment. */
+.said { animation: word-said 0.14s ease-out backwards; }
+.spoken.all .said { animation: none; }
+@keyframes word-said { from { opacity: 0; } }
+.coach-say.saying { cursor: pointer; }
+.coach-next.later { visibility: hidden; }
+.thinking { display: inline-flex; gap: 6px; padding: 4px 0; }
+.thinking i { width: 7px; height: 7px; background: var(--muted); animation: thinking 0.9s steps(2) infinite; }
+.thinking i:nth-child(2) { animation-delay: 0.15s; }
+.thinking i:nth-child(3) { animation-delay: 0.3s; }
+@keyframes thinking { 0%, 100% { opacity: 1; } 50% { opacity: 0.25; } }
 .coach.no .coach-say { background: #fbe3d6; animation: coach-no 0.35s ease-out; }
 .coach.no .coach-say::before { background: #fbe3d6; }
 @keyframes coach-no { 20%, 60% { transform: translateX(-7px); } 40%, 80% { transform: translateX(7px); } }
