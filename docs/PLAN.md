@@ -12,6 +12,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-2 or NEW-9.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or NEW-9.
 
 ## Where the game stands
 
@@ -44,7 +45,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Why, and where | Size |
 |---|---|---|---|
-| **FIX-2** | Two invisible characters in `rooms.ts` | Line 329 has raw control characters inside a regular expression, so search tools skip the file. Write them as `\x00-\x1f` | S |
 | **FIX-3** | Run the browser tests in Firefox and Safari too | They only run in Chrome (`e2e/playwright.config.ts`). Expect to find real differences | M |
 | **FIX-4** | Wizard Extreme feels unfinished | No sounds for dealing, landing cards and results; a finished trick vanishes instead of going to its winner; small hand on phones (`extreme.tsx`, compare `table.tsx`) | M |
 | **FIX-5** | Less motion in the C# version | The browser version calms down if your system asks for it; the C# version always shakes and throws particles. Needs a switch | S |

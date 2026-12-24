@@ -675,6 +675,14 @@ describe('error reporting (O02)', () => {
     assert.equal(reports.length, 5);
     assert.equal(reports[0], `[client error] [${code}] Ana: boom 0 next line`);
   });
+
+  test('every control character becomes a space, so a client cannot forge log lines; other characters stay', () => {
+    const logs: string[] = [];
+    const { mgr, clients, code } = setup(1, { log: (m) => logs.push(m) });
+    mgr.handle(clients[0]!, { t: 'report', message: 'a\x00b\x1b[2Jc\r\nd\x1fe-f @^_ ü' });
+    const reports = logs.filter((l) => l.startsWith('[client error]'));
+    assert.deepEqual(reports, [`[client error] [${code}] Ana: a b [2Jc  d e-f @^_ ü`]);
+  });
 });
 
 describe('keep-alive (B1)', () => {
