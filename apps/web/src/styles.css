@@ -1580,7 +1580,7 @@ button.mod-more {
   .table.game { --wheel-h: 0px; }
   .wheel-slot { display: none; }
 }
-@media (max-width: 400px) {
+@media (max-width: 440px) { /* next to a trump with a long name */
   .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }

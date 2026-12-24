@@ -131,9 +131,19 @@
 @media (min-width: 961px) and (max-width: 1099px) {
   .game .bar-tools:has(.chat-btn) + .bar-extra .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 }
-@media (max-width: 359px) {
+@media (max-width: 374px) {
   .topbar:has(.chat-btn) .bid-meter { min-width: 0; }
   .topbar:has(.chat-btn) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; } /* the colour says it */
+}
+/* Phones, second line: modes, bids and three buttons, with room to spare. If it were full, a wider number would start a third
+   line in the middle of a round, and the table would jump (D-085). */
+@media (max-width: 699px) and (min-height: 521px) {
+  .game .topbar:has(.chat-btn) .bar-tools { gap: 4px; }
+  .game .topbar:has(.mod-badges) .bar-tools:has(.chat-btn) button.tool { width: 36px; min-width: 36px; }
+  .table.game:not(.extreme) .topbar:has(.chat-btn) .mod-badges:not(.open) { min-width: 64px; }
+}
+@media (max-width: 379px) {
+  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
 }
 /* A phone held sideways has no height for a second line: the signs and colours say it. */
 @media (max-height: 520px) and (min-width: 560px) and (max-width: 760px) {

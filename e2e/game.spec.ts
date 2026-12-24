@@ -940,6 +940,31 @@ test('top bar: the trump card hanging from it covers none of its buttons, howeve
   }
 });
 
+test('top bar on phones: never a third line, whatever the bids and the trump are called (D-085)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 390, height: 844 } });
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /Additional game modes/ }).click();
+  for (const name of [/^Side bets/, /^Half-blind/]) await page.getByRole('checkbox', { name }).check();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.trump-chip .trump-name')).toHaveCount(1);
+  await page.waitForTimeout(3000); // the trump card is on its place
+  for (const width of [320, 360, 375, 390, 412, 430, 640]) {
+    await page.setViewportSize({ width, height: 844 });
+    const heights = await page.evaluate(() => {
+      const [bids, cards] = document.querySelectorAll('.bid-meter b');
+      const trump = document.querySelector('.trump-name')!;
+      return [['0', '1', 'Gold'], ['8', '8', 'Verdant'], ['28', '15', 'Crimson'], ['28', '15', 'Lead colour']].map(([b, c, t]) => {
+        bids!.textContent = b!;
+        cards!.textContent = c!;
+        trump.textContent = t!;
+        return document.querySelector<HTMLElement>('.topbar')!.offsetHeight;
+      });
+    });
+    expect(Math.max(...heights), `${width}: ${heights}`).toBeLessThan(125); // two lines are 107, three 145
+    expect(new Set(heights).size, `${width}: ${heights}`).toBe(1);
+  }
+});
+
 for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
   test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
