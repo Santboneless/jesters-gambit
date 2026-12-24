@@ -170,6 +170,12 @@ export const LESSONS: readonly Lesson[] = [
   },
 ];
 
+/** The chapters of "Additional modes" that have a lesson of their own (the ids of the chapters in rules.tsx). */
+export type ModeId = 'halfblind' | 'sidebets' | 'sword' | 'chaos' | 'teams' | 'wheel' | 'big' | 'extreme';
+export type ModeLesson = Lesson & { mode: ModeId };
+/** One short lesson per additional mode: started from its chapter, each on its own. */
+export const MODE_LESSONS: readonly ModeLesson[] = [];
+
 /** What the Jester says while you play the last lesson your own way. */
 export function freeAdvice(s: GameState): string {
   const bid = s.bids[YOU];

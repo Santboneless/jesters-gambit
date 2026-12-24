@@ -109,7 +109,7 @@ export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: ()
   useClassicLook();
   const [page, setPage] = useState<RulesPage>(initialPage);
   /** The tutorial's lesson at the table; null: the pages. */
-  const [lesson, setLesson] = useState<number | null>(null);
+  const [lesson, setLesson] = useState<string | null>(null);
   const top = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (lesson !== null) return; // the table has a menu of its own
@@ -130,7 +130,7 @@ export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: ()
     setPage(p);
   };
 
-  if (lesson !== null) return <TutorialGame at={lesson} onLesson={setLesson} onClose={() => { setPage('tutorial'); setLesson(null); }} />;
+  if (lesson !== null) return <TutorialGame id={lesson} onLesson={setLesson} onClose={() => { setPage('tutorial'); setLesson(null); }} />;
 
   return (
     <div className="rules" ref={top} tabIndex={-1} aria-labelledby="rules-title">
@@ -143,7 +143,7 @@ export function Rules({ onClose, page: initialPage = 'tutorial' }: { onClose: ()
           <button key={id} role="tab" aria-selected={page === id} className={page === id ? 'on' : ''} onClick={() => switchTo(id)}>{name}</button>
         ))}
       </div>
-      {page === 'tutorial' ? <TutorialPage onPlay={(i) => { play('page'); setLesson(i); }} onRules={() => switchTo('base')} /> : page === 'base' ? (
+      {page === 'tutorial' ? <TutorialPage onPlay={(id) => { play('page'); setLesson(id); }} onRules={() => switchTo('base')} /> : page === 'base' ? (
         <p className="rules-lead">
           A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right
           and you score; miss and you lose points.

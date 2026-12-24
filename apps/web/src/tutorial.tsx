@@ -1,7 +1,7 @@
 // The tutorial (D-078): the lessons of packages/game-engine/src/tutorial.ts at the real table, with the Jester as the
 // teacher. It opens from "How to play" (rules.tsx) and runs entirely in the browser, also on top of a lobby or a game.
 import { useEffect, useRef, useState } from 'react';
-import { LESSONS, applyAction, cardsPlayedThisRound, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView } from '@wizard/game-engine';
+import { LESSONS, MODE_LESSONS, applyAction, cardsPlayedThisRound, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView } from '@wizard/game-engine';
 import type { GameState, Lesson, LessonMove } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -10,7 +10,8 @@ import type { Coach } from './table.tsx';
 
 const YOU = 'you';
 const KEY = 'wizard.tutorial.v1';
-function loadDone(): Set<string> {
+/** The ids of the lessons played to the end, in this browser. */
+export function lessonsDone(): Set<string> {
   try {
     return new Set(JSON.parse(localStorage.getItem(KEY) ?? '[]') as string[]);
   } catch {
@@ -19,13 +20,13 @@ function loadDone(): Set<string> {
 }
 function markDone(id: string): void {
   try {
-    localStorage.setItem(KEY, JSON.stringify([...loadDone().add(id)]));
+    localStorage.setItem(KEY, JSON.stringify([...lessonsDone().add(id)]));
   } catch { /* private window */ }
 }
 
 /** The tutorial's page in "How to play": the lessons, and what is left to do. */
-export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: number) => void; onRules: () => void }) {
-  const [done] = useState(loadDone);
+export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: string) => void; onRules: () => void }) {
+  const [done] = useState(lessonsDone);
   const next = LESSONS.findIndex((l) => !done.has(l.id));
   const start = Math.max(0, next);
   return (
@@ -34,7 +35,7 @@ export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: number) => 
         Learn it at the table: {LESSONS.length} short scenes with real cards. The Jester deals and explains, you play.
       </p>
       <div className="tutorial-start">
-        <button className="primary" onClick={() => onPlay(start)}>
+        <button className="primary" onClick={() => onPlay(LESSONS[start]!.id)}>
           {done.size === 0 ? 'Start the tutorial' : next < 0 ? 'Play it again from the start' : `Go on with lesson ${start + 1}`}
         </button>
         <span className="muted">{next < 0 ? 'You know the game!' : 'It takes about five minutes.'}</span>
@@ -42,7 +43,7 @@ export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: number) => 
       <ol className="lesson-list">
         {LESSONS.map((l, i) => (
           <li key={l.id}>
-            <button className={`lesson ${done.has(l.id) ? 'done' : ''} ${i === next ? 'next' : ''}`} onClick={() => onPlay(i)}>
+            <button className={`lesson ${done.has(l.id) ? 'done' : ''} ${i === next ? 'next' : ''}`} onClick={() => onPlay(l.id)}>
               <span className="rules-num" aria-hidden="true">{done.has(l.id) ? '✓' : i + 1}</span>
               <span className="lesson-text"><b>{l.title}</b><span>{l.about}</span></span>
               {done.has(l.id) && <span className="sr-only">done</span>}
@@ -59,16 +60,18 @@ export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: number) => 
   );
 }
 
-/** One lesson at the table. */
-export function TutorialGame({ at, onLesson, onClose }: { at: number; onLesson: (lesson: number) => void; onClose: () => void }) {
+/** One lesson at the table, by its id: one of the seven (the next one follows), or the lesson of an additional mode. */
+export function TutorialGame({ id, onLesson, onClose }: { id: string; onLesson: (lesson: string) => void; onClose: () => void }) {
   const [again, setAgain] = useState(0);
-  const lesson = LESSONS[at]!;
+  const at = LESSONS.findIndex((l) => l.id === id);
+  const lesson = LESSONS[at] ?? MODE_LESSONS.find((l) => l.id === id)!;
   const finish = () => {
     markDone(lesson.id);
-    if (at + 1 < LESSONS.length) onLesson(at + 1);
+    const next = at < 0 ? undefined : LESSONS[at + 1];
+    if (next) onLesson(next.id);
     else onClose();
   };
-  return <LessonTable key={`${lesson.id}-${again}`} lesson={lesson} label={`Lesson ${at + 1} / ${LESSONS.length}`} onFinish={finish} onAgain={() => setAgain((n) => n + 1)} onClose={onClose} />;
+  return <LessonTable key={`${lesson.id}-${again}`} lesson={lesson} label={at < 0 ? lesson.title : `Lesson ${at + 1} / ${LESSONS.length}`} onFinish={finish} onAgain={() => setAgain((n) => n + 1)} onClose={onClose} />;
 }
 
 /** How long after a move the Jester speaks: the card has to land, and a trick or a round to end. */
