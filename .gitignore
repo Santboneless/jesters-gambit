@@ -34,3 +34,4 @@ tools/music/.samples/
 native/**/bin/
 native/**/obj/
 native/games.txt
+native/stats.txt

@@ -10,8 +10,8 @@ public sealed class DailyDeal {
     public static SortedDictionary<string, SavedDay> Load(App app) => Daily.ReadDays(app.Save[Key]);
 
     readonly App app;
-    readonly bool counts;
-    Daily daily;
+    internal readonly bool counts;
+    internal Daily daily;
     double copiedAt = -1e9;
     bool copied;
     DailyDeal(App app, Daily daily, bool counts) { (this.app, this.daily, this.counts) = (app, daily, counts); Keep(); }
@@ -80,6 +80,8 @@ public sealed partial class Table {
         get => deal;
         init {
             deal = value;
+            // For your statistics the day is one game, however often it is opened; playing it again adds nothing.
+            counter = deal!.counts ? new(app, Opponents.Bots, $"daily-{deal.daily.Date}") : null;
             if (g.Phase == Phase.Bidding) return; // a round begins as always: its sign, the cards, trump
             (herald, roundAt) = (null, -1e9);
             if (g.Table.Count > 0) best = g.Table[Rules.Winner(g.Table, g.Trump.Suit)].Card;

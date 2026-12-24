@@ -38,22 +38,25 @@ Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands
 
 **From GitHub:** Actions > **C# version** > the newest run > **Artifacts** at the bottom of the page: `Jesters-Gambit-Windows` (or `-Linux`). Unpack the ZIP and start `JestersGambit.exe`; there is nothing to install. Windows shows a blue warning because the file isn't signed: *More info* > *Run anyway*. On Linux, SDL2 has to be there: `sudo apt install libsdl2-2.0-0 libsdl2-ttf-2.0-0`.
 
-It uses the same save file as the Electron program, so stars and progress are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
+It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 
 What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there yet: the Clockwork Court, the bosses' entrances, the daily deal, your statistics, online.
 What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses and their entrances, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the Clockwork Court, online.
 What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (home page or Menu, also in the middle of a game), all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the bosses' entrances, online.
 What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, the daily deal, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the Clockwork Court, the bosses' entrances, online.
+What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, your own statistics, full screen, any window shape. What is not there yet: the tutorial and How to play, the Clockwork Court, the bosses' entrances, online.
 
 ## Two versions, one game
 
 The danger of a second version is that the two drift apart. These keep them together:
+The danger of a second version is that the two drift apart. These things keep them together:
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` and the words of How to play and of the Jester's welcome from `rules.tsx` and `intro.tsx`: `lessons.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand. Where C# is different (no Wizard Extreme, no online yet, no lists to choose from) the script says so with a short list of its own, and stops when the web page no longer has the words it wants to replace, or uses something it doesn't know. **So after changing a lesson or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
 - **Sounds are made once.** `node native/tools/sounds.mjs` does the same with the recordings, the cards' own sounds and the music: `sounds.bin` and `music.bin` (5.7 MB, D-104). `node native/tools/entrances.mjs` records the sounds of the entrances the same way, into a file of their own: `entrances.bin` (0.4 MB, D-116).
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
 - **The daily deal is compared too** (D-109), because everybody has to get the same game on the same day, in the browser or here. `tools/daily.mjs` records sixty days for the same check, some with a dice duel. C# works out seats, cards and every move of the bots itself, writes the same text into the save file, and goes on from the middle; damaged save data has to lead to the same table as in the browser.
+- **Statistics are counted the same** (D-110). The same command compares them after every one of these games, and over whole evenings with many games: left early, looked at twice, gone on with later, from zero, and with a damaged save file. What `packages/game-engine/src/stats.ts` counts, `native/Engine/Stats.cs` has to count too.
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
 - **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin` and `sounds-clockwork.bin` (1.1 MB) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`. A new theme of the web version needs these two commands and a line in `share.mjs`; nothing in C# knows the themes by name except the old one.
 
@@ -71,6 +74,7 @@ native/
     Bot.cs        How bots decide                    Imagined.cs  Playing a round out in their heads
     Costumes.cs   The bosses' names and words in another theme
     Daily.cs      The daily deal: a game from a date, and what is kept of it (daily.ts)
+    Stats.cs      Your statistics: what counts, once
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
@@ -89,6 +93,7 @@ native/
     Spoken.cs     Words that come letter by letter         Picker.cs     Where a theme is chosen
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Spoken.cs     Words that come letter by letter                 DailyDeal.cs The daily deal: solo page, table, line to copy
+    Spoken.cs     Words that come letter by letter           Statistics.cs The page with your numbers
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
@@ -96,6 +101,7 @@ native/
   tools/        parity.mjs records games of the web version; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
                 (browser.mjs opens the web app for them, qoa.mjs packs sounds)
   tools/        parity.mjs and daily.mjs record games of the web version; share.mjs, bake.mjs and sounds.mjs take over its data, art and sound
+  tools/        parity.mjs records games of the web version, stats.mjs how it counts; share.mjs, bake.mjs and sounds.mjs take over its data, art and sound
 ```
 
 How a screen works: it is drawn from scratch for every picture, and drawing a button also asks whether it was pressed: `if (ui.Button("play", box, "Play")) …`. So there is no second copy of the state that could be out of date. The window is always 768 units high and at least 1366 wide, however many pixels that is, so everything grows with it.

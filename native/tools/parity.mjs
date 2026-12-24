@@ -1,7 +1,7 @@
 // Plays games with the web version's rules and bots, and writes down every move and what the table looked like after it.
 // Tests/Parity.cs plays the same games in C# and must get the same everywhere, including what each bot decides.
 //   node native/tools/parity.mjs [games] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
-import { applyAction, battleBot, battleDuel, battleState, battleStars, BOSSES, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, getPlayerView, LESSONS, nextBattleRound, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
+import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 import { dailyLines } from './daily.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
@@ -87,8 +87,13 @@ for (let g = 0; g < games; g++) {
   }
   const steps = [];
   let diced = false;
+  let stats = noStats();
   for (let step = 0; ; step++) {
     let battle = boss ? battleState(boss, s.history, diced ? (s.duel?.winner ?? null) : null) : null;
+    // Looked at after every move, as a page would: the last word of the line is what the statistics say in the end.
+    const you = boss ? 'you' : 'p0';
+    const won = boss ? (battle.winner === null ? null : battle.winner === 'you') : s.phase === 'gameOver' ? gameWinner(s) === you : null;
+    stats = countGame(stats, { id: 'g', against: boss ? 'bosses' : 'bots', you, config: s.config, history: s.history, won });
     const text = describe(s, battle);
     if (show && show[1] === step && g === show[0]) { console.log(head, seed, `\n${text}`); process.exit(); }
     steps.push(hash(text));
@@ -110,7 +115,7 @@ for (let g = 0; g < games; g++) {
     if (!r.ok) throw new Error(`${r.error.message} (game ${g}, step ${step})`);
     s = r.state;
   }
-  if (!show) console.log(`${head} ${seed} ${steps.join(' ')}`);
+  if (!show) console.log(`${head} ${seed} ${steps.join(' ')} ${hash(JSON.stringify(stats))}`);
 }
 
 // The last lesson, which you play your own way: every bid, and what the Jester says to it after every move.

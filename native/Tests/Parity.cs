@@ -1,5 +1,5 @@
 // The same games as the web version played them (tools/parity.mjs): the same cards, the same decisions of every bot, and
-// the same table after every move.
+// the same table after every move. At the end, the same statistics (D-110).
 using JestersGambit.Engine;
 
 namespace JestersGambit.Tests;
@@ -85,12 +85,16 @@ static class Parity {
                 at = 11;
             }
             uint seed = g.Seed;
+            int me = Math.Max(0, Array.FindIndex(g.Players, p => p.Id == Battle.You));
+            var stats = new Stats();
             bool diced = false;
             for (int step = 0; ; step++) {
                 var battle = boss is null ? null : new Battle(boss, g.Players, g.History, diced ? g.Duel?.Winner : null);
+                bool? won = boss is null ? g.Phase == Phase.GameOver ? g.Winner == me : null : battle!.Won;
+                stats = stats.Count(new("g", boss is null ? Opponents.Bots : Opponents.Bosses, me, g.Players[me].Id, g.Config.Mods, g.History, won));
                 var text = Describe(g, battle);
                 if (Hash(text) != w[at]) { lock (wrong) wrong.Add($"game {x.i}, step {step}: another table\n  {text}"); return; }
-                if (++at == w.Length) break;
+                if (++at == w.Length - 1) { if (Hash(stats.Text()) != w[at]) lock (wrong) wrong.Add($"game {x.i}: other statistics\n  {stats.Text()}"); break; }
                 var code = w[at++];
                 if (code == "d") { diced = true; g = Battle.Dice(g); continue; }
                 if (code == "n") { g = boss is null ? g.Apply(-1, new Move.Next()) : Battle.Next(boss, g); continue; }
