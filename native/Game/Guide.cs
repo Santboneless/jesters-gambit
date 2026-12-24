@@ -31,6 +31,7 @@ public sealed class Guide : Page {
     bool reading;
 
     const float Size = 20, Line = 1.24f, Step = 90;
+    public bool Teaches => true;
     protected override float Breadth => Math.Min(D.W - 180, 1240);
 
     /// <summary>`back`: to where it was opened. `at`: the chapter it opens at.</summary>
@@ -43,7 +44,7 @@ public sealed class Guide : Page {
         groups.Add(("Tutorial", [first]));
         foreach (var part in guide.GetProperty("parts").EnumerateArray()) {
             bool modes = groups.Count == 2;
-            chunks.Add(new(null, "", 0, [Title(Str(part, "title"), 36, line: true), Words(Str(part, "lead"), quiet: false), .. modes ? [LessonList(Lessons.Modes, null)] : (Block[])[]]));
+            chunks.Add(new(null, "", 0, [Title(Str(part, "title"), 36, line: true), Words(Str(part, "lead"), quiet: false), .. modes ? [LessonList(Lessons.Modes, null)] : Theme.Worn != Theme.Old ? [Words(Other(), quiet: true)] : (Block[])[]]));
             var items = part.GetProperty("chapters").EnumerateArray().Select((c, i) => new Chunk(Str(c, "id"), Str(c, "name"), i + 1,
                 [Head(Str(c, "id"), i + 1, Str(c, "title"), [.. c.GetProperty("lessons").EnumerateArray().Select(l => l.GetString()!)]), .. c.GetProperty("blocks").EnumerateArray().Select(Read)])).ToArray();
             chunks.AddRange(items);
@@ -52,6 +53,8 @@ public sealed class Guide : Page {
         places = [.. groups.SelectMany(g => g.Items)];
     }
     const string Tutorial = "tutorial";
+    /// <summary>In another theme: whom the two special cards show there (.look-note in rules.tsx).</summary>
+    static string Other() => $"The rules are explained with the cards of {Theme.All[0].Name}. In your theme the Wizard (Z) is the {{b {Art.Worn.Figures["wizard"].Name}}} and the Jester (N) is the {{b {Art.Worn.Figures["jester"].Name}}}.";
     static readonly Lazy<JsonDocument> text = new(() => JsonDocument.Parse(Art.Resource("guide.json")));
     static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
     static string? Maybe(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetString() : null;

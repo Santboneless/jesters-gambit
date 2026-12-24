@@ -26,6 +26,8 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | | The Clockwork Court, the bosses' entrances | next |
 | | The bosses' entrances, you against the boss, the Wizard's own entrance | done |
 | | Tutorial and How to play, the Clockwork Court | next |
+| | The second theme, the Clockwork Court | done |
+| | Tutorial and How to play, the bosses' entrances | next |
 | 4 | Online: the same game server, so C# and browser players can sit at one table | |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
@@ -40,16 +42,20 @@ It uses the same save file as the Electron program, so stars and progress are th
 
 What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there yet: the Clockwork Court, the bosses' entrances, the daily deal, your statistics, online.
 What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses and their entrances, dice, scoreboard, rules at hand, sound and music, the effects of every card, all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the Clockwork Court, online.
+What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (home page or Menu, also in the middle of a game), all shortcuts, full screen, any window shape. What is not there yet: the tutorial and How to play, the bosses' entrances, online.
 
 ## Two versions, one game
 
 The danger of a second version is that the two drift apart. These keep them together:
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
-- **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`.
 - **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` and the words of How to play and of the Jester's welcome from `rules.tsx` and `intro.tsx`: `lessons.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand. Where C# is different (no Wizard Extreme, no online yet, no lists to choose from) the script says so with a short list of its own, and stops when the web page no longer has the words it wants to replace, or uses something it doesn't know. **So after changing a lesson or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
 - **Sounds are made once.** `node native/tools/sounds.mjs` does the same with the recordings, the cards' own sounds and the music: `sounds.bin` and `music.bin` (5.7 MB, D-104). `node native/tools/entrances.mjs` records the sounds of the entrances the same way, into a file of their own: `entrances.bin` (0.4 MB, D-116).
+- **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
+- **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin` and `sounds-clockwork.bin` (1.1 MB) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`. A new theme of the web version needs these two commands and a line in `share.mjs`; nothing in C# knows the themes by name except the old one.
+
+Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the same every time; sounds differ in a few bits from one run to the next, so only commit them when they were changed.
 
 ## Where things are
 
@@ -61,6 +67,7 @@ native/
     View.cs       What one player may see            Boss.cs    Battles
     Lessons.cs    The Jester's lessons
     Bot.cs        How bots decide                    Imagined.cs  Playing a round out in their heads
+    Costumes.cs   The bosses' names and words in another theme
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
@@ -76,6 +83,8 @@ native/
     Welcome.cs    The Jester meets somebody new
     Spoken.cs     Words that come letter by letter         Cover.cs      What lies over a page for a while, and the grid it is painted on
     Entrance.cs   A boss's entrance, you against it        Summon.cs     The Wizard's entrance, and his second life
+    Spoken.cs     Words that come letter by letter         Picker.cs     Where a theme is chosen
+    Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
@@ -104,3 +113,4 @@ Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/S
 
 **The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle, some effects, somebody new with the Jester, How to play. `lesson ID` starts a lesson and `learn NAME` does what the Jester asks to its end, with a picture whenever he has spoken: `known; lesson sword; learn look`. `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
 **The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a boss's entrance and you against it, a whole battle, the Wizard's entrance, some effects. `beaten` marks the nine bosses as beaten, so that the Wizard comes; it only works with a save file of its own (set `JESTERS_GAMBIT_DATA` to an empty folder, always a good idea with the robot). `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle, the other theme and back in the middle of a battle, some effects. `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.

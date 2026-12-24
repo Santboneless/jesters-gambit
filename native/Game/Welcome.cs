@@ -9,6 +9,7 @@ public sealed class Welcome(App app) : IScreen {
     readonly double start = app.Ui.Now;
     readonly (string Says, string Learn, string Skip, string Note) words = Guide.Welcome;
     bool shown, all;
+    public bool Teaches => true;
 
     public void Frame(double ms) {
         var (d, ui) = (app.Draw, app.Ui);

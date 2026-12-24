@@ -17,8 +17,21 @@ public sealed unsafe partial class Draw {
     int bend;
     readonly int[] scratch = new int[256 * 256];
 
-    /// <summary>Wizards are all the same picture, and Jesters too.</summary>
-    static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (c.Rank, c.Suit) : (c.Kind == Kind.Wizard ? -1 : -2, 0);
+    /// <summary>Wizards are all the same picture, and Jesters too. Every theme has its own.</summary>
+    static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
+    const int PerTheme = 100;
+    static int Mine(int kind) => kind + PerTheme * Art.On.Index;
+    /// <summary>Draws cards as another theme has them.</summary>
+    public void In(Pack theme, Action draw) { Art.On = theme; draw(); Art.On = Art.Cast; }
+    /// <summary>Three cards in a hand; `middle`: the middle one lies on top.</summary>
+    public void Fan(Card[] cards, float cx, float cy, float z, bool middle = false) { foreach (int k in middle ? (int[])[-1, 1, 0] : [-1, 0, 1]) Card(cards[k + 1], cx + k * z * 120, cy + Math.Abs(k) * 7, z, k * 9); }
+    /// <summary>Lets go of the cards of the themes that aren't worn.</summary>
+    public void Tidy() {
+        bool Other((int Kind, Suit) k) => (int)Math.Round(k.Kind / (float)PerTheme) is var i && i != Art.Worn.Index && i != Art.Cast.Index;
+        foreach (var k in faces.Keys.Where(k => Other((k.Item1, k.Item2))).ToArray()) { SDL_DestroyTexture(faces[k].Pic.T); faces.Remove(k); }
+        foreach (var k in portraits.Keys.Where(Other).ToArray()) { SDL_DestroyTexture(portraits[k].T); portraits.Remove(k); }
+        if (limbs.Keys.Any(Other)) { limbs.Clear(); parts.Clear(); }
+    }
     Limb[] Limbs(Card c) {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
         return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
@@ -28,7 +41,7 @@ public sealed unsafe partial class Draw {
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
     Picture FaceOf(Card c, bool empty, float pixels) => Made(Look(c), empty, pixels, () => Paint(c, empty));
-    Picture BackOf(float pixels) => Made((-3, 0), false, pixels, PaintBack);
+    Picture BackOf(float pixels) => Made((-3 + PerTheme * Art.Worn.Index, 0), false, pixels, PaintBack);
     Picture Made((int, Suit) look, bool empty, float pixels, Action paint) {
         int level = pixels <= 84 ? 0 : pixels <= 172 ? 1 : pixels <= 340 ? 2 : 3;
         var key = (look.Item1, look.Item2, empty, level);
@@ -146,9 +159,10 @@ public sealed unsafe partial class Draw {
     void PaintBack() {
         Outline();
         Fill(4, 4, 150, 216, Gold); Fill(8, 8, 142, 208, Ink);
-        Fill(12, 12, 134, 200, "#263350");
-        Tile("tex/cardback", new(12, 12, 134, 200), 48);
-        Fill(27, 60, 104, 104, Gold); Fill(30, 63, 98, 98, "#23304a");
+        var (fill, tile, middle) = Art.Worn.Skin.Back;
+        Fill(12, 12, 134, 200, fill);
+        Tile("tex/cardback", new(12, 12, 134, 200), tile);
+        Fill(27, 60, 104, 104, Gold); Fill(30, 63, 98, 98, middle);
         Put("emblem", new(31, 64, 96, 96));
     }
 

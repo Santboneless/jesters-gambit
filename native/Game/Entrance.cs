@@ -52,6 +52,7 @@ public sealed class Entrance : Cover {
     bool shown, burned;
 
     Entrance(App app, Boss boss, (float X, float Y, float Z)? from, bool known) : base(app) {
+        boss = Theme.Dress(boss);
         (Boss, Short, this.from) = (boss, known, from);
         var greet = boss.Lines["greet"];
         Line = greet[Random.Shared.Next(greet.Length)];
@@ -179,7 +180,7 @@ public sealed class Versus : Cover {
     bool covered, met, clashed;
 
     public Versus(App app, Boss boss) : base(app) {
-        (chosen, this.boss) = (boss, boss.At(app.Save.Level));
+        (chosen, this.boss) = (boss, Theme.Dress(boss.At(app.Save.Level)));
         card = Story.CardOf(boss);
         theirs = Castle.Of(card);
         mine = card.IsNumber && card.Suit == Suit.Diamonds ? yoursToo : yours; // two walls of the same colour are no two sides

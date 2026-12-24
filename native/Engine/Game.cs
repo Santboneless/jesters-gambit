@@ -5,7 +5,7 @@ namespace JestersGambit.Engine;
 
 public sealed class Game {
     public Config Config { get; private set; } = null!;
-    public Player[] Players { get; private init; } = [];
+    public Player[] Players { get; private set; } = [];
     public uint Seed { get; private init; }
     public Phase Phase { get; private set; }
     public int Round { get; private set; }
@@ -60,6 +60,8 @@ public sealed class Game {
     }
     /// <summary>The same game with other rules from here on (a boss that rises again).</summary>
     public Game With(Mods more) { var g = Copy(); g.Config = Config with { Mods = Config.Mods | more }; return g; }
+    /// <summary>The same game with other names at the table (another theme); everybody stays in their seat.</summary>
+    public Game Named(Player[] players) { var g = Copy(); g.Players = players; return g; }
     /// <summary>The same table, but these two settle it with the dice (a drawn battle).</summary>
     public Game WithDuel(params int[] seats) { var g = Copy(); g.Phase = Phase.Duel; g.turn = seats[0]; g.Duel = new(seats, seats, new int?[N], [], null); return g; }
 

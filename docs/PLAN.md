@@ -20,6 +20,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
 | **C# for the desktop** (`native/`) | Free play, story mode and tutorial, with sound and effects. Missing: steampunk theme, boss entrances, daily deal, statistics, online ([NATIVE.md](NATIVE.md)) |
 | **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: tutorial, steampunk theme, online ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects, both themes. Missing: tutorial, boss entrances, online ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
@@ -55,7 +56,6 @@ In the order that makes sense. The first two finish step 3 of the C# version; th
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-2** | C#: the steampunk theme | Art, effects and sounds exist: teach `bake.mjs` and `sounds.mjs` a second look | M |
 | **NEW-10** | C#: the daily deal | The browser has it (`daily.ts`, D-109). The same date has to give the same cards and the same bots in both, or the results can't be compared: `npm run test:native` should check that. [Issue #28](https://github.com/Santboneless/wizard-online/issues/28) | M |
 | **NEW-11** | C#: your own statistics | The browser has them (`stats.ts` in the engine, `statspage.tsx`, D-110). [Issue #29](https://github.com/Santboneless/wizard-online/issues/29) | S |
 | **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |

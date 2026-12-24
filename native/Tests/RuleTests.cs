@@ -84,5 +84,15 @@ static class RuleTests {
                 That(battle.BossLife == boss.Life.Boss && battle.Won is null && boss.Lines["greet"].Length > 0, boss.Name);
             }
         }),
+        ("another theme gives the bosses other names and words, and nothing else", () => {
+            foreach (var b in Bosses.All) {
+                var hard = b.At(Difficulty.Hard);
+                var c = hard.Dress("clockwork");
+                That(c.Name != b.Name && c.Lines.Keys.Order().SequenceEqual(b.Lines.Keys.Order()), $"{b.Id} has no costume");
+                That(c.Heads.Length == b.Heads.Length && c.Bystanders.Length == b.Bystanders.Length && c.Twists.Select(t => t.Modifier).SequenceEqual(b.Twists.Select(t => t.Modifier)), $"{b.Id}: other seats or rules");
+                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Lines = b.Lines } == hard, $"{b.Id} plays differently");
+                That(c.Dress("medieval") == hard && b.Dress("no such theme") == b, $"{b.Id} does not come back");
+            }
+        }),
     ];
 }

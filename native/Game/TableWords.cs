@@ -34,7 +34,7 @@ public sealed partial class Table {
         } else if (g.Turn is { } turn) {
             string who = mine ? "Your turn: " : $"Waiting for {NameOf(turn)} to ";
             Say(f, g.Phase switch {
-                Phase.ChooseTrump => mine ? "Your turn: a Wizard was turned up, choose trump" : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
+                Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Wizard was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
                 Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (mine ? "play a card" : "play…"),
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);
@@ -70,12 +70,12 @@ public sealed partial class Table {
             var tint = Art.Of(s);
             float w = d.Width("Follow ", 18) + d.Width(tint.Name, 18) + 48;
             f.Add(w, 38, (x, y) => {
-                d.Sheet(new(x, y, w, 36), "#f3e6c4", 2, 0, "#3b2a1c");
-                float at = x + 11 + d.Text("Follow ", x + 11, y + 18, 18, "#3b2a1c");
+                d.Sheet(new(x, y, w, 36), "#f3e6c4", 2, 0, WoodDark);
+                float at = x + 11 + d.Text("Follow ", x + 11, y + 18, 18, WoodDark);
                 d.Icon(s, at + 8, y + 18, 16);
                 d.Text(tint.Name, at + 21, y + 18, 18, tint.Dark);
             });
-        } else Say(f, free ? "Wizard led: play any card" : "No colour yet: the first coloured card sets it", 17, Muted, 46);
+        } else Say(f, free ? Theme.Say("Wizard led: play any card") : "No colour yet: the first coloured card sets it", 17, Muted, 46);
     }
 
     void Bidding(Flow f) {
@@ -160,7 +160,7 @@ public sealed partial class Table {
             var b = all[i];
             if (x + Chip(b) + (i < all.Length - 1 ? 50 : 0) > end) b = new($"+{all.Length - i}", [.. all[i..].SelectMany(q => q.Tips)]);
             var box = new Box(x, mid - 14, Chip(b), 28);
-            d.Sheet(box, ui.Hover($"badge:{b.Label}") ? "#3b2d63" : Plum, 2, 0);
+            d.Sheet(box, ui.Hover($"badge:{b.Label}") ? PlumOver : Plum, 2, 0);
             d.Text(b.Label.ToUpperInvariant(), x + 9, mid, 13, Gold, 0, Face.Bold, .8f);
             Opens($"badge:{b.Label}", box, b.Tips);
             Point(tutor?.Shows("mode") == true, box);
@@ -227,7 +227,7 @@ public sealed partial class Table {
         if (tip is not { } t) return;
         if (pinned && ui.Clicked && !ui.Hover(t.Id)) { (pinned, tip) = (false, null); return; }
         const float col = 440, size = 17;
-        float Tall(Tip x) => 26 + x.Points.Sum(p => d.Height(p, size, col - 22, 1.25f) + 4) + 10;
+        float Tall(Tip x) => 26 + x.Points.Sum(p => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4) + 10;
         float all = t.Tips.Sum(Tall), room = d.H - t.Y - 60;
         int cols = all > room ? 2 : 1;
         var split = new List<Tip>[cols];
@@ -242,7 +242,7 @@ public sealed partial class Table {
             foreach (var one in split[i]) {
                 d.Text(one.Title, x, y + 11, 20, Crimson);
                 y += 26;
-                foreach (var p in one.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(p, x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
+                foreach (var p in one.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(Theme.Say(p), x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
                 y += 10;
             }
         }
@@ -423,12 +423,12 @@ public sealed partial class Table {
                 if (Line("leave", tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", "Keyboard", () => menu = Menu.Keys) };
+                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("theme", "icon/theme", "Theme", () => menu = Menu.Theme), ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", "Keyboard", () => menu = Menu.Keys) };
                 if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return)); })));
                 float w = (b.W - 8 * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++) {
                     var (id, icon, label, go) = tiles[i];
-                    if (ui.Button(id, new(b.X + i * (w + 8), y, w, 76), "", Desktop.Look.Paper, inside: (q, _) => { if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, 26), 1, Ink); d.Text(label, q.Cx, q.B - 18, d.Fit(label, q.W - 14, 17), Ink, .5f); })) then = go;
+                    if (ui.Button(id, new(b.X + i * (w + 8), y, w, 76), "", Desktop.Look.Paper, inside: (q, _) => { if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, id == "theme" ? 24 : 26), 1, id == "theme" ? White : Ink); d.Text(label, q.Cx, q.B - 18, d.Fit(label, q.W - 14, 17), Ink, .5f); })) then = go;
                 }
                 app.CalmSwitch(b.X, y + 104);
                 ui.First("resume");
@@ -439,6 +439,7 @@ public sealed partial class Table {
                 if (ui.Pressed('k')) then = () => Open(Menu.Keys);
                 break;
             }
+            case Menu.Theme: picker.Show(close, () => menu = Menu.Main); break;
             case Menu.Scores: Sheet(close); break;
             case Menu.Keys: app.KeyList(restart, close, tutor is not null); break;
             case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, 'r', again, close); break;

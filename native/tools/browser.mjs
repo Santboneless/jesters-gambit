@@ -8,12 +8,14 @@ const { chromium } = await import(process.env.PLAYWRIGHT ?? '@playwright/test').
 /** `fn` runs in a page of the web app; its dice are fixed, so that the same art gives the same file. */
 export async function inWebApp(fn, arg, port = Number(process.env.PORT ?? 5198)) {
   const web = fileURLToPath(new URL('../../apps/web/', import.meta.url));
-  const server = spawn(process.execPath, [fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url)), '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { cwd: web, stdio: 'ignore' });
+  // Vite itself and no npx or shell around it: that works on Windows too, and there is only one process to stop.
+  const vite = fileURLToPath(new URL('../../node_modules/vite/bin/vite.js', import.meta.url));
+  const server = spawn(process.execPath, [vite, '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { cwd: web, stdio: 'ignore' });
   const url = `http://127.0.0.1:${port}/`;
   try {
     for (let i = 0; ; i++) {
       if (await fetch(url).then((r) => r.ok, () => false)) break;
-      if (i > 60) throw new Error('the web app did not start');
+      if (i > 60 || server.exitCode !== null) throw new Error(`the web app did not start; is port ${port} taken? Another one: PORT=5199`);
       await new Promise((r) => setTimeout(r, 500));
     }
     const browser = await chromium.launch();

@@ -5,16 +5,18 @@ using Engine;
 using static Draw;
 
 public sealed class Fight {
-    public Boss Boss { get; }
+    public Boss Boss { get; private set; }
     public Difficulty Level { get; }
-    public Tip[] Tips { get; }
-    public Badge[] Badges { get; }
+    public Tip[] Tips { get; private set; } = [];
+    public Badge[] Badges { get; private set; } = [];
     readonly App app;
     Battle state;
     /// <summary>A draw: you and the boss roll for it.</summary>
     public bool Dicing { get; private set; }
     public bool Over => state.Won is not null;
     public bool Won => state.Won == true;
+    public string Title => TitleOf(Boss, Level);
+    public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
     public bool Diced => Dicing && Over;
     public int Stars => state.Stars;
     bool written;
@@ -30,14 +32,19 @@ public sealed class Fight {
 
     public Fight(App app, Boss boss, Difficulty level) {
         (this.app, Boss, Level) = (app, boss, level);
-        Tips = Words.Battle(boss, level);
-        Badges = [.. boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {t.Title}", t.Text)]))];
+        Dress();
         seen = state = new(boss, Battle.Players(boss, app.Save.Name), []);
         (you, his) = (new(boss.Life.You), new(boss.Life.Boss));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }
+    /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
+    public void Dress() {
+        Boss = Theme.Dress(Boss);
+        Tips = Words.Battle(Boss, Level);
+        Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
+    }
     string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
-    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? "HEAD" : null;
+    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? Boss.HeadTag : null;
 
     public void Update(Table t) {
         var g = t.Game;

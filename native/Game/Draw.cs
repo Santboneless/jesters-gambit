@@ -26,8 +26,16 @@ public sealed record Picture(nint T, int W, int H);
 public enum Face { Alagard, Small, Bold }
 
 public sealed unsafe partial class Draw(nint r) {
-    public static readonly Color Ink = "#1d1622", Paper = "#ecdcb3", Light = "#f7ecd2", Cream = "#f3e6c8", White = "#ffffff", Gold = "#f4c542", Muted = "#5e4a2e", Red = "#9b1c12", Crimson = "#7e1d18", Green = "#2f6b2f",
-        Wood = "#7a4e24", Edge = "#c9a96e", Plum = "#2f2350", Blue = "#1b3f80", Black = "#0f0b09";
+    public static readonly Color Ink = "#1d1622", Cream = "#f3e6c8", White = "#ffffff", Gold = "#f4c542", Muted = "#5e4a2e", Red = "#9b1c12", Crimson = "#7e1d18", Green = "#2f6b2f",
+        Blue = "#1b3f80", Black = "#0f0b09";
+    // These are the theme's.
+    public static Color Paper => Art.Worn.Skin.Paper;
+    public static Color Light => Art.Worn.Skin.Light;
+    public static Color Edge => Art.Worn.Skin.Edge;
+    public static Color Wood => Art.Worn.Skin.Wood;
+    public static Color WoodDark => Art.Worn.Skin.WoodDark;
+    public static Color Plum => Art.Worn.Skin.Plum;
+    public static Color PlumOver => Art.Worn.Skin.PlumOver;
     public readonly nint R = r;
     /// <summary>Pixels to a unit, and the size of the window in units.</summary>
     public float K { get; private set; } = 1;
@@ -48,7 +56,8 @@ public sealed unsafe partial class Draw(nint r) {
         (zoom, alpha, Dx, Dy) = (1, 1, 0, 0);
         if (++frame % 300 == 0) Sweep();
         SDL_RenderSetClipRect(R, null);
-        SDL_SetRenderDrawColor(R, 0x1a, 0x1d, 0x33, 255);
+        var night = Art.Worn.Skin.Night;
+        SDL_SetRenderDrawColor(R, night.R, night.G, night.B, 255);
         SDL_RenderClear(R);
     }
 
@@ -334,6 +343,8 @@ public sealed unsafe partial class Draw(nint r) {
         words.Clear();
         letters.Clear(lost);
     }
+    /// <summary>Another theme is worn: its pictures instead of the old ones.</summary>
+    public void Dress() { foreach (var n in pictures.Keys.Where(Art.Own).ToArray()) { SDL_DestroyTexture(pictures[n].T); pictures.Remove(n); } }
     /// <summary>The graphics card has lost its textures (a new screen, sleep): everything is made again when it is needed.</summary>
     public void Forget() {
         pictures.Clear(); glow = null;

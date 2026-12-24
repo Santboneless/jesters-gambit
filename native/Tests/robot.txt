@@ -170,19 +170,66 @@ key esc
 key q
 wait 100
 key q
+# The other theme, chosen with the keyboard alone: its page, story, a boss, and a round against it.
+key esc
+wait 300
+key down
+key down
+key right
+key enter
+until look:clockwork
+wait 200
+key right
+wait 100
+shot 29-theme
+key enter
+wait 200
+key down
+key enter
+wait 200
+shot 30-clockwork
+click story
+wait 300
+shot 31-its-story
+click boss:witch
+wait 5000
+shot 32-its-boss
+click fight
+until bid:*
+wait 1000
+key h
+wait 200
+shot 33-its-rules
+key esc
+play 1
+wait 3500
+shot 34-its-battle
+# Back to the old one in the middle of the battle: names, cards and room change, the battle goes on.
+key esc
+click theme
+until look:medieval
+click look:medieval
+wait 200
+shot 35-theme-in-game
+click done
+wait 300
+shot 36-old-again
+click next
+play 1
+memory
 # What some characters throw about.
 show 13 300
-shot 29-dragon
+shot 37-dragon
 show wizard 200
-shot 30-wizard
+shot 38-wizard
 show 30 250
-shot 31-titan
+shot 39-titan
 # Somebody new meets the Jester, who shows the game: with the keyboard alone, and with a wrong answer.
 newcomer
 wait 2500
 key enter
 wait 2200
-shot 32-welcome
+shot 40-welcome
 key enter
 wait 9000
 key space
@@ -191,17 +238,17 @@ wait 1000
 key 0
 key space
 wait 5000
-shot 33-wrong-answer
+shot 41-wrong-answer
 key 1
 key space
 wait 5000
-shot 34-lesson
+shot 42-lesson
 learn
 # The last lesson, played to the end, and the lesson of a mode, back to where it was started.
 lesson yours
 learn
 wait 600
-shot 35-how-to-play
+shot 43-how-to-play
 click go:sidebets
 wait 500
 key right
@@ -210,7 +257,7 @@ key enter
 until coach
 learn
 wait 600
-shot 36-chapter
+shot 44-chapter
 key esc
 wait 300
 # From a game and back: nobody plays meanwhile.
@@ -223,8 +270,8 @@ wait 400
 key end
 wait 600
 key up
-shot 37-from-the-table
+shot 45-from-the-table
 key esc
 until bid:*
 wait 500
-shot 38-back
+shot 46-back

@@ -28,7 +28,7 @@ public sealed class Summon : Cover {
     bool here, out_, covered;
 
     public Summon(App app, Boss boss, bool rises = false) : base(app) {
-        (this.boss, this.rises, card) = (boss, rises, Story.CardOf(boss));
+        (this.boss, this.rises, card) = (Theme.Dress(boss), rises, Story.CardOf(boss));
         (flash, steps, speaks, ends) = rises ? (750, 910, 1500, 4300) : (3300, 3720, 4900, double.MaxValue);
         strikes = rises ? [260, 560, 750, 780, 900] : [2100, 2650, 3000, 3200, 3300, 3330, 3420, 3600];
         Sound(rises ? "entrance/rise" : "entrance/wizard");
@@ -78,15 +78,16 @@ public sealed class Summon : Cover {
         float white = (t - (float)flash) / 700;
         if (white < 1) D.Fill(0, 0, D.W, D.H, White.At(white < .25f ? 1 - white : .75f * (1 - (white - .25f) / .75f)));
 
-        string title = rises ? "He rises again!" : boss.Name;
+        string title = rises ? $"{(boss.She ? "She" : "He")} rises again!" : boss.Name;
         float y = D.H * .95f - 170;
         Slam(title, cx, y + 34, 68, gold[1], violet[4], 0, 4, t - flash - (rises ? 150 : 500), rises ? 30 : 60, 400, 1.9f, 26);
         if (t < speaks) return;
-        string quote = rises ? "Enough! From now on no hand stays where it was dealt, and every blow lands harder." : boss.Lines["greet"][0];
+        string quote = rises ? boss.Rise ?? "Enough! From now on no hand stays where it was dealt, and every blow lands harder." : boss.Lines["greet"][0];
         using (D.With(Math.Min(1, (t - (float)speaks) / 500))) y += 78 + D.Para(quote, cx - 310, y + 78, 620, 24, "#f1e6ff", 1.2f, .5f);
         if (rises) return;
-        float wide = Ui.Wide("Face him") + 20;
-        if (Ui.Button("face", new(cx - wide / 2, Math.Min(y + 10, D.H - 54), wide, 44), "Face him", Desktop.Look.Gold)) App.Then(Face);
+        var face = boss.She ? "Face her" : "Face him";
+        float wide = Ui.Wide(face) + 20;
+        if (Ui.Button("face", new(cx - wide / 2, Math.Min(y + 10, D.H - 54), wide, 44), face, Desktop.Look.Gold)) App.Then(Face);
         Ui.First("face");
     }
 

@@ -1,15 +1,18 @@
 // What the C# version takes from the web version as data, so that it is written only once:
-//   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json
+//   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json, who plays them in the other themes → costumes.json
 //                                          the lessons → Engine/data/lessons.json
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ADVICE, BOSSES, LESSONS, MODE_LESSONS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { howToPlay, welcome } from './words.mjs';
+import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 
 const at = (p) => new URL(p, import.meta.url);
 mkdirSync(at('../Engine/data/'), { recursive: true });
 mkdirSync(at('../Game/data/'), { recursive: true });
 writeFileSync(at('../Engine/data/bosses.json'), JSON.stringify(BOSSES, null, 1) + '\n');
+const costumes = { clockwork: { story: clockwork.STORY, bosses: clockwork.BOSSES } };
+writeFileSync(at('../Engine/data/costumes.json'), JSON.stringify(costumes, null, 1) + '\n');
 
 /** What fits in a line stays in one, so that a change is easy to see. */
 function lines(v, indent = '') {
@@ -70,4 +73,4 @@ const guide = howToPlay(['extreme', 'online'], [
 ]);
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
 
-console.log(`${BOSSES.length} bosses, ${LESSONS.length} + ${modes.length} lessons, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);
+console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${modes.length} lessons, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);
