@@ -766,7 +766,8 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
 
 /** Starts Wizard Extreme against bots, up to your prediction. */
 async function startExtreme(page: Page, bots: number) {
-  await page.goto(`${server.url}/#extreme`);
+  // Not again if it is there already: WebKit would load the page anew, and what the test has waited for would be gone.
+  if (page.url() !== `${server.url}/#extreme`) await page.goto(`${server.url}/#extreme`);
   await page.getByLabel('Opponents').selectOption(String(bots));
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByRole('group', { name: 'Your prediction' })).toBeVisible({ timeout: 30_000 });
@@ -777,32 +778,37 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
   // Hardly faster, or not at all: a busy computer can stand still for longer than a sweep takes at SLOW, and WebKit without a
   // graphics card is the slowest of the three.
   const page = await openPage(browser, {}, browser.browserType().name() === 'webkit' ? 1 : 2);
+  // Playwright's WebKit for Windows is built without Web Audio: there is nothing to hear there, only to see. (On Linux, in CI, it has it.)
+  const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
   // Writes down which recordings are started (the browser itself is muted), and looks at every single frame.
-  await page.addInitScript(() => {
+  await page.addInitScript((sounds) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: false, musicVolume: 0.6 }));
     const w = window as unknown as { __loaded: number; __heard: string[]; __wrong: string[]; __swept: Set<string>; __ended: Set<string> };
     Object.assign(w, { __loaded: 0, __heard: [], __wrong: [], __swept: new Set(), __ended: new Set() });
     const names = new WeakMap<object, string>();
-    const load = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function () {
-      const data = await load.call(this);
-      names.set(data, this.url.replace(/.*\/|(-\d)?\.mp3$/g, ''));
-      return data;
-    };
-    const decode = AudioContext.prototype.decodeAudioData;
-    AudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
-      const name = names.get(data);
-      const sound = await decode.call(this, data);
-      if (name) names.set(sound, name);
-      w.__loaded++;
-      return sound;
-    };
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...at: [number?, number?]) {
-      const name = this.buffer && names.get(this.buffer);
-      if (name) w.__heard.push(name);
-      start.apply(this, at);
-    };
+    if (sounds) listen();
+    function listen() {
+      const load = Response.prototype.arrayBuffer;
+      Response.prototype.arrayBuffer = async function () {
+        const data = await load.call(this);
+        names.set(data, this.url.replace(/.*\/|(-\d)?\.mp3$/g, ''));
+        return data;
+      };
+      const decode = AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
+        const name = names.get(data);
+        const sound = await decode.call(this, data);
+        if (name) names.set(sound, name);
+        w.__loaded++;
+        return sound;
+      };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...at: [number?, number?]) {
+        const name = this.buffer && names.get(this.buffer);
+        if (name) w.__heard.push(name);
+        start.apply(this, at);
+      };
+    }
     const look = () => {
       requestAnimationFrame(look);
       const cards = [...document.querySelectorAll<HTMLElement>('.trick figure')].map((c) => c.dataset['card']).join();
@@ -818,12 +824,12 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
       const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards.sweep figure')].map((c) => c.dataset['card']).join();
       if (cards) w.__swept.add(cards);
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
-  });
+  }, sounds);
   // The first click loads the recordings; a sound that isn't there yet is left out, so the game starts when they all are.
   const recordings = readdirSync(resolve(import.meta.dirname, '../apps/web/public/sounds')).filter((f) => /\.mp3$/.test(f) && !f.startsWith('music')).length;
   await page.goto(`${server.url}/#extreme`);
   await page.getByRole('heading', { name: /^Wizard Extreme/ }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __loaded: number }).__loaded)).toBeGreaterThanOrEqual(recordings);
+  if (sounds) await expect.poll(() => page.evaluate(() => (window as unknown as { __loaded: number }).__loaded)).toBeGreaterThanOrEqual(recordings);
   await startExtreme(page, 2);
   await page.getByRole('button', { name: /^Take no seals/ }).click();
   await autoplay(page, 2);
@@ -834,8 +840,7 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
   });
   expect(seen.wrong).toEqual([]);
   expect({ ended: seen.ended, swept: seen.swept }).toEqual({ ended: 15, swept: 15 });
-  // WebKit on a computer without a sound card (CI) loads the recordings, but never starts one.
-  if (browser.browserType().name() === 'webkit' && seen.heard.length === 0) return;
+  if (!sounds) return;
   const times = (name: string) => seen.heard.filter((n) => n === name).length;
   expect(times('play')).toBe(45); // every card once
   expect(times('deal')).toBe(6);
@@ -1811,6 +1816,11 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
 
 test('choosing a boss: it makes its entrance, once in full; any key skips it, and nothing moves with reduced motion (D-086)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  await installSpeed(page, 1);
+  // A scene that is to be skipped plays slowly: on a busy computer it would be over before the click comes.
+  const slowly = () => setSpeed(page, 0.2);
+  /** This long by the clock of the page. A click just after the start doesn't count yet. */
+  const played = (ms: number) => page.evaluate((t) => new Promise((done) => setTimeout(done, t)), ms);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${server.url}/#story`);
@@ -1829,11 +1839,13 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   await expect(fight).toBeFocused();
 
   // You against him; a click goes straight to the table. A rematch doesn't show it again.
+  await slowly();
   await fight.click();
   await expect(page.locator('.vs-name')).toHaveText(['You', 'Grik']);
-  await page.waitForTimeout(300);
+  await played(300);
   await page.locator('.vs').click();
   await expect(page.locator('.vs')).toHaveCount(0, { timeout: 500 });
+  await setSpeed(page, 1);
   await expect(page.getByRole('meter', { name: 'Life: Grik' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Restart battle' }).click();
@@ -1843,11 +1855,13 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
 
   // The second time: the short one. Enter skips it and doesn't press the button below.
   await page.reload();
+  await slowly();
   await grik.click();
   await expect(page.locator('.be-words.short')).toBeVisible();
-  await page.waitForTimeout(250);
+  await played(250);
   await page.keyboard.press('Enter');
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 500 });
+  await setSpeed(page, 1);
   await expect(fight).toBeFocused();
   await expect(page.locator('.vs')).toHaveCount(0);
 

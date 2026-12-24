@@ -29,7 +29,8 @@ export async function installSpeed(page: Page, speed: number): Promise<void> {
     const frame = window.requestAnimationFrame.bind(window);
     window.setTimeout = ((f: TimerHandler, ms = 0, ...a: unknown[]) => later(f, ms / rate, ...a)) as typeof window.setTimeout;
     window.setInterval = ((f: TimerHandler, ms = 0, ...a: unknown[]) => again(f, ms / rate, ...a)) as typeof window.setInterval;
-    window.requestAnimationFrame = (f) => frame((t) => f(warp(t)));
+    // Chromium's switch for CSS animations (below) speeds up the time a frame is told too: there it is the clock's.
+    window.requestAnimationFrame = (f) => frame((t) => f(warp(chromium ? now() : t)));
     (window as Warped).__speed = (r) => {
       const t = now();
       base = warp(t);

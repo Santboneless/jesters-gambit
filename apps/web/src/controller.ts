@@ -5,6 +5,7 @@
 import { reducedMotion } from './art/motion.ts';
 import { ARROWS, choose, nearest, pressKey, ready, setMode, usingController } from './keys.ts';
 import type { Arrow } from './keys.ts';
+import { mouseMoved } from './mouse.ts';
 
 /** How far a stick has to be pushed to count, and how far it comes back before it no longer does. */
 const PUSHED = 0.5;
@@ -230,7 +231,7 @@ export function startController(): () => void {
   if (!('getGamepads' in navigator)) return () => {};
   const on = () => { if (!raf) { last = performance.now(); raf = requestAnimationFrame(ask); } };
   // A mouse that really moves takes over again; the one that only lies there reports a move too when the page changes under it.
-  const mouse = (e: PointerEvent) => { if (usingController() && (e.movementX || e.movementY)) setMode('mouse'); };
+  const mouse = () => { if (usingController() && mouseMoved()) setMode('mouse'); };
   window.addEventListener('gamepadconnected', on);
   window.addEventListener('pointermove', mouse);
   on();

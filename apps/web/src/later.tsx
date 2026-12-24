@@ -36,9 +36,20 @@ const LOOK_MS = 500;
 async function freshPage(): Promise<boolean> {
   const wait = new Promise((done) => setTimeout(done, LOOK_MS));
   const there = await fetch(location.pathname, { method: 'HEAD', cache: 'no-store' }).then((r) => r.ok, () => false);
+  if (there) await forgetFailures();
   await wait;
   if (there) location.reload();
   return there;
+}
+/**
+ * Safari remembers it even when the page is loaded again, and never asks the server for that file (D-119). Fetching the
+ * file once puts an end to that. Which one it was, Safari doesn't say, so it is all files of the parts opened so far: Vite
+ * puts a link to each of them into the page.
+ */
+async function forgetFailures(): Promise<void> {
+  const links = [...document.querySelectorAll<HTMLLinkElement>('link[rel="modulepreload"], link[rel="stylesheet"]')];
+  // One that fails again (an updated game no longer has it) doesn't matter: the new page may not need it.
+  await Promise.all(links.map((l) => fetch(l.href, { cache: 'reload' }).then((r) => r.arrayBuffer()).catch(() => {})));
 }
 
 type Props<M> = {
