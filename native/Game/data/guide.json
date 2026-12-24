@@ -1,0 +1,495 @@
+{
+ "welcome": {
+  "says": "A new face at my table! I am the Jester: I deal, and I never win a trick. Shall I show you how to play? It takes about five minutes.",
+  "learn": "Show me how",
+  "skip": "I know the rules",
+  "note": "You find my lessons under How to play whenever you like."
+ },
+ "title": "How to play",
+ "lessons": "Learn it at the table: 7 short scenes with real cards. The Jester deals and explains, you play.",
+ "parts": [
+  {
+   "title": "The rules",
+   "lead": "A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right and you score; miss and you lose points.",
+   "chapters": [
+    {
+     "id": "goal",
+     "name": "The goal",
+     "title": "The goal",
+     "lessons": ["goal"],
+     "blocks": [
+      {
+       "p": "Before each round, every player {b bids}: how many tricks they think they will win. You only score when you hit your bid {b exactly}. Winning more tricks than you bid is just as bad as winning fewer."
+      },
+      {"p":"After the last round, the player with the most points wins."},
+      {
+       "shots": [
+        {
+         "caption": "Ana bid 1 and has won 1: on target. Ben bid 0 but already won a trick: he will lose points.",
+         "seats": [{"name":"Ana","score":60,"bid":1,"won":1},{"name":"Ben","score":-10,"bid":0,"won":1,"active":true},{"name":"Cleo","score":40,"bid":2,"won":0}]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "cards",
+     "name": "The cards",
+     "title": "The cards",
+     "lessons": ["specials"],
+     "blocks": [
+      {
+       "p": "The deck has {b four suits}. Each suit has a colour and a symbol, so you can tell them apart even without colour: {0 Crimson} (sword), {3 Azure} (shield), {2 Verdant} (leaf), {1 Gold} (crown)."
+      },
+      {"p":"Each suit runs from {b 1} (the Gnome) to {b 13} (the Dragon). Higher numbers beat lower ones."},
+      {
+       "shots": [
+        {
+         "caption": "Ranks 1 to 13: the stronger the creature, the higher the card.",
+         "ladder": ["S1","C2","D3","H4","S5","C6","D7","H8","S9","C10","D11","H12","S13"]
+        }
+       ]
+      },
+      {"p":"There are also two kinds of special cards, 4 of each:"},
+      {
+       "shots": [
+        {"caption":"Wizard (Z): wins the trick. If several Wizards are played, the first one wins.","played":[{"card":"Z1","who":"Wizard"}]},
+        {"caption":"Jester (N): always loses, unless every card in the trick is a Jester.","played":[{"card":"N1","who":"Jester"}]}
+       ]
+      },
+      {"p":"You may play a Wizard or a Jester at any time, even when you could follow the colour.","quiet":true}
+     ]
+    },
+    {
+     "id": "rounds",
+     "name": "Rounds",
+     "title": "Rounds",
+     "lessons": [],
+     "blocks": [
+      {
+       "p": "Round 1 deals {b 1 card} to each player, round 2 deals {b 2 cards}, and so on. The game ends when all cards are dealt. The dealer moves one seat to the left each round."
+      },
+      {"table":[["Players","3","4","5","6"],["Rounds","20","15","12","10"]],"head":true},
+      {"shots":[{"caption":"Each new round is announced and the cards are dealt into your hand.","sign":["Round 4","4 cards each"]}]}
+     ]
+    },
+    {
+     "id": "trump",
+     "name": "Trump",
+     "title": "Trump",
+     "lessons": ["trump"],
+     "blocks": [
+      {
+       "p": "After dealing, the next card of the deck is turned up. Its suit is {b trump} for the whole round: any trump card beats every card of the other suits."
+      },
+      {
+       "shots": [
+        {"caption":"A Gold card is turned up: Gold is trump this round.","trump":{"card":"D6","label":"Gold","suit":1}},
+        {
+         "caption": "A Jester or a Wizard is turned up, or it is the last round: no fixed trump.",
+         "trump": {"card":"N1","label":"Each trick's lead colour","why":"Jester turned up"}
+        }
+       ]
+      },
+      {
+       "note": "{b No fixed trump?} Then nobody chooses one. In each trick, the colour of the first coloured card is the one to beat, and only that colour (or a Wizard) can win."
+      }
+     ]
+    },
+    {
+     "id": "bidding",
+     "name": "Bidding",
+     "title": "Bidding",
+     "lessons": ["yours"],
+     "blocks": [
+      {
+       "p": "Look at your cards and the trump, then say how many tricks you will win. Bidding starts with the player left of the dealer and goes around the table. Everyone can see the bids. {b 0 is a valid bid!}"
+      },
+      {
+       "shots": [
+        {
+         "caption": "It's your turn to bid: choose a number from 0 to the number of cards in your hand.",
+         "ask": "Your turn: how many tricks?",
+         "bids": ["0","1","2","3"]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "playing",
+     "name": "Playing a trick",
+     "title": "Playing a trick",
+     "lessons": ["follow"],
+     "blocks": [
+      {
+       "p": "The player left of the dealer leads the first trick; after that, whoever won the last trick leads. Everyone plays one card. The first coloured card sets the {b lead colour}:"
+      },
+      {
+       "list": [
+        "If you have the lead colour, you must play it…",
+        "…or a Wizard or Jester (always allowed)…",
+        "…or a {b trump}, even if you could follow.",
+        "If you have neither the lead colour nor trump, play anything."
+       ]
+      },
+      {
+       "shots": [
+        {
+         "caption": "Crimson was led and Azure is trump. You may play your Crimson cards, your Azure trump or your Jester. The Verdant Troll is greyed out: you can't play it now.",
+         "played": [{"card":"H7","who":"Cleo","note":"leads"}],
+         "hand": [{"card":"H2","can":true},{"card":"H13","can":true},{"card":"S12","can":true},{"card":"C9","can":false},{"card":"N1","can":true}]
+        }
+       ]
+      },
+      {"p":"The game only lets you click cards you're allowed to play, so you can't break this rule by accident.","quiet":true}
+     ]
+    },
+    {
+     "id": "winning",
+     "name": "Who wins a trick",
+     "title": "Who wins a trick",
+     "lessons": ["afterwizard"],
+     "blocks": [
+      {
+       "list": [
+        "The {b first Wizard} played wins.",
+        "Otherwise the {b highest trump} wins.",
+        "Otherwise the {b highest card of the lead colour} wins. Other colours never win.",
+        "If everyone played a Jester, the {b first Jester} wins."
+       ],
+       "numbered": true
+      },
+      {
+       "shots": [
+        {
+         "caption": "Azure is trump: Ana's small Azure 4 beats the Crimson Queen.",
+         "played": [{"card":"H9","who":"Cleo"},{"card":"H11","who":"Dan"},{"card":"S4","who":"Ana","note":"wins","won":true}]
+        },
+        {
+         "caption": "No trump played: the highest Crimson wins. The Verdant 13 doesn't follow the colour, so it can't win.",
+         "played": [{"card":"H5","who":"Cleo"},{"card":"C13","who":"Dan"},{"card":"H8","who":"Ana","note":"wins","won":true}]
+        },
+        {
+         "caption": "Two Wizards: the first one played wins.",
+         "played": [{"card":"D13","who":"Cleo"},{"card":"Z1","who":"Dan","note":"wins","won":true},{"card":"Z1","who":"Ana"}]
+        },
+        {
+         "caption": "Only Jesters: the first Jester wins.",
+         "played": [{"card":"N1","who":"Cleo","note":"wins","won":true},{"card":"N1","who":"Dan"},{"card":"N1","who":"Ana"}]
+        }
+       ]
+      },
+      {
+       "p": "A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). The table always shows the colour to follow.",
+       "quiet": true
+      }
+     ]
+    },
+    {
+     "id": "scoring",
+     "name": "Scoring",
+     "title": "Scoring",
+     "lessons": [],
+     "blocks": [
+      {"points":[["Exactly right","20 points + 10 per trick won"],["Wrong","−10 points per trick you were off"]]},
+      {"table":[["Bid","Won","Points"],["0","0","{g +20}"],["2","2","{g +40}"],["3","1","{r −20}"],["0","2","{r −20}"]],"head":true},
+      {
+       "shots": [
+        {
+         "caption": "At the end of each round, the shields count up or down to the new scores, and the summary shows what everyone earned.",
+         "seats": [{"name":"Ana","score":80,"delta":40},{"name":"Ben","score":-30,"delta":-20},{"name":"Cleo","score":60,"delta":20}]
+        }
+       ]
+      }
+     ]
+    },
+    {
+     "id": "ties",
+     "name": "Ties: the dice duel",
+     "title": "Ties: the dice duel",
+     "lessons": [],
+     "blocks": [
+      {
+       "p": "If two or more players share the highest total at the end, they settle it with a {b 20-sided die}. One after another they each pick a different number from 1 to 20, then the die is rolled: the player whose number comes up {b wins the game}. Nobody picked it? Everyone picks again, and the first to pick changes every roll."
+      }
+     ]
+    },
+    {
+     "id": "keyboard",
+     "name": "Keyboard",
+     "title": "Keyboard",
+     "lessons": [],
+     "blocks": [
+      {
+       "p": "Everything works with the keyboard too. At the table a number or an arrow {b chooses} a bid or a card, and {b Space plays it}: nothing is played before that. On the other pages the arrows go from button to button."
+      },
+      {"keys":true}
+     ]
+    }
+   ]
+  },
+  {
+   "title": "Additional modes",
+   "lead": "Extra rules, bigger tables and changes to the base rules. They are all off unless you switch them on, so read this part when your table wants to try something new.",
+   "chapters": [
+    {
+     "id": "about",
+     "name": "How they work",
+     "title": "How they work",
+     "lessons": [],
+     "blocks": [
+      {"p":"When you set up a game in free play, press {b Additional game modes and options} to see them. Below the button you read what is on."},
+      {
+       "list": [
+        "Everything here is {b off unless ticked}, and the modes can be {b combined} (chapter 11 below).",
+        "In the game, a {b badge} next to the round number shows each mode that is on.",
+        "Everything else follows the normal rules.",
+        "Bots play every mode: they make side bets, swing the sword and help their partner."
+       ]
+      },
+      {"shots":[{"caption":"The header of a game with two modes on.","bar":["Round 4 / 15","Side bets","Teams"]}]}
+     ]
+    },
+    {
+     "id": "wheel",
+     "name": "The Jester's wheel",
+     "title": "The Jester's wheel",
+     "lessons": ["wheel"],
+     "blocks": [
+      {
+       "p": "Can't choose? Let the Jester do it. Round 1 is a plain round; from {b round 2} every round has {b one special rule}, announced when the cards are dealt and shown next to the round number. The same rule never comes twice in a row."
+      },
+      {
+       "table": [
+        ["The wheel lands on","This round only"],
+        ["Half-blind","some of your cards are face down while you bid"],
+        ["Side bets","bet 10 points on another player's tricks"],
+        ["Sword (from round 3)","change someone's bid; yours moves twice as far"],
+        ["Chaos","after the bids, every hand passes to the left"],
+        ["Double points","everything you win or lose counts twice"]
+       ],
+       "head": true
+      },
+      {"p":"The rules themselves are explained below. A mode that is ticked anyway counts in every round and isn't on the wheel.","quiet":true}
+     ]
+    },
+    {
+     "id": "big",
+     "name": "Big tables",
+     "title": "Big tables: 7 to 12 players",
+     "lessons": ["big"],
+     "blocks": [
+      {
+       "p": "With more than 6 players the 60-card deck is too small, so the game switches to the {b expanded mode}: a bigger deck with higher numbers and more Wizards and Jesters, and always {b 10 rounds} (round 10 deals 10 cards to everyone). In free play, choose 6 to 11 bots under {b Opponents}."
+      },
+      {
+       "table": [
+        ["Players","7","8","9","10","11","12"],
+        ["Numbers","1–15","1–18","1–20","1–23","1–25","1–27"],
+        ["Wizards / Jesters","5","5","5","5","6","6"],
+        ["Deck","70","82","90","102","112","120"]
+       ],
+       "head": true
+      },
+      {
+       "shots": [
+        {
+         "caption": "Above the Dragon: Griffin (14) to Titan (30). Frames show the tier: silver 14–19, gold 20–25, iridescent 26–30.",
+         "ladder": ["C14","S17","D19","H20","C22","S25","C26","D27","C30"]
+        }
+       ]
+      },
+      {
+       "p": "With 12 players you can also compare three decks: {b Balanced} (1–27, 6 Wizards, 6 Jesters), {b More specials} (1–26, 8 and 8) and {b Fewer specials} (1–28, 4 and 4)."
+      },
+      {"p":"Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as usual.","quiet":true}
+     ]
+    },
+    {
+     "id": "deck",
+     "name": "Deck and length",
+     "title": "Deck and length",
+     "lessons": [],
+     "blocks": [
+      {
+       "p": "{b Extra colours} add one or two suits: {4 Pearl} (white, a pearl) and {5 Onyx} (black, a tower). They play exactly like the other four: they can be led, must be followed and can be trump."
+      },
+      {
+       "shots": [
+        {"caption":"Pearl 7: a fifth colour.","played":[{"card":"W7","who":"Pearl"}]},
+        {"caption":"Onyx 11: a sixth colour.","played":[{"card":"B11","who":"Onyx"}]},
+        {"caption":"Onyx can be trump, like any colour.","trump":{"card":"B4","label":"Onyx","suit":5}}
+       ]
+      },
+      {
+       "p": "{b Cards per colour} (5 to 30) makes every suit shorter or longer. The game keeps its usual number of rounds, or fewer if the deck is too small. {b Rounds} lets you play fewer or, with a big deck, more (up to 20); the last round played still has no trump card."
+      },
+      {
+       "table": [
+        ["Players","Deck","Cards","Rounds"],
+        ["4","+ Pearl & Onyx","6 × 13 + 8 = 86","15 (up to 20)"],
+        ["3","10 per colour","4 × 10 + 8 = 48","16"],
+        ["5","standard, Rounds: 6","60","6 (of 12)"]
+       ],
+       "head": true
+      },
+      {"p":"The line under the settings always shows the deck, the number of rounds and about how long it takes.","quiet":true}
+     ]
+    },
+    {
+     "id": "halfblind",
+     "name": "Half-blind bidding",
+     "title": "Half-blind bidding",
+     "lessons": ["halfblind"],
+     "blocks": [
+      {
+       "p": "After the deal, half of every hand (rounded down, never more than 3 cards) lies {b face down for its owner}, but face up for everybody else. You bid without seeing those cards, while you can see the cards the others can't see. When the last bid is in, all cards turn over and the round is played as usual."
+      },
+      {"table":[["Round","1","2–3","4–5","6 and later"],["Hidden from you","0","1","2","3"]],"head":true},
+      {
+       "shots": [
+        {
+         "caption": "Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Wizard; you do.",
+         "unseen": ["H12","Z1"],
+         "label": "Ben can't see"
+        }
+       ]
+      },
+      {"p":"Tip: the others' hidden cards are known cards. A Wizard you can see under someone's seat can't be in your hand.","quiet":true}
+     ]
+    },
+    {
+     "id": "teams",
+     "name": "Teams",
+     "title": "Teams",
+     "lessons": ["teams"],
+     "blocks": [
+      {
+       "p": "For an even number of players. You play with the player sitting {b opposite} you. Everyone still bids, plays and scores alone, and you can't see your partner's cards, but at the end the {b team total} (both scores added) decides."
+      },
+      {"table":[["Players","Teams"],["4","seats 1 & 3, 2 & 4"],["6","1 & 4, 2 & 5, 3 & 6"]],"head":true},
+      {
+       "p": "Example: Ana 120 and Cleo 40 make Team A 160; Ben 90 and Dan 80 make Team B 170. Team B wins, even though Ana has the best score. A tie between teams goes to the dice duel, with all players of the tied teams.",
+       "quiet": true
+      }
+     ]
+    },
+    {
+     "id": "sidebets",
+     "name": "Side bets",
+     "title": "Side bets",
+     "lessons": ["sidebets"],
+     "blocks": [
+      {
+       "p": "With your bid you may also bet how many tricks {b one other player} wins this round (or choose \"No bet\"). Side bets stay {b secret} until the round ends. If you are right you win {b 10 points}, if not you lose {b 10}, however far off you were. So bet when you know something, not every time."
+      },
+      {
+       "table": [
+        [{"text":"Round 3: you bid 1 and bet that Anna wins 0","over":2},"Points"],
+        ["You win 1","Anna wins 0","{g 30 + 10 = +40}"],
+        ["You win 2","Anna wins 0","−10 + 10 = 0"],
+        ["You win 0","Anna wins 1","{r −10 − 10 = −20}"]
+       ],
+       "head": true
+      }
+     ]
+    },
+    {
+     "id": "sword",
+     "name": "Double-edged sword",
+     "title": "Double-edged sword",
+     "lessons": ["sword"],
+     "blocks": [
+      {
+       "p": "From {b round 3}, after all bids are in, each player may change {b one other player's bid} by any amount k. Their {b own} bid then changes by {b 2k} in the same direction. Or they decline. Whoever bid last goes first. No bid may go below 0 or above the cards in hand (the game only offers the changes that are allowed)."
+      },
+      {
+       "table": [
+        ["Round","Before","Change","After"],
+        ["4","Ana 0 · Ben 1 · Cleo 2","Ana gives Ben +1","Ana 2 · Ben 2 · Cleo 2"],
+        ["5","Ana 3 · Ben 2","Ana gives Ben −1","Ana 1 · Ben 1"]
+       ],
+       "head": true
+      },
+      {
+       "p": "Seats show the earlier bid (\"was 1\"). You can also choose that each player may be targeted at most once per round. \"Bids can't add up\" only applies to the bids as first placed.",
+       "quiet": true
+      }
+     ]
+    },
+    {
+     "id": "chaos",
+     "name": "Absolute chaos",
+     "title": "Absolute chaos",
+     "lessons": ["chaos"],
+     "blocks": [
+      {
+       "p": "You bid on your own cards. Then {b every hand passes to the left}, and its bid goes with it: you play your right neighbour's cards, trying to win exactly their bid. Everyone scores twice each round, as {b bidder} and as {b holder}:"
+      },
+      {
+       "list": [
+        "{b Exact:} the bidder and the holder both get 20 + 10 per trick.",
+        "{b Too few} tricks: the bidder gets −10 per missing trick, the holder nothing.",
+        "{b Too many} tricks: the holder gets −10 per extra trick, the bidder nothing."
+       ]
+      },
+      {
+       "table": [
+        [{"text":"Round 2: Ana bids 1, then Ben plays Ana's cards","over":2},"Ana","Ben"],
+        [{"text":"Ben wins 0","over":2},"{r −10}","0"],
+        [{"text":"Ben wins 1","over":2},"{g +30}","{g +30}"],
+        [{"text":"Ben wins 2","over":2},"0","{r −10}"]
+       ],
+       "head": true
+      }
+     ]
+    },
+    {
+     "id": "base-changes",
+     "name": "Changing a base rule",
+     "title": "Changing a base rule",
+     "lessons": [],
+     "blocks": [
+      {"p":"Used to playing it another way? Four base rules can be changed for a game:"},
+      {
+       "table": [
+        ["Option","Our game","With the option on"],
+        [
+         "The dealer picks trump",
+         "A Wizard is turned up: no fixed trump, the colour led is the one to beat",
+         "The dealer chooses the trump colour. Jester or last round: no trump"
+        ],
+        ["Trump only when you can't follow","You may always play trump","Trump only without a card of the colour that was led"],
+        ["Any card after a Wizard","The first colour after a Wizard must be followed","After a Wizard opened the trick, everyone plays what they like"],
+        ["Bids can't add up","Every bid is allowed","The last bidder may not make the bids add up to the number of cards, so someone always misses"]
+       ],
+       "head": true,
+       "left": true
+      }
+     ]
+    },
+    {
+     "id": "combine",
+     "name": "Combining modes",
+     "title": "Combining modes",
+     "lessons": [],
+     "blocks": [
+      {"p":"All modes can be switched on together (teams still need an even number of players). A round then goes:"},
+      {
+       "list": [
+        "Deal, and half-blind hides cards.",
+        "Bids, with side bets.",
+        "Double-edged sword (from round 3).",
+        "Half-blind cards turn over.",
+        "Chaos passes every hand to the left.",
+        "Play, then scoring."
+       ],
+       "numbered": true
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

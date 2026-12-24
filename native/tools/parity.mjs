@@ -1,7 +1,7 @@
 // Plays games with the web version's rules and bots, and writes down every move and what the table looked like after it.
 // Tests/Parity.cs plays the same games in C# and must get the same everywhere, including what each bot decides.
 //   node native/tools/parity.mjs [games] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
-import { applyAction, battleBot, battleDuel, battleState, battleStars, BOSSES, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, getPlayerView, nextBattleRound, roundSeed } from '../../packages/game-engine/src/index.ts';
+import { applyAction, battleBot, battleDuel, battleState, battleStars, BOSSES, bossAt, cardsPlayedThisRound, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, getPlayerView, LESSONS, nextBattleRound, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -110,4 +110,22 @@ for (let g = 0; g < games; g++) {
     s = r.state;
   }
   if (!show) console.log(`${head} ${seed} ${steps.join(' ')}`);
+}
+
+// The last lesson, which you play your own way: every bid, and what the Jester says to it after every move.
+if (!show) for (let i = 0; i < 48; i++) {
+  let s = startLesson(LESSONS.find((l) => l.free));
+  const steps = [];
+  for (let step = 0; ; step++) {
+    steps.push(hash(freeAdvice(s)));
+    const id = currentPlayerId(s);
+    if (id === null) break;
+    const level = ['easy', 'medium', 'hard'][i % 3];
+    const move = s.phase === 'bidding' && id === 'you' ? { type: 'bid', bid: i % 6 } : chooseBotMove(getPlayerView(s, id), level, { rng: createRng(roundSeed(i, step)), seen: cardsPlayedThisRound(s) });
+    steps.push(moveCode(s, move));
+    const r = applyAction(s, { ...move, playerId: id });
+    if (!r.ok) throw new Error(`${r.error.message} (lesson ${i}, step ${step})`);
+    s = r.state;
+  }
+  console.log(`L ${steps.join(' ')}`);
 }
