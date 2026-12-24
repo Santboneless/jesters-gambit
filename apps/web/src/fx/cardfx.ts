@@ -7,6 +7,7 @@ import { artKey } from '../art/cardart.ts';
 import { suitColours } from '../art/Pixel.tsx';
 import { reducedMotion } from '../art/motion.ts';
 import { FOOT, moveOf } from '../art/moves.ts';
+import { rectOf } from '../rect.ts';
 
 const INK = '#1d1622';
 const TAU = Math.PI * 2;
@@ -199,7 +200,7 @@ function paint() {
   shows = shows.filter((q) => q.until > t && q.el.isConnected);
   g.globalCompositeOperation = 'destination-out';
   for (const { el } of shows) {
-    const r = el.getBoundingClientRect();
+    const r = rectOf(el);
     g.drawImage(el, r.left / cell, r.top / cell, r.width / cell, r.height / cell);
   }
   g.globalCompositeOperation = 'source-over';
@@ -674,7 +675,7 @@ export const quake = (card: Card): 0 | 1 | 2 => (reducedMotion() ? 0 : (QUAKE[ar
 /** Plays the effects of a card's show, which starts now. `puppet` is the canvas its character moves on. */
 export function cardShowFx(card: Card, el: Element, puppet?: HTMLCanvasElement) {
   const make = EFFECTS[artKey(card)];
-  const rect = el.getBoundingClientRect();
+  const rect = rectOf(el);
   if (!make || reducedMotion() || !rect.width || !stage((rect.width / 48) * moveOf(card).pop)) return;
   if (puppet) shows.push({ el: puppet, until: performance.now() + moveOf(card).ms });
   make(new Fx(card, rect));

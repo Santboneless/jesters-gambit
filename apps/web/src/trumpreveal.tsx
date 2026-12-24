@@ -8,6 +8,7 @@ import { CardBack, PixelCard } from './art/PixelCard.tsx';
 import { say } from './art/theme.ts';
 import { reducedMotion } from './art/motion.ts';
 import { play } from './fx/audio.ts';
+import { rectOf } from './rect.ts';
 import { COMPACT_QUERY } from './shell.tsx';
 
 type Stage = 'wait' | 'back' | 'face' | 'fly' | 'done';
@@ -56,8 +57,9 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     const table = el?.closest('.table');
     const pic = table?.querySelector('.trump-pic .pcard');
     const chip = pic ?? table?.querySelector('.trump-chip');
-    const from = (el?.querySelector('.reveal-card') ?? el)?.getBoundingClientRect();
-    const to = chip?.getBoundingClientRect();
+    const card = el?.querySelector('.reveal-card') ?? el;
+    const from = card && rectOf(card);
+    const to = chip && rectOf(chip);
     if (el && from?.width && to?.width) {
       const own = el.getBoundingClientRect();
       // Let go of the table: it may shift while the card is in the air (a bid comes in, your buttons appear).

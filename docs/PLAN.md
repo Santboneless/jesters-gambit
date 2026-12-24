@@ -45,7 +45,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Why, and where | Size |
 |---|---|---|---|
-| **FIX-3** | Run the browser tests in Firefox and Safari too | They only run in Chrome (`e2e/playwright.config.ts`). Expect to find real differences | M |
 | **FIX-4** | Wizard Extreme feels unfinished | No sounds for dealing, landing cards and results; a finished trick vanishes instead of going to its winner; small hand on phones (`extreme.tsx`, compare `table.tsx`) | M |
 | **FIX-5** | Less motion in the C# version | The browser version calms down if your system asks for it; the C# version always shakes and throws particles. Needs a switch | S |
 | **FIX-6** | Split the biggest files | `styles.css` (2,050 lines), `game.spec.ts` (1,500) and `table.tsx` (1,150) will cause conflicts as soon as several people work at once. Announce it first | M |

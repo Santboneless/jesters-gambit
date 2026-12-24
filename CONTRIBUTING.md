@@ -26,6 +26,23 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
 - Two tests run side by side; on a computer with more cores: `E2E_WORKERS=4 npm run test:e2e`.
 - Tests that aren't about an animation skip all of them, and the pauses of the bots too: `openPage(browser, {}, SKIP)` (`e2e/speed.ts`, D-112). That is the choice for a new test. `FAST` and `SLOW` play every animation, only faster: for tests that look at one. Leave the speed out when the test is about timing, and in online games (the server keeps real time). To look at a table in the middle of a skipped game: `stopAt`, just before that moment. When only one moment has to be seen, `setSpeed(page, 1)` before it brings back real time.
 
+### Browser tests in Firefox and Safari
+
+`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. CI runs every test in three engines, one job each (`e2e (chromium)`, `e2e (firefox)`, `e2e (webkit)`), so a pull request always tells you about the other two (D-113). To run them yourself:
+
+```sh
+npx playwright install firefox webkit   # first time only
+npm run test:e2e:firefox
+npm run test:e2e:webkit                 # Safari's engine
+npm run test:e2e:all                    # all three
+npm run test:e2e:webkit -- -g "tutorial"
+```
+
+- A test that fails in one engine only: first find out whether the game, the test or the engine is wrong. Players with that browser have the same problem if it is the game, so fix it there.
+- `test.skip` for one engine only when the test can't work there at all, with a comment that says why.
+- WebKit on Windows and Linux is Safari's engine, not Safari: try a new sound, full screen or touch feature on a real iPhone or Mac too.
+- Playwright 1.56 stopped while unpacking the browsers on Node 26 (no error, it just never ends). If that happens to you, install them with the Node version CI uses (22).
+
 ## Where things live
 
 | Path | What | Role |

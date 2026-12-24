@@ -13,7 +13,7 @@ export const SKIP = 40;
 type Warped = { __speed?: (rate: number) => void };
 
 export async function installSpeed(page: Page, speed: number): Promise<void> {
-  await page.addInitScript((first) => {
+  await page.addInitScript(([first, chromium]) => {
     let rate = first;
     const now = performance.now.bind(performance);
     const date = Date.now.bind(Date);
@@ -36,12 +36,21 @@ export async function installSpeed(page: Page, speed: number): Promise<void> {
       from = t;
       rate = r;
     };
-  }, speed);
+    // CSS animations, where Chromium's switch for them is missing: every new one gets the rate in the frame it starts in.
+    const css = () => {
+      for (const a of document.getAnimations()) if (a.playbackRate !== rate) a.playbackRate = rate;
+      frame(css);
+    };
+    if (!chromium) frame(css);
+  }, [speed, isChromium(page)] as const);
   await cssSpeed(page, speed);
 }
 
+const isChromium = (page: Page) => page.context().browser()?.browserType().name() === 'chromium';
 const sessions = new WeakMap<Page, Awaited<ReturnType<ReturnType<Page['context']>['newCDPSession']>>>();
+/** Chromium has a switch for the speed of all CSS animations; in the others the page does it (installSpeed). */
 async function cssSpeed(page: Page, rate: number) {
+  if (!isChromium(page)) return;
   let cdp = sessions.get(page);
   if (!cdp) {
     sessions.set(page, (cdp = await page.context().newCDPSession(page)));

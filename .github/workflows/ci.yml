@@ -19,8 +19,13 @@ jobs:
       - run: npm test
       - run: npm run build:web
 
-  # Browser tests (Q02): real Chromium against the real server; see e2e/.
+  # Browser tests (Q02): real browsers against the real server; see e2e/. One job for each engine (D-113), side by side,
+  # and one that fails doesn't stop the others.
   e2e:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
     # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
     runs-on: ubuntu-24.04
     steps:
@@ -30,12 +35,13 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell chromium
-      - run: npm run test:e2e
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+      - run: npm run build:web
+      - run: npx playwright test -c e2e --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report
+          name: playwright-report-${{ matrix.browser }}
           path: |
             playwright-report/
             test-results/
