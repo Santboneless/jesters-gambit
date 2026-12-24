@@ -52,7 +52,7 @@ docs/
 tools/
   pixel-art/        Sprite sources and the generators for the cards, the themes and art/data.ts
   sounds/           How the Kenney sounds were picked and converted
-  music/            compose.py makes the music (both arrangements), clockwork.py the steampunk version
+  music/            compose.py makes the music (both arrangements), clockwork.py and airship.py the two steampunk versions
 ```
 
 ## Engine in 10 lines

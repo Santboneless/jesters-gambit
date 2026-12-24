@@ -2,7 +2,8 @@
 // live, note by note; here they are written down once), and the two pieces of music. Run it after changing any of them:
 //   node native/tools/sounds.mjs              → Game/data/sounds.bin and music.bin
 //   node native/tools/sounds.mjs clockwork    → sounds-clockwork.bin and music-clockwork.bin: what that theme's characters sound like
-//                                               (D-115), and the music as its band plays it (D-123)
+//                                               (D-115), and the music as its first band plays it (D-123); others are in files of their own
+//   node native/tools/sounds.mjs clockwork airship    → only music-airship.bin, one band of that theme (D-125)
 // They are packed as QOA (qoaformat.org): a fifth of the size, and unpacked with a few lines (Sound.cs), no library.
 // The bosses' entrances have a script of their own: entrances.mjs.
 import { inWebApp } from './browser.mjs';
@@ -13,7 +14,8 @@ const RATE = 44100;
 const MUSIC = 32000;
 
 const look = process.argv[2] ?? null;
-const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
+const only = process.argv[3] ?? null;
+const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
   const [cards, moves, audio, synth, score] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts'].map(load));
   const b64 = (pcm) => {
@@ -53,7 +55,7 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
     synth.scoreNotes({ ctx, out: ctx.destination }, gain, 0);
     sounds.push(packed(gain ? 'score-up' : 'score-down', mono(await ctx.startRendering())));
   }
-  for (const key of Object.keys(cards.CARDS)) {
+  for (const key of only ? [] : Object.keys(cards.CARDS)) {
     const card = key === 'wizard' || key === 'jester' ? { id: key, kind: key } : { id: key, kind: 'number', suit: 'hearts', rank: Number(key) };
     const ms = moves.MOVES[look ? `${look}:${key}` : key].ms;
     const ctx = new OfflineAudioContext(1, Math.round((ms / 1000 + 1.6) * RATE), RATE);
@@ -66,8 +68,10 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
-  const music = [];
-  for (const [name, { file, level: gain }] of Object.entries(look ? (theme.PACKS[look].tunes ?? {}) : audio.TUNES)) {
+  const music = {};
+  const bands = look ? (theme.PACKS[look].bands ?? []).filter((b) => !only || b.id === only) : [{ id: null, tunes: audio.TUNES }];
+  if (only && !bands.length) throw new Error(`${look} has no band called ${only}`);
+  for (const { id, tunes } of bands) for (const [name, { file, level: gain }] of Object.entries(tunes)) {
     const b = await fetched(file, MUSIC);
     const ctx = new OfflineAudioContext(2, 91 * MUSIC, MUSIC);
     const src = ctx.createBufferSource();
@@ -85,15 +89,10 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
       const d = r.getChannelData(Math.min(c, r.numberOfChannels - 1));
       for (let i = 0; i < 90 * MUSIC; i++) pcm[i * 2 + c] = Math.round(Math.max(-1, Math.min(1, d[i + MUSIC / 2])) * 32767);
     }
-    music.push({ name, rate: MUSIC, channels: 2, samples: 90 * MUSIC, gain, pcm: b64(pcm) });
+    (music[id ? `music-${id}.bin` : 'music.bin'] ??= []).push({ name, rate: MUSIC, channels: 2, samples: 90 * MUSIC, gain, pcm: b64(pcm) });
   }
   return { sounds, music };
-}, { RATE, MUSIC, look });
+}, { RATE, MUSIC, look, only });
 
-if (look) {
-  write(`sounds-${look}.bin`, sounds);
-  if (music.length) write(`music-${look}.bin`, music);
-} else {
-  write('sounds.bin', sounds);
-  write('music.bin', music);
-}
+if (!only) write(look ? `sounds-${look}.bin` : 'sounds.bin', sounds);
+for (const [file, both] of Object.entries(music)) write(file, both);

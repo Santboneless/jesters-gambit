@@ -328,6 +328,19 @@ key esc
 play 1
 wait 3500
 shot 52-its-battle
+# Who plays the music there (D-125): chosen with the keyboard, and back with a controller.
+click sound
+until sound:band:airship
+key down
+key down
+key down
+key down
+key enter
+wait 200
+shot 52b-its-bands
+pad d-up
+pad bottom
+pad right
 # Back to the old one in the middle of the battle: names, cards and room change, the battle goes on.
 key esc
 click theme

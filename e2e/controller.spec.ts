@@ -266,6 +266,26 @@ test('controller: a held button does nothing on the next screen, and nothing hap
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
 });
 
+test('controller: who plays the music in the Clockwork Court (D-125)', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.addInitScript(() => localStorage.setItem('jg-look', 'clockwork'));
+  await page.goto(server.url);
+  await wake(page);
+  const speaker = page.getByRole('button', { name: 'Sound and music settings' });
+  for (let i = 0; i < 40 && !(await speaker.evaluate((e) => e === document.activeElement)); i++) await press(page, 'r');
+  await press(page, 'bottom');
+  await press(page, 'down');
+  for (const name of ['Music', 'Steam machine', 'Airship band']) {
+    await press(page, 'down');
+    await expect(page.getByLabel(name, { exact: true })).toBeFocused();
+  }
+  await press(page, 'bottom');
+  await expect(page.getByRole('radio', { name: 'Airship band' })).toBeChecked();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wizard.sound.v2')!).band)).toBe('airship');
+  await press(page, 'right');
+  await expect(page.locator('.sound-panel')).toHaveCount(0);
+});
+
 test('controller: options, numbers, sound and the long page of rules', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 390, height: 844 } });
   await page.goto(`${server.url}/#free`);

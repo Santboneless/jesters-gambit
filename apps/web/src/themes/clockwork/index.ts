@@ -4,6 +4,7 @@ import type { Pack } from '../../art/theme.ts';
 import { MOVES } from '../../art/moves.ts';
 import { EFFECTS, QUAKE, SPRITES } from '../../fx/cardfx.ts';
 import { LEVEL, SCORES } from '../../fx/cardsounds.ts';
+import { BANDS } from './bands.ts';
 import { BOSSES, STORY } from './bosses.ts';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import * as fx from './effects.ts';
@@ -31,6 +32,4 @@ for (const high of [machines, powers]) {
   Object.assign(LEVEL, named(high.LEVELS));
 }
 
-const tunes = { menu: { file: 'music-loop-clockwork', level: 0.45 }, game: { file: 'music-game-clockwork', level: 0.55 } };
-
-export const PACK: Pack = { tunes, codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
+export const PACK: Pack = { bands: BANDS, codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
