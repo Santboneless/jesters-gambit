@@ -16,9 +16,9 @@ test.afterEach(async () => {
   await server.stop();
 });
 
-/** A browser profile without sound that has seen the title page. */
+/** A browser profile without sound and animations that has seen the title page. */
 async function profile(browser: Browser, opts: BrowserContextOptions = {}): Promise<BrowserContext> {
-  const ctx = await browser.newContext(opts);
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
   open.push(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
