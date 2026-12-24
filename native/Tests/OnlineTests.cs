@@ -4,6 +4,7 @@
 using System.Collections.Concurrent;
 using System.Diagnostics;
 using System.Text;
+using System.Text.Json.Nodes;
 using JestersGambit.Engine;
 
 namespace JestersGambit.Tests;
@@ -43,6 +44,94 @@ static class OnlineTests {
     const string Rules = """{"preset":"balanced","forbidBidSumEqualsHandSize":true,"trumpRule":"standard","mayTrumpInsteadOfFollowing":false,"halfBlind":true,"wild":true,"extraColours":1,"cardsPerColour":null,"rounds":7,"short":false,"game":"classic","magicianStart5":true,"later":{"a":[1,null]}}""";
     static string RoomOf(string rules) => $$$"""{"t":"room","room":{"code":"K7QF","status":"lobby","settings":{{{rules}}},"players":[{"id":"a","name":"Ana\n<b>","connected":true,"isHost":true,"bot":null,"standIn":false,"ready":true,"nameTaken":false},{"id":"b","name":"Bob","connected":true,"isHost":false,"bot":"hard","standIn":false,"ready":true,"nameTaken":false}]}}""";
 
+    static string CrowdOf(int n) => $$$"""{"t":"room","room":{"code":"K7QF","status":"lobby","settings":{{{Rules}}},"players":[{{{string.Join(',', Enumerable.Range(0, n).Select(i => $$"""{"id":"p{{i}}","name":"P{{i}}"}"""))}}}]}}""";
+
+    /// <summary>What an evil or broken server could send instead of these recorded messages: each has to be refused as a whole, or
+    /// be something the table can show. How many were tried, and what went wrong.</summary>
+    internal static (int Tried, int Refused, List<string> Wrong) Nonsense(IEnumerable<string> recorded) {
+        var wrong = new List<string>();
+        int tried = 0, refused = 0;
+        // Each of these must be refused wherever it can happen, and must happen.
+        static JsonObject? Last(JsonObject v) => v["history"]!.AsArray().LastOrDefault() as JsonObject;
+        static bool Set(JsonNode? of, string name, JsonNode? to) { if (of is not JsonObject o) return false; o[name] = to; return true; }
+        (string What, Func<JsonObject, bool> Change)[] never = [
+            ("two billion cards that lie face down", v => Set(v, "hiddenCount", 2_000_000_000)), ("fewer cards than none", v => Set(v, "hiddenCount", -1)),
+            ("a winner of the dice who never rolled", v => v["duel"] is JsonObject d && d["winner"] is not null && Set(d, "rolls", new JsonArray())),
+            ("the end after a tie without a winner", v => $"{v["phase"]}" == "gameOver" && v["duel"] is JsonObject d && Set(d, "winner", null)),
+            ("chaos without whose hands", v => Last(v) is { } r && r["chaos"] is not null && r.Remove("handFrom")), ("whose hands without chaos", v => Last(v) is { } r && r["chaos"] is not null && r.Remove("chaos")),
+            ("two billion tricks", v => Set(v["players"]![0], "tricksWon", 2_000_000_000)), ("bids that can't be added up", v => Set(v["players"]![0], "bid", 2_000_000_000)), ("points beyond counting", v => Set(v["players"]![0], "score", -2_000_000_000)),
+            ("two billion cards in a hand", v => Set(v["players"]![1], "handCount", 2_000_000_000)), ("two billion ranks", v => Set(v["config"]!["deck"], "maxRank", 2_000_000_000)),
+            ("everybody plays the same hand", v => v["players"]![0]!["holdsHandOf"] is { } h && v["players"]!.AsArray().All(p => Set(p, "holdsHandOf", h.DeepClone()))),
+            ("a round that is missing", v => v["history"]!.AsArray() is { Count: > 0 } a && a.Remove(a[0])), ("the same player twice", v => Set(v["players"]![0], "id", $"{v["players"]![1]!["id"]}")),
+            ("two cards from one player", v => v["currentTrick"]!.AsArray() is { Count: > 1 } t && Set(t[0], "playerId", $"{t[1]!["playerId"]}")),
+        ];
+        var met = new int[never.Length];
+        JsonNode?[] junk = [null, 0, -1, 1, 7, 2_000_000_000, -2_000_000_000, 1.5, "", "p0", "p1", "H5", "Z1", "playing", "gameOver", "duel", true, false];
+        Parallel.ForEach(recorded.Select((r, i) => (Json: r[(r.IndexOf(' ') + 1)..], i)), m => {
+            void Try(JsonNode message, string what, bool must) {
+                Interlocked.Increment(ref tried);
+                var text = message.ToJsonString();
+                try {
+                    if (Read(text) is Said.GameIs { Game: { } g } said) {
+                        if (must) throw new InvalidOperationException("taken for good");
+                        Shows(g, said.You);
+                    }
+                } catch (FormatException) { Interlocked.Increment(ref refused); } catch (Exception e) { lock (wrong) wrong.Add($"message {m.i}, {what}: {e.GetType().Name}, {e.Message}"); }
+            }
+            for (int k = 0; k < never.Length; k++) {
+                var all = JsonNode.Parse(m.Json)!;
+                if (!never[k].Change(all["view"]!.AsObject())) continue;
+                Interlocked.Increment(ref met[k]);
+                Try(all, never[k].What, true);
+            }
+            // And anything anywhere: a value is another one, or gone.
+            var random = new Random(m.i);
+            for (int k = 0; k < 12; k++) {
+                var all = JsonNode.Parse(m.Json)!;
+                JsonNode at = all["view"]!;
+                while (true) {
+                    var inside = at is JsonObject o ? o.Select(p => (Key: p.Key, I: 0, p.Value)).ToArray() : at.AsArray().Select((v, i) => (Key: "", I: i, Value: v)).ToArray();
+                    if (inside.Length == 0) break;
+                    var (key, n, value) = inside[random.Next(inside.Length)];
+                    if (value is JsonObject or JsonArray && random.Next(12) != 0) { at = value; continue; }
+                    var to = junk[random.Next(junk.Length)]?.DeepClone();
+                    bool gone = random.Next(4) == 0;
+                    var what = $"{at.GetPath()}{(key.Length > 0 ? "." + key : $"[{n}]")} {(gone ? "gone" : $"= {to?.ToJsonString() ?? "null"}")}";
+                    if (at is JsonObject of) { if (gone) of.Remove(key); else of[key] = to; } else if (gone) at.AsArray().RemoveAt(n); else at.AsArray()[n] = to;
+                    Try(all, what, false);
+                    break;
+                }
+            }
+        });
+        for (int k = 0; k < never.Length; k++) if (met[k] == 0) wrong.Add($"no message to try: {never[k].What}");
+        return (tried, refused, wrong);
+    }
+    /// <summary>What the table and the results take for granted (Table.cs, TableWords.cs): it must not fail, and nothing may be endless.</summary>
+    static void Shows(Game g, int you) {
+        var v = new View(g, you);
+        Describe(v);
+        void Few(long n, string what) => That(n is >= 0 and <= 100, $"{n} {what}");
+        Few(v.Hand.Count + (long)v.HiddenCount, "cards in your hand");
+        Few(g.Bids.Sum(b => b ?? 0), "tricks bid"); // fails when there are too many to add
+        Few(g.Config.Deck.Suits.Length, "colours"); Few(g.Tricks.Count, "tricks"); Few(g.Changes.Count, "changed bids");
+        foreach (var h in v.OthersHidden) Few(h.Count, "cards that they can't see");
+        foreach (var t in g.Tricks.Where(t => t.Cards.Length > 0)) That(t.Cards.Any(c => c.Seat == t.Winner), "a trick won by nobody in it");
+        bool ended = g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel;
+        if (ended) {
+            var r = g.History[^1];
+            _ = g.Tricks[^1].Cards[^1];
+            if (r.Chaos is { } chaos) for (int s = 0; s < g.Seats; s++) _ = (chaos[s], r.Won[Array.IndexOf(r.HandFrom!, s)], r.Bids[r.HandFrom![s]]);
+        } else That(g.Tricks.Count == 0 || g.Phase == Phase.Playing, "tricks before the first card");
+        if (g.Phase == Phase.AdjustBids) _ = g.Bids[you]!.Value;
+        if (g.Phase == Phase.GameOver) _ = (g.Players[g.Winner!.Value], g.WinningTeam);
+        if (g.Duel is { } d) {
+            That(ended, "dice in the middle of a round");
+            _ = g.TeamOf(d.Players[0]);
+            if (d.Winner is not null) _ = d.Rolls[^1].Guesses;
+            Few(d.Players.Length + (long)d.Order.Length, "players at the dice");
+        }
+    }
+
     public static readonly (string Name, Action Run)[] All = [
         ("messages to the server are as the browser writes them", () => {
             Player[] p = [new("x1", "Ana"), new("y2", "Bob")];
@@ -67,7 +156,9 @@ static class OnlineTests {
         }),
         ("a message that can't be read is refused as a whole, one of an unknown kind is left alone", () => {
             That(Read("""{"t":"emote","from":"a"}""") is null, "an unknown kind");
-            foreach (var bad in (string[])["", "[]", "7", "{}", """{"t":3}""", """{"t":"joined","code":"ABCD"}""", """{"t":"game"}""", """{"t":"game","view":{"kind":"classic","players":[]}}""", RoomOf("3"), RoomOf(Rules)[..200]]) {
+            foreach (var bad in (string[])["", "[]", "7", "{}", """{"t":3}""", """{"t":"joined","code":"ABCD"}""", """{"t":"game"}""", """{"t":"game","view":{"kind":"classic","players":[]}}""", RoomOf("3"), RoomOf(Rules)[..200],
+                """{"t":"error","code":"X","message":null}""", """{"t":"error","code":null,"message":"no"}""", """{"t":"joined","code":"ABCD","playerId":"a","token":null}""", $$"""{"t":"joined","code":"{{new string('A', 5000)}}","playerId":"a","token":"b"}""",
+                RoomOf(Rules).Replace("K7QF", new string('K', 5000)), RoomOf(Rules).Replace("\"id\":\"a\"", "\"id\":null"), CrowdOf(13)]) {
                 try { Read(bad); } catch (FormatException) { continue; }
                 That(false, $"taken for good: {bad}");
             }
@@ -78,10 +169,46 @@ static class OnlineTests {
             foreach (var (name, shown) in ((string?, string)[])[(" Ana ", "Ana"), ("a\nb\u202Ec", "abc"), ("{r Eve}", "(r Eve)"), ("\u200B\u200B", "?"), (null, "?"), (new('x', 30), new('x', 20)), (new string('x', 19) + "😀", new('x', 19)), ("Zoë 😀", "Zoë 😀")])
                 That(Wire.Clean(name) == shown, $"{name} is shown as {Wire.Clean(name)}");
         }),
+        ("half an emoji in a name doesn't make the whole room unreadable", () => {
+            // The server cuts names after 20 characters, and an emoji is two of them.
+            foreach (var (sent, shown) in ((string, string)[])[("Zoe \\ud83d", "Zoe"), ("\\ude00Zoe", "Zoe"), ("\\ud83d\\ude00", "😀"), ("\\ud83d", "?"), ("a\\\\ud83d", "a\\ud83d"), ("\\ud83d\\ud83d\\ude00", "😀")]) {
+                var name = ((Said.RoomIs)Read(RoomOf(Rules).Replace("Bob", sent))!).Room.Players[1].Name;
+                That(name == shown, $"{sent} is shown as {name}");
+            }
+            That(Read("""{"t":"error","code":"X","message":"\ud83d is not ready"}""") is Said.Refused { Why: "is not ready" }, "another reason");
+            That(Wire.Clean("Zoe \ud83d") == "Zoe", "half an emoji typed here");
+        }),
+        ("what the server says to the player is cut to a length that can be read", () => That(((Said.Refused)Read($$"""{"t":"error","code":"X","message":"{{new string('x', 100_000)}}"}""")!).Why.Length <= 300, "all of it")),
+        ("a room's options are those of the server, also where they don't fit the number of players", () => {
+            var rules = new RoomRules { Mods = Mods.Teams | Mods.Chaos };
+            var o = new Options { Online = true, Players = 5 };
+            o.Take(rules);
+            That(o.Rules(rules) == rules && o.On.Contains("Teams") && o.Problem is { } why && why.Contains("even number"), $"on: {string.Join(", ", o.On)}; {o.Problem}");
+            o.Players = 6;
+            That(o.Problem is null && o.On.Contains("Teams"), $"{o.Problem}");
+            o.Rounds = 20;
+            That(o.Problem is not null, "20 rounds with six players");
+            // Against bots nobody else has chosen them: with an odd number they rest.
+            var alone = new Options { Players = 5, Mods = Mods.Teams };
+            That(alone.Problem is null && alone.On.Length == 0 && alone.Setup().Build().Mods == 0, "teams of five alone");
+        }),
+        ("many players are nothing that can be switched off", () => {
+            var o = new Options { Players = 8 };
+            That(o.On.Length == 1 && !o.Any, "there is something to switch off");
+            o.NoSum = true;
+            That(o.Any, "there is nothing to switch off");
+        }),
+        ("twelve players get the deck that was chosen, also with more colours or another number of cards (D-120)", () => {
+            foreach (var (preset, extra, per, deck) in ((string, int, int?, (int, int, int, int))[])[("proportional", 1, null, (26, 8, 8, 5)), ("conservative", 0, 20, (20, 4, 4, 4)), ("proportional", 0, null, (26, 8, 8, 4)), ("balanced", 1, null, (22, 6, 6, 5))]) {
+                var d = new Options { Players = 12, Preset = preset, Extra = extra, PerColour = per }.Setup().Build().Deck;
+                That((d.MaxRank, d.Wizards, d.Jesters, d.Suits.Length) == deck, $"{preset}, {extra} more: {(d.MaxRank, d.Wizards, d.Jesters, d.Suits.Length)}");
+            }
+        }),
         ("invite links and addresses lead where they do in the browser", () => {
             foreach (var (typed, origin, code) in ((string, string?, string)[])[
                 ("https://jest.example.com/?room=k7qf", "https://jest.example.com", "K7QF"), (" http://192.168.1.20:3001/?a=1&room=K7QF#x ", "http://192.168.1.20:3001", "K7QF"), ("192.168.1.20:3001", "http://192.168.1.20:3001", ""), ("localhost:3001", "http://localhost:3001", ""),
                 ("jest.example.com", "https://jest.example.com", ""), ("HTTPS://Jest.Example.com:443/", "https://jest.example.com", ""), ("K7QF", null, ""), ("", null, ""), ("two words.com", null, ""), ("ftp://a.b", null, ""), ("https://", null, ""),
+                ("https://jest.example.com@evil.example/?room=K7QF", "https://evil.example", "K7QF"), ("https://a.b:c@evil.example:8443", "https://evil.example:8443", ""),
             ]) That(Wire.Link(typed) == (origin is null ? null : ((string, string)?)(origin, code)), $"\"{typed}\" leads to {Wire.Link(typed)}");
             That(Wire.Address("https://a.b").ToString() == "wss://a.b/ws" && Wire.Address("http://1.2.3.4:3001/").ToString() == "ws://1.2.3.4:3001/ws", "another address");
             That(Wire.Code(" k7-qfz") == "K7QF", Wire.Code(" k7-qfz"));

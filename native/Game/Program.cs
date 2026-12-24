@@ -16,6 +16,8 @@ public sealed unsafe class App {
     public readonly Sound Sound;
     public Options Options = new();
     IScreen screen = null!;
+    /// <summary>Is this the kind of page that is shown?</summary>
+    public bool At<T>() => screen is T;
     readonly nint window;
     bool running = true, hidden;
     int pictures;
@@ -364,7 +366,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -458,6 +460,11 @@ public sealed unsafe class App {
                     case "show": Show(what); break;
                     case "memory": Memory(); break;
                     case "record": app.Sound.Record(what.Length > 0); tape = what; break;
+                    case "clip": copied = new string('x', int.Parse(what)); break;
+                    case "quick": if (costs.TakeLast(4).Max() is var worst && worst > double.Parse(what)) throw new InvalidOperationException($"a picture took {worst:0} ms"); break;
+                    case "rules": if (app.Net.Room?.Rules.Mods is var mods && mods != Enum.Parse<Mods>(what)) throw new InvalidOperationException($"the server's rules are {mods}, not {what}"); break;
+                    case "agree": if (app.screen is not Lobby { Agrees: true }) throw new InvalidOperationException("the room shows other rules than the server has"); break;
+                    case "wrong": app.Net.Say(what); Step(2); break;
                     case "say": Console.WriteLine(what.Replace("CODE", app.Net.Room?.Code)); break;
                     case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
                     case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;

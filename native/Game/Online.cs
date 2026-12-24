@@ -30,7 +30,7 @@ public sealed class Net(App app) {
     bool stale;
     public string? Me { get; private set; }
     /// <summary>The server to talk to, or null: there is none yet.</summary>
-    public string? Server => app.Save[ServerKey];
+    public string? Server => Wire.Link(app.Save[ServerKey] ?? "")?.Origin;
     public string Host => Server is { } s ? s[(s.IndexOf("//", StringComparison.Ordinal) + 2)..] : "";
     public bool Open => line?.Line == Line.Open;
     /// <summary>There was a seat, and the server hasn't said yet whether it is still there.</summary>
@@ -88,12 +88,20 @@ public sealed class Net(App app) {
     public void Move(Move m, Player[] players) => Send(Wire.Act($"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{moves++:x}-{Random.Shared.Next(0x10000):x}", m, players));
     /// <summary>The program ends; the seat stays.</summary>
     public void Close() => line?.Finish();
-    public void Send(byte[] message) { if (line?.Send(message) != true) Say("Not connected, retrying…"); }
+    /// <summary>Whether it is on its way.</summary>
+    public bool Send(byte[] message) {
+        if (line?.Send(message) == true) return true;
+        Say("Not connected, retrying…");
+        return false;
+    }
+    /// <summary>Goes up when the line is lost or the server says no: whatever was asked for before may never come.</summary>
+    public int Upsets { get; private set; }
+    int unreadable;
 
     // ---- what the server says -------------------------------------------------------------------------
     /// <summary>Once per picture, also while the window is minimised.</summary>
     public void Update() {
-        while (line?.Next() is { } said) Heard(said);
+        for (int i = 0; i < 200 && line?.Next() is { } said; i++) Heard(said); // whoever says more than that in one picture has to wait
         if (inside && Place() is { } place && !place.Equals(at)) { at = place; Show(); }
     }
     void Heard(Said said) {
@@ -101,13 +109,13 @@ public sealed class Net(App app) {
             case Said.Opened: everOpen = true; if (first is not null) Send(first); first = null; break;
             case Said.Joined j: app.Save[SessionKey] = Session(j.Token, j.Code); Me = j.You; errorAt = -1e9; break;
             case Said.RoomIs r: Room = r.Room; break;
-            case Said.Lost: stale = true; break;
+            case Said.Lost: stale = true; Upsets++; break;
             case Said.GameIs g: Shown(g); break;
             case Said.Left: app.Save[SessionKey] = null; Forget(); break;
             case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
-            case Said.Refused r: Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
+            case Said.Refused r: Upsets++; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
             case Said.Unreadable u:
-                app.Save.Log($"the server sent something unreadable: {u.Why}");
+                if (++unreadable <= 5) app.Save.Log($"the server sent something unreadable: {Wire.Clean(u.Why, 200)}");
                 Say("The server speaks another version of the game. Is there a newer one of this program?");
                 break;
         }
@@ -136,9 +144,12 @@ public sealed class Net(App app) {
 
     /// <summary>Over every page: that the line isn't there.</summary>
     public void Banner() {
-        if (!inside || line is null || Open) return;
-        var text = everOpen ? "Connection lost, reconnecting…" : app.Ui.Now - since > 4000 ? "Waking up the server… (free hosting can take up to a minute)" : "Connecting…";
+        if (!inside || line is null) return;
+        // The online pages have a place for what went wrong; the table and How to play don't.
+        if (Open && (Error is null || app.At<OnlinePage>())) return;
+        var text = Open ? Error! : everOpen ? "Connection lost, reconnecting…" : app.Ui.Now - since > 4000 ? "Waking up the server… (free hosting can take up to a minute)" : "Connecting…";
         var d = app.Draw;
+        text = d.Cut(text, d.W - 120, 19);
         var b = Box.Mid(d.W / 2, 22, d.Width(text, 19) + 44, 34);
         d.Sheet(b, "#7a1522", 3, 3);
         d.Text(text, b.Cx, b.Cy, 19, "#fff8e6", .5f);
@@ -212,7 +223,7 @@ public sealed class OnlineHome : OnlinePage {
 
 /// <summary>The room before a game: who is here, who is ready, and the rules, which the host chooses.</summary>
 public sealed class Lobby : OnlinePage {
-    readonly Options o = new();
+    readonly Options o = new() { Online = true };
     readonly OptionSheet sheet;
     string name;
     string? was;
@@ -220,19 +231,24 @@ public sealed class Lobby : OnlinePage {
     /// <summary>What was asked for last, and when. Until the server has answered, what it says is still about before.</summary>
     RoomRules? asked;
     double askedAt, copiedAt = -1e9;
+    int upsets;
     bool more, copied, leaving;
 
     public Lobby(App app) : base(app) { sheet = new(app, o); name = was = Net.Mine?.Name ?? ""; }
 
+    /// <summary>For the test robot: what is shown is what the server has.</summary>
+    public bool Agrees => asked is null && Net.Room is { } room && o.Rules(room.Rules) == room.Rules;
     /// <summary>What the server has said since the last picture.</summary>
     void Look(RoomView room) {
         if (Net.Mine?.Name is { } now && now != was) name = was = now;
+        // No answer, or none that will come: what the server has counts.
+        if (Net.Upsets != upsets || (asked is not null && Ui.Now - askedAt > 3000)) (upsets, asked, seen) = (Net.Upsets, null, null);
         if (ReferenceEquals(room, seen)) return;
         seen = room;
         // Nobody should wait for somebody who can't play that game.
         if (room.Rules.Extreme && !room.InGame && Net.Mine is { Ready: true }) Net.Send(Wire.Ready(false));
         o.Players = Math.Max(Setup.MinPlayers, room.Players.Length);
-        if (room.Rules == asked || Ui.Now - askedAt > 3000) asked = null;
+        if (room.Rules == asked) asked = null;
         if (asked is null) o.Take(room.Rules);
     }
     protected override void Inside() {
@@ -280,13 +296,15 @@ public sealed class Lobby : OnlinePage {
         string[] late = [.. room.Players.Where(p => p.Bot is null && !p.Ready).Select(p => p.Name)];
         bool clash = room.Players.Any(p => p.NameTaken);
         int n = room.Players.Length;
+        var problem = room.Rules.Extreme ? null : o.Problem;
         var wait = room.InGame ? "The game is running." : n < Setup.MinPlayers ? $"Waiting for at least {Setup.MinPlayers} players: send your friends the link, or let the host add bots."
+            : problem is not null ? $"The game can't start like this. {problem}"
             : clash ? "Two players have the same name; one of them must change it." : late.Length > 0 ? $"Waiting for {string.Join(", ", late)} to be ready." : host ? "Everyone is ready." : "Everyone is ready. Waiting for the host to start…";
         if (Net.Error is not null) Wrong(Bottom - 62); else D.Text(D.Cut(wait, Wide, 18), X, Bottom - 62, 18, Muted);
         float at = X;
         if (host) {
             var start = $"Start game with {n} {(n == 1 ? "player" : "players")}";
-            if (Ui.Button("start", new(at, Bottom - 44, 300, 44), start, Desktop.Look.Gold, n >= Setup.MinPlayers && !clash && late.Length == 0 && !room.InGame && !room.Rules.Extreme)) Net.Send(Wire.Start());
+            if (Ui.Button("start", new(at, Bottom - 44, 300, 44), start, Desktop.Look.Gold, n >= Setup.MinPlayers && problem is null && !clash && late.Length == 0 && !room.InGame && !room.Rules.Extreme)) Net.Send(Wire.Start());
             at += 314;
         }
         Press("guide", new(at, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, Net.Show)));
@@ -295,7 +313,7 @@ public sealed class Lobby : OnlinePage {
         if (more) more = sheet.Show();
         if (leaving) using (Ui.Layer()) App.Ask("Leave the room?", host && room.Players.Any(p => p.Bot is null && p.Id != me.Id) ? "Someone else becomes the host. You can come back with the code." : "You can come back with the code as long as somebody is here.", "Leave", 'l', Net.Leave, () => leaving = false, "Stay");
     }
-    void Ask(RoomRules rules) { (asked, askedAt) = (rules, Ui.Now); Net.Send(Wire.Rules(rules)); }
+    void Ask(RoomRules rules) { if (Net.Send(Wire.Rules(rules))) (asked, askedAt) = (rules, Ui.Now); else seen = null; }
 
     void People(RoomView room, RoomPlayer me, float y) {
         int n = room.Players.Length;

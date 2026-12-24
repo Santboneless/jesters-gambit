@@ -21,7 +21,7 @@ public sealed partial class Game {
         static bool Is(JsonElement of, string name) => Maybe(of, name)?.GetBoolean() ?? false;
         static T Named<T>(string[] names, JsonElement e) where T : struct, Enum => Array.IndexOf(names, e.GetString()) is >= 0 and var i ? Enum.GetValues<T>()[i] : throw new FormatException($"no {typeof(T).Name} \"{e.GetString()}\"");
         static Card CardOf(JsonElement e) {
-            var id = e.GetProperty("id").GetString()!;
+            var id = Wire.Key(e.GetProperty("id"));
             if (id.Length is < 2 or > 3 || !"HDCSWBZN".Contains(id[0]) || Card.Parse(id) is not { Rank: >= 1 and <= Setup.MaxCards } card) throw new FormatException($"no card \"{id}\"");
             return card;
         }
@@ -30,7 +30,8 @@ public sealed partial class Game {
         var people = view.GetProperty("players").EnumerateArray().ToArray();
         int n = people.Length;
         if (n is < Setup.MinPlayers or > Setup.MaxPlayers) throw new FormatException($"{n} players");
-        Player[] players = [.. people.Select(p => new Player(p.GetProperty("id").GetString()!, Wire.Clean(p.GetProperty("name").GetString())))];
+        Player[] players = [.. people.Select(p => new Player(Wire.Key(p.GetProperty("id")), Wire.Clean(Wire.Loose(p.GetProperty("name")))))];
+        if (players.Select(p => p.Id).Distinct().Count() != n) throw new FormatException("the same player twice");
         int Seat(string? id) => Array.FindIndex(players, p => p.Id == id) is >= 0 and var s ? s : throw new FormatException("a player who isn't at the table");
         int SeatOf(JsonElement e) => Seat(e.GetString());
         int? SeatIn(JsonElement of, string name) => Maybe(of, name) is { } e ? SeatOf(e) : null;
@@ -65,6 +66,7 @@ public sealed partial class Game {
         var table = Cards(view.GetProperty("currentTrick"));
         var adjust = Maybe(view, "adjust");
         int[] won = [.. people.Select(p => Number(p, "tricksWon"))];
+        if (won.Any(w => w < 0 || w > round) || won.Sum() > round || round > Setup.MaxRounds) throw new FormatException($"{string.Join(", ", won)} tricks in round {round}");
         // Only the last trick is sent; of the others it is enough that there were some.
         var tricks = new List<Trick>();
         if (Maybe(view, "lastTrick") is { } last) {
@@ -105,14 +107,38 @@ public sealed partial class Game {
     static string? Sense(Game g, int? turn) {
         int n = g.Seats;
         bool rests = g.Phase is Phase.RoundOver or Phase.GameOver;
+        bool ended = g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel;
+        bool Off(IEnumerable<int> xs, int most, int least = 0) => xs.Any(x => x < least || x > most);
+        bool Twice(IEnumerable<int> seats) => seats.Distinct().Count() != seats.Count();
+        // Far more than anybody can win or lose, and few enough to add up.
+        const int points = 1_000_000;
+        var deck = g.Config.Deck;
         return g.Round < 1 || g.Round > g.Config.Rounds || g.Config.Rounds > Setup.MaxRounds ? $"round {g.Round} of {g.Config.Rounds}"
             : g.Dealer < 0 ? "nobody deals"
             : rests != turn is null ? $"{(rests ? "somebody" : "nobody")} moves in {g.Phase}"
-            : g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel && (g.History.Count == 0 || g.Tricks.Count == 0) ? "a round is over without a result"
-            : g.Phase == Phase.Duel && g.Duel is null ? "a duel without dice"
+            : deck.MaxRank is < 1 or > Setup.MaxCards || Off([deck.Wizards, deck.Jesters], 100) || deck.Suits.Length > 6 || deck.Suits.Distinct().Count() != deck.Suits.Length ? "no such deck"
+            : g.Shown is not { } shown || Off(shown.Cards, g.Round) || Off([shown.FaceDown], g.Round) || g.Hands.Any(h => h.Count > g.Round) ? "more cards in a hand than in the round, or fewer than none"
+            : Off(g.Bids.Concat(g.OriginalBids).OfType<int>().Concat(g.SideBets.OfType<SideBet>().Select(b => b.Tricks)), g.Round) || g.Changes.Count > n || Off(g.Changes.Select(c => c.Delta), g.Round, -g.Round) ? "a bid that can't be"
+            : Off(g.Scores, points, -points) ? "points beyond counting"
+            : g.Tricks.Count != g.Won.Sum() || (ended ? g.Tricks.Count != g.Round : g.Tricks.Count > 0 && (g.Phase != Phase.Playing || g.Tricks.Count >= g.Round)) ? $"{g.Tricks.Count} tricks in {g.Phase}"
+            : g.History.Count != (ended ? g.Round : g.Round - 1) || g.History.Where((r, i) => r.Round != i + 1).Any() ? "rounds without a result, or results without a round"
+            : g.History.Any(r => Off(r.Bids.Concat(r.Won).Concat((r.OriginalBids ?? []).OfType<int>()), Setup.MaxRounds) || Off(r.Delta.Concat(r.Totals), points, -points)
+                || (r.SideBets ?? []).Any(b => b is { } x && (Off([x.Bet.Tricks], Setup.MaxRounds) || Off([x.Points], points, -points)))) ? "a result that can't be"
+            : g.History.Any(r => r.HandFrom is null != r.Chaos is null || Twice(r.HandFrom ?? [])) || Twice(g.HandFrom ?? []) ? "whose hands were played?"
+            : Dice(g) is { } dice ? dice
+            : Twice(g.Table.Select(p => p.Seat)) || g.Tricks.Any(t => Twice(t.Cards.Select(p => p.Seat))) ? "two cards from one player"
             : g.Phase is Phase.AdjustBids or Phase.Playing && g.Bids.Any(b => b is null) ? "a bid is missing"
             : g.Config.Has(Mods.Teams) && n % 2 != 0 ? "teams of different size"
             : g.Table.Count >= n || g.Tricks.Count > g.Round || g.Tricks.Any(t => t.Cards.Length != 0 && t.Cards.Length != n) || g.Tricks is [.., { Cards.Length: 0 }] ? "a trick with too many cards or too few" : null;
+    }
+    /// <summary>What is wrong with the dice after a tie, or null.</summary>
+    static string? Dice(Game g) {
+        if (g.Duel is not { } d) return g.Phase == Phase.Duel ? "a duel without dice" : null;
+        if (g.Phase is not (Phase.Duel or Phase.GameOver)) return "dice in the middle of the game";
+        bool Bad(IEnumerable<int?> guesses) => guesses.Any(x => x is < 1 or > Engine.Duel.Die);
+        return d.Players.Length < 2 || d.Players.Distinct().Count() != d.Players.Length || d.Order.Distinct().Count() != d.Order.Length || d.Order.Except(d.Players).Any() ? "who rolls the dice?"
+            : d.Rolls.Length > 1000 || Bad(d.Guesses) || d.Rolls.Any(r => r.Result is < 1 or > Engine.Duel.Die || Bad(r.Guesses)) ? "no such dice"
+            : d.Winner is null != (g.Phase == Phase.Duel) || (d.Rolls.Length > 0 ? d.Rolls[^1].Winner : null) != d.Winner || d.Rolls.SkipLast(1).Any(r => r.Winner is not null) ? "who has won the dice?" : null;
     }
     internal static Mods ReadMods(JsonElement of) {
         Mods all = 0;

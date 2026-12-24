@@ -281,14 +281,16 @@ public sealed unsafe class Ui(Draw d) {
         if (Hit(id, b)) Focus = id;
         bool on = Focus == id && Active;
         writing |= on;
+        // An emoji is two characters: never half of one.
+        string Cut(string s, int n) => s.Length <= n ? s : s[..(n > 0 && char.IsHighSurrogate(s[n - 1]) ? n - 1 : n)];
         if (on) {
-            text = (text + typed).TrimStart();
-            if (keys.Remove(Key.Back) && text.Length > 0) text = text[..^1];
-            if (text.Length > most) text = text[..most];
+            text = (text + Cut(typed, most + 100)).TrimStart();
+            if (keys.Remove(Key.Back) && text.Length > 0) text = Cut(text, text.Length - 1);
             keys.Remove(Key.Space);
             if (keys.Remove(Key.Enter)) { Focus = null; done = true; }
             keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
         }
+        text = Cut(text, most); // also what was pasted with a button
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);
         // Of something long its end, where the next letter goes.
         var seen = text;

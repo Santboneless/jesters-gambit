@@ -182,40 +182,6 @@ public sealed class Solo(App app) : Page(app) {
     }
 }
 
-/// <summary>What a game against bots can be changed in; kept while the program runs.</summary>
-public sealed class Options {
-    public int Players = 4;
-    public Level Level = Level.Medium;
-    public Mods Mods;
-    public int Extra;
-    public int? PerColour, Rounds;
-    /// <summary>A short game (D-108); a number of rounds that was typed in wins.</summary>
-    public bool Short;
-    public string Preset = "balanced";
-    public bool DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum;
-
-    /// <summary>Everything as in the normal game; who plays, and whether it is a short one, stays.</summary>
-    public void Reset() => (Mods, Extra, PerColour, Rounds, Preset, DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum) = (0, 0, null, null, "balanced", false, false, false, false);
-    public Setup Setup(int firstDealer = 0) {
-        var all = Full(firstDealer);
-        return Rounds is null && Short ? all with { Rounds = all.ShortRounds() } : all;
-    }
-    Setup Full(int firstDealer) => new() {
-        Players = Players, Mods = Players % 2 == 0 ? Mods : Mods & ~Mods.Teams, Rounds = Rounds, FirstDealer = firstDealer, ForbidEvenBids = NoSum, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
-        MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, Extra = Extra switch { 0 => [], 1 => [Suit.White], _ => [Suit.White, Suit.Black] }, CardsPerColour = PerColour, Preset = Players == 12 && Extra == 0 && PerColour is null ? Preset : null,
-    };
-    /// <summary>As they are in an online room.</summary>
-    public void Take(RoomRules r) => (Mods, Extra, PerColour, Rounds, Short, Preset, DealerPicks, OnlyIfVoid, AnyAfterWizard, NoSum) = (r.Mods, r.Extra, r.PerColour, r.Rounds, r.Short, r.Preset, r.TrumpRule == TrumpRule.Standard, !r.MayTrump, !r.ColourAfterWizard, r.ForbidEvenBids);
-    /// <summary>For an online room; `old` keeps what can't be chosen here.</summary>
-    public RoomRules Rules(RoomRules old) => old with { Mods = Mods, Extra = Extra, PerColour = PerColour, Rounds = Rounds, Short = Short, Preset = Preset, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick, MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, ForbidEvenBids = NoSum };
-    /// <summary>What is switched on, in words.</summary>
-    public string[] On => [.. new (bool, string)[] {
-        (Players > 6, $"{Players} players"), (Mods.HasFlag(Mods.Wheel), "Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind"), (Mods.HasFlag(Mods.Teams) && Players % 2 == 0, "Teams"), (Mods.HasFlag(Mods.SideBets), "Side bets"),
-        (Mods.HasFlag(Mods.DoubleEdge), "Double-edged sword"), (Mods.HasFlag(Mods.Chaos), "Chaos"), (Extra > 0, Extra == 1 ? "Pearl" : "Pearl & Onyx"), (PerColour is not null, $"{PerColour} per colour"), (Rounds is not null, $"{Rounds} rounds"),
-        (DealerPicks, "Dealer picks trump"), (OnlyIfVoid, "Trump only when you can't follow"), (AnyAfterWizard, "Any card after a Wizard"), (NoSum, "Bids can't add up"),
-    }.Where(x => x.Item1).Select(x => x.Item2)];
-}
-
 public sealed class FreePlay(App app) : Page(app) {
     static string[] names => Daily.Names;
     readonly Options o = app.Options;
@@ -306,7 +272,7 @@ public sealed class OptionSheet(App app, Options o) {
         try {
             var c = o.Setup().Build();
             return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
-        } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
+        } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return o.Problem ?? e.Message; }
     }
 
     /// <summary>All options, over the page. Returns whether it stays open.</summary>
@@ -325,7 +291,7 @@ public sealed class OptionSheet(App app, Options o) {
         y += 28;
         Mode(Mods.Wheel, "The Jester's wheel", "From round 2 every round has one special rule: half-blind, side bets, the sword, chaos or double points. A good way to try them all.");
         Mode(Mods.HalfBlind, "Half-blind bidding", "While bidding, half your cards (at most 3) lie face down for you, but the others see them, and you see theirs.");
-        Mode(Mods.Teams, "Teams", o.Players % 2 == 0 ? "You play with the player opposite you. Everyone bids and scores alone; the team with the highest total wins." : $"Partners sit opposite each other; the team total wins. Needs an even number of players (now {o.Players}).", o.Players % 2 == 0);
+        Mode(Mods.Teams, "Teams", o.Players % 2 == 0 ? "You play with the player opposite you. Everyone bids and scores alone; the team with the highest total wins." : $"Partners sit opposite each other; the team total wins. Needs an even number of players (now {o.Players}).", o.Players % 2 == 0 || (o.Online && (o.Mods & Mods.Teams) != 0)); // in a room they can always be switched off
         Mode(Mods.SideBets, "Side bets", "With your bid you may also bet how many tricks one other player wins. Secret until the round ends. Right: +10. Wrong: −10.");
         Mode(Mods.DoubleEdge, "Double-edged sword", "From round 3, after the bids, each player may change one other player's bid. Their own bid moves twice as far in the same direction.");
         Mode(Mods.Chaos, "Absolute chaos", "After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards for their bid.");
@@ -357,9 +323,13 @@ public sealed class OptionSheet(App app, Options o) {
         if (o.Short) try { brief = o.Setup().ShortRounds(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
         Typed("rounds", "Rounds", ref o.Rounds, brief > 0 ? brief : standard, 1, most);
         if (o.Rounds == standard) (o.Rounds, o.Short) = (null, false);
-        string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced: 1–27, 6 Wizards, 6 Jesters", "More specials: 1–26, 8 and 8", "Fewer specials: 1–28, 4 and 4"];
-        int deck = Array.IndexOf(decks, o.Preset);
-        if (o.Players == 12 && o.Extra == 0 && o.PerColour is null) Line("deck", "12-player deck", Theme.Say(about[deck]), deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
+        string[] decks = ["balanced", "proportional", "conservative"], about = ["Balanced", "More specials", "Fewer specials"];
+        int deck = Math.Max(0, Array.IndexOf(decks, o.Preset)); // a newer server may have others
+        if (o.Players == 12) {
+            var cards = "";
+            try { var c = (o.Setup() with { Rounds = null }).Build().Deck; cards = $": 1–{c.MaxRank}, {c.Wizards} Wizards, {c.Jesters} Jesters"; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+            Line("deck", "12-player deck", Theme.Say(about[deck] + cards), deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
+        }
         y += 8;
         D.Text("Change a base rule", right, y + 10, 22, Ink);
         y += 28;
@@ -369,7 +339,7 @@ public sealed class OptionSheet(App app, Options o) {
         Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
         Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
-        if (o.On.Length > 0 && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) o.Reset();
+        if (o.Any && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) o.Reset();
         Ui.First("done");
         if (Ui.Pressed(Key.Esc)) more = false;
         return more;

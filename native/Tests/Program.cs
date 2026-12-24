@@ -25,6 +25,13 @@ if (args.Length > 0) {
     Console.WriteLine($"{(other.Count == 0 && words > 0 ? "ok   " : "WRONG")} the last lesson of the web version, played your own way: {words} words of the Jester, {(other.Count == 0 ? "the same everywhere" : $"{other.Count} differences")}");
     Console.WriteLine($"{(wrong.Count == 0 && games > 0 ? "ok   " : "WRONG")} {games} games of the web version, {moves} moves: {(wrong.Count == 0 ? "the same everywhere" : $"{wrong.Count} differences")} ({clock.Elapsed.TotalSeconds:0.0} s)");
     if (views.Count > 0) Console.WriteLine($"{(wrong.Count == 0 ? "ok   " : "WRONG")} {views.Count} messages of the server, each for one player: {(wrong.Count == 0 ? "the same table as in C#" : "see above")}");
+    if (views.Count > 0) {
+        clock.Restart();
+        var (tried, refused, bad) = OnlineTests.Nonsense(views.Values);
+        foreach (var w in bad.GroupBy(b => b[(b.IndexOf(',') + 2)..]).OrderByDescending(b => b.Count()).Take(20)) Console.WriteLine($"{w.Count()} times, for example {w.First()}");
+        if (bad.Count > 0) failed++;
+        Console.WriteLine($"{(bad.Count == 0 ? "ok   " : "WRONG")} {tried} messages with nonsense in them, {refused} refused: {(bad.Count == 0 ? "the table can show all the others" : $"{bad.Count} would end or hang the program")} ({clock.Elapsed.TotalSeconds:0.0} s)");
+    }
     if (!DailyTests.Check(lines['D'])) failed++;
 }
 if (args.Length > 1) {
