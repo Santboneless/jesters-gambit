@@ -14,7 +14,7 @@ const SHAPES = [[1366, 1024], [1366, 854], [1366, 768], [1536, 768], [1820, 768]
 
 const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
-  const [cards, moves, pixel, data, room, hall, sky, faces, fx] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts'].map(load));
+  const [cards, moves, pixel, data, room, hall, sky, faces, fx, crack] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts', 'art/crack.ts'].map(load));
   const pictures = [];
   const add = (name, img) => {
     let s = '';
@@ -97,6 +97,8 @@ const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
     return calls;
   };
   const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[k] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
+
+  grid('crack', crack.crackRows(), { K: crack.CRACK.line, L: crack.CRACK.edge });
 
   // ---- the room around the table, for some shapes of the window; in battles the table lies lower
   const P = 3;

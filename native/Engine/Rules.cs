@@ -1,6 +1,9 @@
 // The rules of a trick and of the points, without any state.
 namespace JestersGambit.Engine;
 
+/// <summary>It needs more; it is exactly reached, and one more would break it; it was one too many; there are not enough tricks left.</summary>
+public enum Stand { Open, Exact, Over, Short }
+
 public static class Rules {
     /// <summary>The colour to follow, or null while anything goes.</summary>
     public static Suit? Led(IReadOnlyList<Played> trick, bool colourAfterWizard) {
@@ -40,6 +43,8 @@ public static class Rules {
     }
 
     /// <summary>Exactly right: 20 + 10 for each trick. Otherwise −10 for each trick you were off.</summary>
+    /// <summary>How a bid stands while cards are played, with `left` tricks still to come (bidState in rules.ts).</summary>
+    public static Stand Stands(int bid, int won, int left) => won > bid ? Stand.Over : bid - won > left ? Stand.Short : won == bid ? Stand.Exact : Stand.Open;
     public static int Score(int bid, int won) => bid == won ? 20 + 10 * won : -10 * Math.Abs(bid - won);
 
     /// <summary>Chaos: the holder played the bidder's cards for the bidder's bid.</summary>

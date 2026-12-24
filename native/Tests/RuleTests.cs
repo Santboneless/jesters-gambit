@@ -25,6 +25,10 @@ static class RuleTests {
             Refused(g, g.Turn.Value, new Move.Play(g.Hands[g.Turn.Value][0]), "not now");
             Refused(g, -1, new Move.Next(), "not over");
         }),
+        ("how a bid stands: open, exactly reached, one too many, out of reach", () => {
+            foreach (var (bid, won, left, stand) in ((int, int, int, Stand)[])[(2, 1, 1, Stand.Open), (2, 2, 3, Stand.Exact), (0, 0, 5, Stand.Exact), (1, 1, 0, Stand.Exact), (0, 1, 4, Stand.Over), (3, 1, 1, Stand.Short), (1, 0, 0, Stand.Short)])
+                That(Rules.Stands(bid, won, left) == stand, $"bid {bid}, won {won}, {left} left: {Rules.Stands(bid, won, left)}");
+        }),
         ("a bid lies between 0 and the cards in hand", () => {
             var g = New();
             Refused(g, g.Turn!.Value, new Move.Bid(-1), "0 to 1");

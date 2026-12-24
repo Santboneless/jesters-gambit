@@ -46,6 +46,53 @@ function tone(a: A, o: ToneOpts) {
 
 const semi = (f: number, n: number) => f * Math.pow(2, n / 12);
 
+/** Noise through a narrow filter, struck and fading. */
+function snap(a: A, at: number, freq: number, dur: number, vol: number, q = 1.4) {
+  const t = a.ctx.currentTime + at;
+  const buf = a.ctx.createBuffer(1, Math.ceil(a.ctx.sampleRate * dur), a.ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.exp((-7 * i) / d.length);
+  const src = a.ctx.createBufferSource();
+  src.buffer = buf;
+  const f = a.ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.value = freq;
+  f.Q.value = q;
+  const g = a.ctx.createGain();
+  g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.out);
+  src.start(t);
+}
+
+/** How your bid stands (D-105): it is reached, your heart beats, it breaks. */
+export type BidSound = 'bid-exact' | 'heart' | 'crack';
+export function bidSound(name: BidSound, volume = 1) {
+  const a = audio();
+  if (!a || getSoundSettings().muted) return;
+  const g = a.ctx.createGain();
+  g.gain.value = volume;
+  g.connect(a.out);
+  bidNotes({ ctx: a.ctx, out: g }, name);
+}
+/** The same into any audio graph (native/tools/sounds.mjs). */
+export function bidNotes(a: A, name: BidSound) {
+  if (name === 'bid-exact') {
+    // A latch, and a fifth that stays in the air: D and A, as the music.
+    snap(a, 0, 2600, 0.05, 0.5);
+    [587.33, 880, 1174.66].forEach((f0, i) => tone(a, { type: 'triangle', f0, at: 0.04 + i * 0.07, dur: 0.55 - i * 0.08, vol: 0.075 }));
+  } else if (name === 'heart') {
+    // Deep, but with enough above 200 Hz to be heard on a phone.
+    [[0, 1], [0.21, 0.7]].forEach(([at, k]) => {
+      tone(a, { type: 'sine', f0: 118, f1: 46, at: at!, dur: 0.17, vol: 0.22 * k! });
+      tone(a, { type: 'triangle', f0: 420, f1: 225, at: at!, dur: 0.13, vol: 0.12 * k!, attack: 0.012 });
+    });
+  } else {
+    [[0, 3200, 0.05, 1], [0.045, 2100, 0.07, 0.8], [0.07, 4200, 0.04, 0.7], [0.13, 1500, 0.09, 0.6], [0.24, 3600, 0.03, 0.35], [0.33, 2700, 0.03, 0.25]]
+      .forEach(([at, f, dur, v]) => snap(a, at!, f!, dur!, v!));
+    tone(a, { type: 'triangle', f0: 210, f1: 70, at: 0, dur: 0.16, vol: 0.16 });
+  }
+}
+
 /** Score sounds: rising coins for points, a sad falling slide for a missed bid. */
 export function scoreTone(gain: boolean, wait = 0) {
   const a = audio();

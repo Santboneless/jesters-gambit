@@ -60,6 +60,7 @@ native/
     Program.cs    The window, the loop, and the robot that plays for the tests
     Screens.cs    Title, solo, free play, story, a boss      Table.cs     The table: seats, cards, trump
     TableWords.cs What you can do, results, dice, menu       Fight.cs     Life bars and what a boss says
+    Stakes.cs     How the bids stand: glow, heartbeat, crack
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin

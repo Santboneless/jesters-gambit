@@ -1066,6 +1066,58 @@ test('the turn wheel stays while the turn passes, and rolls on (D-102)', async (
   expect(seen.names).toBe(4);
 });
 
+test('your bid is the drama (D-105): every plate shows how its bid stands, your heart beats before one trick too many, and the sign says how it went', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SLOW);
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.seat.me')).toBeVisible();
+  await page.evaluate(() => {
+    const w = window as unknown as { bids: { wrong: string[]; seen: Set<string>; sizes: Set<string> } };
+    w.bids = { wrong: [], seen: new Set(), sizes: new Set() };
+    const look = () => {
+      const cards = Number(document.querySelector('.bid-meter')?.getAttribute('aria-label')?.match(/cards (\d+)/)?.[1] ?? 0);
+      const seats = [...document.querySelectorAll<HTMLElement>('.seat')].map((e) => {
+        const [bid, won] = (e.querySelector('.pips .sr-only')?.textContent?.match(/\d+/g) ?? []).map(Number);
+        return { e, bid, won, stands: e.className.match(/stake-(open|exact|over|short)/)?.[1] };
+      });
+      const left = cards - seats.reduce((n, q) => n + (q.won ?? 0), 0);
+      for (const { e, bid, won, stands } of seats) {
+        if (!stands || bid === undefined || won === undefined) continue;
+        const right = won > bid ? 'over' : bid - won > left ? 'short' : won === bid ? 'exact' : 'open';
+        if (stands !== right) w.bids.wrong.push(`bid ${bid}, won ${won}, ${left} left: ${stands}`);
+        w.bids.seen.add(stands);
+        if (!e.classList.contains('me')) continue;
+        w.bids.sizes.add(`${e.offsetWidth}x${e.offsetHeight}`);
+        const danger = e.classList.contains('stake-danger');
+        if (danger) w.bids.seen.add('danger');
+        if (danger && (stands !== 'exact' || left === 0)) w.bids.wrong.push(`heart beats at ${stands}, ${left} left`);
+        const word = e.querySelector('.stake-word')?.textContent;
+        if (word) w.bids.seen.add(word);
+      }
+      requestAnimationFrame(look);
+    };
+    look();
+  });
+  // It always bids 0: exactly reached from the first card on, until a trick comes that it doesn't want.
+  for (let round = 1; round <= 6; round++) {
+    await autoplay(page, round + 1);
+    const next = page.getByRole('button', { name: /^Next round/ });
+    await expect(next).toBeVisible({ timeout: 40_000 });
+    const [bid, won] = await page.locator('.summary tbody tr', { has: page.getByRole('cell', { name: 'You', exact: true }) }).locator('td').allTextContents().then((t) => [Number(t[1]), Number(t[2])]);
+    const sign = page.locator('h2.ribbon');
+    await expect(sign).toContainText(won === bid ? 'Bid made!' : `Missed by ${Math.abs(won! - bid!)}`);
+    await expect(sign).toContainText(`You bid ${bid} and won ${won || 'none'}`);
+    expect(await sign.evaluate((e) => e.classList.contains('made'))).toBe(won === bid);
+    const seen = await page.evaluate(() => [...(window as unknown as { bids: { seen: Set<string> } }).bids.seen]);
+    if (round >= 3 && ['exact', 'over', 'danger', 'One too many!'].every((k) => seen.includes(k))) break;
+    await next.click();
+  }
+  const { wrong, seen, sizes } = await page.evaluate(() => { const b = (window as unknown as { bids: { wrong: string[]; seen: Set<string>; sizes: Set<string> } }).bids; return { wrong: b.wrong.slice(0, 5), seen: [...b.seen], sizes: [...b.sizes] }; });
+  expect(wrong).toEqual([]);
+  expect(seen).toEqual(expect.arrayContaining(['exact', 'over', 'danger', 'One too many!']));
+  expect(sizes).toHaveLength(1); // nothing changes size (D-085)
+});
+
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SKIP);
   await page.goto(`${server.url}/#free`);

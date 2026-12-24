@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { ledSuit, legalPlays, scoreForRound, trickWinnerIndex } from '../src/index.ts';
+import { ledSuit, legalPlays, bidState, scoreForRound, trickWinnerIndex } from '../src/index.ts';
 import { jes, num, trick, wiz } from './helpers.ts';
 
 describe('special cards', () => {
@@ -114,4 +114,18 @@ describe('scoring', () => {
   test('nonzero exact = 20 + 10 per trick', () => assert.equal(scoreForRound(3, 3), 50));
   test('under = −10 per trick of error', () => assert.equal(scoreForRound(3, 1), -20));
   test('over = −10 per trick of error', () => assert.equal(scoreForRound(0, 2), -20));
+});
+
+describe('how a bid stands', () => {
+  test('it needs more, and there are enough tricks left', () => assert.equal(bidState(2, 1, 1), 'open'));
+  test('reached: one more would break it, also a bid of 0 before the first trick', () => {
+    assert.equal(bidState(2, 2, 3), 'exact');
+    assert.equal(bidState(0, 0, 5), 'exact');
+    assert.equal(bidState(1, 1, 0), 'exact');
+  });
+  test('one too many', () => assert.equal(bidState(0, 1, 4), 'over'));
+  test('out of reach before the round is over', () => {
+    assert.equal(bidState(3, 1, 1), 'short');
+    assert.equal(bidState(1, 0, 0), 'short');
+  });
 });
