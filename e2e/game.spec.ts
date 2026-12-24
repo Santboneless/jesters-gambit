@@ -5,7 +5,7 @@ import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { installSpeed, setSpeed } from './speed.ts';
+import { SKIP, installSpeed, setSpeed, stopAt } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -19,8 +19,8 @@ test.afterEach(async () => {
 });
 
 /**
- * How fast time runs in games against bots, where the waiting isn't what is tested (speed.ts). SLOW is for tests that
- * look at cards while they lie on the table for a moment.
+ * How a test gets through a game against bots (speed.ts). SKIP is the normal choice: no animations at all, and no pauses.
+ * FAST and SLOW play every animation, only faster: for tests that look at one, or at every frame of a game.
  */
 const FAST = 6;
 const SLOW = 3;
@@ -30,7 +30,7 @@ const SLOW = 3;
  * it is past the title page and knows the Jester already (D-093).
  */
 async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
-  const ctx = await browser.newContext(opts);
+  const ctx = await browser.newContext({ ...(speed === SKIP ? { reducedMotion: 'reduce' } : {}), ...opts });
   open.push(ctx);
   await ctx.addInitScript((known) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -126,7 +126,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
 });
 
 test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true }, FAST);
+  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true }, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
@@ -148,7 +148,7 @@ test('solo against bots on a phone: round 1, then "Next round"', async ({ browse
 });
 
 test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   const focused = () => page.evaluate(() => {
     const e = document.activeElement as HTMLButtonElement | null;
@@ -171,20 +171,20 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
     expect(presses, 'too many turns for round 1').toBeLessThan(5);
     await actionFocused();
     await page.keyboard.press('Enter');
-    await page.waitForTimeout(300);
+    await page.waitForTimeout(50);
   }
   // Round 2: Tab picks another bid, and focus stays where you put it.
   await actionFocused();
   await page.keyboard.press('Tab');
   expect(await focused()).toMatch(/^bid\|1\|false$/);
-  await page.waitForTimeout(1500);
+  await page.waitForTimeout(300); // 12 s for the game
   expect(await focused()).toMatch(/^bid\|1\|false$/);
   await page.keyboard.press('Enter');
   await expect(page.locator('.seat').filter({ has: page.locator('.seat-name', { hasText: /^You/ }) }).locator('.seat-stats')).toContainText('bid 1');
 });
 
 test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice restart a battle and leave it', async ({ browser }) => {
-  const page = await openPage(browser);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   const keys = page.keyboard;
   const dialog = page.getByRole('dialog');
@@ -209,7 +209,6 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
   await page.getByRole('button', { name: 'Fight' }).click();
-  await page.locator('.vs').click();
 
   // Your bid: a number only chooses, Space sends it. No key does anything to the table while the Menu is open.
   const bid = page.locator('button.bid');
@@ -311,7 +310,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
 }
 
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true }, FAST);
+  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true }, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByLabel('Big table', { exact: true }).selectOption('12');
@@ -333,7 +332,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
 });
 
 test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Half-blind bidding').click();
@@ -362,7 +361,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
 });
 
 test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Teams', { exact: true }).click();
@@ -394,7 +393,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
 });
 
 test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('Double-edged sword', { exact: true }).click();
@@ -429,7 +428,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
     if (was[i] === now) await expect(markers[i]!).toHaveCount(0);
     else await expect(markers[i]!).toHaveText(was[i] === null ? /was \d$/ : new RegExp(`was ${was[i]}$`));
   }
-  await setSpeed(page, FAST);
+  await setSpeed(page, SKIP);
 
   // After everyone has decided, every hand passes to the left.
   await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
@@ -443,7 +442,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
 });
 
 test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText('+ Pearl & Onyx (black)').click();
@@ -473,7 +472,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
 });
 
 test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special rule and shows it in the top bar", async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByText("The Jester's wheel", { exact: true }).click();
@@ -490,7 +489,7 @@ test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special ru
 });
 
 test('boss battles: meet the first boss, fight a round, life goes down; the others are locked', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
@@ -519,7 +518,7 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   expect(seat.y + seat.height / 2).toBeLessThan(table.y + table.height / 3);
 
   // Every round hurts somebody: with one card, each of you either scores or misses.
-  await setSpeed(page, FAST);
+  await setSpeed(page, SKIP);
   await autoplay(page, 2);
   const next = page.getByRole('button', { name: /^Next round/ });
   await expect(next).toBeVisible({ timeout: 60_000 });
@@ -590,7 +589,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
 });
 
 test('boss battles: difficulties have their own stars, and the Wizard comes when all nine are beaten', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
@@ -618,7 +617,7 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
 });
 
 test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
@@ -685,7 +684,7 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
 
 for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 }, FAST);
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Opponents').selectOption('4');
     await page.getByRole('button', { name: /^Start: you vs 4/ }).click();
@@ -792,7 +791,7 @@ test('a played card comes to life: its character leaves the card and goes back i
 
 for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [9, 1366, 768], [12, 1366, 768], [4, 1920, 950], [4, 390, 844], [5, 390, 844], [8, 390, 844]] as const) {
   test(`${players} players at ${w}x${h}: every played card lies on the table in front of its own player and covers no other (D-059, D-091)`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h } }, SLOW);
+    const page = await openPage(browser, { viewport: { width: w, height: h } }, SKIP);
     await page.goto(`${server.url}/#free`);
     if (players > 6) {
       await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -801,6 +800,8 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
       await page.getByLabel('Opponents').selectOption(String(players - 1));
     }
     await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    // Real time from the last card but one, so that the full table can be looked at.
+    await stopAt(page, '.trick-cards figure', players - 1);
     await autoplay(page, 2);
     // Round 1 is one trick; the finished trick stays on the table for a moment.
     const problems = await page.waitForFunction((n) => {
@@ -918,7 +919,7 @@ test('the turn wheel stays while the turn passes, and rolls on (D-102)', async (
 });
 
 test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, FAST);
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page, 2);
@@ -999,7 +1000,7 @@ async function makeMove(page: Page, m: LessonMove) {
 
 test('tutorial: "How to play" teaches the game at the table, says why a move is wrong, and keeps your lobby seat', async ({ browser }) => {
   test.setTimeout(240_000);
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
@@ -1193,7 +1194,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
 }
 
 test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
-  const page = await openPage(browser, {}, FAST);
+  const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
   // One move he doesn't accept in each, and the steps where the learner makes it.
@@ -1385,10 +1386,10 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
 });
 
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
-  test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h} (D-085)`, async ({ browser }) => {
-    test.setTimeout(150_000);
-    for (const mode of ['plain', 'special', 'boss']) {
-      const page = await openPage(browser, { viewport: { width: w, height: h } }, SLOW);
+  for (const mode of ['plain', 'special', 'boss']) {
+    test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h}, ${mode} (D-085)`, async ({ browser }) => {
+      // No animations, but not SKIP: everything has to stay for some frames to be looked at.
+      const page = await openPage(browser, { viewport: { width: w, height: h }, reducedMotion: 'reduce' }, FAST);
       if (mode === 'boss') {
         await page.goto(`${server.url}/#story`);
         await page.getByRole('button', { name: /^Grik/ }).click();
@@ -1431,9 +1432,8 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
       await expect(page.locator('.round').first()).toContainText('Round 3', { timeout: 60_000 });
       const seen = await page.evaluate(() => (window as unknown as { seen: Record<string, number[]> }).seen);
       for (const [round, heights] of Object.entries(seen)) expect(heights, `${mode}, ${round}`).toHaveLength(1);
-      await page.context().close();
-    }
-  });
+    });
+  }
 }
 
 test('choosing a boss: it makes its entrance, once in full; any key skips it, and nothing moves with reduced motion (D-086)', async ({ browser }) => {

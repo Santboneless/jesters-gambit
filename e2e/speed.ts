@@ -2,8 +2,13 @@
 // that act, a trick that stays on the table. `openPage(browser, options, 5)` makes all clocks of that page run five times as
 // fast: timers, Date.now, performance.now, the time animation frames are told, and CSS animations. The app knows nothing
 // about it and goes through the same steps in the same order, so there is no "test mode" that could end up in a real game.
+// SKIP goes further, for every test that isn't about an animation: openPage also asks for "reduce motion", so the game leaves
+// its animations out as it does for players who want that, and the pauses that are left (bots, a finished trick) take no time.
 // Tests about timing itself, and online games (the server keeps real time), stay at speed 1.
 import type { Page } from '@playwright/test';
+
+/** No animations, and next to no pauses: a bot thinks for 25 ms. */
+export const SKIP = 40;
 
 type Warped = { __speed?: (rate: number) => void };
 
@@ -49,4 +54,19 @@ async function cssSpeed(page: Page, rate: number) {
 export async function setSpeed(page: Page, rate: number): Promise<void> {
   await page.evaluate((r) => (window as Warped).__speed?.(r), rate);
   await cssSpeed(page, rate);
+}
+
+/**
+ * Skips up to a moment: real time from when there are `count` of these on the page. It is noticed inside the page, before
+ * the game goes on; a call from the test would come too late. Choose a moment just before the one to look at.
+ */
+export async function stopAt(page: Page, selector: string, count: number): Promise<void> {
+  await page.evaluate(([sel, n]) => {
+    const seen = new MutationObserver(() => {
+      if (document.querySelectorAll(sel).length < n) return;
+      seen.disconnect();
+      (window as Warped).__speed?.(1);
+    });
+    seen.observe(document.body, { childList: true, subtree: true });
+  }, [selector, count] as const);
 }
