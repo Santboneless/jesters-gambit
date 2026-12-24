@@ -200,6 +200,7 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await keys.press('ArrowLeft');
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
   await keys.press('Enter');
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
   await keys.press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
   await keys.press('Escape');
