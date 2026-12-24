@@ -88,7 +88,7 @@ public sealed partial class Table {
             rolls = g.Duel?.Rolls.Length ?? 0; // rolled before
         }
     }
-    bool MayAgain => deal?.MayAgain ?? true;
+    bool MayAgain => net is null && (deal?.MayAgain ?? true);
     Game Dealt() {
         var next = g.Apply(-1, new Move.Next());
         deal?.Moved(next, null);

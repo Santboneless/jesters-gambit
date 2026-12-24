@@ -3,7 +3,7 @@
 // A state is never changed from outside. It knows everything; what a player may see is a View.
 namespace JestersGambit.Engine;
 
-public sealed class Game {
+public sealed partial class Game {
     public Config Config { get; private set; } = null!;
     public Player[] Players { get; private set; } = [];
     public uint Seed { get; private init; }
@@ -123,6 +123,7 @@ public sealed class Game {
     // ---- moves --------------------------------------------------------------------------------------------
     /// <summary>The state after this move. Throws a RuleException, with words for the player, if it isn't allowed.</summary>
     public Game Apply(int seat, Move move) {
+        if (Shown is not null) throw new InvalidOperationException("this game is on the server");
         if (move is Move.Next) return Phase == Phase.RoundOver ? Deal() : throw new RuleException("the round is not over");
         if (Turn != seat) throw new RuleException("not your turn");
         var g = Copy();

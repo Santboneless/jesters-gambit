@@ -47,9 +47,9 @@ public sealed class View {
         You = you; Config = g.Config; Mods = g.Mods; Wild = g.Wild; Players = g.Players; Phase = g.Phase; Round = g.Round; Dealer = g.Dealer; Turn = g.Turn; Trump = g.Trump;
         Table = g.Table; LastTrick = g.Tricks.Count > 0 ? g.Tricks[^1] : null; SeenCards = [.. g.Tricks.SelectMany(t => t.Cards.Select(p => p.Card))];
         Hand = [.. g.Hands[you].Where(c => !g.Hidden[you].Contains(c))];
-        HiddenCount = g.Hands[you].Count - Hand.Count;
+        HiddenCount = g.Shown?.FaceDown ?? g.Hands[you].Count - Hand.Count;
         OthersHidden = [.. Enumerable.Range(0, g.Seats).Select(s => (IReadOnlyList<Card>)(s == you ? [] : g.Hands[s].Where(c => g.Hidden[s].Contains(c)).ToList()))];
-        HandCounts = [.. g.Hands.Select(h => h.Count)];
+        HandCounts = g.Shown?.Cards ?? [.. g.Hands.Select(h => h.Count)];
         Bids = g.Bids; Won = g.Won; Scores = g.Scores; HandFrom = g.HandFrom;
         PlayBids = [.. Enumerable.Range(0, g.Seats).Select(s => g.Bids[g.HandFrom?[s] ?? s])];
         MySideBet = g.SideBets[you]; OriginalBids = g.OriginalBids; Adjusting = g.Phase == Phase.AdjustBids; Changes = g.Changes;

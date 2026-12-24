@@ -5,9 +5,9 @@ name: C# version
 on:
   push:
     branches: [main]
-    paths: ['native/**', '.github/workflows/native.yml']
+    paths: ['native/**', 'apps/server/**', 'packages/shared-types/**', '.github/workflows/native.yml']
   pull_request:
-    paths: ['native/**', '.github/workflows/native.yml']
+    paths: ['native/**', 'apps/server/**', 'packages/shared-types/**', '.github/workflows/native.yml']
   workflow_dispatch:
 
 jobs:
@@ -34,6 +34,12 @@ jobs:
           # The way to the loudspeaker, with one that is only pretended: there is none here.
           SDL_AUDIODRIVER=dummy ./out/JestersGambit.exe --size 1366x768 --bench 5 | tee bench.log
           grep -E "[1-9][0-9.]* s of sound" bench.log
+      # The finished program is built in another way than the one the tests use: does it find the line to a server, too?
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: It plays online, at a server on this computer
+        run: node native/tools/online.mjs --game ./out/JestersGambit.exe --shots shots
       - uses: actions/upload-artifact@v4
         with: { name: Jesters-Gambit-Windows, path: out, retention-days: 14 }
       - uses: actions/upload-artifact@v4
@@ -55,5 +61,10 @@ jobs:
           grep "the robot is done" robot.log
           SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" ./out/JestersGambit --size 1366x768 --bench 5 | tee bench.log
           grep -E "[1-9][0-9.]* s of sound" bench.log
+      - uses: actions/setup-node@v4
+        with: { node-version: 22, cache: npm }
+      - run: npm ci
+      - name: It plays online, at a server on this computer
+        run: xvfb-run -a -s "-screen 0 1600x900x24" node native/tools/online.mjs --game ./out/JestersGambit --shots shots
       - uses: actions/upload-artifact@v4
         with: { name: Jesters-Gambit-Linux, path: out, retention-days: 14 }

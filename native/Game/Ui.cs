@@ -275,8 +275,9 @@ public sealed unsafe class Ui(Draw d) {
         return hit;
     }
     public void Tickmark(Box q) { for (int i = 0; i < 9; i++) d.Fill(q.X + 4 + i * 1.5f, q.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White); }
-    /// <summary>A line to type in.</summary>
-    public void Input(string id, Box b, ref string text, int most) {
+    /// <summary>A line to type in. `hint`: what belongs there, as long as it is empty. Returns whether Enter was pressed in it.</summary>
+    public bool Input(string id, Box b, ref string text, int most, string hint = "") {
+        bool done = false;
         if (Hit(id, b)) Focus = id;
         bool on = Focus == id && Active;
         writing |= on;
@@ -285,13 +286,17 @@ public sealed unsafe class Ui(Draw d) {
             if (keys.Remove(Key.Back) && text.Length > 0) text = text[..^1];
             if (text.Length > most) text = text[..most];
             keys.Remove(Key.Space);
-            if (keys.Remove(Key.Enter)) Focus = null;
+            if (keys.Remove(Key.Enter)) { Focus = null; done = true; }
             keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
         }
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);
-        float w = d.Text(text, b.X + 14, b.Cy, 20, Draw.Ink);
+        // Of something long its end, where the next letter goes.
+        var seen = text;
+        while (seen.Length > 1 && d.Width(seen, 20) > b.W - 30) seen = seen[1..];
+        float w = text.Length == 0 && !on ? d.Text(hint, b.X + 14, b.Cy, 20, Draw.Muted.At(.6)) : d.Text(seen, b.X + 14, b.Cy, 20, Draw.Ink);
         if (on && Now % 1000 < 500) d.Fill(b.X + 15 + w, b.Y + 11, 2, b.H - 22, Draw.Ink);
         if (on) d.Frame(b.Grow(3), 3, Draw.Blue);
+        return done;
     }
 
     // A number that is being typed: which, what is there so far, whether the next digit begins it anew, when it was last drawn.
