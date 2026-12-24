@@ -11,7 +11,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or FIX-2.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1, FIX-2 or NEW-9.
 
 ## Where the game stands
 
@@ -21,7 +21,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: tutorial, steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-Taken: **Martin** is working on bots that learn (NEW-6).
+Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
 
 ## Test: play it and tell us
 
@@ -68,6 +68,15 @@ In the order that makes sense. The first three finish step 3 of the C# version; 
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
+
+New ideas for the game itself (24 December). Each has an issue with where to start and when it is done:
+
+| Code | What | Why | Size |
+|---|---|---|---|
+| **NEW-9** | A short game with one click, about 15 minutes ([#27](https://github.com/Santboneless/wizard-online/issues/27)) | A full game takes four players over half an hour. Fewer rounds are possible, but hidden in the options | S |
+| **NEW-10** | A daily deal: the same cards against the same bots for everybody ([#28](https://github.com/Santboneless/wizard-online/issues/28)) | Something to compare in the chat without being online together | M |
+| **NEW-11** | Your own statistics ([#29](https://github.com/Santboneless/wizard-online/issues/29)) | After the ten bosses nothing remembers how you are doing | M |
+| **NEW-12** | Quick reactions online: a few faces to tap | *Taken by one of the friends.* No words between players in the game so far | M |
 
 Later, for a version on Steam: achievements, inviting friends through Steam, the rights to names and font. The list is in [DESKTOP.md](DESKTOP.md#what-steam-needs-on-top).
 
