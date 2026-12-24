@@ -18,7 +18,7 @@ public static class Spoken {
     }
     /// <summary>The text as far as it has been said; (x, y) is its upper left corner.</summary>
     public static void Speak(this Draw d, string text, float x, float y, float w, float size, float line, double since) {
-        int left = Said(text, since);
+        int left = d.Calm ? text.Length : Said(text, since);
         foreach (var part in d.Lines(text, size, w)) {
             if (left <= 0) return;
             float mid = y + size * line / 2;

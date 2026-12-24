@@ -24,6 +24,12 @@ public static unsafe partial class Sdl {
         foreach (var t in tries) if (NativeLibrary.TryLoad(t, asm, path, out var h)) return h;
         return 0;
     });
+    /// <summary>Has somebody switched animations off in Windows (Settings > Accessibility > Visual effects)?</summary>
+    public static bool LessMotion() {
+        int on = 1;
+        return OperatingSystem.IsWindows() && SystemParametersInfoW(0x1042, 0, &on, 0) != 0 && on == 0;
+    }
+    [DllImport("user32")] static extern int SystemParametersInfoW(uint what, uint n, int* value, uint how);
     [DllImport(L)] public static extern int SDL_Init(uint flags);
     [DllImport(L)] public static extern void SDL_Quit();
     [DllImport(L)] public static extern int SDL_SetHint([MarshalAs(UnmanagedType.LPUTF8Str)] string name, [MarshalAs(UnmanagedType.LPUTF8Str)] string value);

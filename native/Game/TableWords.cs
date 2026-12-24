@@ -16,7 +16,7 @@ public sealed partial class Table {
     void Panel(double ms) {
         // The turn wheel stays above the words while the round goes on; a finished trick stops it until it has gone.
         bool turns = g.Phase is not Phase.Duel && !Results;
-        wheel.Update(g.Seats, turns ? g.Turn : null, Holding || herald is not null || Revealing || now - roundAt < DealMs, now);
+        wheel.Update(g.Seats, turns ? g.Turn : null, Holding || herald is not null || Revealing || now - roundAt < DealMs, now, app.Calm);
         if (Announcing) return;
         Say();
         float wheelY = wordsTop - Desktop.Wheel.H - 2;
@@ -175,7 +175,7 @@ public sealed partial class Table {
         var b = new Box(x, 25, w, 42);
         chipCard = new(x + 18 + label, 22, 46, 65);
         if (hidden) return b.R;
-        float glow = 1 - (float)Math.Clamp((now - revealEnd) / 700, 0, 1);
+        float glow = app.Calm ? 0 : 1 - (float)Math.Clamp((now - revealEnd) / 700, 0, 1);
         if (glow > 0 && revealed >= 0) d.Glow(b.Cx, b.Cy, b.W * .8f, 70, Gold.At(glow * .9));
         d.Sheet(b, Light, 2, 2);
         d.Text("TRUMP", x + 10, b.Cy, 11, Muted, 0, Face.Small, 1.1f);
@@ -272,7 +272,7 @@ public sealed partial class Table {
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
         float hit = fight is null ? 0 : 34, stars = over && fight is { Won: true } ? 44 : 0, h = 116 + 14 + table + notes.Count * 24 + hit + stars + 66 + 24, w = Math.Max(780, wide.Sum() + 80);
         float top = fight is null ? 78 : 152, y = top + Math.Max(6, (d.H - 24 - top - h) / 2);
-        float pop = (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
+        float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
         using var _ = d.With(pop);
         y += (1 - pop) * 30;
         var b = new Box(d.W / 2 - w / 2, y, w, h);
@@ -286,7 +286,7 @@ public sealed partial class Table {
         y = ribbon.B + 18;
         float x0 = b.Cx - wide.Sum() / 2;
         for (int r = -1; r < order.Length; r++) {
-            float x = x0, hh = r < 0 ? 35 : row, t = r < 0 ? 1 : (float)Math.Clamp((now - scoresAt - 150 - r * 90) / 220, 0, 1);
+            float x = x0, hh = r < 0 ? 35 : row, t = r < 0 || app.Calm ? 1 : (float)Math.Clamp((now - scoresAt - 150 - r * 90) / 220, 0, 1);
             using var __ = d.With(t);
             if (r >= 0 && order[r] == me) d.Fill(x0, y + 1, wide.Sum(), hh - 2, new(244, 197, 66, 60));
             for (int c = 0; c < cols.Count; c++) {
@@ -321,7 +321,7 @@ public sealed partial class Table {
     // ---- a tie: the dice ------------------------------------------------------------------------------
     int rolls;
     double rolledAt = -1e9;
-    const double RollMs = 1400;
+    double RollMs => app.Calm ? 300 : 1400;
     void Dice() {
         var duel = g.Duel!;
         if (duel.Rolls.Length != rolls) { rolls = duel.Rolls.Length; if (rolls > 0) { rolledAt = now; app.Sound.Play("dice-shake"); } }
@@ -350,9 +350,9 @@ public sealed partial class Table {
         d.Text("DICE DUEL", b.Cx, b.Y + 38, 30, Crimson, .5f, gap: 3);
         // The die.
         float cy = b.Y + 72 + list / 2, cx = b.X + 170, t = (float)((now - rolledAt) / RollMs);
-        float turn = rolling ? MathF.Sin((float)now / 40) * 22 * (1 - t) + (float)now * .4f % 360 * (1 - t) : 0, big = !rolling && last is { Winner: not null } ? 1 + .12f * MathF.Abs(MathF.Sin((float)(now - rolledAt) / 200)) : 1;
+        float turn = rolling && !app.Calm ? MathF.Sin((float)now / 40) * 22 * (1 - t) + (float)now * .4f % 360 * (1 - t) : 0, big = !rolling && !app.Calm && last is { Winner: not null } ? 1 + .12f * MathF.Abs(MathF.Sin((float)(now - rolledAt) / 200)) : 1;
         d.Put("d20", Box.Mid(cx, cy, 108 * big, 120 * big), turn: turn);
-        d.Text(rolling ? $"{1 + (int)(now / 80 * 7919 % 20)}" : last is null ? "?" : $"{last.Value.Result}", cx, cy + 3, 34, Ink, .5f);
+        d.Text(rolling && !app.Calm ? $"{1 + (int)(now / 80 * 7919 % 20)}" : rolling || last is null ? "?" : $"{last.Value.Result}", cx, cy + 3, 34, Ink, .5f);
         float y = cy - rows * 17;
         foreach (int s in shown ? duel.Players : duel.Order) {
             var row = new Box(b.X + 270, y, 300, 32);
@@ -404,7 +404,7 @@ public sealed partial class Table {
         var restart = fight is null ? "New game" : "Restart battle";
         switch (menu) {
             case Menu.Main: {
-                var b = ui.Panel(430, 420, "Menu");
+                var b = ui.Panel(430, 428, "Menu");
                 d.Text(title, b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
                 bool Line(string id, string label, string key, Desktop.Look look = Desktop.Look.Wood) { y += 54; return ui.Button(id, new(b.X, y - 54, b.W, 44), label, look, key: key); }
@@ -420,6 +420,7 @@ public sealed partial class Table {
                     if (id == "quit") continue;
                     if (ui.Button(id, new(b.X + i * (b.W / 2 + 4), y, b.W / 2 - 4, 76), "", Desktop.Look.Paper, inside: (q, _) => { d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, 26), 1, Ink); d.Text(label, q.Cx, q.B - 18, 17, Ink, .5f); })) then = go;
                 }
+                app.CalmSwitch(b.X, y + 104);
                 ui.First("resume");
                 if (ui.Pressed(Key.Esc)) then = close;
                 if (ui.Pressed('r')) then = () => Open(Over ? Menu.None : Menu.Again, again);

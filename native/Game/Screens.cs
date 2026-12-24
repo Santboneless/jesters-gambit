@@ -56,11 +56,12 @@ public sealed class Title(App app) : IScreen {
     public void Frame(double ms) {
         var (d, ui) = (app.Draw, app.Ui);
         double t = ui.Now - start;
-        Sky(d, 20 + Math.Floor(ui.Now / 80) * .08);
+        if (d.Calm) t = Math.Max(t, 1899); // everything has already come in
+        Sky(d, d.Calm ? 20 : 20 + Math.Floor(ui.Now / 80) * .08);
         // Letter by letter, then the cards, then the button.
         const float size = 146;
         const string name = "Jester's Gambit";
-        float gone = leaving < 0 ? 0 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
+        float gone = leaving < 0 ? 0 : d.Calm ? 1 : (float)Math.Clamp((ui.Now - leaving) / 330, 0, 1);
         if (gone >= 1) { app.Go(new Solo(app)); return; }
         float x = d.W / 2 - d.Width(name, size) / 2 - 6, y = 208 - gone * gone * 380, k = size / 16;
         void Logo(double time) {
@@ -77,7 +78,7 @@ public sealed class Title(App app) : IScreen {
             }
         }
         if (t < 1500 || gone > 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
-        int turn = t < 1900 ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
+        int turn = t < 1900 || d.Calm ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
         double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
         float down = gone * gone * 460;
         foreach (int i in Enumerable.Range(0, 5).OrderBy(i => i == alive && shown < 1 ? 9 : i == 2 ? 8 : i)) {
@@ -149,6 +150,7 @@ public sealed class Solo(App app) : Page(app) {
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
+        App.CalmSwitch(X + 372, Bottom - 22);
         D.Text("C# version, step 3 of 4", X + Wide, Bottom - 20, 16, Muted, 1);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
     }
@@ -420,7 +422,7 @@ public sealed class Meet : Page {
         var b = boss.At(level);
         double t = Ui.Now - start;
         // Its card comes down, and it shows what it can do; a click, and it does it again.
-        float e = (float)Math.Clamp(t / 420, 0, 1) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
+        float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e, cx = X + 84, cy = D.H / 2 - (1 - land) * 420, z = 1.12f;
         var card = Story.CardOf(boss);
         if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) showAt = Ui.Now;
         if (showAt != shown && Ui.Now >= showAt) {

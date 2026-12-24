@@ -40,6 +40,8 @@ public sealed unsafe class App {
         Art.Load();
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
+        // As it was chosen here, or else as the computer is set; the robot always begins with everything moving.
+        Draw.Calm = Save[CalmKey] is { } chosen ? chosen == "on" : wait && LessMotion();
         Ui = new(Draw);
         Particles = new(Draw);
         Effects = new(Particles);
@@ -68,6 +70,15 @@ public sealed unsafe class App {
         Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
     }
 
+    const string CalmKey = "native-calm";
+    /// <summary>Less motion (D-111).</summary>
+    public bool Calm {
+        get => Draw.Calm;
+        set { Draw.Calm = value; Save[CalmKey] = value ? "on" : "off"; Effects.Stop(); Particles.Clear(); }
+    }
+    /// <summary>The switch for it.</summary>
+    public void CalmSwitch(float x, float cy) { if (Ui.Check("calm", x, cy, "Less motion", Calm)) Calm = !Calm; }
+
     public void Go(IScreen next) {
         (screen, changedAt) = (next, Ui.Now);
         Ui.Reset();
@@ -87,7 +98,7 @@ public sealed unsafe class App {
     void Pressed(string id) {
         bool Is(params string[] names) => names.Any(n => id.StartsWith(n, StringComparison.Ordinal));
         if (Is("card", "sound", "volume")) return;
-        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:", "length:") ? "toggle" : Is("rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
+        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:", "length:", "calm") ? "toggle" : Is("rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
     }
     bool soundOpen;
     Box speaker;
@@ -121,6 +132,7 @@ public sealed unsafe class App {
     // ---- shared by the screens ------------------------------------------------------------------------
     /// <summary>Three stars, `n` of them gold; `since`: they come one after the other from this moment (ms).</summary>
     public void Stars(float cx, float cy, int n, float size, double since = 1e9) {
+        if (Calm) since = 1e9;
         for (int i = 0; i < 3; i++) {
             float t = i < n ? (float)Math.Clamp((since - i * 260) / 300, 0, 1) : 0, z = t is > 0 and < 1 ? 1 + .7f * MathF.Sin(t * MathF.PI) : 1;
             var b = Box.Mid(cx + (i - 1) * size * 1.15f, cy, size * z, size * z);

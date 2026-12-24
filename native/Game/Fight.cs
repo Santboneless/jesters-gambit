@@ -62,7 +62,7 @@ public sealed class Fight {
         Move(his, fallen ? 0 : seen.BossLife, bosses, true);
         void Move(Life l, int to, Box bar, bool boss) {
             float from = l.At(now);
-            if (l.Set(to, now)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
+            if (l.Set(to, now, app.Calm)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
         }
     }
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
@@ -72,9 +72,9 @@ public sealed class Fight {
         float from = most, to = most;
         double since = -1e9;
         public float At(double now) => from + (to - from) * (float)Math.Clamp((now - since) / Ms, 0, 1);
-        public bool Set(float goal, double now) {
+        public bool Set(float goal, double now, bool atOnce) {
             if (goal == to) return false;
-            (from, to, since) = (At(now), goal, now);
+            (from, to, since) = (atOnce ? goal : At(now), goal, now);
             return true;
         }
     }
@@ -134,7 +134,7 @@ public sealed class Fight {
         Fill(now, light, 0, 4.5f); Fill(now, dark, 4.5f, 5.5f);
         if (hit <= 0 && healed <= 0) return;
         using var _ = d.With(t < .1 ? (float)t * 10 : t > .7 ? (float)(1 - t) / .3f : 1);
-        float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (float)Math.Min(1, t * 2) * 12;
+        float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (d.Calm ? 1 : (float)Math.Min(1, t * 2)) * 12;
         x += (right ? -1 : 1) * 30;
         if (hit > 0) d.Outlined($"−{hit}", x, y, 32, "#ffe9a8", Ink, 3);
         if (healed > 0) d.Outlined($"+{healed}", x + (right ? 1 : -1) * 64, y, 32, "#9be38d", Ink, 3);

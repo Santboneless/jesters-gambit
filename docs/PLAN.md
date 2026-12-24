@@ -46,7 +46,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Why, and where | Size |
 |---|---|---|---|
-| **FIX-5** | Less motion in the C# version | The browser version calms down if your system asks for it; the C# version always shakes and throws particles. Needs a switch | S |
 | **FIX-6** | Split the biggest files | `styles.css` (2,050 lines), `game.spec.ts` (1,500) and `table.tsx` (1,150) will cause conflicts as soon as several people work at once. Announce it first | M |
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
 | **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |

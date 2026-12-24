@@ -33,7 +33,7 @@ public sealed unsafe class Particles(Draw d) {
     public float Rnd(float a, float b) => a + dice.NextSingle() * (b - a);
     /// <summary>The grid gets pixels of this size, unless something still flies about on it.</summary>
     public void Stage(float cell) { if (live.Count == 0) Cell = Math.Max(1.25f, cell); }
-    public void Add(Particle p) { if (live.Count < Most) live.Add(p); }
+    public void Add(Particle p) { if (!d.Calm && live.Count < Most) live.Add(p); }
     public void Clear() { live.Clear(); Out = 0; }
 
     public void Update(double time) {
