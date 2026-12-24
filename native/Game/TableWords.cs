@@ -38,6 +38,7 @@ public sealed partial class Table {
                 Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (mine ? "play a card" : "play…"),
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);
+            if (Waits(turn) is { } away) { f.Break(); Say(f, away, 17, Muted); }
             if (g.Phase == Phase.ChooseTrump && mine) {
                 f.Break();
                 foreach (var s in g.Config.Deck.Suits) {
@@ -315,7 +316,8 @@ public sealed partial class Table {
             if (!tutor.Own) return;
             Press(f, "finish", "Finish the tutorial", tutor.Finish, Desktop.Look.Gold);
             Press(f, "retry", "Try it again", again);
-        } else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Round + 1, "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        } else if (net is not null) Next(f);
+        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Round + 1, "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
         else if (deal is not null) deal.Ends((text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w), f.Break);
         else if (fight is null) {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
@@ -409,7 +411,7 @@ public sealed partial class Table {
         if (m == Menu.None) instead?.Invoke(); else menu = m;
     }
     /// <summary>To the main menu, after a question while the game goes on; a lesson leads back to where it was started.</summary>
-    void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, app.Home); else tutor.Close(); }
+    void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, net is null ? app.Home : net.Leave); else tutor.Close(); }
     void Menus() {
         if (menu == Menu.None) return;
         using var _ = ui.Layer();
@@ -417,13 +419,15 @@ public sealed partial class Table {
         var restart = tutor is not null ? "Start this lesson again" : deal is not null ? "Play again" : fight is null ? "New game" : "Restart battle";
         switch (menu) {
             case Menu.Main: {
-                var b = ui.Panel(430, MayAgain ? 428 : 374, "Menu");
+                bool end = net is { Hosts: true } && !Over;
+                var b = ui.Panel(430, MayAgain || end ? 428 : 374, "Menu");
                 d.Text(title, b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
-                bool Line(string id, string label, string key, Desktop.Look look = Desktop.Look.Wood) { y += 54; return ui.Button(id, new(b.X, y - 54, b.W, 44), label, look, key: key); }
+                bool Line(string id, string label, string key, Desktop.Look look = Desktop.Look.Wood) { y += 54; return ui.Button(id, new(b.X, y - 54, b.W, 44), label, look, key: key.Length > 0 ? key : null); }
                 if (Line("resume", "Resume game", "Esc", Desktop.Look.Gold)) then = close;
                 if (MayAgain && Line("again", restart, "R")) then = () => Open(Over ? Menu.None : Menu.Again, again);
-                if (Line("leave", tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
+                if (end && Line("end", "End the game for everybody", "")) then = () => Open(Menu.End);
+                if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
                 var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("theme", "icon/theme", "Theme", () => menu = Menu.Theme), ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", ui.Pad ? "Controller" : "Keyboard", () => menu = Menu.Keys) };
@@ -447,6 +451,8 @@ public sealed partial class Table {
             case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null); break;
             case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, 'r', again, close); break;
             case Menu.Again: app.Ask(deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, 'r', again, close); break;
+            case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
+            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", 'q', net.Leave, close); break;
             case Menu.Leave: app.Ask("Leave to the main menu?", deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", 'q', app.Home, close); break;
         }
     }

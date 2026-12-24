@@ -150,6 +150,14 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
     public void Home() => Go(new Solo(this));
+    /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
+    public void Call(bool yours) {
+        if (yours == called) return;
+        called = yours;
+        SDL_SetWindowTitle(window, yours ? "Your turn · Jester's Gambit" : "Jester's Gambit");
+        if (yours && (SDL_GetWindowFlags(window) & 0x200) == 0) try { SDL_FlashWindow(window, 2); } catch (EntryPointNotFoundException) { } // an older SDL2 can't
+    }
+    bool called;
     public void Quit() => running = false;
     public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
 
@@ -356,7 +364,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   online (the online pages) · real [off] (time runs as on a clock: with a server) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   online (the online pages) · real [off] (time runs as on a clock: with a server) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -429,6 +437,7 @@ public sealed unsafe class App {
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
+                    case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "online": app.Net.Enter(); Step(); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
@@ -471,11 +480,11 @@ public sealed unsafe class App {
         }
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
         void Play(int rounds) {
-            tick = 500; // getting through, not looking: nearly every animation is over in one picture
+            if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
             for (int i = 0, done = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Wizard who rises
-                if (Find("again") is not null) break;
+                if ((Find("again") ?? Find("lobby")) is not null) break;
                 if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }
@@ -483,7 +492,7 @@ public sealed unsafe class App {
         }
         /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
         void Act(Level level, int i) {
-            var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
+            var v = new View(((Table)app.screen).Game, ((Table)app.screen).Me);
             var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
             if (id != "" && Find(id) is { } b) Click(b); else Step(2);
         }

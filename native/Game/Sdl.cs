@@ -50,6 +50,9 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern nint SDL_CreateSystemCursor(int id);
     [DllImport(L)] public static extern void SDL_SetCursor(nint cursor);
     [DllImport(L)] public static extern int SDL_SetClipboardText([MarshalAs(UnmanagedType.LPUTF8Str)] string text);
+    [DllImport(L)] public static extern void SDL_SetWindowTitle(nint win, [MarshalAs(UnmanagedType.LPUTF8Str)] string title);
+    [DllImport(L)] public static extern uint SDL_GetWindowFlags(nint win);
+    [DllImport(L)] public static extern int SDL_FlashWindow(nint win, int how);
     [DllImport(L)] public static extern nint SDL_GetClipboardText();
     [DllImport(L)] public static extern void SDL_free(nint p);
     [DllImport(L)] public static extern void SDL_StartTextInput();

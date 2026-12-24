@@ -16,10 +16,18 @@ public sealed class Net(App app) {
     bool everOpen, inside;
     object? at;
     string? error;
+    Table? table;
+    Counter? counter;
+    int moves;
 
     public RoomView? Room { get; private set; }
     /// <summary>The game as the server last showed it; null in the lobby.</summary>
     public Said.GameIs? Game { get; private set; }
+    /// <summary>When that was.</summary>
+    public double HeardAt { get; private set; }
+    /// <summary>What is on the table is what the server has. After a lost line only its next picture is.</summary>
+    public bool Live => Open && !stale;
+    bool stale;
     public string? Me { get; private set; }
     /// <summary>The server to talk to, or null: there is none yet.</summary>
     public string? Server => app.Save[ServerKey];
@@ -67,7 +75,17 @@ public sealed class Net(App app) {
     }
     void Connect(string origin, string? token) { line = new(origin, token); (since, everOpen) = (app.Ui.Now, false); }
     void Hang() { line?.Dispose(); line = null; first = null; Forget(); }
-    void Forget() { Room = null; Game = null; Me = null; }
+    void Forget() { Room = null; Game = null; Me = null; table = null; counter = null; app.Call(false); }
+    /// <summary>Out of the room. Without a line it is enough to forget it: the server sees that you are away.</summary>
+    public void Leave() {
+        if (Open) { Send(Wire.Leave()); return; }
+        app.Save[SessionKey] = null;
+        var origin = Server!;
+        Hang();
+        Connect(origin, null);
+    }
+    /// <summary>Every move has a name of its own, so that the server takes none twice.</summary>
+    public void Move(Move m, Player[] players) => Send(Wire.Act($"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{moves++:x}-{Random.Shared.Next(0x10000):x}", m, players));
     /// <summary>The program ends; the seat stays.</summary>
     public void Close() => line?.Finish();
     public void Send(byte[] message) { if (line?.Send(message) != true) Say("Not connected, retrying…"); }
@@ -83,19 +101,38 @@ public sealed class Net(App app) {
             case Said.Opened: everOpen = true; if (first is not null) Send(first); first = null; break;
             case Said.Joined j: app.Save[SessionKey] = Session(j.Token, j.Code); Me = j.You; errorAt = -1e9; break;
             case Said.RoomIs r: Room = r.Room; break;
-            case Said.GameIs g: Game = g.Game is null && !g.Extreme ? null : g; break;
+            case Said.Lost: stale = true; break;
+            case Said.GameIs g: Shown(g); break;
             case Said.Left: app.Save[SessionKey] = null; Forget(); break;
-            case Said.Refused r: Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : r.Why.Length > 0 ? $"{char.ToUpperInvariant(r.Why[0])}{r.Why[1..]}" : r.Code); break;
+            case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
+            case Said.Refused r: Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
             case Said.Unreadable u:
                 app.Save.Log($"the server sent something unreadable: {u.Why}");
                 Say("The server speaks another version of the game. Is there a newer one of this program?");
                 break;
         }
     }
+    static string Whole(string why) => why.Length > 0 ? $"{char.ToUpperInvariant(why[0])}{why[1..]}" : "The server says no.";
+    void Shown(Said.GameIs next) {
+        (Game, HeardAt, stale) = (next.Game is null && !next.Extreme ? null : next, app.Ui.Now, false);
+        if (next.Game is not { } g) { (table, counter) = (null, null); app.Call(false); return; }
+        app.Call(g.Turn == next.You);
+        // Your statistics (D-110): here, not at the table, which rests while the window is minimised.
+        if (next.Id is null) return;
+        if (counter?.Id != next.Id) counter = new(app, Opponents.People, next.Id);
+        counter.Against = Room?.Players.Any(p => p.Bot is null && p.Id != Me) == true ? Opponents.People : Opponents.Bots;
+        counter.BotRounds = next.BotRounds;
+        counter.Look(g, next.You, g.Phase == Phase.GameOver ? g.Winner == next.You : null);
+    }
     /// <summary>Which page this is: another one is shown when it changes. Null: the server hasn't told everything yet.</summary>
-    object? Place() => Room is null || Me is null ? "home" : "room";
+    object? Place() => Room is null || Me is null ? "home" : !Room.InGame ? "room" : Game is null ? null : Game.Extreme ? "room" : ("table", Game.Id);
     /// <summary>The page where you are; also the way back from How to play.</summary>
-    public void Show() => app.Go(Place() is "room" ? new Lobby(app) : new OnlineHome(app));
+    public void Show() {
+        var place = Place() ?? at;
+        if (place is "home") app.Go(new OnlineHome(app));
+        else if (place is "room" || Game?.Game is not { } g) app.Go(new Lobby(app));
+        else app.Go(table = new Table(app, g, _ => default, $"Online game · room {Room!.Code}", () => { }, net: this));
+    }
 
     /// <summary>Over every page: that the line isn't there.</summary>
     public void Banner() {
@@ -253,7 +290,7 @@ public sealed class Lobby : OnlinePage {
         if (Ui.Button("leave", new(at + 164, Bottom - 44, 150, 44), "Leave room", Desktop.Look.Paper) || Ui.Pressed(Key.Esc)) leaving = true;
         Ui.First(!me.Ready ? "ready" : host ? "start" : "copy", atOnce: false);
         if (more) more = sheet.Show();
-        if (leaving) using (Ui.Layer()) App.Ask("Leave the room?", host && room.Players.Any(p => p.Bot is null && p.Id != me.Id) ? "Someone else becomes the host. You can come back with the code." : "You can come back with the code as long as somebody is here.", "Leave", 'l', () => Net.Send(Wire.Leave()), () => leaving = false, "Stay");
+        if (leaving) using (Ui.Layer()) App.Ask("Leave the room?", host && room.Players.Any(p => p.Bot is null && p.Id != me.Id) ? "Someone else becomes the host. You can come back with the code." : "You can come back with the code as long as somebody is here.", "Leave", 'l', Net.Leave, () => leaving = false, "Stay");
     }
     void Ask(RoomRules rules) { (asked, askedAt) = (rules, Ui.Now); Net.Send(Wire.Rules(rules)); }
 
