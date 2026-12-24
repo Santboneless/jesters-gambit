@@ -122,7 +122,8 @@ the middle of the card, and the card's zoom.
   words may take two shorter lines if that makes the cards clearly bigger.
 - Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
   a fixed place with a name for every card. A phone on its side: the chips and one row of cards with names.
-- The "Winning" tag sits on the lower edge of the others' cards, so that it covers nobody's plate, and above yours.
+- The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
+  and no face. During a trick it slides from card to card; "Wins!" appears on the winner's card at once.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your
   hand; an arc, and down onto the shadow. The whole trick leaves for the winner's plate, or towards you.
 - `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in

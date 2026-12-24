@@ -1849,9 +1849,10 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
 .trick figure.best .cardwrap { outline: 4px solid var(--gold); outline-offset: 1px; animation: best-glow 1.5s ease-in-out infinite; }
 .arena .trick figure.best figcaption { background: var(--gold); color: var(--ink); }
 @keyframes best-glow { 0%, 100% { box-shadow: 0 0 10px 2px rgba(244, 196, 66, 0.55); } 50% { box-shadow: 0 0 26px 9px rgba(244, 196, 66, 0.9); } }
-.winning-tag { position: absolute; z-index: 5; pointer-events: none; translate: -50% -90%; }
-.winning-tag.low { translate: -50% -70%; z-index: 998; }
+.winning-tag { position: absolute; z-index: 1000; /* also in front of a character that is out of its card (999): a last card that wins would hide it */ pointer-events: none; translate: -50% -90%; }
+.winning-tag.low { translate: -50% -70%; }
 .winning-tag.there { transition: left 0.34s cubic-bezier(0.4, 0, 0.3, 1), top 0.34s cubic-bezier(0.4, 0, 0.3, 1); }
+.winning-tag.final { transition: none; } /* never "Wins!" on its way across somebody else's card */
 .winning-in {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 1px 6px; white-space: nowrap; font-size: 17px; font-weight: 700; line-height: 24px;
   color: var(--ink); background: linear-gradient(#ffe48a 0 48%, var(--gold) 48%); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(15, 11, 9, 0.6);

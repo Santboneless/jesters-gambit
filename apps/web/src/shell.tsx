@@ -484,8 +484,8 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
       if (box.classList.contains('placed')) {
         // Where the card will stand, also while it is still in the air (its place is its middle).
         el.style.left = `${fig.offsetLeft}px`;
-        // On the card's lower edge, where it covers nobody's plate. Not on yours, and not where the player's name is there.
-        const low = !!box.closest('.arena.ring') && !fig.classList.contains('mine');
+        // On the card's lower edge, where it covers nobody's plate and no character's face. Not where the player's name is there.
+        const low = !!box.closest('.arena.ring');
         el.classList.toggle('low', low);
         el.style.top = `${fig.offsetTop + (low ? 0.5 : -0.5) * fig.offsetHeight}px`;
         el.classList.toggle('small', fig.offsetWidth < 66);

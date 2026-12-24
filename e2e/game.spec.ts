@@ -1085,6 +1085,8 @@ test('who won a trick: the words, the gold frame and the tag say it at the same 
       const name = gold[0]!.querySelector('figcaption')!.textContent!;
       const tag = document.querySelector('.winning-tag')?.textContent ?? '';
       if (!words.textContent!.startsWith(name === 'You' ? 'You win' : `${name} wins`) || !tag.includes('Wins!')) w.__wrong.push(`${words.textContent} | ${name} | ${tag}`);
+      const sign = document.querySelector<HTMLElement>('.winning-tag');
+      if (sign && Math.abs(sign.offsetLeft - gold[0]!.offsetLeft) > 2) w.__wrong.push(`the tag is ${Math.round(sign.offsetLeft - gold[0]!.offsetLeft)} px beside the card of ${name}`);
       w.__tricks.add(cards.map((c) => c.dataset['card']).join());
       w.__why.add(document.querySelector('.next-trick')!.textContent!);
     };
