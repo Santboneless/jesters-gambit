@@ -88,7 +88,7 @@ const flames = (d: number, y: number, t: number, q: Brush): number => {
 const hall: Room = {
   ramps: RAMPS, ambient: -1, warm: [1.38, 0.96, 0.66], haze: { colour: '#1c2347', from: 6, to: 18, most: 0.62 },
   lamps: (s) => [
-    { x: -4.2, y: 2.9, z: 3.4, r: 8.4, power: 4.6 }, // a lamp that hangs over the way from the door to the table, above the picture
+    { x: -4.2, y: 2.9, z: 3.4, r: 8.6, power: 5.2 }, // a lamp that hangs over the way from the door to the table, above the picture
     { x: FACE + 0.6, y: 0.7, z: HEARTH.z, r: 8.5, power: 4.4, halo: 2 },
     { x: 0, y: 2.7, z: s.mid, r: 4.4, power: 2 },
     { x: 5.8, y: 2.6, z: 4.6, r: 7, power: 2.3, cool: true },

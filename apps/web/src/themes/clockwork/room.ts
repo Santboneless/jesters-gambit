@@ -115,7 +115,7 @@ const wheelAt = (s: Stage) => { const [x, y] = spot(s, WHEEL.x, WHEEL.y, WHEEL.z
 const boilerHall: Room = {
   ramps: RAMPS, ambient: -1, warm: [1.36, 0.96, 0.68], haze: { colour: '#3b222f', from: 6, to: 18, most: 0.6 },
   lamps: (s) => [
-    { x: -4.2, y: 2.9, z: 3.4, r: 8.4, power: 4.6 }, // a gas lamp that hangs over the way from the door to the table, above the picture
+    { x: -4.2, y: 2.9, z: 3.4, r: 8.6, power: 5.2 }, // a gas lamp that hangs over the way from the door to the table, above the picture
     { x: FACE + 0.5, y: 1, z: FURNACE.z, r: 8.5, power: 4.6, halo: 2 },
     { x: 0, y: 2.7, z: s.mid, r: 4.4, power: 2.1 },
     { x: 5.8, y: 2.6, z: 4.6, r: 6, power: 1.4 },
@@ -164,7 +164,7 @@ const boilerHall: Room = {
     const wheel = wheelAt(s);
     const g = dialAt(s);
     return [
-      { x: Math.floor(x0), y: Math.floor(y0), w: Math.ceil(x1 - x0) + 1, h: Math.ceil(y1 - y0) + 1, frames: 6, ms: 150 },
+      { x: Math.floor(x0) - 1, y: Math.floor(y0) - 1, w: Math.ceil(x1 - x0) + 3, h: Math.ceil(y1 - y0) + 3, frames: 6, ms: 150 },
       { ...round(wheel.x, wheel.y, wheel.r), frames: 10, ms: 190 },
       { ...round(g.x, g.y, g.r), frames: 2, ms: 900, jumpy: true },
     ];

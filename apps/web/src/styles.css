@@ -1243,13 +1243,13 @@ button.mod-more {
 /* round summary / game over: a panel over the table area */
 .table-overlay {
   position: absolute; inset: 0; grid-column: 1; grid-row: 2 / 3; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
-  background: rgba(26, 29, 51, 0.42); animation: overlay-dim 0.15s ease-out;
 }
+/* What lies behind it gets darker: the whole room (tablescene.css), so that no edge runs through it, and the plates. */
+.table.game:has(> .table-overlay) > .arena { filter: brightness(0.62) saturate(0.8); }
 .table-overlay.whole { grid-row-end: -1; }
 .has-banner .table-overlay { grid-row-start: 3; }
 .has-banner .table-overlay:not(.whole) { grid-row-end: 4; }
-/* The summary comes in opaque: only the backdrop fades; the panel pops in at full opacity. */
-@keyframes overlay-dim { from { background-color: rgba(26, 29, 51, 0); } }
+/* The summary comes in opaque: only what is behind it fades; the panel pops in at full opacity. */
 .table-overlay .overlay-panel { animation: overlay-pop 0.16s ease-out; }
 @keyframes overlay-pop { from { transform: translateY(8px) scale(0.98); } }
 .overlay-panel {

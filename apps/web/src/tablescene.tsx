@@ -15,7 +15,7 @@ export type { TableLook } from './room.ts';
 /** Puts the moving parts over the picture; returns how to take them away. Their frames are painted now, later only swapped. */
 function enliven(layer: HTMLElement, s: ReturnType<typeof stageOf>, p: number, look: TableLook, emblem: typeof EMBLEM): () => void {
   const parts = (look.room.live?.(s) ?? []).map((l) => {
-    const x = Math.max(0, l.x);
+    const x = Math.max(0, l.x - (l.x & 1)); // even, because light is worked out for two pixels at a time
     const y = Math.max(0, l.y);
     const box = { x, y, w: Math.min(s.W, l.x + l.w) - x, h: Math.min(s.H, l.y + l.h) - y };
     if (box.w <= 0 || box.h <= 0) return null;
