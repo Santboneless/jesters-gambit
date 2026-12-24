@@ -89,6 +89,22 @@ shot 13-sound
 key esc
 key m
 key m
+# Less motion: switched on, a round of play and its results, switched off again in the Menu.
+key esc
+click calm
+click free
+click start
+play 1
+wait 1200
+shot 18-less-motion
+key esc
+wait 100
+shot 19-menu
+click calm
+key esc
+key q
+wait 100
+key q
 # What some characters throw about.
 show 13 300
 shot 14-dragon
