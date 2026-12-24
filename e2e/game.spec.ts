@@ -1,4 +1,6 @@
 // End-to-end: real browsers against the real server and the built web app.
+import { readdirSync } from 'node:fs';
+import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
@@ -681,7 +683,116 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
   }
   await expect(page.locator('.trick figure.won')).toHaveCount(1, { timeout: 30_000 });
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
+
+  // A reload while it is your turn: the same cards on the table and in your hand, and the game goes on (D-106).
+  await expect(page.locator('.hand .cardbtn.legal').first()).toBeVisible({ timeout: 30_000 });
+  const cards = () => page.locator('.trick figure, .hand .cardbtn').evaluateAll((els) => els.map((e) => (e as HTMLElement).dataset['card'] ?? e.getAttribute('aria-label')));
+  const before = await cards();
+  await page.reload();
+  await expect.poll(cards).toEqual(before);
+  await page.locator('.hand .cardbtn.legal').first().click();
+  await expect(page.locator('.hand .cardbtn')).toHaveCount(13);
 });
+
+/** Starts Wizard Extreme against bots, up to your prediction. */
+async function startExtreme(page: Page, bots: number) {
+  await page.goto(`${server.url}/#extreme`);
+  await page.getByLabel('Opponents').selectOption(String(bots));
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByRole('group', { name: 'Your prediction' })).toBeVisible({ timeout: 30_000 });
+}
+
+test('Wizard Extreme: every trick is held, locked and swept to its winner, then the results come; all of it can be heard (D-106)', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  // Writes down which recordings are started (the browser itself is muted), and looks at every single frame.
+  await page.addInitScript(() => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: false, musicVolume: 0.6 }));
+    const w = window as unknown as { __loaded: number; __heard: string[]; __wrong: string[]; __swept: Set<string>; __ended: Set<string> };
+    Object.assign(w, { __loaded: 0, __heard: [], __wrong: [], __swept: new Set(), __ended: new Set() });
+    const names = new WeakMap<object, string>();
+    const load = Response.prototype.arrayBuffer;
+    Response.prototype.arrayBuffer = async function () {
+      const data = await load.call(this);
+      names.set(data, this.url.replace(/.*\/|(-\d)?\.mp3$/g, ''));
+      return data;
+    };
+    const decode = AudioContext.prototype.decodeAudioData;
+    AudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
+      const name = names.get(data);
+      const sound = await decode.call(this, data);
+      if (name) names.set(sound, name);
+      w.__loaded++;
+      return sound;
+    };
+    const start = AudioBufferSourceNode.prototype.start;
+    AudioBufferSourceNode.prototype.start = function (...at: [number?, number?]) {
+      const name = this.buffer && names.get(this.buffer);
+      if (name) w.__heard.push(name);
+      start.apply(this, at);
+    };
+    const look = () => {
+      requestAnimationFrame(look);
+      const cards = [...document.querySelectorAll<HTMLElement>('.trick figure')].map((c) => c.dataset['card']).join();
+      if (cards.split(',').length === 3) {
+        w.__ended.add(cards);
+        if (document.querySelector('.hand .cardbtn:enabled')) w.__wrong.push(`a card could be played into ${cards}`);
+        if (document.querySelector('.trick-cards.sweep')) w.__swept.add(cards);
+      }
+      if (cards && document.querySelector('.table-overlay')) w.__wrong.push(`results over ${cards}`);
+    };
+    look();
+  });
+  // The first click loads the recordings; a sound that isn't there yet is left out, so the game starts when they all are.
+  const recordings = readdirSync(resolve(import.meta.dirname, '../apps/web/public/sounds')).filter((f) => /\.mp3$/.test(f) && !f.startsWith('music')).length;
+  await page.goto(`${server.url}/#extreme`);
+  await page.getByRole('heading', { name: /^Wizard Extreme/ }).click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { __loaded: number }).__loaded)).toBeGreaterThanOrEqual(recordings);
+  await startExtreme(page, 2);
+  await page.getByRole('button', { name: /^Take no seals/ }).click();
+  await autoplay(page, 2);
+  await expect(page.getByRole('button', { name: 'Next round' })).toBeVisible({ timeout: 90_000 });
+  const seen = await page.evaluate(() => {
+    const w = window as unknown as { __heard: string[]; __wrong: string[]; __swept: Set<string>; __ended: Set<string> };
+    return { heard: w.__heard, wrong: w.__wrong, swept: w.__swept.size, ended: w.__ended.size };
+  });
+  expect(seen.wrong).toEqual([]);
+  expect({ ended: seen.ended, swept: seen.swept }).toEqual({ ended: 15, swept: 15 });
+  const times = (name: string) => seen.heard.filter((n) => n === name).length;
+  expect(times('play')).toBe(45); // every card once
+  expect(times('deal')).toBe(6);
+  expect(times('sweep')).toBeGreaterThanOrEqual(14);
+  expect(times('round-good') + times('round-bad')).toBe(1);
+});
+
+for (const [w, h] of [[320, 568], [375, 667]] as const) {
+  test(`Wizard Extreme on a ${w}x${h} phone: all 15 cards in sight and wide enough to tap, in a hand that keeps its size (D-106)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: true, reducedMotion: 'reduce' }, FAST);
+    await startExtreme(page, 4);
+    const inView = async (sel: string) => expect(await page.locator(sel).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight).length), sel).toBe(0);
+    await inView('.prompt h2, .xpredict button');
+    await page.getByRole('button', { name: /^Take no seals/ }).click();
+    const table = () => page.evaluate(() => {
+      const hand = document.querySelector<HTMLElement>('.hand')!;
+      return { arena: document.querySelector<HTMLElement>('.arena')!.offsetHeight, hand: hand.offsetHeight, scroll: Math.max(0, hand.scrollWidth - hand.clientWidth, document.documentElement.scrollWidth - innerWidth) };
+    });
+    /** The part of each card that a finger can hit: 28 x 36 px at its top left corner, where the number is. */
+    const hidden = () => page.locator('.hand .cardbtn').evaluateAll((cards) => cards.filter((c) => {
+      const r = c.getBoundingClientRect();
+      return [[2, 4], [28, 4], [2, 36], [28, 36]].some(([x, y]) => document.elementFromPoint(r.left + x!, r.top + y!)?.closest('.cardbtn') !== c);
+    }).length);
+    await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+    const before = await table();
+    expect(before.scroll).toBe(0);
+    for (const left of [14, 13]) {
+      await expect(page.locator('.hand .cardbtn.legal').first()).toBeVisible({ timeout: 30_000 });
+      await inView('.hand .cardbtn');
+      expect(await hidden()).toBe(0);
+      await page.locator('.hand .cardbtn.legal').first().tap({ position: { x: 14, y: 20 } });
+      await expect(page.locator('.hand .cardbtn')).toHaveCount(left);
+      expect(await table()).toEqual(before);
+    }
+  });
+}
 
 for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
@@ -1221,7 +1332,25 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
     if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
   }
   // Wizard Extreme has a second lesson, and the Menu leads out of it.
-  await jesterSays(page, (MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps[0] as { say: string }).say);
+  for (const step of MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps) {
+    if ('by' in step) continue;
+    await jesterSays(page, step.say);
+    if ('next' in step) {
+      await page.locator('.coach-next').click();
+      continue;
+    }
+    if ('giveBack' in step.you) {
+      // Which seal goes back is about this trick, so it stays until you have chosen (D-106).
+      await setSpeed(page, 30);
+      await page.waitForTimeout(500);
+      await expect(page.locator('.trick figure')).toHaveCount(3);
+      await expect(page.locator('.trick figure.won')).toHaveCount(1);
+      await makeMove(page, step.you);
+      await expect(page.locator('.trick figure')).toHaveCount(0);
+      break;
+    }
+    await makeMove(page, step.you);
+  }
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
   await expect(page.locator('.table.game')).toHaveCount(0);
