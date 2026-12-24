@@ -18,7 +18,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, tutorial, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: tutorial, steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
