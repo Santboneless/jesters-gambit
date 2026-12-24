@@ -1,6 +1,7 @@
 // Takes the sounds over from the web version: the recordings, what the cards' characters sound like (there they are played
 // live, note by note; here they are written down once), and the two pieces of music. Run it after changing any of them:
-//   node native/tools/sounds.mjs      → Game/data/sounds.bin and music.bin
+//   node native/tools/sounds.mjs              → Game/data/sounds.bin and music.bin
+//   node native/tools/sounds.mjs clockwork    → sounds-clockwork.bin: only what that theme's characters sound like (D-115)
 // They are packed as QOA (qoaformat.org): a fifth of the size, and unpacked with a few lines (Sound.cs), no library.
 import { writeFileSync } from 'node:fs';
 import { inWebApp } from './browser.mjs';
@@ -10,7 +11,8 @@ const out = new URL('../Game/data/', import.meta.url);
 const RATE = 44100;
 const MUSIC = 32000;
 
-const { sounds, music } = await inWebApp(async ({ RATE, MUSIC }) => {
+const look = process.argv[2] ?? null;
+const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
   const [cards, moves, audio, synth, score] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'fx/audio.ts', 'fx/synth.ts', 'fx/cardsounds.ts'].map(load));
   const b64 = (pcm) => {
@@ -36,28 +38,29 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC }) => {
     return d;
   };
   const sounds = [];
-  for (const [name, files] of Object.entries(audio.FILES)) for (const file of files) {
+  if (look) await (await load('art/theme.ts')).setLook(look); // from now on the cards sound as they do in it
+  for (const [name, files] of Object.entries(look ? {} : audio.FILES)) for (const file of files) {
     const [slap, gain] = audio.SLAP[file] ?? [0, 1];
     const b = await fetched(file, RATE);
     const duck = audio.DUCK[name];
     const one = packed(name, mono(b), { slap });
     sounds.push({ ...one, gain: one.gain * gain * (audio.LEVEL[name] ?? 0.8), ...(duck ? { duck: [duck[0], (duck[1] ?? b.duration) + 0.3] } : {}) });
   }
-  for (const gain of [true, false]) {
+  for (const gain of look ? [] : [true, false]) {
     const ctx = new OfflineAudioContext(1, RATE, RATE);
     synth.scoreNotes({ ctx, out: ctx.destination }, gain, 0);
     sounds.push(packed(gain ? 'score-up' : 'score-down', mono(await ctx.startRendering())));
   }
   for (const key of Object.keys(cards.CARDS)) {
     const card = key === 'wizard' || key === 'jester' ? { id: key, kind: key } : { id: key, kind: 'number', suit: 'hearts', rank: Number(key) };
-    const ms = moves.MOVES[key].ms;
+    const ms = moves.MOVES[look ? `${look}:${key}` : key].ms;
     const ctx = new OfflineAudioContext(1, Math.round((ms / 1000 + 1.6) * RATE), RATE);
     if (!score.scoreCard(ctx, ctx.destination, card, 0)) throw new Error(`no sound for ${key}`);
     sounds.push(packed(`card/${key}`, mono(await ctx.startRendering()), { duck: [key === 'wizard' || key === 'jester' ? 0.25 : Number(key) > 13 ? 0.38 : 0.5, ms / 1000] }));
   }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
   const music = [];
-  for (const [name, file, gain] of [['menu', 'music-loop', 0.45], ['game', 'music-game', 0.55]]) {
+  for (const [name, file, gain] of look ? [] : [['menu', 'music-loop', 0.45], ['game', 'music-game', 0.55]]) {
     const b = await fetched(file, MUSIC);
     const ctx = new OfflineAudioContext(2, 91 * MUSIC, MUSIC);
     const src = ctx.createBufferSource();
@@ -78,7 +81,7 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC }) => {
     music.push({ name, rate: MUSIC, channels: 2, samples: 90 * MUSIC, gain, pcm: b64(pcm) });
   }
   return { sounds, music };
-}, { RATE, MUSIC });
+}, { RATE, MUSIC, look });
 
 // ---- QOA: 20 samples of a channel in 64 bits, each guessed from the four before it; only what the guess missed is kept --------
 const QUANT = [7, 7, 7, 5, 5, 3, 3, 1, 0, 0, 2, 2, 4, 4, 6, 6, 6];
@@ -166,5 +169,8 @@ function write(file, all) {
   writeFileSync(new URL(file, out), whole);
   console.log(`${file}: ${all.length} sounds, ${all.reduce((n, s) => n + s.samples / s.rate, 0).toFixed(0)} s, ${(whole.length / 1048576).toFixed(1)} MB`);
 }
-write('sounds.bin', sounds);
-write('music.bin', music);
+if (look) write(`sounds-${look}.bin`, sounds);
+else {
+  write('sounds.bin', sounds);
+  write('music.bin', music);
+}
