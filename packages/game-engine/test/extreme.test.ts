@@ -24,7 +24,7 @@ function must(s: ExtremeState, a: ExtremeAction): ExtremeState {
 }
 const none = () => ({});
 
-describe('Wizard Extreme (EX1)', () => {
+describe('Sealed Fate (EX1)', () => {
   test('3 / 4 / 5 players: 1–9 / 1–12 / 1–15 in five colours, 15 cards each, 6 / 4 / 5 rounds', () => {
     for (const [n, rank, rounds] of [[3, 9, 6], [4, 12, 4], [5, 15, 5]] as const) {
       const s = game(n);

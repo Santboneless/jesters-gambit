@@ -55,7 +55,7 @@ const SEEN_KEY = 'jg-wizard-seen';
 /** The bosses that have made their entrance: next time it is a short one. */
 const MET_KEY = 'jg-boss-met';
 const store = storage;
-/** The nine of the list. The Wizard comes when they are all beaten. */
+/** The nine of the list. The Sorcerer comes when they are all beaten. */
 const NINE = BOSSES.filter((b) => !b.secret);
 const WIZARD = BOSSES.find((b) => b.secret)!;
 const sheOf = (b: Boss) => (PACKS[chosenLook()]?.bosses?.[b.id]?.she ? { she: true } : {});
@@ -284,7 +284,7 @@ function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, on
   /** The greeting it came with. */
   said?: string;
   boss: Boss; level: Difficulty; onLevel: (d: Difficulty) => void; stars: number; onFight: () => void; onBack: () => void;
-  /** The Wizard: his entrance again. */
+  /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
   const [line] = useState(() => said ?? pick(boss.lines.greet));

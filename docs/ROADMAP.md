@@ -24,12 +24,12 @@ In three days the project went from an empty repo to a friends beta that has bee
 | Area | What works today |
 |---|---|
 | Rules engine | Deck, deal, trump, bids, legal plays, tricks and scoring for 3–12 players, plus the bots; seeded, deterministic, zero dependencies; **80 tests** |
-| Base rules | Our own (D-077): lead colour per trick when there is no trump (D-010), trump instead of following (D-013), colour after a Wizard lead (D-025), any bid. Each can be changed for a game under Additional game modes and options, plus a choice of three 12-player decks |
+| Base rules | Our own (D-077): lead colour per trick when there is no trump (D-010), trump instead of following (D-013), colour after a Sorcerer lead (D-025), any bid. Each can be changed for a game under Additional game modes and options, plus a choice of three 12-player decks |
 | Online play | Room codes + invite link, lobby with name changes and an "I'm ready" check (D-026), host start/end, server-authoritative state (clients only see their own hand), auto-reconnect and seat reclaim, duplicate-action guard, keep-alive; one port for Cloudflare Tunnel; **20 server tests** |
 | Pacing | The finished trick stays on the table ~2 s, and nobody can play during it; double clicks are ignored; bids unlock after the deal; the server deals the next round itself after a **6 s** countdown (D-016) |
-| Look | Alagard pixel font (D-028); pixel-art medieval cards (Gnome … Dragon, Wizard Z, Jester N), castle-and-parchment table, score shields; responsive for desktop, tablet and phone (D-014) |
+| Look | Alagard pixel font (D-028); pixel-art medieval cards (Gnome … Dragon, Sorcerer Z, Jester N), castle-and-parchment table, score shields; responsive for desktop, tablet and phone (D-014) |
 | Animations | Card play, trick hold + sweep, deal, trump flip, round banner, round-end ribbon, score count-up with +/− bubbles; reduce-motion respected |
-| Sound | Kenney CC0 effects; a chiptune voice and a particle effect for every rank; big Wizard and Jester moments; two original music loops (menu "Tavern of Tricks", table "Counting Tricks") that duck under the effects; mute, volume and music controls (D-015, D-017, D-018) |
+| Sound | Kenney CC0 effects; a chiptune voice and a particle effect for every rank; big Sorcerer and Jester moments; two original music loops (menu "Tavern of Tricks", table "Counting Tricks") that duck under the effects; mute, volume and music controls (D-015, D-017, D-018) |
 | Help | "How to play": a **tutorial you play** (seven scenes at the real table, D-078), the illustrated rules (10 chapters) and a page on the additional modes and options (12 chapters with examples); reachable from home, setup screens, lobby and the in-game Menu (D-051); rules on hover or tap in every game (D-076) |
 | Setup and menus | The base game in three lines, everything else behind one "Additional game modes and options" button (D-047, D-077); one in-game Menu (resume, new game, scoreboard, sound, main menu) and in-game dialogs instead of browser pop-ups (D-049, D-050) |
 | Bots | Easy / medium / hard computer players: add them to a room, play **solo vs bots**, and a medium bot stands in for anyone disconnected for 15 s on their turn (D-024) |
@@ -75,7 +75,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 ## Experimental features (after M5)
 
-Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Wizard Extreme (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
+Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Sealed Fate (EX1, called Wizard Extreme until D-104) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
 
 ### Shared foundation (EX0, ~8 h, do first)
 
@@ -92,7 +92,7 @@ Every modifier needs the same plumbing, so build it once:
 
 ### Compatibility
 
-- **Wizard Extreme (EX1)** is its own mode and combines with nothing.
+- **Sealed Fate (EX1)** is its own mode and combines with nothing.
 - **EX2–EX8** all combine with each other, in both original (3–6) and expanded (7–12) mode.
 - **Teams (EX6)** need an even number of players. **Double edge (EX7)** is skipped in rounds 1 and 2.
 

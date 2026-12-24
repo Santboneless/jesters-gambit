@@ -51,6 +51,6 @@ Web Audio (no files). Moves (`art/moves.ts`), effects (`fx/cardfx.ts`) and sound
   `splash`, `bubbles`, `flap`, `zap`, `thunder`, `creak`, `choir`, `brass`, `run`, `glitter`, `coin`, `knock`, `noise`, `tone`.
 - **Notes** are tuned to the music (D minor): `s.maj` and `s.min` are the roots of a chord that fits, a different one per suit.
 - **Loudness:** `LEVEL` evens the cards out as a small speaker plays them (measured above 220 Hz): the Titan is about 5 dB
-  louder than the Gnome, the Wizard loudest. The music dips while a card acts.
+  louder than the Gnome, the Sorcerer loudest. The music dips while a card acts.
 - The recorded slap of a played card is lined up with its landing (`SLAP` in `audio.ts`: when the slap comes in each file).
 - With reduced motion the character stays in the card, but its sound still plays.

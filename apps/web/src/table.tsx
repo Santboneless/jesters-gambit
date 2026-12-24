@@ -122,11 +122,11 @@ export function holdFor(trick: CompletedTrick, least: number): number {
   return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
 }
 
-/** Why this trick is won, in a few words (D-096): most of all when two Wizards were played, or the bid was reached already. */
+/** Why this trick is won, in a few words (D-096): most of all when two Sorcerers were played, or the bid was reached already. */
 function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
   const best = trick[trickWinnerIndex(trick, trump)]!.card;
   const same = trick.filter((p) => p.card.kind === best.kind).length;
-  if (best.kind === 'wizard') return say(same > 1 ? 'The first Wizard wins' : 'A Wizard always wins');
+  if (best.kind === 'wizard') return say(same > 1 ? 'The first Sorcerer wins' : 'A Sorcerer always wins');
   if (best.kind === 'jester') return say('Only Jesters: the first one wins');
   const colour = trick.filter((p) => p.card.kind === 'number' && p.card.suit === best.suit).length;
   if (best.suit === trump) return colour > 1 ? 'The highest trump wins' : `The only trump wins`;
@@ -180,7 +180,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       : view.phase === 'adjustBids' ? 'decide on the double-edged sword' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
-  } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Wizard')} was turned up, choose trump`;
+  } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Sorcerer')} was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks?`;
   else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
@@ -790,7 +790,7 @@ function FollowNote({ trick, afterWizard }: { trick: PlayerView['currentTrick'];
           Follow <SuitIcon suit={suit} size={16} /> <b>{SUIT_NAME[suit]}</b>
         </>
       ) : free ? (
-        say('Wizard led: play any card')
+        say('Sorcerer led: play any card')
       ) : (
         'No colour yet: the first coloured card sets it'
       )}
@@ -826,7 +826,7 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
 function ClassicTrump({ view }: { view: PlayerView }) {
   const t = view.trump;
   const why =
-    t.card?.kind === 'wizard' ? say(t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
+    t.card?.kind === 'wizard' ? say(t.suit ? 'Sorcerer turned up · dealer chose' : 'Sorcerer turned up')
     : t.card?.kind === 'jester' ? say('Jester turned up')
     : !t.card ? 'Last round · no card turned up'
     : null;
@@ -837,7 +837,7 @@ function ClassicTrump({ view }: { view: PlayerView }) {
 }
 
 /**
- * "Bids 3 · Cards 4 · 1 under": the sum of the bids against the cards in hand (a standard Wizard
+ * "Bids 3 · Cards 4 · 1 under": the sum of the bids against the cards in hand (a standard Sorcerer
  * aid). Under: tricks nobody wants; over: a fight for tricks; even: everyone can make it.
  */
 function BidMeter({ view }: { view: PlayerView }) {

@@ -48,7 +48,7 @@ describe('boss battles', () => {
     }
     assert.ok(s.duel!.winner === YOU_ID || s.duel!.winner === BOSS_ID);
   });
-  test('the Wizard rises once, with 60% of his life; after that every blow counts one and a half times', () => {
+  test('the Sorcerer rises once, with 60% of his life; after that every blow counts one and a half times', () => {
     const wizard = { ...bossById('wizard'), life: { you: 500, boss: 100 } };
     const b = battleState(wizard, [round(1, { you: 120, boss: 20 }), round(2, { you: 20, boss: 20 }), round(3, { you: 40, boss: 0 })]);
     assert.deepEqual(b.blows.map((x) => [x.toBoss, x.toYou, x.boss, x.rose ?? false]), [[120, 20, 60, true], [30, 30, 30, false], [60, 0, 0, false]]);
@@ -56,7 +56,7 @@ describe('boss battles', () => {
     // Falling in the round he falls in for the first time is no draw: he gets up again.
     assert.equal(battleState({ ...wizard, life: { you: 50, boss: 100 } }, [round(1, { you: 100, boss: 50 })]).winner, 'boss');
   });
-  test('once he has risen, every round of the Wizard is played with chaos; no other boss changes the rules', () => {
+  test('once he has risen, every round of the Sorcerer is played with chaos; no other boss changes the rules', () => {
     const next = (id: 'wizard' | 'dragon', boss: number) => {
       const b = bossById(id);
       const s = createBattle(b, 'Sam', 3);
@@ -69,7 +69,7 @@ describe('boss battles', () => {
     assert.equal(next('wizard', 500), true);
     assert.equal(next('dragon', 20), false);
   });
-  test('the Wizard comes last, is a secret, and brings eight Wizards', () => {
+  test('the Sorcerer comes last, is a secret, and brings eight Sorcerers', () => {
     assert.deepEqual(BOSSES.filter((b) => b.secret).map((b) => b.id), ['wizard']);
     assert.equal(BOSSES.at(-1)!.id, 'wizard');
     const s = createBattle(bossById('wizard'), 'Sam', 1);

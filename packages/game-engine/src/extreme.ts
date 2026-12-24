@@ -1,10 +1,10 @@
-// Wizard Extreme (EX1): the official spin-off, as its own game. You predict how many tricks you win
+// Sealed Fate (EX1): the official spin-off, as its own game. You predict how many tricks you win
 // *and in which colours*, by taking coloured seals; every trick you win lets you give one back.
 // Fewest penalty points wins. Rules: docs/RULES.md §10, decisions D-044.
 //
 // Colours: five, 1–9 / 1–12 / 1–15 each for 3 / 4 / 5 players, so all 15 cards per player are dealt.
 // Crimson (our red, "hearts") is always trump; the others are Gold, Azure, Verdant and Onyx.
-// No Wizards or Jesters, so `legalPlays` (no trumping while you can follow) and `trickWinnerIndex`
+// No Sorcerers or Jesters, so `legalPlays` (no trumping while you can follow) and `trickWinnerIndex`
 // from rules.ts apply unchanged. Pure and deterministic like the main engine.
 
 import { clone } from './clone.ts';
@@ -99,7 +99,7 @@ export const MAGICIAN_START_LOW = 5;
 /** 3 players: 1–9 per colour and 6 rounds; 4: 1–12 and 4 rounds; 5: 1–15 and 5 rounds. */
 export function createExtremeConfig(playerCount: number, magicianStart = MAGICIAN_START): ExtremeConfig {
   const ranks: Record<number, number> = { 3: 9, 4: 12, 5: 15 };
-  if (!ranks[playerCount]) throw new Error('Wizard Extreme is for 3 to 5 players');
+  if (!ranks[playerCount]) throw new Error('Sealed Fate is for 3 to 5 players');
   if (!Number.isInteger(magicianStart) || magicianStart < 4 || magicianStart > 9) throw new Error('the black magician starts at 4 to 9');
   return { playerCount, maxRank: ranks[playerCount]!, rounds: playerCount === 3 ? 6 : playerCount, magicianStart };
 }
@@ -139,7 +139,7 @@ function startRound(prev: ExtremeState): ExtremeState {
   const n = s.players.length;
   s.round += 1;
   s.dealerIndex = (s.dealerIndex + 1) % n;
-  // The four colours plus Onyx, no Wizards or Jesters: 5 × maxRank = 15 cards per player.
+  // The four colours plus Onyx, no Sorcerers or Jesters: 5 × maxRank = 15 cards per player.
   const deck = shuffle(createDeck({ maxRank: s.config.maxRank, wizards: 0, jesters: 0, extraSuits: ['black'] }), createRng(roundSeed(s.seed, s.round)));
   s.hands = Object.fromEntries(s.players.map((p, i) => [p.id, deck.slice(i * EXTREME_CARDS_PER_PLAYER, (i + 1) * EXTREME_CARDS_PER_PLAYER)]));
   s.pool = { ...EXTREME_POOL };

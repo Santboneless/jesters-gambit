@@ -48,7 +48,7 @@ export function TutorialGame({ id, onLesson, onClose }: { id: string; onLesson: 
  */
 function pause(g: LessonGame, first: boolean): number {
   if (first) return !isExtreme(g) && g.wild ? 700 : 0; // the wheel's rule is announced meanwhile
-  // The results come when the last trick is gone; a Wizard takes longer.
+  // The results come when the last trick is gone; a Sorcerer takes longer.
   if (g.phase === 'roundOver') return !isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 2300 : 1500;
   const trickOver = g.currentTrick.length === 0;
   if (isExtreme(g)) return g.phase === 'predict' || !g.lastTrick ? 250 : trickOver ? 650 : 450;

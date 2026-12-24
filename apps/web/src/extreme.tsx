@@ -1,4 +1,4 @@
-// Wizard Extreme (EX1): the seal-collecting spin-off, solo against bots in the browser and in online
+// Sealed Fate (EX1): the seal-collecting spin-off, solo against bots in the browser and in online
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
@@ -38,7 +38,7 @@ import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 
-const EXTREME_TIP: RuleTip = { title: 'Wizard Extreme', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
+const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -96,7 +96,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}
       menu={{
-        title: 'Wizard Extreme, solo vs bots',
+        title: 'Sealed Fate, solo vs bots',
         onNewGame: () => start(solo.setup),
         onRules: () => onRules('extreme'),
         onMainMenu: onExit,
@@ -133,7 +133,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
   useKeys({ Escape: onBack });
   return (
     <div className="setup">
-      <h1>Wizard Extreme <span className="tag">solo</span></h1>
+      <h1>Sealed Fate <span className="tag">solo</span></h1>
       <p className="muted">
         Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
         back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
@@ -270,10 +270,10 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         round={view.round}
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
-        badges={[{ label: 'Wizard Extreme', tips: [EXTREME_TIP] }]}
+        badges={[{ label: 'Sealed Fate', tips: [EXTREME_TIP] }]}
         menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
-        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Wizard Extreme" roundKey={view.round} />
+        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Sealed Fate" roundKey={view.round} />
       </TopBar>
 
       <TableScene table={seating.table} arena={arenaRef} />

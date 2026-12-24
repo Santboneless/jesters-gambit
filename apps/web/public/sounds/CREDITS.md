@@ -34,5 +34,5 @@ arrangements, both synthesised by `tools/music/compose.py` without samples:
 - `music-loop.mp3`: the menus
 - `music-game.mp3`: at the table
 
-The cards' own sounds (one per character, plus the Wizard and the Jester) are not files.
+The cards' own sounds (one per character, plus the Sorcerer and the Jester) are not files.
 They are generated live by `apps/web/src/fx/cardsounds.ts`.

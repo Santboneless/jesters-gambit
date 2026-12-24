@@ -1,4 +1,4 @@
-// The in-game screen layout shared by the classic table (table.tsx) and Wizard Extreme (extreme.tsx):
+// The in-game screen layout shared by the classic table (table.tsx) and Sealed Fate (extreme.tsx):
 //
 //   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
@@ -349,9 +349,11 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
 
 // ---- seats -----------------------------------------------------------------------------------
 
-/** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
+/** A small robot head; its label says the level ("BOT · MEDIUM"), "BOT PLAYING", or in a ranked match the rating ("BOT · 1200"). */
 export function BotBadge({ tag }: { tag: string }) {
   const standIn = /PLAYING/i.test(tag);
+  const rating = /^BOT · (\d+)$/.exec(tag)?.[1];
+  if (rating) return <span className="seat-tag rating bot" title="Bot, with its rating" aria-label={`Bot, rating ${rating}`} role="img"><Sprite rows={BOT_ICON} smooth />{rating}</span>;
   if (/^\d+$/.test(tag)) return <span className="seat-tag rating" title="Rating" aria-label={`Rating ${tag}`} role="img">{tag}</span>;
   if (tag === 'BOSS' || tag === 'HEAD') return <span className="seat-tag boss">{tag.toLowerCase()}</span>;
   return (

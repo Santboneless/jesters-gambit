@@ -131,7 +131,7 @@ describe('trump determination', () => {
     assert.equal(s.trump.suit, null);
     assert.equal(s.phase, 'bidding');
   });
-  test('standard rule — Wizard turned up: only the dealer chooses, then bidding starts left of dealer', () => {
+  test('standard rule — Sorcerer turned up: only the dealer chooses, then bidding starts left of dealer', () => {
     const s = seedWhere(4, (g) => g.stock[0]!.kind === 'wizard', { trumpRule: 'standard' });
     assert.equal(s.phase, 'chooseTrump');
     assert.equal(currentPlayerId(s), 'p0');
@@ -692,7 +692,7 @@ describe('side bets (EX5)', () => {
   });
 });
 
-/** Place the given bids in bidding order (choosing trump first if a Wizard was turned up). */
+/** Place the given bids in bidding order (choosing trump first if a Sorcerer was turned up). */
 function bidInOrder(state: GameState, bids: number[]): GameState {
   let s = state;
   if (s.phase === 'chooseTrump') s = must(s, { type: 'chooseTrump', playerId: currentPlayerId(s)!, suit: 'clubs' });

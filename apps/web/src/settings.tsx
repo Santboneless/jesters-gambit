@@ -1,6 +1,6 @@
 // Game settings for the setup screens (solo and the online lobby).
 // On show: the base game, in a few lines. Behind the "Additional game modes and options" button: the modes, big tables
-// (7–12 players), deck and length, changes to the base rules, and Wizard Extreme. Read-only without onChange.
+// (7–12 players), deck and length, changes to the base rules, and Sealed Fate. Read-only without onChange.
 import { useId, useState } from 'react';
 import type { ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
@@ -32,7 +32,7 @@ export function BaseRules({ children }: { children?: ReactNode }) {
     <div className="base-rules">
       <ul>
         <li><b>Bid</b> how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.</li>
-        <li><b>Follow</b> the colour that was led, or play trump. {say('Wizards and Jesters are always allowed.')}</li>
+        <li><b>Follow</b> the colour that was led, or play trump. {say('Sorcerers and Jesters are always allowed.')}</li>
         <li><b>No trump</b> turned up? Then the colour that was led is the one to beat, trick by trick.</li>
       </ul>
       {children}
@@ -51,24 +51,24 @@ function RuleVariants({ settings: s, onChange }: Props) {
         checked={s.trumpRule === 'standard'}
         disabled={ro}
         onChange={(v) => onChange?.({ trumpRule: v ? 'standard' : 'leadEachTrick' })}
-        on="When a Wizard is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump."
-        off="When a Wizard is turned up, the dealer chooses the trump colour."
+        on="When a Sorcerer is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump."
+        off="When a Sorcerer is turned up, the dealer chooses the trump colour."
       />
       <RuleToggle
         title="Trump only when you can't follow"
         checked={!s.mayTrumpInsteadOfFollowing}
         disabled={ro}
         onChange={(v) => onChange?.({ mayTrumpInsteadOfFollowing: !v })}
-        on="If you have the colour that was led, you must play it (or a Wizard or Jester). Trump is only allowed when you don't."
+        on="If you have the colour that was led, you must play it (or a Sorcerer or Jester). Trump is only allowed when you don't."
         off="No trumping while you still have the colour that was led."
       />
       <RuleToggle
-        title="Any card after a Wizard"
+        title="Any card after a Sorcerer"
         checked={!s.colourAfterWizardLead}
         disabled={ro}
         onChange={(v) => onChange?.({ colourAfterWizardLead: !v })}
-        on="When a trick opens with a Wizard, everyone after it may play any card. (After a Jester, the first colour still counts.)"
-        off="When a trick opens with a Wizard, nobody has to follow a colour."
+        on="When a trick opens with a Sorcerer, everyone after it may play any card. (After a Jester, the first colour still counts.)"
+        off="When a trick opens with a Sorcerer, nobody has to follow a colour."
       />
       <RuleToggle
         title="Bids can't add up"
@@ -84,7 +84,7 @@ function RuleVariants({ settings: s, onChange }: Props) {
 
 /** Names of the additional modes and options that are switched on (shown on the closed panel). */
 export function activeOptions(s: GameSettings, playerCount: number): string[] {
-  if (s.game === 'extreme') return ['Wizard Extreme'];
+  if (s.game === 'extreme') return ['Sealed Fate'];
   return [
     playerCount > 6 && `${playerCount} players`,
     s.wild && "Jester's wheel",
@@ -98,7 +98,7 @@ export function activeOptions(s: GameSettings, playerCount: number): string[] {
     s.rounds !== null && `${s.rounds} rounds`,
     s.trumpRule === 'standard' && 'Dealer picks trump',
     !s.mayTrumpInsteadOfFollowing && "Trump only when you can't follow",
-    !s.colourAfterWizardLead && say('Any card after a Wizard'),
+    !s.colourAfterWizardLead && say('Any card after a Sorcerer'),
     s.forbidBidSumEqualsHandSize && "Bids can't add up",
   ].filter((x): x is string => typeof x === 'string');
 }
@@ -139,9 +139,9 @@ export function OptionsPanel({ active, forceOpen = false, onRules, children }: {
 }
 
 const DECKS = [
-  ['balanced', 'Balanced', '4 suits of 1–27, 6 Wizards, 6 Jesters'],
-  ['proportional', 'More specials', '4 suits of 1–26, 8 Wizards, 8 Jesters'],
-  ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Wizards, 4 Jesters'],
+  ['balanced', 'Balanced', '4 suits of 1–27, 6 Sorcerers, 6 Jesters'],
+  ['proportional', 'More specials', '4 suits of 1–26, 8 Sorcerers, 8 Jesters'],
+  ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Sorcerers, 4 Jesters'],
 ] as const;
 
 /** The game modes, deck and length, and changes to the base rules (inside the OptionsPanel). */
@@ -289,7 +289,7 @@ export function DeckInfo({ playerCount, settings: s }: { playerCount: number; se
     const colours = 4 + (cfg.deck.extraSuits?.length ?? 0);
     return (
       <p className="muted">
-        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {say(`${cfg.deck.wizards} Wizards, ${cfg.deck.jesters} Jesters`)}) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
+        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {say(`${cfg.deck.wizards} Sorcerers, ${cfg.deck.jesters} Jesters`)}) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
       </p>
     );
   } catch (e) {

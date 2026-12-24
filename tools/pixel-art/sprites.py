@@ -273,7 +273,7 @@ from figures_high import FIGURES_HIGH  # noqa: E402
 FIGURES.update(FIGURES_HIGH)
 
 SPECIALS = {
- 'wizard': ('Wizard', [
+ 'wizard': ('Sorcerer', [
   "........KK......",
   ".......KPPK.....",
   "......KPPPK..Y..",

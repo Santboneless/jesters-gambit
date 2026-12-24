@@ -91,8 +91,8 @@ test('two players and a bot play online; the game survives a server crash', asyn
   const [handA, handB] = [await handOf(ana), await handOf(ben)];
   expect(handA).toHaveLength(1);
   expect(handB).toHaveLength(1);
-  // Every number card exists once; Wizards and Jesters don't, so both may hold one.
-  if (!/Wizard|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
+  // Every number card exists once; Sorcerers and Jesters don't, so both may hold one.
+  if (!/Sorcerer|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
 
   // Round 1 is played (the bot takes its turn), the server deals round 2 after the break.
   await autoplay(ana, 2);
@@ -449,7 +449,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   await page.getByText('+ Pearl & Onyx (black)').click();
   await page.getByLabel('Cards per colour').selectOption('8');
   await page.getByLabel('Rounds').selectOption('3');
-  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
+  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Sorcerers, 4 Jesters) · 3 rounds')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 3')).toBeVisible();
 
@@ -582,7 +582,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
   expect(await you.getAttribute('aria-valuenow')).toBe(await you.getAttribute('aria-valuemax'));
 });
 
-test('boss battles: difficulties have their own stars, and the Wizard comes when all nine are beaten', async ({ browser }) => {
+test('boss battles: difficulties have their own stars, and the Sorcerer comes when all nine are beaten', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -598,9 +598,9 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
 
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'The Wizard appears' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'The Sorcerer appears' })).toBeVisible();
   await page.getByRole('button', { name: 'Face him' }).click({ timeout: 15_000 });
-  await expect(page.getByRole('heading', { name: /The Wizard/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /The Sorcerer/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Challenge' }).click();
   await expect(page.getByText('They help the boss.')).toBeVisible();
@@ -610,15 +610,15 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
   expect(errors).toEqual([]);
 });
 
-test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
+test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
+  await page.getByRole('button', { name: 'Play Sealed Fate instead' }).click();
   // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
-  await expect(page.getByRole('heading', { name: /^Wizard Extreme/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Sealed Fate/ })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
   await expect(page.getByText('five colours of 1–9')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
@@ -646,14 +646,14 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
 });
 
-test('Wizard Extreme online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
+test('Sealed Fate online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByText('Wizard Extreme (3–5 players)').click();
-  await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
+  await page.getByText('Sealed Fate (3–5 players)').click();
+  await expect(page.getByText('Sealed Fate needs 3 to 5 players.')).toBeVisible();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await expect(page.getByText('3 players: five colours of 1–9, 15 cards each · 6 rounds')).toBeVisible();
@@ -965,7 +965,7 @@ test('top bar on phones: never a third line, whatever the bids and the trump are
   }
 });
 
-for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
+for (const mode of ['free play', 'story', 'Sealed Fate'] as const) {
   test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
     const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/solo-${mode.replace(' ', '-')}-${name}.png` }); };
@@ -1020,7 +1020,7 @@ for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
     // Phones, one held sideways, and a tablet: the button can be hit, and the whole panel is on the screen.
     for (const [width, height] of [[320, 568], [375, 667], [568, 320], [667, 375], [820, 1180]] as const) {
       await page.setViewportSize({ width, height });
-      // In Wizard Extreme your first question is the tallest panel there is: it must not cover the bar.
+      // In Sealed Fate your first question is the tallest panel there is: it must not cover the bar.
       await button.click({ timeout: 5000 });
       const box = (await panel.boundingBox())!;
       expect(box.x, `${width}`).toBeGreaterThanOrEqual(0);
@@ -1446,7 +1446,7 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   expect(attempts).toBeGreaterThan(1);
 });
 
-const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Sorcerer', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
 /** How the name of a card's button begins, from its id. */
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
 /** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
@@ -1633,7 +1633,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
       await nav.getByRole('button', { name, exact: true }).click();
     };
     await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
-    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Wizard Extreme', 'extreme'], ['Bidding', 'bidding']] as const) {
+    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Sealed Fate', 'extreme'], ['Bidding', 'bidding']] as const) {
       await go(name);
       await expect(page.locator(`#rules-${id} h3`)).toBeInViewport();
       await expect(here).toContainText(name);
@@ -1652,7 +1652,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
-test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
+test('tutorial: "Try it" in the chapters of the additional modes: the sword and Sealed Fate at the table', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
@@ -1680,7 +1680,7 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
     expect(sizes.size).toBe(1);
     if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
   }
-  // Wizard Extreme has a second lesson, and the Menu leads out of it.
+  // Sealed Fate has a second lesson, and the Menu leads out of it.
   await jesterSays(page, (MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps[0] as { say: string }).say);
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
@@ -1797,7 +1797,7 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
   await page.goto(server.url);
-  await expect(page.locator('.showcase .pc-name').nth(1)).toHaveText('Wizard');
+  await expect(page.locator('.showcase .pc-name').nth(1)).toHaveText('Sorcerer');
   await page.getByRole('button', { name: 'Theme' }).click();
   await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
   await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();

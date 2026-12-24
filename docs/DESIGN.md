@@ -2,7 +2,7 @@
 
 The look stays the same (pixel-art cards, Alagard, parchment, wood and ink, sounds, particles, the turn
 wheel); this is about layout, hierarchy and spacing. Code: `apps/web/src/shell.tsx` (shared pieces),
-`table.tsx` (classic), `extreme.tsx` (Wizard Extreme), `styles.css` (the "GAME SCREEN" section at the end).
+`table.tsx` (classic), `extreme.tsx` (Sealed Fate), `styles.css` (the "GAME SCREEN" section at the end).
 
 ## The game screen: one viewport
 
@@ -84,7 +84,7 @@ bubble comes out beside that seat (on phones: below the face). Both bars empty t
 number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
-**Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Wizard** (D-075):
+**Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Sorcerer** (D-075):
 purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
 one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own. With reduced
 motion only his card and words are shown.
@@ -231,7 +231,7 @@ the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 
 2.15 times as wide as the window is high, so that on ultrawide screens the seats stay in sight of each other.
 
 ## Themes (D-084)
-- `art/theme.ts` holds which look is worn (`jg-look` in localStorage, `<html data-look>`), loads a look's files on demand, and gives texts the right names (`say('a Wizard')`). `lookpicker.tsx` is the dialog.
+- `art/theme.ts` holds which look is worn (`jg-look` in localStorage, `<html data-look>`), loads a look's files on demand, and gives texts the right names (`say('a Sorcerer')`). `lookpicker.tsx` is the dialog.
 - `artKey(card)` is the key for everything about a character: `7` in the old kingdom, `clockwork:7` in the Clockwork Court. Pictures, moves, effects, sounds and loudness are looked up by it. No picture in the look: the old kingdom's key.
 - `useClassicLook()` keeps the old cast while a screen is open (rules, tutorial). Cards whose id starts with `boss-` are drawn by the boss's costume (`Pack.bosses`, `inCostume(boss)`); a boss without one comes as itself, from the old kingdom.
 - A look's `look.css` changes colours and pictures only, under `[data-look='…']`. Sizes and places stay the game's, so the layout tests hold for every look.

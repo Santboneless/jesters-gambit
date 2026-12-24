@@ -80,6 +80,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [ranked, setRanked] = useState(false);
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [others, setOthers] = useState<number | null>(null);
+  /** Bots that take the empty seats if nobody else comes: when (local time), and their rating. */
+  const [bots, setBots] = useState<{ at: number; rating: number } | null>(null);
   /** When the player to act runs out of time (local time). */
   const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
   /** Looking for a match under this name: it goes on after a lost connection. */
@@ -121,6 +123,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         case 'queue':
           if (msg.others === null) looking.current = null;
           setOthers(msg.others);
+          setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
         case 'left':
           saveSession(null);
@@ -229,7 +232,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : ranked && server ? (
-          <RankedPage ranking={ranking} others={others} connected={status === 'open'} error={error}
+          <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error}
             onPlay={findMatch} onStop={stopLooking} onBack={() => { if (others !== null) stopLooking(); setRanked(false); }} />
         ) : (
           <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
@@ -243,7 +246,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
   const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
   const seatTags = Object.fromEntries(
-    room.players.flatMap((p) => (p.bot ? [[p.id, botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
+    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
   );
 
   const over = view?.phase === 'gameOver';
@@ -366,7 +369,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             <span key={c.id} className="cardwrap"><LivingCard card={c} cue={cue % SHOWCASE.length === i ? cue : -1} /></span>
           ))}
         </div>
-        <p className="hero-line">{say("Bid exactly the tricks you'll win. Wizards always win, Jesters never do.")}</p>
+        <p className="hero-line">{say("Bid exactly the tricks you'll win. Sorcerers always win, Jesters never do.")}</p>
       </header>
 
       <div className={`choices ${invited ? 'invited' : ''}`}>
@@ -563,7 +566,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>
-            {([['classic', 'Classic'], ['extreme', 'Wizard Extreme (3–5 players)']] as const).map(([value, label]) => (
+            {([['classic', 'Classic'], ['extreme', 'Sealed Fate (3–5 players)']] as const).map(([value, label]) => (
               <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
                 <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
                 {label}
@@ -592,7 +595,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
           )}
         </OptionsPanel>
         {s.game === 'extreme' && (
-          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Wizard Extreme needs 3 to 5 players.'}</p>
+          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Sealed Fate needs 3 to 5 players.'}</p>
         )}
       </section>
       <LobbyChat chat={chat} me={me} players={room.players} />

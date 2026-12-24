@@ -4,7 +4,7 @@
 
 import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
-/** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
+/** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
 export type AnyView = PlayerView | ExtremeView;
 
 export const WS_PATH = '/ws';
@@ -56,7 +56,7 @@ export type RoomPlayer = {
   name: string;
   connected: boolean;
   isHost: boolean;
-  /** Set for computer players added by the host. */
+  /** Set for computer players: added by the host, or in a ranked match by the server (then its rating tells its strength). */
   bot: BotLevel | null;
   /** A disconnected player whose turns a bot is currently playing. */
   standIn: boolean;
@@ -73,7 +73,7 @@ export type GameSettings = {
   trumpRule: TrumpRule;
   /** House rule: a player holding trump may play it instead of following the led colour. */
   mayTrumpInsteadOfFollowing: boolean;
-  /** House rule: after a Wizard (or Jester) lead, the first coloured card sets the colour to follow. */
+  /** House rule: after a Sorcerer (or Jester) lead, the first coloured card sets the colour to follow. */
   colourAfterWizardLead: boolean;
   /** Experimental modifier EX4: half your cards are face down for you while bidding; the others see them. */
   halfBlind: boolean;
@@ -95,9 +95,9 @@ export type GameSettings = {
   cardsPerColour: number | null;
   /** Fewer rounds than the deck allows, or null for all of them. */
   rounds: number | null;
-  /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
+  /** Which game the room plays: the classic one, or Sealed Fate (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Wizard Extreme variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
+  /** Sealed Fate variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
   magicianStart5: boolean;
 };
 
@@ -165,13 +165,19 @@ export const RANKED_TURN_MS = 45_000;
 export const RANKED_WARN_MS = 15_000;
 /** After this many such turns in a row a bot takes over until they say that they are back. */
 export const RANKED_MISSES = 2;
+/** Whoever has waited this long for a match gets a table at once: bots of about their strength take the empty seats. */
+export const RANKED_BOTS_AFTER_MS = 120_000;
 /** The server remembers this many matches of each player. */
 export const MAX_RANKED_HISTORY = 50;
 /** The table of the best shows this many. */
 export const LADDER_SIZE = 20;
 
 /** One finished match of a player: the place, and the rating after it. */
-export type RankedMatch = { at: number; place: number; of: number; rating: number; change: number };
+export type RankedMatch = {
+  at: number; place: number; of: number; rating: number; change: number;
+  /** How many of the others were bots, if any. */
+  bots?: number;
+};
 export type RankedProfile = {
   rating: number;
   best: number;
@@ -183,7 +189,7 @@ export type RankedProfile = {
   history: RankedMatch[];
 };
 export type LadderRow = { place: number; name: string; rating: number; games: number; wins: number; me: boolean };
-/** How a match changed a rating. `absent`: a bot was playing for them at the end, so they were placed last. */
+/** How a match changed a rating (a bot's never changes). `absent`: a bot was playing for them at the end, so they were placed last. */
 export type RankedResult = { playerId: string; place: number; before: number; after: number; absent: boolean };
 
 export type RoomView = {
@@ -204,7 +210,7 @@ export type ClassicClientAction =
   | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
-/** A move in Wizard Extreme (EX1); `play` has the same shape as in the classic game. */
+/** A move in Sealed Fate (EX1); `play` has the same shape as in the classic game. */
 export type ExtremeClientAction =
   | { type: 'predict'; seals: Record<string, number> }
   | { type: 'takeMagician' }
@@ -284,8 +290,11 @@ export type ServerMessage =
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Ranked play. `inMatch`: a match of yours is still going on. */
   | { t: 'ranking'; me: RankedProfile; ladder: LadderRow[]; players: number; inMatch: boolean }
-  /** You are looking for a match, together with this many others; null: not any more. */
-  | { t: 'queue'; others: number | null }
+  /**
+   * You are looking for a match, together with this many others; null: not any more.
+   * `bots`: if no table comes about before, bots of this rating take the empty seats in so many milliseconds.
+   */
+  | { t: 'queue'; others: number | null; bots?: { inMs: number; rating: number } }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }
   /** Keep-alive so tunnels / proxies don't close idle connections. */

@@ -1,4 +1,4 @@
-// The Wizard's own entrance (D-075). `appear`: the nine beaten bosses' cards fly in, circle faster and faster over a
+// The Sorcerer's own entrance (D-075). `appear`: the nine beaten bosses' cards fly in, circle faster and faster over a
 // magic circle and melt into one card, and he steps out of it. `rise`: his second life in the middle of a battle.
 // The night, the circle, the light and the lightning are painted on one coarse grid (whole pixels, like the cards);
 // the cards are the game's own.

@@ -655,7 +655,7 @@ export const SCORES: Record<string, (s: Snd) => void> = {
     s.zap(s.hit, 200, 0.4, -0.3);
     for (const [d, v, pan] of [[110, 0.42, 0.5], [220, 0.36, -0.6], [330, 0.32, 0.7]] as const) { s.thunder(s.hit + d, 0.7, v, pan); s.thud(s.hit + d, 0.9, v * 0.6); }
   },
-  // Wizard: stars fall in with a rising shimmer, everything holds its breath, and then the whole night comes out
+  // Sorcerer: stars fall in with a rising shimmer, everything holds its breath, and then the whole night comes out
   wizard: (s) => {
     for (let i = 0; i < 17; i++) s.tone(90 + (s.hit - 150) * (i / 17) ** 0.8, 170, semi(D4, [0, 3, 7, 10, 14][i % 5]! + 12 * Math.floor(i / 5)), { type: 'triangle', vol: 0.06 + i * 0.005, wet: 0.35, pan: Math.sin(i * 1.9) * 0.7 });
     s.noise(80, s.hit - 90, { f: [500, 1300, 4200], q: 1.5, vol: 0.4, env: RISE });
@@ -688,7 +688,7 @@ export const SCORES: Record<string, (s: Snd) => void> = {
 
 /**
  * Balance between the cards, measured as a small speaker plays them (nothing below 220 Hz): from the Gnome up to the
- * Titan 5 dB louder, the Wizard loudest.
+ * Titan 5 dB louder, the Sorcerer loudest.
  */
 export const LEVEL: Record<string, number> = { 1: 0.66, 2: 0.69, 3: 0.83, 4: 0.72, 5: 0.55, 6: 0.66, 7: 0.59, 8: 0.59, 9: 0.56, 10: 0.46, 11: 0.69, 12: 0.57, 13: 0.48, 14: 0.7, 15: 0.57, 16: 0.57, 17: 0.6, 18: 0.66, 19: 0.5, 20: 0.66, 21: 0.69, 22: 0.52, 23: 0.77, 24: 0.77, 25: 0.66, 26: 1.25, 27: 0.8, 28: 0.92, 29: 0.71, 30: 0.46, wizard: 0.67, jester: 0.77 };
 
@@ -725,7 +725,7 @@ export function cardSound(card: Card, el?: Element | null): () => void {
 }
 
 /**
- * The Wizard's own entrance (summon.tsx): nine cards fly in on a rising scale, the air tightens, and then the sky breaks.
+ * The Sorcerer's own entrance (summon.tsx): nine cards fly in on a rising scale, the air tightens, and then the sky breaks.
  * `flash`: when it breaks, in ms. `short`: he rises again in the middle of a battle.
  */
 export function summonSound(flash: number, short = false): () => void {
@@ -755,7 +755,7 @@ export function summonSound(flash: number, short = false): () => void {
 /**
  * A story boss is chosen (bossentrance.tsx): its card flies in, something in it wants out, it bursts, and the name falls
  * letter by letter. The boss's own sound (cardSound) comes on top. Times in ms; `brass`: gears and steam instead of
- * stone and fire. Softer than the Wizard's entrance.
+ * stone and fire. Softer than the Sorcerer's entrance.
  */
 export function entranceSound(o: { arrive: number; burst: number; name: number; letters: number; brass: boolean; short: boolean }): () => void {
   const a = audio();

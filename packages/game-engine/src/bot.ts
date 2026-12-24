@@ -160,7 +160,7 @@ function winChance(card: Card, trick: readonly PlayedCard[], view: PlayerView, k
   return Math.max(0, Math.min(1, Math.pow(1 - pBeat, toPlay)));
 }
 
-// ---- trump choice (standard rule, Wizard turned up) -----------------------------------------
+// ---- trump choice (standard rule, Sorcerer turned up) -----------------------------------------
 
 function bestSuit(hand: readonly Card[], suits: readonly Suit[], rng: (() => number) | null): Suit {
   if (rng) return suits[Math.floor(rng() * suits.length)]!;
@@ -236,7 +236,7 @@ function forbiddenBid(view: PlayerView): number | null {
 
 // ---- playing --------------------------------------------------------------------------------
 
-/** How "expensive" a card is to spend: Wizards and high trumps are worth keeping. */
+/** How "expensive" a card is to spend: Sorcerers and high trumps are worth keeping. */
 function value(card: Card, trump: Suit | null): number {
   if (card.kind === 'wizard') return 1000;
   if (card.kind === 'jester') return -1;

@@ -119,7 +119,7 @@ export class Imagined {
     let best = -1; // card winning so far
     let bestSeat = -1;
     let led = -1; // suit of the first number card
-    let free = false; // official rules: after a Wizard lead nobody has to follow
+    let free = false; // official rules: after a Sorcerer lead nobody has to follow
     let seat: number;
     const put = (s: number, c: number) => {
       const cs = suit[c]!;

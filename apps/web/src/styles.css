@@ -883,7 +883,7 @@ button.sb-btn.num { min-width: 40px; }
 .hand .cardbtn.revealed { animation: flip-in 0.6s ease-out; }
 @media (prefers-reduced-motion: reduce) { .mcard, .hand .cardbtn.revealed { animation: none; } }
 
-/* ---- Wizard Extreme (EX1) --------------------------------------------------------------- */
+/* ---- Sealed Fate (EX1) --------------------------------------------------------------- */
 .xmagician {
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px;
   background: #1d1622; color: var(--gold); border: 1px solid var(--gold);
@@ -1573,7 +1573,7 @@ button.mod-more {
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
 }
-/* The long explanation in Wizard Extreme would push the question over the top bar. (It is behind the badge at the top, too.) */
+/* The long explanation in Sealed Fate would push the question over the top bar. (It is behind the badge at the top, too.) */
 @media (max-width: 699px) and (max-height: 780px), (max-height: 520px) { .action-aside { display: none; } }
 /* Small phones: the cards need the room of the turn wheel; plates and prompt say whose turn it is. */
 @media (max-width: 699px) and (max-height: 620px) {
@@ -1613,7 +1613,7 @@ button.mod-more {
 /* Tablets: smaller plates (NARROW in shell.tsx). */
 @media (min-width: 700px) and (max-width: 1100px) and (min-height: 521px) { .arena .seat, .arena .seat.xseat { width: 172px; } .game.many-players .arena .seat { width: 158px; } }
 
-/* ---- Wizard Extreme on the same shell: seals on the plaques, the pool in the action bar ---- */
+/* ---- Sealed Fate on the same shell: seals on the plaques, the pool in the action bar ---- */
 .arena .seat.xseat { grid-template-columns: minmax(0, 1fr) auto; width: 190px; padding: 5px 8px 6px; }
 .arena .xseat .xname { grid-column: 1; min-width: 0; font-size: 18px; }
 .arena .xseat .xpen { grid-column: 2; grid-row: 1; font-size: 16px; white-space: nowrap; }
@@ -1808,7 +1808,7 @@ button.level.medium.on { background: #24549c; }
 button.level.hard.on { background: #b3281c; }
 button.level.challenge.on { background: #442b74; color: var(--gold); }
 
-/* ---- the Wizard: his tile, his page, his entrance (summon.tsx, D-075) ---- */
+/* ---- the Sorcerer: his tile, his page, his entrance (summon.tsx, D-075) ---- */
 button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0, 0 0 22px 4px rgba(122, 76, 255, 0.55); }
 .boss-tile.secret .stars svg { fill: rgba(255, 255, 255, 0.22); }
 .boss-tile.secret .stars svg.on { fill: #ffd23f; }

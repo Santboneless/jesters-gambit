@@ -36,7 +36,7 @@ const FIRE: Ramp = ['#fff3a6', '#fcb935', '#f1701f', '#c5301f', '#7a1522'];
 const STEAM: Ramp = ['#ffffff', '#e8edf2', '#c3cedc', '#8d9ab0', '#55617a'];
 const EMBER: Ramp = ['#fffbe0', '#ffd98a', '#f39a2b', '#d9762e'];
 const INK = '#1d1622';
-/** A boss without a colour of its own (the Jester, the Wizard). */
+/** A boss without a colour of its own (the Jester, the Sorcerer). */
 const NO_SUIT: Tint = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6dcf2' };
 const YOURS: Tint = { main: '#c98a2b', dark: '#6b3f14', light: '#ffd873', tint: '#fff2b0' };
 const YOURS_TOO: Tint = { main: '#3d6fc4', dark: '#1c3568', light: '#9cc3ff', tint: '#e3eeff' };

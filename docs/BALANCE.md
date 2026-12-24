@@ -12,7 +12,7 @@ When a game on the server ends, it appends **one JSON line** to `metrics.jsonl`,
 | `metrics.players`, `mode`, `preset`, `deckSize`, `rounds`, `modifiers` | The configuration |
 | `metrics.bids`, `metrics.bidsByHand` | Bid distribution: how many bids were 0, 1 and 2+, overall and per hand size |
 | `metrics.exact`, `bidCount`, `zeroExact`, `zeroBids` | Bid accuracy, overall and for zero bids (under chaos a bid counts as exact when its holder hit it) |
-| `metrics.trickWins` | Trick winners: Wizard, trump, lead colour, or Jester (only Jesters in the trick) |
+| `metrics.trickWins` | Trick winners: Sorcerer, trump, lead colour, or Jester (only Jesters in the trick) |
 | `metrics.finalScores`, `scoreSpread`, `scoreStdDev`, `leaderChanges`, `winnerSeat` | Fairness: final scores by seat, how far apart they are, how often the lead changed |
 | `pacing.durationMs`, `avgMoveMs`, `avgRoundMs` | Round pacing: the whole game, a move, a round |
 | `pacing.avgDowntimeMs` | Downtime: how long a human waits between two of their own moves in a round |
@@ -29,7 +29,7 @@ The survey part of §9 ("fun", "too long?") still needs people: use the playtest
 
 **Run of 4 Nov 2026: 20 games per configuration, medium bots.**
 
-| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Wizard / trump / lead | Avg score spread | Leader changes |
+| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Sorcerer / trump / lead | Avg score spread | Leader changes |
 |---|---|---|---|---|---|---|---|
 | 4 players, original 60 | 60 cards, 15 rounds | 21% / 33% / 46% | 57% | 75% | 26% / 30% / 45% | 256 | 3.3 |
 | 6 players, original 60 | 60 cards, 10 rounds | 69% / 12% / 20% | 69% | 69% | 36% / 25% / 39% | 176 | 2.9 |
@@ -39,7 +39,7 @@ The survey part of §9 ("fun", "too long?") still needs people: use the playtest
 | 12 players, fewer specials | 120 cards, 10 rounds | 83% / 15% / 2% | 78% | 78% | 34% / 31% / 36% | 144 | 2.7 |
 
 **What it suggests (to check with people):**
-- With many players, **Wizards decide a large share of tricks**: about half at 12 players with the balanced deck, two thirds with "more specials". "Fewer specials" brings the share back near the 6-player game, where ordinary trump and lead-colour play still matter.
+- With many players, **Sorcerers decide a large share of tricks**: about half at 12 players with the balanced deck, two thirds with "more specials". "Fewer specials" brings the share back near the 6-player game, where ordinary trump and lead-colour play still matter.
 - **Bids get small and safe** as the table grows: three quarters of all bids are 0 at 12 players, and bots hit them more often than in the 4-player game. That may feel less tense; a scoring or bidding tweak for big tables is one of the open questions in the design notes.
 - Scores stay closer together at 12 players (smaller spread), with about as many lead changes as in small games.
 
@@ -100,8 +100,27 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 | Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
 | Mortimer | 63% / 93% | 28% / 72% | 40% / 60% | 21% / 35% |
 | The Jester | 62% / 84% | 36% / 68% | 39% / 55% | 15% / 16% |
-| The Wizard (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
+| The Sorcerer (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
 
-Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Wizard is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
+Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Sorcerer is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
-Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+
+## 5. Bots on the rating scale
+
+After two minutes in the queue, bots fill a ranked table (D-103), so they need ratings that are true. `node tools/balance/ratings.ts play [seconds] [seed]` lets the levels, and mixtures of two of them, play ranked matches (four seats, ten rounds) at tables drawn at random; `… fit` turns the places into ratings. 6160 matches, 24 December 2026:
+
+| Bot | Rating | ± (95%) |
+|---|---|---|
+| Easy | 944 | 13 |
+| Medium in 20% of decisions, else easy | 979 | 13 |
+| Medium in 40% | 1028 | 13 |
+| Medium in 60% | 1083 | 13 |
+| Medium in 80% | 1140 | 11 |
+| Medium | 1200 | fixed |
+| Hard in 50% of decisions, else medium | 1240 | 12 |
+| Hard | 1287 | 12 |
+
+Every step up is larger than its uncertainty, and one number per bot describes the results well: hard came before easy in 88.5% of matches (the ratings say 87.8%), medium before easy in 83.1% (81.4%).
+
+**Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.

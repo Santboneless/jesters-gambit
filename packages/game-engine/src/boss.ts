@@ -218,10 +218,10 @@ export const BOSSES: readonly Boss[] = [
     },
   },
   {
-    id: 'wizard', name: 'The Wizard', title: 'who dealt the first card', card: 'wizard', secret: true,
-    strategy: 'He thinks every card through and remembers them all. Expect Wizards everywhere, and do not celebrate when he falls: the worst comes after that.',
+    id: 'wizard', name: 'The Sorcerer', title: 'who dealt the first card', card: 'wizard', secret: true,
+    strategy: 'He thinks every card through and remembers them all. Expect Sorcerers everywhere, and do not celebrate when he falls: the worst comes after that.',
     twists: [
-      { title: 'Eight Wizards', text: 'The deck holds eight Wizards instead of four. Even your best card may not be safe.' },
+      { title: 'Eight Sorcerers', text: 'The deck holds eight Sorcerers instead of four. Even your best card may not be safe.' },
       { title: 'Second life', text: 'When his life runs out for the first time he rises again with more than half of it, and brings chaos: from then on every hand passes to the left after the bids, and every blow counts one and a half times, for both of you.' },
     ],
     heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 245, boss: 125 },
