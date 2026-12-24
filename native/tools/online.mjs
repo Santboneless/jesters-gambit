@@ -69,7 +69,7 @@ for (const run of runs) {
     const [word, ...rest] = line.split(' ');
     if (word === 'sit') browser(rest[0], rest[1]);
     else if (word === 'rename') rename.get(rest[0])(rest[1]);
-    else if (word === 'crash') { await server.crash(); setTimeout(() => server.restart(), 700); }
+    else if (word === 'crash') { await server.crash(); setTimeout(() => server.restart(), Number(rest[0] ?? 700)); }
     else console.log(line);
   }
   code = tests.exitCode ?? (await new Promise((r) => tests.once('exit', r)));

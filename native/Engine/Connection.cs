@@ -12,6 +12,8 @@ public enum Line { Connecting, Open, Reconnecting }
 public sealed class Connection : IDisposable {
     /// <summary>No server says more at once.</summary>
     const int Most = 4 << 20;
+    /// <summary>Nor so much that nobody has looked at yet.</summary>
+    const int Waiting = 5000;
     /// <summary>A free server that sleeps takes up to a minute to wake up.</summary>
     static readonly TimeSpan patience = TimeSpan.FromSeconds(90);
     /// <summary>The server says something every 25 seconds. After this long without a word the line is dead, even if nobody has noticed (a laptop that slept).</summary>
@@ -102,6 +104,7 @@ public sealed class Connection : IDisposable {
                 Said? what;
                 try { what = Wire.Read(whole.GetBuffer().AsMemory(0, (int)whole.Length)); } catch (FormatException e) { what = new Said.Unreadable(e.Message); }
                 // At once, also while the window is minimised: some servers go to sleep when nobody says anything.
+                if (said.Count > Waiting) return;
                 if (what is Said.Ping) words.TryWrite(Wire.Pong()); else if (what is not null) said.Enqueue((what, null));
             }
         } catch (Exception e) when (e is WebSocketException or OperationCanceledException or IOException or InvalidOperationException) { }

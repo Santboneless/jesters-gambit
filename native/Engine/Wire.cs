@@ -53,10 +53,34 @@ public static class Wire {
     static readonly string[] levels = ["easy", "medium", "hard"];
 
     /// <summary>A name from somebody else: no line breaks, nothing invisible, no curly brackets (they colour words on the screen), and not too long.</summary>
-    public static string Clean(string? name) {
-        var s = new string([.. (name ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator)).Select(c => c switch { '{' => '(', '}' => ')', _ => c })]).Trim();
-        return s.Length == 0 ? "?" : s.Length <= NameMax ? s : s[..(char.IsHighSurrogate(s[NameMax - 1]) ? NameMax - 1 : NameMax)];
+    public static string Clean(string? name, int most = NameMax) {
+        var s = new string([.. Whole(name ?? "").Where(c => !char.IsControl(c) && char.GetUnicodeCategory(c) is not (System.Globalization.UnicodeCategory.Format or System.Globalization.UnicodeCategory.LineSeparator or System.Globalization.UnicodeCategory.ParagraphSeparator)).Select(c => c switch { '{' => '(', '}' => ')', _ => c })]).Trim();
+        return s.Length == 0 ? "?" : s.Length <= most ? s : s[..(char.IsHighSurrogate(s[most - 1]) ? most - 1 : most)];
     }
+    /// <summary>Without halves of characters: an emoji is two of them, and somebody may have cut in between.</summary>
+    static string Whole(string s) {
+        var whole = new StringBuilder(s.Length);
+        for (int i = 0; i < s.Length; i++) {
+            if (!char.IsSurrogate(s[i])) whole.Append(s[i]);
+            else if (i + 1 < s.Length && char.IsSurrogatePair(s[i], s[i + 1])) whole.Append(s, i++, 2);
+        }
+        return whole.ToString();
+    }
+    /// <summary>A text that people have written. .NET refuses one with half a character in it, the browser doesn't.</summary>
+    internal static string? Loose(JsonElement e) {
+        try { return e.GetString(); } catch (InvalidOperationException) when (e.ValueKind == JsonValueKind.String) {
+            var raw = e.GetRawText();
+            var s = new StringBuilder(raw.Length);
+            for (int i = 1; i < raw.Length - 1; i++) {
+                if (raw[i] != '\\') s.Append(raw[i]);
+                else if (raw[++i] == 'u') { s.Append((char)Convert.ToInt32(raw.Substring(i + 1, 4), 16)); i += 4; }
+                else s.Append(raw[i] switch { 'n' or 'r' or 't' or 'b' or 'f' => ' ', var c => c });
+            }
+            return Whole(s.ToString());
+        }
+    }
+    /// <summary>Something short that has to be there: an id, a token.</summary>
+    internal static string Key(JsonElement e) => e.GetString() is { Length: > 0 and <= 200 } s ? s : throw new FormatException("no name for it, or an endless one");
 
     // ---- what comes in --------------------------------------------------------------------------------
     /// <summary>A message; null if it is of a kind this version doesn't know (a newer server). Throws a FormatException if it can't be read.</summary>
@@ -64,18 +88,21 @@ public static class Wire {
         try {
             using var doc = JsonDocument.Parse(json);
             var m = doc.RootElement;
-            string Text(string name) => m.GetProperty(name).GetString()!;
+            string Text(string name) => Key(m.GetProperty(name));
+            static string CodeOf(string code) => code.Length <= 8 && code.All(char.IsAsciiLetterOrDigit) ? code : throw new FormatException("no code of a room");
+            static string Words(JsonElement e) => Loose(e) is { } s ? Clean(s, 300) : throw new FormatException("an error without words");
             return Text("t") switch {
-                "joined" => new Said.Joined(Text("code"), Text("playerId"), Text("token")), "room" => new Said.RoomIs(ReadRoom(m.GetProperty("room"))), "game" => ReadGame(m),
-                "error" => new Said.Refused(Text("code"), Text("message"), m.TryGetProperty("actionId", out var a) ? a.GetString() : null), "left" => new Said.Left(), "ping" => new Said.Ping(), _ => null,
+                "joined" => new Said.Joined(CodeOf(Text("code")), Text("playerId"), Text("token")), "room" => ReadRoom(m.GetProperty("room")) is var r && CodeOf(r.Code) == r.Code ? new Said.RoomIs(r) : null, "game" => ReadGame(m),
+                "error" => new Said.Refused(Text("code"), Words(m.GetProperty("message")), m.TryGetProperty("actionId", out var a) ? a.GetString() : null), "left" => new Said.Left(), "ping" => new Said.Ping(), _ => null,
             };
         } catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or IndexOutOfRangeException or OverflowException) { throw new FormatException(e.Message, e); }
     }
     static Said.GameIs ReadGame(JsonElement m) {
         var view = m.GetProperty("view");
         double? next = m.TryGetProperty("nextRoundInMs", out var ms) ? ms.GetDouble() : null;
-        var id = m.TryGetProperty("gameId", out var name) ? name.GetString() : null;
+        var id = m.TryGetProperty("gameId", out var name) && name.ValueKind != JsonValueKind.Null ? Key(name) : null;
         int[] away = m.TryGetProperty("botRounds", out var rounds) ? [.. rounds.EnumerateArray().Select(r => r.GetInt32())] : [];
+        if (away.Length > Setup.MaxRounds) throw new FormatException($"{away.Length} rounds played by a bot");
         if (view.ValueKind == JsonValueKind.Null) return new(null, -1, false, next, id, away);
         if (view.GetProperty("kind").GetString() == "extreme") return new(null, -1, true, next, id, away);
         var (game, you) = Game.Seen(view);
@@ -83,9 +110,10 @@ public static class Wire {
     }
     static RoomView ReadRoom(JsonElement r) {
         static bool Is(JsonElement of, string name) => of.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
-        return new(r.GetProperty("code").GetString()!, r.GetProperty("status").GetString() == "inGame", [.. r.GetProperty("players").EnumerateArray().Select(p => {
+        if (r.GetProperty("players").GetArrayLength() > Setup.MaxPlayers) throw new FormatException("more players than chairs");
+        return new(Key(r.GetProperty("code")), r.GetProperty("status").GetString() == "inGame", [.. r.GetProperty("players").EnumerateArray().Select(p => {
             int bot = p.TryGetProperty("bot", out var level) && level.ValueKind == JsonValueKind.String ? Array.IndexOf(levels, level.GetString()) : -2;
-            return new RoomPlayer(p.GetProperty("id").GetString()!, Clean(p.GetProperty("name").GetString()), Is(p, "connected"), Is(p, "isHost"), bot == -2 ? null : (Level)Math.Max(0, bot), Is(p, "standIn"), Is(p, "ready"), Is(p, "nameTaken"));
+            return new RoomPlayer(Key(p.GetProperty("id")), Clean(Loose(p.GetProperty("name"))), Is(p, "connected"), Is(p, "isHost"), bot == -2 ? null : (Level)Math.Max(0, bot), Is(p, "standIn"), Is(p, "ready"), Is(p, "nameTaken"));
         })], ReadRules(r.GetProperty("settings")));
     }
     static readonly string[] known = [.. Game.ModNames, "preset", "extraColours", "cardsPerColour", "rounds", "short", "forbidBidSumEqualsHandSize", "trumpRule", "mayTrumpInsteadOfFollowing", "colourAfterWizardLead", "game"];
@@ -182,7 +210,8 @@ public static class Wire {
         }
         if (!Uri.TryCreate(t, UriKind.Absolute, out var url) || url.Scheme is not ("http" or "https") || (!url.Host.Contains('.') && url.Host != "localhost")) return null;
         var room = url.Query.TrimStart('?').Split('&').FirstOrDefault(q => q.StartsWith("room=", StringComparison.Ordinal))?[5..] ?? "";
-        return (url.GetLeftPart(UriPartial.Authority), Code(Uri.UnescapeDataString(room)));
+        // Never what stands before an @: "https://jest.example.com@evil.example" is evil.example, and has to look like it.
+        return ($"{url.Scheme}://{url.IdnHost}{(url.IsDefaultPort ? "" : $":{url.Port}")}", Code(Uri.UnescapeDataString(room)));
     }
     /// <summary>A room's code as it is typed: capitals and digits, at most four.</summary>
     public static string Code(string typed) { var c = new string([.. typed.ToUpperInvariant().Where(char.IsAsciiLetterOrDigit)]); return c.Length > CodeLength ? c[..CodeLength] : c; }

@@ -20,6 +20,11 @@ click follow
 until create
 wait 200
 shot o3-home
+# Something endless on the clipboard.
+clip 10000
+click paste
+quick 500
+shot o3b-long-paste
 click code
 type abcd
 click join
@@ -55,11 +60,31 @@ click guide
 wait 300
 key esc
 until ready
-say crash
-wait 400
+# Teams with four, then a fifth comes: the room says why it can't begin, and they can be switched off.
+click remove:*
+wait 300
+click more
+click mod:Teams
+click done
+wait 300
+rules HalfBlind, Teams
+click bot:Easy
+wait 500
+shot o8b-teams-of-five
+click more
+click mod:Teams
+click done
+wait 500
+rules HalfBlind
+# Rules that are changed while the line is lost, just before it is back.
+say crash 3000
+wait 2600
 shot o9-line-lost
-until start
-wait 2500
+click more
+click mod:Chaos
+click done
+wait 6000
+agree
 shot o10-back-again
 click more
 click mod:SideBets
@@ -94,6 +119,8 @@ wait 500
 shot o16-line-lost
 wait 2500
 shot o17-back-at-the-table
+wrong The server speaks another version of the game. Is there a newer one of this program?
+shot o17b-something-wrong
 click menu
 wait 200
 shot o18-menu
