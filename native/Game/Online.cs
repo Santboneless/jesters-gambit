@@ -229,6 +229,8 @@ public sealed class Lobby : OnlinePage {
         if (Net.Mine?.Name is { } now && now != was) name = was = now;
         if (ReferenceEquals(room, seen)) return;
         seen = room;
+        // Nobody should wait for somebody who can't play that game.
+        if (room.Rules.Extreme && !room.InGame && Net.Mine is { Ready: true }) Net.Send(Wire.Ready(false));
         o.Players = Math.Max(Setup.MinPlayers, room.Players.Length);
         if (room.Rules == asked || Ui.Now - askedAt > 3000) asked = null;
         if (asked is null) o.Take(room.Rules);
@@ -248,7 +250,7 @@ public sealed class Lobby : OnlinePage {
         bool enter = Ui.Input("name", new(X, y, 270, 43), ref name, Save.NameMax, "Your name"), other = name.Trim().Length > 0 && name.Trim() != me.Name;
         if (Ui.Button("rename", new(X + 280, y, 128, 43), "Change", Desktop.Look.Paper, other, 19) || (enter && other)) { App.Save.Name = name; Net.Send(Wire.Rename(name.Trim())); }
         y += 54;
-        if (Ui.Button("ready", new(X, y, 408, 46), "", me.Ready ? Desktop.Look.Wood : Desktop.Look.Gold, !me.NameTaken, inside: (b, c) => {
+        if (Ui.Button("ready", new(X, y, 408, 46), "", me.Ready ? Desktop.Look.Wood : Desktop.Look.Gold, !me.NameTaken && !room.Rules.Extreme, inside: (b, c) => {
             var text = me.Ready ? "I'm ready (press to undo)" : "I'm ready";
             D.Text(text, b.Cx + (me.Ready ? 14 : 0), b.Cy, 21, c, .5f);
             if (me.Ready) Ui.Tickmark(new(b.Cx - D.Width(text, 21) / 2 - 18, b.Cy - 11, 22, 22));
@@ -261,7 +263,8 @@ public sealed class Lobby : OnlinePage {
         y = Top + 124;
         if (room.Rules.Extreme) {
             y += D.Para("This room is set to Wizard Extreme. That game is only in the browser and in the first desktop program so far. Here you can't play it.", right, y, 408, 19, Crimson, 1.15f) + 12;
-            if (host) { if (Ui.Button("classic", new(right, y, 408, 46), "Play the classic game")) Ask(room.Rules with { Extreme = false }); } else D.Para("The host can change it.", right, y, 408, 19, Muted);
+            if (room.InGame) D.Para("The game is running. Leave the room, and a bot plays for you.", right, y, 408, 19, Muted, 1.15f);
+            else if (host) { if (Ui.Button("classic", new(right, y, 408, 46), "Play the classic game")) Ask(room.Rules with { Extreme = false }); } else D.Para("The host can change it.", right, y, 408, 19, Muted);
         } else {
             y += D.Para(Theme.Say(sheet.Deck()), right, y, 408, 18, Muted, 1.15f) + 12;
             if (host) y += sheet.Length(right, y);

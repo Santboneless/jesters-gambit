@@ -47,6 +47,7 @@ public sealed partial class Table {
         (scoresWere, scoresAt) = ([.. g.Scores], -1e9);
         if (g.Phase is Phase.Bidding or Phase.ChooseTrump && g.Bids.All(b => b is null)) return; // a round begins as always
         (herald, roundAt) = (null, -1e9);
+        (revealed, revealEnd) = (TrumpKey, -1e9); // trump has been turned up before
     }
     /// <summary>A move of yours: the server makes it, and shows what became of it.</summary>
     void Ask(Move m) {

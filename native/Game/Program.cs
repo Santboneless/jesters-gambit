@@ -364,7 +364,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   online (the online pages) · real [off] (time runs as on a clock: with a server) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -438,7 +438,6 @@ public sealed unsafe class App {
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
-                    case "online": app.Net.Enter(); Step(); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
                     case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;

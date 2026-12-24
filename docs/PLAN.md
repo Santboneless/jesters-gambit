@@ -18,7 +18,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Everything you can do alone: free play, story mode with entrances, daily deal, tutorial, statistics, both themes. Missing: online, Wizard Extreme (ASK-3) ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Wizard Extreme (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
@@ -51,12 +51,11 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 ## Add: what is still missing
 
-Step 3 of the C# version is done. The big one that is left there is online.
+All four steps of the C# version are done. Before it replaces the Electron program: TEST-1 and ASK-3.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
 | **NEW-13** | C#: the bosses' entrances in the Clockwork Court's own clothes | They have its names and characters, but still stone walls, torches and a banner. The browser has pipes, steam and brass (`FLAVOURS` in `bossentrance.tsx`), also a sound of its own: `Entrance.cs`, `entrances.mjs` | S |
-| **NEW-5** | C#: online | *Being worked on.* The same server and messages as the browser (`packages/shared-types`), so both can sit at one table. The messages and the line to the server are done and tested (D-120); so are the pages to open and join rooms, which no button leads to yet; next the table | L |
 | **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
 | **NEW-7** | Steampunk version of the music | Same tune and bars, other instruments: `tools/music/compose.py` | M |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |

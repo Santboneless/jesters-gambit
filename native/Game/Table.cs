@@ -553,9 +553,10 @@ public sealed partial class Table : IScreen {
     double revealEnd;
     int revealed = -1;
     double revealAt;
+    int TrumpKey => g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
     void Reveal() {
         if (before < revealEnd && now >= revealEnd && revealed >= 0 && !app.Calm) app.Sound.Play("chip"); // it has landed on its chip
-        int key = g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
+        int key = TrumpKey;
         if ((tutor is null ? g.Phase is Phase.ChooseTrump or Phase.Bidding : tutor.Shows("trump")) && key != revealed) {
             revealed = key;
             revealAt = now + (g.Trump.ByDealer || tutor is not null ? 0 : g.Wild is null ? 1600 : 2850);

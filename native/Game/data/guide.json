@@ -219,6 +219,25 @@
      ]
     },
     {
+     "id": "online",
+     "name": "Playing online",
+     "title": "Playing online",
+     "lessons": [],
+     "blocks": [
+      {
+       "list": [
+        "{b Play online} on the Solo page: one player creates a room and shares the {b invite link} (or the 4-letter room code). The link opens in a browser; to play here, paste it.",
+        "The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add {b bots} (easy, medium or hard).",
+        "Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page. If you are away for 15 seconds on your turn, a {b medium bot} plays for you until you return.",
+        "Switched device? Join the room again with the {b same name} to take your seat back.",
+        "Want to play alone, or try the rules first? {b Free play} on the Solo page.",
+        "In a game, the buttons at the top right open the {b scoreboard}, the {b sound}, the {b rules} of this table and the {b Menu}, which has the way out.",
+        "Lost track of whose turn it is? Every time the turn passes, a small {b turn wheel} turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right."
+       ]
+      }
+     ]
+    },
+    {
      "id": "keyboard",
      "name": "Keyboard",
      "title": "Keyboard",
@@ -245,7 +264,9 @@
      "title": "How they work",
      "lessons": [],
      "blocks": [
-      {"p":"When you set up a game in free play, press {b Additional game modes and options} to see them. Below the button you read what is on."},
+      {
+       "p": "When you set up a game (solo, or the host in an online lobby), press {b Additional game modes and options} to see them. Below the button you read what is on."
+      },
       {
        "list": [
         "Everything here is {b off unless ticked}, and the modes can be {b combined} (chapter 11 below).",
@@ -287,7 +308,7 @@
      "lessons": ["big"],
      "blocks": [
       {
-       "p": "With more than 6 players the 60-card deck is too small, so the game switches to the {b expanded mode}: a bigger deck with higher numbers and more Wizards and Jesters, and always {b 10 rounds} (round 10 deals 10 cards to everyone). In free play, choose 6 to 11 bots under {b Opponents}."
+       "p": "With more than 6 players the 60-card deck is too small, so the game switches to the {b expanded mode}: a bigger deck with higher numbers and more Wizards and Jesters, and always {b 10 rounds} (round 10 deals 10 cards to everyone). In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room."
       },
       {
        "table": [
@@ -419,7 +440,7 @@
        "head": true
       },
       {
-       "p": "Seats show the earlier bid (\"was 1\"). You can also choose that each player may be targeted at most once per round. \"Bids can't add up\" only applies to the bids as first placed.",
+       "p": "Seats show the earlier bid (\"was 1\"). The host can also choose that each player may be targeted at most once per round. \"Bids can't add up\" only applies to the bids as first placed.",
        "quiet": true
       }
      ]

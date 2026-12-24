@@ -2,7 +2,8 @@
 // tables with players who speak like the browser, and pulls the plug in the middle of the games.
 //   node native/tools/online.mjs            (after: dotnet build -c Release native/Tests)
 //   node native/tools/online.mjs --game PROGRAM [--shots FOLDER]     the same for the game itself: its robot visits the
-//                                                                    online pages (Tests/robot-online.txt)
+//                                                                    online pages (Tests/robot-online.txt), and at
+//                                                                    "again" the program is closed and started anew
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:net';
@@ -56,19 +57,25 @@ const arg = (name) => (process.argv.includes(name) ? process.argv[process.argv.i
 const here = (path) => fileURLToPath(new URL(path, import.meta.url));
 const stdio = ['ignore', 'pipe', 'inherit'];
 // The game gets a save file of its own, never yours.
-const tests = arg('--game')
-  ? spawn(arg('--game'), ['--size', '1366x768', '--robot', readFileSync(here('../Tests/robot-online.txt'), 'utf8').replaceAll('SERVER', server.url), '--shots', arg('--shots') ?? '.'], { stdio, env: { ...process.env, JESTERS_GAMBIT_DATA: mkdtempSync(join(tmpdir(), 'jg-online-')) } })
-  : spawn('dotnet', [here('../Tests/bin/Release/net8.0/JestersGambit.Tests.dll'), '--online', server.url], { stdio });
-const late = setTimeout(() => { console.log('WRONG it took more than two minutes'); wrong++; tests.kill(); }, 120_000);
-for await (const line of createInterface({ input: tests.stdout })) {
-  const [word, ...rest] = line.split(' ');
-  if (word === 'sit') browser(rest[0], rest[1]);
-  else if (word === 'rename') rename.get(rest[0])(rest[1]);
-  else if (word === 'crash') { await server.crash(); setTimeout(() => server.restart(), 700); }
-  else console.log(line);
+const env = { ...process.env, JESTERS_GAMBIT_DATA: mkdtempSync(join(tmpdir(), 'jg-online-')) };
+const runs = arg('--game')
+  ? readFileSync(here('../Tests/robot-online.txt'), 'utf8').replaceAll('SERVER', server.url).split(/^again$/m).map((script) => () => spawn(arg('--game'), ['--size', '1366x768', '--robot', script, '--shots', arg('--shots') ?? '.'], { stdio, env }))
+  : [() => spawn('dotnet', [here('../Tests/bin/Release/net8.0/JestersGambit.Tests.dll'), '--online', server.url], { stdio })];
+let code = 0;
+for (const run of runs) {
+  const tests = run();
+  const late = setTimeout(() => { console.log('WRONG it took more than two minutes'); wrong++; tests.kill(); }, 120_000);
+  for await (const line of createInterface({ input: tests.stdout })) {
+    const [word, ...rest] = line.split(' ');
+    if (word === 'sit') browser(rest[0], rest[1]);
+    else if (word === 'rename') rename.get(rest[0])(rest[1]);
+    else if (word === 'crash') { await server.crash(); setTimeout(() => server.restart(), 700); }
+    else console.log(line);
+  }
+  code = tests.exitCode ?? (await new Promise((r) => tests.once('exit', r)));
+  clearTimeout(late);
+  if (code !== 0) break;
 }
-const code = tests.exitCode ?? (await new Promise((r) => tests.once('exit', r)));
 ended = true;
-clearTimeout(late);
 await server.stop();
 process.exit(wrong || code !== 0 ? 1 : 0);

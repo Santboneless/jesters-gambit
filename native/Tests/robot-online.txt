@@ -3,7 +3,10 @@
 seed 11
 known
 real
-online
+key enter
+until online
+shot o0-solo
+click online
 wait 300
 shot o1-no-server
 click name
@@ -59,7 +62,6 @@ until start
 wait 2500
 shot o10-back-again
 click more
-click mod:HalfBlind
 click mod:SideBets
 click rounds
 type 3
@@ -99,6 +101,18 @@ click guide
 wait 500
 key esc
 wait 300
+# The program is closed in the middle of the game, and started again.
+again
+seed 12
+known
+real
+key enter
+until online
+shot o18b-solo
+click online
+until bid:0
+wait 300
+shot o18c-in-your-seat
 play
 wait 1500
 shot o19-the-end

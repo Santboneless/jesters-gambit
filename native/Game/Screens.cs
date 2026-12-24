@@ -153,7 +153,9 @@ public sealed class Solo(App app) : Page(app) {
     readonly DailyPanel daily = new(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
-        Head("Solo", "You against computer players, whenever you like.", "C# version, step 3 of 4");
+        Head("Solo", "You against computer players, whenever you like.");
+        // Online it is another game, but there is only one way in: this page is what the program begins with.
+        Press("online", new(X + Wide - 160 - 14 - 200, Top, 200, 44), App.Net.Seated ? "Back to your room" : "Play online", App.Net.Enter);
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
