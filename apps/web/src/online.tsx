@@ -1,4 +1,5 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
+import type { OpenRules } from './rules.tsx';
 import { CardFan } from './solomenu.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
@@ -16,6 +17,7 @@ import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
 import { say } from './art/theme.ts';
+import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
 import type { Card } from '@wizard/game-engine';
 
@@ -49,7 +51,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page?: 'base' | 'options') => void }) {
+export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenRules }) {
   const [status, setStatus] = useState<ConnectionStatus>('connecting');
   const [room, setRoom] = useState<RoomView | null>(null);
   const [view, setView] = useState<AnyView | null>(null);
@@ -150,7 +152,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: (page
   const over = view?.phase === 'gameOver';
   const menu: MenuOptions = {
     title: `Online game · room ${room.code}`,
-    onRules: () => onRules(view?.kind === 'extreme' ? 'options' : 'base'),
+    onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'base'),
     onMainMenu: () => send({ t: 'leave' }),
     ...(over
       ? {}
@@ -214,7 +216,7 @@ function Home({ send, error, connected, waking, onSolo, onRules }: {
   /** No connection yet after a few seconds: a free host is probably starting up (B4). */
   waking: boolean;
   onSolo: () => void;
-  onRules: (page?: 'base' | 'options') => void;
+  onRules: OpenRules;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
@@ -313,7 +315,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
   isHost: boolean;
   send: (m: ClientMessage) => void;
   error: string | null;
-  onRules: (page?: 'base' | 'options') => void;
+  onRules: OpenRules;
 }) {
   const [copied, setCopied] = useState(false);
   /** The clipboard is blocked (e.g. no HTTPS): show the link to copy by hand. */
@@ -356,6 +358,7 @@ function Lobby({ room, me, isHost, send, error, onRules }: {
           <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
         </div>
       </header>
+      <LobbyTip onLearn={() => onRules('tutorial', 'goal')} />
 
       <div className="setup-cols">
       {/* Your name and "I'm ready" first: the one thing everyone in the room has to do. */}

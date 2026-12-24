@@ -585,7 +585,7 @@ h2.ribbon {
 }
 .chip:hover:not(:disabled) { background: #fff6dd; }
 .rules-section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 3px dashed var(--edge); scroll-margin-top: 20px; }
-.rules-section h2 { margin: 0; font-size: 32px; display: flex; align-items: center; gap: 12px; }
+.rules-section h3 { margin: 0; font-size: 32px; display: flex; align-items: center; gap: 12px; }
 .rules-num {
   display: inline-flex; width: 38px; height: 38px; flex: none; align-items: center; justify-content: center;
   background: #23304a; color: var(--gold); border: 3px solid var(--ink); font-size: 24px;
@@ -642,7 +642,7 @@ h2.ribbon {
 @media (max-width: 640px) {
   .rules-head h1 { font-size: 34px; }
   .rules-lead { font-size: 20px; }
-  .rules-section h2 { font-size: 26px; }
+  .rules-section h3 { font-size: 26px; }
   .rules-num { width: 32px; height: 32px; font-size: 22px; }
   .rules-section p, .rules-list { font-size: 20px; }
   .shot-frame { padding: 22px 6px 12px; gap: 8px; }
@@ -836,7 +836,7 @@ button.sb-btn.num { min-width: 40px; }
 .de-help { font-size: 16px; }
 .de-log { margin: 0; padding: 0; list-style: none; font-size: 16px; text-align: center; }
 .de-result { font-size: 13px; opacity: 0.8; }
-.chaos-cell { white-space: nowrap; font-size: 0.9em; }
+.chaos-cell small { display: block; max-width: 190px; margin-left: auto; text-wrap: balance; font-size: 0.72em; line-height: 1.15; color: var(--muted); }
 .team-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
 .team-score {
   display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 18px;
@@ -1036,12 +1036,19 @@ body.game-screen .tower { display: none; }
 .table.game.apart > .actionbar { margin-bottom: 0; }
 .table.game.extra-line { --more-h: calc(30px * var(--t, 1)); }
 .table.game.has-coach { --line-h: calc(84px * var(--t, 1)); --more-h: 0px; }
-.table.game.no-wheel { --wheel-h: 0px; --line-h: calc(104px * var(--t, 1)); }
+.table.game.no-wheel { --wheel-h: 0px; --line-h: calc(110px * var(--t, 1)); }
+.table.game.extreme.no-wheel { --line-h: calc(138px * var(--t, 1)); } /* the pool below his words */
 .table.game > * { grid-column: 1; }
 /* The end of a lesson: the results lie over table and action bar, the Jester speaks where your cards were. */
 .table.game.coach-end > .actionbar { grid-row: -2; align-self: center; --wheel-h: 0px; min-height: 0; }
 .coach-end .hand.dock { visibility: hidden; }
 .coach-end .table-overlay { grid-row: 2 / -2; }
+/* Phones: his words are higher than your cards were. They reach up over the row above, so that the table keeps its size. */
+@media (max-width: 699px) and (min-height: 521px) {
+  .table.game.coach-end > .actionbar { grid-row: -3 / -1; align-self: end; }
+  .coach-end .table-overlay { margin-bottom: 72px; }
+}
+@media (max-width: 360px) and (min-height: 521px) { .coach-end .table-overlay { margin-bottom: 116px; } }
 .table.game.has-duel { --bar-h: auto; }
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
@@ -1054,12 +1061,14 @@ body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16p
 }
 
 /* ---- top bar ---- */
-.game .topbar, .battle-bar { background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px; }
+/* No bar: every piece is a sheet of its own in front of the room (D-095), as high as before. Shadows make the sheets, because they take no room. */
 .game .topbar {
   display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); justify-content: flex-start;
-  padding-bottom: var(--sp-2); border-bottom: 3px solid var(--edge);
+  padding-bottom: calc(var(--sp-2) + 3px);
 }
+.game .round, .battle-bar { --sheet: 5px; --line: 3px; background: var(--paper-light); box-shadow: 0 0 0 var(--sheet) var(--paper-light), 0 0 0 calc(var(--sheet) + var(--line)) var(--ink), 0 4px 0 calc(var(--sheet) + var(--line)) var(--ink); }
 .game .round { font-size: var(--fs-l); white-space: nowrap; }
+@media (min-width: 1100px) { .game .topbar .round { margin-left: 4px; padding: 0 5px; } }
 .game .bar-extra { margin-left: auto; }
 .game .bar-extra .menu-btn { min-height: 40px; padding: 4px 12px; font-size: 18px; }
 
@@ -1232,6 +1241,7 @@ button.mod-more {
 }
 .actionbar h2.trick-note { color: var(--crimson-dark); }
 .next-trick { font-size: 18px; }
+.unsaid { visibility: hidden; } /* it has its place already, but the last card is still in the air */
 .table-note { color: var(--muted); }
 
 .topbar .team-strip { gap: 6px; }
@@ -1241,13 +1251,13 @@ button.mod-more {
 /* round summary / game over: a panel over the table area */
 .table-overlay {
   position: absolute; inset: 0; grid-column: 1; grid-row: 2 / 3; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
-  background: rgba(26, 29, 51, 0.42); animation: overlay-dim 0.15s ease-out;
 }
+/* What lies behind it gets darker: the whole room (tablescene.css), so that no edge runs through it, and the plates. */
+.table.game:has(> .table-overlay) > .arena { filter: brightness(0.62) saturate(0.8); }
 .table-overlay.whole { grid-row-end: -1; }
 .has-banner .table-overlay { grid-row-start: 3; }
 .has-banner .table-overlay:not(.whole) { grid-row-end: 4; }
-/* The summary comes in opaque: only the backdrop fades; the panel pops in at full opacity. */
-@keyframes overlay-dim { from { background-color: rgba(26, 29, 51, 0); } }
+/* The summary comes in opaque: only what is behind it fades; the panel pops in at full opacity. */
 .table-overlay .overlay-panel { animation: overlay-pop 0.16s ease-out; }
 @keyframes overlay-pop { from { transform: translateY(8px) scale(0.98); } }
 .overlay-panel {
@@ -1284,7 +1294,7 @@ button.mod-more {
 .action-main > .mod-hint { max-width: none; }
 .actionbar .bids.many { gap: 4px; }
 .actionbar .bids.many button.bid { min-width: calc(40px * var(--t, 1)); padding-inline: 4px; }
-.action-main > .coach { flex: 0 1 min(900px, 100%); }
+.action-main > .coach { flex: 1 1 min(560px, 100%); max-width: calc(900px * var(--t, 1)); } /* buttons and small panels find room beside it */
 .action-main > p { margin: 0; }
 .action-main > h2, .action-main > .follow-note { min-height: calc(48px * var(--t, 1)); display: flex; align-items: center; justify-content: center; }
 .action-main:empty { display: none; }
@@ -1343,12 +1353,13 @@ button.mod-more {
   /* --hand-boost (table.tsx): bigger cards when you hold only a few, so the dock fills its row. */
   .table.game { --hand-zoom: calc(0.44 * var(--hand-boost, 1)); --trick-zoom: 0.5; gap: 6px; }
   .game.many-players { --trick-zoom: 0.36; }
-  .game .topbar { gap: 6px 8px; padding-bottom: 6px; }
+  .game .topbar { gap: 6px 8px; padding-bottom: 9px; }
+  .game .round, .battle-bar { --sheet: 2px; --line: 2px; }
   .game .round { font-size: 20px; }
   .game .bar-extra .menu-btn { font-size: 16px; padding: 4px 10px; }
   .trump-chip-label { display: none; }
   .trump-chip .trump-pic, :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { zoom: 0.23; margin: 0 8px 0 0; }
-  .trump-chip > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
+  .trump-chip:has(> .trump-pic) > svg { display: none; } /* the picture shows the symbol; round, trump, Rules and Menu fit one line */
   button.trump-chip { min-height: 36px; padding: 2px 8px 2px 4px; font-size: 16px; }
   .trump-chip .trump-name { font-size: 16px; max-width: 3.8em; white-space: normal; line-height: 1; text-align: left; }
   .bid-meter { font-size: 15px; padding: 2px 8px; gap: 4px; min-height: 32px; }
@@ -1434,6 +1445,12 @@ button.mod-more {
   .table.game.extra-line { --more-h: 20px; }
   .table.game.has-coach { --line-h: 150px; }
   .table.game.has-coach.no-wheel { --line-h: 214px; }
+  .table.game.extreme.has-coach.no-wheel { --line-h: 242px; }
+  /* Two lines for the top bar in every lesson, so that everybody has a place at the table. */
+  .has-coach .bid-meter { min-width: 0; }
+  .has-coach .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
+  .has-coach.extreme .topbar .mod-badges { order: 1; }
+  .has-coach .topbar:has(.team-strip) .mod-badges { display: none; } /* the two teams say it */
   .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
   .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .action-main { grid-column: 1 !important; gap: 4px; }
@@ -1474,7 +1491,7 @@ button.mod-more {
 /* Phones on their side: hardly any height, so one line of words and smaller cards. */
 @media (max-height: 520px) and (min-width: 560px) {
   .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.29; }
-  .game .topbar { padding-bottom: 3px; }
+  .game .topbar { padding-bottom: 6px; }
   .actionbar .action-main { padding: 0 12px; }
   .action-main > h2 { flex: 0 1 auto; }
   .arena.strip .trick { padding: 0; }
@@ -1716,7 +1733,7 @@ button.lesson.done .rules-num { background: #2f6b2f; color: #fff; }
 .rules-table.left td { text-align: left; vertical-align: top; }
 
 /* The teacher sits in the action bar; its height stays the same whatever he says, so the table doesn't jump. */
-.coach { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; width: min(900px, 100%); min-height: 92px; text-align: left; }
+.coach { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 10px 16px; width: min(900px, 100%); min-height: calc(104px * var(--t, 1)); text-align: left; }
 .actionbar.coached { grid-template-columns: minmax(0, 1fr); }
 .actionbar.coached .action-main, .actionbar.coached .wheel-slot { grid-column: 1; }
 .coach-face { width: 74px; height: 74px; overflow: hidden; border: 3px solid var(--ink); background: #2a2030; box-shadow: var(--shadow-drop-s); }
@@ -1743,6 +1760,22 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 @keyframes point-card { to { outline-color: #fff2b0; box-shadow: 0 0 16px 4px var(--gold); } }
 .bid.pointed, .pointed .trump-chip { outline: 4px solid var(--gold); outline-offset: 2px; }
 @keyframes point { to { translate: 0 6px; } }
+/* What he explains in the lessons of the additional modes (`look-…` on the table, `pointed` on a plate or a button). */
+:is(.look-mode .mod-badge, .look-teams .team-strip, .look-pool .xpool .xseal, .look-face-down .facedown, .look-bet .seat:has(.sb-marker), .seat.pointed, .sb-btn.pointed, .xpredict .primary.pointed) {
+  outline: 4px solid var(--gold); outline-offset: 2px; animation: point-at 0.7s ease-in-out infinite alternate;
+}
+:is(.seat, .sb-btn).pointed::after { display: none; } /* the frame is enough: an arrow would cover what is above */
+@keyframes point-at { to { outline-color: #fff2b0; box-shadow: 0 0 16px 4px var(--gold); } }
+@media (prefers-reduced-motion: reduce) { .has-coach :is(.mod-badge, .team-strip, .xseal, .facedown, .seat, .pointed) { animation: none !important; } }
+/* The Jester explains it, so the panels do without their own explanations and lie beside his words. */
+.has-coach :is(.de-help, .de-title, .mod-hint, .sb-title .muted) { display: none; }
+.has-coach .action-main > :is(.side-bet, .de-panel) { flex: 0 0 auto; }
+@media (max-width: 699px) { .has-coach .action-main > :is(.side-bet, .de-panel) { flex-basis: 100%; } }
+.has-coach .de-panel:not(:has(> :is(.de-log, .sb-row))) { display: none; }
+/* The words have a row of their own, so "Pip leads the first trick" stays on the table. */
+.has-coach .arena.ring .table-note { top: 50%; bottom: auto; }
+.has-coach.extreme .action-main > .coach { flex-basis: min(900px, 100%); } /* the pool below it, with the seals to give back */
+button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
 @media (max-width: 699px), (max-height: 520px) {
   .lesson-text { font-size: 16px; }
   .lesson-text b { font-size: 20px; }
@@ -1752,7 +1785,20 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
   .coach-say::before { top: 24px; }
   .coach-next { grid-column: 1 / -1; justify-self: center; min-height: 40px; padding: 6px 22px; }
 }
-@media (max-height: 520px) { .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; } .coach-next { grid-column: auto; } }
+@media (max-width: 360px) {
+  .prompt p.coach-say { font-size: 15px; line-height: 1.25; }
+  .coach-face { width: 40px; height: 40px; }
+  .has-coach.extreme .topbar .mod-badges { order: 4; }
+  .has-coach.extreme .xpool > .muted:last-child { display: none; }
+}
+@media (max-height: 520px) {
+  .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; }
+  .coach-next { grid-column: auto; }
+  .table.game.has-coach.no-wheel { --line-h: 74px; --more-h: 0px; }
+  .table.game.extreme.has-coach.no-wheel { --line-h: 96px; }
+  .coach-end .overlay-panel { padding: 6px; }
+  .coach-end .overlay-panel .ribbon { display: none; } /* room for the results */
+}
 @media (prefers-reduced-motion: reduce) { .prompt p.coach-say, .coach.no .coach-say, .pointed::after, .hand.dock .cardbtn.pointed { animation: none; } }
 
 /* ---- trump comes up in the middle (trumpreveal.tsx, D-080) ---- */
@@ -1803,9 +1849,10 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 .trick figure.best .cardwrap { outline: 4px solid var(--gold); outline-offset: 1px; animation: best-glow 1.5s ease-in-out infinite; }
 .arena .trick figure.best figcaption { background: var(--gold); color: var(--ink); }
 @keyframes best-glow { 0%, 100% { box-shadow: 0 0 10px 2px rgba(244, 196, 66, 0.55); } 50% { box-shadow: 0 0 26px 9px rgba(244, 196, 66, 0.9); } }
-.winning-tag { position: absolute; z-index: 5; pointer-events: none; translate: -50% -90%; }
-.winning-tag.low { translate: -50% -70%; z-index: 998; }
+.winning-tag { position: absolute; z-index: 1000; /* also in front of a character that is out of its card (999): a last card that wins would hide it */ pointer-events: none; translate: -50% -90%; }
+.winning-tag.low { translate: -50% -70%; }
 .winning-tag.there { transition: left 0.34s cubic-bezier(0.4, 0, 0.3, 1), top 0.34s cubic-bezier(0.4, 0, 0.3, 1); }
+.winning-tag.final { transition: none; } /* never "Wins!" on its way across somebody else's card */
 .winning-in {
   display: inline-flex; align-items: center; gap: 4px; padding: 0 9px 1px 6px; white-space: nowrap; font-size: 17px; font-weight: 700; line-height: 24px;
   color: var(--ink); background: linear-gradient(#ffe48a 0 48%, var(--gold) 48%); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(15, 11, 9, 0.6);

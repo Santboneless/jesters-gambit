@@ -4,7 +4,7 @@ import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
-import type { Card, CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
+import type { Card, CompletedTrick, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -22,7 +22,7 @@ import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
-import { atTable, BidPips, BotBadge, CARD_LAND_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
+import { atTable, BidPips, BotBadge, CARD_LAND_MS, TRICK_SAID_MS, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 
 type Props = {
@@ -66,11 +66,13 @@ export type Coach = {
   button?: { label: string; go: () => void };
   /** He holds the table (a word is coming, or being said). */
   holds: boolean;
-  /** What he points at: a card id, a bid, or the trump chip. */
-  point?: string | number | 'trump';
+  /** The move he points at: the table finds the button for it, one after the other where it takes several. */
+  point?: LessonMove;
+  /** What he points at while he explains: a place at the table, or the plates of these players. */
+  look?: Look;
   /** He says no: the bubble shakes. */
   no?: boolean;
-  /** "Lesson 2 / 7", in place of the round. */
+  /** "Lesson 2 / 7", in place of the round. Short, so that the top bar keeps its lines on phones; the badge names the mode. */
   label: string;
   /** The Jester lets you play: the turn wheel and the colour to follow are there as in a real game. */
   loose?: boolean;
@@ -78,15 +80,43 @@ export type Coach = {
 
 const JESTER: Card = { id: 'coach', kind: 'jester' };
 
+/** The Jester's face, what he says, and the button to go on. */
+export function CoachWords({ coach }: { coach: Coach }) {
+  return (
+    <div className={`coach ${coach.no ? 'no' : ''}`}>
+      <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER, 'medieval')} alt="" draggable={false} /></span>
+      <p className="coach-say">{coach.text}</p>
+      {coach.button && <button className="primary coach-next" autoFocus={keyboardMode} onClick={coach.button.go}>{coach.button.label}</button>}
+    </div>
+  );
+}
+/** Classes for the table: with a coach the words have a row of their own, and `look-…` marks what he explains. */
+export function coachClass(coach: Coach | undefined, atEnd: boolean): string {
+  return coach ? `has-coach ${coach.loose ? '' : 'no-wheel'} ${atEnd ? 'coach-end' : ''} ${typeof coach.look === 'string' ? `look-${coach.look}` : ''}` : '';
+}
+/** Is this player's plate one of those he explains? */
+export const coachShows = (coach: Coach | undefined, id: string): boolean => Array.isArray(coach?.look) && coach.look.includes(id);
+
 /** How long a finished trick stays on the table before it is swept to its winner. */
 const TRICK_HOLD_MS = 1500;
 const TRICK_SWEEP_MS = 450;
 /** The round's last trick stays this long before it is swept and the round summary shows. */
-const END_HOLD_MS = 1200;
+export const END_HOLD_MS = 1200;
 /** …but never less than the last card needs to land, play its show and be back in its card (up to 2.3 s, D-067). */
-function holdFor(trick: CompletedTrick, least: number): number {
+export function holdFor(trick: CompletedTrick, least: number): number {
   const last = trick.cards.at(-1);
   return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
+}
+
+/** Why this trick is won, in a few words (D-096): most of all when two Wizards were played, or the bid was reached already. */
+function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
+  const best = trick[trickWinnerIndex(trick, trump)]!.card;
+  const same = trick.filter((p) => p.card.kind === best.kind).length;
+  if (best.kind === 'wizard') return say(same > 1 ? 'The first Wizard wins' : 'A Wizard always wins');
+  if (best.kind === 'jester') return say('Only Jesters: the first one wins');
+  const colour = trick.filter((p) => p.card.kind === 'number' && p.card.suit === best.suit).length;
+  if (best.suit === trump) return colour > 1 ? 'The highest trump wins' : `The only trump wins`;
+  return colour > 1 ? `The highest ${SUIT_NAME[best.suit]} wins` : `Nobody else played ${SUIT_NAME[best.suit]}`;
 }
 
 /** What the Jester's wheel (EX9) can land on. */
@@ -234,6 +264,17 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     } else trickMode = 'none';
   }
 
+  // A finished trick: who won it is shown and said once its last card lies on the table, not while it is in the air. (The
+  // words used to come first, and the gold tag was still on somebody else's card.)
+  const doneKey = winner ? lastKey : '';
+  const [saidKey, setSaidKey] = useState('');
+  useEffect(() => {
+    if (!doneKey) return;
+    const t = setTimeout(() => setSaidKey(doneKey), TRICK_SAID_MS);
+    return () => clearTimeout(t);
+  }, [doneKey]);
+  const said = saidKey === doneKey;
+
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
   const [herald, setHerald] = useState<{ id: number; title: string; sub: string; wheel?: boolean } | null>(null);
   const heraldId = useRef(0);
@@ -360,6 +401,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const [bet, setBet] = useState<{ target: string; tricks: number | null } | null>(null);
   useEffect(() => setBet(null), [view.round, actor]);
   const betIncomplete = bet !== null && bet.tricks === null;
+  /** The tutorial: the move he points at. A side bet comes before the bid. */
+  const goal = coach?.point;
+  const goalBid = goal && 'bid' in goal ? goal : null;
+  const betReady = !goalBid || (goalBid.bet?.target === bet?.target && goalBid.bet?.tricks === (bet?.tricks ?? undefined));
 
   // ---- half-blind: the face-down cards flip over when the last bid is in -----------------------
   const [revealed, setRevealed] = useState<Set<string>>(new Set());
@@ -396,7 +441,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const n = view.players.length;
   const spots = seatSpots(view.players.map((p) => p.id), hotseat ? actor : view.you);
   const seatsRef = useRef<HTMLElement>(null);
-  useActiveChipInView(seatsRef, actor);
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : actor);
   const turnPhase = ['bidding', 'playing', 'chooseTrump', 'adjustBids'].includes(view.phase);
   const yourMove = myTurn && turnPhase && !holding;
 
@@ -404,7 +449,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const handCount = hand.length + view.hiddenCount;
   // Trump comes up in the middle and flies to its chip, before the first bid of every round.
   const noBids = view.players.every((p) => p.bid === null);
-  const reveal = useTrumpReveal(view, coach ? coach.point === 'trump' : noBids && (view.phase === 'bidding' || view.phase === 'chooseTrump'), view.currentTrick.length > 0);
+  const reveal = useTrumpReveal(view, coach ? coach.look === 'trump' : noBids && (view.phase === 'bidding' || view.phase === 'chooseTrump'), view.currentTrick.length > 0);
   const compact = useCompactLayout();
   const arenaRef = useRef<HTMLElement>(null);
   const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
@@ -431,7 +476,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const more = chaos || marked || view.teamScores ? 22 : 0;
   const seating = useSeating(arenaRef, spots, compact, apart, { ...(n > 6 ? { w: 158, h: 54 + more } : { w: 212, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coach ? `has-coach ${coach.loose ? '' : 'no-wheel'} ${roundOver && !endHolding ? 'coach-end' : ''}` : ''} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''}`} ref={tableRef}
       style={{ ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -442,7 +487,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         onRulesOpen={menu.onOpenChange}
         menu={<GameMenu options={menu} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
-        <span className={`trump-spot ${reveal.chip} ${coach?.point === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
+        <span className={`trump-spot ${reveal.chip} ${coach?.look === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         <BidMeter view={view} />
         {view.teamScores && (
           <section className="team-strip" aria-label="Team scores">
@@ -474,6 +519,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               active={p.id === actor && turnPhase}
               away={offline?.has(p.id) ?? false}
               you={!hotseat && p.id === view.you}
+              pointed={coachShows(coach, p.id)}
               delta={roundOver && last && endHold !== 'hold' ? (last.scoreDelta[p.id] ?? null) : null}
               deltaKey={last?.round ?? 0}
               tag={seatTags?.[p.id] ?? null}
@@ -520,7 +566,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <p className="table-note">{!hotseat && actor === view.you ? 'You lead' : `${nameOf(actor)} leads`} the first trick</p>
           )}
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={winner} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
+            <TrickCards cards={trickCards} places={seating.cards} you={view.you} winner={said ? winner : null} leading={trickCards[trickWinnerIndex(trickCards, view.trump.suit)]?.playerId ?? null}
               sweeping={(!!held?.sweeping && trickMode === 'held') || (endHold === 'sweep' && trickMode === 'last')} nameOf={nameOf} />
           )}
         </section>
@@ -560,19 +606,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             It has its place above the prompt, and is there only while someone has to move. */}
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
-          {coach && (
-            <div className={`coach ${coach.no ? 'no' : ''}`} key={coach.id}>
-              <span className="coach-face" aria-hidden="true"><img src={cardURL(JESTER, 'medieval')} alt="" draggable={false} /></span>
-              <p className="coach-say">{coach.text}</p>
-              {coach.button && <button className="primary coach-next" autoFocus={keyboardMode} onClick={coach.button.go}>{coach.button.label}</button>}
-            </div>
-          )}
+          {coach && <CoachWords key={coach.id} coach={coach} />}
           {coach ? null : (holding || endHolding) && winner ? (
             <>
-              <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
-              <p className="muted next-trick">
-                {endHolding ? `Round ${view.round} results in a moment…`
-                  : myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}
+              <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
+              <p className={`muted next-trick ${said ? '' : 'unsaid'}`}>
+                {whyWon(trickCards, view.trump.suit)}
+                {!hotseat && winner === view.you && me && me.playBid !== null && me.tricksWon > me.playBid ? `, but you bid ${me.playBid}` : ''}
               </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
@@ -601,14 +641,15 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
 
           {myTurn && view.phase === 'bidding' && view.config.modifiers?.sideBets && (
-            <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} />
+            <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} goal={goalBid ? (goalBid.bet ?? null) : undefined} />
           )}
           {myTurn && view.phase === 'bidding' && (
             <div className={`row center bids ${view.round > 14 ? 'many' : ''}`}>
+              {coach && view.config.modifiers?.sideBets && <span className="sb-q">Your bid</span>}
               {Array.from({ length: view.round + 1 }, (_, b) => (
                 <button
                   key={b}
-                  className={b === forbiddenBid ? 'bid forbidden' : coach?.point === b ? 'bid pointed' : 'bid'}
+                  className={b === forbiddenBid ? 'bid forbidden' : goalBid?.bid === b && betReady ? 'bid pointed' : 'bid'}
                   disabled={b === forbiddenBid || bidLocked || betIncomplete}
                   aria-describedby={b === forbiddenBid ? 'forbidden-bid-note' : undefined}
                   title={b === forbiddenBid ? 'Bids may not add up to the hand size' : betIncomplete ? 'Pick a number for your side bet, or "No bet"' : undefined}
@@ -629,7 +670,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
 
           {view.phase === 'adjustBids' && view.adjust && (
-            <DoubleEdgePanel view={view} actor={actor} myTurn={myTurn && !sending} nameOf={nameOf} onAction={(a) => {
+            <DoubleEdgePanel view={view} actor={actor} myTurn={myTurn && !sending} nameOf={nameOf} goal={goal} onAction={(a) => {
               play('select');
               send(a);
             }} />
@@ -661,7 +702,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           return (
             <button
               key={c.id}
-              className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''} ${coach?.point === c.id ? 'pointed' : ''}`}
+              className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
               style={{ '--i': i } as CSSProperties}
               disabled={!legal}
               onClick={() => send({ type: 'play', cardId: c.id })}
@@ -687,7 +728,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
  * Phones: with only a few cards in your hand they are shown bigger (up to 1.6x), as long as the row
  * fits the screen's width; the table gives up the height. Short screens grow them less.
  */
-function phoneHandBoost(cards: number): number {
+export function phoneHandBoost(cards: number): number {
   if (cards <= 0 || cards > 5) return 1;
   const byCount = [1.6, 1.6, 1.5, 1.35, 1.22, 1.1][cards]!;
   const base = window.innerWidth <= 360 ? 0.43 : 0.44;
@@ -706,6 +747,8 @@ function Seat(props: {
   active: boolean;
   away: boolean;
   you: boolean;
+  /** The tutorial: the Jester explains this plate. */
+  pointed: boolean;
   delta: number | null;
   deltaKey: number;
   tag: string | null;
@@ -714,12 +757,12 @@ function Seat(props: {
   /** Mode-specific extras under the seat (half-blind: the cards this player can't see). */
   extra?: ReactNode;
 }) {
-  const { tag, id, name, score, bid, won, dealer, active, away, you, delta, deltaKey, extra, team, style } = props;
+  const { tag, id, name, score, bid, won, dealer, active, away, you, pointed, delta, deltaKey, extra, team, style } = props;
   const shown = useCountUp(score, 1100);
   const counting = shown !== score;
   const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : null;
   return (
-    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${teamColour ? 'teamed' : ''}`} data-seat={id}
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''}`} data-seat={id}
       style={teamColour ? ({ ...style, '--team': teamColour } as CSSProperties) : style}>
       <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
       <span className={`shield-frame ${counting ? 'counting' : ''}`}>
@@ -923,13 +966,16 @@ const fmt = (n: number) => (n > 0 ? `+${n}` : String(n));
  * Double-edged sword (EX7): on your turn pick a player, then one of the changes that keeps both bids
  * within 0 … hand size (you move twice as far, same direction), or decline. Everyone sees the changes.
  */
-function DoubleEdgePanel({ view, actor, myTurn, nameOf, onAction }: {
+function DoubleEdgePanel({ view, actor, myTurn, nameOf, goal, onAction }: {
   view: PlayerView;
   actor: string | null;
   myTurn: boolean;
   nameOf: (id: string | null) => string;
+  /** The tutorial: the move to point at. */
+  goal: LessonMove | undefined;
   onAction: (a: ClientAction) => void;
 }) {
+  const push = goal && 'push' in goal ? goal : null;
   const [target, setTarget] = useState<string | null>(null);
   useEffect(() => setTarget(null), [actor, view.adjust?.index]);
   const bidOf = (id: string | null) => view.players.find((p) => p.id === id)?.bid ?? 0;
@@ -961,18 +1007,18 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, onAction }: {
           <p className="muted de-help">Change one player's bid by any amount: yours moves twice as far in the same direction. Your bid: {mine}.</p>
           <div className="sb-row">
             {others.map((p) => (
-              <button key={p.id} className={`sb-btn ${target === p.id ? 'on' : ''}`} aria-pressed={target === p.id}
+              <button key={p.id} className={`sb-btn ${target === p.id ? 'on' : push?.push === p.id ? 'pointed' : ''}`} aria-pressed={target === p.id}
                 disabled={deltas(p.id).length === 0} onClick={() => setTarget(p.id)}
                 title={deltas(p.id).length === 0 ? 'No change possible for this player' : undefined}>
                 {p.name} ({p.bid})
               </button>
             ))}
-            <button className="sb-btn" onClick={() => onAction({ type: 'skipAdjust' })}>Decline</button>
+            <button className={`sb-btn ${goal && 'decline' in goal ? 'pointed' : ''}`} onClick={() => onAction({ type: 'skipAdjust' })}>Decline</button>
           </div>
           {target && (
             <div className="sb-row">
               {deltas(target).map((d) => (
-                <button key={d} className="sb-btn num" onClick={() => onAction({ type: 'adjustBid', target, delta: d })}>
+                <button key={d} className={`sb-btn num ${push?.push === target && push.by === d ? 'pointed' : ''}`} onClick={() => onAction({ type: 'adjustBid', target, delta: d })}>
                   {fmt(d)} <span className="de-result">→ {nameOf(target)} {bidOf(target) + d}, you {mine + 2 * d}</span>
                 </button>
               ))}
@@ -987,11 +1033,13 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, onAction }: {
 }
 
 /** Side bets (EX5): optional, after "No bet" pick a player, then how many tricks they win. */
-function SideBetPicker({ view, actor, bet, setBet }: {
+function SideBetPicker({ view, actor, bet, setBet, goal }: {
   view: PlayerView;
   actor: string | null;
   bet: { target: string; tricks: number | null } | null;
   setBet: (b: { target: string; tricks: number | null } | null) => void;
+  /** The tutorial: the bet to point at (null: "No bet"). */
+  goal?: SideBet | null | undefined;
 }) {
   const others = view.players.filter((p) => p.id !== actor);
   const target = others.find((p) => p.id === bet?.target);
@@ -999,9 +1047,9 @@ function SideBetPicker({ view, actor, bet, setBet }: {
     <div className="side-bet" role="group" aria-label="Side bet">
       <p className="sb-title">Side bet <span className="muted">(optional, secret until the round ends)</span></p>
       <div className="sb-row">
-        <button className={`sb-btn ${bet ? '' : 'on'}`} aria-pressed={!bet} onClick={() => setBet(null)}>No bet</button>
+        <button className={`sb-btn ${bet ? (goal === null ? 'pointed' : '') : 'on'}`} aria-pressed={!bet} onClick={() => setBet(null)}>No bet</button>
         {others.map((p) => (
-          <button key={p.id} className={`sb-btn ${bet?.target === p.id ? 'on' : ''}`} aria-pressed={bet?.target === p.id}
+          <button key={p.id} className={`sb-btn ${bet?.target === p.id ? 'on' : goal?.target === p.id ? 'pointed' : ''}`} aria-pressed={bet?.target === p.id}
             onClick={() => setBet({ target: p.id, tricks: null })}>
             {p.name}
           </button>
@@ -1011,7 +1059,7 @@ function SideBetPicker({ view, actor, bet, setBet }: {
         <div className="sb-row">
           <span className="sb-q">{target.name} wins</span>
           {Array.from({ length: view.round + 1 }, (_, t) => (
-            <button key={t} className={`sb-btn num ${bet?.tricks === t ? 'on' : ''}`} aria-pressed={bet?.tricks === t}
+            <button key={t} className={`sb-btn num ${bet?.tricks === t ? 'on' : goal?.target === target.id && goal.tricks === t ? 'pointed' : ''}`} aria-pressed={bet?.tricks === t}
               onClick={() => setBet({ target: target.id, tricks: t })}>
               {t}
             </button>
@@ -1075,6 +1123,24 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
   );
 }
 
+/** Chaos: everybody scores twice, so each half says what it is for: the own bid (somebody else played it) and the hand played (with somebody else's bid). */
+function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; id: string }) {
+  const name = (p: string) => (p === view.you ? 'you' : (view.players.find((x) => x.id === p)?.name ?? ''));
+  const from = last.handFrom?.[id] ?? id;
+  const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
+  const { asBidder, asHolder } = last.chaos![id]!;
+  const was = last.originalBids?.[id] ?? last.bids[id];
+  const half = (points: number, why: string) => (
+    <td className="chaos-cell"><span className={points > 0 ? 'pos' : points < 0 ? 'neg' : ''}>{fmt(points)}</span><small>{why}</small></td>
+  );
+  return (
+    <>
+      {half(asBidder, `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`)}
+      {half(asHolder, `${from === view.you ? 'your' : `${name(from)}'s`} bid ${last.bids[from]}, won ${last.tricksWon[id]}`)}
+    </>
+  );
+}
+
 function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boolean; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
@@ -1085,23 +1151,20 @@ function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boo
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
-          <tr><th>Player</th><th>Bid</th><th>Won</th>{last.chaos && <th title="Chaos: points as bidder (your bid, played by your left neighbour) / as holder">Bidder / holder</th>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
+          <tr><th>Player</th>{last.chaos ? <><th>Own bid</th><th>Hand played</th></> : <><th>Bid</th><th>Won</th></>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
         </thead>
         <tbody>
           {ranking.map((p, i) => (
             <tr key={p.id} style={{ '--i': i } as CSSProperties}>
               <td>{p.name}</td>
-              <td>
-                {last.bids[p.id]}
-                {last.originalBids && last.originalBids[p.id] !== last.bids[p.id] && <span className="muted"> (was {last.originalBids[p.id]})</span>}
-              </td>
-              <td>{last.tricksWon[p.id]}</td>
-              {last.chaos && (
-                <td className="chaos-cell" title={`Played ${last.handFrom?.[p.id] ? view.players.find((x) => x.id === last.handFrom![p.id])?.name + "'s cards" : ''}`}>
-                  <span className={last.chaos[p.id]!.asBidder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asBidder)}</span>
-                  {' / '}
-                  <span className={last.chaos[p.id]!.asHolder >= 0 ? 'pos' : 'neg'}>{fmt(last.chaos[p.id]!.asHolder)}</span>
-                </td>
+              {last.chaos ? <ChaosCells view={view} last={last} id={p.id} /> : (
+                <>
+                  <td>
+                    {last.bids[p.id]}
+                    {last.originalBids && last.originalBids[p.id] !== last.bids[p.id] && <span className="muted"> (was {last.originalBids[p.id]})</span>}
+                  </td>
+                  <td>{last.tricksWon[p.id]}</td>
+                </>
               )}
               {bets && <td className="sb-cell">{bets[p.id] ? <SideBetCell bet={bets[p.id]!} view={view} /> : '–'}</td>}
               <td className={(last.scoreDelta[p.id] ?? 0) >= 0 ? 'pos' : 'neg'}>{last.scoreDelta[p.id]}</td>

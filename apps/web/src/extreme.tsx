@@ -2,6 +2,7 @@
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
+import type { OpenRules } from './rules.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -24,7 +25,8 @@ import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
-import { usingKeyboard } from './table.tsx';
+import { CoachWords, END_HOLD_MS, coachClass, coachShows, holdFor, phoneHandBoost, usingKeyboard } from './table.tsx';
+import type { Coach } from './table.tsx';
 import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
@@ -44,7 +46,7 @@ function randomSeed(): number {
 
 type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
 
-export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const [solo, setSolo] = useState<ExtremeSolo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -93,7 +95,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       menu={{
         title: 'Wizard Extreme, solo vs bots',
         onNewGame: () => start(solo.setup),
-        onRules: () => onRules('options'),
+        onRules: () => onRules('extreme'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
@@ -112,7 +114,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
   );
 }
 
-function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: OpenRules }) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -153,7 +155,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       </p>
       <div className="row">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
-        <button className="rules-btn" onClick={() => onRules('options')}>How to play</button>
+        <button className="rules-btn" onClick={() => onRules('extreme')}>How to play</button>
         <button onClick={onBack}>Back</button>
       </div>
     </div>
@@ -181,7 +183,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle }: {
+export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -194,11 +196,14 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   seatTags?: Record<string, string>;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
+  /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt (see table.tsx). */
+  coach?: Coach;
+  disabled?: boolean;
 }) {
   useGameScreen();
   const me = view.you;
   const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
-  const myTurn = me !== null && view.currentPlayer === me;
+  const myTurn = me !== null && view.currentPlayer === me && !disabled;
   const [want, setWant] = useState<Record<string, number>>({});
   useEffect(() => setWant({}), [view.round]);
   const total = Object.values(want).reduce((a, b) => a + b, 0);
@@ -220,7 +225,19 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
     const target = view.phase === 'predict' ? '.xpredict .row button:enabled' : view.phase === 'returnSeal' ? '.prompt .sb-btn:enabled' : '.hand .cardbtn.legal:enabled';
     root.current?.querySelector<HTMLButtonElement>(target)?.focus();
   });
-  const roundOver = view.phase === 'roundOver' || view.phase === 'gameOver';
+  const ended = view.phase === 'roundOver' || view.phase === 'gameOver';
+  // The round's last trick stays until its last character is back in the card; then the results lie over it.
+  const [lastTrickDone, setLastTrickDone] = useState(ended);
+  useEffect(() => {
+    if (!ended) return setLastTrickDone(false);
+    const t = setTimeout(() => setLastTrickDone(true), view.lastTrick ? holdFor(view.lastTrick, END_HOLD_MS) : 0);
+    return () => clearTimeout(t);
+  }, [ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  const roundOver = ended && lastTrickDone;
+  /** The tutorial: the move he points at, one button at a time. */
+  const goal = coach?.point;
+  const off = goal && 'seals' in goal ? EXTREME_COLOURS.find((c) => (want[c] ?? 0) !== (goal.seals[c] ?? 0)) : undefined;
+  const less = off && goal && 'seals' in goal && (want[off] ?? 0) > (goal.seals[off] ?? 0);
 
   let prompt = '';
   if (view.phase === 'gameOver') prompt = `Game over: ${view.winners.map(nameOf).join(' and ')} ${view.winners.length > 1 || view.winners[0] === me ? 'win' : 'wins'}`;
@@ -235,23 +252,28 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const n = view.players.length;
   const spots = seatSpots(view.players.map((p) => p.id), me);
   const seatsRef = useRef<HTMLElement>(null);
-  const turnPhase = !roundOver;
-  useActiveChipInView(seatsRef, turnPhase ? view.currentPlayer : null);
+  const turnPhase = !ended;
+  useActiveChipInView(seatsRef, Array.isArray(coach?.look) ? coach.look[0]! : turnPhase ? view.currentPlayer : null);
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const arenaRef = useRef<HTMLElement>(null);
   const short = useShortScreen();
-  const apart = short || (roundOver && !!error); // see table.tsx
+  const apart = short || !!coach || (roundOver && !!error); // see table.tsx
   const seating = useSeating(arenaRef, spots, compact, apart, { w: 190, h: 64, phone: 86 });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
-  const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
+  // With fewer cards than 15 (lessons) they can be bigger on phones.
+  const [dealt] = useState(hand.length);
+  const boost = compact && coach ? phoneHandBoost(dealt) : 1;
+  const wheel = turnPhase && !coach ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${view.phase === 'predict' ? 'no-trick' : ''}`} ref={root} style={seating.vars}>
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${coachClass(coach, roundOver)}`} ref={root}
+      style={{ ...seating.vars, ...(boost !== 1 ? { '--hand-boost': boost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
+        {...(coach ? { title: coach.label } : {})}
         badges={[{ label: 'Wizard Extreme', tips: [EXTREME_TIP] }]}
         menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
@@ -263,7 +285,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
             <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
-              className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''}`}>
+              className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''} ${coachShows(coach, p.id) ? 'pointed' : ''}`}>
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
                 <span className="seat-name-text">{p.id === me ? 'You' : p.name}</span>
@@ -286,7 +308,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </section>
       </section>
       {roundOver && last && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error}>
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach}>
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {view.phase === 'gameOver' ? 'Game over' : prompt}
             <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
@@ -312,10 +334,10 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </TableOverlay>
       )}
 
-      <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite" ref={barRef}>
+      <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error && !coach ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite" ref={barRef}>
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
-          {!roundOver && <h2>{prompt}</h2>}
+          {coach ? <CoachWords key={coach.id} coach={coach} /> : !roundOver && <h2>{prompt}</h2>}
           {error && <p className="error">{error}</p>}
           {!roundOver && (
             <p className="xpool" aria-label="Seal pool">
@@ -332,15 +354,15 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                   <span key={c} className="xpick-unit" style={suitVars(c)}>
                     <span className="xpick-name"><Seal kind={c} n={1} /> <b className="suit-word">{SUIT_NAME[c]}</b></span>
                     <span className="xpick-ctl">
-                      <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal fewer`} disabled={!want[c]} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) - 1 })}>−</button>
+                      <button className={`sb-btn ${off === c && less ? 'pointed' : ''}`} aria-label={`One ${SUIT_NAME[c]} seal fewer`} disabled={!want[c]} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) - 1 })}>−</button>
                       <b className="xcount">{want[c] ?? 0}</b>
-                      <button className="sb-btn" aria-label={`One ${SUIT_NAME[c]} seal more`} disabled={!canAdd(c)} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) + 1 })}>+</button>
+                      <button className={`sb-btn ${off === c && !less ? 'pointed' : ''}`} aria-label={`One ${SUIT_NAME[c]} seal more`} disabled={!canAdd(c)} onClick={() => setWant({ ...want, [c]: (want[c] ?? 0) + 1 })}>+</button>
                     </span>
                   </span>
                 ))}
               </div>
               <div className="row center">
-                <button className="primary" disabled={!possible} onClick={() => send({ type: 'predict', seals: want })}>
+                <button className={`primary ${goal && 'seals' in goal && !off ? 'pointed' : ''}`} disabled={!possible} onClick={() => send({ type: 'predict', seals: want })}>
                   {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
                 </button>
                 {!view.magician && <button onClick={() => send({ type: 'takeMagician' })}>Be the black magician</button>}
@@ -351,14 +373,14 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           {myTurn && view.phase === 'returnSeal' && (
             <div className="row center">
               {view.returnOptions.map((o) => (
-                <button key={o} className="sb-btn" onClick={() => send({ type: 'returnSeal', seal: o })}>
+                <button key={o} className={`sb-btn ${goal && 'giveBack' in goal && goal.giveBack === o ? 'pointed' : ''}`} onClick={() => send({ type: 'returnSeal', seal: o })}>
                   {o === 'white' ? 'White seal' : `${SUIT_NAME[o as keyof typeof SUIT_NAME]} seal`}
                 </button>
               ))}
             </div>
           )}
         </div>
-        {myTurn && view.phase === 'predict' && (
+        {myTurn && view.phase === 'predict' && !coach && (
           <aside className="action-aside muted small">
             <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
             <p>
@@ -373,7 +395,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         {hand.map((c) => {
           const legal = myTurn && view.phase === 'playing' && view.legalCardIds.includes(c.id);
           return (
-            <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${myTurn && view.phase === 'playing' && !legal ? 'illegal' : ''}`}
+            <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${myTurn && view.phase === 'playing' && !legal ? 'illegal' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
               disabled={!legal} aria-label={cardName(c)} onClick={() => send({ type: 'play', cardId: c.id })}>
               <PixelCard card={c} />
             </button>

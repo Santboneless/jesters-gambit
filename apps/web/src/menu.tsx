@@ -18,7 +18,7 @@ export type MenuOptions = {
   /** Boss battles: what starting again is called there, and what it means. */
   again?: { label: string; title: string; message: string };
   onRules?: () => void;
-  /** The tutorial: no scoreboard, and leaving goes back to the lessons. */
+  /** The tutorial: no scoreboard, and leaving goes back to where it was started. */
   lesson?: boolean;
   onMainMenu: () => void;
   /** What leaving means (asked before leaving). No message: leave without asking (e.g. after the game). */
@@ -100,7 +100,7 @@ export function GameMenu({ options, scoreboard }: { options: MenuOptions; scoreb
               }}>How to play</button>
             )}
             {options.onEndForAll && <button onClick={() => go('end')}>End game for everyone</button>}
-            <button onClick={leave}>{options.lesson ? 'All lessons' : 'Main menu'}</button>
+            <button onClick={leave}>{options.lesson ? 'Leave the lesson' : 'Main menu'}</button>
           </nav>
         </Modal>
       )}

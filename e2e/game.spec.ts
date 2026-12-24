@@ -1,7 +1,8 @@
 // End-to-end: real browsers against the real server and the built web app.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { LESSONS } from '@wizard/game-engine';
+import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
+import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { installSpeed, setSpeed } from './speed.ts';
@@ -24,12 +25,19 @@ test.afterEach(async () => {
 const FAST = 6;
 const SLOW = 3;
 
-/** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
-async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1): Promise<Page> {
+/**
+ * A page in its own browser profile (like a separate computer), with the game's sound and music off. Unless it is `fresh`,
+ * it is past the title page and knows the Jester already (D-093).
+ */
+async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
   const ctx = await browser.newContext(opts);
   open.push(ctx);
-  await ctx.addInitScript(() =>
-    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
+  await ctx.addInitScript((known) => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    if (!known) return;
+    sessionStorage.setItem('jg-entered', '1');
+    localStorage.setItem('jg-met-jester', '1');
+  }, !fresh);
   const page = await ctx.newPage();
   if (speed !== 1) await installSpeed(page, speed);
   return page;
@@ -305,7 +313,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
   await autoplay(page, 4);
   await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
   await stopAutoplay(page);
-  await expect(page.locator('.summary th', { hasText: 'Bidder / holder' })).toBeVisible();
+  await expect(page.locator('.summary th', { hasText: 'Hand played' })).toBeVisible();
   await expect(page.locator('.summary td', { hasText: '(was ' }).first()).toBeVisible();
 });
 
@@ -809,6 +817,30 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   expect(attempts).toBeGreaterThan(1);
 });
 
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
+/** How the name of a card's button begins, from its id. */
+const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
+/** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
+async function jesterSays(page: Page, text: string) {
+  const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
+  await expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+}
+/** A move in a lesson, with the buttons of the table. */
+async function makeMove(page: Page, m: LessonMove) {
+  const panel = page.locator('.de-panel');
+  if ('bid' in m) await page.locator('.bids .bid', { hasText: String(m.bid) }).click();
+  else if ('play' in m) await page.locator(`.hand .cardbtn.legal[aria-label^="${cardLabel(m.play)}"]`).click();
+  else if ('decline' in m) await panel.getByRole('button', { name: 'Decline' }).click();
+  else if ('push' in m) {
+    await panel.getByRole('button', { name: m.push === 'kay' ? /^Sir Kay \(/ : /^Pip \(/ }).click();
+    await panel.locator('.sb-btn.num', { hasText: `${m.by > 0 ? '+' : ''}${m.by}` }).click();
+  } else if ('seals' in m) {
+    for (const [c, n] of Object.entries(m.seals)) for (let i = 0; i < n; i++) await page.getByRole('button', { name: `One ${COLOUR[c]} seal more` }).click();
+    await page.locator('.xpredict').getByRole('button', { name: /^Take / }).click();
+  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the black magician' }).click();
+  else await page.locator('.actionbar').getByRole('button', { name: m.giveBack === 'white' ? 'White seal' : `${COLOUR[m.giveBack]} seal` }).click();
+}
+
 test('tutorial: "How to play" teaches the game at the table, says why a move is wrong, and keeps your lobby seat', async ({ browser }) => {
   test.setTimeout(240_000);
   const page = await openPage(browser, {}, FAST);
@@ -819,11 +851,7 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   await page.getByRole('button', { name: 'How to play' }).click();
   await page.getByRole('button', { name: 'Start the tutorial' }).click();
 
-  const names: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
-  const label = (id: string) => (/[ZN]/.test(id) ? names[id[0]!]! : `${names[id[0]!]} ${id.slice(1)},`);
-  const flat = (text: string | null) => (text ?? '').replace(/\s+/g, ' ').trim();
-  // Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps.
-  const says = (text: string) => expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+  const says = (text: string) => jesterSays(page, text);
   for (const [i, lesson] of LESSONS.entries()) {
     await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();
     let erred = false;
@@ -834,16 +862,14 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
         await page.locator('.coach-next').click();
         continue;
       }
-      const right = 'bid' in step.you
-        ? page.locator('.bids .bid', { hasText: String(step.you.bid) })
-        : page.locator(`.hand .cardbtn.legal[aria-label^="${label(step.you.play)}"]`);
+      const asked = step.you;
       if (step.instead && !step.show && !erred) {
         erred = true;
-        const other = 'bid' in step.you ? page.locator('.bids .bid').first() : page.locator(`.hand .cardbtn.legal:not([aria-label^="${label(step.you.play)}"])`).first();
+        const other = 'play' in asked ? page.locator(`.hand .cardbtn.legal:not([aria-label^="${cardLabel(asked.play)}"])`).first() : page.locator('.bids .bid').first();
         await other.click();
-        await says(step.instead);
+        await says(step.instead as string);
       }
-      await right.click();
+      await makeMove(page, asked);
     }
   }
   // The last round is yours: any bid, any card.
@@ -860,10 +886,134 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   expect(Math.abs(results.width - top.width)).toBeLessThan(3);
   await done.click();
   await expect(page.getByText('You know the game!')).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('.guide-back').click();
   // Still in the room.
   await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-screen/);
+});
+
+test('title page (D-093): every visit starts there, a newcomer meets the Jester and his tutorial, and both can be skipped', async ({ browser }) => {
+  const page = await openPage(browser, {}, 1, true);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url);
+  const enter = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(page.getByRole('heading', { name: "Jester's Gambit" }).first()).toBeVisible();
+  await enter.click();
+  // Never played: he offers his lessons. The first one starts at once, and leaving it leads to the home page.
+  const jester = page.getByRole('dialog', { name: /A new face at my table/ });
+  await expect(jester).toBeVisible();
+  await jester.getByRole('button', { name: 'Show me how' }).click();
+  await expect(page.getByText('Lesson 1 / 7')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Leave the lesson' }).click();
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.locator('.intro')).toHaveCount(0);
+  // Not again in this visit; in the next one the title page is there, but he isn't.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.locator('.intro')).toHaveCount(0);
+  const later = await page.context().newPage();
+  await later.goto(server.url);
+  await later.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  await later.keyboard.press('x');
+  await later.getByRole('button', { name: 'Play solo' }).click();
+  await expect(later.getByRole('heading', { name: 'Solo' })).toBeVisible();
+
+  const other = await openPage(browser, { viewport: { width: 390, height: 844 } }, 1, true);
+  await other.goto(server.url);
+  await other.getByRole('button', { name: 'Play', exact: true }).click();
+  await other.getByRole('button', { name: 'I know the rules' }).click();
+  await expect(other.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(other.locator('.intro')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an invite link leads straight to the room; the Jester offers a newcomer his lessons there, and the seat stays (D-093)', async ({ browser }) => {
+  const host = await openPage(browser);
+  await host.goto(server.url);
+  await host.getByPlaceholder('e.g. Sam').fill('Ana');
+  await host.getByRole('button', { name: 'Create room' }).click();
+  await expect(host).toHaveURL(/room=[A-Z0-9]{4}/);
+  await expect(host.locator('.jester-tip')).toHaveCount(0);
+  const guest = await openPage(browser, {}, 1, true);
+  await guest.goto(host.url());
+  await expect(guest.locator('.intro')).toHaveCount(0);
+  await guest.getByPlaceholder('e.g. Sam').fill('Ben');
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await guest.locator('.jester-tip').getByRole('button', { name: 'Show me how' }).click();
+  await expect(guest.getByText('Lesson 1 / 7')).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await guest.goBack();
+  await expect(guest.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await expect(guest.locator('.jester-tip')).toHaveCount(0);
+});
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`how to play is one page at ${w}x${h}: the buttons lead to every chapter and show where you are; a lesson brings you back there (D-093)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'How to play' }).click();
+    const nav = page.getByRole('navigation', { name: 'Chapters' });
+    const here = page.locator('.guide-nav [aria-current]');
+    const go = async (name: string) => {
+      if (w < 900) await page.locator('.guide-list').click();
+      await nav.getByRole('button', { name, exact: true }).click();
+    };
+    await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
+    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Wizard Extreme', 'extreme'], ['Bidding', 'bidding']] as const) {
+      await go(name);
+      await expect(page.locator(`#rules-${id} h3`)).toBeInViewport();
+      await expect(here).toContainText(name);
+    }
+    // Scrolling by hand moves the mark too.
+    await page.locator('#rules-ties').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.getElementById('rules-ties')!.scrollIntoView());
+    await expect(here).toContainText('Ties');
+    await go('Trump');
+    await page.locator('#rules-trump').getByRole('button', { name: 'Try it' }).click();
+    await expect(page.getByText('Lesson 3 / 7')).toBeVisible();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Leave the lesson' }).click();
+    await expect(here).toContainText('Trump');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+  });
+}
+
+test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  // One move he doesn't accept in each, and the steps where the learner makes it.
+  for (const [mode, wrong] of [['sword', { decline: true }], ['extreme', { magician: true }]] as const) {
+    await page.locator(`#rules-${mode}`).getByRole('button', { name: 'Try it' }).first().click();
+    const lesson = MODE_LESSONS.find((l) => l.mode === mode)!;
+    const sizes = new Set<string>();
+    for (const step of lesson.steps) {
+      if ('by' in step) continue;
+      await jesterSays(page, step.say);
+      // Nothing changes its size, whatever panel is open (D-085).
+      sizes.add(await page.locator('.arena, .hand').evaluateAll((els) => els.map((e) => e.getBoundingClientRect().height).join(' ')));
+      if ('next' in step) {
+        await page.locator('.coach-next').click();
+        continue;
+      }
+      if ('push' in step.you || 'seals' in step.you) {
+        await makeMove(page, wrong);
+        await jesterSays(page, answerTo(step, wrong));
+        await expect(page.locator('.actionbar .sb-btn.pointed')).toHaveCount(1); // and shows where to begin
+      }
+      await makeMove(page, step.you);
+    }
+    expect(sizes.size).toBe(1);
+    if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
+  }
+  // Wizard Extreme has a second lesson, and the Menu leads out of it.
+  await jesterSays(page, (MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps[0] as { say: string }).say);
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Leave the lesson' }).click();
+  await expect(page.locator('.table.game')).toHaveCount(0);
+  expect(await page.evaluate(() => localStorage.getItem('wizard.tutorial.v1'))).toBe('["sword","extreme"]');
 });
 
 test('setup: only the base game on show; everything else is behind one button and off', async ({ browser }) => {
@@ -914,6 +1064,46 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
   });
 }
 
+test('who won a trick: the words, the gold frame and the tag say it at the same moment, about the same player, and why (D-096)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SLOW);
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  // Looks at every single frame.
+  await page.evaluate(() => {
+    const w = window as unknown as { __wrong: string[]; __tricks: Set<string>; __why: Set<string> };
+    w.__wrong = [];
+    w.__tricks = new Set();
+    w.__why = new Set();
+    const look = () => {
+      requestAnimationFrame(look);
+      const words = document.querySelector<HTMLElement>('.trick-note');
+      const cards = [...document.querySelectorAll<HTMLElement>('.trick figure')];
+      const gold = cards.filter((c) => c.classList.contains('won'));
+      const spoken = !!words && getComputedStyle(words).visibility === 'visible';
+      if (spoken !== gold.length > 0) return void w.__wrong.push(`words: ${spoken}, gold frames: ${gold.length}`);
+      if (!spoken) return;
+      const name = gold[0]!.querySelector('figcaption')!.textContent!;
+      const tag = document.querySelector('.winning-tag')?.textContent ?? '';
+      if (!words.textContent!.startsWith(name === 'You' ? 'You win' : `${name} wins`) || !tag.includes('Wins!')) w.__wrong.push(`${words.textContent} | ${name} | ${tag}`);
+      const sign = document.querySelector<HTMLElement>('.winning-tag');
+      if (sign && Math.abs(sign.offsetLeft - gold[0]!.offsetLeft) > 2) w.__wrong.push(`the tag is ${Math.round(sign.offsetLeft - gold[0]!.offsetLeft)} px beside the card of ${name}`);
+      w.__tricks.add(cards.map((c) => c.dataset['card']).join());
+      w.__why.add(document.querySelector('.next-trick')!.textContent!);
+    };
+    look();
+    setInterval(() => document.querySelector<HTMLButtonElement>('.next-round-btn:enabled')?.click(), 300);
+  });
+  await autoplay(page, 4);
+  await expect(page.locator('.round')).toHaveText(/Round 4/, { timeout: 90_000 });
+  const seen = await page.evaluate(() => {
+    const w = window as unknown as { __wrong: string[]; __tricks: Set<string>; __why: Set<string> };
+    return { wrong: w.__wrong, tricks: w.__tricks.size, why: [...w.__why] };
+  });
+  expect(seen.wrong).toEqual([]);
+  expect(seen.tricks).toBeGreaterThanOrEqual(6);
+  for (const why of seen.why) expect(why).toMatch(/wins|Nobody else played/);
+});
+
 test('a big window is filled by the table: no towers, bigger cards than on a laptop; the menus keep their towers (D-082)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 1000 } });
   await page.goto(`${server.url}/#free`);
@@ -950,10 +1140,9 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
 
   // The rules explain with the old cast and say who is who; back at home nothing has changed.
   await page.getByRole('button', { name: 'How to play' }).click();
-  await page.getByRole('tab', { name: 'The rules' }).click();
   await expect(page.locator('.look-note')).toContainText('Inventor');
-  await expect(page.locator('.ladder .pc-name').last()).toHaveText('Dragon');
-  await page.locator('.rules-head button').click();
+  await expect(page.locator('#rules-cards .ladder .pc-name').last()).toHaveText('Dragon');
+  await page.locator('.guide-back').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
   // Story mode has bosses of its own in the theme, all ten of them.

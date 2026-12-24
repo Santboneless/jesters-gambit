@@ -1,4 +1,4 @@
-// The table you sit at and the room around it (D-089, D-092): a picture in the background, painted once in big pixels for
+// The table you sit at and the room around it (D-089, D-092, D-095): a picture in the background, painted once in big pixels for
 // the size of the window (room.ts), with a few small parts that move. Cards, name plates and words stand in front of it.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EMBLEM } from './art/data.ts';
@@ -15,7 +15,7 @@ export type { TableLook } from './room.ts';
 /** Puts the moving parts over the picture; returns how to take them away. Their frames are painted now, later only swapped. */
 function enliven(layer: HTMLElement, s: ReturnType<typeof stageOf>, p: number, look: TableLook, emblem: typeof EMBLEM): () => void {
   const parts = (look.room.live?.(s) ?? []).map((l) => {
-    const x = Math.max(0, l.x);
+    const x = Math.max(0, l.x - (l.x & 1)); // even, because light is worked out for two pixels at a time
     const y = Math.max(0, l.y);
     const box = { x, y, w: Math.min(s.W, l.x + l.w) - x, h: Math.min(s.H, l.y + l.h) - y };
     if (box.w <= 0 || box.h <= 0) return null;
@@ -43,7 +43,7 @@ function enliven(layer: HTMLElement, s: ReturnType<typeof stageOf>, p: number, l
   return () => { clearInterval(timer); layer.replaceChildren(); };
 }
 
-/** `table` in px of the arena (tablelayout.ts). The picture fills everything below the top bar. */
+/** `table` in px of the arena (tablelayout.ts). The picture fills the whole page inside its frame, also behind the top bar. */
 export function TableScene({ table, arena }: { table: Ellipse | null; arena: React.RefObject<HTMLElement | null> }) {
   const ref = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLSpanElement>(null);
@@ -64,8 +64,8 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
     // Layout sizes, not rectangles on the screen: the table may be shaking.
     const pad = getComputedStyle(page);
     const left = -parseFloat(pad.paddingLeft);
+    const top = -parseFloat(pad.paddingTop);
     const p = Math.max(2, Math.round((page.clientWidth < 700 || game.offsetHeight < 480 ? 2 : 3) * Math.max(1, page.clientWidth / 1600)));
-    const top = a.offsetTop - 5;
     // Whole big pixels, so that nothing is squeezed (the box cuts off what is too much).
     const W = Math.ceil(page.clientWidth / p);
     const H = Math.ceil((game.offsetHeight + parseFloat(pad.paddingBottom) - top) / p);
@@ -73,7 +73,7 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
     const skin = PACKS[look]?.skin;
     const what = skin?.table ?? OLD_TABLE;
     const emblem = skin?.emblem ?? EMBLEM;
-    const s = stageOf(W, H, { x: (table.x + a.offsetLeft - left) / p, y: (table.y + 5) / p, a: table.a / p, b: table.b / p }, (a.offsetHeight * 0.5) / p);
+    const s = stageOf(W, H, { x: (table.x + a.offsetLeft - left) / p, y: (table.y + a.offsetTop - top) / p, a: table.a / p, b: table.b / p }, (a.offsetTop + a.offsetHeight * 0.5 - top) / p);
     c.width = W;
     c.height = H;
     Object.assign(c.style, { width: `${W * p}px`, height: `${H * p}px` });

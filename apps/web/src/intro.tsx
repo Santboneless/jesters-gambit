@@ -1,0 +1,174 @@
+// The title page (D-093): the first thing you see when you come to the game. Behind it the home page is there already and
+// connects, so a sleeping server wakes up meanwhile. Somebody who has never played meets the Jester before the home page:
+// he offers the tutorial, or lets them in at once. It lies over the page like the entrances of the bosses.
+import { useCallback, useEffect, useRef, useState } from 'react';
+import type { CSSProperties } from 'react';
+import { createPortal } from 'react-dom';
+import type { Card } from '@wizard/game-engine';
+import { LivingCard } from './art/LivingCard.tsx';
+import { reducedMotion } from './art/motion.ts';
+import { useLook } from './art/theme.ts';
+import { loadSession } from './connection.ts';
+import { lessonsDone } from './tutorial.tsx';
+import { drawNight, paintNight } from './skyline.ts';
+import { play } from './fx/audio.ts';
+import './intro.css';
+
+const ENTERED = 'jg-entered';
+const MET = 'jg-met-jester';
+/** Things only somebody who has played before has in their browser. */
+const TRACES = ['jg-bosses', 'jg-boss-met', 'jg-look', 'wizard.name'];
+const read = (s: () => Storage, key: string) => { try { return s().getItem(key); } catch { return null; } };
+const write = (s: () => Storage, key: string) => { try { s().setItem(key, '1'); } catch { /* private window */ } };
+
+/** The title page comes once per visit, and not to somebody on the way to a room, a running game or a certain page. */
+export const introWanted = (): boolean =>
+  !read(() => sessionStorage, ENTERED) && !location.hash && !new URLSearchParams(location.search).has('room') && !loadSession();
+/** Looked at once, when the page loads: whoever types a name to join a room is still new to the game. */
+const unknown = lessonsDone().size === 0 && !TRACES.some((k) => read(() => localStorage, k));
+/** Never met the Jester, never finished a lesson, never played. */
+const isNewcomer = (): boolean => unknown && !read(() => localStorage, MET);
+const metJester = (): void => write(() => localStorage, MET);
+
+const CARDS: Card[] = [
+  { id: 'intro-king', kind: 'number', suit: 'spades', rank: 12 },
+  { id: 'intro-wizard', kind: 'wizard' },
+  { id: 'intro-jester', kind: 'jester' },
+  { id: 'intro-dragon', kind: 'number', suit: 'hearts', rank: 13 },
+  { id: 'intro-witch', kind: 'number', suit: 'clubs', rank: 6 },
+];
+const JESTER = CARDS[2]!;
+/** Which of the five comes to life next: the Jester first, it is his game. */
+const TURNS = [2, 3, 1, 4, 0];
+
+/** The night behind the title. */
+function Night() {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const look = useLook();
+  useEffect(() => {
+    const c = ref.current!;
+    const g = c.getContext('2d')!;
+    let raf = 0;
+    let last = 0;
+    let night: ReturnType<typeof paintNight>;
+    const paint = () => {
+      const [w, h] = [window.innerWidth, window.innerHeight];
+      const cell = Math.max(2, Math.round(Math.min(w, h) / 230));
+      c.width = Math.ceil(w / cell);
+      c.height = Math.ceil(h / cell);
+      Object.assign(c.style, { width: `${c.width * cell}px`, height: `${c.height * cell}px` });
+      const tall = h > w * 1.1;
+      night = paintNight(c.width, c.height, look, tall ? 0.6 : 0.66, tall ? 0.36 : 0.36);
+      drawNight(g, night, 20);
+    };
+    paint();
+    window.addEventListener('resize', paint);
+    const frame = (t: number) => {
+      raf = requestAnimationFrame(frame);
+      if (t - last < 80) return; // pixel art moves in steps
+      last = t;
+      drawNight(g, night, 20 + t / 1000);
+    };
+    if (!reducedMotion()) raf = requestAnimationFrame(frame);
+    return () => { cancelAnimationFrame(raf); window.removeEventListener('resize', paint); };
+  }, [look]);
+  return <canvas ref={ref} className="intro-night" aria-hidden="true" />;
+}
+
+const word = (text: string, from: number) => [...text].map((ch, i) => <span key={i} style={{ '--i': from + i } as CSSProperties}>{ch}</span>);
+
+export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDone: (learn: boolean) => void }) {
+  const [stage, setStage] = useState<'title' | 'leaving' | 'jester' | 'gone'>('title');
+  const [cue, setCue] = useState(-1);
+  const still = reducedMotion();
+  useEffect(() => {
+    if (stage !== 'title' || still) return;
+    const t = setTimeout(() => setCue((n) => n + 1), cue < 0 ? 1300 : 2800);
+    return () => clearTimeout(t);
+  }, [cue, stage, still]);
+
+  const leave = useCallback((learn: boolean) => {
+    setStage('gone');
+    setTimeout(() => onDone(learn), still ? 0 : 380);
+  }, [onDone, still]);
+  const enter = useCallback(() => {
+    if (stage !== 'title') return;
+    write(() => sessionStorage, ENTERED);
+    play('shuffle');
+    const fresh = isNewcomer();
+    if (!fresh) return leave(false);
+    setStage('leaving');
+    setTimeout(() => setStage('jester'), still ? 0 : 420);
+  }, [stage, leave, still]);
+  const answer = (learn: boolean) => {
+    metJester();
+    play('page');
+    leave(learn);
+  };
+  // Any key opens the game (but not the ones that only move about).
+  useEffect(() => {
+    const key = (e: KeyboardEvent) => {
+      if (stage !== 'title' || e.repeat || ['Tab', 'Shift', 'Control', 'Alt', 'Meta', 'Enter', ' '].includes(e.key) || e.ctrlKey || e.metaKey || e.altKey) return;
+      enter();
+    };
+    window.addEventListener('keydown', key);
+    return () => window.removeEventListener('keydown', key);
+  }, [stage, enter]);
+
+  const title = stage === 'title' || stage === 'leaving';
+  return (
+    <>
+    <div className={`intro ${stage}`} onClick={title ? enter : undefined}>
+      <Night />
+      {title ? (
+        <div className="intro-title">
+          <h1 aria-label="Jester's Gambit">
+            <span aria-hidden="true">{word("Jester's", 0)}</span> <span aria-hidden="true">{word('Gambit', 8)}</span>
+          </h1>
+          <p className="intro-line">Bid what you will win. Win what you bid.</p>
+          <div className="intro-cards" aria-hidden="true">
+            {CARDS.map((c, i) => (
+              <span key={c.id} className="intro-card" style={{ '--k': i - 2, '--a': Math.abs(i - 2) } as CSSProperties}>
+                <span className="cardwrap"><LivingCard card={c} cue={cue >= 0 && TURNS[cue % 5] === i ? cue : -1} /></span>
+              </span>
+            ))}
+          </div>
+          <button className="primary intro-play" autoFocus onClick={(e) => { e.stopPropagation(); enter(); }}>Play</button>
+        </div>
+      ) : <div className="intro-dim" />}
+    </div>
+    {/* He and his words lie over his effects (a canvas at the end of the body), so they are a layer of their own. */}
+    {!title && createPortal(
+      <div className={`intro-meet ${stage}`} role="dialog" aria-labelledby="meet-text">
+        <span className="intro-him" aria-hidden="true"><span className="cardwrap"><LivingCard card={JESTER} delay={520} fx /></span></span>
+        <div className="intro-says">
+          <p id="meet-text"><b>A new face at my table!</b> I am the Jester: I deal, and I never win a trick. Shall I show you how to play? It takes about five minutes.</p>
+          <div className="row">
+            <button className="primary" autoFocus onClick={() => answer(true)}>Show me how</button>
+            <button onClick={() => answer(false)}>I know the rules</button>
+          </div>
+          <p className="small muted">You find my lessons under How to play whenever you like.</p>
+        </div>
+      </div>,
+      document.body,
+    )}
+    </>
+  );
+}
+
+/** Somebody came with an invite link and has never played: the Jester's offer while the others get ready. Their seat stays. */
+export function LobbyTip({ onLearn }: { onLearn: () => void }) {
+  const [on, setOn] = useState(isNewcomer);
+  if (!on) return null;
+  const close = () => { metJester(); setOn(false); };
+  return (
+    <section className="panel jester-tip" aria-label="First time here?">
+      <span className="jester-tip-card" aria-hidden="true"><span className="cardwrap"><LivingCard card={JESTER} delay={600} /></span></span>
+      <p><b>First time here?</b> The Jester can show you the game while the others get ready. Your seat is kept.</p>
+      <div className="row">
+        <button className="primary" onClick={() => { close(); onLearn(); }}>Show me how</button>
+        <button onClick={close}>I know the rules</button>
+      </div>
+    </section>
+  );
+}

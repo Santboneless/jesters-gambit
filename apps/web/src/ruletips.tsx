@@ -102,6 +102,15 @@ export function Tip({ className, label, children, tips, wide, onPin }: {
     // A moment to move the mouse from the chip into its pop-up.
     timer.current = window.setTimeout(() => setOpen((o) => (o === 'pinned' ? o : on ? 'hover' : null)), on ? 120 : 160);
   };
+  /** Only a mouse that moves opens it: a table that appears under a mouse at rest (after "Try it", "Start") doesn't. */
+  const moves = useRef(false);
+  const enter = hover(true);
+  const move = (e: React.PointerEvent) => {
+    if (moves.current || !(e.movementX || e.movementY)) return;
+    moves.current = true;
+    enter(e);
+  };
+  const leave = (e: React.PointerEvent) => { moves.current = false; hover(false)(e); };
   useEffect(() => () => clearTimeout(timer.current), []);
   useEffect(() => {
     if (!pinned) return;
@@ -137,7 +146,7 @@ export function Tip({ className, label, children, tips, wide, onPin }: {
   return (
     <>
       <button ref={chip} type="button" className={`tip-chip ${className}`} aria-label={label} aria-expanded={!!open} aria-controls={open ? id : undefined}
-        onPointerEnter={hover(true)} onPointerLeave={hover(false)} onClick={() => { clearTimeout(timer.current); setOpen(pinned ? null : 'pinned'); }}>
+        onPointerMove={move} onPointerLeave={leave} onClick={() => { clearTimeout(timer.current); setOpen(pinned ? null : 'pinned'); }}>
         {children}
       </button>
       {open && createPortal(

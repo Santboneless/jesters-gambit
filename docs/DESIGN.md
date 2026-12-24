@@ -122,7 +122,8 @@ the middle of the card, and the card's zoom.
   words may take two shorter lines if that makes the cards clearly bigger.
 - Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
   a fixed place with a name for every card. A phone on its side: the chips and one row of cards with names.
-- The "Winning" tag sits on the lower edge of the others' cards, so that it covers nobody's plate, and above yours.
+- The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
+  and no face. During a trick it slides from card to card; "Wins!" appears on the winner's card at once.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your
   hand; an arc, and down onto the shadow. The whole trick leaves for the winner's plate, or towards you.
 - `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in
@@ -134,14 +135,16 @@ the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the m
 cards, side bet, chaos, double-edged sword). The active seat has a gold outline that pulses
 (still with reduced motion); offline seats are dimmed with "offline".
 
-## The room (D-092)
+## The room (D-092, D-095)
 
 `tablescene.tsx` puts one canvas behind everything, painted once per window size and theme in big pixels, and small canvases for
 the few parts that move (fire, stars, gear, gauges). `room.ts` is the painter: things are put down as "material and brightness",
-the lamps of the room add their light at the end, so wall, floor, rim and cloth share it. All sizes come from the table's ellipse
-(`stageOf`), so a room fits every layout. The Old Kingdom has the castle hall (`oldhall.ts`), the Clockwork Court the boiler room
+the lamps of the room add their light at the end, so wall, floor, rim and cloth share it. The table's ellipse says where your eye is
+(height, horizon, scale), and everything in the room has a place in metres and is drawn from that eye: one vanishing point, things get
+smaller with distance and fade into haze, the table throws a shadow on the floor. So a room fits every layout. The Old Kingdom has the castle hall (`oldhall.ts`), the Clockwork Court the boiler room
 (`themes/clockwork/room.ts`); a look brings its own with `Pack.skin.table.room`.
-- Two lamps of different temperature, one at each side, and a soft one over the middle of the table.
+- The room goes on behind the top bar, whose pieces are separate sheets of parchment (`.topbar`): twice as much room to see.
+- Two lamps of different temperature, one at each side, with a place in the room, and a soft one over the middle of the table.
 - Darker and calmer than the cards: nothing bright behind the plates at the far side, nothing small and busy anywhere.
 - Moving parts are frames painted beforehand; they stop in a hidden tab and don't exist with reduced motion.
 
@@ -175,6 +178,23 @@ come first, then the players and "Add a computer player", then the rules.
   inner ellipse is flat there); two card rings or a row per side would help.
 - Remember the trump popover state and add a keyboard shortcut for it.
 - A felt colour per room (or per mode) and a seat-order preview in the lobby.
+
+## The title page (D-093)
+
+`intro.tsx` lies over the home page, which connects meanwhile (so a sleeping server wakes up): the name of the game, five cards
+that come to life in turn, one button. The night behind it is painted by `skyline.ts`, one skyline per look, in big pixels; what
+moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stands still with reduced motion.
+- It comes once per visit (`sessionStorage`). Whoever comes with an invite link, to a running game or to a page of its own
+  (`#free`, `#story`) goes straight there.
+- Never played before (no lesson done, no name, no boss, no theme in this browser): the Jester greets you after the title and
+  offers his tutorial, "I know the rules" skips it. With an invite link he makes the same offer in the lobby (`LobbyTip`).
+
+## How to play (D-093)
+
+One long page (`rules.tsx`, `rules.css`): the seven lessons, the ten chapters of the rules, the additional modes. On the left a list
+that stays where it is: a button for every chapter, the one you are reading marked. Phones: a bar at the top with the name of the
+chapter, and the list slides in from the left. A chapter that has a lesson has a "Try it" button; after the lesson you are back in
+that chapter. `onRules(page, lesson?)` opens it at a chapter, or starts a lesson at once.
 
 ## The tutorial (D-078)
 
