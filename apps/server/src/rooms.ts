@@ -326,7 +326,7 @@ export class RoomManager {
     this.reports.set(client, n);
     if (n > MAX_REPORTS) return;
     const ctx = this.context(client);
-    this.log(`[client error]${ctx ? ` [${ctx.room.code}] ${ctx.seat.name}:` : ''} ${message.replace(/[ -]/g, ' ')}`);
+    this.log(`[client error]${ctx ? ` [${ctx.room.code}] ${ctx.seat.name}:` : ''} ${message.replace(/[\x00-\x1f]/g, ' ')}`);
   }
 
   disconnect(client: Client): void {
