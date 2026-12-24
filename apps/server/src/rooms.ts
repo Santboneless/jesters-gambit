@@ -197,6 +197,27 @@ function extremeDelay(g: ExtremeState): number {
 const extremeKey = (g: ExtremeState, id: string | null) =>
   `x|${g.round}|${g.phase}|${id}|${g.currentTrick.length}|${Object.values(g.tricksWon).reduce((a, b) => a + b, 0)}`;
 
+/**
+ * What is wrong with a saved room, or null (FIX-13). Tries once what the server is going to do with it: show everybody
+ * the game, deal the next round, let a bot move. Damage that shows only then would stop the server, in a timer.
+ */
+function damageOf(snap: RoomSnapshot): string | null {
+  try {
+    const texts = [snap.code, snap.hostId, ...snap.seats.flatMap((s) => [s.id, s.name, s.token])];
+    if (!texts.every((x) => typeof x === 'string')) return 'its code or something of a seat is missing';
+    const g = snap.game;
+    if (!g) return null;
+    for (const s of snap.seats) viewOf(g, s.id);
+    if (g.phase === 'roundOver') applyAny(g, { type: 'startNextRound' });
+    const id = actorOf(g);
+    if (id && isExtreme(g)) chooseExtremeBotMove(getExtremeView(g, id));
+    else if (id && !isExtreme(g)) chooseBotMove(getPlayerView(g, id), STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
+    return null;
+  } catch (e) {
+    return (e as Error).message;
+  }
+}
+
 /** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
 export type Scheduler = (fn: () => void, ms: number) => () => void;
 const realScheduler: Scheduler = (fn, ms) => {
@@ -256,10 +277,18 @@ export class RoomManager {
    * Bring back saved rooms after a restart. Nobody is connected yet: every human counts as
    * disconnected from now, so clients that reconnect with their token get their seat back, lobby
    * seats are dropped after the usual grace period, and bots wait until someone is back.
+   * Returns the damaged rooms, which stay out.
    */
-  restore(snapshots: RoomSnapshot[]): void {
+  restore(snapshots: RoomSnapshot[]): RoomSnapshot[] {
     const t = this.now();
+    const damaged: RoomSnapshot[] = [];
     for (const snap of snapshots) {
+      const damage = damageOf(snap);
+      if (damage !== null) {
+        damaged.push(snap);
+        this.log(`[${snap?.code ?? '?'}] damaged, not restored: ${damage}`);
+        continue;
+      }
       if (this.rooms.has(snap.code)) continue;
       const room: Room = {
         code: snap.code,
@@ -287,7 +316,8 @@ export class RoomManager {
       for (const seat of room.seats) if (!seat.bot) this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
       if (snap.roundBreak && room.game?.phase === 'roundOver') this.startRoundBreak(room);
     }
-    if (snapshots.length) this.log(`restored ${snapshots.length} room(s)`);
+    if (snapshots.length) this.log(`restored ${snapshots.length - damaged.length} room(s)`);
+    return damaged;
   }
 
   get roomCount(): number {
@@ -403,6 +433,12 @@ export class RoomManager {
     if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
     const room = this.rooms.get(rawCode.trim().toUpperCase());
     if (!room) return sendError(client, 'ROOM_NOT_FOUND', 'no room with that code');
+    // Sent twice (a quick double click): they sit here already, and a second seat would leave a ghost in the first (FIX-12).
+    const here = this.context(client);
+    if (here?.room === room) {
+      if (room.status === 'lobby') this.rename(client, name);
+      return this.attach(client, room, here.seat);
+    }
     this.detach(client);
 
     if (room.status === 'inGame') {
