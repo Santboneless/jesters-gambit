@@ -41,6 +41,23 @@ static class Parity {
         };
     }
 
+    /// <summary>The last lesson, played your own way: the Jester has to say the same after every move. How many words were compared, and what went wrong.</summary>
+    public static (int Words, List<string> Wrong) Advice(IEnumerable<string> lines) {
+        var wrong = new List<string>();
+        int words = 0;
+        foreach (var line in lines) {
+            var w = line.Split(' ');
+            var g = Lessons.Base.First(l => l.Free).Scene.Start();
+            for (int i = 1; ; i += 2, words++) {
+                var says = Lessons.Advice(g, 0);
+                if (Hash(says) != w[i]) { wrong.Add($"the last lesson, after {string.Join(' ', w[1..i].Where((_, k) => k % 2 == 1))}: \"{says}\" is not what the web version says"); break; }
+                if (i + 1 == w.Length) break;
+                g = g.Apply(g.Turn!.Value, Decode(w[i + 1]));
+            }
+        }
+        return (words, wrong);
+    }
+
     /// <summary>Plays them all; how many moves there were, and what went wrong.</summary>
     public static (int Games, int Moves, List<string> Wrong) Check(IEnumerable<string> lines) {
         var wrong = new List<string>();

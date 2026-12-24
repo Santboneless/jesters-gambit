@@ -20,7 +20,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, tutorial, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: tutorial, steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Free play and story mode with sound and effects. Missing: steampunk theme, boss entrances, online ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 Taken: **Martin** is working on bots that learn (NEW-6), and one of the friends on quick reactions for online games (NEW-12).
@@ -56,7 +56,6 @@ In the order that makes sense. The first three finish step 3 of the C# version; 
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-1** | C#: tutorial and How to play | Texts and cards exist: `tutorial.ts`, `rules.tsx`. Share them as data, as with the bosses (`native/tools/share.mjs`) | L |
 | **NEW-2** | C#: the steampunk theme | Art, effects and sounds exist: teach `bake.mjs` and `sounds.mjs` a second look | M |
 | **NEW-3** | C#: the bosses' entrances, and the Wizard's | `bossentrance.tsx`, `summon.tsx` | M |
 | **NEW-4** | Playing with a controller | Browser and C#. Arrows and one button already work everywhere (`keys.ts`, `Ui.cs`) | M |

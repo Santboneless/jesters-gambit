@@ -460,23 +460,38 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
   },
 ];
 
-/** What the Jester says while you play the last lesson your own way. */
+/**
+ * What the Jester says while you play the last lesson your own way. {bid}, {won}, {need} and {left} are numbers, {won:trick}
+ * is "trick" or "tricks", as the number asks for. Data, because the C# version says the same (native/tools/share.mjs).
+ */
+export const ADVICE = {
+  ask: 'How many tricks will you win? I would say 2, but it is your bid.',
+  wait: 'You said {bid}. Let us see what the others think.',
+  exact: 'Exactly {bid}! You are ready for a real game.',
+  missed: 'You said {bid} and won {won}. That happens to the best of us. Try the round again, or go and play!',
+  tooMany: 'Oh. {won} {won:trick}, and you said {bid}. Every further trick costs you 10 more, so lose the rest.',
+  enough: 'You have your tricks. Now lose the rest: play low, and throw high cards away when another colour is led.',
+  none: 'You said 0, so stay low and let the others win.',
+  tooFew: 'You need {need} more, with {left} {left:card} left. Take what you can: every trick you miss costs 10.',
+  wizard: 'You need {need} more {need:trick}. Your Wizard always wins, so save it for a moment when nothing else will.',
+  trump: 'You need {need} more {need:trick}. Your trump is the best chance: it beats every other colour, and you may play it whenever you like.',
+  luck: 'You need {need} more {need:trick}. Without Wizard or trump it takes luck: a high card of the colour that is led.',
+};
+/** Which of them fits now (Advice in native/Engine/Lessons.cs decides the same; tools/parity.mjs compares). */
 export function freeAdvice(s: GameState): string {
   const bid = s.bids[YOU];
-  const won = s.tricksWon[YOU] ?? 0;
-  if (s.phase === 'bidding') return bid === null || bid === undefined ? 'How many tricks will you win? I would say 2, but it is your bid.' : `You said ${bid}. Let us see what the others think.`;
-  const need = (bid ?? 0) - won;
-  if (s.phase !== 'playing') {
-    return need === 0 ? `Exactly ${bid}! You are ready for a real game.`
-      : `You said ${bid} and won ${won}. That happens to the best of us. Try the round again, or go and play!`;
-  }
-  const left = s.hands[YOU]!.length;
-  if (need < 0) return `Oh. ${won} ${won === 1 ? 'trick' : 'tricks'}, and you said ${bid}. Every further trick costs you 10 more, so lose the rest.`;
-  if (need === 0) return won ? 'You have your tricks. Now lose the rest: play low, and throw high cards away when another colour is led.' : 'You said 0, so stay low and let the others win.';
-  if (need > left) return `You need ${need} more, with ${left} ${left === 1 ? 'card' : 'cards'} left. Take what you can: every trick you miss costs 10.`;
-  const more = `You need ${need} more ${need === 1 ? 'trick' : 'tricks'}.`;
-  const hand = s.hands[YOU]!;
-  if (hand.some((c) => c.kind === 'wizard')) return `${more} Your Wizard always wins, so save it for a moment when nothing else will.`;
-  if (hand.some((c) => c.kind === 'number' && c.suit === s.trump.suit)) return `${more} Your trump is the best chance: it beats every other colour, and you may play it whenever you like.`;
-  return `${more} Without Wizard or trump it takes luck: a high card of the colour that is led.`;
+  const n = { bid: bid ?? 0, won: s.tricksWon[YOU] ?? 0, need: (bid ?? 0) - (s.tricksWon[YOU] ?? 0), left: s.hands[YOU]!.length };
+  const pick = (): keyof typeof ADVICE => {
+    if (s.phase === 'bidding') return bid === null || bid === undefined ? 'ask' : 'wait';
+    if (s.phase !== 'playing') return n.need === 0 ? 'exact' : 'missed';
+    if (n.need < 0) return 'tooMany';
+    if (n.need === 0) return n.won ? 'enough' : 'none';
+    if (n.need > n.left) return 'tooFew';
+    if (s.hands[YOU]!.some((c) => c.kind === 'wizard')) return 'wizard';
+    return s.hands[YOU]!.some((c) => c.kind === 'number' && c.suit === s.trump.suit) ? 'trump' : 'luck';
+  };
+  return ADVICE[pick()].replace(/\{(\w+)(?::(\w+))?\}/g, (_, of: string, one?: string) => {
+    const count = n[of as keyof typeof n];
+    return one ? (count === 1 ? one : `${one}s`) : `${count}`;
+  });
 }

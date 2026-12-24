@@ -1,5 +1,7 @@
 # The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
+# (Somebody new meets the Jester first: that comes at the end.)
 seed 11
+known
 record
 wait 2500
 memory
@@ -36,7 +38,7 @@ key q
 click free
 click length:short
 wait 100
-shot 17-short-game
+shot 6-short-game
 click length:full
 # Everything at once, six players.
 click more
@@ -50,7 +52,7 @@ click mod:Chaos
 click per
 type 99
 key enter
-shot 6-options
+shot 7-options
 click per
 key back
 key enter
@@ -60,14 +62,14 @@ click bots+
 click start
 play 4
 wait 1500
-shot 7-all-modes
+shot 8-all-modes
 click next
 wait 6500
-shot 8-half-blind
+shot 9-half-blind
 tie
 wait 5000
 until pick:*
-shot 9-dice
+shot 10-dice
 click pick:*
 key esc
 key q
@@ -78,19 +80,19 @@ click story
 click at:Easy
 click boss:goblin
 wait 1700
-shot 10-boss
+shot 11-boss
 click fight
 play
 wait 3500
-shot 11-battle
+shot 12-battle
 click list
 wait 400
-shot 12-story
+shot 13-story
 memory
 # Sound: its panel, and off and on again.
 click sound
 wait 200
-shot 13-sound
+shot 14-sound
 key esc
 key m
 key m
@@ -101,10 +103,10 @@ click free
 click start
 play 1
 wait 1200
-shot 18-less-motion
+shot 15-less-motion
 key esc
 wait 100
-shot 19-menu
+shot 16-menu
 click calm
 key esc
 key q
@@ -112,8 +114,59 @@ wait 100
 key q
 # What some characters throw about.
 show 13 300
-shot 14-dragon
+shot 17-dragon
 show wizard 200
-shot 15-wizard
+shot 18-wizard
 show 30 250
-shot 16-titan
+shot 19-titan
+# Somebody new meets the Jester, who shows the game: with the keyboard alone, and with a wrong answer.
+newcomer
+wait 2500
+key enter
+wait 2200
+shot 20-welcome
+key enter
+wait 9000
+key space
+until bid:0
+wait 1000
+key 0
+key space
+wait 5000
+shot 21-wrong-answer
+key 1
+key space
+wait 5000
+shot 22-lesson
+learn
+# The last lesson, played to the end, and the lesson of a mode, back to where it was started.
+lesson yours
+learn
+wait 600
+shot 23-how-to-play
+click go:sidebets
+wait 500
+key right
+key right
+key enter
+until coach
+learn
+wait 600
+shot 24-chapter
+key esc
+wait 300
+# From a game and back: nobody plays meanwhile.
+click free
+click start
+until bid:*
+key esc
+click guide
+wait 400
+key end
+wait 600
+key up
+shot 25-from-the-table
+key esc
+until bid:*
+wait 500
+shot 26-back

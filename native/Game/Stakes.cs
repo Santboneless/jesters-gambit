@@ -41,7 +41,7 @@ public sealed partial class Table {
     }
     /// <summary>How big the plate is at this moment of a beat: two quick swells.</summary>
     float Beat() {
-        if (!danger) return 1;
+        if (!danger || app.Calm) return 1;
         float t = 1 - (float)((beatAt - now) / BeatMs);
         float Swell(float from, float to, float by) => t > from && t < to ? by * MathF.Sin((t - from) / (to - from) * MathF.PI) : 0;
         return 1 + Swell(0, .2f, .035f) + Swell(.21f, .44f, .02f);
@@ -49,7 +49,7 @@ public sealed partial class Table {
     /// <summary>The light round your plate, before it is drawn.</summary>
     void StakeLight(int s, Box b, bool active) {
         if (s != me || stood[s] != Stand.Exact || (active && !danger)) return;
-        double a = danger ? .8 : .42 + .22 * Math.Sin(now / 510);
+        double a = danger ? .8 : app.Calm ? .5 : .42 + .22 * Math.Sin(now / 510);
         d.Glow(b.Cx, b.Cy, b.W * .72f, b.H * 1.35f, (danger ? (Color)"#c9402f" : "#8fd05a").At(a));
     }
     /// <summary>The plate itself: its colour, its edge, its crack. The words come over it.</summary>
@@ -57,7 +57,7 @@ public sealed partial class Table {
         var inner = b.Grow(-3);
         if (stood[s] is Stand.Over or Stand.Short) {
             float t = (float)Math.Clamp((now - stoodAt[s]) / 220, 0, 1);
-            if (stoodAt[s] == 0) t = 1;
+            if (stoodAt[s] == 0 || app.Calm) t = 1;
             // It runs from the tricks to the edges.
             float cx = b.X + b.W * .55f, cy = b.Y + b.H * .7f, x0 = Math.Max(inner.X, cx - b.W * t), x1 = Math.Min(inner.R, cx + b.W * t), y0 = Math.Max(inner.Y, cy - b.H * 1.5f * t), y1 = Math.Min(inner.B, cy + b.H * 1.5f * t);
             if (t < 1) d.Clip(new(x0, y0, x1 - x0, y1 - y0));
@@ -74,6 +74,7 @@ public sealed partial class Table {
         double t = (now - wordAt) / WordMs;
         if (word == "" || t is < 0 or >= 1) return;
         var plate = PlateOf(me);
+        if (app.Calm) t = .5; // there at once, and it stays where it is
         float z = t < .09 ? .6f + .52f * (float)(t / .09) : t < .16 ? 1.12f - .12f * (float)((t - .09) / .07) : 1, y = plate.Y - 20 - (t > .82 ? 8 * (float)((t - .82) / .18) : 0);
         float w = d.Width(word, 18) + 24;
         var b = new Box(plate.R - 26 - w, y - 15, w, 31);

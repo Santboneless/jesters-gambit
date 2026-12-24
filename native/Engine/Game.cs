@@ -74,16 +74,28 @@ public sealed class Game {
         int next = 0;
         for (int c = 0; c < g.Round; c++) for (int k = 1; k <= N; k++) g.Hands[(g.Dealer + k) % N].Add(deck[next++]);
         g.Stock = deck[next..];
-        g.Bids = new int?[N]; g.SideBets = new SideBet?[N]; g.OriginalBids = new int?[N]; g.AdjustOrder = null; g.adjusted = 0; g.Changes = []; g.HandFrom = null;
-        g.Won = new int[N]; g.Table = []; g.Tricks = [];
-        g.Leader = (g.Dealer + 1) % N;
-        g.Wild = g.Spin(Wild);
-        g.Hidden = g.Hide();
-        Card? top = g.Round == Config.Rounds || g.Stock.Count == 0 ? null : g.Stock[0];
-        g.Trump = top is { IsNumber: true } t ? new(t, t.Suit, false) : new(top, null, Config.TrumpRule == TrumpRule.LeadEachTrick);
+        g.Open(g.Spin(Wild));
+        return g;
+    }
+    /// <summary>The cards are dealt: what is turned up, what is hidden, and who begins.</summary>
+    void Open(Wild? wild, HashSet<Card>[]? hidden = null) {
+        Bids = new int?[N]; SideBets = new SideBet?[N]; OriginalBids = new int?[N]; AdjustOrder = null; adjusted = 0; Changes = []; HandFrom = null;
+        Won = new int[N]; Table = []; Tricks = [];
+        Leader = (Dealer + 1) % N;
+        Wild = wild;
+        Hidden = hidden ?? Hide();
+        Card? top = Round == Config.Rounds || Stock.Count == 0 ? null : Stock[0];
+        Trump = top is { IsNumber: true } t ? new(t, t.Suit, false) : new(top, null, Config.TrumpRule == TrumpRule.LeadEachTrick);
         bool choose = top?.Kind == Kind.Wizard && Config.TrumpRule == TrumpRule.Standard;
-        g.Phase = choose ? Phase.ChooseTrump : Phase.Bidding;
-        g.turn = choose ? g.Dealer : g.Leader;
+        Phase = choose ? Phase.ChooseTrump : Phase.Bidding;
+        turn = choose ? Dealer : Leader;
+    }
+    /// <summary>A scene of a lesson: the round these hands are for, with exactly these cards.</summary>
+    internal static Game Scene(Player[] players, Config config, Card[][] hands, Card turnUp, Wild? wild, Card[][] hidden) {
+        var deck = config.Deck.Cards();
+        foreach (var c in hands.SelectMany(h => h).Append(turnUp)) if (!deck.Remove(c)) throw new ArgumentException($"{c} is dealt twice or not in the deck");
+        var g = new Game { Config = config, Players = players, Seed = 1, Scores = new int[players.Length], Round = hands[0].Length, Dealer = config.FirstDealer, Hands = [.. hands.Select(h => h.ToList())], Stock = [turnUp, .. deck] };
+        g.Open(wild, [.. hidden.Select(h => h.ToHashSet())]);
         return g;
     }
 

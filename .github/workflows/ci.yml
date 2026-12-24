@@ -55,9 +55,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
+          cache: npm
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: 8.0.x
+      - run: npm ci # TypeScript, to read the words of "How to play" (native/tools/words.mjs)
       - name: The shared data is up to date
         run: node native/tools/share.mjs && git diff --exit-code native
       - run: npm run test:native
