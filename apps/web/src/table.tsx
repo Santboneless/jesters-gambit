@@ -1129,12 +1129,13 @@ function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; i
   const from = last.handFrom?.[id] ?? id;
   const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
   const { asBidder, asHolder } = last.chaos![id]!;
+  const was = last.originalBids?.[id] ?? last.bids[id];
   const half = (points: number, why: string) => (
     <td className="chaos-cell"><span className={points > 0 ? 'pos' : points < 0 ? 'neg' : ''}>{fmt(points)}</span><small>{why}</small></td>
   );
   return (
     <>
-      {half(asBidder, `bid ${last.bids[id]}, ${name(holder)} won ${last.tricksWon[holder]}`)}
+      {half(asBidder, `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`)}
       {half(asHolder, `${from === view.you ? 'your' : `${name(from)}'s`} bid ${last.bids[from]}, won ${last.tricksWon[id]}`)}
     </>
   );

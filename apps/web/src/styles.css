@@ -836,7 +836,7 @@ button.sb-btn.num { min-width: 40px; }
 .de-help { font-size: 16px; }
 .de-log { margin: 0; padding: 0; list-style: none; font-size: 16px; text-align: center; }
 .de-result { font-size: 13px; opacity: 0.8; }
-.chaos-cell small { display: block; max-width: 170px; margin: 0 auto; font-size: 0.72em; line-height: 1.15; color: var(--muted); }
+.chaos-cell small { display: block; max-width: 190px; margin-left: auto; text-wrap: balance; font-size: 0.72em; line-height: 1.15; color: var(--muted); }
 .team-strip { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 14px; }
 .team-score {
   display: inline-flex; align-items: center; gap: 8px; padding: 3px 10px; font-size: 18px;

@@ -986,7 +986,7 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
   await page.getByRole('button', { name: 'How to play' }).click();
   // One move he doesn't accept in each, and the steps where the learner makes it.
   for (const [mode, wrong] of [['sword', { decline: true }], ['extreme', { magician: true }]] as const) {
-    await page.locator(`#rules-${mode}`).getByRole('button', { name: 'Try it' }).click();
+    await page.locator(`#rules-${mode}`).getByRole('button', { name: 'Try it' }).first().click();
     const lesson = MODE_LESSONS.find((l) => l.mode === mode)!;
     const sizes = new Set<string>();
     for (const step of lesson.steps) {
