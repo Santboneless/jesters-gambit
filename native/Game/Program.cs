@@ -14,6 +14,7 @@ public sealed unsafe class App {
     IScreen screen = null!;
     readonly nint window;
     bool running = true, hidden;
+    int pictures;
     double changedAt = -1e9;
     public bool FullScreen { get; private set; }
     /// <summary>The seed of the next game; the test robot fixes it.</summary>
@@ -34,6 +35,7 @@ public sealed unsafe class App {
         if (r == 0) throw new InvalidOperationException("no way to draw on this computer");
         SDL_SetRenderDrawBlendMode(r, 1);
         Art.Load();
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
         Ui = new(Draw);
         var icon = Art.Picture("emblem");
@@ -156,12 +158,17 @@ public sealed unsafe class App {
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
         if (Ui.Pressed('f')) ToggleFull();
         Ui.End();
+        // A little tidying every few seconds takes a fraction of a millisecond; left alone, .NET lets some 100 MB pile up first.
+        if (++pictures % 400 == 0) GC.Collect(pictures % 4000 == 0 ? 1 : 0);
         var go = then;
         then = null;
         go?.Invoke();
     }
 
     void Run(double benchmark) {
+        var info = stackalloc byte[128];
+        SDL_GetRendererInfo(Draw.R, info);
+        bool waits = (*(uint*)(info + sizeof(nint)) & 4) != 0; // showing a picture waits for the monitor
         var clock = Stopwatch.StartNew();
         double last = 0, work = 0;
         var frames = new List<double>();
@@ -175,9 +182,9 @@ public sealed unsafe class App {
             work += clock.Elapsed.TotalMilliseconds - now;
             SDL_RenderPresent(Draw.R);
             if (benchmark > 0 && now > benchmark * 1000) break;
-            // A screen that doesn't make us wait (no vsync): not more than some 120 pictures a second.
-            double rest = 8 - (clock.Elapsed.TotalMilliseconds - now);
-            if (rest > 1) Thread.Sleep((int)rest);
+            // If it doesn't, some 120 pictures a second are enough.
+            double took = clock.Elapsed.TotalMilliseconds - now;
+            if (!waits && took < 7) Thread.Sleep((int)(8 - took)); else if (took < 2) Thread.Sleep(1);
         }
         if (benchmark <= 0) { RememberWindow(); return; }
         frames.Sort();
@@ -235,6 +242,7 @@ public sealed unsafe class App {
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
                     case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats)])); Step(); break;
+                    case "memory": Memory(); break;
                     case "say": Console.WriteLine(what); break;
                     case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
                     case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
@@ -244,6 +252,10 @@ public sealed unsafe class App {
             costs.Sort();
             Console.WriteLine($"the robot is done: {now / 1000:0} s of play in {clock.Elapsed.TotalSeconds:0} s; a picture took {costs[costs.Count / 2]:0.0} ms, 99 % less than {costs[(int)(costs.Count * .99)]:0.0} ms, {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB");
             return 0;
+        }
+        static void Memory() {
+            var i = GC.GetGCMemoryInfo();
+            Console.WriteLine($"memory {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB; own objects {GC.GetTotalMemory(false) / 1048576} MB of {i.TotalCommittedBytes / 1048576} MB, {GC.GetTotalAllocatedBytes() / 1048576} MB made so far, tidied up {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} times");
         }
         Box Wait(string id, double most) {
             for (double t = 0; t < most; t += 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }

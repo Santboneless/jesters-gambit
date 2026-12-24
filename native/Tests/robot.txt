@@ -1,6 +1,7 @@
 # The game plays itself once through: JestersGambit --robot native/Tests/robot.txt --shots shots (Program.cs, Robot).
 seed 11
 wait 2500
+memory
 shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
@@ -72,3 +73,4 @@ shot 11-battle
 click list
 wait 400
 shot 12-story
+memory

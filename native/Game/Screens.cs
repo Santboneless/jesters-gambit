@@ -235,13 +235,14 @@ public sealed class FreePlay(App app) : Page(app) {
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return e.Message; }
     }
     void Start() {
-        App.Save.Name = name.Trim().Length == 0 ? "You" : name;
+        var mine = name.Trim() is { Length: > 0 } typed ? typed : "You";
+        if (mine != "You") App.Save.Name = mine; // "You" is nobody's name when you play online
         int n = o.Players;
         var bots = names.ToArray();
         Random.Shared.Shuffle(bots);
         var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1])).ToList();
         // You sit at a random seat among the bots.
-        seats.Insert(Random.Shared.Next(n), new(Battle.You, App.Save.Name));
+        seats.Insert(Random.Shared.Next(n), new(Battle.You, mine));
         var level = o.Level;
         void Deal() => App.Go(new Table(App, Game.Start(seats, o.Setup(Random.Shared.Next(n)).Build(), App.Seed()), _ => (level, null), $"Free play vs {n - 1} bots", Deal));
         Deal();

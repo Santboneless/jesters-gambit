@@ -43,6 +43,7 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern int SDL_ShowSimpleMessageBox(uint flags, [MarshalAs(UnmanagedType.LPUTF8Str)] string title, [MarshalAs(UnmanagedType.LPUTF8Str)] string text, nint win);
     [DllImport(L)] public static extern int SDL_SetWindowFullscreen(nint win, uint flags);
     [DllImport(L)] public static extern nint SDL_CreateRenderer(nint win, int index, uint flags);
+    [DllImport(L)] public static extern int SDL_GetRendererInfo(nint r, void* info);
     [DllImport(L)] public static extern nint SDL_CreateTexture(nint r, uint format, int access, int w, int h);
     [DllImport(L)] public static extern int SDL_UpdateTexture(nint t, nint rect, void* pixels, int pitch);
     [DllImport(L)] public static extern int SDL_SetTextureBlendMode(nint t, int mode);

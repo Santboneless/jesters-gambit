@@ -10,6 +10,7 @@
     <!-- One small program without a .NET that has to be installed; it only works while publishing. -->
     <PublishAot>true</PublishAot>
     <OptimizationPreference>Speed</OptimizationPreference>
+    <ConcurrentGarbageCollection>false</ConcurrentGarbageCollection>
     <StackTraceSupport>true</StackTraceSupport>
   </PropertyGroup>
   <ItemGroup>
