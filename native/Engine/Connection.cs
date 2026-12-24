@@ -39,7 +39,9 @@ public sealed class Connection : IDisposable {
 
     /// <summary>The next thing the server has said, or null. Only ever from one thread.</summary>
     public Said? Next() {
-        if (!said.TryDequeue(out var next)) return null;
+        (Said What, ChannelWriter<byte[]>? Out) next;
+        do if (!said.TryDequeue(out next)) return null;
+        while (next.What is Said.Lost && Line == Line.Reconnecting); // another try in vain: that the line is lost has been told
         switch (next.What) {
             case Said.Opened: (line, Line) = (next.Out, Line.Open); if (Token is { } token) Send(Wire.Resume(token)); break;
             case Said.Lost: (line, Line) = (null, Line.Reconnecting); break;
