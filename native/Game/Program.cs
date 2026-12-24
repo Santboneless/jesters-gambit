@@ -22,6 +22,10 @@ public sealed unsafe class App {
     public bool FullScreen { get; private set; }
     /// <summary>The seed of the next game; the test robot fixes it.</summary>
     public Func<uint> Seed = () => (uint)Random.Shared.NextInt64(1L << 32);
+    /// <summary>The player's own date, for the daily deal; the test robot sets it.</summary>
+    public Func<string> Today = () => Daily.Day(DateTime.Now);
+    /// <summary>Puts a text on the clipboard; whether that worked. The test robot keeps it to itself: the clipboard belongs to whoever sits at the computer.</summary>
+    public Func<string, bool> Copy = text => SDL_SetClipboardText(text) == 0;
 
     /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
     App((int W, int H)? size, bool full, bool wait) {
@@ -151,9 +155,10 @@ public sealed unsafe class App {
         Ui.First("yes");
     }
     /// <summary>All the shortcuts.</summary>
-    public void KeyList(string again, Action close) {
+    public void KeyList(string? again, Action close) {
         (string[] Keys, string Does)[] rows = [(["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], "Main menu (press twice)"),
             (["Esc"], "Menu, and close or back"), (["S"], "Scoreboard"), (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
+        if (again is null) rows = [.. rows.Where(r => r.Keys[0] != "R")];
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
         float y = b.Y + 18;
         foreach (var (keys, does) in rows) {
@@ -270,12 +275,13 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · size W H · say TEXT
+    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · play ROUNDS · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · say TEXT
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
         readonly List<double> costs = [];
         string? tape;
+        string copied = "";
         void Step(int n = 1) {
             for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
@@ -308,6 +314,7 @@ public sealed unsafe class App {
         }
         public int Run(string script, string folder) {
             var clock = Stopwatch.StartNew();
+            app.Copy = text => { copied = text; return true; };
             foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                 if (line.StartsWith('#')) continue;
                 var w = line.Split(' ', 2, StringSplitOptions.None);
@@ -320,6 +327,8 @@ public sealed unsafe class App {
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, _ => what[0] }); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
+                    case "date": app.Today = () => what; break;
+                    case "copied": if (!copied.StartsWith(what, StringComparison.Ordinal)) throw new InvalidOperationException($"copied was \"{copied}\""); Console.WriteLine($"copied: {copied}"); break;
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
                     case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats)])); Step(); break;
                     case "show": Show(what); break;

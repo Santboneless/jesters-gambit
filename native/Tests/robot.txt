@@ -87,6 +87,42 @@ click list
 wait 400
 shot 12-story
 memory
+# The daily deal, on a date of its own: begun, left, and finished after midnight. It counts once.
+date 2026-12-24
+key esc
+wait 300
+shot 18-solo
+click daily
+play 2
+click next
+until bid:*
+wait 300
+shot 19-daily
+key q
+wait 100
+shot 20-daily-leave
+key q
+date 2026-12-25
+wait 300
+shot 21-solo-yesterday
+click daily
+until bid:*
+play
+wait 2000
+click copy
+shot 22-daily-result
+copied Jester's Gambit, 24 Dec:
+click home
+date 2026-12-24
+wait 300
+shot 23-solo-played
+click daily
+click again
+until bid:*
+shot 24-daily-no-score
+key q
+wait 100
+key q
 # Sound: its panel, and off and on again.
 click sound
 wait 200

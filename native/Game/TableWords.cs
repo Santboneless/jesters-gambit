@@ -152,7 +152,7 @@ public sealed partial class Table {
         float teams = g.InTeams ? Teams(cup.X - 12) : cup.X - 12;
         // The special rules in play, as many as there is room for; the last chip then holds the rest.
         float end = teams - 8;
-        Badge[] all = [.. fight?.Badges ?? [], .. Words.Badges(v)];
+        Badge[] all = [.. fight?.Badges ?? (deal is null ? [] : [deal.Badge]), .. Words.Badges(v)];
         float Chip(Badge b) => d.Width(b.Label.ToUpperInvariant(), 13, Face.Bold, .8f) + 18;
         for (int i = 0; i < all.Length; i++) {
             var b = all[i];
@@ -165,7 +165,7 @@ public sealed partial class Table {
             x = box.R + 6;
         }
     }
-    Tip[] AllRules() => Words.Rules(v, fight?.Tips ?? []);
+    Tip[] AllRules() => Words.Rules(v, fight?.Tips ?? (deal is null ? [] : [deal.About]));
 
     float Trump(float x) {
         var t = g.Trump;
@@ -269,7 +269,7 @@ public sealed partial class Table {
         float row = last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, table = 35 + order.Length * row;
         var notes = new List<string>();
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = fight is null ? 0 : 34, stars = over && fight is { Won: true } ? 44 : 0, h = 116 + 14 + table + notes.Count * 24 + hit + stars + 66 + 24, w = Math.Max(780, wide.Sum() + 80);
+        float hit = fight is null ? 0 : 34, stars = over && fight is { Won: true } ? 44 : 0, h = 116 + 14 + table + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + 66 + 24, w = Math.Max(780, wide.Sum() + 80);
         float top = fight is null ? 78 : 152, y = top + Math.Max(6, (d.H - 24 - top - h) / 2);
         float pop = (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
         using var _ = d.With(pop);
@@ -305,7 +305,8 @@ public sealed partial class Table {
         if (fight is not null) { fight.Damage(d, b.Cx, y + 14); y += hit; }
         if (stars > 0) { app.Stars(b.Cx, y + 18, fight!.Stars, 34, now - scoresAt - 500); y += stars; }
         var f = new Flow { GapX = 12 };
-        if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Round + 1, "card")}", () => Take(fight is null ? g.Apply(-1, new Move.Next()) : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Round + 1, "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        else if (deal is not null) deal.Ends((text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w), f.Break);
         else if (fight is null) {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
             Press(f, "sheet", "All rounds", () => Open(Menu.Scores));
@@ -375,7 +376,7 @@ public sealed partial class Table {
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else Open(Menu.Main); }
         if (ui.Pressed('s')) Open(Menu.Scores);
         if (ui.Pressed('k')) Open(Menu.Keys);
-        if (ui.Pressed('r')) Open(Over ? Menu.None : Menu.Again, again);
+        if (MayAgain && ui.Pressed('r')) Open(Over ? Menu.None : Menu.Again, again);
         if (ui.Pressed('q')) Open(Over ? Menu.None : Menu.Leave, app.Home);
         if (ui.Pressed('h')) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", AllRules(), d.W - 190, 76)); }
         // A number chooses a bid or a card, Space or Enter plays it. Two digits typed quickly are one number.
@@ -399,15 +400,15 @@ public sealed partial class Table {
         if (menu == Menu.None) return;
         using var _ = ui.Layer();
         var close = () => { menu = Menu.None; };
-        var restart = fight is null ? "New game" : "Restart battle";
+        var restart = deal is not null ? "Play again" : fight is null ? "New game" : "Restart battle";
         switch (menu) {
             case Menu.Main: {
-                var b = ui.Panel(430, 420, "Menu");
+                var b = ui.Panel(430, MayAgain ? 420 : 366, "Menu");
                 d.Text(title, b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
                 bool Line(string id, string label, string key, Desktop.Look look = Desktop.Look.Wood) { y += 54; return ui.Button(id, new(b.X, y - 54, b.W, 44), label, look, key: key); }
                 if (Line("resume", "Resume game", "Esc", Desktop.Look.Gold)) then = close;
-                if (Line("again", restart, "R")) then = () => Open(Over ? Menu.None : Menu.Again, again);
+                if (MayAgain && Line("again", restart, "R")) then = () => Open(Over ? Menu.None : Menu.Again, again);
                 if (Line("leave", "Main menu", "Q")) then = () => Open(Over ? Menu.None : Menu.Leave, app.Home);
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
@@ -420,16 +421,16 @@ public sealed partial class Table {
                 }
                 ui.First("resume");
                 if (ui.Pressed(Key.Esc)) then = close;
-                if (ui.Pressed('r')) then = () => Open(Over ? Menu.None : Menu.Again, again);
+                if (MayAgain && ui.Pressed('r')) then = () => Open(Over ? Menu.None : Menu.Again, again);
                 if (ui.Pressed('q')) then = () => Open(Over ? Menu.None : Menu.Leave, app.Home);
                 if (ui.Pressed('s')) then = () => Open(Menu.Scores);
                 if (ui.Pressed('k')) then = () => Open(Menu.Keys);
                 break;
             }
             case Menu.Scores: Sheet(close); break;
-            case Menu.Keys: app.KeyList(restart, close); break;
-            case Menu.Again: app.Ask(fight is null ? "Start a new game?" : "Restart this battle?", fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, 'r', again, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", 'q', app.Home, close); break;
+            case Menu.Keys: app.KeyList(MayAgain ? restart : null, close); break;
+            case Menu.Again: app.Ask(deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, 'r', again, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", 'q', app.Home, close); break;
         }
     }
 

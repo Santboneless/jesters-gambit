@@ -41,8 +41,8 @@ public abstract class Page(App app) : IScreen {
         Press("back", new(X, Bottom - 44, 84, 44), "Back", go);
         if (Ui.Pressed(Key.Esc)) Then = go;
     }
-    protected void Fan(Card[] cards, float cx, float cy) {
-        for (int i = 0; i < cards.Length; i++) { int k = i - 1; D.Card(cards[i], cx + k * 72, cy + Math.Abs(k) * 7, .6f, k * 9); }
+    protected void Fan(Card[] cards, float cx, float cy, float z = .6f) {
+        for (int i = 0; i < cards.Length; i++) { int k = i - 1; D.Card(cards[i], cx + k * 120 * z, cy + Math.Abs(k) * 12 * z, z, k * 9); }
     }
 }
 
@@ -137,8 +137,9 @@ public sealed class Title(App app) : IScreen {
     }
 }
 
-/// <summary>Story mode or free play.</summary>
+/// <summary>Story mode, free play or the daily deal.</summary>
 public sealed class Solo(App app) : Page(app) {
+    readonly DailyPanel daily = new(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
         Head("Solo", "You against computer players, whenever you like.");
@@ -146,6 +147,7 @@ public sealed class Solo(App app) : Page(app) {
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], "Nine bosses, each with its own tricks, and the Jester at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
+        if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("full", new(X + 164, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
@@ -153,13 +155,13 @@ public sealed class Solo(App app) : Page(app) {
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
     }
     void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
-        var b = new Box(x, Top + 92, 408, 420);
+        var b = new Box(x, Top + 84, 408, 384);
         D.Sheet(b, Light);
         D.Text(name, x + 19, b.Y + 35, 28, Ink);
-        Fan(cards, b.Cx, b.Y + 138);
-        D.Para(about, x + 19, b.Y + 228, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 304, 370, 18, Muted, 1.05f);
-        Press(id, new(x + 19, b.B - 72, 370, 52), label, go, Desktop.Look.Gold, 22);
+        Fan(cards, b.Cx, b.Y + 124, .53f);
+        D.Para(about, x + 19, b.Y + 198, 370, 20, Ink, 1.05f);
+        D.Para(note, x + 19, b.Y + 270, 370, 18, Muted, 1.05f);
+        Press(id, new(x + 19, b.B - 70, 370, 52), label, go, Desktop.Look.Gold, 22);
     }
 }
 

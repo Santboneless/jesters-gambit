@@ -117,7 +117,7 @@ public sealed partial class Table : IScreen {
         if (thinking is null) {
             var view = new View(g, seat);
             var (level, persona) = bots(g.Players[seat].Id);
-            thinking = Task.Run(() => Bot.Choose(view, level, Random.Shared.NextDouble, persona));
+            thinking = Task.Run(deal?.Bot(g) ?? (() => Bot.Choose(view, level, Random.Shared.NextDouble, persona)));
         }
         if (now < botAt || !thinking.IsCompleted) return;
         Do(seat, thinking.Result!);
@@ -130,6 +130,7 @@ public sealed partial class Table : IScreen {
     void Do(int seat, Move m) {
         Game next;
         try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
+        deal?.Moved(next, seat == me ? m : null);
         if (m is Move.Play p) {
             var place = l.Places[Order(seat)];
             var (x, y, z) = seat == me ? handAt.GetValueOrDefault(p.Card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);

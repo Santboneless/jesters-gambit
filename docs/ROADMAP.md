@@ -271,3 +271,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | – | [PLAN.md](PLAN.md): what is open for testers, coders and deciders, with a Playtest form for issues; the outdated to-do list on this page is gone |
 | 2026-12-24 | NEW-9 | A short game of about 15 minutes with one click, in free play (browser and C#) and in the lobby (D-108). 187 engine, 37 server, 56 browser tests |
 | 2026-12-24 | D-109 | A daily deal in Solo (NEW-10): the same cards against the same bots for everybody on the same date, counted once, with a line to copy for the group chat. Web version only so far. 13 new unit tests, 3 new browser tests |
+| 2026-12-24 | D-109 | The daily deal in C#: the same day is the same game as in the browser, and a game begun in one desktop version goes on in the other. `npm run test:native` plays sixty recorded days again, seven with a dice duel, and reads damaged save data |
