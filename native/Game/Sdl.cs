@@ -20,6 +20,7 @@ namespace JestersGambit.Desktop;
 public static unsafe partial class Sdl {
     const string L = "SDL2", T = "SDL2_ttf";
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, (name, asm, path) => {
+        if (name is not (L or T)) return 0; // Windows' own (user32): found the usual way
         string[] tries = name == L ? ["SDL2", "libSDL2-2.0.so.0"] : ["SDL2_ttf", "libSDL2_ttf-2.0.so.0"];
         foreach (var t in tries) if (NativeLibrary.TryLoad(t, asm, path, out var h)) return h;
         return 0;
