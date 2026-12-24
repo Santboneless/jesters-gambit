@@ -45,7 +45,7 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern nint SDL_CreateRenderer(nint win, int index, uint flags);
     [DllImport(L)] public static extern int SDL_GetRendererInfo(nint r, void* info);
     [DllImport(L)] public static extern nint SDL_CreateTexture(nint r, uint format, int access, int w, int h);
-    [DllImport(L)] public static extern int SDL_UpdateTexture(nint t, nint rect, void* pixels, int pitch);
+    [DllImport(L)] public static extern int SDL_UpdateTexture(nint t, Rect* rect, void* pixels, int pitch);
     [DllImport(L)] public static extern int SDL_SetTextureBlendMode(nint t, int mode);
     [DllImport(L)] public static extern int SDL_SetTextureScaleMode(nint t, int mode);
     [DllImport(L)] public static extern int SDL_SetTextureAlphaMod(nint t, byte a);

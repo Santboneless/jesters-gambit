@@ -7,19 +7,23 @@ public sealed unsafe partial class Draw {
     /// <summary>A card at zoom 1, in units, with its frame.</summary>
     public const float CardW = 158, CardH = 224;
     const float Px3 = 3, Edge7 = 7; // units to a picture's pixel, and what its frame takes on every side
-    sealed record Limb(Part P, Pixels Px, Picture Pic);
+    sealed record Limb(Part P, Pixels Px, Stamp Pic);
     readonly Dictionary<(int, Suit), Limb[]> limbs = [];
-    readonly Dictionary<(int, Suit, bool, int), Picture> faces = [];
-    readonly Dictionary<string, Picture> bends = [];
+    sealed class FaceKept { public required Picture Pic; public long Used; }
+    readonly Dictionary<(int, Suit, bool, int), FaceKept> faces = [];
+    readonly Atlas parts = new(r, Rgba, false, 3);
+    /// <summary>Bent parts are bent anew for every picture; these are used in turn.</summary>
+    readonly nint[] bends = new nint[8];
+    int bend;
     readonly int[] scratch = new int[256 * 256];
 
     /// <summary>Wizards are all the same picture, and Jesters too.</summary>
     static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (c.Rank, c.Suit) : (c.Kind == Kind.Wizard ? -1 : -2, 0);
     Limb[] Limbs(Card c) {
         if (limbs.TryGetValue(Look(c), out var l)) return l;
-        return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); return new Limb(p, px, Texture(px)); })];
+        return limbs[Look(c)] = [.. Art.Of(c).Parts.Select(p => { var px = Art.Paint(p.Px, p.W, c); fixed (int* q = px.Px) return new Limb(p, px, parts.Add(q, px.W * 4, px.W, px.H)); })];
     }
-    void ForgetCards() { limbs.Clear(); faces.Clear(); bends.Clear(); kept.Clear(); }
+    void ForgetCards() { limbs.Clear(); faces.Clear(); Array.Clear(bends); kept.Clear(); parts.Clear(lost: true); }
 
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
@@ -28,7 +32,7 @@ public sealed unsafe partial class Draw {
     Picture Made((int, Suit) look, bool empty, float pixels, Action paint) {
         int level = pixels <= 84 ? 0 : pixels <= 172 ? 1 : pixels <= 340 ? 2 : 3;
         var key = (look.Item1, look.Item2, empty, level);
-        if (faces.TryGetValue(key, out var f)) return f;
+        if (faces.TryGetValue(key, out var f)) { f.Used = frame; return f.Pic; }
         var whole = level == 0 ? Made(look, empty, 160, paint) : null;
         float k = level == 0 ? .5f : level;
         int w = (int)(CardW * k), h = (int)(CardH * k);
@@ -43,7 +47,7 @@ public sealed unsafe partial class Draw {
         if (whole is not null) Put(whole, new(0, 0, CardW, CardH)); else paint();
         SDL_SetRenderTarget(R, 0);
         (K, W, H, alpha, zoom, Dx, Dy) = (K0, W0, H0, a0, z0, dx, dy);
-        return faces[key] = new(t, w, h);
+        return (faces[key] = new() { Pic = new(t, w, h), Used = frame }).Pic;
     }
 
     /// <summary>Paints what this card will need, so that nothing has to wait for it later: its face at both sizes, its parts.</summary>
@@ -160,9 +164,10 @@ public sealed unsafe partial class Draw {
     }
     const int Pad = 14;
     /// <summary>A part bent round its joint: the turn grows from 0 at the joint to `deg` at the tip.</summary>
-    Picture Bent(Limb l, float deg, string key) {
+    Stamp Bent(Limb l, float deg) {
         int w = l.P.W + 2 * Pad, h = l.Px.H + 2 * Pad;
-        if (!bends.TryGetValue(key, out var pic)) bends[key] = pic = Texture(new(w, h, new int[w * h]), often: true);
+        ref var page = ref bends[bend = (bend + 1) % bends.Length];
+        if (page == 0) page = Texture(new(256, 256, new int[256 * 256]), often: true).T;
         const float U = Art.Unit;
         float jx = l.P.X * U + Art.O - l.P.X0, jy = l.P.Y * U + Art.O - l.P.Y0, tx = (l.P.TipX - l.P.X) * U, ty = (l.P.TipY - l.P.Y) * U, len2 = tx * tx + ty * ty, turn = -deg * MathF.PI / 180;
         for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) {
@@ -174,24 +179,24 @@ public sealed unsafe partial class Draw {
             int sx = (int)MathF.Floor(qx + jx), sy = (int)MathF.Floor(qy + jy);
             scratch[y * w + x] = sx >= 0 && sy >= 0 && sx < l.P.W && sy < l.Px.H ? l.Px.Px[sy * l.P.W + sx] : 0;
         }
-        fixed (int* p = scratch) SDL_UpdateTexture(pic.T, 0, p, w * 4);
-        return pic;
+        var at = new Rect(0, 0, w, h);
+        fixed (int* p = scratch) SDL_UpdateTexture(page, &at, p, w * 4);
+        return new() { Page = page, W = w, H = h };
     }
     static readonly int[] corners = [0, 1, 2, 0, 2, 3];
     /// <summary>A picture under a matrix, `c` over its colours; `src`: only a part of it.</summary>
-    void Quad(Picture p, Mat m, float x, float y, float w, float h, Color c, Box? src = null) {
+    void Quad(nint page, Mat m, float x, float y, float w, float h, Color c, Box s) {
         var v = stackalloc Vertex[4];
-        var s = src ?? new Box(0, 0, 1, 1);
         for (int k = 0; k < 4; k++) {
             bool right = k is 1 or 2, low = k >= 2;
             var (px, py) = m.At(right ? x + w : x, low ? y + h : y);
             v[k] = new() { X = Sx(px), Y = Sy(py), C = c.At(alpha), U = right ? s.R : s.X, V = low ? s.B : s.Y };
         }
-        SDL_SetTextureAlphaMod(p.T, 255);
-        SDL_SetTextureColorMod(p.T, 255, 255, 255);
-        fixed (int* i = corners) SDL_RenderGeometry(R, p.T, v, 4, i, 6);
+        SDL_SetTextureAlphaMod(page, 255);
+        SDL_SetTextureColorMod(page, 255, 255, 255);
+        fixed (int* i = corners) SDL_RenderGeometry(R, page, v, 4, i, 6);
     }
-    void Puppet(Card c, Limb[] parts, Show show, float t, Mat at, Color tone, HashSet<string>? only = null) {
+    void Puppet(Limb[] parts, Show show, float t, Mat at, Color tone, HashSet<string>? only = null) {
         const float U = Art.Unit;
         var frames = new Dictionary<string, Mat>(parts.Length);
         Mat FrameOf(Part p) {
@@ -212,9 +217,10 @@ public sealed unsafe partial class Draw {
             var k = At(show, l.P.N, t);
             if (!(l.P.Alt ? k.On : !k.Off) || (only is not null && !only.Contains(l.P.N))) continue;
             bool bend = l.P.Tip && MathF.Abs(k.B) > .5f;
-            var pic = bend ? Bent(l, k.B, $"{Look(c)}{l.P.N}") : l.Pic;
+            var pic = bend ? Bent(l, k.B) : l.Pic;
             int pad = bend ? Pad : 0;
-            Quad(pic, at.Times(FrameOf(l.P)), l.P.X0 - Art.O - pad, l.P.Y0 - Art.O - pad, pic.W, pic.H, tone);
+            float size = bend ? 256 : Atlas.Size;
+            Quad(pic.Page, at.Times(FrameOf(l.P)), l.P.X0 - Art.O - pad, l.P.Y0 - Art.O - pad, pic.W, pic.H, tone, new(pic.X / size, pic.Y / size, pic.W / size, pic.H / size));
         }
     }
 
@@ -240,17 +246,17 @@ public sealed unsafe partial class Draw {
         float low = Math.Max(ly, ry);
         float left = Math.Min(lx, ux), top = Math.Min(uy, vy);
         Clip(new(left, top, Math.Max(rx, vx) - left, low - top));
-        Puppet(c, parts, show, t, Place(3.5f * o, 3 * o), new(12, 6, 20, (byte)(115 * Math.Clamp(o, 0, 1))));
+        Puppet(parts, show, t, Place(3.5f * o, 3 * o), new(12, 6, 20, (byte)(115 * Math.Clamp(o, 0, 1))));
         Clip(new(-100, -100, W + 200, low + 100));
         if (show.Smear.Count > 0 && t > show.Hit - .13f && t < show.Hit + .05f) {
-            Puppet(c, parts, show, t - .05f, Place(0, 0), new(255, 255, 255, 46), show.Smear);
-            Puppet(c, parts, show, t - .025f, Place(0, 0), new(255, 255, 255, 87), show.Smear);
+            Puppet(parts, show, t - .05f, Place(0, 0), new(255, 255, 255, 46), show.Smear);
+            Puppet(parts, show, t - .025f, Place(0, 0), new(255, 255, 255, 87), show.Smear);
         }
-        Puppet(c, parts, show, t, Place(0, 0), White);
+        Puppet(parts, show, t, Place(0, 0), White);
         Unclip();
         if (MathF.Abs(deg) > 1) { // a card at an angle: the ribbon once more, in front
             var f = FaceOf(c, true, CardW * z * zoom * K);
-            Quad(f, Mat.One.Move(cx, cy).Turn(deg).Scale(z, z), -CardW / 2 + 4, 192 - CardH / 2, CardW - 8, 28, White, new(4 / CardW, 192 / CardH, (CardW - 8) / CardW, 28 / CardH));
+            Quad(f.T, Mat.One.Move(cx, cy).Turn(deg).Scale(z, z), -CardW / 2 + 4, 192 - CardH / 2, CardW - 8, 28, White, new(4 / CardW, 192 / CardH, (CardW - 8) / CardW, 28 / CardH));
         }
     }
 }

@@ -44,7 +44,7 @@ public sealed unsafe partial class Draw(nint r) {
         K = Math.Max(.2f, Math.Min(w / 1366f, h / 768f));
         (W, H) = (w / K, h / K);
         (zoom, alpha, Dx, Dy) = (1, 1, 0, 0);
-        if (++frame % 600 == 0) Sweep();
+        if (++frame % 300 == 0) Sweep();
         SDL_RenderSetClipRect(R, null);
         SDL_SetRenderDrawColor(R, 0x1a, 0x1d, 0x33, 255);
         SDL_RenderClear(R);
@@ -131,7 +131,7 @@ public sealed unsafe partial class Draw(nint r) {
     public Picture Pic(string name) => pictures.TryGetValue(name, out var p) ? p : pictures[name] = Texture(Art.Picture(name));
     public Picture Texture(Pixels p, bool often = false, bool smooth = false) {
         var t = SDL_CreateTexture(R, Rgba, often ? 1 : 0, p.W, p.H);
-        fixed (int* px = p.Px) SDL_UpdateTexture(t, 0, px, p.W * 4);
+        fixed (int* px = p.Px) SDL_UpdateTexture(t, null, px, p.W * 4);
         SDL_SetTextureBlendMode(t, 1);
         SDL_SetTextureScaleMode(t, smooth ? 1 : 0);
         return new(t, p.W, p.H);
@@ -176,8 +176,8 @@ public sealed unsafe partial class Draw(nint r) {
 
     // ---- words ----------------------------------------------------------------------------------------
     // Alagard for everything; the few signs it lacks come from Pixelify Sans, which also writes the smallest labels.
-    sealed class Word { public nint T; public int W, H; public long Used; }
-    readonly Dictionary<(string, int, Face), Word> words = [];
+    readonly Dictionary<(string, int, Face), Stamp> words = [];
+    readonly Atlas letters = new(r, 372645892, true, 4); // blue, green, red, alpha: as SDL_ttf writes them
     readonly Dictionary<(Face, int), nint> fonts = [];
     readonly Dictionary<string, (string Text, bool Other)[]> runs = [];
     static readonly byte[][] files = [.. ((string[])["alagard.ttf", "pixelify.ttf", "pixelify-bold.ttf"]).Select(n => { var b = Art.Resource(n); var p = GC.AllocateUninitializedArray<byte>(b.Length, true); b.CopyTo(p, 0); return p; })];
@@ -236,18 +236,21 @@ public sealed unsafe partial class Draw(nint r) {
         if (string.IsNullOrWhiteSpace(t)) return Measure(t, px, f) / K;
         if (!words.TryGetValue((t, px, f), out var w)) {
             var s = TTF_RenderUTF8_Blended(Font(f, px), t, White);
-            w = new() { T = SDL_CreateTextureFromSurface(R, s) };
+            byte* q = (byte*)s; // SDL_Surface: w, h, pitch and the pixels
+            int sw = *(int*)(q + 16), sh = *(int*)(q + 20), pitch = *(int*)(q + 24);
+            void* dots = *(void**)(q + 32);
+            if (sw <= Atlas.Size / 2 && sh <= Atlas.Size / 4) w = letters.Add(dots, pitch, sw, sh);
+            else { // a very big word has a texture of its own
+                w = new() { Page = SDL_CreateTextureFromSurface(R, s), W = sw, H = sh };
+                SDL_SetTextureScaleMode(w.Page, 1);
+            }
             SDL_FreeSurface(s);
-            int a, b;
-            SDL_QueryTexture(w.T, null, null, &a, &b);
-            (w.W, w.H) = (a, b);
-            SDL_SetTextureScaleMode(w.T, 1);
             words[(t, px, f)] = w;
         }
-        w.Used = frame;
-        Tone(w.T, 1, c);
+        Tone(w.Page, 1, c);
+        var from = new Rect(w.X, w.Y, w.W, w.H);
         var d = new RectF(MathF.Round(Sx(x)), MathF.Round(top * K), w.W * zoom, w.H * zoom);
-        SDL_RenderCopyF(R, w.T, null, &d);
+        SDL_RenderCopyF(R, w.Page, &from, &d);
         return Measure(t, px, f) / K;
     }
     /// <summary>With an outline all round, for words that lie on pictures.</summary>
@@ -311,13 +314,21 @@ public sealed unsafe partial class Draw(nint r) {
     }
 
     // ---- memory ---------------------------------------------------------------------------------------
-    /// <summary>Lets go of words that haven't been on the screen for a while.</summary>
+    /// <summary>Lets go of what hasn't been on the screen for a while.</summary>
     void Sweep() {
-        foreach (var (k, w) in words.Where(x => frame - x.Value.Used > 1200).ToArray()) { SDL_DestroyTexture(w.T); words.Remove(k); }
+        if (letters.Full) ForgetWords();
+        if (parts.Full) { parts.Clear(); limbs.Clear(); }
+        foreach (var (k, f) in faces.Where(x => frame - x.Value.Used > 3600).ToArray()) { SDL_DestroyTexture(f.Pic.T); faces.Remove(k); }
+    }
+    void ForgetWords(bool lost = false) {
+        if (!lost) foreach (var w in words.Values) if (w.W > Atlas.Size / 2 || w.H > Atlas.Size / 4) SDL_DestroyTexture(w.Page);
+        words.Clear();
+        letters.Clear(lost);
     }
     /// <summary>The graphics card has lost its textures (a new screen, sleep): everything is made again when it is needed.</summary>
     public void Forget() {
-        words.Clear(); pictures.Clear(); glow = null;
+        pictures.Clear(); glow = null;
+        ForgetWords(lost: true);
         ForgetCards();
     }
 }
