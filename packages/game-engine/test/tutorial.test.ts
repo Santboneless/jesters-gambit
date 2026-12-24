@@ -1,13 +1,51 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { LESSONS, applyAction, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView, legalPlaysInState } from '../src/index.ts';
-import type { GameState, LessonMove } from '../src/index.ts';
+import { EXTREME_COLOURS, LESSONS, MODE_LESSONS, answerTo, applyAction, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView, goodMoves, isExtreme, legalPlaysInState, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '../src/index.ts';
+import type { ExtremeLesson, GameState, Lesson, LessonGame, LessonMove, LessonStep } from '../src/index.ts';
 
-function move(s: GameState, playerId: string, m: LessonMove): GameState {
-  assert.equal(currentPlayerId(s), playerId);
-  const r = applyAction(s, 'bid' in m ? { type: 'bid', playerId, bid: m.bid } : { type: 'play', playerId, cardId: m.play });
-  assert.ok(r.ok, r.ok ? '' : r.error.message);
+function move<G extends LessonGame>(s: G, playerId: string, m: LessonMove): G {
+  assert.equal(lessonTurn(s), playerId);
+  const r = lessonMove(s, playerId, m);
+  assert.ok(r.ok, r.ok ? '' : `${JSON.stringify(m)}: ${r.error.message}`);
   return r.state;
+}
+
+/** Everything you could do now, also what the lesson doesn't ask for. */
+function possible(g: LessonGame): LessonMove[] {
+  const all: LessonMove[] = [];
+  if (isExtreme(g)) {
+    let sets: Record<string, number>[] = [{}];
+    for (const c of EXTREME_COLOURS) sets = sets.flatMap((s) => [0, 1, 2, 3].map((n) => ({ ...s, [c]: n })));
+    if (g.phase === 'predict') all.push({ magician: true }, ...sets.map((seals) => ({ seals })));
+    if (g.phase === 'returnSeal') all.push(...[...EXTREME_COLOURS, 'white'].map((giveBack) => ({ giveBack })));
+  } else {
+    const upTo = Array.from({ length: g.round + 1 }, (_, i) => i);
+    const others = g.players.map((p) => p.id).filter((id) => id !== 'you');
+    if (g.phase === 'bidding') all.push(...upTo.flatMap((bid) => [{ bid }, ...others.flatMap((target) => upTo.map((tricks) => ({ bid, bet: { target, tricks } })))]));
+    if (g.phase === 'adjustBids') all.push({ decline: true }, ...others.flatMap((push) => upTo.flatMap((n) => [{ push, by: n }, { push, by: -n }])));
+  }
+  if (g.phase === 'playing') all.push(...g.hands.you!.map((c) => ({ play: c.id })));
+  return all.filter((m) => lessonMove(g, 'you', m).ok);
+}
+
+/** Plays a lesson in every way it can go (where several moves are good), and returns how the round can end. */
+function playThrough(lesson: Lesson | ExtremeLesson): LessonGame[] {
+  const go = (g: LessonGame, steps: readonly LessonStep[]): LessonGame[] => {
+    const [step, ...rest] = steps;
+    if (!step) return [g];
+    if ('next' in step) return go(g, rest);
+    if ('by' in step) return go(move(g, step.by, step.move), rest);
+    const good = goodMoves(g, step);
+    assert.ok(good.length > 0, step.say);
+    for (const m of possible(g)) {
+      if (good.some((x) => sameMove(x, m))) continue;
+      assert.ok(step.instead, `nothing to say about ${JSON.stringify(m)}: ${step.say}`);
+      const answer = answerTo(step, m);
+      assert.ok(answer.length > 10 && answer.length <= 150, `${answer.length}: ${answer}`);
+    }
+    return good.flatMap((m) => go(move(g, 'you', m), rest));
+  };
+  return go(startLesson(lesson), lesson.steps);
 }
 
 describe('the tutorial', () => {
@@ -29,9 +67,10 @@ describe('the tutorial', () => {
     });
   }
   test('nothing the Jester says is too long for a phone', () => {
-    for (const l of LESSONS) for (const step of l.steps) {
+    for (const l of [...LESSONS, ...MODE_LESSONS]) for (const step of l.steps) {
       if ('say' in step) assert.ok(step.say.length <= 185, `${l.id}: ${step.say.length} ${step.say}`);
-      if ('instead' in step) assert.ok(step.instead!.length <= 150, `${l.id}: ${step.instead}`);
+      if ('say' in step) assert.doesNotMatch(step.say, /—/);
+      if ('instead' in step && typeof step.instead === 'string') assert.ok(step.instead.length <= 150, `${l.id}: ${step.instead}`);
     }
   });
   test('the scores the Jester names are the real ones', () => {
@@ -63,5 +102,65 @@ describe('the tutorial', () => {
       assert.match(freeAdvice(s), s.tricksWon.you === 2 ? /Exactly 2/ : /You said 2/);
     }
     assert.ok(hits >= 10, `${hits} of 20`);
+  });
+});
+
+describe('the lessons of the additional modes', () => {
+  test('one for every mode; two of the same mode follow each other', () => {
+    assert.deepEqual([...new Set(MODE_LESSONS.map((l) => l.mode))].sort(), ['big', 'chaos', 'extreme', 'halfblind', 'sidebets', 'sword', 'teams', 'wheel']);
+    assert.equal(MODE_LESSONS.filter((l, i) => l.mode !== MODE_LESSONS[i - 1]?.mode).length, 8);
+    const ids = [...LESSONS, ...MODE_LESSONS].map((l) => l.id);
+    assert.equal(new Set(ids).size, ids.length); // what is done is kept by id
+  });
+  for (const lesson of MODE_LESSONS) {
+    test(`"${lesson.title}": every move is allowed, every other move gets an answer, and you do well`, () => {
+      for (const g of playThrough(lesson)) {
+        assert.equal(g.phase, 'roundOver');
+        if (isExtreme(g)) assert.equal(g.history[0]!.penalty.you, 0);
+        else assert.ok(g.history[0]!.scoreDelta.you! > 0);
+      }
+      assert.ok('next' in lesson.steps.at(-1)!, 'ends with a word and a button');
+      const talks = lesson.steps.filter((s) => 'say' in s).length;
+      assert.ok(talks >= 4 && talks <= 12, `${talks} steps`);
+    });
+  }
+
+  /** What he says at the end (his last sentences), and what the engine makes of it. */
+  const ends: Record<string, { points: Record<string, number>; says: RegExp }> = {
+    halfblind: { points: { you: 30, pip: 20, kay: -10 }, says: /^30 for you, and −10 for Sir Kay/ },
+    sidebets: { points: { you: 40, pip: 10, kay: -10 }, says: /^30 for your bid and 10 for your bet: 40! Pip had bet .* lost 10/ },
+    sword: { points: { you: 50, pip: 20, kay: -10 }, says: /^3 of 3: 50 points! Sir Kay ended at 1 and won nothing: −10/ },
+    chaos: { points: { you: 50, pip: 30, kay: 10 }, says: /^50 points! 30 because Pip won the 1 that YOU had bid, and 20 because you won the 0/ },
+    teams: { points: { you: 30, pip: 20, ada: 30, kay: -10 }, says: /30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10/ },
+    wheel: { points: { you: 60, pip: 40, kay: -20 }, says: /^1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20/ },
+    big: { points: { you: 30, pip: 20, kay: 20, ada: -10, gus: 20, wanda: 30, ivo: 20 }, says: /^30 points for you/ },
+    extreme: { points: { you: 0, pip: 3, kay: 2 }, says: /0 points.* Sir Kay has one coloured seal left: 2 points. Pip won a trick without a seal: black, 3 points/ },
+    'extreme-2': { points: { you: 0, pip: 2, kay: 7 }, says: /^0 points again! Pip kept one Gold seal: 2. Sir Kay has all his 7/ },
+  };
+  test('the scores the Jester names are the real ones', () => {
+    assert.deepEqual(Object.keys(ends).sort(), MODE_LESSONS.map((l) => l.id).sort());
+    for (const lesson of MODE_LESSONS) {
+      const { points, says } = ends[lesson.id]!;
+      for (const g of playThrough(lesson)) assert.deepEqual(isExtreme(g) ? g.history[0]!.penalty : g.history[0]!.scoreDelta, points, lesson.id);
+      assert.match(lesson.steps.slice(-2).map((s) => ('say' in s ? s.say : '')).join('\n'), new RegExp(says.source, 'm'));
+    }
+    // What the results are made of, where he explains it.
+    const result = (id: string) => (playThrough(MODE_LESSONS.find((l) => l.id === id)!)[0] as GameState).history[0]!;
+    assert.deepEqual(result('chaos').chaos, { you: { asBidder: 30, asHolder: 20 }, pip: { asBidder: 0, asHolder: 30 }, kay: { asBidder: 20, asHolder: -10 } });
+    assert.deepEqual(result('sidebets').sideBets, { you: { target: 'kay', tricks: 0, points: 10 }, pip: { target: 'kay', tricks: 1, points: -10 } });
+    assert.deepEqual([result('sword').originalBids, result('sword').bids], [{ you: 2, pip: 0, kay: 2 }, { you: 3, pip: 0, kay: 1 }]);
+  });
+  test('a scene is one that the game could have dealt', () => {
+    const { scene } = MODE_LESSONS.find((l) => l.id === 'halfblind') as Lesson;
+    assert.throws(() => createScenario({ ...scene, hidden: {} }), /hidden/); // the rules hide one card in round 2
+    assert.throws(() => createScenario({ ...scene, hands: { ...scene.hands, pip: ['H4', 'S13'] } }), /dealt twice/);
+    assert.throws(() => createScenario({ ...scene, wild: 'chaos' }), /wheel/);
+  });
+  test('what you do at the table is compared with what the lesson asks', () => {
+    assert.ok(sameMove(moveOf({ type: 'bid', bid: 1, sideBet: { target: 'kay', tricks: 0 } }), { bid: 1, bet: { target: 'kay', tricks: 0 } }));
+    assert.ok(!sameMove(moveOf({ type: 'bid', bid: 1 }), { bid: 1, bet: { target: 'kay', tricks: 0 } }));
+    assert.ok(sameMove(moveOf({ type: 'predict', seals: { hearts: 1, clubs: 0 } }), { seals: { hearts: 1 } }));
+    assert.ok(!sameMove(moveOf({ type: 'adjustBid', target: 'kay', delta: -1 }), { push: 'kay', by: 1 }));
+    assert.ok(sameMove(moveOf({ type: 'skipAdjust' }), { decline: true }));
   });
 });
