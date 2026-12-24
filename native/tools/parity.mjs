@@ -1,11 +1,14 @@
 // Plays games with the web version's rules and bots, and writes down every move and what the table looked like after it.
 // Tests/Parity.cs plays the same games in C# and must get the same everywhere, including what each bot decides.
-//   node native/tools/parity.mjs [games] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
+//   node native/tools/parity.mjs [games] [views.txt] > games.txt        node native/tools/parity.mjs --show 12 34   (game 12, step 34)
+import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 import { dailyLines } from './daily.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
+// What the server would send to one player at some of these moments (Tests/OnlineTests.cs).
+const views = !show && process.argv[3] ? openSync(process.argv[3], 'w') : null;
 
 const SUITS = ['hearts', 'diamonds', 'clubs', 'spades', 'white', 'black'];
 const WILD = ['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'doublePoints'];
@@ -97,6 +100,12 @@ for (let g = 0; g < games; g++) {
     const text = describe(s, battle);
     if (show && show[1] === step && g === show[0]) { console.log(head, seed, `\n${text}`); process.exit(); }
     steps.push(hash(text));
+    // Moments that are rare more often, with luck of its own: the games stay the same.
+    const often = s.phase === 'duel' || s.phase === 'adjustBids' || s.phase === 'gameOver' ? 0.15 : s.phase === 'chooseTrump' || s.phase === 'roundOver' || Object.values(s.hidden ?? {}).some((h) => h.length) ? 0.05 : 0.01;
+    if (views && createRng(roundSeed(seed, 9000 + step))() < often) {
+      const seat = (g + step) % s.players.length;
+      writeSync(views, `${g} ${step} ${seat} ${JSON.stringify({ t: 'game', view: getPlayerView(s, s.players[seat].id), gameId: `g${g}`, botRounds: [step], ...(s.phase === 'roundOver' ? { nextRoundInMs: 5999.5 } : {}) })}\n`);
+    }
     if (battle?.draw && !diced) { diced = true; s = battleDuel(s); steps.push('d'); continue; }
     if (battle && battle.winner !== null) break;
     if (s.phase === 'gameOver') break;
@@ -135,5 +144,6 @@ if (!show) for (let i = 0; i < 48; i++) {
   }
   console.log(`L ${steps.join(' ')}`);
 }
+if (views) closeSync(views);
 // The daily deal (D-109), always the same days.
 if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);

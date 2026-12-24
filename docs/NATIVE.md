@@ -23,7 +23,7 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 2 | Free play and story mode | done |
 | 3 | Sound, music and the effects of the cards | done |
 | | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion, playing with a controller | done |
-| 4 | Online: the same game server, so C# and browser players can sit at one table | |
+| 4 | Online: the same game server, so C# and browser players can sit at one table | the messages and the line to the server are there (D-120); the pages are next |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
 
@@ -43,6 +43,7 @@ The danger of a second version is that the two drift apart. These things keep th
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **The daily deal is compared too** (D-109), because everybody has to get the same game on the same day, in the browser or here. `tools/daily.mjs` records sixty days for the same check, some with a dice duel. C# works out seats, cards and every move of the bots itself, writes the same text into the save file, and goes on from the middle; damaged save data has to lead to the same table as in the browser.
 - **Statistics are counted the same** (D-110). The same command compares them after every one of these games, and over whole evenings with many games: left early, looked at twice, gone on with later, from zero, and with a damaged save file. What `packages/game-engine/src/stats.ts` counts, `native/Engine/Stats.cs` has to count too.
+- **Online, both speak the same language** (D-120). The messages are those of `packages/shared-types`. While the 500 games are recorded, about 2,000 times what the server would send to one player is written down too, and C# has to make the same table out of it, with nothing on it that this player may not know. Then `node native/tools/online.mjs` starts the real server on your computer: three tables with C# players and others who speak like the browser play whole games there, and in the middle the server is killed and started again. **So a change to a message or to `PlayerView` has to be made in `Wire.cs` or `Seen.cs` too.** A new kind of message is ignored until C# knows it.
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
 - **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` and the words of How to play and of the Jester's welcome from `rules.tsx` and `intro.tsx`: `lessons.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand. Where C# is different (no Wizard Extreme, no online yet, no lists to choose from) the script says so with a short list of its own, and stops when the web page no longer has the words it wants to replace, or uses something it doesn't know. **So after changing a lesson or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
@@ -55,7 +56,7 @@ Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the sa
 
 ```
 native/
-  Engine/       Rules, bots, bosses. No window, no files, no libraries
+  Engine/       Rules, bots, bosses, and the line to the game server. No window, no files, no libraries
     Types.cs      Cards, deck, moves, results        Rules.cs   Following, winning a trick, points
     Setup.cs      The options of a game              Game.cs    A game as a chain of states
     View.cs       What one player may see            Boss.cs    Battles
@@ -64,6 +65,9 @@ native/
     Costumes.cs   The bosses' names and words in another theme
     Daily.cs      The daily deal: a game from a date, and what is kept of it (daily.ts)
     Stats.cs      Your statistics: what counts, once
+    Wire.cs       What the game server and a player say to each other, and invite links
+    Seen.cs       A game as the server shows it to one player
+    Connection.cs The line to the server: opened again when it is lost
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
@@ -85,7 +89,7 @@ native/
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs, entrances.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
-  tools/        parity.mjs, daily.mjs and stats.mjs record what the web version does; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
+  tools/        parity.mjs, daily.mjs and stats.mjs record what the web version does; online.mjs plays at a real server; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
                 (browser.mjs opens the web app for them, words.mjs reads its pages, qoa.mjs packs sounds)
 ```
 
@@ -101,7 +105,7 @@ Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then
 
 ```sh
 npm install
-npm run test:native                  # the rules against the web version
+npm run test:native                  # the rules against the web version, and online at a server on this computer
 dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2_ttf.dll beside the program
 ```
 
