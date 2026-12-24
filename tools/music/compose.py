@@ -509,23 +509,27 @@ def write_wav(path, st):
         w.writeframes(data.tobytes())
 
 
+def export(name, st, folder, wav=None):
+    """Writes a loop as MP3, with a little of its end before it and of its start after it."""
+    p = int(PAD * SR)
+    if wav:
+        write_wav(os.path.join(wav, f'{name}.wav'), st)
+    out = os.path.join(folder, f'{name}.mp3')
+    with tempfile.TemporaryDirectory() as d:
+        tmp = os.path.join(d, 'loop.wav')
+        write_wav(tmp, np.concatenate([st[-p:], st, st[:p]]))
+        subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '128k', out], check=True)
+    print(f'wrote {out} ({os.path.getsize(out) // 1024} KB, loop {LOOP:.1f} s + {PAD} s padding each side)')
+
+
 def main():
     ap = argparse.ArgumentParser()
     root = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
     ap.add_argument('--out', default=os.path.join(root, 'apps', 'web', 'public', 'sounds'))
     ap.add_argument('--wav', help='also write the plain loops as WAV in this folder')
     a = ap.parse_args()
-    p = int(PAD * SR)
     for name, make in (('music-loop', menu), ('music-game', table)):
-        st = make()
-        if a.wav:
-            write_wav(os.path.join(a.wav, f'{name}.wav'), st)
-        out = os.path.join(a.out, f'{name}.mp3')
-        with tempfile.TemporaryDirectory() as d:
-            tmp = os.path.join(d, 'loop.wav')
-            write_wav(tmp, np.concatenate([st[-p:], st, st[:p]]))
-            subprocess.run(['ffmpeg', '-hide_banner', '-loglevel', 'error', '-y', '-i', tmp, '-c:a', 'libmp3lame', '-b:a', '128k', out], check=True)
-        print(f'wrote {out} ({os.path.getsize(out) // 1024} KB, loop {LOOP:.1f} s + {PAD} s padding each side)')
+        export(name, make(), a.out, a.wav)
 
 
 if __name__ == '__main__':

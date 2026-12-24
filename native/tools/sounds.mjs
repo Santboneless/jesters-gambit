@@ -1,7 +1,8 @@
 // Takes the sounds over from the web version: the recordings, what the cards' characters sound like (there they are played
 // live, note by note; here they are written down once), and the two pieces of music. Run it after changing any of them:
 //   node native/tools/sounds.mjs              → Game/data/sounds.bin and music.bin
-//   node native/tools/sounds.mjs clockwork    → sounds-clockwork.bin: only what that theme's characters sound like (D-115)
+//   node native/tools/sounds.mjs clockwork    → sounds-clockwork.bin and music-clockwork.bin: what that theme's characters sound like
+//                                               (D-115), and the music as its band plays it (D-123)
 // They are packed as QOA (qoaformat.org): a fifth of the size, and unpacked with a few lines (Sound.cs), no library.
 // The bosses' entrances have a script of their own: entrances.mjs.
 import { inWebApp } from './browser.mjs';
@@ -38,7 +39,8 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
     return d;
   };
   const sounds = [];
-  if (look) await (await load('art/theme.ts')).setLook(look); // from now on the cards sound as they do in it
+  const theme = look && (await load('art/theme.ts'));
+  if (look) await theme.setLook(look); // from now on the cards sound as they do in it
   for (const [name, files] of Object.entries(look ? {} : audio.FILES)) for (const file of files) {
     const [slap, gain] = audio.SLAP[file] ?? [0, 1];
     const b = await fetched(file, RATE);
@@ -65,7 +67,7 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
   }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
   const music = [];
-  for (const [name, file, gain] of look ? [] : [['menu', 'music-loop', 0.45], ['game', 'music-game', 0.55]]) {
+  for (const [name, { file, level: gain }] of Object.entries(look ? (theme.PACKS[look].tunes ?? {}) : audio.TUNES)) {
     const b = await fetched(file, MUSIC);
     const ctx = new OfflineAudioContext(2, 91 * MUSIC, MUSIC);
     const src = ctx.createBufferSource();
@@ -88,8 +90,10 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look }) => {
   return { sounds, music };
 }, { RATE, MUSIC, look });
 
-if (look) write(`sounds-${look}.bin`, sounds);
-else {
+if (look) {
+  write(`sounds-${look}.bin`, sounds);
+  if (music.length) write(`music-${look}.bin`, music);
+} else {
   write('sounds.bin', sounds);
   write('music.bin', music);
 }

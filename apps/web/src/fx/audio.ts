@@ -74,9 +74,9 @@ let musicBus: GainNode | null = null;
 let musicGain: GainNode | null = null;
 
 // ---- background music ---------------------------------------------------------------------
-// One theme in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
+// One tune in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
 // game table, with the same bars and chords at the same time. So a change of scene fades into the other
-// arrangement at the same spot, on the beat. Each file is a 90 s loop with 0.5 s of wrap-around padding on
+// arrangement at the same spot, on the beat. A look can bring a band of its own for both (setTunes). Each file is a 90 s loop with 0.5 s of wrap-around padding on
 // each side; we loop between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
 //
 // Keeping the music out of the way of the sound effects:
@@ -84,7 +84,9 @@ let musicGain: GainNode | null = null;
 // - an EQ dip around 2.5 kHz leaves room for card and coin sounds;
 // - it ducks (dips briefly) under every card played and under the round jingles.
 export type MusicScene = 'menu' | 'game';
-const TRACKS: Record<MusicScene, { file: string; level: number }> = {
+type Track = { file: string; level: number };
+export type Tunes = Record<MusicScene, Track>;
+export const TUNES: Tunes = {
   menu: { file: 'music-loop', level: 0.45 },
   game: { file: 'music-game', level: 0.55 },
 };
@@ -93,8 +95,9 @@ const MUSIC_LOOP = 90;
 const FADE = 1.8;
 
 let scene: MusicScene = 'menu';
-let playing: { scene: MusicScene; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
-let starting: MusicScene | null = null;
+let tunes = TUNES;
+let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
+let starting: Track | null = null;
 let ducked = 1;
 let duckTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -105,18 +108,18 @@ function musicTarget(): number {
 function applyMusic(timeConstant = 0.3) {
   if (!ctx || !musicGain) return;
   musicGain.gain.setTargetAtTime(musicTarget(), ctx.currentTime, timeConstant);
-  if (settings.music && (!playing || playing.scene !== scene)) void startScene();
+  if (settings.music && playing?.track !== tunes[scene]) void startScene();
 }
 
 /** Starts the current scene's track, cross-fading from whatever was playing. */
 async function startScene() {
-  if (!ctx || !musicGain || starting === scene) return;
-  const want = scene;
+  const want = tunes[scene];
+  if (!ctx || !musicGain || starting === want) return;
   starting = want;
-  const buf = await fetchBuffer(TRACKS[want].file);
+  const buf = await fetchBuffer(want.file);
   if (starting === want) starting = null;
-  if (!buf || !ctx || !musicGain || scene !== want || !settings.music) return;
-  if (playing?.scene === want) return;
+  if (!buf || !ctx || !musicGain || tunes[scene] !== want || !settings.music) return;
+  if (playing?.track === want) return;
   const old = playing;
   if (old) {
     old.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE / 3);
@@ -129,18 +132,27 @@ async function startScene() {
   src.loopEnd = Math.min(buf.duration, MUSIC_PAD + MUSIC_LOOP);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.setTargetAtTime(TRACKS[want].level, ctx.currentTime, FADE / 3);
+  gain.gain.setTargetAtTime(want.level, ctx.currentTime, FADE / 3);
   src.connect(gain).connect(musicGain);
-  // `since`: when the loop's first bar was (or would have been) played, shared by both arrangements.
+  // `since`: when the loop's first bar was (or would have been) played, shared by all arrangements.
   const at = ctx.currentTime + 0.05;
   const since = old ? old.since : at;
   src.start(at, MUSIC_PAD + ((at - since) % MUSIC_LOOP));
-  playing = { scene: want, src, gain, since };
+  playing = { track: want, src, gain, since };
 }
 
 /** Switches between the menu music and the game-table music (cross-fade). */
 export function setMusicScene(next: MusicScene) {
   scene = next;
+  applyMusic();
+}
+
+/** Another theme's band plays the same tune (D-123); it takes over in the middle of the bar. */
+export function setTunes(next: Tunes = TUNES) {
+  if (next === tunes) return;
+  // 90 seconds of music are 30 MB of memory: the other band's leave it.
+  for (const { file } of Object.values(tunes)) for (const known of [buffers, loading]) known.delete(file);
+  tunes = next;
   applyMusic();
 }
 
@@ -267,7 +279,7 @@ if (typeof window !== 'undefined') {
     master: master?.gain.value,
     musicBus: musicBus?.gain.value,
     music: musicGain?.gain.value,
-    track: playing ? { scene: playing.scene, level: playing.gain.gain.value } : null,
+    track: playing ? { file: playing.track.file, level: playing.gain.gain.value } : null,
     settings,
   });
 }
