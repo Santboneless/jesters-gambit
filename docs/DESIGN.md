@@ -134,14 +134,16 @@ the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the m
 cards, side bet, chaos, double-edged sword). The active seat has a gold outline that pulses
 (still with reduced motion); offline seats are dimmed with "offline".
 
-## The room (D-092)
+## The room (D-092, D-095)
 
 `tablescene.tsx` puts one canvas behind everything, painted once per window size and theme in big pixels, and small canvases for
 the few parts that move (fire, stars, gear, gauges). `room.ts` is the painter: things are put down as "material and brightness",
-the lamps of the room add their light at the end, so wall, floor, rim and cloth share it. All sizes come from the table's ellipse
-(`stageOf`), so a room fits every layout. The Old Kingdom has the castle hall (`oldhall.ts`), the Clockwork Court the boiler room
+the lamps of the room add their light at the end, so wall, floor, rim and cloth share it. The table's ellipse says where your eye is
+(height, horizon, scale), and everything in the room has a place in metres and is drawn from that eye: one vanishing point, things get
+smaller with distance and fade into haze, the table throws a shadow on the floor. So a room fits every layout. The Old Kingdom has the castle hall (`oldhall.ts`), the Clockwork Court the boiler room
 (`themes/clockwork/room.ts`); a look brings its own with `Pack.skin.table.room`.
-- Two lamps of different temperature, one at each side, and a soft one over the middle of the table.
+- The room goes on behind the top bar, whose pieces are separate sheets of parchment (`.topbar`): twice as much room to see.
+- Two lamps of different temperature, one at each side, with a place in the room, and a soft one over the middle of the table.
 - Darker and calmer than the cards: nothing bright behind the plates at the far side, nothing small and busy anywhere.
 - Moving parts are frames painted beforehand; they stop in a hidden tab and don't exist with reduced motion.
 
