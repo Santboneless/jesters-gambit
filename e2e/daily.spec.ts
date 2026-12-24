@@ -136,7 +136,9 @@ const counted = (page: Page) => page.evaluate(() => {
 });
 
 test('it counts once: the result to copy, and a second game without a score', async ({ browser }) => {
-  const page = await openPage(browser, CHRISTMAS_EVE, { permissions: ['clipboard-read', 'clipboard-write'] });
+  // Only Chromium lets a test read the real clipboard; in the others a pretended one takes its place (below).
+  const real = browser.browserType().name() === 'chromium';
+  const page = await openPage(browser, CHRISTMAS_EVE, real ? { permissions: ['clipboard-read', 'clipboard-write'] } : {});
   await page.goto(`${server.url}/#solo`);
   await page.evaluate((game) => localStorage.setItem('jg-daily', game), almostDone());
   await page.reload();
@@ -148,6 +150,12 @@ test('it counts once: the result to copy, and a second game without a score', as
   const text = (await line.textContent())!;
   const points = Number(text.match(/: (-?\d+)/)![1]);
   await expect(page.locator('.summary tbody tr').filter({ hasText: 'You' })).toContainText(String(points));
+  if (!real) {
+    await page.evaluate(() => {
+      let copied = '';
+      Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { copied = t; }, readText: async () => copied } });
+    });
+  }
   await page.getByRole('button', { name: 'Copy result' }).click();
   await expect(page.getByRole('button', { name: 'Copied!' })).toBeVisible();
   expect(await page.evaluate(() => navigator.clipboard.readText())).toBe(text);
@@ -191,8 +199,7 @@ test('midnight, a second window and damaged data', async ({ browser }) => {
   await start(page);
   await yourTurn(page);
   // The same game in a second window, left behind by the first.
-  const other = await page.context().newPage();
-  await other.clock.setFixedTime(CHRISTMAS_EVE);
+  const other = await page.context().newPage(); // the date is the same for all windows of a profile
   await installSpeed(other, 6);
   await other.goto(`${server.url}/#daily`);
   await yourTurn(other);

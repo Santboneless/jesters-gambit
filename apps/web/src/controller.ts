@@ -219,8 +219,9 @@ function ask(t: number): void {
     }
   }
   // A new page: show at once where you are. The table does that itself when it is your turn (tablekeys.ts), and the title
-  // page while it opens has nothing behind it yet.
-  if (awake && usingController() && !inGame() && !lastOf('.intro') && (!document.activeElement || document.activeElement === document.body)) begin();
+  // page while it opens has nothing behind it yet. A page that is still being loaded (later.tsx) has nothing either: only the
+  // speaker in the corner is there, and the frame would stay on it.
+  if (awake && usingController() && !inGame() && !lastOf('.intro, .part-loading') && (!document.activeElement || document.activeElement === document.body)) begin();
   raf = requestAnimationFrame(ask);
 }
 
