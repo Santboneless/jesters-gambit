@@ -4,13 +4,13 @@ The desktop game (and later Steam) is being rebuilt in C#, without a browser ins
 
 ## Why
 
-Measured on the same machine with the same table on the screen:
+Measured on the same machine, without a graphics card (that is why memory is high: a real one keeps the pictures itself):
 
-| | Electron (now) | C# |
+| | Electron (now) | C#, step 2 |
 |---|---|---|
-| Starts in | 1.5 s | 0.3 s |
-| Memory | about 440 MB | about 150 MB |
-| Download (Windows) | 116 MB | 3 MB + music and sounds |
+| First picture after | 1.5 s | 0.35 s |
+| Memory after some rounds | about 520 MB | about 250 MB |
+| Download (Windows) | 116 MB | 5 MB, later + about 4 MB of sound |
 | Pictures per second | 60 | 60 |
 
 Both run smoothly, so nobody will *see* a difference on a normal computer. What changes is how light it is: old laptops, a Steam Deck, a small download, no browser that needs updates.
@@ -20,13 +20,21 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | Step | What | |
 |---|---|---|
 | 1 | Rules, bots and bosses, checked move by move against the web version | done |
-| 2 | Free play and story mode | next |
-| 3 | Tutorial, themes, effects, sounds and music | |
+| 2 | Free play and story mode | done |
+| 3 | Tutorial, themes, effects, sounds and music, the bosses' entrances | next |
 | 4 | Online: the same game server, so C# and browser players can sit at one table | |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
 
 Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands in its way later.
+
+## Try it
+
+**From GitHub:** Actions > **C# version** > the newest run > **Artifacts** at the bottom of the page: `Jesters-Gambit-Windows` (or `-Linux`). Unpack the ZIP and start `JestersGambit.exe`; there is nothing to install. Windows shows a blue warning because the file isn't signed: *More info* > *Run anyway*. On Linux, SDL2 has to be there: `sudo apt install libsdl2-2.0-0 libsdl2-ttf-2.0-0`.
+
+It uses the same save file as the Electron program, so stars and progress are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
+
+What is there: the title page, free play with every option (3 to 12 players), the whole story with its ten bosses, dice, scoreboard, rules at hand, all shortcuts, full screen, any window shape. What is not there yet: sound, particle effects, the tutorial and How to play, the Clockwork Court, the bosses' entrances, online.
 
 ## Two versions, one game
 
@@ -34,7 +42,7 @@ The danger of a second version is that the two drift apart. Three things keep th
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`.
-- **Art is drawn once.** Cards and their moves will be taken from the web version the same way (step 2).
+- **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). Run it after changing any of these.
 
 ## Where things are
 
@@ -46,9 +54,21 @@ native/
     View.cs       What one player may see            Boss.cs    Battles
     Bot.cs        How bots decide                    Imagined.cs  Playing a round out in their heads
     data/         Made by tools/share.mjs
-  Tests/        Rule tests and the comparison, without a test framework
-  tools/        parity.mjs records games of the web version; share.mjs takes over its data
+  Game/         The program: window, screens, drawing
+    Program.cs    The window, the loop, and the robot that plays for the tests
+    Screens.cs    Title, solo, free play, story, a boss      Table.cs     The table: seats, cards, trump
+    TableWords.cs What you can do, results, dice, menu       Fight.cs     Life bars and what a boss says
+    Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
+    Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
+    Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
+    Atlas.cs      Many small pictures on few textures
+    Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
+    data/         Made by tools/bake.mjs, and the two fonts
+  Tests/        Rule tests and the comparison, without a test framework; robot.txt: a visit to every screen
+  tools/        parity.mjs records games of the web version; share.mjs and bake.mjs take over its data and art
 ```
+
+How a screen works: it is drawn from scratch for every picture, and drawing a button also asks whether it was pressed: `if (ui.Button("play", box, "Play")) …`. So there is no second copy of the state that could be out of date. The window is always 768 units high and at least 1366 wide, however many pixels that is, so everything grows with it.
 
 Players are their seat (0, 1, 2 …) instead of an id as in the web version, and moves that aren't allowed throw a `RuleException` with words for the player.
 
@@ -58,5 +78,10 @@ Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then
 
 ```sh
 npm install
-npm run test:native
+npm run test:native                  # the rules against the web version
+dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2_ttf.dll beside the program
 ```
+
+Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.9) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-2.22.0) (`win32-x64.zip`), into `native/Game/bin/Debug/net8.0/`.
+
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, all modes at once with six players, the dice, a whole battle. GitHub does this with every change, on Windows and Linux.

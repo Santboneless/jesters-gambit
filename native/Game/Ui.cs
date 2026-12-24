@@ -1,0 +1,229 @@
+// Buttons and keys. A screen is drawn from scratch every frame, and drawing a button also asks whether it was pressed:
+//   if (ui.Button("play", box, "Play")) …
+// Mouse and keyboard both work everywhere: arrows move the blue frame, Space or Enter presses. What lies on a higher
+// layer (a menu over the table) gets the mouse and the keys alone.
+namespace JestersGambit.Desktop;
+using static Sdl;
+
+public static class Key {
+    public const int Esc = 27, Enter = 13, Space = 32, Back = 8, Right = 0x4000004F, Left = 0x40000050, Down = 0x40000051, Up = 0x40000052, F4 = 0x4000003D, F11 = 0x40000044;
+    public static bool Arrow(int k) => k is >= Right and <= Up;
+}
+public enum Look { Wood, Gold, Paper, Night, Plum }
+
+public sealed unsafe class Ui(Draw d) {
+    readonly record struct Spot(string Id, Box B, int Layer, bool On);
+    readonly Draw d = d;
+    /// <summary>The time in ms since the program started.</summary>
+    public double Now;
+    public float Mx = -1, My = -1;
+    /// <summary>The keyboard was used last: what is chosen has a frame.</summary>
+    public bool Keyboard { get; private set; }
+    public string? Focus { get; private set; }
+    List<Spot> spots = [], before = [];
+    readonly List<int> keys = [];
+    string typed = "";
+    string? down, fired, hot;
+    int layer, top, highest;
+    bool hand;
+    public Action? Changed;
+
+    // ---- what comes in --------------------------------------------------------------------------------
+    /// <summary>The top-most thing under the mouse, as the last frame drew it.</summary>
+    string? Under() {
+        for (int i = before.Count - 1; i >= 0; i--) if (before[i].Layer == top && before[i].B.Has(Mx, My)) return before[i].On ? before[i].Id : null;
+        return null;
+    }
+    public void MouseMove(int px, int py) {
+        (Mx, My) = (px / d.K, py / d.K);
+        Keyboard = false;
+        hot = Under();
+    }
+    public void MouseDown() { Keyboard = false; Focus = null; down = hot = Under(); if (down is null) Clicked = true; }
+    public void MouseUp() { hot = Under(); if (down is not null && down == hot) { fired = down; Clicked = true; } down = null; }
+    /// <summary>The mouse was clicked somewhere in this frame.</summary>
+    public bool Clicked { get; private set; }
+    public void KeyDown(int key) { keys.Add(key); }
+    public void TextIn(string t) => typed += t;
+
+    // ---- a frame --------------------------------------------------------------------------------------
+    public void Begin(double now) {
+        Now = now;
+        hot = Keyboard ? null : Under(); // a mouse that only lies there
+        hand = false;
+        layer = highest = 0;
+    }
+    public void End() {
+        if (mark is { } m) { d.Frame(m.Grow(8), 5, Draw.Light); d.Frame(m.Grow(7), 3, Draw.Blue); }
+        mark = null;
+        (before, spots) = (spots, before);
+        spots.Clear();
+        top = highest;
+        fired = null;
+        Clicked = false;
+        typed = "";
+        foreach (int k in keys) {
+            if (Key.Arrow(k)) { Keyboard = true; Move(k); }
+            if (k is Key.Enter or Key.Space) {
+                Keyboard = true;
+                if (Chosen) { fired = Focus; continue; }
+                Focus = before.LastOrDefault(s => s.Layer == top && s.On && s.Id == wish).Id ?? before.FirstOrDefault(s => s.Layer == top && s.On).Id;
+                if (ready && Focus == wish) fired = Focus;
+            }
+        }
+        keys.Clear();
+        if (Keyboard && !Chosen && wish is not null && before.Any(s => s.Layer == top && s.On && s.Id == wish)) Focus = wish;
+        wish = null;
+        if (hand != wasHand) { SDL_SetCursor(cursors[hand ? 1 : 0]); wasHand = hand; }
+    }
+    /// <summary>Another screen: nothing of the old one is chosen or half pressed.</summary>
+    public void Reset() { Focus = down = fired = hot = null; before.Clear(); }
+    bool wasHand;
+    readonly nint[] cursors = [SDL_CreateSystemCursor(0), SDL_CreateSystemCursor(11)];
+    string? wish;
+    bool ready;
+    /// <summary>What the keyboard starts at on this screen. `atOnce`: Enter presses it even if the frame isn't there yet; a move in the game is only chosen by the first press.</summary>
+    public void First(string id, bool atOnce = true) { if (Active) (wish, ready) = (id, atOnce); }
+    /// <summary>The frame lies on something that can be pressed now.</summary>
+    public bool Chosen => Focus is not null && before.Any(s => s.Id == Focus && s.Layer == top && s.On);
+    public void Choose(string? id) { Focus = id; Keyboard = true; }
+
+    /// <summary>To the nearest thing in this direction.</summary>
+    void Move(int k) {
+        var all = before.Where(s => s.Layer == top && s.On).ToArray();
+        if (all.Length == 0) return;
+        if (!Chosen) { Focus = wish is not null && all.Any(s => s.Id == wish) ? wish : all[0].Id; return; }
+        var at = all.First(s => s.Id == Focus).B;
+        var best = (Id: (string?)null, Far: float.MaxValue);
+        foreach (var s in all) {
+            if (s.Id == Focus) continue;
+            float dx = s.B.Cx - at.Cx, dy = s.B.Cy - at.Cy;
+            var (along, aside) = k switch { Key.Right => (dx, dy), Key.Left => (-dx, dy), Key.Down => (dy, dx), _ => (-dy, dx) };
+            // Things beside each other overlap in height, things below each other in width.
+            bool sideways = k is Key.Left or Key.Right;
+            float gap = sideways ? Math.Max(0, Math.Abs(dy) - (s.B.H + at.H) / 2) : Math.Max(0, Math.Abs(dx) - (s.B.W + at.W) / 2);
+            if (along <= 2 || (sideways && gap > 0 && along < gap)) continue;
+            float far = along + 3 * gap + .2f * Math.Abs(aside);
+            if (far < best.Far) best = (s.Id, far);
+        }
+        if (best.Id is not null) Focus = best.Id;
+    }
+
+    /// <summary>What is drawn until this is disposed lies over the rest and gets mouse and keys alone.</summary>
+    public Over Layer() { highest = Math.Max(highest, ++layer); return new(this); }
+    public readonly struct Over(Ui ui) : IDisposable { public void Dispose() => ui.layer--; }
+    /// <summary>Nothing lies over this layer.</summary>
+    public bool Active => layer == top;
+
+    /// <summary>Was this key pressed? Only the first who asks gets it.</summary>
+    public bool Pressed(int key) => Active && keys.Remove(key);
+    public bool Pressed(char key) => Pressed((int)key);
+
+    /// <summary>Something that can be pressed: was it?</summary>
+    public bool Hit(string id, Box b, bool on = true) {
+        spots.Add(new(id, b, layer, on));
+        if (!on) return false;
+        if (hot == id && Active) hand = true;
+        if (fired != id || !Active) return false;
+        fired = null;
+        Changed?.Invoke();
+        return true;
+    }
+    public bool Hover(string id) => hot == id;
+    public bool Held(string id) => down == id && hot == id;
+    public bool Marked(string id) => Keyboard && Focus == id;
+    /// <summary>The frame round what the keyboard has chosen; drawn at the end, over everything beside it.</summary>
+    public void Mark(string id, Box b) { if (Marked(id) && Active) mark = b; }
+    Box? mark;
+    /// <summary>All that can be pressed now, by name: for the test robot.</summary>
+    public IEnumerable<(string Id, Box B)> Things => before.Where(s => s.Layer == top && s.On).Select(s => (s.Id, s.B));
+
+    // ---- things to press ------------------------------------------------------------------------------
+    static (Color Back, Color Over, Color Text) Of(Look l) => l switch {
+        Look.Gold => (Draw.Gold, "#f7d36b", Draw.Ink), Look.Paper => (Draw.Light, "#fff6dd", Draw.Ink), Look.Night => ("#23304a", "#2e3f60", Draw.Gold), Look.Plum => (Draw.Plum, "#3b2d63", Draw.Gold), _ => (Draw.Wood, "#8f5d2c", Draw.Cream),
+    };
+    public float Wide(string label, float size = 20) => d.Width(label, size) + 40;
+    /// <summary>`key`: the key that does the same, shown on it. `inside` draws on it instead of the label.</summary>
+    public bool Button(string id, Box b, string label, Look look = Look.Wood, bool on = true, float size = 20, string? key = null, Action<Box, Color>? inside = null) {
+        bool hit = Hit(id, b, on);
+        var (back, over, text) = Of(look);
+        using (d.With(on ? 1 : .45f)) {
+            bool pressed = Held(id);
+            var at = pressed ? b with { Y = b.Y + 2 } : b;
+            d.Sheet(at, on && (Hover(id) || Marked(id)) ? over : back, 3, pressed ? 2 : 4);
+            if (inside is not null) inside(at, text); else {
+                float cap = key is null ? 0 : Math.Max(26, d.Width(key, 15, Face.Small) + 16) + 12, lw = d.Width(label, size);
+                d.Text(label, lw + 2 * cap < at.W - 16 ? at.Cx : at.Cx - cap / 2, at.Cy, d.Fit(label, at.W - 16 - cap, size), text, .5f);
+            }
+            if (key is not null) Cap(key, at.R - 12, at.Cy, right: true);
+        }
+        Mark(id, b);
+        return hit;
+    }
+    /// <summary>A key, drawn as one. Returns its width.</summary>
+    public float Cap(string key, float x, float cy, bool right = false) {
+        float w = Math.Max(26, d.Width(key, 15, Face.Small) + 16);
+        var b = new Box(right ? x - w : x, cy - 13, w, 26);
+        d.Sheet(b, Draw.Light, 2, 2);
+        d.Text(key, b.Cx, b.Cy, 15, Draw.Ink, .5f, Face.Small);
+        return w;
+    }
+    /// <summary>A line to tick: a title and what it means. `radio`: one of several.</summary>
+    public bool Tick(string id, Box b, string title, string about, bool on, bool radio = false, float size = 16) {
+        bool hit = Hit(id, b);
+        d.Fill(b with { Y = b.Y + 3 }, Draw.Ink.At(.3));
+        d.Sheet(b, on ? "#f6e3a6" : Hover(id) ? "#fbf3de" : Draw.Light, 3, 0);
+        var box = new Box(b.X + 15, b.Y + 14, 22, 22);
+        if (radio) { Round(box.Cx, box.Cy, 11, Draw.Ink); Round(box.Cx, box.Cy, 9, Draw.White); if (on) Round(box.Cx, box.Cy, 5.5f, "#5a3820"); } else {
+            d.Sheet(box, on ? "#24549c" : Draw.White, 2, 0);
+            if (on) for (int i = 0; i < 9; i++) d.Fill(box.X + 4 + i * 1.5f, box.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White);
+        }
+        d.Text(title, b.X + 50, b.Y + 23, 20, Draw.Ink);
+        d.Para(about, b.X + 50, b.Y + 36, b.W - 62, size, Draw.Muted, 1.22f);
+        Mark(id, b);
+        return hit;
+    }
+    void Round(float cx, float cy, float r, Color c) { for (float y = -r; y < r; y++) { float w = MathF.Sqrt(r * r - (y + .5f) * (y + .5f)); d.Fill(cx - w, cy + y, 2 * w, 1.2f, c); } }
+    /// <summary>One of several values, with an arrow on each side. Returns −1, 0 or 1. `ends`: which arrows still lead somewhere.</summary>
+    public int Step(string id, Box b, string value, bool less = true, bool more = true) {
+        d.Sheet(b, Draw.Light, 3, 0);
+        d.Text(value, b.Cx, b.Cy, d.Fit(value, b.W - 100, 20), Draw.Ink, .5f);
+        int step = 0;
+        foreach (int side in (int[])[-1, 1]) {
+            var a = new Box(side < 0 ? b.X : b.R - 44, b.Y, 44, b.H);
+            if (Button($"{id}{(side < 0 ? "-" : "+")}", a, "", Look.Wood, side < 0 ? less : more, inside: (q, c) => {
+                float s = side * 7;
+                d.Triangles([(q.Cx - s, q.Cy - 9, c), (q.Cx - s, q.Cy + 9, c), (q.Cx + s, q.Cy, c)]);
+            })) step = side;
+        }
+        return step;
+    }
+    /// <summary>A line to type in.</summary>
+    public void Input(string id, Box b, ref string text, int most) {
+        if (Hit(id, b)) Focus = id;
+        bool on = Focus == id && Active;
+        if (on) {
+            text = (text + typed).TrimStart();
+            if (keys.Remove(Key.Back) && text.Length > 0) text = text[..^1];
+            if (text.Length > most) text = text[..most];
+            keys.Remove(Key.Space);
+            if (keys.Remove(Key.Enter)) Focus = null;
+            keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
+        }
+        d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);
+        float w = d.Text(text, b.X + 14, b.Cy, 20, Draw.Ink);
+        if (on && Now % 1000 < 500) d.Fill(b.X + 15 + w, b.Y + 11, 2, b.H - 22, Draw.Ink);
+        if (on) d.Frame(b.Grow(3), 3, Draw.Blue);
+    }
+
+    // ---- panels ---------------------------------------------------------------------------------------
+    /// <summary>A sheet in the middle of the window over everything else; what it holds goes into the box that comes back.</summary>
+    public Box Panel(float w, float h, string? title = null, float dim = .55f) {
+        if (dim > 0) d.Dim(dim);
+        var b = Box.Mid(d.W / 2, d.H / 2, w, h);
+        d.Parchment(b);
+        if (title is null) return new(b.X + 30, b.Y + 26, w - 60, h - 52);
+        d.Text(title, b.Cx, b.Y + 42, 30, Draw.Ink, .5f);
+        return new(b.X + 30, b.Y + 72, w - 60, h - 98);
+    }
+}

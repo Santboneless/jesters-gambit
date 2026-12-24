@@ -1,0 +1,150 @@
+// A battle at the table (boss.tsx): both lives above it, what the boss says, and how it ends. The engine's Battle reads
+// the finished rounds; here is what you see of it, one blow at a time.
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+
+public sealed class Fight {
+    public Boss Boss { get; }
+    public Difficulty Level { get; }
+    public Tip[] Tips { get; }
+    public Badge[] Badges { get; }
+    readonly App app;
+    Battle state;
+    /// <summary>A draw: you and the boss roll for it.</summary>
+    public bool Dicing { get; private set; }
+    public bool Over => state.Won is not null;
+    public bool Won => state.Won == true;
+    public bool Diced => Dicing && Over;
+    public int Stars => state.Stars;
+    bool written;
+
+    // What the bars show: so many rounds, and the numbers of the last blow.
+    int shown;
+    double blowAt = -1e9;
+    float you, his;
+    string say;
+    double sayAt;
+    Battle seen;
+
+    public Fight(App app, Boss boss, Difficulty level) {
+        (this.app, Boss, Level) = (app, boss, level);
+        Tips = Words.Battle(boss, level);
+        Badges = [.. boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {t.Title}", t.Text)]))];
+        seen = state = new(boss, Battle.Players(boss, app.Save.Name), []);
+        (you, his) = (boss.Life.You, boss.Life.Boss);
+        (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
+    }
+    string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
+    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? "HEAD" : null;
+
+    public void Update(Table t) {
+        var g = t.Game;
+        state = new(Boss, g.Players, g.History, Dicing ? g.Duel?.Winner : null);
+        if (state.Draw && !Dicing && t.Settled) { Dicing = true; t.Swap(Battle.Dice(g)); return; }
+        if (Over && !written) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
+        double now = app.Ui.Now;
+        if (t.Settled && g.History.Count > shown) {
+            var before = new Battle(Boss, g.Players, [.. g.History.Take(shown)]);
+            shown = g.History.Count;
+            seen = new(Boss, g.Players, g.History);
+            blowAt = now + 250;
+            Speak(Remark(before, seen, g.History[^1], g.Players), now + 250);
+        }
+        if (Diced && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 1500); }
+        // The bars follow; a boss that rises again runs empty first.
+        double since = now - blowAt;
+        bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400;
+        float To(float at, float goal, double ms) => since < 0 ? at : at + (goal - at) * (1 - MathF.Exp(-(float)ms / 130));
+        double step = Math.Min(100, now - last);
+        last = now;
+        (you, his) = (To(you, seen.YourLife, step), To(his, fallen ? 0 : seen.BossLife, step));
+    }
+    double last;
+    void Speak(string when, double at) => (say, sayAt) = (Pick(when), at);
+    /// <summary>What the boss has to say about a round.</summary>
+    string Remark(Battle before, Battle now, RoundResult r, Player[] players) {
+        if (now.Draw) return "miss";
+        if (now.Won is { } won) return won ? "lose" : "win";
+        double low = Boss.Life.Boss * .3;
+        if (now.BossLife <= low && before.BossLife > low) return "low";
+        if (r.Delta[Array.FindIndex(players, p => p.Id == Battle.You)] < 0) return "youMiss";
+        return r.Delta[Array.FindIndex(players, p => p.Id == Battle.TheBoss)] < 0 ? "miss" : "hit";
+    }
+
+    public void Bar(Table t) {
+        var d = app.Draw;
+        double now = app.Ui.Now;
+        var b = new Box(28, 91, d.W - 56, 48);
+        bool fierce = !Over && (seen.Risen || shown + 1 >= Boss.FierceFrom);
+        d.Sheet(b.Grow(8), fierce ? "#f6d3b8" : Light, 3, 4);
+        float half = (b.W - 84) / 2;
+        var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
+        double t1 = (now - blowAt) / 1900;
+        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you, seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, 0, t1);
+        Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his, seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
+        // Its face between them.
+        var face = Box.Mid(b.Cx, b.Cy, 54, 50);
+        d.Sheet(face, "#2a2030", 3, 0);
+        d.Clip(face.Grow(-3));
+        d.Card(Story.CardOf(Boss), b.Cx - 4, b.Cy + 12, .42f, drop: 0);
+        d.Unclip();
+        // What it says, beside its seat.
+        double since = now - sayAt;
+        if (since < 0 || (since > 4600 && !Over)) return;
+        const float size = 19;
+        float w = Math.Min(300, d.Width(say, size)) + 30, h = d.Height(say, size, 300) + 18;
+        float pop = (float)Math.Clamp(since / 180, 0, 1);
+        using var _ = d.With(pop);
+        var q = new Box(d.W / 2 + 124, 163, w, h);
+        d.Triangles([(q.X - 13, q.Y + 17, Ink), (q.X + 2, q.Y + 6, Ink), (q.X + 2, q.Y + 28, Ink)]);
+        d.Sheet(q, "#fffaf0", 3, 2);
+        d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
+        // Word by word; every line is where it will be from the start.
+        int said = (int)(since / 110) + 1, n = 0;
+        var lines = d.Lines(say, size, 300);
+        for (int i = 0; i < lines.Length && n < said; i++) {
+            var line = lines[i].Split(' ');
+            d.Text(string.Join(' ', line.Take(said - n)), q.X + 15, q.Y + 9 + (i + .5f) * size * 1.2f, size, Ink);
+            n += line.Length;
+        }
+    }
+    static void Side(Draw d, Box b, string name, float shown, int life, int max, Color light, Color dark, bool right, int hit, int healed, double t) {
+        d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
+        float w = d.Text($" / {max}", b.R, b.Y + 12, 16, Muted, 1);
+        d.Text($"{(int)MathF.Round(shown)}", b.R - w, b.Y + 11, 20, life <= max * .3f ? Red : Ink, 1);
+        var bar = new Box(b.X, b.Y + 26, b.W, 16);
+        d.Sheet(bar, "#3a2b33", 3, 0);
+        var inner = bar.Grow(-3);
+        void Fill(float share, Color c, float y, float h) => d.Fill(right ? inner.R - inner.W * share : inner.X, inner.Y + y, inner.W * share, h, c);
+        // What was just lost stays white for a moment.
+        float now = Math.Clamp(shown / max, 0, 1);
+        if (hit > 0 && t < .5) Fill(Math.Clamp((life + hit) / (float)max, 0, 1), Light, 0, 10);
+        Fill(now, light, 0, 4.5f); Fill(now, dark, 4.5f, 5.5f);
+        if (hit > 0 && t < .2 && (int)(t * 40) % 2 == 0) d.Fill(inner, White.At(.8));
+        if (hit <= 0 && healed <= 0) return;
+        using var _ = d.With(t < .1 ? (float)t * 10 : t > .7 ? (float)(1 - t) / .3f : 1);
+        float x = right ? b.X + b.W * .25f : b.R - b.W * .25f, y = bar.Cy - (float)Math.Min(1, t * 2) * 14;
+        if (hit > 0) d.Outlined($"−{hit}", x, y, 32, "#ffe9a8", Ink, 3);
+        if (healed > 0) d.Outlined($"+{healed}", x + 64, y, 32, "#9be38d", Ink, 3);
+    }
+
+    /// <summary>What the last round did, in a line.</summary>
+    public void Damage(Draw d, float cx, float y) {
+        if (state.Blows.Count == 0) return;
+        var b = state.Blows[^1];
+        var bits = new List<(string N, string Who, Color C)> { (b.ToBoss > 0 ? $"−{b.ToBoss}" : "0", Boss.Name, b.ToBoss > 0 ? Green : Ink), (b.ToYou > 0 ? $"−{b.ToYou}" : "0", "you", b.ToYou > 0 ? Red : Ink) };
+        if (b.Healed > 0) bits.Add(($"+{b.Healed}", $"drained by {Boss.Name}", Red));
+        if (b.Rose) bits.Add(($"{Boss.Name} rises again!", "", Red));
+        float w = bits.Sum(x => d.Width($"{x.N} {x.Who}", 22) + 22) - 22, at = cx - w / 2;
+        foreach (var (n, who, c) in bits) { at += d.Text(n + " ", at, y, 22, c); at += d.Text(who, at, y, 22, Ink) + 22; }
+    }
+    /// <summary>The buttons when it is over.</summary>
+    public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
+        var next = Story.After(app.Save, Boss);
+        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => app.Go(new Meet(app, next)), true);
+        press("again", Won ? "Fight again" : "Try again", again, !Won || next is null);
+        if (!Won && next is not null) press("next", "Next boss", () => app.Go(new Meet(app, next)), false);
+        press("list", "All bosses", () => app.Go(new Story(app)), false);
+    }
+}

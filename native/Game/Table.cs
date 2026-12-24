@@ -1,0 +1,516 @@
+// The game table (table.tsx): shows a Game from your seat, lets the bots move after a short pause, and passes your moves on.
+// The rules answer at once; what is on the screen follows in its own time: a card flies in, its character acts, a finished
+// trick stays a while and goes to its winner, the results come up.
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+
+public sealed partial class Table : IScreen {
+    const int Land = 420, SaidAfter = Land + 130, TrickHold = 1500, EndHold = 1200, SweepMs = 450, CountMs = 1100, DealMs = 1600;
+
+    sealed record Shown(int Seat, Card Card, double At, float X, float Y, float Z);
+    sealed record Finished(int Winner, string Why, double SaidAt, double SweepAt, double GoneAt);
+
+    readonly App app;
+    readonly Draw d;
+    readonly Ui ui;
+    readonly int me;
+    readonly Func<string, (Level, Persona?)> bots;
+    readonly string title;
+    readonly Action again;
+    Game g = null!;
+    View v = null!;
+    Layout l = null!;
+    double now;
+
+    readonly List<Shown> trick = [];
+    Finished? done;
+    double roundAt, botAt, sentAt = -1e9, scoresAt = -1e9, flippedAt = -1e9, shakeAt = -1e9;
+    bool strong;
+    Task<Move?>? thinking;
+    int[] scoresWere = [];
+    HashSet<Card> flipped = [];
+    (string Title, string Sub, double At, double Ms, Color Back)? herald;
+    /// <summary>The card that carries the "Winning" tag, and since when; and the one it is about to go to.</summary>
+    Card? best, nextBest;
+    double bestAt, nextBestAt;
+    string? error;
+    readonly Wheel wheel = new();
+    SideBet? bet;
+    int? betOn, swordAt;
+    enum Menu { None, Main, Scores, Keys, Again, Leave }
+    Menu menu;
+    (string Id, Tip[] Tips, float Cx, float Y)? tip;
+    bool pinned;
+    readonly List<string> moves = [];
+    string digits = "";
+    double digitAt;
+
+    /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh.</summary>
+    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null) {
+        (this.app, d, ui, this.bots, this.title, this.again, this.fight) = (app, app.Draw, app.Ui, bots, title, again, fight);
+        now = ui.Now;
+        me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
+        scoresWere = new int[game.Seats];
+        Take(game);
+    }
+
+    public Game Game => g;
+    /// <summary>The last trick has gone: the results may be seen.</summary>
+    public bool Settled => !Holding;
+    public void Swap(Game next) => Take(next);
+    readonly Fight? fight;
+
+    // ---- the game goes on -----------------------------------------------------------------------------
+    /// <summary>A new state: what does it change on the screen, and when do the bots go on?</summary>
+    void Take(Game next) {
+        var was = g;
+        g = next;
+        v = new View(g, me);
+        (error, bet, betOn, swordAt) = (null, null, null, null);
+        bool round = was is null || g.Round != was.Round;
+        if (round) {
+            roundAt = now;
+            toDo.Clear();
+            foreach (var c in g.Hands.SelectMany(h => h).Concat(g.Trump.Card is { } up ? [up] : [])) foreach (var job in d.Prepare(c, HandZoom, .5f)) toDo.Enqueue(job);
+            trick.Clear();
+            done = null;
+            (best, nextBest) = (null, null);
+            var (name, about) = v.Wild is { } w ? Words.Wheel(w) : ("", "");
+            herald = v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Round, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
+        }
+        if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood);
+        // Half-blind: the cards that lay face down turn over.
+        if (was is not null && !round && was.Hidden[me].Count > 0 && g.Hidden[me].Count == 0) { flipped = g.HandFrom is null ? [.. was.Hidden[me]] : []; flippedAt = now; }
+        if (was is not null && g.Tricks.Count > was.Tricks.Count && !round) {
+            bool end = g.Phase != Phase.Playing;
+            var t = g.Tricks[^1];
+            int hold = Math.Max(end ? EndHold : TrickHold, Land - 60 + ShowMs(t.Cards[^1].Card) + 80);
+            done = new(t.Winner, Words.WhyWon(t.Cards, g.Trump.Suit), now + SaidAfter, now + hold, now + hold + SweepMs);
+            if (end) { scoresWere = [.. g.History[^1].Totals.Zip(g.History[^1].Delta, (a, b) => a - b)]; scoresAt = done.GoneAt; }
+        }
+        botAt = now + Pause();
+        thinking = null;
+    }
+    /// <summary>How long a bot waits before it moves, so that people can follow (botDelay in shared-types).</summary>
+    double Pause() => g.Phase switch {
+        Phase.Duel => 900 + (g.Duel!.Guesses.All(x => x is null) ? g.Duel.Rolls.Length > 0 ? 3000 : 3500 : 0),
+        Phase.Playing => 1100 + (g.Table.Count == 0 && g.Tricks.Count > 0 ? 2000 : 0), Phase.AdjustBids => 900,
+        _ => (g.Phase == Phase.Bidding ? 900 : 1000) + (g.Bids.All(b => b is null) ? 2400 : 0),
+    };
+    bool Over => fight?.Over ?? g.Phase == Phase.GameOver;
+
+    /// <summary>Pictures of the cards of this round that will be needed, painted a few at a time.</summary>
+    readonly Queue<Action> toDo = [];
+    void Prepare() {
+        long start = System.Diagnostics.Stopwatch.GetTimestamp();
+        while (toDo.Count > 0 && System.Diagnostics.Stopwatch.GetElapsedTime(start).TotalMilliseconds < 3) toDo.Dequeue()();
+    }
+    void Bots(double ms) {
+        if (Paused) { botAt += ms; return; }
+        if (g.Turn is not { } seat || seat == me || Over) return;
+        if (thinking is null) {
+            var view = new View(g, seat);
+            var (level, persona) = bots(g.Players[seat].Id);
+            thinking = Task.Run(() => Bot.Choose(view, level, Random.Shared.NextDouble, persona));
+        }
+        if (now < botAt || !thinking.IsCompleted) return;
+        Do(seat, thinking.Result!);
+    }
+    bool Paused => menu != Menu.None || pinned;
+    /// <summary>A finished trick still lies there: nobody plays yet.</summary>
+    bool Holding => done is not null && now < done.GoneAt;
+    bool Sending => now - sentAt < 60;
+
+    void Do(int seat, Move m) {
+        Game next;
+        try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; return; }
+        if (m is Move.Play p) {
+            var place = l.Places[Order(seat)];
+            var (x, y, z) = seat == me ? handAt.GetValueOrDefault(p.Card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);
+            if (done is not null) { trick.Clear(); done = null; best = null; }
+            trick.Add(new(seat, p.Card, now, x, y, z));
+            (nextBest, nextBestAt) = (g.Table.Append(new(seat, p.Card)).ElementAt(Rules.Winner([.. g.Table, new(seat, p.Card)], g.Trump.Suit)).Card, now + Land + (trick.Count > 1 ? 380 : 120));
+            int force = p.Card.Kind == Kind.Wizard ? 2 : p.Card.Kind == Kind.Jester ? 0 : p.Card.Rank switch { 9 or 13 or 15 or 16 or 22 or 29 or 30 => 2, 7 or 8 or 12 or 14 or 17 or 19 or 20 or 24 or 25 => 1, _ => 0 };
+            if (force > 0) (shakeAt, strong) = (now + Land - 60 + ShowMs(p.Card) * Art.Of(p.Card).Show.Hit, force == 2);
+        }
+        if (seat == me) sentAt = now;
+        Take(next);
+    }
+    void Mine(Move m) { if (!Sending) Do(me, m); }
+    /// <summary>Seats after you in turn order.</summary>
+    int Order(int seat) => (seat - me + g.Seats) % g.Seats;
+    string NameOf(int seat) => g.Players[seat].Name;
+    string You(int seat) => seat == me ? "You" : NameOf(seat);
+    string Whose(int seat) => seat == me ? "your" : $"{NameOf(seat)}'s";
+
+    // ---- the picture ----------------------------------------------------------------------------------
+    static readonly Color Dusk = new(255, 255, 255);
+    const float HandZoom = .62f;
+    readonly Dictionary<Card, (float, float, float)> handAt = [];
+    bool myMove;
+
+    public void Frame(double ms) {
+        now = ui.Now;
+        Prepare();
+        Bots(ms);
+        fight?.Update(this);
+        if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
+        moves.Clear();
+        bool many = g.Seats > 6;
+        // Plates that will need a line more have the room for it from the start.
+        bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
+        bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
+        l = Layout.For(g.Seats, d.W, d.H, fight is not null, many ? 158 : 212, (many ? 54 : 61) + (more ? 22 : 0), extra ? 152 : 128);
+        myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel;
+
+        Shake();
+        Room();
+        bool results = Results;
+        for (int k = g.Seats - 1; k >= 0; k--) Seat((me + k) % g.Seats);
+        Notes();
+        Trick();
+        if (!results) { Hand(); if (!Announcing) Panel(); }
+        Reveal();
+        Herald();
+        if (results) {
+            d.Fill(16, 16, d.W - 32, d.H - 32, new(10, 7, 16, 130));
+            if (g.Duel is not null && (fight?.Dicing ?? true)) Dice(); else Summary();
+        }
+        d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
+        TopBar();
+        fight?.Bar(this);
+        Popup();
+        Keys();
+        Menus();
+        // What was pressed happens now, when everything of this frame has been drawn.
+        var act = then;
+        then = null;
+        act?.Invoke();
+    }
+    Action? then;
+    /// <summary>The round is over and its last trick has gone: time for the results.</summary>
+    bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding;
+
+    void Shake() {
+        double t = (now - shakeAt) / (strong ? 520 : 380);
+        if (t is < 0 or > 1) return;
+        float k = (float)(1 - t) * (strong ? 9 : 5);
+        (d.Dx, d.Dy) = (MathF.Sin((float)t * 40) * k, MathF.Cos((float)t * 53) * k * .7f);
+    }
+
+    void Room() {
+        bool battle = fight is not null;
+        float shape = d.W / d.H;
+        var room = Art.Rooms.Where(r => r.Battle == battle).MinBy(r => Math.Abs((float)r.W / r.H - shape))!;
+        var name = $"room/{room.W}x{room.H}{(battle ? "b" : "")}";
+        var pic = d.Pic(name);
+        var box = new Box(16, 16, d.W - 32, d.H - 32);
+        float kx = box.W / pic.W, ky = box.H / pic.H;
+        d.Put(pic, box);
+        foreach (var part in room.Live) {
+            int n = (int)(now / part.Ms), i = part.Jumpy ? (int)((uint)(n * 7919 + n / 3 * 104729) % (uint)part.Frames) : n % part.Frames;
+            var p = d.Pic($"{name}/{part.I}/{i}");
+            d.Put(p, new(box.X + part.X * kx, box.Y + part.Y * ky, p.W * kx, p.H * ky));
+        }
+    }
+
+    void Seat(int s) {
+        var p = l.Places[Order(s)];
+        bool active = g.Turn == s && !Results && g.Phase != Phase.Duel, small = g.Seats > 6;
+        var b = Box.Mid(l.Arena.X + p.X, l.Arena.Y + p.Y, l.PlateW, l.PlateH);
+        Color back = s == me ? "#fff6dd" : Light;
+        if (g.InTeams) { d.Fill(b.Grow(4), Words.Teams[g.TeamOf(s)].Colour); }
+        if (active) {
+            float beat = 3 + .6f * MathF.Sin((float)now / 180);
+            d.Fill(b.Grow(beat + 3) with { Y = b.Y - beat - 3 + 4 }, Ink);
+            d.Fill(b.Grow(beat + 3), Ink); d.Fill(b.Grow(beat), Gold);
+        }
+        d.Sheet(b, back, 3, active ? 0 : 4);
+        if (active) {
+            var flag = s == me ? "YOUR TURN" : "TURN";
+            float fw = d.Width(flag, 11, Face.Bold, .9f) + 18;
+            d.Sheet(new(b.X, b.Y - 20, fw, 21), Crimson, 2, 0);
+            d.Text(flag, b.X + 9, b.Y - 9.5f, 11, Cream, 0, Face.Bold, .9f);
+        }
+        // The shield with the points; they count up when a round is over.
+        float t = (float)Math.Clamp((now - scoresAt) / CountMs, 0, 1);
+        int score = t >= 1 ? g.Scores[s] : (int)MathF.Round(scoresWere[s] + (g.Scores[s] - scoresWere[s]) * (1 - (1 - t) * (1 - t)));
+        if (now < scoresAt) score = scoresWere[s];
+        float sw = small ? 34 : 40, sh = sw * 1.1f, bump = t is > 0 and < 1 && now >= scoresAt ? 1 + .06f * MathF.Abs(MathF.Sin((float)now / 90)) : 1;
+        var shield = Box.Mid(b.X + (small ? 6 : 9) + sw / 2, b.Y + (small ? 27 : 30.5f), sw * bump, sh * bump);
+        Shield(shield, score);
+        float x = shield.Cx + sw / 2 + 8, room = b.R - x - 8;
+        // Name, dealer's coin, robot.
+        bool dealer = g.Dealer == s, bot = s != me && fight is null;
+        string? tag = fight?.Tag(g.Players[s].Id);
+        float extras = (dealer ? 23 : 0) + (bot ? 21 : 0) + (tag is null ? 0 : d.Width(tag, 12, Face.Bold, .5f) + 5);
+        var name = NameOf(s);
+        float size = d.Fit(name, room - extras, small ? 16 : 18, 14);
+        float nx = x + d.Text(d.Cut(name, room - extras, size), x, b.Y + (small ? 18 : 19), size, Ink) + 4;
+        if (dealer) { d.Put("coin", new(nx, b.Y + (small ? 8 : 9), 20, 20)); nx += 23; }
+        if (bot) d.Put("bot", new(nx, b.Y + (small ? 9 : 10), 18, 18));
+        if (tag is not null) d.Text(tag, nx, b.Y + 20, 12, Muted, 0, Face.Bold, .5f);
+        Pips(s, x, b.Y + (small ? 38 : 42));
+        if (l.PlateH > 70) Marks(s, b);
+        // What the round brought.
+        if (Results && g.History.Count > 0 && now - scoresAt >= 0) {
+            int delta = g.History[^1].Delta[s];
+            var text = Words.Signed(delta);
+            float w = d.Width(text, 18) + 14, up = 1 - (float)Math.Clamp((now - scoresAt) / 300, 0, 1);
+            var q = new Box(b.X + 2, b.Y - 25 + up * 14, w, 25);
+            d.Sheet(q, Light, 2, 0);
+            d.Text(text, q.Cx, q.Cy, 18, delta >= 0 ? Green : Red, .5f);
+        }
+    }
+    void Shield(Box b, int score) {
+        d.Put("shield", b);
+        float k = b.W / 40;
+        var text = score is > 9999 ? "9999" : score < -999 ? "-999" : score.ToString();
+        float gap = text.Length > 3 ? 1 : 2, w = text.Sum(c => Art.Picture($"digit/{c}").W + gap) - gap, x = MathF.Floor((40 - w) / 2);
+        foreach (char c in text) {
+            var p = Art.Picture($"digit/{c}");
+            d.Put(score < 0 ? $"digit/-/{c}" : $"digit/{c}", new(b.X + x * k, b.Y + 13 * k, p.W * k, p.H * k));
+            x += p.W + gap;
+        }
+    }
+    /// <summary>Bid and tricks: gold for a trick won, empty for one still needed, crossed for one too many.</summary>
+    void Pips(int s, float x, float y) {
+        int won = g.Won[s];
+        if (v.PlayBids[s] is not { } bid) { d.Text(won > 0 ? $"won {won}" : "bidding…", x, y, 14, Muted); return; }
+        int n = Math.Max(bid, won);
+        if (n == 0) { d.Text("bid 0", x, y, 14, Muted); return; }
+        if (n > 6) { d.Text($"{won} of {bid}", x, y, 16, won > bid ? Red : Ink); return; }
+        for (int i = 0; i < n; i++) {
+            var b = new Box(x + i * 14, y - 6, 11, 11);
+            d.Sheet(b, i < Math.Min(bid, won) ? Gold : i < bid ? Light : "#e8b9a8", 2, 0);
+            if (i >= bid) { d.Text("×", b.Cx + .5f, b.Cy, 14, Red, .5f, Face.Bold); }
+        }
+    }
+    /// <summary>The line below: team, whose cards are played, a changed bid, your side bet, cards this player can't see.</summary>
+    void Marks(int s, Box b) {
+        float x = b.X + 9, y = b.B - 25, right = b.R - 7;
+        void Mark(string text, Color back, Color ink) {
+            text = d.Cut(text, right - x - 12, 11, Face.Bold);
+            float w = d.Width(text, 11, Face.Bold) + 12;
+            d.Sheet(new(x, y, w, 17), back, 1, 0);
+            d.Text(text, x + 6, y + 8.5f, 11, ink, 0, Face.Bold);
+            x += w + 4;
+        }
+        var unseen = v.OthersHidden[s];
+        bool bet = v.MySideBet?.Target == s, changed = g.OriginalBids[s] is { } first && g.Bids[s] != first, passed = g.HandFrom is not null;
+        if (g.InTeams) Mark(unseen.Count > 0 || bet || changed || passed ? Words.Teams[g.TeamOf(s)].Name : $"Team {Words.Teams[g.TeamOf(s)].Name}", Words.Teams[g.TeamOf(s)].Colour, White);
+        if (bet) Mark($"{(unseen.Count > 0 ? "bet" : "your bet")}: {v.MySideBet!.Value.Tricks}", Plum, Gold);
+        if (changed) Mark($"{(passed ? "bid " : "")}was {g.OriginalBids[s]}", White, Crimson);
+        if (passed) {
+            var from = g.HandFrom![s] == me ? "Your" : NameOf(g.HandFrom[s]) + "'s";
+            // A long name: the first word of it will do.
+            if (d.Width(from + " cards", 11, Face.Bold) + 12 > right - x && !from.StartsWith("The ")) from = from.Split(' ')[0].Replace("'s", "") + "'s";
+            Mark(from + " cards", "#f6d6a8", "#5a2a0a");
+        }
+        if (unseen.Count == 0) return;
+        float need = unseen.Sum(c => c.IsNumber ? 37 : 23), label = d.Width("can't see", 11, Face.Small) + 5;
+        if (right - x >= need + label) x += d.Text("can't see", x, y + 9, 11, "#6b5a40", 0, Face.Small) + 5;
+        foreach (var c in unseen) {
+            if (c.IsNumber) {
+                var suit = Art.Of(c.Suit);
+                d.Sheet(new(x, y - 1, 34, 19), suit.Pale, 2, 0, suit.Dark);
+                d.Text(c.Rank.ToString(), x + 12, y + 8.5f, 14, suit.Dark, .5f);
+                d.Icon(c.Suit, x + 25, y + 8.5f, 12);
+                x += 37;
+            } else {
+                bool z = c.Kind == Kind.Wizard;
+                d.Sheet(new(x, y - 1, 20, 19), z ? Plum : "#e6dcf2", 2, 0, z ? Gold : "#7a55b0");
+                d.Text(z ? "Z" : "N", x + 10, y + 8.5f, 14, z ? Gold : "#6a4699", .5f);
+                x += 23;
+            }
+        }
+    }
+    /// <summary>In the middle of an empty table: who begins.</summary>
+    void Notes() {
+        if (g.Phase != Phase.Playing || trick.Count > 0 || Holding || Announcing) return;
+        var text = g.Tricks.Count > 0 ? $"Last trick won by {(g.Tricks[^1].Winner == me ? "you" : NameOf(g.Tricks[^1].Winner))}" : $"{(g.Turn == me ? "You lead" : $"{NameOf(g.Turn!.Value)} leads")} the first trick";
+        d.Text(text, d.W / 2, l.Arena.Y + 128, 18, new Color(236, 220, 179, 170), .5f);
+    }
+
+    // ---- the cards on the table -----------------------------------------------------------------------
+    static float Askew(Card c) {
+        int h = 0;
+        foreach (char ch in c.Id) h = unchecked(h * 31 + ch);
+        return (Math.Abs(h % 15) - 7) / 7f * Layout.Tilt;
+    }
+    void Trick() {
+        if (trick.Count == 0) return;
+        if (nextBest is { } nb && now >= nextBestAt && best != nb) (best, bestAt) = (nb, now);
+        bool said = done is not null && now >= done.SaidAt;
+        float sweep = done is null ? 0 : (float)Math.Clamp((now - done.SweepAt) / SweepMs, 0, 1);
+        float ShowT(Shown c) => (float)((now - c.At - (Land - 60)) / ShowMs(c.Card));
+        bool Acts(Shown c) => ShowT(c) is > 0 and < 1;
+        Box tag = default;
+        // The nearer cards lie over the farther ones, and a character that is out stands before them all.
+        foreach (var c in trick.OrderBy(c => Acts(c) ? 1 : 0).ThenBy(c => l.Places[Order(c.Seat)].Cy)) {
+            var p = l.Places[Order(c.Seat)];
+            float t = (float)Math.Clamp((now - c.At) / Land, 0, 1), e = 1 - MathF.Pow(1 - t, 3), tx = l.Arena.X + p.Cx, ty = l.Arena.Y + p.Cy, z = p.Z * CW;
+            float x = c.X + (tx - c.X) * e, y = c.Y + (ty - c.Y) * e - MathF.Sin(e * MathF.PI) * 26, size = c.Z + (z - c.Z) * e, deg = Askew(c.Card) + (1 - e) * (c.Seat == me ? -4 : 12);
+            double a = 1;
+            bool won = said && c.Seat == done!.Winner;
+            if (sweep > 0) {
+                var w = l.Places[Order(done!.Winner)];
+                bool mine = done.Winner == me;
+                float q = sweep * sweep, gx = l.Arena.X + (mine ? w.Cx : w.X), gy = l.Arena.Y + (mine ? w.Cy + 60 : w.Y);
+                (x, y, size) = (x + (gx - x) * q, y + (gy - y) * q, size * (1 + ((mine ? 1.25f : .28f) - 1) * q));
+                a = 1 - q;
+            }
+            var box = Box.Mid(x, y, CardW * size, CardH * size);
+            if (t >= 1 && sweep == 0) d.Glow(x, box.B - 6, box.W * .7f, 26 * size / .6f, new(8, 6, 14, 150)); // its shadow on the cloth
+            if ((won || (best == c.Card && done is null)) && t >= 1 && a > .5) {
+                float beat = won ? 1 : .75f + .25f * MathF.Sin((float)now / 260);
+                d.Glow(x, y, box.W * .95f, box.H * .78f, Gold.At(.75 * beat));
+                if (won) d.Frame(box.Grow(5), 5, Gold);
+            }
+            if (Acts(c) && sweep == 0) d.Alive(c.Card, x, y, size, deg, ShowT(c)); else d.Card(c.Card, x, y, size, deg, a);
+            if (best == c.Card || (done is not null && c.Seat == done.Winner)) tag = box;
+        }
+        if (best is null || sweep > 0 || tag.W == 0 || (done is not null && !said && trick.First(c => c.Seat == done.Winner).Card != best)) return;
+        if (done is not null && !said) return;
+        WinTag(tag, done is not null);
+    }
+    const float CW = 150 / CardW;
+    void WinTag(Box card, bool final) {
+        bool small = card.W < 62;
+        var text = small ? "" : final ? "Wins!" : "Winning";
+        double since = now - (final ? done!.SaidAt : bestAt);
+        float hop = (float)Math.Clamp(since / 420, 0, 1), up = final ? 0 : MathF.Sin(hop * MathF.PI) * 20 * (1 - hop * .4f), z = 1 + (final ? .3f : .12f) * MathF.Sin(hop * MathF.PI);
+        float w = small ? 30 : d.Width(text, 17) + 38, y = card.B - 10 - up;
+        using var _ = d.With(1, z, card.Cx, y);
+        var b = Box.Mid(card.Cx, y, w, 30);
+        d.Sheet(b, Gold, 3, 3);
+        d.Fill(b.X + 3, b.Y + 3, b.W - 6, 12, "#ffe48a");
+        d.Put("icon/star", new(small ? b.Cx - 8 : b.X + 9, b.Y + 6.5f, 16, 16), 1, Crimson);
+        d.Text(text, b.X + 29, b.Cy, 17, Ink);
+    }
+
+    // ---- your hand ------------------------------------------------------------------------------------
+    void Hand() {
+        handAt.Clear();
+        Card[] cards = [.. v.Hand.OrderBy(c => c.Order)];
+        int n = cards.Length + v.HiddenCount;
+        if (n == 0) return;
+        bool playing = myMove && g.Phase == Phase.Playing && !Sending;
+        float w = CardW * HandZoom, h = CardH * HandZoom, step = n == 1 ? 0 : Math.Min(w + 6, (d.W - 90 - w) / (n - 1)), x0 = d.W / 2 - (step * (n - 1)) / 2, y0 = d.H - 26 - h / 2;
+        if (myMove) d.Glow(d.W / 2, d.H - 16, d.W * .46f, 130, new(255, 214, 92, 120));
+        d.Clip(new(16, 16, d.W - 32, d.H - 32));
+        (int I, float X, float Y)? raised = null;
+        for (int i = 0; i < n; i++) {
+            float x = x0 + i * step, y = y0;
+            // Dealt one after the other, from above.
+            float t = (float)Math.Clamp((now - roundAt - i * 70) / 500, 0, 1), e = 1 - MathF.Pow(1 - t, 3);
+            if (t <= 0) continue;
+            float deg = -14 * (1 - e);
+            y -= 260 * (1 - e);
+            if (i >= cards.Length) { d.Back(x, y, HandZoom, deg, .92 * Math.Min(1, t * 2)); continue; }
+            var c = cards[i];
+            bool legal = playing && v.Legal.Contains(c);
+            var id = $"card:{c}";
+            if (legal) {
+                moves.Add(id);
+                if (ui.Hit(id, Box.Mid(x, y - 10, w, h + 20))) { then = () => Mine(new Move.Play(c)); }
+                bool up = ui.Hover(id) || ui.Marked(id);
+                y -= up ? 24 : 10;
+                if (up) raised = (i, x, y);
+            }
+            handAt[c] = (x, y, HandZoom);
+            float turn = flipped.Contains(c) ? (float)Math.Clamp((now - flippedAt) / 500, 0, 1) : 1;
+            if (raised?.I == i) continue;
+            if (turn < .5f) d.Back(x, y, HandZoom, deg, wide: Math.Max(.05f, 1 - 2 * turn)); else d.Card(c, x, y, HandZoom, deg, 1, playing && !legal ? (Color?)Color.Hex("#777082") : null, wide: Math.Max(.05f, 2 * turn - 1));
+        }
+        if (raised is { } r) {
+            var c = cards[r.I];
+            d.Card(c, r.X, r.Y, HandZoom);
+            if (ui.Marked($"card:{c}")) d.Frame(Box.Mid(r.X, r.Y, w, h).Grow(4), 4, Blue);
+        }
+        // The keys for the cards, once somebody plays with the keyboard.
+        if (ui.Keyboard && playing) {
+            int k = 0;
+            for (int i = 0; i < cards.Length; i++) if (v.Legal.Contains(cards[i])) {
+                var (x, y, _) = handAt[cards[i]];
+                k++;
+                if (step > 24) ui.Cap(k.ToString(), x - w / 2 + 4, y + h / 2 - 34);
+            }
+        }
+        d.Unclip();
+    }
+
+    // ---- trump comes up -------------------------------------------------------------------------------
+    const int BackMs = 420, FaceMs = 1800, FlyMs = 560;
+    bool Revealing => now < revealEnd;
+    /// <summary>The round is being announced, then trump: the words wait until everybody has seen it.</summary>
+    bool Announcing => (herald is { } h && now < h.At + h.Ms - 200) || now < revealEnd - FlyMs / 2;
+    double revealEnd;
+    int revealed = -1;
+    double revealAt;
+    void Reveal() {
+        int key = g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
+        if (g.Phase is Phase.ChooseTrump or Phase.Bidding && key != revealed) {
+            revealed = key;
+            revealAt = now + (g.Trump.ByDealer ? 0 : g.Wild is null ? 1600 : 2850);
+            revealEnd = revealAt + BackMs + FaceMs + FlyMs;
+        }
+        if (!Revealing) return;
+        if (g.Phase != Phase.Bidding && g.Phase != Phase.ChooseTrump && now < revealEnd - FlyMs) revealEnd = now + FlyMs; // cards are being played: off with it
+        double t = now - revealAt, fly = 1 - (revealEnd - now) / FlyMs;
+        if (t < 0) return;
+        var tr = g.Trump;
+        float cx = d.W / 2, cy = l.Arena.Y + 182, z = .95f;
+        Color dark = tr.Suit is { } s ? Art.Of(s).Dark : Gold;
+        bool back = t < BackMs;
+        double a = 1;
+        if (fly > 0) {
+            float e = (float)(fly * fly * (3 - 2 * fly));
+            var to = chipCard;
+            cx += (to.Cx - cx) * e; cy += (to.Cy - cy) * e + MathF.Sin(e * MathF.PI) * 20; z += (to.W / CardW - z) * e;
+        } else if (!back) Rays(cx, cy, (t - BackMs) / 2600, dark.Mix("#ffe9a8", .45));
+        float drop = back ? 1 - (float)Math.Clamp(t / 300, 0, 1) : 0, turn = back ? 1 - (float)Math.Clamp((t - 300) / 120, 0, 1) : (float)Math.Clamp((t - BackMs) / 160, 0, 1);
+        if (tr.Card is { } c) {
+            if (back) d.Back(cx, cy - 46 * drop, z * (1 - .3f * drop), 0, 1 - drop, Math.Max(.04f, turn)); else d.Card(c, cx, cy, z, 0, a, wide: Math.Max(.04f, turn));
+        }
+        if (fly > .25) return;
+        // What it means.
+        string dealer = g.Dealer == me ? "You" : NameOf(g.Dealer);
+        bool choosing = g.Phase == Phase.ChooseTrump;
+        var head = back ? "Trump is…" : tr.Suit is { } x ? $"{Words.SuitName(x)} is trump" : choosing ? "A Wizard!" : "No trump";
+        var sub = back ? "" : tr.Suit is not null ? tr.ByDealer ? $"{dealer} chose it" : "It beats every other colour" : choosing ? $"{dealer} {(g.Dealer == me ? "choose" : "chooses")} the trump colour"
+            : $"{(tr.Card is null ? "Last round: the" : "The")} colour that is led {(tr.LeadColour ? "is the one to beat" : "wins")}";
+        float w = Math.Max(d.Width(head, 32) + (tr.Suit is null || back ? 0 : 40), d.Width(sub, 18)) + 52, y = tr.Card is null ? cy : cy + 158;
+        using var _ = d.With(fly > 0 ? 1 - (float)fly * 4 : 1);
+        var b = Box.Mid(cx, y, w, 80);
+        d.Sheet(b, dark, 4, 5);
+        d.Fill(b.Grow(-7), Light);
+        float hw = d.Width(head, 32);
+        if (tr.Suit is { } q && !back) { d.Icon(q, cx - hw / 2 - 2, b.Y + 29, 30); d.Text(head, cx - hw / 2 + 20, b.Y + 29, 32, dark); } else d.Text(head, cx, b.Y + 29, 32, tr.Suit is null || back ? Ink : dark, .5f);
+        d.Text(sub, cx, b.Y + 58, 18, Ink, .5f);
+    }
+    void Rays(float cx, float cy, double t, Color c) {
+        if (t is < 0 or > 1) return;
+        double a = t < .14 ? t / .14 * .85 : t < .8 ? .85 - (t - .14) * .38 : .6 * (1 - t) / .2;
+        float size = (t < .14 ? .3f + .7f * (float)(t / .14) : 1) * 230, turn = (float)t * .87f;
+        for (int i = 0; i < 15; i++) {
+            float p = i * MathF.Tau / 15 + turn, q = p + 9 * MathF.PI / 180;
+            d.Triangles([(cx, cy, c.At(a)), (cx + MathF.Cos(p) * size, cy + MathF.Sin(p) * size, c.At(0)), (cx + MathF.Cos(q) * size, cy + MathF.Sin(q) * size, c.At(0))]);
+        }
+    }
+
+    void Herald() {
+        if (herald is not { } h) return;
+        double t = (now - h.At) / h.Ms;
+        if (t >= 1) { herald = null; return; }
+        float z = t < .12 ? .6f + .46f * (float)(t / .12) : t < .18 ? 1.06f - .06f * (float)((t - .12) / .06) : t < .82 ? 1 : 1 - .04f * (float)((t - .82) / .18);
+        double a = t < .12 ? t / .12 : t < .82 ? 1 : (1 - t) / .18;
+        float w = Math.Max(d.Width(h.Title, 40, gap: 1.6f), d.Width(h.Sub, 20)) + 76, y = l.Arena.Y + 215 - (t > .82 ? 24 * (float)((t - .82) / .18) : 0);
+        using var _ = d.With((float)a, z, d.W / 2, y);
+        var b = Box.Mid(d.W / 2, y, w, 99);
+        d.Sign(b, h.Back);
+        d.Text(h.Title, b.Cx, b.Y + 38, 40, Cream, .5f, gap: 1.6f);
+        d.Text(h.Sub, b.Cx, b.Y + 71, 20, "#f7dc8c", .5f);
+    }
+}
