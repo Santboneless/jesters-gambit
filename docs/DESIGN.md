@@ -176,6 +176,23 @@ come first, then the players and "Add a computer player", then the rules.
 - Remember the trump popover state and add a keyboard shortcut for it.
 - A felt colour per room (or per mode) and a seat-order preview in the lobby.
 
+## The title page (D-093)
+
+`intro.tsx` lies over the home page, which connects meanwhile (so a sleeping server wakes up): the name of the game, five cards
+that come to life in turn, one button. The night behind it is painted by `skyline.ts`, one skyline per look, in big pixels; what
+moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stands still with reduced motion.
+- It comes once per visit (`sessionStorage`). Whoever comes with an invite link, to a running game or to a page of its own
+  (`#free`, `#story`) goes straight there.
+- Never played before (no lesson done, no name, no boss, no theme in this browser): the Jester greets you after the title and
+  offers his tutorial, "I know the rules" skips it. With an invite link he makes the same offer in the lobby (`LobbyTip`).
+
+## How to play (D-093)
+
+One long page (`rules.tsx`, `rules.css`): the seven lessons, the ten chapters of the rules, the additional modes. On the left a list
+that stays where it is: a button for every chapter, the one you are reading marked. Phones: a bar at the top with the name of the
+chapter, and the list slides in from the left. A chapter that has a lesson has a "Try it" button; after the lesson you are back in
+that chapter. `onRules(page, lesson?)` opens it at a chapter, or starts a lesson at once.
+
 ## The tutorial (D-078)
 
 The Jester teaches at the real table, from the action bar: his face (a crop of his card), a speech bubble, and a button when he

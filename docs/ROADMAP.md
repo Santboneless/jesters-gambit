@@ -263,3 +263,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-23 | D01/F02 | The Clockwork Court's high cards 14 to 30 (D-088); the table in perspective with every card beside its player, cards that fly in depth (D-089). 174 engine, 36 server, 41 browser tests |
 | 2026-12-23 | Q02 | Browser tests several times faster: fast time for games against bots, two tests at once (D-090). 174 engine, 36 server, 41 browser tests |
 | 2026-12-23 | F02/D01 | Every card in front of its player for 3 to 12 players, turn wheel and prompt in the middle of the table (D-091); a room round the table for each theme (D-092). 174 engine, 36 server, 43 browser tests |
+| 2026-12-24 | D01/D02/EX | Title page and the Jester's welcome, How to play as one page with a button for every chapter (D-093); a lesson for each additional mode (D-094); the rooms farther away and seen through the table's camera (D-095); the table says why a trick is won (D-096). @@TESTS@@ |
