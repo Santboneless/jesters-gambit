@@ -24,42 +24,6 @@ function markDone(id: string): void {
   } catch { /* private window */ }
 }
 
-/** The tutorial's page in "How to play": the lessons, and what is left to do. */
-export function TutorialPage({ onPlay, onRules }: { onPlay: (lesson: string) => void; onRules: () => void }) {
-  const [done] = useState(lessonsDone);
-  const next = LESSONS.findIndex((l) => !done.has(l.id));
-  const start = Math.max(0, next);
-  return (
-    <>
-      <p className="rules-lead">
-        Learn it at the table: {LESSONS.length} short scenes with real cards. The Jester deals and explains, you play.
-      </p>
-      <div className="tutorial-start">
-        <button className="primary" onClick={() => onPlay(LESSONS[start]!.id)}>
-          {done.size === 0 ? 'Start the tutorial' : next < 0 ? 'Play it again from the start' : `Go on with lesson ${start + 1}`}
-        </button>
-        <span className="muted">{next < 0 ? 'You know the game!' : 'It takes about five minutes.'}</span>
-      </div>
-      <ol className="lesson-list">
-        {LESSONS.map((l, i) => (
-          <li key={l.id}>
-            <button className={`lesson ${done.has(l.id) ? 'done' : ''} ${i === next ? 'next' : ''}`} onClick={() => onPlay(l.id)}>
-              <span className="rules-num" aria-hidden="true">{done.has(l.id) ? '✓' : i + 1}</span>
-              <span className="lesson-text"><b>{l.title}</b><span>{l.about}</span></span>
-              {done.has(l.id) && <span className="sr-only">done</span>}
-            </button>
-          </li>
-        ))}
-      </ol>
-      <div className="house">
-        <b>Good to know:</b> round 1 has one card each, round 2 two, and so on until the deck is used up: 20 rounds with 3 players, 15
-        with 4, 12 with 5 and 10 with 6. The most points win, and a tie is settled with a 20-sided die.{' '}
-        <button className="link" onClick={onRules}>All the rules, with pictures</button>
-      </div>
-    </>
-  );
-}
-
 /** One lesson at the table, by its id: one of the seven (the next one follows), or the lesson of an additional mode. */
 export function TutorialGame({ id, onLesson, onClose }: { id: string; onLesson: (lesson: string) => void; onClose: () => void }) {
   const [again, setAgain] = useState(0);

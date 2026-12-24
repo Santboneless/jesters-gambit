@@ -24,12 +24,19 @@ test.afterEach(async () => {
 const FAST = 6;
 const SLOW = 3;
 
-/** A page in its own browser profile (like a separate computer), with the game's sound and music off. */
-async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1): Promise<Page> {
+/**
+ * A page in its own browser profile (like a separate computer), with the game's sound and music off. Unless it is `fresh`,
+ * it is past the title page and knows the Jester already (D-093).
+ */
+async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
   const ctx = await browser.newContext(opts);
   open.push(ctx);
-  await ctx.addInitScript(() =>
-    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 })));
+  await ctx.addInitScript((known) => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    if (!known) return;
+    sessionStorage.setItem('jg-entered', '1');
+    localStorage.setItem('jg-met-jester', '1');
+  }, !fresh);
   const page = await ctx.newPage();
   if (speed !== 1) await installSpeed(page, speed);
   return page;
@@ -860,11 +867,99 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   expect(Math.abs(results.width - top.width)).toBeLessThan(3);
   await done.click();
   await expect(page.getByText('You know the game!')).toBeVisible();
-  await page.getByRole('button', { name: 'Back', exact: true }).click();
+  await page.locator('.guide-back').click();
   // Still in the room.
   await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-screen/);
 });
+
+test('title page (D-093): every visit starts there, a newcomer meets the Jester and his tutorial, and both can be skipped', async ({ browser }) => {
+  const page = await openPage(browser, {}, 1, true);
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto(server.url);
+  const enter = page.getByRole('button', { name: 'Play', exact: true });
+  await expect(page.getByRole('heading', { name: "Jester's Gambit" }).first()).toBeVisible();
+  await enter.click();
+  // Never played: he offers his lessons. The first one starts at once, and leaving it leads to the home page.
+  const jester = page.getByRole('dialog', { name: /A new face at my table/ });
+  await expect(jester).toBeVisible();
+  await jester.getByRole('button', { name: 'Show me how' }).click();
+  await expect(page.getByText('Lesson 1 / 7')).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: 'Leave the lesson' }).click();
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.locator('.intro')).toHaveCount(0);
+  // Not again in this visit; in the next one the title page is there, but he isn't.
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(page.locator('.intro')).toHaveCount(0);
+  const later = await page.context().newPage();
+  await later.goto(server.url);
+  await later.getByRole('button', { name: 'Play', exact: true }).waitFor();
+  await later.keyboard.press('x');
+  await later.getByRole('button', { name: 'Play solo' }).click();
+  await expect(later.getByRole('heading', { name: 'Solo' })).toBeVisible();
+
+  const other = await openPage(browser, { viewport: { width: 390, height: 844 } }, 1, true);
+  await other.goto(server.url);
+  await other.getByRole('button', { name: 'Play', exact: true }).click();
+  await other.getByRole('button', { name: 'I know the rules' }).click();
+  await expect(other.getByRole('button', { name: 'Play solo' })).toBeVisible();
+  await expect(other.locator('.intro')).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
+test('an invite link leads straight to the room; the Jester offers a newcomer his lessons there, and the seat stays (D-093)', async ({ browser }) => {
+  const host = await openPage(browser);
+  await host.goto(server.url);
+  await host.getByPlaceholder('e.g. Sam').fill('Ana');
+  await host.getByRole('button', { name: 'Create room' }).click();
+  await expect(host).toHaveURL(/room=[A-Z0-9]{4}/);
+  await expect(host.locator('.jester-tip')).toHaveCount(0);
+  const guest = await openPage(browser, {}, 1, true);
+  await guest.goto(host.url());
+  await expect(guest.locator('.intro')).toHaveCount(0);
+  await guest.getByPlaceholder('e.g. Sam').fill('Ben');
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await guest.locator('.jester-tip').getByRole('button', { name: 'Show me how' }).click();
+  await expect(guest.getByText('Lesson 1 / 7')).toBeVisible();
+  await expect(host.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await guest.goBack();
+  await expect(guest.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await expect(guest.locator('.jester-tip')).toHaveCount(0);
+});
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`how to play is one page at ${w}x${h}: the buttons lead to every chapter and show where you are; a lesson brings you back there (D-093)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, reducedMotion: 'reduce' });
+    await page.goto(server.url);
+    await page.getByRole('button', { name: 'How to play' }).click();
+    const nav = page.getByRole('navigation', { name: 'Chapters' });
+    const here = page.locator('.guide-nav [aria-current]');
+    const go = async (name: string) => {
+      if (w < 900) await page.locator('.guide-list').click();
+      await nav.getByRole('button', { name }).click();
+    };
+    await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
+    for (const [name, title] of [['Scoring', 'Scoring'], ['Double-edged sword', 'Double-edged sword'], ['Wizard Extreme', 'Wizard Extreme'], ['Bidding', 'Bidding']] as const) {
+      await go(name);
+      await expect(page.getByRole('heading', { name: title, exact: false }).last()).toBeInViewport();
+      await expect(here).toContainText(name);
+    }
+    // Scrolling by hand moves the mark too.
+    await page.locator('#rules-ties').scrollIntoViewIfNeeded();
+    await page.evaluate(() => document.getElementById('rules-ties')!.scrollIntoView());
+    await expect(here).toContainText('Ties');
+    await go('Trump');
+    await page.locator('#rules-trump').getByRole('button', { name: 'Try it' }).click();
+    await expect(page.getByText('Lesson 3 / 7')).toBeVisible();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('button', { name: 'Leave the lesson' }).click();
+    await expect(here).toContainText('Trump');
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(w);
+  });
+}
 
 test('setup: only the base game on show; everything else is behind one button and off', async ({ browser }) => {
   const page = await openPage(browser);
@@ -950,10 +1045,9 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
 
   // The rules explain with the old cast and say who is who; back at home nothing has changed.
   await page.getByRole('button', { name: 'How to play' }).click();
-  await page.getByRole('tab', { name: 'The rules' }).click();
   await expect(page.locator('.look-note')).toContainText('Inventor');
   await expect(page.locator('.ladder .pc-name').last()).toHaveText('Dragon');
-  await page.locator('.rules-head button').click();
+  await page.locator('.guide-back').click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
   // Story mode has bosses of its own in the theme, all ten of them.

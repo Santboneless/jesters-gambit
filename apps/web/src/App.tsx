@@ -5,6 +5,7 @@ import { BossMode } from './boss.tsx';
 import { SoloMenu } from './solomenu.tsx';
 import { ExtremeMode } from './extreme.tsx';
 import { Rules } from './rules.tsx';
+import { Intro, introWanted } from './intro.tsx';
 import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
@@ -24,6 +25,9 @@ export function App() {
   const [mode, setMode] = useState(() => location.hash);
   const [rules, setRules] = useState(false);
   const [rulesPage, setRulesPage] = useState<RulesPage>('tutorial');
+  /** Straight to a lesson, not to the page (a newcomer follows the Jester). */
+  const [lesson, setLesson] = useState<string | undefined>();
+  const [intro, setIntro] = useState(introWanted);
   useEffect(() => {
     const onHash = () => setMode(location.hash);
     window.addEventListener('hashchange', onHash);
@@ -55,8 +59,9 @@ export function App() {
   }, []);
 
   // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
-  const openRules = useCallback((page?: unknown) => {
-    setRulesPage(page === 'options' || page === 'base' ? page : 'tutorial');
+  const openRules = useCallback((page?: unknown, at?: string) => {
+    setRulesPage(typeof page === 'string' ? (page as RulesPage) : 'tutorial');
+    setLesson(typeof at === 'string' ? at : undefined);
     play('page', { delay: 40 });
     history.pushState({ rules: true }, '');
     setRules(true);
@@ -68,7 +73,7 @@ export function App() {
 
   return (
     <Castle>
-      <div className="screen" hidden={rules}>
+      <div className="screen" hidden={rules} inert={intro}>
         {mode === '#solo' ? (
           <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
         ) : mode === '#free' ? (
@@ -81,7 +86,8 @@ export function App() {
           <Online onSolo={() => go('solo')} onRules={openRules} />
         )}
       </div>
-      {rules && <Rules onClose={closeRules} page={rulesPage} />}
+      {rules && <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+      {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
       <SoundControl />
     </Castle>
   );

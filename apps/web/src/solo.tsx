@@ -1,4 +1,5 @@
 // Solo mode: you against computer players, entirely in the browser (no server needed).
+import type { OpenRules } from './rules.tsx';
 import { useEffect, useState } from 'react';
 import {
   applyAction,
@@ -28,7 +29,7 @@ function randomSeed(): number {
 }
 
 /** `onExit`: to the home page. `onBack`: to the solo page. */
-export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const [solo, setSolo] = useState<Solo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -111,7 +112,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
   );
 }
 
-function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: OpenRules }) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);

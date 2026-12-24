@@ -1,6 +1,7 @@
 // Story mode (solo): nine opponents with a character of their own, opened one after another, and a tenth who comes when
 // they are all beaten. Four difficulties, each with its own stars. The rules of a
 // battle live in the engine (boss.ts); here are the screens: choose a boss, meet it, fight it at the normal table.
+import type { OpenRules } from './rules.tsx';
 import { useEffect, useRef, useState } from 'react';
 import {
   BOSSES,
@@ -150,7 +151,7 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
 
 // ---- the mode ---------------------------------------------------------------------------------
 /** `onExit`: to the home page. `onBack`: to the solo page. */
-type Props = { onExit: () => void; onRules: (page?: 'base' | 'options') => void };
+type Props = { onExit: () => void; onRules: OpenRules };
 
 export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
   const [progress, setProgress] = useState(loadProgress);

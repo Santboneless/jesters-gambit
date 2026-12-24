@@ -2,6 +2,7 @@
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
+import type { OpenRules } from './rules.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -44,7 +45,7 @@ function randomSeed(): number {
 
 type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
 
-export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const [solo, setSolo] = useState<ExtremeSolo | null>(null);
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -93,7 +94,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       menu={{
         title: 'Wizard Extreme, solo vs bots',
         onNewGame: () => start(solo.setup),
-        onRules: () => onRules('options'),
+        onRules: () => onRules('extreme'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
@@ -112,7 +113,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
   );
 }
 
-function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: (page?: 'base' | 'options') => void }) {
+function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: OpenRules }) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -153,7 +154,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       </p>
       <div className="row">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
-        <button className="rules-btn" onClick={() => onRules('options')}>How to play</button>
+        <button className="rules-btn" onClick={() => onRules('extreme')}>How to play</button>
         <button onClick={onBack}>Back</button>
       </div>
     </div>

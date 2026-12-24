@@ -4,7 +4,7 @@ import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
-import type { Card, CompletedTrick, PlayerView, SideBetResult, WildRule } from '@wizard/game-engine';
+import type { Card, CompletedTrick, PlayedCard, PlayerView, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -87,6 +87,17 @@ const END_HOLD_MS = 1200;
 function holdFor(trick: CompletedTrick, least: number): number {
   const last = trick.cards.at(-1);
   return last && !reducedMotion() ? Math.max(least, CARD_LAND_MS - 60 + showMs(last.card) + 80) : least;
+}
+
+/** Why this trick is won, in a few words (D-096): most of all when two Wizards were played, or the bid was reached already. */
+function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
+  const best = trick[trickWinnerIndex(trick, trump)]!.card;
+  const same = trick.filter((p) => p.card.kind === best.kind).length;
+  if (best.kind === 'wizard') return say(same > 1 ? 'The first Wizard wins' : 'A Wizard always wins');
+  if (best.kind === 'jester') return say('Only Jesters: the first one wins');
+  const colour = trick.filter((p) => p.card.kind === 'number' && p.card.suit === best.suit).length;
+  if (best.suit === trump) return colour > 1 ? 'The highest trump wins' : `The only trump wins`;
+  return colour > 1 ? `The highest ${SUIT_NAME[best.suit]} wins` : `Nobody else played ${SUIT_NAME[best.suit]}`;
 }
 
 /** What the Jester's wheel (EX9) can land on. */
@@ -571,8 +582,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <>
               <h2 className="trick-note">{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
               <p className="muted next-trick">
-                {endHolding ? `Round ${view.round} results in a moment…`
-                  : myTurn ? (hotseat ? `${nameOf(actor)} leads the next trick…` : 'You lead the next trick…') : 'Next trick in a moment…'}
+                {whyWon(trickCards, view.trump.suit)}
+                {!hotseat && winner === view.you && me && me.playBid !== null && me.tricksWon > me.playBid ? `, but you bid ${me.playBid}` : ''}
               </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}

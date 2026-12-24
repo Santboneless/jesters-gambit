@@ -585,7 +585,7 @@ h2.ribbon {
 }
 .chip:hover:not(:disabled) { background: #fff6dd; }
 .rules-section { display: flex; flex-direction: column; gap: 12px; padding-top: 18px; border-top: 3px dashed var(--edge); scroll-margin-top: 20px; }
-.rules-section h2 { margin: 0; font-size: 32px; display: flex; align-items: center; gap: 12px; }
+.rules-section h3 { margin: 0; font-size: 32px; display: flex; align-items: center; gap: 12px; }
 .rules-num {
   display: inline-flex; width: 38px; height: 38px; flex: none; align-items: center; justify-content: center;
   background: #23304a; color: var(--gold); border: 3px solid var(--ink); font-size: 24px;
@@ -642,7 +642,7 @@ h2.ribbon {
 @media (max-width: 640px) {
   .rules-head h1 { font-size: 34px; }
   .rules-lead { font-size: 20px; }
-  .rules-section h2 { font-size: 26px; }
+  .rules-section h3 { font-size: 26px; }
   .rules-num { width: 32px; height: 32px; font-size: 22px; }
   .rules-section p, .rules-list { font-size: 20px; }
   .shot-frame { padding: 22px 6px 12px; gap: 8px; }
