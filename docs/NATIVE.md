@@ -9,7 +9,7 @@ Measured on the same machine, without a graphics card (that is why memory is hig
 | | Electron (now) | C# |
 |---|---|---|
 | First picture after | 1.5 s | 0.35 s |
-| Memory after some rounds | about 520 MB | about 250 MB |
+| Memory after some rounds | about 520 MB | about 310 MB |
 | Download (Windows) | 116 MB | about 10 MB, more than half of it music and sound |
 | Pictures per second | 60 | 60 |
 
