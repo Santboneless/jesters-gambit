@@ -12,18 +12,17 @@ The table is a CSS grid with one column and four rows:
 
 ```
 ┌ top bar ─────────────────────────────────────────────┐  auto: round · trump chip · bid meter · badges · teams · Menu
-│ arena: plates along the table's far edge, the trick   │  minmax(0, 1fr): takes what is left
-├ action bar ───────────────────────────────────────────┤  fixed (D-085): turn wheel above [prompt + controls] · [help]
+│ arena: plates round the table, the trick, and in the  │  minmax(0, 1fr): takes what is left
+│   middle the action bar: turn wheel, prompt, controls │  fixed height (D-085), lifted over your card (`--words-b`)
 └ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
 ```
+In lessons and on screens with hardly any height (`.apart`) the action bar has a row of its own between arena and hand.
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
   Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
 - **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
   kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
-  trump or adjust bids, so it never shows over a summary or the duel. On phones it sits on the table's
-  bottom edge when the trick area is at least 200 px tall (the trick keeps that strip free), else above
-  the prompt (`useWheelPlace` in `shell.tsx`). See "Turn wheel" below.
+  trump or adjust bids, so it never shows over a summary or the duel. See "Turn wheel" below.
 - **Hand dock**: cards are scaled with `--hand-zoom` (phones: × `--hand-boost`, up to 1.6 with five
   cards or fewer, never wider than the row; at least 64 px wide) and overlap just enough to fit:
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
@@ -109,20 +108,21 @@ On touch screens every control is at least 44 × 44 px.
 
 ## Seat placement
 
-You sit at the near side of a big round table seen in perspective (D-089). `tablelayout.ts` has all the numbers, in px of
+You sit at the near side of a big round table seen in perspective (D-089, D-091). `tablelayout.ts` has all the numbers, in px of
 the arena; `useSeating()` in `shell.tsx` measures the arena and hands out a `Place` per player: the middle of the plate,
 the middle of the card, and the card's zoom.
 
-- **One rule:** a player's card stands right beside that player's plate, on the side towards the middle (phones: below it).
-  A browser test checks that every card's nearest plate is its owner's.
-- Turn order goes clockwise: up the left side, along the back, down the right side (`SIDES`: how many sit at each side).
+- **One rule, yours too:** a card lies on the table in front of its player: inside the rim, beside or below the plate,
+  touching no other card (7 px apart, tilt included), nobody's nearer than yours. Yours is right in front of your hand.
+  A browser test checks all of it for 3 to 12 players (the arena's `data-table` tells it where the table is).
+- **The middle is free** for the turn wheel and the prompt (`words` in `tablelayout.ts`: how high, and how wide they may be).
+- Turn order goes clockwise: up the left side, along the back, down the right side.
 - **Depth:** what is nearer is bigger. The back row is smallest, then the sides, then your card.
-- `ringLayout()` makes the cards smaller until none touches another card or a plate, so every window size works.
-- Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players, or a phone on its side: a strip of
-  seat chips and the cards in rows with names (`.arena.strip`).
-- `tablescene.tsx` paints the table and the floor on a canvas behind everything: one ellipse for the rim, and for the
-  weave, the planks and the emblem the real projection of a flat table, in pixels of 3 px (2 on phones). A look brings its
-  own `TableLook` (cloth, weave, rim, floor). It is painted once per size and theme, not per frame.
+- `ringLayout()` tries ways to sit round the table, from big cards to small ones, and takes the first that fits the rule. The
+  words may take two shorter lines if that makes the cards clearly bigger.
+- Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
+  a fixed place with a name for every card. A phone on its side: the chips and one row of cards with names.
+- The "Winning" tag sits on the lower edge of the others' cards, so that it covers nobody's plate, and above yours.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your
   hand; an arc, and down onto the shadow. The whole trick leaves for the winner's plate, or towards you.
 - `.trick` lies in front of plates and words, so cards fly over them; a panel that grows over the table (`.over`) lies in
@@ -133,6 +133,17 @@ team colour (left border + badge), bid/won pips (■ won toward the bid, □ sti
 the bid; "won/bid" text above 6; screen readers get "bid 2 · won 1"), and the mode extras (half-blind
 cards, side bet, chaos, double-edged sword). The active seat has a gold outline that pulses
 (still with reduced motion); offline seats are dimmed with "offline".
+
+## The room (D-092)
+
+`tablescene.tsx` puts one canvas behind everything, painted once per window size and theme in big pixels, and small canvases for
+the few parts that move (fire, stars, gear, gauges). `room.ts` is the painter: things are put down as "material and brightness",
+the lamps of the room add their light at the end, so wall, floor, rim and cloth share it. All sizes come from the table's ellipse
+(`stageOf`), so a room fits every layout. The Old Kingdom has the castle hall (`oldhall.ts`), the Clockwork Court the boiler room
+(`themes/clockwork/room.ts`); a look brings its own with `Pack.skin.table.room`.
+- Two lamps of different temperature, one at each side, and a soft one over the middle of the table.
+- Darker and calmer than the cards: nothing bright behind the plates at the far side, nothing small and busy anywhere.
+- Moving parts are frames painted beforehand; they stop in a hidden tab and don't exist with reduced motion.
 
 ## Breakpoints
 
@@ -175,8 +186,8 @@ trick stays on the table. The turn wheel and the prompt are only back in the las
 
 ## Trump and the card that is ahead (D-080, D-081)
 
-Each new round: banner (1.6 s), card back (0.4 s), face with rays in the trump colour (2.1 s), flight to the chip (0.56 s), chip lights
-up. The chip is hidden until then, so the eye follows the card. The "Winning" tag is a single element that moves from card to
+Each new round: banner (1.6 s), card back (0.4 s), face with rays in the trump colour (1.8 s), flight to the chip (0.56 s), chip lights
+up. The chip is hidden until then, so the eye follows the card; the words in the middle of the table wait until it flies. The "Winning" tag is a single element that moves from card to
 card; it changes 0.7 s after a card is played, once the card has landed and its character has struck. Both respect reduced motion
 (the card is shown without turning or flying; the tag doesn't move, it changes place).
 

@@ -29,7 +29,7 @@ import { play } from './fx/audio.ts';
 import { GameMenu } from './menu.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { TableScene } from './tablescene.tsx';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useWheelPlace } from './shell.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -240,15 +240,15 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const hand = sortHand(view.hand);
   const compact = useCompactLayout();
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
-  const trickRef = useRef<HTMLElement>(null);
   const arenaRef = useRef<HTMLElement>(null);
-  const seating = useSeating(arenaRef, spots, compact, { w: 190, h: 64, phone: 68 });
-  const wheelPlace = useWheelPlace(trickRef, compact);
+  const short = useShortScreen();
+  const apart = short || (roundOver && !!error); // see table.tsx
+  const seating = useSeating(arenaRef, spots, compact, apart, { w: 190, h: 64, phone: 86 });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   const wheel = turnPhase ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={false} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${compact && wheelPlace === 'bar' ? 'wheel-in-bar' : ''}`} ref={root}>
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${view.phase === 'predict' ? 'no-trick' : ''}`} ref={root} style={seating.vars}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
@@ -259,7 +259,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       </TopBar>
 
       <TableScene table={seating.table} arena={arenaRef} />
-      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} style={seating.vars}>
+      <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} data-table={seating.table ? Object.values(seating.table).map(Math.round).join(' ') : undefined}>
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
             <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
@@ -279,11 +279,10 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           ))}
         </section>
 
-        <section className={`trick ${wheel && wheelPlace === 'edge' ? 'wheel-on-edge' : ''}`} ref={trickRef} aria-label="Trick">
+        <section className="trick" aria-label="Trick">
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} places={seating.places} you={me} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
+            <TrickCards cards={trickCards} places={seating.cards} you={me} winner={trickWinner} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={false} nameOf={nameOf} />
           )}
-          {wheel && wheelPlace === 'edge' && <div className="wheel-edge" aria-hidden="true">{wheel}</div>}
         </section>
       </section>
       {roundOver && last && (
@@ -314,7 +313,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       )}
 
       <section className={`prompt actionbar ${myTurn && !roundOver ? 'your-move' : ''} ${roundOver && !error ? 'idle' : ''}`} aria-live="polite" ref={barRef}>
-        {wheel && wheelPlace === 'bar' && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
+        {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {!roundOver && <h2>{prompt}</h2>}
           {error && <p className="error">{error}</p>}

@@ -1,16 +1,16 @@
 // The in-game screen layout shared by the classic table (table.tsx) and Wizard Extreme (extreme.tsx):
 //
 //   top bar     round · trump chip · bid meter · mode badges · Menu
-//   arena       seats around an oval table, the trick in the middle (phones: a strip of seat chips)
-//   action bar  turn wheel + prompt + controls
+//   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
+//   action bar  turn wheel + prompt + controls, in the middle of the table (short screens and lessons: a row below it)
 //   hand dock   your cards in one overlapping row
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
 import { Tip } from './ruletips.tsx';
 import type { Badge, RuleTip } from './ruletips.tsx';
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
-import { phoneLayout, ringLayout, tableEllipse } from './tablelayout.ts';
-import type { Ellipse, Place } from './tablelayout.ts';
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { phoneCards, phoneLayout, ringLayout, tableEllipse, TILT } from './tablelayout.ts';
+import type { Ellipse, Place, Words } from './tablelayout.ts';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
 import { Sprite, SuitIcon, SUIT_NAME, suitVars } from './art/Pixel.tsx';
@@ -107,86 +107,109 @@ export function seatVars(spot: Spot | undefined, n: number, place?: Place): CSSP
   return { '--k': spot.k === 0 ? n : spot.k, ...(place ? { '--x': `${place.x}px`, '--y': `${place.y}px` } : {}) } as CSSProperties;
 }
 
+/** Tables narrower than this (tablets) have smaller plates: the same as `max-width: 1100px` in styles.css. */
+const NARROW = 1070;
+
 export type Seating = {
-  /** Null: no places around the table (phones with 6 or more players: a strip of chips, the cards in rows). */
+  /** Null: no plates around the table (phones with 6 or more players: a strip of chips above it). */
   places: Map<string, Place> | null;
+  /** Where the played cards lie. Null: in rows (the shortest screens). */
+  cards: Map<string, Place> | null;
   table: Ellipse | null;
-  /** The plates' size on phones, for the style sheet. */
+  /** For the table's element: where the words go, and the plates' size on phones. */
   vars?: CSSProperties;
 };
-/** Who sits where, measured from the arena; it changes only with the window and the number of players. */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
-  const [box, setBox] = useState<{ w: number; h: number; below: number; s: number } | null>(null);
+/**
+ * Who sits where, measured from the arena; it changes only with the window and the number of players.
+ * `apart`: the words are not on the table, but in a row of their own between table and hand.
+ */
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
+  const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;
     if (!el) return;
+    const game = el.closest<HTMLElement>('.table.game')!;
+    const bar = game.querySelector<HTMLElement>('.actionbar');
     const measure = () => {
-      const game = el.closest<HTMLElement>('.table.game')!;
-      const next = { w: el.clientWidth, h: el.clientHeight, below: game.offsetHeight - el.offsetTop - el.offsetHeight + 12, s: tableScale(window.innerWidth, window.innerHeight) };
-      setBox((b) => (b && b.w === next.w && b.h === next.h && b.below === next.below && b.s === next.s ? b : next));
+      const chips = el.querySelector<HTMLElement>('.seats');
+      const next = {
+        w: el.clientWidth, h: el.clientHeight, below: game.offsetHeight - el.offsetTop - el.offsetHeight + 12,
+        words: apart || !bar ? 0 : parseFloat(getComputedStyle(bar).minHeight) || 0,
+        chips: el.classList.contains('strip') && chips ? chips.offsetHeight + 6 : 0,
+        s: tableScale(window.innerWidth, window.innerHeight),
+      };
+      setBox((b) => (b && (Object.keys(next) as (keyof typeof next)[]).every((k) => b[k] === next[k]) ? b : next));
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [arena, spots.size, compact]);
+  }, [arena, spots.size, compact, apart]);
+  // Worked out once for a window and a number of players, not for every card.
+  const { w: plateW, h: plateH, phone } = plate;
+  const n = spots.size;
+  const l = useMemo(() => (box?.w ? layOut(n, box, compact, { w: plateW, h: plateH, phone }) : null), [n, box, compact, plateW, plateH, phone]);
+  if (!l) return { places: null, cards: null, table: null };
   const ids = [...spots].sort((a, b) => a[1].k - b[1].k).map(([id]) => id);
-  if (!box || !box.w) return { places: null, table: null };
-  const n = ids.length;
-  const of = (l: { places: Place[] }) => new Map(ids.map((id, i) => [id, l.places[i]!]));
+  const of = (places: Place[] | null) => places && new Map(ids.map((id, i) => [id, places[i]!]));
+  return { ...l, places: of(l.places), cards: of(l.cards) };
+}
+type Box = { w: number; h: number; below: number; /** The height kept for the words. */ words: number; /** The strip of chips. */ chips: number; s: number };
+function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boolean, plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties } {
+  const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (!compact) {
-    const l = ringLayout(n, box.w, box.h, box.below, { w: plate.w * textScale(box.s), h: plate.h * textScale(box.s) }, box.s);
-    return { places: of(l), table: l.table };
+    const t = textScale(s);
+    const l = ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, words ? { w: (w < NARROW ? 520 : 640) * t, h: words } : null);
+    return { places: l.places, cards: l.places, table: l.table, vars: vars(l.words) };
   }
-  if (n <= 5 && box.w < 700 && box.h >= 300) {
-    const l = phoneLayout(n, box.w, box.h, box.below, plate.phone);
-    return { places: of(l), table: l.table, vars: { '--plate-w': `${l.plateW}px`, '--plate-h': `${plate.phone}px` } as CSSProperties };
+  if (n <= 5 && w < 700 && h - words >= (words ? 200 : 280)) {
+    const l = phoneLayout(n, w, h, below, plate.phone, words);
+    return { places: l.places, cards: l.places, table: l.table, vars: vars(l.words, { '--plate-w': `${l.plateW}px`, '--plate-h': `${plate.phone}px` }) };
   }
-  return { places: null, table: tableEllipse(box.w, box.h, box.below, 60, box.w < 700) };
+  const table = tableEllipse(w, h, below, chips ? chips - 4 : 60, w < 700);
+  if (!words) return { places: null, cards: null, table };
+  const l = phoneCards(n, w, h - chips, words);
+  return { places: null, cards: l.places, table, vars: vars(l.words) };
 }
 
 /** Phones and short screens: seats as a strip of chips (keep in step with styles.css). */
 export const COMPACT_QUERY = '(max-width: 699px), (max-height: 520px)';
 export function useCompactLayout(): boolean {
-  const [compact, setCompact] = useState(() => matchMedia(COMPACT_QUERY).matches);
+  return useMedia(COMPACT_QUERY);
+}
+function useMedia(query: string): boolean {
+  const [on, setOn] = useState(() => matchMedia(query).matches);
   useEffect(() => {
-    const mq = matchMedia(COMPACT_QUERY);
-    const on = () => setCompact(mq.matches);
-    mq.addEventListener('change', on);
-    return () => mq.removeEventListener('change', on);
-  }, []);
-  return compact;
+    const mq = matchMedia(query);
+    const check = () => setOn(mq.matches);
+    check();
+    mq.addEventListener('change', check);
+    return () => mq.removeEventListener('change', check);
+  }, [query]);
+  return on;
 }
 
-/** A trick area at least this tall (phones) keeps its bottom edge free for the turn wheel. */
-const WHEEL_EDGE_MIN_PX = 200;
-/**
- * Where the turn wheel goes: 'bar' (centred above the prompt: desktop, tablet, and phones whose
- * table is too short) or 'edge' (phones: on the table's bottom edge, which the trick keeps free).
- */
-export function useWheelPlace(trick: RefObject<HTMLElement | null>, compact: boolean): 'bar' | 'edge' {
-  const [tall, setTall] = useState(true);
-  useLayoutEffect(() => {
-    const el = trick.current;
-    if (!compact || !el) return;
-    const check = () => setTall(el.clientHeight >= WHEEL_EDGE_MIN_PX);
-    check();
-    const ro = new ResizeObserver(check);
-    ro.observe(el);
-    return () => ro.disconnect();
-  }, [trick, compact]);
-  return compact && tall ? 'edge' : 'bar';
+/** Screens with hardly any height: the words get a row of their own below the table (keep in step with styles.css). */
+const SHORT_QUERY = '(max-height: 520px)';
+export function useShortScreen(): boolean {
+  return useMedia(SHORT_QUERY);
 }
 
 /**
  * The action bar has a fixed place (D-085): the table never moves for it. What needs more room than that grows upwards
- * over the table's edge; then the bar gets a background of its own (class "over").
+ * over the table (class "over").
  */
 export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
-    const check = () => el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
+    const check = () => {
+      el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
+      // A tall panel (side bets, many bids) can push the turn wheel up to the plates: then it stays away.
+      const wheel = el.querySelector('.wheel-slot .turn-wheel')?.getBoundingClientRect();
+      const plates = [...(el.parentElement?.querySelectorAll('.arena.ring .seat') ?? [])].map((p) => p.getBoundingClientRect());
+      el.classList.toggle('high', !!wheel && plates.some((p) => p.left < wheel.right && p.right > wheel.left && p.top < wheel.bottom && p.bottom > wheel.top));
+    };
     check();
     const ro = new ResizeObserver(check);
     ro.observe(el);
@@ -410,7 +433,7 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
         const mine = pc.playerId === you;
         const style = s
           ? ({
-              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': s.z, '--rot': `${tilt(pc.card.id) * 0.3}deg`, zIndex: Math.round(s.cy),
+              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': s.z, '--rot': `${(tilt(pc.card.id) / 7) * TILT}deg`, zIndex: Math.round(s.cy),
               // Where it comes from: its player, small and far away; yours, big, from your hand.
               '--fx': mine ? '0px' : `${(s.x - s.cx) * 0.9}px`, '--fy': mine ? `${216 * s.z * 1.15}px` : `${s.y - s.cy - 34 * s.z}px`, '--fs': mine ? 1.5 : 0.34,
               ...(w ? { '--wx': `${w.x - s.cx}px`, '--wy': `${(winner === you ? w.cy + 60 : w.y) - s.cy}px`, '--ws': winner === you ? 1.25 : 0.28 } : {}),
@@ -456,7 +479,10 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
       if (box.classList.contains('placed')) {
         // Where the card will stand, also while it is still in the air (its place is its middle).
         el.style.left = `${fig.offsetLeft}px`;
-        el.style.top = `${fig.offsetTop - fig.offsetHeight / 2}px`;
+        // On the card's lower edge, where it covers nobody's plate. Not on yours, and not where the player's name is there.
+        const low = !!box.closest('.arena.ring') && !fig.classList.contains('mine');
+        el.classList.toggle('low', low);
+        el.style.top = `${fig.offsetTop + (low ? 0.5 : -0.5) * fig.offsetHeight}px`;
         el.classList.toggle('small', fig.offsetWidth < 66);
         return;
       }

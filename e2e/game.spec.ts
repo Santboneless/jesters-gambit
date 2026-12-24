@@ -578,12 +578,17 @@ for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
     expect(await inView('.seat')).toHaveLength(5);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
-    // The turn wheel lives in the action bar: it never covers the trick.
-    const wheel = page.locator('.turn-wheel');
-    if (await wheel.count()) {
-      const [wb, tb] = [await wheel.boundingBox(), await page.locator('.trick').boundingBox()];
-      if (wb && tb && w >= 700) expect(wb.y).toBeGreaterThanOrEqual(tb.y + tb.height - 1);
-    }
+    // The turn wheel has its place above the prompt: it never lies over a name plate or a played card.
+    const covered = await page.evaluate(() => {
+      const wheel = document.querySelector('.turn-wheel');
+      if (!wheel || getComputedStyle(wheel).visibility === 'hidden') return [];
+      const a = wheel.getBoundingClientRect();
+      return [...document.querySelectorAll('.arena .seat, .trick figure')].filter((e) => {
+        const b = e.getBoundingClientRect();
+        return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
+      }).map((e) => e.textContent);
+    });
+    expect(covered).toEqual([]);
   });
 }
 
@@ -645,8 +650,8 @@ test('a played card comes to life: its character leaves the card and goes back i
   await expect(calm.locator('.pc-show')).toHaveCount(0);
 });
 
-for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [12, 1366, 768], [4, 1920, 950], [4, 390, 844], [5, 390, 844]] as const) {
-  test(`${players} players at ${w}x${h}: no played card covers another, and each stands beside its own player's plate (D-059, D-089)`, async ({ browser }) => {
+for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [9, 1366, 768], [12, 1366, 768], [4, 1920, 950], [4, 390, 844], [5, 390, 844], [8, 390, 844]] as const) {
+  test(`${players} players at ${w}x${h}: every played card lies on the table in front of its own player and covers no other (D-059, D-091)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h } }, SLOW);
     await page.goto(`${server.url}/#free`);
     if (players > 6) {
@@ -663,6 +668,8 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
       if (cards.length < n || cards.some((c) => c.getAnimations().some((a) => a.playState === 'running'))) return null;
       const out: string[] = [];
       const box = cards.map((c) => c.getBoundingClientRect());
+      const arena = document.querySelector<HTMLElement>('.arena')!.getBoundingClientRect();
+      const [x, y, a, tb] = document.querySelector<HTMLElement>('.arena')!.dataset['table']!.split(' ').map(Number);
       const plates = [...document.querySelectorAll<HTMLElement>('.arena .seat')];
       const seats = plates.map((s) => s.getBoundingClientRect());
       const gap = (a: DOMRect, b: DOMRect) => Math.hypot(Math.max(0, a.left - b.right, b.left - a.right), Math.max(0, a.top - b.bottom, b.top - a.bottom));
@@ -672,9 +679,17 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
         for (let j = 0; j < i; j++) if (hit(b, box[j]!)) out.push(`cards ${j} and ${i} overlap`);
         const rank = cards[i]!.querySelector('.tl, .pc-letter')?.querySelector('b')?.getBoundingClientRect();
         if (rank && seats.some((s) => hit(rank, s))) out.push(`the rank of card ${i} is hidden`);
+        // On the table, inside its rim; yours at the near side, everybody else's farther away.
+        const [dx, dy] = [b.left + b.width / 2 - arena.left - x!, b.top + b.height / 2 - arena.top - y!];
+        if ((dx / a!) ** 2 + (dy / tb!) ** 2 > 1) out.push(`card ${i} is not on the table`);
+        const you = cards.findIndex((c) => c.classList.contains('mine'));
+        if (i !== you && b.bottom > box[you]!.bottom) out.push(`card ${i} is nearer than yours`);
         const mine = plates.findIndex((s) => s.dataset['seat'] === cards[i]!.dataset['by']);
         const near = seats.map((s) => gap(b, s));
-        if (near[mine]! > 14 || near.some((g, s) => s !== mine && g <= near[mine]!)) out.push(`card ${i} is not beside its player`);
+        // Phones with many players: the plates are a strip above the table, the names lie under the cards.
+        if (document.querySelector('.arena.strip')) {
+          if (i !== you && !cards[i]!.querySelector('figcaption')!.offsetWidth) out.push(`card ${i} has no name`);
+        } else if (near[mine]! > 14 || near.some((g, s) => s !== mine && g <= near[mine]!)) out.push(`card ${i} is not beside its player`);
         if (b.left < 0 || b.right > window.innerWidth || b.top < 0) out.push(`card ${i} is cut off`);
       });
       return { out };
