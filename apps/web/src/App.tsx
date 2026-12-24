@@ -4,6 +4,7 @@ import { SoloMode } from './solo.tsx';
 import { BossMode } from './boss.tsx';
 import { SoloMenu } from './solomenu.tsx';
 import { ExtremeMode } from './extreme.tsx';
+import { StatsPage } from './statspage.tsx';
 import { Rules } from './rules.tsx';
 import { Intro, introWanted } from './intro.tsx';
 import type { RulesPage } from './rules.tsx';
@@ -17,7 +18,7 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#extreme" is Wizard Extreme against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
@@ -101,6 +102,8 @@ export function App() {
           <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
         ) : mode === '#extreme' ? (
           <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />
+        ) : mode === '#stats' ? (
+          <StatsPage onBack={() => go('')} />
         ) : (
           <Online onSolo={() => go('solo')} onRules={openRules} />
         )}

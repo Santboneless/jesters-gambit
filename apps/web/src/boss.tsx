@@ -42,6 +42,7 @@ import { GameTable } from './table.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { Spoken } from './spoken.tsx';
+import { newGameId, useStats } from './stats.ts';
 
 /** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
 const OPEN_AFTER_LOSSES = 3;
@@ -370,6 +371,8 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     return () => clearTimeout(t);
   }, [key, paused, over]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  const [id] = useState(newGameId);
+  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
   // Written down once, as soon as it is decided.
   useEffect(() => {
     if (over) onEnd(battleStars(battle));
