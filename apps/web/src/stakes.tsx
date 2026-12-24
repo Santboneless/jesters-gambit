@@ -24,9 +24,11 @@ export type Stakes = {
  * `won`: the tricks as the table shows them, a finished one only once it has been said who won it (D-096). `leading`: whose
  * card wins the trick on the table at the moment, null without one.
  */
-export function useStakes({ on, round, players, you, leading, cards, landMs, table }: {
+export function useStakes({ on, round, handSize, players, you, leading, cards, landMs, table }: {
   on: boolean;
   round: number;
+  /** The cards everybody was dealt: so many tricks there are. */
+  handSize: number;
   players: readonly { id: string; bid: number | null; won: number }[];
   you: string | null;
   leading: string | null;
@@ -34,7 +36,7 @@ export function useStakes({ on, round, players, you, leading, cards, landMs, tab
   landMs: number;
   table: RefObject<HTMLElement | null>;
 }): Stakes {
-  const left = round - players.reduce((n, p) => n + p.won, 0);
+  const left = handSize - players.reduce((n, p) => n + p.won, 0);
   const stands = players.map((p) => (on && p.bid !== null ? bidState(p.bid, p.won, left) : null));
   const of = (id: string) => stands[players.findIndex((p) => p.id === id)] ?? null;
 

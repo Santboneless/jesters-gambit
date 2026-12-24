@@ -31,4 +31,6 @@ for (const high of [machines, powers]) {
   Object.assign(LEVEL, named(high.LEVELS));
 }
 
-export const PACK: Pack = { codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
+const tunes = { menu: { file: 'music-loop-clockwork', level: 0.45 }, game: { file: 'music-game-clockwork', level: 0.55 } };
+
+export const PACK: Pack = { tunes, codes: CODES, fixed: FIXED, cards: CARDS, bosses: BOSSES, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };

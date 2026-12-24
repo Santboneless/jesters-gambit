@@ -2,6 +2,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   applyAction,
+  chooseBotMove,
   createConfig,
   createGame,
   createRng,
@@ -852,6 +853,41 @@ describe('extra colours (EX2), cards per colour (EX3) and fewer rounds', () => {
     const c = createConfig({ playerCount: 3, cardsPerColour: 10 });
     assert.equal(c.deckSize, 48);
     assert.equal(c.rounds, 16);
+  });
+
+  test('rounds with any number of cards, in any order (the daily deal, D-122)', () => {
+    const hands = [5, 3, 6, 8];
+    const config = createConfig({ playerCount: 4, hands, forbidBidSumEqualsHandSize: true });
+    assert.equal(config.rounds, 4);
+    let s = createGame({ players: ['a', 'b', 'c', 'd'].map((id) => ({ id, name: id })), config, seed: 7 });
+    for (const [i, cards] of hands.entries()) {
+      assert.equal(s.round, i + 1);
+      assert.ok(Object.values(s.hands).every((h) => h.length === cards));
+      const view = getPlayerView(s, 'a');
+      assert.deepEqual([view.round, view.handSize], [i + 1, cards]);
+      // No trump in the last round, whatever its size.
+      assert.equal(s.trump.card === null, i === 3);
+      const bid = (n: number) => applyAction(s, { type: 'bid', playerId: currentPlayerId(s)!, bid: n });
+      const tooMany = bid(cards + 1);
+      assert.ok(!tooMany.ok && tooMany.error.code === 'INVALID_BID');
+      for (const n of [cards - 1, 0, 0]) { const r = bid(n); assert.ok(r.ok); s = r.state; }
+      const even = bid(1);
+      assert.ok(!even.ok && even.error.code === 'BID_SUM_FORBIDDEN');
+      while (s.phase === 'bidding' || s.phase === 'playing') {
+        const id = currentPlayerId(s)!;
+        const r = applyAction(s, { ...chooseBotMove(getPlayerView(s, id), 'medium')!, playerId: id });
+        assert.ok(r.ok);
+        s = r.state;
+      }
+      assert.equal(s.history.length, i + 1);
+      assert.equal(Object.values(s.history[i]!.tricksWon).reduce((a, b) => a + b), cards);
+      if (s.phase === 'roundOver') { const r = applyAction(s, { type: 'startNextRound' }); assert.ok(r.ok); s = r.state; }
+    }
+    assert.ok(s.phase === 'gameOver' || s.phase === 'duel');
+    // A plain game says nothing about it: saved games and other versions see what they always saw.
+    assert.ok(!('hands' in createConfig({ playerCount: 4 })));
+    for (const bad of [[], [0], [16], [2.5], Array.from({ length: 21 }, () => 1)]) assert.throws(() => createConfig({ playerCount: 4, hands: bad }), /cards from 1 to 15/);
+    assert.throws(() => createConfig({ playerCount: 4, hands: [3], rounds: 1 }), /either/);
   });
 
   test('the host may play fewer rounds, never more than the deck allows', () => {

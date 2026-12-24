@@ -20,7 +20,7 @@ static class OnlineTests {
         var c = v.Config;
         string Result(RoundResult r) => Join<object?>([r.Round, r.Dealer, r.Trump, r.Wild, Join(r.Bids), Join(r.Won), Join(r.Delta), Join(r.Totals), Join(r.SideBets), Join(r.OriginalBids), Join(r.Changes), Join(r.HandFrom), Join(r.Chaos)], ";");
         return Join<object?>([
-            v.You, c.Players, c.Expanded, c.Preset, c.Deck.MaxRank, c.Deck.Wizards, c.Deck.Jesters, Join(c.Deck.Suits), c.Rounds, c.ForbidEvenBids, c.TrumpRule, c.MayTrump, c.ColourAfterWizard, c.FirstDealer, c.Mods, v.Mods, v.Wild,
+            v.You, c.Players, c.Expanded, c.Preset, c.Deck.MaxRank, c.Deck.Wizards, c.Deck.Jesters, Join(c.Deck.Suits), c.Rounds, Join(c.Hands), v.Cards, c.ForbidEvenBids, c.TrumpRule, c.MayTrump, c.ColourAfterWizard, c.FirstDealer, c.Mods, v.Mods, v.Wild,
             Join(v.Players.Select(p => $"{p.Id} {p.Name}")), v.Phase, v.Round, v.Dealer, v.Turn, v.Trump, Join(v.Table), v.LastTrick is { } t ? $"{Join(t.Cards)} {t.Winner}" : "-", Join(v.Hand), v.HiddenCount, Join(v.OthersHidden.Select(h => Join(h)), "/"), Join(v.HandCounts),
             Join(v.Bids), Join(v.PlayBids), Join(v.Won), Join(v.Scores), Join(v.HandFrom), v.MySideBet, Join(v.OriginalBids), v.Adjusting, v.Adjusting ? Join(v.Changes) : "", Join(v.Legal), Join(v.History.Select(Result), "\n"),
             v.Duel is { } d ? Join<string>([Join(d.Players), Join(d.Order), Join(d.Guesses), Join(d.Rolls.Select(r => $"{Join(r.Guesses)} {r.Result} {r.Winner}")), $"{d.Winner}"], ";") : "-", v.Winner, Join(v.TeamScores), v.WinningTeam,
@@ -62,6 +62,9 @@ static class OnlineTests {
             ("two billion tricks", v => Set(v["players"]![0], "tricksWon", 2_000_000_000)), ("bids that can't be added up", v => Set(v["players"]![0], "bid", 2_000_000_000)), ("points beyond counting", v => Set(v["players"]![0], "score", -2_000_000_000)),
             ("two billion cards in a hand", v => Set(v["players"]![1], "handCount", 2_000_000_000)), ("two billion ranks", v => Set(v["config"]!["deck"], "maxRank", 2_000_000_000)),
             ("everybody plays the same hand", v => v["players"]![0]!["holdsHandOf"] is { } h && v["players"]!.AsArray().All(p => Set(p, "holdsHandOf", h.DeepClone()))),
+            ("another number of cards than the round has", v => Set(v, "handSize", (int)v["handSize"]! + 1)), ("no word about the cards of the round", v => v.Remove("handSize")),
+            ("a later round of two billion cards", v => v["config"]!["hands"] is JsonArray h && (h[^1] = 2_000_000_000) is not null), ("a round without cards", v => v["config"]!["hands"] is JsonArray h && (h[^1] = 0) is not null),
+            ("cards for fewer rounds than there are", v => v["config"]!["hands"] is JsonArray h && h.Remove(h[^1])),
             ("a round that is missing", v => v["history"]!.AsArray() is { Count: > 0 } a && a.Remove(a[0])), ("the same player twice", v => Set(v["players"]![0], "id", $"{v["players"]![1]!["id"]}")),
             ("two cards from one player", v => v["currentTrick"]!.AsArray() is { Count: > 1 } t && Set(t[0], "playerId", $"{t[1]!["playerId"]}")),
         ];

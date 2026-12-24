@@ -1,5 +1,5 @@
 // Sound and music (fx/audio.ts), mixed here: SDL asks for the next hundredths of a second, and gets every sound that is
-// playing, and one of the two pieces of music. Both pieces are the same tune with the same bars, so a change from the menu to
+// playing, and one of the pieces of music. All of them are the same tune with the same bars, so a change from the menu to
 // the table fades over at the same spot. The music steps aside for a while when a card is played (it "ducks").
 using System.Runtime.CompilerServices;
 using System.Runtime.InteropServices;
@@ -37,6 +37,9 @@ public sealed unsafe class Sound {
 
     /// <summary>The characters' own sounds ("card/7") are the theme's.</summary>
     Dictionary<string, Clip[]> clips;
+    /// <summary>Whose band plays: each has a version for the menu and one for the table, one after the other in `music`.</summary>
+    static readonly string[] bands = [Theme.Old, "clockwork"];
+    int band;
     readonly Clip[] music;
     readonly List<Voice> voices = [];
     readonly object gate = new();
@@ -58,7 +61,9 @@ public sealed unsafe class Sound {
         this.save = save;
         settings = SoundSettings.Load(save);
         clips = Read([]);
-        music = Open("music.bin");
+        music = [.. Open("music.bin"), .. bands[1..].SelectMany(b => Open($"music-{b}.bin"))];
+        (tuneGain, frames, frameAt) = (new float[music.Length], [.. music.Select(_ => new short[FrameLength * 2])], [.. music.Select(_ => -1)]);
+        Band();
     }
     /// <summary>All sounds with those of the characters on the cards; those that are in `known` already stay as they are.</summary>
     static Dictionary<string, Clip[]> Read(Dictionary<string, Clip[]> known) {
@@ -68,7 +73,9 @@ public sealed unsafe class Sound {
         return all;
     }
     /// <summary>Another theme is worn: its characters are unpacked beside the game, the old ones are let go.</summary>
-    public void Dress() { clips = Read(clips); if (On) Unpack(); }
+    public void Dress() { clips = Read(clips); Band(); if (On) Unpack(); }
+    /// <summary>The theme's own band, or the old one if it has none. It is the player's theme, also while somebody teaches with the old cards.</summary>
+    void Band() => band = Math.Max(0, Array.IndexOf(bands, Theme.Worn));
     void Unpack() { var all = clips; Task.Run(() => { foreach (var c in all.Values.SelectMany(x => x)) Unpacked(c); }); }
     /// <summary>Opens the loudspeaker. Without one the game goes on in silence.</summary>
     public void Start() {
@@ -185,9 +192,9 @@ public sealed unsafe class Sound {
     float master, musicGain, ducked = 1, squeeze = 1, level;
     long duckedUntil;
     bool releasing;
-    readonly float[] tuneGain = new float[2];
-    readonly short[][] frames = [new short[FrameLength * 2], new short[FrameLength * 2]];
-    readonly int[] frameAt = [-1, -1];
+    readonly float[] tuneGain;
+    readonly short[][] frames;
+    readonly int[] frameAt;
     long beat;
     // A hundredth of a second is 320 samples of the music and 441 of ours, so there are 441 places between two samples. Each has
     // its own weights for the samples around it (a windowed sinc). SDL's own converter drifts by a sample now and then.
@@ -281,8 +288,8 @@ public sealed unsafe class Sound {
             fresh.Clear();
             float was = musicGain;
             musicGain += (goal - musicGain) * (1 - MathF.Exp(-.01f / (ducked < 1 ? .04f : releasing ? .35f : .3f)));
-            for (int s = 0; s < 2; s++) {
-                float aim = (int)Scene == s ? music[s].Gain : 0, g0 = tuneGain[s], g1 = g0 + (aim - g0) * (1 - MathF.Exp(-.01f / .6f));
+            for (int s = 0; s < music.Length; s++) {
+                float aim = band * 2 + (int)Scene == s ? music[s].Gain : 0, g0 = tuneGain[s], g1 = g0 + (aim - g0) * (1 - MathF.Exp(-.01f / .6f));
                 tuneGain[s] = g1 < .0004f && aim == 0 ? 0 : g1;
                 if ((g0 < .0004f && aim == 0) || (was < .0004f && goal == 0)) continue;
                 for (int i = 0; i < 320; i++) {
