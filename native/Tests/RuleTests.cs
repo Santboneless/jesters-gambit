@@ -29,6 +29,12 @@ static class RuleTests {
             foreach (var (bid, won, left, stand) in ((int, int, int, Stand)[])[(2, 1, 1, Stand.Open), (2, 2, 3, Stand.Exact), (0, 0, 5, Stand.Exact), (1, 1, 0, Stand.Exact), (0, 1, 4, Stand.Over), (3, 1, 1, Stand.Short), (1, 0, 0, Stand.Short)])
                 That(Rules.Stands(bid, won, left) == stand, $"bid {bid}, won {won}, {left} left: {Rules.Stands(bid, won, left)}");
         }),
+        ("a short game has as many rounds as in the web version (D-108)", () => {
+            // The numbers of the server's test: about a quarter of an hour, and no more than a small deck allows.
+            int Short(int n, int? per = null) => new Setup { Players = n, CardsPerColour = per }.ShortRounds();
+            That(Short(3) == 10 && Short(4) == 9 && Short(5) == 8 && Short(6) == 7, $"3 to 6 players: {Short(3)}, {Short(4)}, {Short(5)}, {Short(6)}");
+            That(Short(6, 5) == 4, $"6 players with 5 cards per colour: {Short(6, 5)}");
+        }),
         ("a bid lies between 0 and the cards in hand", () => {
             var g = New();
             Refused(g, g.Turn!.Value, new Move.Bid(-1), "0 to 1");

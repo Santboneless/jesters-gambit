@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import type { ExtremeView, PlayerView } from '@wizard/game-engine';
-import type { RoomView, ServerMessage } from '@wizard/shared-types';
+import type { GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -154,6 +154,31 @@ describe('lobby', () => {
     assert.equal(cfg.deckSize, 56);
     assert.equal(cfg.rounds, 5);
     assert.equal(parseMessage({ t: 'settings', settings: { ...DEFAULT_SETTINGS, extraColours: 3 } }), null);
+  });
+
+  test('a short game (NEW-9): the rounds follow the number of players; a number typed in wins', () => {
+    const rounds = (players: number, patch: Partial<GameSettings>) => {
+      const { mgr, clients } = setup(players);
+      mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, ...patch } });
+      startGame(mgr, clients);
+      return clients[1]!.view!.config.rounds;
+    };
+    assert.deepEqual([3, 4, 5, 6].map((n) => rounds(n, { short: true })), [10, 9, 8, 7]);
+    assert.deepEqual([3, 4, 5, 6].map((n) => rounds(n, {})), [20, 15, 12, 10]);
+    assert.equal(rounds(4, { short: true, rounds: 3 }), 3);
+    assert.equal(rounds(6, { short: true, cardsPerColour: 5 }), 4, 'a small deck: no more rounds than it has cards for');
+
+    // Chosen with two players in the room; the third one changes how many rounds are right.
+    const { mgr, clients } = setup(2);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, short: true } });
+    assert.equal(clients[1]!.room.settings.short, true, 'guests see what the host chose');
+    mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+    startGame(mgr, clients);
+    assert.equal(clients[1]!.view!.config.rounds, 10);
+
+    const { short: _, ...older } = DEFAULT_SETTINGS;
+    const parsed = parseMessage({ t: 'settings', settings: older });
+    assert.equal(parsed?.t === 'settings' && parsed.settings.short, false, 'older clients do not send it');
   });
 
   const playRoundOne = (mgr: RoomManager, clients: FakeClient[]) => {

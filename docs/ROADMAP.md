@@ -273,3 +273,4 @@ So each round, everyone scores twice: once as the bidder (your cards, played by 
 | 2026-12-24 | D-107 | The first page loads less: main script 865 → 605 KB (compressed 300 → 210 KB); modes, table and How to play are loaded when they are opened, with a way to try again if that fails. 187 engine, 36 server, 58 browser tests |
 | 2026-12-24 | D-106 | Wizard Extreme feels like the other table: a finished trick is held and goes to its winner, dealing, cards and results can be heard, and on phones all 15 cards are in sight in two rows. 58 browser tests |
 | 2026-12-24 | D-105 | The drama of the bid, in the browser and in C#: green plate, heartbeat, crack, "Bid made!". 56 browser tests. A short game, a daily deal and statistics are in [PLAN.md](PLAN.md) for whoever wants them |
+| 2026-12-24 | NEW-9 | A short game of about 15 minutes with one click, in free play (browser and C#) and in the lobby (D-108). 187 engine, 37 server, 56 browser tests |

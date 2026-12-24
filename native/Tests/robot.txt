@@ -32,8 +32,13 @@ key esc
 key q
 wait 100
 key q
-# Everything at once, six players.
+# A short game with one click, and back.
 click free
+click length:short
+wait 100
+shot 17-short-game
+click length:full
+# Everything at once, six players.
 click more
 click mod:Wheel
 click mod:HalfBlind

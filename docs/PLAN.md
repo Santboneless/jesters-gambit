@@ -13,6 +13,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-2 or NEW-9.
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or NEW-9.
+**Only one hour?** Take TEST-1, TEST-2 or TEST-3. **First time in the code?** Take FIX-1 or FIX-2.
 
 ## Where the game stands
 
@@ -69,7 +70,6 @@ New ideas for the game itself (24 December). Each has an issue with where to sta
 
 | Code | What | Why | Size |
 |---|---|---|---|
-| **NEW-9** | A short game with one click, about 15 minutes ([#27](https://github.com/Santboneless/wizard-online/issues/27)) | A full game takes four players over half an hour. Fewer rounds are possible, but hidden in the options | S |
 | **NEW-10** | A daily deal: the same cards against the same bots for everybody ([#28](https://github.com/Santboneless/wizard-online/issues/28)) | Something to compare in the chat without being online together | M |
 | **NEW-11** | Your own statistics ([#29](https://github.com/Santboneless/wizard-online/issues/29)) | After the ten bosses nothing remembers how you are doing | M |
 | **NEW-12** | Quick reactions online: a few faces to tap | *Taken by one of the friends.* No words between players in the game so far | M |
