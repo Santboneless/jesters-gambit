@@ -17,6 +17,7 @@ import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
+import { SoloEmotes } from './soloemotes.tsx';
 import { useKeys } from './keys.ts';
 
 const YOU = 'you';
@@ -88,6 +89,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
+        beside: { label: 'Emotes', button: <SoloEmotes players={solo.players} you={YOU} /> },
       }}
       roundOverExtra={
         // Solo: you decide when to move on (online, the server deals after a short countdown).

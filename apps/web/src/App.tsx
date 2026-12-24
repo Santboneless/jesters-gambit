@@ -21,7 +21,11 @@ import { play } from './fx/audio.ts';
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */
-const go = (page: string) => { location.hash = page; };
+const go = (page: string) => {
+  location.hash = page;
+  // The browser reports the change a moment later. Until then a quick next key would still go to the page that closes.
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+};
 
 export function App() {
   useLook(); // names of the special cards are in many texts (say() in art/theme.ts): draw everything again when the look changes

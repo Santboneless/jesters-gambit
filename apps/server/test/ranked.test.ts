@@ -1,0 +1,321 @@
+// Ranked play (R01): the ratings, who is matched with whom, and a ranked match from the queue to the new ratings.
+import { beforeEach, describe, test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { PlayerView } from '@wizard/game-engine';
+import { MAX_RANKED_HISTORY, RANKED_ROUNDS, RANKED_TURN_MS, RANKED_WARN_MS, START_RATING } from '@wizard/shared-types';
+import type { ServerMessage } from '@wizard/shared-types';
+import { ANYONE_AFTER_MS, FOURTH_AFTER_MS, MIN_RATING, RatingBook, expected, pickTable, places, rankId, rate } from '../src/ratings.ts';
+import { RoomManager, parseMessage } from '../src/rooms.ts';
+import type { Client } from '../src/rooms.ts';
+import { loadRatings, saveRatings } from '../src/store.ts';
+
+class FakeClient implements Client {
+  inbox: ServerMessage[] = [];
+  readonly key: string;
+  constructor(name: string) {
+    this.key = `${name}-`.padEnd(40, 'x');
+  }
+  send(msg: ServerMessage) {
+    this.inbox.push(JSON.parse(JSON.stringify(msg)));
+  }
+  last<T extends ServerMessage['t']>(t: T): Extract<ServerMessage, { t: T }> | undefined {
+    return this.inbox.findLast((m) => m.t === t) as never;
+  }
+  get room() { return this.last('room')!.room; }
+  get view() { return this.last('game')!.view as PlayerView; }
+  get me() { return this.last('joined')!.playerId; }
+}
+
+let clock = 0;
+let timers: { fn: () => void; at: number; off: boolean }[] = [];
+beforeEach(() => {
+  clock = 1_000_000;
+  timers = [];
+});
+/** Lets time pass; timers go off when they are due. */
+const pass = (ms: number) => {
+  const end = clock + ms;
+  for (;;) {
+    timers = timers.filter((t) => !t.off);
+    const next = timers.filter((t) => t.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    timers.splice(timers.indexOf(next), 1);
+    clock = Math.max(clock, next.at);
+    next.fn();
+  }
+  clock = end;
+};
+const manager = (ratings = new RatingBook(), log: string[] = []) =>
+  new RoomManager({
+    ratings,
+    now: () => clock,
+    log: (m) => log.push(m),
+    schedule: (fn, ms) => {
+      const t = { fn, at: clock + ms, off: false };
+      timers.push(t);
+      return () => (t.off = true);
+    },
+  });
+const queue = (mgr: RoomManager, c: FakeClient, name = 'Sam') => mgr.handle(c, { t: 'queue', key: c.key, name });
+/** `n` strangers find each other. */
+const match = (mgr: RoomManager, n: 3 | 4 = 4) => {
+  const cs = Array.from({ length: n }, (_, i) => new FakeClient(`p${i}`));
+  cs.forEach((c, i) => queue(mgr, c, `P${i}`));
+  if (n === 3) pass(FOURTH_AFTER_MS);
+  return cs;
+};
+let aid = 0;
+/** One move of whoever's turn it is, if they are among `cs`. */
+const move = (mgr: RoomManager, cs: FakeClient[]): boolean => {
+  const c = cs.find((x) => x.view.currentPlayer === x.me);
+  if (!c) return false;
+  const v = c.view;
+  const free = [1, 2, 3, 4, 5, 6].find((g) => !Object.values(v.duel?.guesses ?? {}).includes(g))!;
+  const action = v.phase === 'chooseTrump' ? { type: 'chooseTrump', suit: 'hearts' }
+    : v.phase === 'bidding' ? { type: 'bid', bid: 0 }
+    : v.phase === 'duel' ? { type: 'duelGuess', guess: free }
+    : { type: 'play', cardId: v.legalCardIds[0]! };
+  mgr.handle(c, { t: 'action', actionId: `r${++aid}`, action });
+  return true;
+};
+const playOut = (mgr: RoomManager, cs: FakeClient[]) => {
+  for (let i = 0; i < 5000 && cs[0]!.view.phase !== 'gameOver'; i++) if (!move(mgr, cs)) pass(1000);
+  assert.equal(cs[0]!.view.phase, 'gameOver');
+};
+
+describe('Elo ratings', () => {
+  test('two equals: the winner gains what the loser loses; a favourite gains less than an outsider', () => {
+    const p = (rating: number, place: number, games = 20) => ({ rating, place, games });
+    assert.deepEqual(rate([p(1200, 1), p(1200, 2)]), [1212, 1188]);
+    assert.ok(Math.abs(expected(1400, 1200) - 0.76) < 0.01);
+    const [favourite] = rate([p(1400, 1), p(1200, 2), p(1200, 3)]);
+    const [outsider] = rate([p(1200, 1), p(1400, 2), p(1400, 3)]);
+    assert.ok(favourite! - 1400 < outsider! - 1200 && favourite! > 1400);
+  });
+  test('a table of equals: spread evenly by place, a shared place counts as a draw, points are kept', () => {
+    const table = (ps: number[]) => rate(ps.map((place) => ({ rating: 1200, games: 20, place })));
+    assert.deepEqual(table([1, 2, 3, 4]), [1212, 1204, 1196, 1188]);
+    assert.deepEqual(table([1, 1, 1]), [1200, 1200, 1200]);
+    assert.deepEqual(table([1, 2, 2, 4]), [1212, 1200, 1200, 1188]);
+  });
+  test('newcomers move faster, and nobody falls below the floor', () => {
+    assert.deepEqual(rate([{ rating: 1200, games: 0, place: 1 }, { rating: 1200, games: 10, place: 2 }]), [1220, 1188]);
+    assert.equal(rate([{ rating: MIN_RATING, games: 0, place: 2 }, { rating: MIN_RATING, games: 0, place: 1 }])[0], MIN_RATING);
+  });
+  test('places: by score, the dice duel breaks the tie for first, and whoever left is behind everybody', () => {
+    const at = (rows: [string, number, boolean?][], first: string | null) => Object.fromEntries(places(rows.map(([id, score, absent = false]) => ({ id, score, absent })), first));
+    assert.deepEqual(at([['a', 50], ['b', 90], ['c', 50], ['d', -10]], 'b'), { a: 2, b: 1, c: 2, d: 4 });
+    assert.deepEqual(at([['a', 90], ['b', 90], ['c', 10]], 'b'), { a: 2, b: 1, c: 3 });
+    assert.deepEqual(at([['a', 200, true], ['b', 90], ['c', -30], ['d', 5, true]], 'a'), { a: 3, b: 1, c: 2, d: 3 });
+  });
+  test('the book: a match counts once, the history has an end, and the ladder marks only your row', () => {
+    let saved = 0;
+    const book = new RatingBook({ save: () => saved++ });
+    const table = [{ id: 'a', name: 'Ana', place: 1 }, { id: 'b', name: 'Ben', place: 2 }, { id: 'c', name: 'Cleo', place: 3 }];
+    const first = book.record('m1', 5, table);
+    assert.deepEqual(book.record('m1', 9, table), first);
+    assert.equal(saved, 1);
+    assert.deepEqual(book.profile('a'), { rating: 1220, best: 1220, games: 1, wins: 1, place: 1, history: [{ at: 5, place: 1, of: 3, rating: 1220, change: 20 }] });
+    assert.deepEqual(book.profile('nobody'), { rating: START_RATING, best: START_RATING, games: 0, wins: 0, place: null, history: [] });
+    const { rows, players } = book.top(2, 'b');
+    assert.equal(players, 3);
+    assert.deepEqual(rows.map((r) => [r.place, r.name, r.me]), [[1, 'Ana', false], [2, 'Ben', true]]);
+    assert.ok(!JSON.stringify([rows, book.profile('a')]).includes('"id"'));
+    for (let i = 0; i < MAX_RANKED_HISTORY + 5; i++) book.record(`x${i}`, i, table);
+    assert.equal(book.profile('a').history.length, MAX_RANKED_HISTORY);
+    assert.equal(book.profile('a').games, MAX_RANKED_HISTORY + 6);
+  });
+  test('ratings are read back from their file; a broken file is set aside', () => {
+    const dir = mkdtempSync(join(tmpdir(), 'jg-ratings-'));
+    const file = join(dir, 'ratings.json');
+    assert.deepEqual(loadRatings(file), []);
+    const book = new RatingBook({ save: () => saveRatings(file, book.all()) });
+    book.record('m', 1, [{ id: rankId('k'.repeat(40)), name: 'Ana', place: 1 }, { id: 'b', name: 'Ben', place: 2 }]);
+    assert.ok(!readFileSync(file, 'utf8').includes('kkkk')); // never the key itself
+    assert.deepEqual(loadRatings(file), book.all());
+    writeFileSync(file, '{oops');
+    assert.deepEqual(loadRatings(file), []);
+    assert.ok(readdirSync(dir).some((f) => f.startsWith('ratings.json.bad-')));
+  });
+});
+
+describe('who plays with whom', () => {
+  const w = (id: string, rating: number, since = 0) => ({ id, rating, since });
+  test('four who fit start at once; three wait a little for a fourth; two wait', () => {
+    assert.deepEqual(pickTable([w('a', 1200), w('b', 1210), w('c', 1190), w('d', 1300)], 0)?.sort(), ['a', 'b', 'c', 'd']);
+    const three = [w('a', 1200), w('b', 1210), w('c', 1190)];
+    assert.equal(pickTable(three, FOURTH_AFTER_MS - 1), null);
+    assert.equal(pickTable(three, FOURTH_AFTER_MS)?.length, 3);
+    assert.equal(pickTable(three.slice(1), 1e9), null);
+  });
+  test('the nearest ratings are chosen; the longer you wait, the further apart they may be', () => {
+    const q = [w('a', 1200), w('b', 1250, 1), w('c', 1180, 1), w('d', 1340, 1), w('e', 1201, 1)];
+    assert.deepEqual(pickTable(q, 1)?.sort(), ['a', 'b', 'c', 'e']);
+    const apart = [w('a', 1200), w('b', 1900), w('c', 700)];
+    assert.equal(pickTable(apart, ANYONE_AFTER_MS - 1), null);
+    assert.equal(pickTable(apart, ANYONE_AFTER_MS)?.length, 3);
+  });
+});
+
+describe('ranked matches', () => {
+  test('from the queue to the table: fixed rules, no host, no bots, no way in by code', () => {
+    const mgr = manager();
+    const [a, b, c] = [new FakeClient('a'), new FakeClient('b'), new FakeClient('c')];
+    queue(mgr, a);
+    assert.equal(a.last('queue')!.others, 0);
+    queue(mgr, b);
+    queue(mgr, c);
+    assert.equal(a.last('queue')!.others, 2);
+    assert.equal(a.last('joined'), undefined);
+    pass(FOURTH_AFTER_MS);
+    for (const x of [a, b, c]) assert.equal(x.room.status, 'inGame');
+    assert.equal(a.view.config.rounds, RANKED_ROUNDS);
+    assert.deepEqual(a.room.players.map((p) => p.name).sort(), ['Sam', 'Sam 2', 'Sam 3']);
+    assert.ok(a.room.players.every((p) => !p.isHost && !p.bot));
+    assert.deepEqual(Object.values(a.room.ranked!.ratings), [START_RATING, START_RATING, START_RATING]);
+    assert.equal(a.room.ranked!.results, null);
+    for (const t of ['start', 'backToLobby']) {
+      mgr.handle(a, { t });
+      assert.equal(a.last('error')!.code, 'NOT_HOST');
+    }
+    mgr.disconnect(b);
+    const thief = new FakeClient('t');
+    mgr.handle(thief, { t: 'join', code: a.room.code, name: b.room.players.find((p) => p.id === b.me)!.name });
+    assert.equal(thief.last('error')!.code, 'RANKED_ROOM');
+    assert.equal(thief.last('joined'), undefined);
+  });
+  test('leaving the queue, by button or by closing the page; a second window takes over the place', () => {
+    const mgr = manager();
+    const [a, b, c, d] = [new FakeClient('a'), new FakeClient('b'), new FakeClient('c'), new FakeClient('d')];
+    for (const x of [a, b, c]) queue(mgr, x);
+    mgr.handle(a, { t: 'unqueue' });
+    assert.equal(a.last('queue')!.others, null);
+    mgr.disconnect(b);
+    pass(ANYONE_AFTER_MS);
+    assert.equal(c.last('joined'), undefined);
+    assert.equal(c.last('queue')!.others, 0);
+    const again = new FakeClient('c');
+    queue(mgr, again);
+    assert.equal(c.last('queue')!.others, null);
+    assert.equal(again.last('queue')!.others, 0);
+    for (const x of [a, b, d]) queue(mgr, x);
+    assert.ok(again.last('joined') && !c.last('joined'));
+  });
+  test('a whole match: everyone sees the places and new ratings, and the ladder follows', () => {
+    const log: string[] = [];
+    const book = new RatingBook();
+    const mgr = manager(book, log);
+    const cs = match(mgr);
+    playOut(mgr, cs);
+    const { results } = cs[0]!.room.ranked!;
+    assert.equal(results!.length, 4);
+    assert.deepEqual(results, cs[3]!.room.ranked!.results);
+    const scores = Object.fromEntries(cs[0]!.view.players.map((p) => [p.id, p.score]));
+    assert.ok(results!.every((r, i) => i === 0 || scores[results![i - 1]!.playerId]! >= scores[r.playerId]!));
+    assert.ok(results!.every((r) => !r.absent && r.before === START_RATING));
+    assert.ok(results![0]!.after > START_RATING && results![3]!.after < START_RATING);
+    for (const c of cs) {
+      mgr.handle(c, { t: 'ranking', key: c.key });
+      const mine = c.last('ranking')!;
+      assert.equal(mine.me.rating, results!.find((r) => r.playerId === c.me)!.after);
+      assert.deepEqual([mine.me.games, mine.players, mine.inMatch, mine.ladder.filter((r) => r.me).length], [1, 4, false, 1]);
+    }
+    assert.ok(!log.join().includes(cs[0]!.key) && !JSON.stringify(mgr.snapshot()).includes(cs[0]!.key));
+    assert.ok(!JSON.stringify(cs[0]!.inbox).includes(rankId(cs[1]!.key)));
+    // Straight on to the next one, from the final scores.
+    for (const c of cs) queue(mgr, c, 'Again');
+    assert.equal(cs[0]!.view.phase === 'gameOver', false);
+  });
+  test('whoever leaves can come back with the same browser; whoever stays away is placed last, whatever the score', () => {
+    const mgr = manager();
+    const cs = match(mgr, 3);
+    const [gone, ...rest] = cs as [FakeClient, FakeClient, FakeClient];
+    mgr.handle(gone, { t: 'leave' });
+    mgr.handle(gone, { t: 'ranking', key: gone.key });
+    assert.equal(gone.last('ranking')!.inMatch, true);
+    const seat = gone.me;
+    queue(mgr, gone);
+    assert.equal(gone.me, seat);
+    mgr.handle(gone, { t: 'leave' });
+    playOut(mgr, rest);
+    const last = rest[0].room.ranked!.results!.at(-1)!;
+    assert.deepEqual([last.playerId, last.place, last.absent], [seat, 3, true]);
+  });
+  test('a turn has a time limit; after two missed turns a bot takes over until the player is back', () => {
+    const mgr = manager();
+    const cs = match(mgr);
+    const slow = cs.find((c) => c.view.currentPlayer === c.me)!;
+    const others = cs.filter((c) => c !== slow);
+    assert.equal(slow.last('game')!.turnEndsInMs, RANKED_TURN_MS);
+    pass(RANKED_TURN_MS - 1);
+    assert.equal(slow.view.currentPlayer, slow.me);
+    pass(1);
+    assert.notEqual(slow.view.currentPlayer, slow.me);
+    const standIn = () => cs[0]!.room.players.find((p) => p.id === slow.me)!.standIn;
+    assert.equal(standIn(), false);
+    for (let i = 0; i < 100 && slow.view.currentPlayer !== slow.me; i++) if (!move(mgr, others)) pass(1000);
+    pass(RANKED_TURN_MS);
+    assert.equal(standIn(), true);
+    for (let i = 0; i < 100 && slow.view.currentPlayer !== slow.me; i++) if (!move(mgr, others)) pass(1000);
+    assert.equal(slow.last('game')!.turnEndsInMs, undefined); // the bot's turn
+    mgr.handle(slow, { t: 'back' });
+    assert.equal(standIn(), false);
+    assert.ok(slow.last('game')!.turnEndsInMs! >= RANKED_WARN_MS);
+    pass(RANKED_WARN_MS - 1);
+    assert.equal(slow.view.currentPlayer, slow.me); // the bot's move was called off
+  });
+  test('coming back late in your own turn leaves time to look', () => {
+    const mgr = manager();
+    const cs = match(mgr);
+    const c = cs.find((x) => x.view.currentPlayer === x.me)!;
+    const token = c.last('joined')!.token;
+    pass(RANKED_TURN_MS - 1000);
+    mgr.disconnect(c);
+    const again = new FakeClient('x');
+    mgr.handle(again, { t: 'resume', token });
+    assert.equal(again.last('game')!.turnEndsInMs, RANKED_WARN_MS);
+  });
+  test('a restart in the middle keeps the match ranked, and its end is rated once', () => {
+    const book = new RatingBook();
+    const mgr = manager(book);
+    const cs = match(mgr);
+    for (let i = 0; i < 40; i++) if (!move(mgr, cs)) pass(1000);
+    const saved = JSON.stringify(mgr.snapshot());
+    timers = [];
+    const finish = () => {
+      const next = manager(book);
+      next.restore(JSON.parse(saved));
+      const back = cs.map((c) => new FakeClient(c.key.split('-')[0]!));
+      back.forEach((c) => queue(next, c));
+      playOut(next, back);
+      return back[0]!.room.ranked!.results!;
+    };
+    const first = finish();
+    timers = [];
+    const second = finish(); // the server stopped before the room was saved again: the same end is played twice
+    assert.deepEqual(second.map((r) => r.after).sort(), first.map((r) => r.after).sort());
+    assert.ok(book.all().every((p) => p.games === 1));
+  });
+  test('casual rooms have no time limit and no ratings', () => {
+    const mgr = manager();
+    const cs = [new FakeClient('a'), new FakeClient('b'), new FakeClient('c')];
+    mgr.handle(cs[0]!, { t: 'create', name: 'A' });
+    for (const c of cs.slice(1)) mgr.handle(c, { t: 'join', code: cs[0]!.room.code, name: c.key[0]! });
+    for (const c of cs) mgr.handle(c, { t: 'ready', ready: true });
+    mgr.handle(cs[0]!, { t: 'start' });
+    const turn = cs[0]!.view.currentPlayer;
+    pass(10 * RANKED_TURN_MS);
+    assert.equal(cs[0]!.view.currentPlayer, turn);
+    assert.equal(cs[0]!.last('game')!.turnEndsInMs, undefined);
+    assert.equal(cs[0]!.room.ranked, undefined);
+  });
+  test('keys must look like keys', () => {
+    for (const key of [undefined, '', 'short', 'x'.repeat(65), `${'x'.repeat(39)} `]) {
+      assert.equal(parseMessage({ t: 'ranking', key }), null);
+      assert.equal(parseMessage({ t: 'queue', key, name: 'Sam' }), null);
+    }
+  });
+});

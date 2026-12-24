@@ -9,6 +9,8 @@ const ENTRY = resolve(import.meta.dirname, '../apps/server/src/index.ts');
 
 export type TestServer = {
   url: string;
+  /** Where it saves its rooms; a test may change them while the server is down. */
+  roomsFile: string;
   /** Kills the process at once, like a crash: nothing gets a chance to save. */
   crash(): Promise<void>;
   /** Starts the server again on the same port with the same rooms file. */
@@ -49,5 +51,5 @@ export async function startServer(port: number): Promise<TestServer> {
   };
 
   await launch();
-  return { url, crash: kill, restart: launch, stop: kill };
+  return { url, roomsFile, crash: kill, restart: launch, stop: kill };
 }

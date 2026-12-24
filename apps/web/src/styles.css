@@ -991,6 +991,18 @@ html.keys .hand.dock .cardbtn.legal::before {
 /* ---- the buttons at the top right of the table (menu.tsx) ---- */
 .bar-tools { display: inline-flex; align-items: center; gap: 8px; margin-left: auto; }
 .game .bar-tools + .bar-extra { margin-left: 0; }
+/* They stay together: if the line is too short for them, all of them go to the right end of the next one, clear of the trump card that hangs
+   down on the left. (Phones and short screens place the two halves one by one.) */
+.bar-group { display: contents; }
+@media (min-width: 700px) and (min-height: 521px) {
+  .bar-group { display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); margin-left: auto; }
+  .bar-group .bar-extra { flex-wrap: nowrap; }
+}
+/* In narrow windows the signs are enough, so that round, trump, bids and buttons still fit one line. */
+@media (min-width: 700px) and (max-width: 1000px) {
+  .game .rules-chip-label { display: none; }
+  .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+}
 .sound-tool { position: relative; display: inline-flex; }
 button.tool { display: grid; place-items: center; width: 44px; min-height: 40px; padding: 0; }
 .sound-tool.open .sound-panel { position: absolute; right: 0; top: calc(100% + 9px); z-index: calc(var(--z-modal) - 1); padding: 12px 14px; border-width: 3px; box-shadow: var(--shadow-drop); }
@@ -1507,7 +1519,7 @@ button.mod-more {
   .topbar:has(.mod-badges) .bid-meter { min-width: 0; }
   .topbar:has(.mod-badges) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
   .game .topbar .mod-badges:not(.open) { flex: 1 1 0; min-width: 88px; flex-wrap: nowrap; }
-  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 100px); } /* always on the second line */
+  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 146px); } /* always on the second line, with the three buttons */
   .mod-badges:not(.open) .mod-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game button.tool { width: 40px; min-height: 34px; min-width: 40px; }
   .arena.strip .trick {
@@ -1623,7 +1635,25 @@ button.mod-more {
   .arena .xseat .xseal { min-width: 20px; height: 20px; font-size: 12px; }
   .xpick { gap: 4px 8px; }
   .xpick-name { font-size: 14px; }
+  /* The sign beside the buttons, not above them: otherwise the panel covers the top bar. (The buttons say the colour's name.) */
+  .xpick-unit { grid-auto-flow: column; align-items: center; }
+  .xpick-name .suit-word { display: none; }
+  .xpick-unit, .xpick-ctl { gap: 2px; }
+  .xpick .xcount { min-width: 18px; }
   .actionbar .xpool { font-size: 14px; gap: 4px; }
+}
+/* Held sideways: the colours on the left, what you do with them on the right. */
+@media (max-height: 400px) and (min-width: 560px) {
+  .xpredict { grid-template-columns: minmax(0, auto) auto; align-items: center; justify-content: center; gap: 4px 14px; }
+  .xpredict .xpick { max-width: 408px; }
+  .xpredict .row.center { flex-flow: column; align-items: stretch; gap: 6px; margin: 0; }
+  .xpredict .row.center button { min-height: 38px; padding: 3px 8px; font-size: 14px; }
+}
+@media (max-height: 400px) and (min-width: 560px) and (max-width: 640px) {
+  .xpredict { column-gap: 8px; }
+  .xpredict .xpick { gap: 4px; }
+  .xpick-ctl .sb-btn { min-width: 32px; }
+  .xpredict .row.center button { max-width: 116px; padding: 2px 6px; line-height: 1.1; }
 }
 
 /* Everything that moves on the game screen stays still with "reduce motion". */

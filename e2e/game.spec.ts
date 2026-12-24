@@ -1,4 +1,5 @@
 // End-to-end: real browsers against the real server and the built web app.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
@@ -923,6 +924,485 @@ test('online: while it is your turn and the tab is in the background, the tab ti
   await expect(page).toHaveTitle("● Your turn — Jester's Gambit");
   await setHidden(false);
   await expect(page).toHaveTitle("Jester's Gambit");
+});
+
+test('top bar: the trump card hanging from it covers none of its buttons, however narrow the window', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1280, height: 889 } });
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start/ }).first().click();
+  await expect(page.locator('.trump-spot.landed .trump-chip, .trump-chip').first()).toBeVisible();
+  await page.waitForTimeout(3000); // the trump card is on its place
+  for (const width of [700, 760, 860, 883, 940, 1000, 1100, 1280]) {
+    await page.setViewportSize({ width, height: 889 });
+    for (const name of [/^Menu/, 'Scoreboard', 'Sound and music settings', 'Emotes', /Rules/]) {
+      await page.locator('.topbar').getByRole('button', { name }).click({ trial: true, timeout: 3000 }); // fails if something lies on top
+    }
+  }
+});
+
+for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
+  test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
+    const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/solo-${mode.replace(' ', '-')}-${name}.png` }); };
+    await page.goto(`${server.url}/#${mode === 'free play' ? 'free' : mode === 'story' ? 'story' : 'extreme'}`);
+    if (mode === 'story') {
+      await page.getByRole('button', { name: /^Grik/ }).click();
+      await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
+      await page.getByRole('button', { name: 'Fight' }).click();
+      await page.locator('.vs').click();
+    } else await page.getByRole('button', { name: /^Start/ }).first().click();
+    const button = page.locator('.topbar').getByRole('button', { name: 'Emotes' });
+    const panel = page.getByRole('dialog', { name: 'Emotes' });
+    const bubbles = page.locator('.bubble');
+    const me = await page.locator('.seat.me, [data-seat="you"]').first().getAttribute('data-seat');
+    const others = await page.evaluate((you) => [...document.querySelectorAll<HTMLElement>('[data-seat]')].map((e) => e.dataset.seat).filter((id) => id !== you).length, me);
+    expect(others).toBeGreaterThan(1);
+
+    // There is nobody to read a text, so there is no place to write one. Choosing an emote closes the panel; yours
+    // shows at your seat, and at least one bot answers at its own.
+    await button.click();
+    await expect(panel.locator('.chat-emotes button')).toHaveCount(8);
+    await expect(panel.getByRole('textbox')).toHaveCount(0);
+    await shot('open');
+    await panel.getByRole('button', { name: /^Emote: / }).first().click();
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('.bubble.mine canvas')).toBeVisible();
+    await expect(page.locator('.bubble:not(.mine) canvas').first()).toBeVisible({ timeout: 4000 });
+    await shot('answer');
+    await expect(bubbles).toHaveCount(0, { timeout: 12_000 });
+
+    // With the switch off they keep quiet; it is remembered. C opens and closes, Space in the panel is the panel's.
+    await page.keyboard.press('c');
+    await panel.getByLabel('Bots answer').uncheck();
+    await panel.locator('.chat-emotes button').nth(1).focus();
+    await page.keyboard.press('Space');
+    await expect(panel).toHaveCount(0);
+    await expect(page.locator('.bubble.mine')).toHaveCount(1);
+    await page.waitForTimeout(3700); // the latest answer comes after 3.6 s
+    await expect(page.locator('.bubble:not(.mine)')).toHaveCount(0);
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('jg-chat')!).botsAnswer)).toBe(false);
+
+    // The deck, and Escape closes the panel, not the game.
+    await page.keyboard.press('c');
+    await panel.getByRole('button', { name: 'Choose your emotes' }).click();
+    await expect(panel.locator('.deck-all button')).toHaveCount(16);
+    await panel.getByRole('button', { name: 'Back' }).click();
+    await expect(panel.locator('.chat-emotes button')).toHaveCount(8);
+    await page.keyboard.press('Escape');
+    await expect(panel).toHaveCount(0);
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+
+    // Phones, one held sideways, and a tablet: the button can be hit, and the whole panel is on the screen.
+    for (const [width, height] of [[320, 568], [375, 667], [568, 320], [667, 375], [820, 1180]] as const) {
+      await page.setViewportSize({ width, height });
+      // In Wizard Extreme your first question is the tallest panel there is: it must not cover the bar.
+      await button.click({ timeout: 5000 });
+      const box = (await panel.boundingBox())!;
+      expect(box.x, `${width}`).toBeGreaterThanOrEqual(0);
+      expect(box.x + box.width, `${width}`).toBeLessThanOrEqual(width);
+      expect(box.y + box.height, `${width}`).toBeLessThanOrEqual(height);
+      expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}: nothing is cut off`).toBeLessThanOrEqual(1);
+      await panel.getByLabel('Bots answer').click({ trial: true });
+      await shot(`${width}`);
+      await panel.getByRole('button', { name: 'Close emotes' }).click();
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);
+      await page.locator('.topbar').getByRole('button', { name: /^Menu/ }).click({ trial: true });
+    }
+  });
+}
+
+test('ranked play (R01): four people find each other, play, and see their new ratings and the ladder', async ({ browser }) => {
+  const names = ['Ana', 'Ben', 'Cleo', 'Dora'];
+  const pages = await Promise.all(names.map((_, i) => openPage(browser, i === 1 ? { viewport: { width: 375, height: 667 } } : {})));
+  const [ana, ben] = pages as [Page, Page, Page, Page];
+  const shot = async (p: Page, name: string) => { if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/ranked-${name}.png` }); };
+  const look = async (p: Page, name: string) => {
+    await p.goto(server.url);
+    await p.getByRole('button', { name: 'Ranked play' }).click();
+    await expect(p.getByText('1200')).toBeVisible();
+    await p.getByPlaceholder('e.g. Sam').fill(name);
+    await p.getByRole('button', { name: 'Find a match' }).click();
+  };
+  await look(ana, 'Ana');
+  await expect(ana.getByText('Nobody else is looking right now. 2 more needed.')).toBeVisible();
+  await shot(ana, 'looking');
+  // Change your mind, and look again; also after a refresh nobody is left behind in the queue.
+  await ana.getByRole('button', { name: 'Stop looking' }).click();
+  await ana.getByRole('button', { name: 'Find a match' }).click();
+  await look(ben, 'Ben');
+  await expect(ana.getByText('1 other player looking. 1 more needed.')).toBeVisible();
+  for (const i of [2, 3]) await look(pages[i]!, names[i]!);
+
+  // At the table at once: everybody's rating at their seat, ten rounds, and no way to end it for the others.
+  for (const p of pages) await expect(p.getByText('Round 1 / 10')).toBeVisible();
+  await expect(ana.getByRole('img', { name: 'Rating 1200' })).toHaveCount(4);
+  await shot(ana, 'table');
+  await ana.getByRole('button', { name: /^Menu/ }).click();
+  await expect(ana.getByText('Ranked match')).toBeVisible();
+  await expect(ana.getByRole('button', { name: /End game for everyone/ })).toHaveCount(0);
+  await ana.keyboard.press('Escape');
+
+  // Leaving is not the end: the same browser finds its way back to the seat.
+  await ben.evaluate(() => localStorage.removeItem('wizard.session'));
+  await ben.goto(server.url);
+  await ben.getByRole('button', { name: 'Ranked play' }).click();
+  await ben.getByRole('button', { name: 'Back to your match' }).click();
+  await expect(ben.getByText('Round 1 / 10')).toBeVisible();
+
+  // A match takes a while: this one is made to end after its first round.
+  await ana.waitForTimeout(1000); // the rooms file is written ~0.3 s after a change
+  await server.crash();
+  const saved = JSON.parse(readFileSync(server.roomsFile, 'utf8'));
+  saved.rooms[0].game.config.rounds = 1;
+  writeFileSync(server.roomsFile, JSON.stringify(saved));
+  await server.restart();
+  for (const p of pages) await autoplay(p, 99);
+  for (const p of pages) await expect(p.getByRole('table', { name: 'New ratings' }).getByRole('row')).toHaveCount(5, { timeout: 60_000 });
+  for (const p of pages) await stopAutoplay(p);
+  // Nothing is cut off: the scores and the ratings have their full height, and the way on is in sight.
+  for (const p of pages) expect(await p.locator('.summary-wrap').evaluate((e) => e.scrollHeight - e.clientHeight)).toBeLessThanOrEqual(1);
+  await expect(ana.getByRole('button', { name: 'Find another match' })).toBeInViewport({ ratio: 1 });
+  await ana.waitForTimeout(500);
+  await shot(ana, 'result');
+  await shot(ben, 'result-phone');
+  const row = await ana.getByRole('table', { name: 'New ratings' }).getByRole('row', { name: /Ana/ }).textContent();
+
+  // Back on the page: the new rating, the last match, and your own row on the ladder. Also after a refresh.
+  await ana.getByRole('button', { name: 'Leave', exact: true }).click();
+  const mine = ana.locator('.ladder tr.me');
+  await expect(mine).toContainText('Ana (you)');
+  const rating = (await ana.locator('.rating-now').textContent())!;
+  expect(row).toContain(rating);
+  await expect(ana.getByRole('img', { name: /Your rating over the last 1 match: from 1200 to/ })).toBeVisible();
+  await expect(ana.locator('.ladder tbody tr')).toHaveCount(4);
+  await shot(ana, 'page');
+  await ana.reload();
+  await ana.getByRole('button', { name: 'Ranked play' }).click();
+  await expect(ana.locator('.rating-now')).toHaveText(rating);
+  // From the final scores straight on to the next match.
+  await ben.getByRole('button', { name: 'Find another match' }).click();
+  await expect(ben.getByText('Nobody else is looking right now. 2 more needed.')).toBeVisible();
+  await shot(ben, 'page-phone');
+});
+
+test('chat aloud (C01): messages are read, emotes sound, both can be turned off, the voice has a loudness, and each player can be muted', async ({ browser }) => {
+  type Probe = { said: string[]; notes: number };
+  const probe = (p: Page) => p.evaluate(() => (window as unknown as { __probe: Probe }).__probe);
+  const listen = async (viewport: { width: number; height: number }) => {
+    const p = await openPage(browser, { viewport });
+    // The sound is on (the browser itself is muted). A stand-in for the device's voices writes down what it is given.
+    await p.addInitScript(() => {
+      localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: false, musicVolume: 0.6 }));
+      const seen = { said: [] as string[], notes: 0 };
+      type Said = { text: string; volume: number; voice: { name: string }; onend?: () => void };
+      const voices = [{ name: 'cloud', lang: 'en-US', localService: false }, { name: 'here', lang: 'en-GB', localService: true }];
+      const synth = { getVoices: () => voices, cancel: () => {}, speak: (u: Said) => { seen.said.push(`${u.voice.name} ${u.volume}: ${u.text}`); setTimeout(() => u.onend?.(), 30); } };
+      Object.defineProperty(window, 'speechSynthesis', { value: synth });
+      Object.assign(window, { __probe: seen, SpeechSynthesisUtterance: class { text: string; constructor(text: string) { this.text = text; } } });
+      const make = AudioContext.prototype.createOscillator;
+      AudioContext.prototype.createOscillator = function (this: AudioContext) { seen.notes++; return make.call(this); };
+    });
+    return p;
+  };
+  const ana = await listen({ width: 1280, height: 720 });
+  const ben = await listen({ width: 375, height: 667 });
+  const cleo = await openPage(browser);
+  await ana.goto(server.url);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await expect(ana).toHaveURL(/room=[A-Z0-9]{4}/);
+  for (const [p, name] of [[ben, 'Ben'], [cleo, 'Cleo']] as const) {
+    await p.goto(`${server.url}/?room=${new URL(ana.url()).searchParams.get('room')}`);
+    await p.getByPlaceholder('e.g. Sam').fill(name);
+    await p.getByRole('button', { name: 'Join', exact: true }).click();
+  }
+  const log = ana.getByRole('log');
+  const say = async (text: string, p = ben) => {
+    await p.getByLabel('Message', { exact: true }).fill(text);
+    await p.getByLabel('Message', { exact: true }).press('Enter');
+    await expect(p.getByRole('log')).toContainText(text);
+  };
+
+  // Read by a voice of this device, never by one that sends the text away; no addresses or emoji.
+  await say('hellooooooo 😀 see https://example.org/x?y=1');
+  await expect.poll(async () => (await probe(ana)).said).toEqual(['here 0.8: hellooo see link']);
+  const before = (await probe(ana)).notes;
+  await ben.getByRole('button', { name: 'Emote: Wow!' }).click();
+  await expect.poll(async () => (await probe(ana)).notes).toBeGreaterThan(before + 5);
+
+  // The emote deck opens without a sound, and plays the emote you look at.
+  await ana.getByRole('button', { name: 'Choose your emotes' }).click();
+  await ana.waitForTimeout(300);
+  const still = (await probe(ana)).notes;
+  await ana.waitForTimeout(300);
+  expect((await probe(ana)).notes).toBe(still);
+  await ana.getByRole('button', { name: 'Look at Too easy' }).click();
+  await expect.poll(async () => (await probe(ana)).notes).toBeGreaterThan(still + 5);
+  await ana.getByRole('button', { name: 'Back to the messages' }).click();
+
+  // How loud the voice is has a slider of its own, and you hear the change at once.
+  const options = ana.getByRole('button', { name: 'Chat options' });
+  const back = ana.getByRole('button', { name: 'Back to the messages' });
+  await options.click();
+  const loudness = ana.getByLabel('Loudness of the reading voice');
+  await loudness.fill('35');
+  await loudness.press('ArrowLeft');
+  await expect.poll(async () => (await probe(ana)).said.at(-1)).toBe('here 0.3: This is how loud I read.');
+
+  // Muted: nothing to see or hear of him, until he is unmuted. Only him: Cleo is still seen and read, at the new loudness.
+  await ana.getByRole('button', { name: 'Mute Ben' }).click();
+  if (process.env.SHOTS) await ana.locator('.chat-lobby').screenshot({ path: `${process.env.SHOTS}/options-lobby.png` });
+  await back.click();
+  await expect(log).not.toContainText('Ben');
+  const quiet = await probe(ana);
+  await say('are you there');
+  await ben.getByRole('button', { name: 'Emote: Grrr!' }).click();
+  await ana.waitForTimeout(500);
+  expect(await probe(ana)).toEqual(quiet);
+  await expect(log).not.toContainText('are you there');
+  await say('good evening', cleo);
+  await expect.poll(async () => (await probe(ana)).said.at(-1)).toBe('here 0.3: good evening');
+  await expect(log).toContainText('good evening');
+  await options.click();
+  await ana.getByRole('button', { name: 'Unmute Ben' }).click();
+
+  // Both sounds off, also after a refresh; the messages still come.
+  await ana.getByLabel('Read messages aloud').uncheck();
+  await expect(loudness).toBeDisabled();
+  await ana.getByLabel('Emote sounds').uncheck();
+  await ana.reload();
+  await expect(log).toContainText('are you there');
+  await ana.getByRole('heading', { name: 'Chat' }).click(); // sound needs a first click
+  const off = await probe(ana);
+  await say('no voice now');
+  await ben.getByRole('button', { name: 'Emote: Cheers!' }).click();
+  await expect(log.getByRole('img', { name: 'Cheers!' })).toBeVisible();
+  await expect(log).toContainText('no voice now');
+  expect(await probe(ana)).toEqual(off);
+
+  // At the table: the same options, and Space ticks a box instead of playing.
+  await ana.getByRole('button', { name: "I'm ready" }).click();
+  await ben.getByRole('button', { name: "I'm ready" }).click();
+  await cleo.getByRole('button', { name: "I'm ready" }).click();
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  for (const p of [ana, ben]) {
+    await expect(p.getByText('Round 1 / 20')).toBeVisible();
+    await p.getByRole('button', { name: /^Chat/ }).click();
+    await p.getByRole('button', { name: 'Chat options' }).click();
+    const box = p.getByLabel('Emote sounds');
+    const was = await box.isChecked();
+    await box.focus();
+    await p.keyboard.press('Space');
+    expect(await box.isChecked()).toBe(!was);
+    await expect(p.getByRole('button', { name: /^Mute (Ana|Ben)$/ })).toBeInViewport();
+    if (process.env.SHOTS) await p.screenshot({ path: `${process.env.SHOTS}/options-${p === ana ? 'table' : 'phone'}.png` });
+  }
+});
+
+test('emote deck (C01): eight places, look before you choose, no doubles, kept on this device, on every screen size', async ({ browser }) => {
+  const ana = await openPage(browser, { viewport: { width: 1280, height: 720 } });
+  const ben = await openPage(browser, { viewport: { width: 375, height: 667 } });
+  // Something broken was saved: Ana gets the standard deck. (Only the first time: later loads keep what she chose.)
+  await ana.goto(server.url);
+  await ana.evaluate(() => localStorage.setItem('jg-chat', JSON.stringify({ speak: false, deck: ['laugh', 'laugh', 'love', 'wow', 'think', 'cry', 'angry', 'nonsense'] })));
+  await ana.reload();
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await expect(ana).toHaveURL(/room=[A-Z0-9]{4}/);
+  await ben.goto(ana.url());
+  await ben.getByPlaceholder('e.g. Sam').fill('Ben');
+  await ben.getByRole('button', { name: 'Join', exact: true }).click();
+  const mine = (p: Page) => p.getByRole('group', { name: 'Emotes', exact: true }).getByRole('button').evaluateAll((bs) => bs.map((b) => (b as HTMLElement).title));
+  const standard = ['Haha!', 'Love it', 'Wow!', 'Hmm…', 'Oh no', 'Grrr!', 'Cheers!', 'Well played'];
+  await expect.poll(() => mine(ana)).toEqual(standard);
+
+  // Looking at an emote acts it out and changes nothing; the button puts it in the chosen place.
+  const open = (p: Page) => p.getByRole('button', { name: 'Choose your emotes' }).click();
+  const back = (p: Page) => p.getByRole('button', { name: 'Back to the messages' }).click();
+  const place = (p: Page, n: number) => p.getByRole('button', { name: new RegExp(`^Place ${n}:`) });
+  const look = (p: Page, name: string) => p.getByRole('button', { name: new RegExp(`^Look at ${name}`) });
+  await open(ana);
+  await expect(ana.getByRole('group', { name: 'All emotes' }).getByRole('button')).toHaveCount(16);
+  await place(ana, 2).click();
+  await look(ana, 'On fire!').click();
+  const picture = () => ana.locator('.deck-stage canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+  await expect(place(ana, 2)).toHaveAccessibleName('Place 2: Love it');
+  if (process.env.SHOTS) await ana.locator('.chat-lobby').screenshot({ path: `${process.env.SHOTS}/deck-lobby.png` });
+  await ana.getByRole('button', { name: 'Put in place of “Love it”' }).click();
+  await expect(place(ana, 2)).toHaveAccessibleName('Place 2: On fire!');
+  // One that has a place already changes places: never two of a kind.
+  await place(ana, 1).click();
+  await look(ana, 'Well played').click();
+  await ana.getByRole('button', { name: 'Swap with “Haha!”' }).click();
+  // An emote first and then its place works too.
+  await look(ana, 'Zzz…').click();
+  await place(ana, 5).click();
+  await ana.getByRole('button', { name: 'Put in place of “Oh no”' }).click();
+  await back(ana);
+  const chosen = ['Well played', 'On fire!', 'Wow!', 'Hmm…', 'Zzz…', 'Grrr!', 'Cheers!', 'Haha!'];
+  expect(await mine(ana)).toEqual(chosen);
+  await ana.reload();
+  await expect.poll(() => mine(ana)).toEqual(chosen);
+
+  // Ben has another deck and still sees what she sends.
+  await ana.getByRole('button', { name: 'Emote: Zzz…' }).click();
+  await expect(ben.getByRole('log').getByRole('img', { name: 'Zzz…' })).toBeVisible();
+  expect(await mine(ben)).toEqual(standard);
+
+  await ana.getByRole('button', { name: 'Add medium bot' }).click();
+  for (const p of [ana, ben]) await p.getByRole('button', { name: "I'm ready" }).click();
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  for (const p of [ana, ben]) await expect(p.getByText('Round 1 / 20')).toBeVisible();
+  await ben.waitForTimeout(400);
+  await ana.keyboard.press('c');
+  await ana.getByRole('button', { name: 'Emote: On fire!' }).click();
+  await expect(ben.locator('.bubble').getByRole('img', { name: 'On fire!' })).toBeVisible();
+
+  // At the table with the keyboard alone: the arrows walk through the emotes and leave the cards be.
+  await ana.getByRole('button', { name: 'Choose your emotes' }).focus();
+  await ana.keyboard.press('Enter');
+  await expect(ana.getByRole('group', { name: 'Emote deck' })).toBeFocused();
+  await place(ana, 1).focus();
+  await ana.keyboard.press('ArrowRight');
+  await ana.keyboard.press('ArrowDown');
+  await expect(place(ana, 6)).toBeFocused();
+  await ana.keyboard.press('Space');
+  await look(ana, 'Haha!').focus();
+  for (const key of ['ArrowDown', 'ArrowDown', 'ArrowRight', 'Enter']) await ana.keyboard.press(key);
+  await ana.getByRole('button', { name: 'Put in place of “Grrr!”' }).press('Enter');
+  await expect(place(ana, 6)).toHaveAccessibleName('Place 6: Heh heh…');
+  await expect(ana.locator('.deck-stage .put')).toBeFocused();
+
+  // On every size it stays inside the window, and all of it can be reached and is big enough to hit.
+  for (const [width, height] of [[1280, 720], [844, 390], [375, 667], [320, 568]] as const) {
+    await ana.setViewportSize({ width, height });
+    await ana.waitForTimeout(250);
+    const box = (await ana.locator('.chat-panel').boundingBox())!;
+    expect(box.x >= 0 && box.y >= 0 && box.x + box.width <= width && box.y + box.height <= height, `${width}x${height}`).toBe(true);
+    if (process.env.SHOTS) await ana.screenshot({ path: `${process.env.SHOTS}/deck-${width}.png` });
+    expect(await ana.locator('.deck-box').evaluate((e) => e.scrollWidth - e.clientWidth)).toBe(0);
+    const small = await ana.locator('.deck-box button').evaluateAll((bs) => bs.filter((b) => b.getBoundingClientRect().width < 40 || b.getBoundingClientRect().height < 40).length);
+    expect(small, `${width}x${height}`).toBe(0);
+    for (const b of [place(ana, 1), look(ana, 'On fire!'), ana.getByRole('button', { name: 'Standard deck' })]) {
+      await b.scrollIntoViewIfNeeded();
+      await expect(b).toBeInViewport({ ratio: 0.9 });
+    }
+    await back(ana);
+    if (process.env.SHOTS) await ana.screenshot({ path: `${process.env.SHOTS}/chat-${width}.png` });
+    await open(ana);
+  }
+  await ana.getByRole('button', { name: 'Standard deck' }).click();
+  await back(ana);
+  expect(await mine(ana)).toEqual(standard);
+});
+
+test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat, unread count, phone', async ({ browser }) => {
+  const ana = await openPage(browser, { viewport: { width: 1280, height: 720 } });
+  const ben = await openPage(browser, { viewport: { width: 375, height: 667 } });
+  await ana.goto(`${server.url}`);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await expect(ana).toHaveURL(/room=[A-Z0-9]{4}/);
+  const code = new URL(ana.url()).searchParams.get('room')!;
+  await ana.getByLabel('Message', { exact: true }).fill('first!');
+  await ana.getByLabel('Message', { exact: true }).press('Enter');
+
+  // Ben joins later and still sees it; markup is shown as typed, never run.
+  await ben.goto(`${server.url}/?room=${code}`);
+  await ben.getByPlaceholder('e.g. Sam').fill('Ben');
+  await ben.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ben.getByRole('log')).toContainText('Ana first!');
+  await ben.getByLabel('Message', { exact: true }).fill('<img src=x onerror=alert(1)> hi 👋');
+  await ben.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(ana.getByRole('log')).toContainText('Ben <img src=x onerror=alert(1)> hi 👋');
+  await expect(ben.getByLabel('Message', { exact: true })).toHaveValue('');
+
+  await ana.getByRole('button', { name: 'Add medium bot' }).click();
+  await ana.getByRole('button', { name: "I'm ready" }).click();
+  await ben.getByRole('button', { name: "I'm ready" }).click();
+  if (process.env.SHOTS) await ana.screenshot({ path: `${process.env.SHOTS}/lobby.png`, fullPage: true });
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  for (const p of [ana, ben]) await expect(p.getByText('Round 1 / 20')).toBeVisible();
+
+  // Ana's chat is closed: Ben's emote pops up next to his seat and counts as unread.
+  await ben.getByRole('button', { name: 'Chat' }).click();
+  // Every emote's character looks out of its button.
+  await expect(ben.getByRole('group', { name: 'Emotes' }).locator('img')).toHaveCount(8);
+  await ben.getByRole('button', { name: 'Emote: Haha!' }).click();
+  await expect(ben.getByRole('dialog', { name: 'Chat' })).toBeHidden(); // on a phone it makes room for the table
+  // His own bubble is a small one: it must not hide what he is asked.
+  await expect(ben.locator('.bubble.mine')).toBeVisible();
+  expect((await ben.locator('.bubble.mine').boundingBox())!.width).toBeLessThan(90);
+  const bubble = ana.locator('.bubble');
+  await expect(bubble).toBeVisible();
+  const [b, seat] = [(await bubble.boundingBox())!, (await ana.locator('.seat', { hasText: 'Ben' }).boundingBox())!];
+  expect(Math.abs(b.x + b.width / 2 - (seat.x + seat.width / 2))).toBeLessThan(60);
+  expect(Math.abs(b.y - (seat.y + seat.height))).toBeLessThan(40);
+  await expect(ana.getByRole('button', { name: 'Chat, 1 new' })).toBeVisible();
+  // The laugh is acted out: its picture keeps changing.
+  const picture = () => bubble.locator('canvas').evaluate((c: HTMLCanvasElement) => c.toDataURL());
+  const first = await picture();
+  await expect.poll(picture).not.toBe(first);
+  if (process.env.SHOTS) await ana.screenshot({ path: `${process.env.SHOTS}/bubble.png` });
+  await expect(bubble).toBeHidden({ timeout: 6000 });
+
+  // Opening it clears the count; typing never plays a card, and Escape closes it.
+  await ana.getByRole('button', { name: 'Chat, 1 new' }).click();
+  await expect(ana.getByRole('log').getByRole('img', { name: 'Haha!' })).toBeVisible();
+  await expect(ana.getByLabel('Message', { exact: true })).toBeFocused();
+  await ana.keyboard.type('nice one, Ben');
+  await ana.keyboard.press('Enter');
+  await expect(ben.locator('.bubble')).toContainText('nice one, Ben');
+  const phone = (await ben.locator('.bubble').boundingBox())!;
+  expect(phone.x).toBeGreaterThanOrEqual(0);
+  expect(phone.x + phone.width).toBeLessThanOrEqual(375);
+  if (process.env.SHOTS) {
+    await ana.screenshot({ path: `${process.env.SHOTS}/panel.png` });
+    await ben.screenshot({ path: `${process.env.SHOTS}/phone-bubble.png` });
+  }
+  // The game's own keys rest while you type (S is the scoreboard, a digit a bid).
+  await ana.keyboard.type('s1');
+  await expect(ana.getByLabel('Message', { exact: true })).toHaveValue('s1');
+  await expect(ana.getByRole('dialog', { name: 'Scoreboard' })).toBeHidden();
+  await ana.keyboard.press('Escape');
+  await expect(ana.getByRole('dialog', { name: 'Chat' })).toBeHidden();
+  await expect(ana.getByRole('button', { name: 'Chat', exact: true })).toBeFocused();
+  await ana.keyboard.press('c');
+  await expect(ana.getByRole('dialog', { name: 'Chat' })).toBeVisible();
+  await ana.keyboard.press('Escape');
+
+  // The Chat button needs no line of its own: the bar is as high as without it.
+  for (const [width, height] of [[1366, 768], [1024, 768], [390, 844], [320, 568]] as const) {
+    await ana.setViewportSize({ width, height });
+    const barHeight = () => ana.locator('.topbar').evaluate((e) => Math.round(e.getBoundingClientRect().height));
+    const chat = ana.locator('.chat-btn');
+    await chat.evaluate((e) => (e.style.display = 'none'));
+    await ana.waitForTimeout(200);
+    const without = await barHeight();
+    await chat.evaluate((e) => (e.style.display = ''));
+    await expect.poll(barHeight, { message: `${width}x${height}` }).toBe(without);
+  }
+  await ana.setViewportSize({ width: 1280, height: 720 });
+
+  // The phone's top bar still fits, and too many messages at once are refused with a reason.
+  expect(await ben.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(375);
+  await ben.getByRole('button', { name: 'Chat' }).click();
+  if (process.env.SHOTS) await ben.screenshot({ path: `${process.env.SHOTS}/phone-panel.png` });
+  for (let i = 1; i <= 7; i++) {
+    await ben.getByLabel('Message', { exact: true }).fill(`spam ${i}`);
+    await ben.getByLabel('Message', { exact: true }).press('Enter');
+    if (await ben.getByText('Slow down a little').isVisible()) break;
+    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little'))).toBeVisible();
+  }
+  await expect(ben.getByText('Slow down a little')).toBeVisible();
+  await expect(ben.getByLabel('Message', { exact: true })).toHaveValue(/^spam \d$/); // not lost: it is back in the box
+
+  // A refresh keeps the conversation.
+  await ana.reload();
+  await ana.getByRole('button', { name: /^Chat/ }).click();
+  await expect(ana.getByRole('log')).toContainText('nice one, Ben');
 });
 
 test('cold start (B4): no connection after 4 s reads as a server waking up, and it keeps trying', async ({ browser }) => {
