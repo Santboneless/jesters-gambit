@@ -21,7 +21,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (24 December, late): **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has the C# version online (NEW-5: #47, #48, #49), the bosses' entrances in the Clockwork Court (NEW-13: #46) and Safari's engine (#39).
+**Taken, or waiting to be merged** (24 December, late): **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has the bosses' entrances in the Clockwork Court (NEW-13: #46) and Safari's engine (#39).
 
 ## Test: play it and tell us
 
@@ -74,7 +74,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? | M |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
-| **NEW-14** | Chat and emotes in C# | After JOIN-1 and the C# online version (#47 to #49) | L |
+| **NEW-14** | Chat and emotes in C# | After JOIN-1. The messages are read in `Wire.cs` | L |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 
