@@ -1623,6 +1623,11 @@ button.mod-more {
 .xwon { font-size: 14px; white-space: nowrap; }
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-start; align-items: center; min-height: 24px; font-size: 14px; }
 .actionbar .xpool { font-size: 16px; }
+/* The pool has a line of its own under every sentence, short or long, so that the turn wheel above them stays where it is. */
+@media (min-width: 700px) and (min-height: 521px) {
+  .table.game.extreme:not(.has-coach) { --more-h: calc(30px * var(--t, 1)); }
+  .extreme:not(.has-coach) .xpool { flex: 0 0 100%; }
+}
 @media (max-width: 699px), (max-height: 520px) {
   .arena.strip .seat.xseat { width: auto; min-width: 120px; max-width: 170px; }
   .arena .seat.xseat { padding: 3px 6px; }
@@ -1635,6 +1640,31 @@ button.mod-more {
   .xpick { gap: 4px 8px; }
   .xpick-name { font-size: 14px; }
   .actionbar .xpool { font-size: 14px; gap: 4px; }
+  /* 15 cards on a phone: two rows, the one in front over the lower half of the other (--n: the cards in the longer row). */
+  .two-rows .hand.dock { flex-wrap: wrap; align-content: flex-end; padding-inline: 2px; overflow: hidden; min-height: calc(328px * var(--hand-zoom) + 22px); }
+  .two-rows .hand.dock .cardbtn + .cardbtn { margin-left: min(calc((100% - var(--n) * (var(--cw) + 1px)) / (var(--n) - 1)), 10px); }
+  .two-rows .hand.dock .cardbtn { isolation: isolate; } /* the name on a card stays below the row in front */
+  .two-rows .row-break { flex: 0 0 100%; }
+  .two-rows .row-break ~ .cardbtn { margin-top: calc(-104px * var(--hand-zoom)); }
+}
+/* The second row takes the turn wheel's room; plates and prompt say whose turn it is. */
+@media (max-width: 699px) and (max-height: 780px) {
+  .table.game.two-rows { --wheel-h: 0px; }
+  .two-rows .wheel-slot { display: none; }
+}
+/* The pool stays on one line, or the words would lie under the cards. */
+@media (max-width: 400px) { .two-rows .xpool-label { display: none; } }
+/* On low phones the top bar gives up its second line as well: How to play in the Menu has what the badge says. The symbol
+   stands between − and +, over the number, so that the whole prediction fits above the hand. */
+@media (max-width: 699px) and (min-height: 521px) and (max-height: 620px) {
+  .two-rows .topbar { flex-wrap: nowrap; gap: 4px; }
+  .table.two-rows .topbar .mod-badges { display: none; }
+  .two-rows .topbar .bar-tools { order: 1; gap: 4px; margin-left: auto; }
+  .two-rows .topbar .bar-tools + .bar-extra { margin-left: 0; }
+  .two-rows .xpick-unit > * { grid-area: 1 / 1; }
+  .two-rows .xpick-name { align-self: start; }
+  .two-rows .xpick-name .suit-word { display: none; }
+  .two-rows .xcount { min-width: 30px; padding-top: 20px; line-height: 20px; text-align: center; }
 }
 
 /* Everything that moves on the game screen stays still with "reduce motion". */
