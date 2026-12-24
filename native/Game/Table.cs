@@ -77,9 +77,12 @@ public sealed partial class Table : IScreen {
             done = null;
             (best, nextBest) = (null, null);
             var (name, about) = v.Wild is { } w ? Words.Wheel(w) : ("", "");
+            if (g.Round == 1) app.Sound.Play("round-start", 1200);
+            app.Sound.Play("shuffle");
+            for (int i = 0; i < Math.Min(g.Round, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
             herald = v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Round, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
         }
-        if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood);
+        if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) { herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood); app.Sound.Play("shuffle"); }
         // Half-blind: the cards that lay face down turn over.
         if (was is not null && !round && was.Hidden[me].Count > 0 && g.Hidden[me].Count == 0) { flipped = g.HandFrom is null ? [.. was.Hidden[me]] : []; flippedAt = now; }
         if (was is not null && g.Tricks.Count > was.Tricks.Count && !round) {
@@ -87,6 +90,8 @@ public sealed partial class Table : IScreen {
             var t = g.Tricks[^1];
             int hold = Math.Max(end ? EndHold : TrickHold, Land - 60 + ShowMs(t.Cards[^1].Card) + 80);
             done = new(t.Winner, Words.WhyWon(t.Cards, g.Trump.Suit), now + SaidAfter, now + hold, now + hold + SweepMs);
+            if (t.Winner == me) app.Sound.Play("trick-won", hold - 300); // as the last character goes back in
+            app.Sound.Play("sweep", hold, .7);
             if (end) { scoresWere = [.. g.History[^1].Totals.Zip(g.History[^1].Delta, (a, b) => a - b)]; scoresAt = done.GoneAt; }
         }
         botAt = now + Pause();
@@ -124,14 +129,18 @@ public sealed partial class Table : IScreen {
 
     void Do(int seat, Move m) {
         Game next;
-        try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; return; }
+        try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
         if (m is Move.Play p) {
             var place = l.Places[Order(seat)];
             var (x, y, z) = seat == me ? handAt.GetValueOrDefault(p.Card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);
             if (done is not null) { trick.Clear(); done = null; best = null; }
             trick.Add(new(seat, p.Card, now, x, y, z));
             (nextBest, nextBestAt) = (g.Table.Append(new(seat, p.Card)).ElementAt(Rules.Winner([.. g.Table, new(seat, p.Card)], g.Trump.Suit)).Card, now + Land + (trick.Count > 1 ? 380 : 120));
-            int force = p.Card.Kind == Kind.Wizard ? 2 : p.Card.Kind == Kind.Jester ? 0 : p.Card.Rank switch { 9 or 13 or 15 or 16 or 22 or 29 or 30 => 2, 7 or 8 or 12 or 14 or 17 or 19 or 20 or 24 or 25 => 1, _ => 0 };
+            // It lands, and its character comes out with its effects and its sound; the table shakes at the blow.
+            float tx = l.Arena.X + place.Cx;
+            app.Sound.Play("play", land: Land);
+            Soon(now + Land - 60, () => { app.Effects.Play(p.Card, tx, l.Arena.Y + place.Cy, place.Z * CW, now, "show"); app.Sound.Card(p.Card, tx / d.W, "show"); });
+            int force = app.Effects.Quake(p.Card);
             if (force > 0) (shakeAt, strong) = (now + Land - 60 + ShowMs(p.Card) * Art.Of(p.Card).Show.Hit, force == 2);
         }
         if (seat == me) sentAt = now;
@@ -150,8 +159,13 @@ public sealed partial class Table : IScreen {
     readonly Dictionary<Card, (float, float, float)> handAt = [];
     bool myMove;
 
+    /// <summary>What happens a little later, each at its time.</summary>
+    readonly List<(double At, Action Go)> soon = [];
+    void Soon(double at, Action go) => soon.Add((at, go));
+    double before;
     public void Frame(double ms) {
-        now = ui.Now;
+        (before, now) = (now, ui.Now);
+        for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
         Prepare();
         Bots(ms);
         fight?.Update(this);
@@ -162,7 +176,10 @@ public sealed partial class Table : IScreen {
         bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
         l = Layout.For(g.Seats, d.W, d.H, fight is not null, many ? 158 : 212, (many ? 54 : 61) + (more ? 22 : 0), extra ? 152 : 128);
+        bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel;
+        if (myMove && !wasMine) app.Sound.Play("turn");
+        if (before < scoresAt && now >= scoresAt) Scored();
 
         Shake();
         Room();
@@ -192,6 +209,23 @@ public sealed partial class Table : IScreen {
     Action? then;
     /// <summary>The round is over and its last trick has gone: time for the results.</summary>
     bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding;
+
+    /// <summary>The points of a round come in: a jingle, and coins or smoke over every shield.</summary>
+    void Scored() {
+        var last = g.History[^1];
+        bool good = last.Delta[me] >= 0;
+        app.Sound.Play(Over && g.Phase != Phase.Duel ? fight is { Won: false } ? "round-bad" : "game-over" : good ? "round-good" : "round-bad");
+        app.Sound.Play(good ? "score-up" : "score-down", 250);
+        if (good) app.Sound.Play("coins", 400);
+        for (int k = 0; k < g.Seats; k++) {
+            int s = k, d1 = last.Delta[s];
+            Soon(now + 200 + k * 120, () => {
+                var p = l.Places[Order(s)];
+                app.Particles.Score(l.Arena.X + p.X - l.PlateW / 2 + 29, l.Arena.Y + p.Y - l.PlateH / 2 + 26, d1 >= 0);
+                if (d1 > 0) app.Sound.Play("chip", 0, .5, .9 + s * .05);
+            });
+        }
+    }
 
     void Shake() {
         double t = (now - shakeAt) / (strong ? 520 : 380);
@@ -345,13 +379,14 @@ public sealed partial class Table : IScreen {
         return (Math.Abs(h % 15) - 7) / 7f * Layout.Tilt;
     }
     void Trick() {
-        if (trick.Count == 0) return;
+        if (trick.Count == 0) { app.Particles.Show(true); return; }
         if (nextBest is { } nb && now >= nextBestAt && best != nb) (best, bestAt) = (nb, now);
         bool said = done is not null && now >= done.SaidAt;
         float sweep = done is null ? 0 : (float)Math.Clamp((now - done.SweepAt) / SweepMs, 0, 1);
         float ShowT(Shown c) => (float)((now - c.At - (Land - 60)) / ShowMs(c.Card));
         bool Acts(Shown c) => ShowT(c) is > 0 and < 1;
         Box tag = default;
+        var out_ = new List<Action>();
         // The nearer cards lie over the farther ones, and a character that is out stands before them all.
         foreach (var c in trick.OrderBy(c => Acts(c) ? 1 : 0).ThenBy(c => l.Places[Order(c.Seat)].Cy)) {
             var p = l.Places[Order(c.Seat)];
@@ -373,9 +408,12 @@ public sealed partial class Table : IScreen {
                 d.Glow(x, y, box.W * .95f, box.H * .78f, Gold.At(.75 * beat));
                 if (won) d.Frame(box.Grow(5), 5, Gold);
             }
-            if (Acts(c) && sweep == 0) d.Alive(c.Card, x, y, size, deg, ShowT(c)); else d.Card(c.Card, x, y, size, deg, a);
+            if (Acts(c) && sweep == 0) { d.Card(c.Card, x, y, size, deg, empty: true); out_.Add(() => d.Character(c.Card, x, y, size, deg, ShowT(c))); } else d.Card(c.Card, x, y, size, deg, a);
             if (best == c.Card || (done is not null && c.Seat == done.Winner)) tag = box;
         }
+        // What a character throws about lies partly behind it, but over all the cards.
+        app.Particles.Show(true);
+        foreach (var go in out_) go();
         if (best is null || sweep > 0 || tag.W == 0 || (done is not null && !said && trick.First(c => c.Seat == done.Winner).Card != best)) return;
         if (done is not null && !said) return;
         WinTag(tag, done is not null);
@@ -455,6 +493,7 @@ public sealed partial class Table : IScreen {
     int revealed = -1;
     double revealAt;
     void Reveal() {
+        if (before < revealEnd && now >= revealEnd && revealed >= 0) app.Sound.Play("chip"); // it has landed on its chip
         int key = g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
         if (g.Phase is Phase.ChooseTrump or Phase.Bidding && key != revealed) {
             revealed = key;
@@ -464,6 +503,7 @@ public sealed partial class Table : IScreen {
         if (!Revealing) return;
         if (g.Phase != Phase.Bidding && g.Phase != Phase.ChooseTrump && now < revealEnd - FlyMs) revealEnd = now + FlyMs; // cards are being played: off with it
         double t = now - revealAt, fly = 1 - (revealEnd - now) / FlyMs;
+        if (before - revealAt < BackMs && t >= BackMs) app.Sound.Play("page");
         if (t < 0) return;
         var tr = g.Trump;
         float cx = d.W / 2, cy = l.Arena.Y + 182, z = .95f;

@@ -31,6 +31,9 @@ jobs:
           ./out/JestersGambit.exe --size 1366x768 --robot native/Tests/robot.txt --shots shots | tee robot.log
           grep "the robot is done" robot.log
           ls shots | wc -l
+          # The way to the loudspeaker, with one that is only pretended: there is none here.
+          SDL_AUDIODRIVER=dummy ./out/JestersGambit.exe --size 1366x768 --bench 5 | tee bench.log
+          grep -E "[1-9][0-9.]* s of sound" bench.log
       - uses: actions/upload-artifact@v4
         with: { name: Jesters-Gambit-Windows, path: out, retention-days: 14 }
       - uses: actions/upload-artifact@v4
@@ -50,5 +53,7 @@ jobs:
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
           xvfb-run -a -s "-screen 0 1600x900x24" ./out/JestersGambit --size 1366x768 --robot native/Tests/robot.txt --shots shots | tee robot.log
           grep "the robot is done" robot.log
+          SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" ./out/JestersGambit --size 1366x768 --bench 5 | tee bench.log
+          grep -E "[1-9][0-9.]* s of sound" bench.log
       - uses: actions/upload-artifact@v4
         with: { name: Jesters-Gambit-Linux, path: out, retention-days: 14 }

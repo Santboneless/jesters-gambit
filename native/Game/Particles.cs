@@ -72,11 +72,11 @@ public sealed unsafe class Particles(Draw d) {
     public void Show(bool back) {
         var g = on = back ? behind : before;
         int w = (int)MathF.Ceiling(d.W / Cell), h = (int)MathF.Ceiling(d.H / Cell);
-        var (x0, y0, x1, y1) = (g.X0, g.Y0, g.X1, g.Y1);
-        if (g.W != w || g.H != h) { (g.Px, g.W, g.H) = (new int[w * h], w, h); (x0, y0, x1, y1) = (0, 0, w, h); }
-        else for (int y = y0; y < y1; y++) Array.Clear(g.Px, y * w + x0, x1 - x0);
-        (g.X0, g.Y0, g.X1, g.Y1) = (int.MaxValue, int.MaxValue, 0, 0);
-        if (live.Count == 0 && x1 <= x0) return;
+        // What was painted last time goes; a grid of another size uses the same memory.
+        for (int y = g.Y0; y < g.Y1; y++) Array.Clear(g.Px, y * g.W + g.X0, g.X1 - g.X0);
+        (g.X0, g.Y0, g.X1, g.Y1, g.W, g.H) = (int.MaxValue, int.MaxValue, 0, 0, w, h);
+        if (live.Count == 0) return;
+        if (g.Px.Length < w * h) g.Px = new int[w * h];
         ink = Int(Draw.Ink);
         now_.Clear();
         foreach (var p in live) if (p.Life >= 0 && (p.Back || (p.Is == Bit.Sprite && now < Out && p.Life < .3f)) == back) now_.Add(p);
@@ -85,20 +85,18 @@ public sealed unsafe class Particles(Draw d) {
             if (bit == Bit.Puff) { Puffs(); continue; }
             foreach (var p in now_) if (p.Is == bit) Paint(p, p.Life / p.Max);
         }
-        // Send what is new and what has gone.
-        (x0, y0, x1, y1) = (Math.Min(x0, g.X0), Math.Min(y0, g.Y0), Math.Max(x1, g.X1), Math.Max(y1, g.Y1));
-        if (x1 > x0) {
+        // Only this part goes to the graphics card, and only this part is drawn: whatever else is on the texture doesn't matter.
+        if (g.X1 > g.X0) {
             if (g.TexW < w || g.TexH < h) {
                 if (g.Tex != 0) SDL_DestroyTexture(g.Tex);
-                (g.TexW, g.TexH) = (w, h);
-                g.Tex = SDL_CreateTexture(d.R, Rgba, 1, w, h);
+                (g.TexW, g.TexH) = (Math.Max(w, g.TexW), Math.Max(h, g.TexH));
+                g.Tex = SDL_CreateTexture(d.R, Rgba, 1, g.TexW, g.TexH);
                 SDL_SetTextureBlendMode(g.Tex, 1);
                 SDL_SetTextureScaleMode(g.Tex, 0);
-                (x0, y0, x1, y1) = (0, 0, w, h);
             }
-            var part = new Rect(x0, y0, x1 - x0, y1 - y0);
-            fixed (int* px = g.Px) SDL_UpdateTexture(g.Tex, &part, px + y0 * w + x0, w * 4);
-            if (g.X1 > g.X0) d.Part(g.Tex, new Rect(g.X0, g.Y0, g.X1 - g.X0, g.Y1 - g.Y0), new(g.X0 * Cell, g.Y0 * Cell, (g.X1 - g.X0) * Cell, (g.Y1 - g.Y0) * Cell));
+            var part = new Rect(g.X0, g.Y0, g.X1 - g.X0, g.Y1 - g.Y0);
+            fixed (int* px = g.Px) SDL_UpdateTexture(g.Tex, &part, px + g.Y0 * w + g.X0, w * 4);
+            d.Part(g.Tex, part, new(part.X * Cell, part.Y * Cell, part.W * Cell, part.H * Cell));
         }
         foreach (var p in now_) if (p.Is == Bit.Text) Shout(p, p.Life / p.Max);
     }
@@ -273,6 +271,18 @@ public sealed unsafe class Particles(Draw d) {
     }
     /// <summary>In the pictures of the sprites these three stand for the colours of a suit (bake.mjs).</summary>
     static readonly int[] Marks = [Int("#010203"), Int("#010204"), Int("#010205")];
+
+    // ---- points ---------------------------------------------------------------------------------------
+    static readonly Color[] smoke = ["#c9c3cc", "#9c95a6", "#6f6880", "#4b4560"];
+    /// <summary>Coins jump out of a shield, or a little cloud of grey smoke.</summary>
+    public void Score(float x, float y, bool gain) {
+        Stage(2);
+        var coin = Sprite("coin", Draw.Gold, Draw.Gold, Draw.Gold);
+        for (int i = 0; i < 12; i++) {
+            if (gain) Add(new() { Is = Bit.Sprite, Im = coin, X = x / Cell, Y = y / Cell, Vx = Rnd(-100, 100) / Cell, Vy = Rnd(-300, -150) / Cell, G = 640 / Cell, Max = Rnd(.65f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-8, 8), Size = 2.4f / Cell });
+            else Add(new() { Is = Bit.Puff, X = (x + Rnd(-14, 14)) / Cell, Y = (y + Rnd(-6, 6)) / Cell, Vx = Rnd(-40, 40) / Cell, Vy = Rnd(-70, -20) / Cell, R0 = 4 / Cell, R1 = Rnd(7, 13) / Cell, Ramp = smoke, Max = Rnd(.5f, .9f) });
+        }
+    }
 
     // ---- the life bar ---------------------------------------------------------------------------------
     static readonly (Color Main, Color Light, Color Pale)[] lives = [("#2f8f45", "#8be09a", "#d8f5dc"), ("#c9402f", "#ff9a80", "#ffe0d6")];

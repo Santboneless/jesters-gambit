@@ -26,7 +26,8 @@ public sealed unsafe class Ui(Draw d) {
     string? down, fired, hot;
     int layer, top, highest;
     bool hand;
-    public Action? Changed;
+    /// <summary>Something has been pressed: its name.</summary>
+    public Action<string>? OnPress;
 
     // ---- what comes in --------------------------------------------------------------------------------
     /// <summary>The top-most thing under the mouse, as the last frame drew it.</summary>
@@ -126,7 +127,7 @@ public sealed unsafe class Ui(Draw d) {
         if (hot == id && Active) hand = true;
         if (fired != id || !Active) return false;
         fired = null;
-        Changed?.Invoke();
+        OnPress?.Invoke(id);
         return true;
     }
     public bool Hover(string id) => hot == id;
@@ -176,7 +177,7 @@ public sealed unsafe class Ui(Draw d) {
         var box = new Box(b.X + 15, b.Y + 14, 22, 22);
         if (radio) { Round(box.Cx, box.Cy, 11, Draw.Ink); Round(box.Cx, box.Cy, 9, Draw.White); if (on) Round(box.Cx, box.Cy, 5.5f, "#5a3820"); } else {
             d.Sheet(box, on ? "#24549c" : Draw.White, 2, 0);
-            if (on) for (int i = 0; i < 9; i++) d.Fill(box.X + 4 + i * 1.5f, box.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White);
+            if (on) Tickmark(box);
         }
         d.Text(title, b.X + 50, b.Y + 23, 20, Draw.Ink);
         d.Para(about, b.X + 50, b.Y + 36, b.W - 62, size, Draw.Muted, 1.22f);
@@ -198,6 +199,38 @@ public sealed unsafe class Ui(Draw d) {
         }
         return step;
     }
+    /// <summary>From 0 to 1, in steps of 5 %: dragged with the mouse, or with the arrows when it is chosen. `done`: it has been let go.</summary>
+    public double Slide(string id, Box b, double value, bool on, out bool done) {
+        bool let = Hit(id, b.Grow(6), on);
+        double was = value;
+        if (on && down == id) value = (Mx - b.X - 8) / (b.W - 16);
+        if (on && Focus == id && Active) {
+            if (keys.Remove(Key.Left)) { value -= .05; let = true; }
+            if (keys.Remove(Key.Right)) { value += .05; let = true; }
+        }
+        value = Math.Round(Math.Clamp(value, 0, 1) * 20) / 20;
+        done = let;
+        using (d.With(on ? 1 : .45f)) {
+            float x = b.X + 8 + (b.W - 16) * (float)value;
+            d.Sheet(new(b.X, b.Cy - 5, b.W, 10), "#fffaf0", 2, 0);
+            d.Fill(b.X + 2, b.Cy - 3, x - b.X - 2, 6, Draw.Gold);
+            d.Sheet(Box.Mid(x, b.Cy, 16, 24), Draw.Wood, 3, 2);
+        }
+        Mark(id, b);
+        return value;
+    }
+    /// <summary>A small box to tick, with a word beside it.</summary>
+    public bool Check(string id, float x, float cy, string label, bool on) {
+        var b = new Box(x, cy - 17, 40 + d.Width(label, 20), 34);
+        bool hit = Hit(id, b);
+        var q = new Box(x + 4, cy - 11, 22, 22);
+        d.Sheet(q, on ? "#24549c" : Draw.White, 2, 0);
+        if (on) Tickmark(q);
+        d.Text(label, x + 34, cy, 20, Draw.Ink);
+        Mark(id, b);
+        return hit;
+    }
+    void Tickmark(Box q) { for (int i = 0; i < 9; i++) d.Fill(q.X + 4 + i * 1.5f, q.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White); }
     /// <summary>A line to type in.</summary>
     public void Input(string id, Box b, ref string text, int most) {
         if (Hit(id, b)) Focus = id;

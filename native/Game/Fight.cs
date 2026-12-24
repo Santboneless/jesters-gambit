@@ -49,6 +49,7 @@ public sealed class Fight {
             shown = g.History.Count;
             seen = new(Boss, g.Players, g.History);
             blowAt = now + 250;
+            if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
             Speak(Remark(before, seen, g.History[^1], g.Players), now + 250);
         }
         if (Diced && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 1500); }

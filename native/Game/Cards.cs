@@ -241,10 +241,15 @@ public sealed unsafe partial class Draw {
 
     /// <summary>How long the character's show takes, in ms.</summary>
     public static int ShowMs(Card c) => Art.Of(c).Show.Ms;
-    /// <summary>A card whose character is out, at the moment t (0 to 1) of its show; (cx, cy) is the card's middle.</summary>
-    public void Alive(Card c, float cx, float cy, float z, float deg, float t, double a = 1, float drop = 6) {
-        if (t is <= 0 or >= 1) { Card(c, cx, cy, z, deg, a, drop: drop); return; }
-        Card(c, cx, cy, z, deg, a, empty: true, drop: drop);
+    /// <summary>A card whose character is out, at the moment t (0 to 1) of its show; (cx, cy) is the card's middle. `behind` is drawn between the two.</summary>
+    public void Alive(Card c, float cx, float cy, float z, float deg, float t, double a = 1, float drop = 6, Action? behind = null) {
+        bool still = t is <= 0 or >= 1;
+        Card(c, cx, cy, z, deg, a, empty: !still, drop: drop);
+        behind?.Invoke();
+        if (!still) Character(c, cx, cy, z, deg, t);
+    }
+    /// <summary>Only the character, for a card that lies there empty.</summary>
+    public void Character(Card c, float cx, float cy, float z, float deg, float t) {
         var show = Art.Of(c).Show;
         var parts = Limbs(c);
         const float U = Art.Unit;

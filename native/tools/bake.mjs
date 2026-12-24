@@ -1,33 +1,18 @@
 // Takes the art over from the web version, so that it is drawn only once: the cards with their characters and moves, the
 // room around the table, the night of the title page, frames and icons. Run it after changing any of them:
 //   node native/tools/bake.mjs        → Game/data/art.bin, effects.bin and the fonts
-// It opens the web app's own modules in a browser (npx playwright install chromium) and lets them paint.
-import { spawn } from 'node:child_process';
+// It opens the web app's own modules in a browser (browser.mjs) and lets them paint. The sounds: sounds.mjs.
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { deflateSync } from 'node:zlib';
-import { fileURLToPath } from 'node:url';
+import { inWebApp } from './browser.mjs';
 
-const { chromium } = await import(process.env.PLAYWRIGHT ?? '@playwright/test').then((m) => m.default ?? m);
-const web = fileURLToPath(new URL('../../apps/web/', import.meta.url));
 const out = new URL('../Game/data/', import.meta.url);
 mkdirSync(out, { recursive: true });
-const port = 5198;
-const server = spawn('npx', ['vite', '--port', String(port), '--host', '127.0.0.1', '--strictPort'], { cwd: web, stdio: 'ignore', detached: true });
-const url = `http://127.0.0.1:${port}/`;
-for (let i = 0; ; i++) {
-  if (await fetch(url).then((r) => r.ok, () => false)) break;
-  if (i > 60) throw new Error('the web app did not start');
-  await new Promise((r) => setTimeout(r, 500));
-}
 
 /** The shapes of a window the room is painted for; the nearest is used. Never narrower than 1366 or lower than 768 (Layout.cs). */
 const SHAPES = [[1366, 1024], [1366, 854], [1366, 768], [1536, 768], [1820, 768]];
 
-const browser = await chromium.launch();
-const page = await browser.newPage();
-page.on('pageerror', (e) => { throw e; });
-await page.goto(url);
-const { info, pictures, effects } = await page.evaluate(async (SHAPES) => {
+const { info, pictures, effects } = await inWebApp(async (SHAPES) => {
   const load = (p) => import(/* @vite-ignore */ `/src/${p}`);
   const [cards, moves, pixel, data, room, hall, sky, faces, fx] = await Promise.all(['art/cards.ts', 'art/moves.ts', 'art/Pixel.tsx', 'art/data.ts', 'room.ts', 'oldhall.ts', 'skyline.ts', 'art/portraits.ts', 'fx/cardfx.ts'].map(load));
   const pictures = [];
@@ -164,6 +149,11 @@ const { info, pictures, effects } = await page.evaluate(async (SHAPES) => {
   shape('icon/screen', 24, 24, 'M3 3h7v3H6v4H3zM14 3h7v7h-3V6h-4zM3 14h3v4h4v3H3zM18 14h3v7h-7v-3h4z');
   shape('icon/window', 24, 24, 'M7 3h3v7H3V7h4zM14 3h3v4h4v3h-7zM3 14h7v7H7v-4H3zM14 14h7v3h-4v4h-3z');
   shape('icon/keyboard', 24, 24, 'M2 5h20v1h1v12h-1v1H2v-1H1V6h1zM4 8v2h2V8zM8 8v2h2V8zM12 8v2h2V8zM16 8v2h4V8zM4 12v2h3v-2zM9 12v2h2v-2zM13 12v2h2v-2zM17 12v2h3v-2zM7 16v1h10v-1z');
+  const speaker = 'M2 9h4V8h2V7h1V6h1V5h1V4h2v16h-2v-1h-1v-1H9v-1H8v-1H6v-1H2z';
+  const near = 'M15 8h1v1h1v2h1v2h-1v2h-1v1h-1v-2h1v-4h-1z';
+  shape('icon/sound0', 24, 24, `${speaker}M15 8h2v1h1v1h1v1h1v-1h1V9h1V8h2v2h-1v1h-1v1h-1v1h1v1h1v1h1v2h-2v-1h-1v-1h-1v-1h-1v1h-1v1h-1v1h-2v-2h1v-1h1v-1h1v-1h-1v-1h-1v-1h-1z`);
+  shape('icon/sound1', 24, 24, speaker + near);
+  shape('icon/sound2', 24, 24, `${speaker}${near}M17 4h2v1h1v2h1v3h1v4h-1v3h-1v2h-1v1h-2v-1h1v-2h1v-3h1v-4h-1V7h-1V5h-1z`);
   const css = getComputedStyle(document.documentElement);
   for (const t of ['parchment-edge', 'speckle', 'stars', 'cardback']) {
     const img = new Image();
@@ -177,8 +167,6 @@ const { info, pictures, effects } = await page.evaluate(async (SHAPES) => {
   const portraits = { size: [faces.PORTRAIT.w, faces.PORTRAIT.h], else: faces.FACE_ELSE, ...Object.fromEntries(Object.entries(faces.FACES).filter(([k]) => !k.includes(':'))) };
   return { effects, info: { faces: portraits, codes: cards.CODES, fixed: cards.FIXED, suits, cards: deck, rooms, night: { stars, windows, smoke, flags, ground, lit: look.lit, cloud: look.cloud, flag: look.flag, mist: look.sky[5] } }, pictures };
 }, SHAPES);
-await browser.close();
-process.kill(-server.pid);
 
 // ---- one file: the words and numbers, then every picture as an index into its own colours (or as it is, with too many)
 const parts = [];

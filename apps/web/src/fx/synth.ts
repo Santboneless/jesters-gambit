@@ -1,7 +1,7 @@
 // Two small chiptune jingles for the score, made with Web Audio. The cards' own sounds are in cardsounds.ts.
 import { audio, getSoundSettings } from './audio.ts';
 
-type A = { ctx: AudioContext; out: AudioNode };
+type A = { ctx: BaseAudioContext; out: AudioNode };
 
 type ToneOpts = {
   type?: OscillatorType;
@@ -49,9 +49,10 @@ const semi = (f: number, n: number) => f * Math.pow(2, n / 12);
 /** Score sounds: rising coins for points, a sad falling slide for a missed bid. */
 export function scoreTone(gain: boolean, wait = 0) {
   const a = audio();
-  if (!a || getSoundSettings().muted) return;
-  if (gain) [0, 4, 7, 12].forEach((n, i) => tone(a, { type: 'square', f0: semi(988, n), at: wait / 1000 + 0.25 + i * 0.07, dur: 0.12, vol: 0.03 }));
-  else {
-    tone(a, { type: 'square', f0: 392, f1: 196, at: wait / 1000 + 0.25, dur: 0.5, vol: 0.04, vibrato: [8, 10] });
-  }
+  if (a && !getSoundSettings().muted) scoreNotes(a, gain, wait / 1000 + 0.25);
+}
+/** The same into any audio graph, `at` seconds from now (native/tools/sounds.mjs). */
+export function scoreNotes(a: A, gain: boolean, at: number) {
+  if (gain) [0, 4, 7, 12].forEach((n, i) => tone(a, { type: 'square', f0: semi(988, n), at: at + i * 0.07, dur: 0.12, vol: 0.03 }));
+  else tone(a, { type: 'square', f0: 392, f1: 196, at, dur: 0.5, vol: 0.04, vibrato: [8, 10] });
 }
