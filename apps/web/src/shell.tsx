@@ -323,7 +323,7 @@ export function TopBar({ round, rounds, title, children, badges, menu }: {
 /**
  * The top bar has one line (D-141). What doesn't fit is said more shortly, step by step (`data-short`, styles.css): without the
  * names of the teams' players, then with all modes but one behind "+N", then without the words "over" and "under", without
- * the words on the buttons, without the name of the trump colour, without the modes and with only a letter for each team, and at last the teams' scores scroll. It gets longer again only with a new round or another
+ * the words on the buttons, without the name of the trump colour, without the modes and with only a letter for each team, and at last with narrower buttons and scores of the teams that scroll. It gets longer again only with a new round or another
  * window, so that nothing jumps during a round. Narrow windows have two lines and rules of their own.
  */
 function useOneLine(bar: RefObject<HTMLElement | null>, round: number): void {

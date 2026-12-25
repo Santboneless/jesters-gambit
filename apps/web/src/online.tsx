@@ -137,14 +137,17 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setOthers(msg.others);
           setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
-        case 'left':
+        case 'left': {
+          // The seat of an old game is gone, but you came with an invite to another room: that one still counts.
+          const old = loadSession()?.code;
+          if (!old || old === roomFromUrl()) setUrlRoom(null);
           saveSession(null);
-          setUrlRoom(null);
           setRoom(null);
           setView(null);
           setMe(null);
           setResuming(false);
           break;
+        }
         case 'error':
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
@@ -457,10 +460,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             </>
           ) : (
             <>
-              <div className="room-row">
-                <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
-                {!server.own && <button className="ranked-btn" onClick={onRanked}>Ranked play</button>}
-              </div>
+              <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
               <div className="join-row">
                 <label>
                   Room code
@@ -480,6 +480,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
               {/* On a table of your own there is nobody to be matched with. */}
+              {!server.own && <button className="ranked-btn" onClick={onRanked}>Ranked play</button>}
             </>
           )}
         </section>

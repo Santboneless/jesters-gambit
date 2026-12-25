@@ -6,7 +6,7 @@ import type { ChatEntry, ClientMessage, Emote, ServerMessage } from '@wizard/sha
 import { chatPrefs, followMuted, isMuted, useChatPrefs } from './chatprefs.ts';
 import { play, useSoundSettings } from './fx/audio.ts';
 import { hushSpeech, speak } from './fx/speech.ts';
-import { useKeys } from './keys.ts';
+import { fromController, useKeys } from './keys.ts';
 import { tabStorage } from './platform.ts';
 
 /** Ready-made messages: one tap, so you don't have to type during a game (or on a phone). */
@@ -214,12 +214,16 @@ function ChatIcon() {
   );
 }
 
+/** The chat was opened with C: there is a keyboard, whatever the browser says about a mouse, and you want to write. */
+export const byKey = { last: false };
+
 /** At the table: the button in the top bar, with the number of messages you haven't seen. */
 export function ChatButton({ chat }: { chat: Chat }) {
   const { unread, open } = chat;
-  useKeys({ c: () => chat.setOpen(!open) });
+  const toggle = (key: boolean) => { byKey.last = key; chat.setOpen(!open); };
+  useKeys({ c: () => toggle(!fromController()) });
   return (
-    <button className="tool chat-btn" title="Chat (C)" aria-keyshortcuts="C" aria-expanded={open} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} onClick={() => chat.setOpen(!open)}>
+    <button className="tool chat-btn" title="Chat (C)" aria-keyshortcuts="C" aria-expanded={open} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} onClick={() => toggle(false)}>
       <ChatIcon /><span className="chat-label">Chat</span>
       {unread > 0 && <span className="chat-unread" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
     </button>

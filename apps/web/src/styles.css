@@ -246,11 +246,10 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .card-fan .cardwrap:nth-child(2) { z-index: 1; }
 .card-fan .cardwrap:last-child { rotate: 9deg; translate: -34px 10px; }
 .choice-art .card-fan { translate: 0 -8px; }
-.room-row { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.room-row button { flex: 1 1 130px; font-size: 22px; min-height: 52px; padding-inline: 10px; white-space: nowrap; }
 .join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 .join-row button { min-width: 88px; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
+.link-note + .ranked-btn { margin-top: -10px; } /* that line is nearly always empty: on a small laptop Play solo stays in sight */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
 
@@ -1322,6 +1321,9 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .topbar[data-short~='5'] .trump-chip .trump-name { display: none; }
 .topbar[data-short~='6'] .mod-badges { display: none; } /* under Rules is what they say */
 .topbar[data-short~='6'] .team-word { display: none; } /* a letter in its colour */
+.game .topbar[data-short~='7'] { column-gap: 6px; } /* windows of 700 to 760 px, higher than wide */
+.game .topbar[data-short~='7'] .bar-tools { gap: 4px; }
+.game .topbar[data-short~='7'] button.tool { width: 36px; min-width: 36px; }
 .topbar[data-short~='7'] .team-strip { flex: 1 1 0; min-width: 60px; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } /* six teams on the smallest phone */
 button.mod-more {
   display: none; min-height: 28px; padding: 0 8px; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 14px;

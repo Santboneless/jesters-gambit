@@ -31,6 +31,8 @@ export async function startServer(port: number): Promise<TestServer> {
     let log = '';
     proc.stdout?.on('data', (d) => (log += d));
     proc.stderr?.on('data', (d) => (log += d));
+    const mine = proc;
+    mine.once('exit', (code, signal) => { if (proc === mine) console.error(`The game server ended by itself (${code ?? signal}):\n${log.slice(-4000)}`); });
     for (let i = 0; i < 100; i++) {
       try {
         if ((await fetch(`${url}/health`)).ok) return;

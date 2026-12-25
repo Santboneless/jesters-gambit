@@ -13,7 +13,7 @@ import { MAX_CHAT_LENGTH } from '@wizard/shared-types';
 import type { ChatEntry, Emote, RoomPlayer } from '@wizard/shared-types';
 import { EMOTE_INFO, EmoteFace, EmoteIcon, EmoteVoice, LiveEmote } from './art/emotes.tsx';
 import { isMuted, setChatPrefs, setPlayerMuted, useChatPrefs } from './chatprefs.ts';
-import { PHRASES, focusChatButton } from './chatstate.tsx';
+import { PHRASES, byKey, focusChatButton } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
 import { useSoundSettings } from './fx/audio.ts';
 import { DeckIcon, EmoteDeck } from './emotedeck.tsx';
@@ -101,7 +101,7 @@ function ChatBody({ chat, me, autoFocus = false, onReact, onDeck }: { chat: Chat
             <b>You</b> <span className="chat-text">{w.text}</span>
             {w.failed && (
               <span className="chat-failed">
-                Not sent.{' '}
+                {' '}Not sent.{' '}
                 <button type="button" onClick={() => { chat.again(w.key); sent(); }}>Send again</button>
                 <button type="button" aria-label="Forget this message" onClick={() => { chat.drop(w.key); backToText(); }}>×</button>
               </span>
@@ -319,8 +319,8 @@ export function TableChat({ chat, me, code, players }: { chat: Chat; me: string;
           {view === 'deck' && <EmoteDeck />}
           {/* On a phone the keyboard would cover the game, so it only opens when you tap the box. */}
           {view === 'messages' && (
-            <ChatBody chat={chat} me={me} autoFocus={mouse()} onDeck={() => setView('deck')}
-              onReact={() => matchMedia(SMALL).matches && !mouse() && chat.setOpen(false)} />
+            <ChatBody chat={chat} me={me} autoFocus={mouse() || byKey.last} onDeck={() => setView('deck')}
+              onReact={() => matchMedia(SMALL).matches && chat.setOpen(false)} />
           )}
         </ChatPanel>
       )}

@@ -69,8 +69,20 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   const store = new FileStore(options.roomsFile, { log });
   const ratingsFile = options.ratingsFile ?? join(dirname(options.roomsFile), 'ratings.json');
   const ratings = new RatingBook({ players: loadRatings(ratingsFile, log), save: () => saveRatings(ratingsFile, ratings.all(), log) });
+  /** A mistake in one room must not end the games of all the others: nobody else catches what a timer throws. */
+  const guarded = (what: string, fn: () => void) => () => {
+    try {
+      fn();
+    } catch (e) {
+      log(`error in ${what}: ${(e as Error).stack ?? String(e)}`);
+    }
+  };
   const rooms = new RoomManager({
     log,
+    schedule: (fn, ms) => {
+      const t = setTimeout(guarded('a timer', fn), ms);
+      return () => clearTimeout(t);
+    },
     ratings,
     rankedBotsAfterMs: options.rankedBotsAfterMs,
     onChange: () => store.changed(),
@@ -191,7 +203,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
     }
   }, HEARTBEAT_MS);
 
-  const sweeper = setInterval(() => rooms.sweep(), 10_000);
+  const sweeper = setInterval(guarded('the sweeper', () => rooms.sweep()), 10_000);
 
   const close = () => new Promise<void>((done) => {
     store.flush();

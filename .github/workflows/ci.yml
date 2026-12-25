@@ -46,6 +46,11 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
       - run: npm run build:web
+      # Firefox plays nothing, not even silently, on a machine without a sound output: this is one that nobody hears.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
       - run: npx playwright test -c e2e --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
         if: failure()

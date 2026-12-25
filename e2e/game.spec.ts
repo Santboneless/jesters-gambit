@@ -1476,7 +1476,7 @@ test('ranked play (R01): four people find each other, play, and see their new ra
   await ana.keyboard.press('Escape');
 
   // Leaving is not the end: the same browser finds its way back to the seat.
-  await ben.evaluate(() => [localStorage, sessionStorage].forEach((s) => s.removeItem('wizard.session')));
+  await ben.evaluate(() => { localStorage.removeItem('wizard.session'); sessionStorage.removeItem('wizard.session'); });
   await ben.goto(server.url);
   await ben.getByRole('button', { name: 'Ranked play' }).click();
   await ben.getByRole('button', { name: 'Back to your match' }).click();
@@ -1764,12 +1764,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
   // Every emote's character looks out of its button.
   await expect(ben.getByRole('group', { name: 'Emotes' }).locator('img')).toHaveCount(8);
   await ben.getByRole('button', { name: 'Emote: Haha!' }).click();
-  // A finger makes room for the table (a phone on its side: chat.spec.ts); with a mouse you can write on, and Escape closes it.
-  if (await ben.evaluate(() => matchMedia('(pointer: fine)').matches)) {
-    await expect(ben.getByLabel('Message', { exact: true })).toBeFocused();
-    await ben.keyboard.press('Escape');
-  }
-  await expect(ben.getByRole('dialog', { name: 'Chat' })).toBeHidden();
+  await expect(ben.getByRole('dialog', { name: 'Chat' })).toBeHidden(); // on a phone it makes room for the table
   // His own bubble is a small one: it must not hide what he is asked.
   await expect(ben.locator('.bubble.mine')).toBeVisible();
   expect((await ben.locator('.bubble.mine').boundingBox())!.width).toBeLessThan(90);
@@ -1832,11 +1827,10 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await ben.getByLabel('Message', { exact: true }).fill(`spam ${i}`);
     await ben.getByLabel('Message', { exact: true }).press('Enter');
     if (await ben.getByText('Slow down a little').isVisible()) break;
-    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little')).first()).toBeVisible();
+    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little'))).toBeVisible();
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
-  // Not lost: it stays in the list, and can be sent again (D-153).
-  await expect(ben.getByRole('listitem').filter({ hasText: /spam \d/ }).filter({ has: ben.getByRole('button', { name: 'Send again' }) })).toHaveCount(1);
+  await expect(ben.locator('.chat-log li.failed')).toContainText(/spam \d Not sent. Send again/); // not lost
 
   // A refresh keeps the conversation.
   await ana.reload();

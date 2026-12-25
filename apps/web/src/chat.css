@@ -143,12 +143,12 @@ body:has(.screen[hidden]) :is(.chat-panel, .bubbles, .chat-news) { display: none
   .chat-panel:has(> .chat-log) {
     grid-template: 'log head' auto 'log emotes' auto 'log phrases' minmax(0, 1fr) 'notice phrases' auto 'form phrases' auto / minmax(0, 1fr) 238px;
   }
-  .chat-panel > .chat-log { grid-area: log; font-size: 16px; }
+  .chat-panel:has(> .chat-log) > .chat-log { grid-area: log; font-size: 16px; }
   .chat-panel:has(> .chat-log) > .chat-head { grid-area: head; }
   .chat-panel:has(> .chat-log) > .chat-emote-row { grid-area: emotes; gap: 4px; }
-  .chat-panel > .chat-phrases { grid-area: phrases; align-content: start; overflow-y: auto; }
-  .chat-panel > .chat-form { grid-area: form; }
-  .chat-panel > .chat-notice { grid-area: notice; font-size: 14px; line-height: 1.1; }
+  .chat-panel:has(> .chat-log) > .chat-phrases { grid-area: phrases; align-content: start; overflow-y: auto; }
+  .chat-panel:has(> .chat-log) > .chat-form { grid-area: form; }
+  .chat-panel:has(> .chat-log) > .chat-notice { grid-area: notice; font-size: 14px; line-height: 1.1; }
   .chat-panel .chat-head h2 { font-size: 20px; }
   .chat-panel .chat-emotes button { height: 42px; min-height: 0; }
   .chat-panel .chat-emotes .emote { width: 32px; height: auto; }
@@ -181,15 +181,10 @@ body:has(.screen[hidden]) :is(.chat-panel, .bubbles, .chat-news) { display: none
 @media (max-width: 379px) {
   .topbar:has(.chat-btn):has(.mod-badges) .bid-meter:not(.other-size) > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
 }
-/* The smallest phones, upright: with 15 cards in two rows the bar has one line for everything, and one button more in it. */
-@media (max-width: 374px) and (min-height: 521px) and (max-height: 620px) {
-  .game.two-rows .topbar:has(.chat-btn) .round { font-size: 15px; }
-  .game.two-rows .topbar:has(.chat-btn) .bar-tools button.tool.tool { width: 32px; min-width: 32px; }
-  .game.two-rows .topbar:has(.chat-btn) .bar-extra .menu-btn { padding: 4px 5px; min-width: 0; }
+@media (max-width: 360px) and (max-height: 700px) and (max-aspect-ratio: 1299/1000) {
+  /* Sealed Fate has a single line here. */
+  .table.extreme .topbar .bar-tools:has(.chat-btn) { gap: 3px; }
+  .table.extreme .topbar .bar-tools:has(.chat-btn) button.tool { width: 32px; min-width: 32px; }
+  .table.extreme .topbar:has(.chat-btn) { column-gap: 3px; }
+  .table.extreme .topbar:has(.chat-btn) .round { font-size: 17px; }
 }
-/* The last step of the one-line bar (useOneLine in shell.tsx): with one button more, narrow windows need smaller gaps as well. */
-.game .topbar[data-short~='7']:has(.chat-btn) { gap: 5px; }
-.game .topbar[data-short~='7']:has(.chat-btn) .round { font-size: 18px; }
-.game .topbar[data-short~='7']:has(.chat-btn) :is(.bar-tools, .bar-extra) { gap: 5px; }
-.game .topbar[data-short~='7']:has(.chat-btn) .bar-tools button.tool { width: 40px; min-width: 40px; }
-.game .topbar[data-short~='7']:has(.chat-btn) .bar-extra .menu-btn { padding-inline: 9px; }
