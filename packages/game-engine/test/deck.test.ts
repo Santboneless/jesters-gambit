@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { balancedExpandedDeck, createConfig, createDeck, deckSize, ORIGINAL_DECK } from '../src/index.ts';
 
-test('original deck: 60 unique cards, 4 × 13 + 4 Wizards + 4 Jesters', () => {
+test('original deck: 60 unique cards, 4 × 13 + 4 Sorcerers + 4 Jesters', () => {
   const deck = createDeck(ORIGINAL_DECK);
   assert.equal(deck.length, 60);
   assert.equal(new Set(deck.map((c) => c.id)).size, 60);

@@ -12,6 +12,7 @@ import type { Daily } from './daily.ts';
 import { load, save, today } from './dailypanel.tsx';
 import { useStats } from './stats.ts';
 import { Modal } from './dialog.tsx';
+import { SoloEmotes } from './soloemotes.tsx';
 import { GameTable } from './table.tsx';
 
 const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
@@ -112,6 +113,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: counts ? 'Your game is kept. Next time it goes on right here.' : "This game doesn't count, and it can't be continued." }),
         onOpenChange: setPaused,
+        beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={() => show({ ...table, daily: nextStep(daily) ?? daily })}>

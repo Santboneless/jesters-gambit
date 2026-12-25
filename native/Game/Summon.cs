@@ -1,4 +1,4 @@
-// The Wizard's own entrance (summon.tsx, D-075): the cards of the nine beaten bosses fly in, circle faster and faster over a
+// The Sorcerer's own entrance (summon.tsx, D-075): the cards of the nine beaten bosses fly in, circle faster and faster over a
 // magic circle and melt into one card, and he steps out of it. And once more in the middle of a battle, when he rises for his
 // second life. The night, the circle, the light and the lightning are painted on the Board; the cards are the game's own.
 namespace JestersGambit.Desktop;

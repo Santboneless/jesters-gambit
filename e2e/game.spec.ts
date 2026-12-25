@@ -94,8 +94,8 @@ test('two players and a bot play online; the game survives a server crash', asyn
   const [handA, handB] = [await handOf(ana), await handOf(ben)];
   expect(handA).toHaveLength(1);
   expect(handB).toHaveLength(1);
-  // Every number card exists once; Wizards and Jesters don't, so both may hold one.
-  if (!/Wizard|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
+  // Every number card exists once; Sorcerers and Jesters don't, so both may hold one.
+  if (!/Sorcerer|Jester/.test(handA[0]!)) expect(handA[0]).not.toEqual(handB[0]);
 
   // Round 1 is played (the bot takes its turn), the server deals round 2 after the break.
   await autoplay(ana, 2);
@@ -473,7 +473,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
   const rounds = page.getByRole('textbox', { name: /^Rounds/ });
   await rounds.fill('3');
   await rounds.blur(); // leaving the field is enough
-  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Wizards, 4 Jesters) · 3 rounds')).toBeVisible();
+  await expect(page.getByText('56-card deck (6 colours of 1–8, 4 Sorcerers, 4 Jesters) · 3 rounds')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByText('Round 1 / 3')).toBeVisible();
 
@@ -653,7 +653,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
   expect(await you.getAttribute('aria-valuenow')).toBe(await you.getAttribute('aria-valuemax'));
 });
 
-test('boss battles: difficulties have their own stars, and the Wizard comes when all nine are beaten', async ({ browser }) => {
+test('boss battles: difficulties have their own stars, and the Sorcerer comes when all nine are beaten', async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -669,9 +669,9 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
 
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
   await page.reload();
-  await expect(page.getByRole('dialog', { name: 'The Wizard appears' })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'The Sorcerer appears' })).toBeVisible();
   await page.getByRole('button', { name: 'Face him' }).click({ timeout: 15_000 });
-  await expect(page.getByRole('heading', { name: /The Wizard/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /The Sorcerer/ })).toBeVisible();
   await expect(page.getByRole('radio', { name: 'Easy' })).toHaveAttribute('aria-checked', 'true');
   await page.getByRole('radio', { name: 'Challenge' }).click();
   await expect(page.getByText('They help the boss.')).toBeVisible();
@@ -1352,17 +1352,17 @@ test('top bar on phones: never a third line, whatever the bids and the trump are
   }
 });
 
-for (const mode of ['free play', 'story', 'Sealed Fate'] as const) {
+for (const mode of ['free play', 'daily deal', 'story', 'Sealed Fate'] as const) {
   test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
     const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/solo-${mode.replace(' ', '-')}-${name}.png` }); };
-    await page.goto(`${server.url}/#${mode === 'free play' ? 'free' : mode === 'story' ? 'story' : 'extreme'}`);
+    await page.goto(`${server.url}/#${{ 'free play': 'free', 'daily deal': 'daily', story: 'story', 'Sealed Fate': 'extreme' }[mode]}`);
     if (mode === 'story') {
       await page.getByRole('button', { name: /^Grik/ }).click();
       await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
       await page.getByRole('button', { name: 'Fight' }).click();
       await page.locator('.vs').click();
-    } else await page.getByRole('button', { name: /^Start/ }).first().click();
+    } else if (mode !== 'daily deal') await page.getByRole('button', { name: /^Start/ }).first().click();
     const button = page.locator('.topbar').getByRole('button', { name: 'Emotes' });
     const panel = page.getByRole('dialog', { name: 'Emotes' });
     const bubbles = page.locator('.bubble');
@@ -1415,6 +1415,8 @@ for (const mode of ['free play', 'story', 'Sealed Fate'] as const) {
       expect(box.y + box.height, `${width}`).toBeLessThanOrEqual(height);
       expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}: nothing is cut off`).toBeLessThanOrEqual(1);
       await panel.getByLabel('Bots answer').click({ trial: true });
+      const face = (await panel.locator('.chat-emotes button').first().boundingBox())!;
+      expect(face.width, `${width}: the emotes aren't squeezed`).toBeGreaterThanOrEqual(38);
       await shot(`${width}`);
       await panel.getByRole('button', { name: 'Close emotes' }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);
@@ -2021,7 +2023,7 @@ test('"How to play" that does not load over a solo game (D-119): it opens once t
   await expect(page.getByRole('alert')).toHaveCount(0);
 });
 
-const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Sorcerer', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
 /** How the name of a card's button begins, from its id. */
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
 /** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
@@ -2419,7 +2421,7 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
   await page.goto(server.url);
-  await expect(page.locator('.showcase .pc-name').nth(1)).toHaveText('Wizard');
+  await expect(page.locator('.showcase .pc-name').nth(1)).toHaveText('Sorcerer');
   await page.getByRole('button', { name: 'Theme' }).click();
   await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
   await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();

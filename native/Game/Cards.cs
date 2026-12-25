@@ -17,7 +17,7 @@ public sealed unsafe partial class Draw {
     int bend;
     readonly int[] scratch = new int[256 * 256];
 
-    /// <summary>Wizards are all the same picture, and Jesters too. Every theme has its own.</summary>
+    /// <summary>Sorcerers are all the same picture, and Jesters too. Every theme has its own.</summary>
     static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
     const int PerTheme = 100;
     static int Mine(int kind) => kind + PerTheme * Art.On.Index;

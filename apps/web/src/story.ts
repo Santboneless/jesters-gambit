@@ -10,7 +10,7 @@ export const OPEN_AFTER_LOSSES = 3;
 type Record_ = { stars: Partial<Record<Difficulty, number>>; losses: number };
 export type Progress = Partial<Record<BossId, Record_>>;
 const KEY = 'jg-bosses';
-/** The nine of the list. The Wizard comes when they are all beaten. */
+/** The nine of the list. The Sorcerer comes when they are all beaten. */
 export const NINE = BOSSES.filter((b) => !b.secret);
 
 const count = (v: unknown, most: number) => Math.min(most, Math.max(0, Math.floor(Number(v)) || 0));

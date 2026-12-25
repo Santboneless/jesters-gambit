@@ -589,7 +589,7 @@ public sealed partial class Table : IScreen {
         // What it means.
         string dealer = g.Dealer == me ? "You" : NameOf(g.Dealer);
         bool choosing = g.Phase == Phase.ChooseTrump;
-        var head = back ? "Trump is…" : tr.Suit is { } x ? $"{Words.SuitName(x)} is trump" : choosing ? Theme.Say("A Wizard!") : "No trump";
+        var head = back ? "Trump is…" : tr.Suit is { } x ? $"{Words.SuitName(x)} is trump" : choosing ? Theme.Say("A Sorcerer!") : "No trump";
         var sub = back ? "" : tr.Suit is not null ? tr.ByDealer ? $"{dealer} chose it" : "It beats every other colour" : choosing ? $"{dealer} {(g.Dealer == me ? "choose" : "chooses")} the trump colour"
             : $"{(tr.Card is null ? "Last round: the" : "The")} colour that is led {(tr.LeadColour ? "is the one to beat" : "wins")}";
         float w = Math.Max(d.Width(head, 32) + (tr.Suit is null || back ? 0 : 40), d.Width(sub, 18)) + 52, y = tr.Card is null ? cy : cy + 158;

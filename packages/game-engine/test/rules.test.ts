@@ -4,10 +4,10 @@ import { ledSuit, legalPlays, bidState, scoreForRound, trickWinnerIndex } from '
 import { jes, num, trick, wiz } from './helpers.ts';
 
 describe('special cards', () => {
-  test('multiple Wizards: the first one wins', () => {
+  test('multiple Sorcerers: the first one wins', () => {
     assert.equal(trickWinnerIndex(trick(num('hearts', 13), wiz(), wiz(), num('spades', 13)), 'spades'), 1);
   });
-  test('Wizard beats trump', () => {
+  test('Sorcerer beats trump', () => {
     assert.equal(trickWinnerIndex(trick(num('spades', 13), num('hearts', 2), wiz()), 'spades'), 2);
   });
   test('all Jesters: the first Jester wins', () => {
@@ -21,7 +21,7 @@ describe('special cards', () => {
     assert.equal(ledSuit(t), 'clubs');
     assert.equal(trickWinnerIndex(t, null), 3);
   });
-  test('Wizard lead: no suit to follow', () => {
+  test('Sorcerer lead: no suit to follow', () => {
     assert.equal(ledSuit(trick(wiz())), null);
     assert.equal(ledSuit(trick(jes(), wiz(), num('hearts', 3))), null);
   });
@@ -37,7 +37,7 @@ describe('follow suit', () => {
   test('void in led suit: anything goes', () => {
     assert.equal(legalPlays(hand, trick(num('clubs', 9))).length, 4);
   });
-  test('leading or after a Wizard lead: anything goes', () => {
+  test('leading or after a Sorcerer lead: anything goes', () => {
     assert.equal(legalPlays(hand, []).length, 4);
     assert.equal(legalPlays(hand, trick(wiz(), num('clubs', 3))).length, 4);
   });
@@ -72,24 +72,24 @@ describe('house rule: trump instead of following (mayTrumpInsteadOfFollowing)', 
   });
 });
 
-describe('house rule: colour after a Wizard lead (colourAfterWizardLead, D-025)', () => {
+describe('house rule: colour after a Sorcerer lead (colourAfterWizardLead, D-025)', () => {
   const hand = [num('hearts', 2), num('clubs', 9), num('spades', 4), jes()];
-  test('a Wizard lead: the first coloured card after it sets the colour to follow', () => {
+  test('a Sorcerer lead: the first coloured card after it sets the colour to follow', () => {
     assert.equal(ledSuit(trick(wiz(), num('hearts', 7)), true), 'hearts');
     const r = legalPlays(hand, trick(wiz(), num('hearts', 7)), { colourAfterWizardLead: true }).map((c) => c.id);
     assert.deepEqual(r.sort(), [hand[0]!.id, hand[3]!.id].sort()); // hearts or a special card
   });
-  test('a chain of Wizards and Jesters: the first coloured card counts', () => {
+  test('a chain of Sorcerers and Jesters: the first coloured card counts', () => {
     assert.equal(ledSuit(trick(jes(), wiz(), jes(), num('clubs', 3), num('hearts', 12)), true), 'clubs');
     assert.equal(ledSuit(trick(wiz(), jes()), true), null); // no colour yet: anything goes
   });
-  test('right after the Wizard (no colour yet) anything may be played', () => {
+  test('right after the Sorcerer (no colour yet) anything may be played', () => {
     assert.equal(legalPlays(hand, trick(wiz()), { colourAfterWizardLead: true }).length, 4);
   });
-  test('official rule (off): after a Wizard lead nobody has to follow', () => {
+  test('official rule (off): after a Sorcerer lead nobody has to follow', () => {
     assert.equal(legalPlays(hand, trick(wiz(), num('hearts', 7)), { colourAfterWizardLead: false }).length, 4);
   });
-  test('the Wizard still wins the trick', () => {
+  test('the Sorcerer still wins the trick', () => {
     assert.equal(trickWinnerIndex(trick(wiz(), num('hearts', 7), num('hearts', 13)), 'spades'), 0);
   });
 });

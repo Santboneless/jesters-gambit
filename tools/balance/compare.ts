@@ -1,6 +1,6 @@
 // Balance comparison (X03): bots play whole games for each deck configuration, and the game metrics
 // (design notes §9) are averaged into one table. Bots are not people, so this is a first, cheap look:
-// it shows how the decks behave (bid spread, Wizard share, score spread), not how fun they are.
+// it shows how the decks behave (bid spread, Sorcerer share, score spread), not how fun they are.
 //
 //   node tools/balance/compare.ts            # 5 games per configuration, medium bots
 //   node tools/balance/compare.ts 10 hard    # 10 games, hard bots
@@ -54,7 +54,7 @@ function botGame(options: ConfigOptions, seed: number): GameMetrics {
 
 const pct = (x: number) => `${Math.round(x * 100)}%`;
 console.log(`\nBalance comparison: ${games} games per configuration, ${level} bots\n`);
-console.log('| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Wizard / trump / lead | Avg score spread | Leader changes |');
+console.log('| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Sorcerer / trump / lead | Avg score spread | Leader changes |');
 console.log('|---|---|---|---|---|---|---|---|');
 for (const { label, options } of CONFIGS) {
   const started = Date.now();

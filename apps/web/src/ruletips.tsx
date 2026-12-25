@@ -28,13 +28,13 @@ function basics(view: PlayerView): RuleTip[] {
   return [
     { title: 'Points', points: ['Bid how many tricks you will win.', <>Exactly right: <b className="pos">20 + 10 per trick</b>. Wrong: <b className="neg">−10 per trick</b> you were off.</>] },
     { title: 'Playing a card', points: [
-      'Follow the colour that was led if you can. Wizards and Jesters are always allowed.',
+      'Follow the colour that was led if you can. Sorcerers and Jesters are always allowed.',
       ...(c.mayTrumpInsteadOfFollowing ? ['You may also play trump, even if you could follow.'] : []),
       'If you have neither, play anything.',
-      c.colourAfterWizardLead ? 'If a Wizard or Jester opens the trick, the first coloured card after it is the one to follow.' : 'If a Wizard opens the trick, everyone may play any card.',
+      c.colourAfterWizardLead ? 'If a Sorcerer or Jester opens the trick, the first coloured card after it is the one to follow.' : 'If a Sorcerer opens the trick, everyone may play any card.',
     ] },
     { title: 'Who wins the trick', points: [
-      'The first Wizard. Without a Wizard the highest trump, then the highest card of the colour that was led. Jesters lose.',
+      'The first Sorcerer. Without a Sorcerer the highest trump, then the highest card of the colour that was led. Jesters lose.',
       view.trump.eachTrickLead ? "No fixed trump this round: in every trick the colour that was led is the one to beat." : 'The trump of this round is at the top of the screen.',
     ] },
   ];

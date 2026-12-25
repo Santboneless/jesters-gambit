@@ -6,8 +6,8 @@ import type { Card, PlayedCard, Suit } from './types.ts';
 /**
  * The suit players must follow in the current trick, or null if anything may be played.
  * - Jesters never set a suit; the first number card after leading Jesters does.
- * - A Wizard before any number card: by default (official rules) the trick is "free" for
- *   everyone. With `colourAfterWizardLead` (house rule, D-025) Wizards are skipped like
+ * - A Sorcerer before any number card: by default (official rules) the trick is "free" for
+ *   everyone. With `colourAfterWizardLead` (house rule, D-025) Sorcerers are skipped like
  *   Jesters, so the first coloured card played sets the colour to follow.
  */
 export function ledSuit(trick: readonly PlayedCard[], colourAfterWizardLead = false): Suit | null {
@@ -30,13 +30,13 @@ export type PlayOptions = {
    * Official rules (false): trump only when you have no card of the led suit.
    */
   mayTrumpInsteadOfFollowing?: boolean;
-  /** House rule: after a Wizard lead, the first coloured card still sets the colour to follow. */
+  /** House rule: after a Sorcerer lead, the first coloured card still sets the colour to follow. */
   colourAfterWizardLead?: boolean;
 };
 
 /**
  * Cards from `hand` that may legally be played on `trick`.
- * - Wizards and Jesters may always be played.
+ * - Sorcerers and Jesters may always be played.
  * - Holding the led suit: play that suit (or, with `mayTrumpInsteadOfFollowing`, a trump).
  * - Not holding the led suit: anything.
  */
@@ -55,7 +55,7 @@ export function isLegalPlay(card: Card, hand: readonly Card[], trick: readonly P
 
 /**
  * Index (into `trick`) of the winning card.
- * 1. The first Wizard wins.
+ * 1. The first Sorcerer wins.
  * 2. If every card is a Jester, the first Jester wins.
  * 3. Otherwise the highest trump wins; if no trump was played, the highest card of the led suit.
  */

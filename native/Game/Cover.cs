@@ -1,4 +1,4 @@
-// What lies over a page for a while and tells something: a boss's entrance and you against it (Entrance.cs), the Wizard
+// What lies over a page for a while and tells something: a boss's entrance and you against it (Entrance.cs), the Sorcerer
 // (Summon.cs). The page below changes while it is covered, so nothing jumps when it comes to light again. Any key or click
 // goes on. Everything but the cards and the words is painted on one coarse grid (Board), whole pixels as on the cards.
 namespace JestersGambit.Desktop;
@@ -16,7 +16,7 @@ public abstract class Cover(App app) {
     protected readonly Board Back = new(app.Draw), Front = new(app.Draw);
 
     /// <summary>
-    /// The one place that decides whether entrances are played: of the bosses, of the Wizard, and the versus screen.
+    /// The one place that decides whether entrances are played: of the bosses, of the Sorcerer, and the versus screen.
     /// Without them, as with less motion (D-111), you go straight on to the page or the table behind them.
     /// </summary>
     public static bool Wanted(App app) => !app.Calm;

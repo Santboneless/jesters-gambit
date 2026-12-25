@@ -4,7 +4,7 @@
 import { cardsInRound } from './config.ts';
 import type { CompletedTrick, GameState, RoundResult, Suit } from './types.ts';
 
-/** How a trick was won: by a Wizard, by a trump, by the led colour, or (all Jesters) by the first Jester. */
+/** How a trick was won: by a Sorcerer, by a trump, by the led colour, or (all Jesters) by the first Jester. */
 export type TrickWinKind = 'wizard' | 'trump' | 'lead' | 'jester';
 export type TrickWins = Record<TrickWinKind, number>;
 

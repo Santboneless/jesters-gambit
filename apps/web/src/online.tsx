@@ -421,7 +421,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             <span key={c.id} className="cardwrap"><LivingCard card={c} cue={cue % SHOWCASE.length === i ? cue : -1} /></span>
           ))}
         </div>
-        <p className="hero-line">{say("Bid exactly the tricks you'll win. Wizards always win, Jesters never do.")}</p>
+        <p className="hero-line">{say("Bid exactly the tricks you'll win. Sorcerers always win, Jesters never do.")}</p>
       </header>
 
       <div className={`choices ${invited ? 'invited' : ''}`}>

@@ -666,15 +666,15 @@
  },
  {
   "id": "wizard",
-  "name": "The Wizard",
+  "name": "The Sorcerer",
   "title": "who dealt the first card",
   "card": "wizard",
   "secret": true,
-  "strategy": "He thinks every card through and remembers them all. Expect Wizards everywhere, and do not celebrate when he falls: the worst comes after that.",
+  "strategy": "He thinks every card through and remembers them all. Expect Sorcerers everywhere, and do not celebrate when he falls: the worst comes after that.",
   "twists": [
    {
-    "title": "Eight Wizards",
-    "text": "The deck holds eight Wizards instead of four. Even your best card may not be safe."
+    "title": "Eight Sorcerers",
+    "text": "The deck holds eight Sorcerers instead of four. Even your best card may not be safe."
    },
    {
     "title": "Second life",
