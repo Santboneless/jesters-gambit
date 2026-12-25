@@ -36,15 +36,16 @@ jobs:
       - name: It starts as it does for a player
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
-          code=0; SDL_AUDIODRIVER=dummy timeout 10 ./out/JestersGambit.exe || code=$?
-          [ $code = 124 ] # still running after ten seconds, and only then stopped
+          code=0; SDL_AUDIODRIVER=dummy timeout 10 ./out/JestersGambit.exe 2>&1 | tee start.log || code=${PIPESTATUS[0]}
+          # Still running after ten seconds, and not because it is showing somebody what went wrong.
+          if [ $code != 124 ] || grep -i exception start.log; then exit 1; fi
       # Compiled as it runs (dotnet run) it finds Windows' own functions in another way than the finished program does.
       - name: And from the source, as for whoever works on it
         run: |
           dotnet build native/Game -c Debug -o dev && cp out/SDL2*.dll dev/
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-developer"
-          code=0; SDL_AUDIODRIVER=dummy timeout 20 ./dev/JestersGambit.exe || code=$?
-          [ $code = 124 ]
+          code=0; SDL_AUDIODRIVER=dummy timeout 20 ./dev/JestersGambit.exe 2>&1 | tee start.log || code=${PIPESTATUS[0]}
+          if [ $code != 124 ] || grep -i exception start.log; then exit 1; fi
       - name: It plays itself once through
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
@@ -77,8 +78,8 @@ jobs:
       - name: It starts as it does for a player
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
-          code=0; SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" timeout 10 ./out/JestersGambit || code=$?
-          [ $code = 124 ]
+          code=0; SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" timeout 10 ./out/JestersGambit 2>&1 | tee start.log || code=${PIPESTATUS[0]}
+          if [ $code != 124 ] || grep -i exception start.log; then exit 1; fi
       - name: It plays itself once through
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
