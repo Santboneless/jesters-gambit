@@ -23,6 +23,8 @@ const MODE_IDS = Object.keys(EXTRA_MODES) as ExtraMode[];
 /** Bids in a row, and days in a row, that are asked for. */
 const ROW = 10;
 const WEEK = 7;
+/** Bosses in one boss run (D-134). */
+const RUN = 3;
 const NINE = BOSSES.filter((b) => !b.secret);
 const LAST = BOSSES.find((b) => b.secret)!;
 
@@ -52,6 +54,9 @@ export const ACHIEVEMENTS = [
   { id: 'nine', name: 'The long road', how: 'Beat all nine bosses of story mode.' },
   { id: 'stars', name: 'Hardly a scratch', how: 'Beat a boss on Hard or Challenge with three stars.' },
   { id: 'secret', name: 'A new head for the hat', how: 'Beat the one who came after the nine.', hint: 'Beat all nine bosses, and stay in your seat.' },
+  { id: 'run', name: 'Just one more', how: 'Beat 3 bosses in one boss run.' },
+  { id: 'close', name: 'All according to plan', how: 'In a boss run, win a battle with 10 life or less left.' },
+  { id: 'road', name: 'No time to sit down', how: 'Beat all nine bosses in one boss run.' },
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
   { id: 'friends', name: 'Real people', how: 'Finish an online game with a friend at the table.' },
@@ -100,6 +105,8 @@ export type Past = {
   streak: { now: number; best: number };
   /** The daily deals that are still known. */
   days: readonly { hits: number; rounds: number }[];
+  /** The most bosses beaten in one boss run. */
+  run?: number;
 };
 
 const beaten = (past: Past, id: BossId) => Object.values(past.story[id]?.stars ?? {}).some((n) => n > 0);
@@ -119,6 +126,8 @@ export function proven(past: Past): AchievementId[] {
     nine: NINE.every((b) => bosses.includes(b)),
     secret: bosses.includes(LAST),
     stars: BOSSES.some((b) => (past.story[b.id]?.stars.hard ?? 0) >= 3 || (past.story[b.id]?.stars.challenge ?? 0) >= 3),
+    run: (past.run ?? 0) >= RUN,
+    road: (past.run ?? 0) >= NINE.length,
     week: past.streak.best >= WEEK,
     friends: stats.people.games > 0,
     rival: stats.people.wins > 0,
@@ -138,8 +147,11 @@ export type Seen = {
   bots?: readonly BotLevel[];
   /** Rounds in which a bot played for you while you were away: nothing in them is yours. */
   botRounds?: readonly number[];
-  /** Story mode. `stars`: null while the battle goes on, 0 if it is lost. */
-  battle?: { boss: BossId; level: Difficulty; stars: number | null };
+  /**
+   * Story mode. `stars`: null while the battle goes on, 0 if it is lost. On a boss run also how many bosses are beaten in it,
+   * with this one as soon as it is, and the life you have left.
+   */
+  battle?: { boss: BossId; level: Difficulty; stars: number | null; run?: { beaten: number; life: number } };
   /** The daily deal that counts. `streak`: the days in a row, with this one as soon as it is over. */
   daily?: { streak: Past['streak'] | null };
 };
@@ -209,6 +221,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
       add('comeback', won && !battle && team === null && history.length >= 4 && history.some((r, i) => i + 1 >= history.length / 2 && i + 1 < history.length && behind(r)));
       add('hard', won && !battle && (seen.bots?.length ?? 0) >= 3 && seen.bots!.length === seats - 1 && seen.bots!.every((l) => l === 'hard'));
       add('daily', won && !!seen.daily);
+      add('close', won && !!battle?.run && battle.run.life <= 10);
     }
   }
   add('start', over);
@@ -217,7 +230,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   add('rival', won && seen.against === 'people');
 
   const stars = battle?.stars ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
-  const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story };
+  const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, battle?.run?.beaten ?? 0) };
   const next = put(a, [...got, ...proven(now)], seen.id, over && !battle ? modes : []);
   return next.modes.length === MODE_IDS.length ? put(next, ['modes'], seen.id) : next;
 }
@@ -231,6 +244,7 @@ export function wayTo(id: AchievementId, a: Achieved, past: Past): Way | null {
     case 'row': return way(past.stats.row, ROW);
     case 'week': return way(past.streak.now, WEEK);
     case 'nine': return way(NINE.filter((b) => beaten(past, b.id)).length, NINE.length);
+    case 'road': return way(past.run ?? 0, NINE.length);
     case 'modes': return { ...way(a.modes.length, MODE_IDS.length), left: MODE_IDS.filter((m) => !a.modes.includes(m)).map((m) => EXTRA_MODES[m]) };
     default: return null;
   }

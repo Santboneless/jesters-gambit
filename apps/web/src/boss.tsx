@@ -3,6 +3,7 @@
 // battle live in the engine (boss.ts); here are the screens: choose a boss, meet it, fight it at the normal table.
 import type { OpenRules } from './rules.tsx';
 import { useEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
 import {
   BOSSES,
   BOSS_ID,
@@ -37,6 +38,7 @@ import { play } from './fx/audio.ts';
 import { lifeEffect } from './fx/cardfx.ts';
 import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
+import type { MenuOptions } from './menu.tsx';
 import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
 import { storage } from './platform.ts';
@@ -54,7 +56,7 @@ const store = storage;
 const WIZARD = BOSSES.find((b) => b.secret)!;
 const sheOf = (b: Boss) => (PACKS[chosenLook()]?.bosses?.[b.id]?.she ? { she: true } : {});
 
-const LEVELS: Record<Difficulty, { name: string; text: string }> = {
+export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
   easy: { name: 'Easy', text: 'The bosses think less, and you have more life.' },
   medium: { name: 'Medium', text: 'The story as it is meant to be.' },
   hard: { name: 'Hard', text: 'The bosses remember every card and go for you.' },
@@ -82,7 +84,7 @@ function LevelPicker({ level, onChange }: { level: Difficulty; onChange: (d: Dif
 // ---- small pieces -----------------------------------------------------------------------------
 const pick = (lines: readonly string[]) => lines[Math.floor(Math.random() * lines.length)] ?? '';
 
-function Stars({ n, label = true }: { n: number; label?: boolean }) {
+export function Stars({ n, label = true }: { n: number; label?: boolean }) {
   return (
     <span className="stars" {...(label ? { role: 'img', 'aria-label': `${n} of 3 stars` } : { 'aria-hidden': true })}>
       {[1, 2, 3].map((i) => (
@@ -93,6 +95,19 @@ function Stars({ n, label = true }: { n: number; label?: boolean }) {
     </span>
   );
 }
+
+/** How a boss arrives, with a greeting: at full length the first time, short from then on. */
+export type Arrival = { boss: Boss; from: Element | null; short: boolean; line: string };
+export function arrive(b: Boss, from: Element | null = null): Arrival {
+  const met = (store.get(MET_KEY) ?? '').split(' ');
+  if (!met.includes(b.id)) store.set(MET_KEY, [...met, b.id].join(' ').trim());
+  return { boss: b, from, short: met.includes(b.id), line: pick(inCostume(b).lines.greet) };
+}
+/** The Wizard comes out of the cards of the nine. From then on he doesn't come by himself any more. */
+export function SecretEntrance({ onDone }: { onDone: () => void }) {
+  return <Summon mode="appear" cards={NINE.map(bossCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); onDone(); }} />;
+}
+export const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
 
 // ---- the mode ---------------------------------------------------------------------------------
 /** `onExit`: to the home page. `onBack`: to the solo page. */
@@ -106,7 +121,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const [battle, setBattle] = useState(0);
   const [summon, setSummon] = useState(false);
   /** A boss was chosen: its entrance lies over the page, which becomes the boss's own as soon as it is covered. */
-  const [entering, setEntering] = useState<{ boss: Boss; from: Element | null; short: boolean; line: string } | null>(null);
+  const [entering, setEntering] = useState<Arrival | null>(null);
   /** Fight was pressed: you against the boss, once per boss and visit; the table is laid out below. */
   const [versus, setVersus] = useState<BossId | null>(null);
   const [fought] = useState(() => new Set<BossId>());
@@ -115,9 +130,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
 
   const meet = (b: Boss | null, from: Element | null = null) => {
     if (!b || b.secret || reducedMotion()) { setEntering(null); setChosen(b?.id ?? null); setBattle(0); return; }
-    const met = (store.get(MET_KEY) ?? '').split(' ');
-    setEntering({ boss: b, from, short: met.includes(b.id), line: pick(inCostume(b).lines.greet) });
-    if (!met.includes(b.id)) store.set(MET_KEY, [...met, b.id].join(' ').trim());
+    setEntering(arrive(b, from));
   };
   // Back, one page at a time (a battle has its Menu).
   useKeys({ Escape: () => (boss && battle ? false : boss ? meet(null) : onBack()) });
@@ -130,7 +143,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     <BossEntrance key={`enter-${entering.boss.id}`} boss={inCostume(entering.boss)} card={bossCard(entering.boss)} from={entering.from} line={entering.line} short={entering.short}
       onCover={() => { setChosen(entering.boss.id); setBattle(0); }} onDone={() => setEntering(null)} />
   ) : versus ? (
-    <Versus boss={bossAt(inCostume(bossById(versus)), level)} card={bossCard(bossById(versus))} you={loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You'}
+    <Versus boss={bossAt(inCostume(bossById(versus)), level)} card={bossCard(bossById(versus))} you={yourName()}
       onCover={() => setBattle(1)} onDone={() => setVersus(null)} />
   ) : null;
   /** The nine are beaten: he comes by himself, once. After that he waits on the list. */
@@ -138,7 +151,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const callWizard = () => { meet(null); setSummon(true); };
   useEffect(() => { if (!chosen && secretWaits) callWizard(); }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  if (summon) return <Summon mode="appear" cards={NINE.map(bossCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); setSummon(false); meet(WIZARD); }} />;
+  if (summon) return <SecretEntrance onDone={() => { setSummon(false); meet(WIZARD); }} />;
   if (boss && battle) {
     const after = boss.secret ? undefined : NINE[NINE.findIndex((b) => b.id === boss.id) + 1];
     const next = after && isOpen(progress, after) ? { label: 'Next boss', go: () => meet(after) } : secretWaits ? { label: 'Who is there?', go: callWizard } : null;
@@ -223,12 +236,14 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
 }
 
 /** Before the battle: who it is, how it plays, what its own rules do. */
-function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, onSummon }: {
+export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 0, run, onFight, onBack, onSummon }: {
   /** Its entrance is still on: the card isn't on the page yet. After the long one it has already shown what it can do. */
   arriving: 'long' | 'short' | null;
   /** The greeting it came with. */
   said?: string;
-  boss: Boss; level: Difficulty; onLevel: (d: Difficulty) => void; stars: number; onFight: () => void; onBack: () => void;
+  boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
+  /** On a boss run (D-134): how it stands, instead of the choice of a difficulty, and what the way back is called. */
+  run?: { head: ReactNode; back: string };
   /** The Wizard: his entrance again. */
   onSummon?: () => void;
 }) {
@@ -249,16 +264,17 @@ function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, on
         <span className="cardwrap"><LivingCard card={bossCard(boss)} delay={250} cue={cue} fx /></span>
       </button>
       <div className="boss-about">
+        {run?.head}
         <h1>{boss.name} <span className="boss-title">{boss.title}</span></h1>
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
         {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}
         <p><b>Life</b>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</p>
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
-        <LevelPicker level={level} onChange={onLevel} />
+        {onLevel && <LevelPicker level={level} onChange={onLevel} />}
         <div className="row setup-actions">
           <button className="primary" ref={fightRef} onClick={onFight}>Fight</button>
-          <button onClick={onBack}>All bosses</button>
+          <button onClick={onBack}>{run?.back ?? 'All bosses'}</button>
           {stars > 0 && <Stars n={stars} />}
         </div>
       </div>
@@ -271,7 +287,7 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 function newBattle(boss: Boss): GameState {
-  const name = loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
+  const name = yourName();
   return createBattle(boss, name, randomSeed(), Math.floor(Math.random() * battlePlayers(boss, name).length));
 }
 
@@ -289,8 +305,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const [paused, setPaused] = useState(false);
   /** The dice duel after a draw, once it has begun (the card game may have a tie of its own: that one doesn't count). */
   const [dice, setDice] = useState(false);
-  const diceWinner = dice ? (game.duel?.winner ?? null) : null;
-  const battle = battleState(boss, game.history, diceWinner);
+  const battle = battleState(boss, game.history, dice ? (game.duel?.winner ?? null) : null);
   const over = battle.winner !== null;
   // A draw: you and the boss roll for it.
   if (battle.draw && !dice) {
@@ -316,7 +331,6 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   }, [key, paused, over]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const [id] = useState(newGameId);
-  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
   // Written down once, as soon as it is decided.
   useEffect(() => {
     if (over) onEnd(battleStars(battle));
@@ -334,6 +348,59 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     if (r.ok) setGame(r.state);
   };
 
+  const won = battle.winner === 'you';
+  return (
+    <BattleView
+      {...{ boss, level, id, game, dice, error, onRules }}
+      onAction={act}
+      onNextRound={nextRound}
+      menu={{
+        title: `Battle: ${boss.name}, ${LEVELS[level].name}`,
+        again: { label: 'Restart battle', title: 'Restart this battle?', message: `You start again from round 1 against ${boss.name}, with full life and fresh cards. It doesn't count as a loss.` },
+        onNewGame: onAgain,
+        onMainMenu: onExit,
+        ...(over ? {} : { leaveMessage: "This battle ends and can't be continued." }),
+        onOpenChange: setPaused,
+      }}
+      end={
+        <>
+          {won && <Stars n={battleStars(battle)} />}
+          <div className="row center">
+            {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
+            <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
+            {!won && next && <button onClick={next.go}>{next.label}</button>}
+            <button onClick={onList}>All bosses</button>
+          </div>
+        </>
+      }
+    />
+  );
+}
+
+/** The table of a battle as it stands, for the story and for a boss run (D-134), which keep their battles in their own ways. */
+export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, end, tip, run, onRules }: {
+  boss: Boss; level: Difficulty;
+  /** Of this battle, for the statistics. */
+  id: string;
+  game: GameState;
+  /** You and the boss roll for a draw. */
+  dice: boolean;
+  error: string | null;
+  onAction: (a: ClientAction) => void; onNextRound: () => void;
+  menu: Omit<MenuOptions, 'onRules' | 'onOpenChange'> & { onOpenChange: (open: boolean) => void };
+  /** Under the result: how it goes on. */
+  end: ReactNode;
+  /** One more page of rules. */
+  tip?: RuleTip;
+  /** On a boss run: the bosses beaten in it, this one included as soon as it is. */
+  run?: number;
+  onRules: OpenRules;
+}) {
+  const diceWinner = dice ? (game.duel?.winner ?? null) : null;
+  const battle = battleState(boss, game.history, diceWinner);
+  const over = battle.winner !== null;
+  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
+
   // The names go with the look, also when it is changed during the battle.
   const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
   const seen = getPlayerView(game, YOU_ID);
@@ -342,7 +409,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: dice ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
   const by = dice ? ', by the dice' : '';
-  const tips = battleTips(boss, level);
+  const tips = [...battleTips(boss, level), ...(tip ? [tip] : [])];
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);
@@ -351,20 +418,12 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
     {rise && <Summon mode="rise" cards={[]} name={boss.name} {...sheOf(boss)} quote={PACKS[chosenLook()]?.bosses?.[boss.id]?.rise ?? 'Enough! From now on no hand stays where it was dealt, and every blow lands harder.'} onDone={() => setRise(false)} />}
     <GameTable
       view={view}
-      onAction={act}
+      onAction={onAction}
       error={error}
-      record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null } }}
+      record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
-      menu={{
-        title: `Battle: ${boss.name}, ${LEVELS[level].name}`,
-        again: { label: 'Restart battle', title: 'Restart this battle?', message: `You start again from round 1 against ${boss.name}, with full life and fresh cards. It doesn't count as a loss.` },
-        onNewGame: onAgain,
-        onRules: () => onRules('base'),
-        onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: "This battle ends and can't be continued." }),
-        onOpenChange: setPaused,
-      }}
-      banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={setPaused} />}
+      menu={{ ...menu, onRules: () => onRules('base') }}
+      banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
@@ -372,7 +431,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       roundOverExtra={
         <>
           <Damage battle={battle} boss={boss} />
-          <button className="primary next-round-btn" autoFocus onClick={nextRound}>
+          <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
             Next round: deal {game.round + 1} cards
           </button>
         </>
@@ -380,13 +439,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       gameOverExtra={
         <div className="battle-end">
           <Damage battle={battle} boss={boss} />
-          {won && <Stars n={battleStars(battle)} />}
-          <div className="row center">
-            {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
-            <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
-            {!won && next && <button onClick={next.go}>{next.label}</button>}
-            <button onClick={onList}>All bosses</button>
-          </div>
+          {end}
         </div>
       }
     />
