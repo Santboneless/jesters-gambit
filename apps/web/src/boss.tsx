@@ -41,6 +41,7 @@ import type { RuleTip } from './ruletips.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
+import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
@@ -420,7 +421,7 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       error={error}
       record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
-      menu={{ ...menu, onRules: () => onRules('base') }}
+      menu={{ ...menu, onRules: () => onRules('base'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
       banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}

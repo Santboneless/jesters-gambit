@@ -74,8 +74,8 @@ export class Snd {
   private readonly ctx: BaseAudioContext;
   private readonly dry: GainNode;
   private readonly room: GainNode;
-  constructor(ctx: BaseAudioContext, out: AudioNode, card: Card, start: number, volume: number, pan: number) {
-    const move = moveOf(card);
+  /** `move`: the clock it goes by, if that is not the card's own show (an emote). */
+  constructor(ctx: BaseAudioContext, out: AudioNode, card: Card, start: number, volume: number, pan: number, move: { ms: number; hit: number } = moveOf(card)) {
     this.ctx = ctx;
     this.ms = move.ms;
     this.hit = move.ms * move.hit;

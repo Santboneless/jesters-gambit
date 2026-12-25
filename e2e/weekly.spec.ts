@@ -185,7 +185,7 @@ test('a week that was won brings its achievement, once', async ({ browser }) => 
 });
 
 for (const look of ['medieval', 'clockwork']) {
-  test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, async ({ browser }) => {
+  test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, look === 'medieval' ? { tag: '@quick' } : {}, async ({ browser }) => {
     const longest = weekWith('six colours and sword');
     for (const [width, height] of [[320, 568], [390, 844], [667, 331], [844, 390]] as const) {
       const page = await openPage(browser, evening(longest, 0), { viewport: { width, height }, hasTouch: true }, look);

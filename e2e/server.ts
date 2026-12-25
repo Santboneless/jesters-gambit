@@ -9,10 +9,10 @@ const ENTRY = resolve(import.meta.dirname, '../apps/server/src/index.ts');
 
 export type TestServer = {
   url: string;
+  /** Where it saves its rooms; a test may change them while the server is down. */
+  roomsFile: string;
   /** Kills the process at once, like a crash: nothing gets a chance to save. */
   crash(): Promise<void>;
-  /** Where it keeps the rooms. A test may change something in it between crash and restart. */
-  roomsFile: string;
   /** Starts the server again on the same port with the same rooms file. */
   restart(): Promise<void>;
   stop(): Promise<void>;
@@ -33,6 +33,8 @@ export async function startServer(port: number): Promise<TestServer> {
     let log = '';
     proc.stdout?.on('data', (d) => (log += d));
     proc.stderr?.on('data', (d) => (log += d));
+    const mine = proc;
+    mine.once('exit', (code, signal) => { if (proc === mine) console.error(`The game server ended by itself (${code ?? signal}):\n${log.slice(-4000)}`); });
     for (let i = 0; i < 100; i++) {
       try {
         if ((await fetch(`${url}/health`)).ok) return;

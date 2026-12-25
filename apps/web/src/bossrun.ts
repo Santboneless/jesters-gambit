@@ -10,7 +10,7 @@ import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { storage } from './platform.ts';
 
-/** One difficulty for everybody, so that runs can be compared. How far one comes: docs/BALANCE.md §6. */
+/** One difficulty for everybody, so that runs can be compared. How far one comes: docs/BALANCE.md §7. */
 export const RUN_LEVEL: Difficulty = 'medium';
 /** The order of the story: it gets harder almost step by step. The secret one comes after the nine, as there. */
 export const ROAD: readonly Boss[] = BOSSES;

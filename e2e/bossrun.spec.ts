@@ -145,7 +145,7 @@ test('a boss run from the start over a win to a loss: saved after every move, be
   await expect(button(page, 'Start a run')).toBeVisible();
 });
 
-test('one life: a reload before the last card ends the same way, and a second window can not play on', async ({ browser }) => {
+test('one life: a reload before the last card ends the same way, and a second window can not play on', { tag: '@quick' }, async ({ browser }) => {
   const before = playOut(startRun(NOTHING, 1, SEED + 1), false).before.run;
   const best = { bosses: 4, points: 500 };
   const ctx = await profile(browser, { ...NOTHING, run: before, best });

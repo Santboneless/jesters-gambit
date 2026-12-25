@@ -28,7 +28,7 @@ export const mix = (name: string, ...parts: Part[]): Mix => ({
 });
 /**
  * One after the other, a week each. All from "Additional game modes and options", never more than two at once, and two weeks
- * in a row have none in common. Every one was measured (tools/balance/weekly.ts, BALANCE.md §7): good play pays in all of
+ * in a row have none in common. Every one was measured (tools/balance/weekly.ts, BALANCE.md §8): good play pays in all of
  * them. By the numbers only the first two of these had to stay out; the rest would be too much for people, not for bots:
  * - half-blind with six colours: only two bids in five come true, the rest is guessing
  * - half-blind with chaos: good play pays least, because you guess at a hand that somebody else has to play

@@ -26,8 +26,8 @@ let held: { dir: Arrow; pad: number; next: number; place: unknown[] } | null = n
 // ---- what is on the screen ---------------------------------------------------------------------------
 const inGame = (): boolean => document.body.classList.contains('in-game');
 const lastOf = (sel: string): HTMLElement | undefined => [...document.querySelectorAll<HTMLElement>(sel)].filter((e) => e.getClientRects().length > 0).at(-1);
-/** What lies on top and has the buttons to itself: a dialog, the open sound panel, a question; otherwise the page. */
-const scope = (): HTMLElement => lastOf('.modal') ?? lastOf('.sound-ctl.open, .sound-tool.open') ?? lastOf('.intro-meet, .summon, .guide-nav.open') ?? document.body;
+/** What lies on top and has the buttons to itself: a dialog, the open sound panel, the open chat, a question; otherwise the page. */
+const scope = (): HTMLElement => lastOf('.modal') ?? lastOf('.sound-ctl.open, .sound-tool.open') ?? lastOf('.chat-panel') ?? lastOf('.intro-meet, .summon, .guide-nav.open') ?? document.body;
 const TYPED = 'textarea, input:not([type=checkbox], [type=radio], [type=range])';
 const things = (box: HTMLElement): HTMLElement[] =>
   [...box.querySelectorAll<HTMLElement>('button, a[href], select, input, textarea, [tabindex="0"]')].filter((e) => ready(e) && !e.closest('[inert]') && getComputedStyle(e).visibility !== 'hidden');

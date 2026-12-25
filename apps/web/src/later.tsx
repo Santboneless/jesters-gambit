@@ -21,6 +21,8 @@ export const PARTS = {
   stats: part(() => import('./statspage.tsx')),
   table: part(() => import('./table.tsx')),
   rules: part(() => import('./rules.tsx')),
+  chat: part(() => import('./chat.tsx')),
+  ranked: part(() => import('./ranked.tsx')),
 };
 /** Loads parts one after the other before they are needed. If that fails, it shows when one of them is opened. */
 export const fetchEarly = (...parts: Part<unknown>[]): void => {
@@ -90,6 +92,23 @@ async function mendLater(): Promise<void> {
   mending = true;
   for (let files = partFiles(); (files = await forgetFailures(files)).length;) await pause(LATER_MS);
   mending = false;
+}
+
+/**
+ * A part beside others that can do without it: nothing until it is there, and if it doesn't come, another try a little later.
+ * In Chromium that is no use (see above): there it comes when the page is loaded again, and in an online game nothing is lost by that.
+ */
+export function Soon<M>({ part, children }: { part: Part<M>; children: (loaded: M) => ReactNode }) {
+  const [there, setThere] = useState(part.now !== null);
+  useEffect(() => {
+    if (part.now) return setThere(true);
+    let here = true;
+    let again = 0;
+    const get = () => { part.load().then(() => here && setThere(true), () => { if (here) again = window.setTimeout(get, LATER_MS); }); };
+    get();
+    return () => { here = false; clearTimeout(again); };
+  }, [part]);
+  return there && part.now ? children(part.now) : null;
 }
 
 type Props<M> = {

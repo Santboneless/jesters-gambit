@@ -44,6 +44,7 @@ import type { RuleTip } from './ruletips.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
 import { newGameId } from './stats.ts';
+import { SoloEmotes } from './soloemotes.tsx';
 
 const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
@@ -107,6 +108,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
         onOpenChange: setPaused,
+        beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={() => act({ type: 'startNextRound' })}>Next round</button>

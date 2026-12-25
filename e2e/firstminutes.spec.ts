@@ -73,7 +73,7 @@ test('knows no such games (D-143): the first trick is won after five clicks, and
   await expect(page.getByRole('heading', { name: /Free play/ })).toBeVisible();
 });
 
-test('knows such games (D-143): a first card after four clicks, against two easy bots, and you never wait for the others first', async ({ browser }) => {
+test('knows such games (D-143): a first card after four clicks, against two easy bots, and you never wait for the others first', { tag: '@quick' }, async ({ browser }) => {
   const { page, clicks } = await newcomer(browser);
   await page.goto(server.url);
   await button(page, 'Play').click();
@@ -129,8 +129,8 @@ test('invited on a phone (D-143): a name and one button, the rules while waiting
   await expect(page.locator('body')).toHaveClass(/game-screen/);
   await expect(page.getByText('Lesson 1 / 7')).toBeAttached();
   await button(host.page, /^Start game with 3/).click();
-  await expect(page.locator('.round')).toContainText('Round 1 / 20');
   await expect(page.getByText('Lesson 1 / 7')).toHaveCount(0);
+  await expect(page.locator('.round')).toContainText('Round 1 / 20');
   await page.setViewportSize({ width: 844, height: 390 });
   // What you open during a game stays open.
   await button(page, /Menu/).click();

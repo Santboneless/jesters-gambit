@@ -46,13 +46,13 @@ const constant = (file, name) => run(file, [name], () => module_({}))[name];
 /** These are drawn by the C# version itself; everything else is opened until only plain elements are left. */
 const OWN = ['Section', 'Shot', 'Played', 'MiniSeat', 'TrumpBox', 'PixelCard', 'MiniCard', 'Seal', 'KeyList', 'Spoken'];
 const named = (x, name) => typeof x?.type === 'function' && x.type.name === name;
-/** The elements inside, components opened, without the empty places React allows. */
+/** The elements inside, components opened, without the empty places React allows and without what only the browser has (chat, ranked play). */
 function inside(x) {
-  return [x].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== true && c !== '')
+  return [x].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== true && c !== '' && !is(c, 'browser-only'))
     .flatMap((c) => (typeof c === 'object' && typeof c.type === 'function' && !OWN.includes(c.type.name) ? inside(c.type(c.props)) : [c]));
 }
 const kids = (x) => inside(x.props.children);
-const is = (x, cls) => typeof x === 'object' && (x.props.className ?? '').split(' ').includes(cls);
+const is = (x, cls) => typeof x === 'object' && (x.props?.className ?? '').split(' ').includes(cls);
 /** Every element of the tree that fits. */
 const all = (x, fits) => inside(x).flatMap((c) => (typeof c !== 'object' ? [] : [...(fits(c) ? [c] : []), ...all(c.props.children, fits)]));
 const one = (x, fits, what) => { const f = all(x, fits)[0]; if (!f) throw new Error(`the web page has no ${what} any more`); return f; };

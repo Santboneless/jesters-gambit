@@ -301,10 +301,13 @@ test('a change is written at once when nothing was written just before, and many
   await new Promise((r) => setTimeout(r, 20));
   assert.equal(asked, 1);
   assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).rooms, []);
-  // Hundreds of changes in a row are still only a few writes.
+  // Hundreds of changes in a row are still only a few writes. The pause is 20 times as long as a write took, so a write has to take
+  // a time we know: on a fast disk it is over in a fifth of a millisecond, and then 76 writes in 400 ms are right.
+  store.snapshot = () => { asked++; const from = performance.now(); while (performance.now() - from < 5); return []; };
+  asked = 0;
   const until = Date.now() + 400;
   while (Date.now() < until) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
-  assert.ok(asked < 60, `${asked} writes`);
+  assert.ok(asked >= 2 && asked <= 6, `${asked} writes`);
 });
 
 describe('a flickering line holds nobody up (D-142)', () => {

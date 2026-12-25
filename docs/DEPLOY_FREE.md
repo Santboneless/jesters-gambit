@@ -22,7 +22,7 @@ Render reads [render.yaml](../render.yaml) (a "Blueprint") and sets everything u
 5. Wait for the first build (about 3 to 5 minutes). Click the service to watch the log; when it shows `Jester's Gambit server running` and the status turns **Live**, it is ready.
 6. Open the address at the top of the service page (`https://<name>.onrender.com`). Send that link to your friends, or create a room and use **Copy invite link** as usual.
 
-**Updates:** every push to the chosen branch deploys again by itself (about 3 minutes). To stop that, set `autoDeployTrigger: off` in `render.yaml`, or change **Auto-Deploy** in the service's **Settings**; then deploy with **Manual Deploy** → **Deploy latest commit**.
+**Updates:** what is merged into the chosen branch is deployed by itself (about 3 minutes), but only when all of GitHub's tests are green (D-155, about 7 minutes more): a merge that breaks something never reaches the players. A service that was made by hand, or before 25 December 2026, needs one click for that: **Settings** → **Auto-Deploy** → **After CI Checks Pass**. To stop deploying by itself, choose **Off** there, or set `autoDeployTrigger: off` in `render.yaml`; then deploy with **Manual Deploy** → **Deploy latest commit**.
 
 ### What the wake-up looks like
 
@@ -32,7 +32,7 @@ After 15 minutes without anyone connected, Render puts the service to sleep. The
 
 - **Sleep:** after 15 minutes without incoming requests or WebSocket messages. An open game counts as activity (see above), so a game in progress never falls asleep.
 - **750 free hours per month** for all your free services together. One service that sleeps whenever nobody plays stays far below that.
-- **No disk:** saved rooms (`rooms.json`, in `/tmp`) are lost when the service sleeps or is redeployed. That only affects rooms nobody is using: while anyone is connected the service stays awake and keeps them. Avoid pushing updates during a game night, since a redeploy restarts the server.
+- **No disk:** saved rooms (`rooms.json`, in `/tmp`) are lost when the service sleeps or is redeployed. That only affects rooms nobody is using: while anyone is connected the service stays awake and keeps them. Avoid pushing updates during a game night, since a redeploy restarts the server. **Ranked play's ratings go the same way** (`ratings.json`, beside the rooms): on the free plan everybody starts at 1200 again after every sleep. Fly.io keeps them ([DEPLOY.md](DEPLOY.md)).
 - **Small machine** (0.1 CPU, 512 MB): plenty for a few rooms of friends.
 
 ## Option 2: Koyeb (alternative)
@@ -48,7 +48,7 @@ Koyeb's free instance sleeps after an hour without traffic and wakes within seco
 7. **Environment variables:** add `ROOMS_FILE` = `/tmp/rooms.json` (the free instance has no volume).
 8. Give the service a name and click **Deploy**. When the status is **Healthy**, open the `https://<name>-<org>.koyeb.app` address shown on the service page.
 
-Limits (checked December 2026; see koyeb.com/pricing): one free instance per account with 512 MB of memory; it sleeps after 1 hour without traffic or open connections and wakes within seconds on the next visit; saved rooms are lost on sleep or redeploy, as on Render.
+Limits (checked December 2026; see koyeb.com/pricing): one free instance per account with 512 MB of memory; it sleeps after 1 hour without traffic or open connections and wakes within seconds on the next visit; saved rooms and the ratings of ranked play are lost on sleep or redeploy, as on Render.
 
 ## Always on?
 
