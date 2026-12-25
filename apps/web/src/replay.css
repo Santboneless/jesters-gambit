@@ -1,6 +1,6 @@
 /* The trick that decided the game (replay.tsx, D-136). With the results: one line, its button beside it. */
 .deciding { margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px 12px; line-height: 1.15; }
-.deciding > span { min-width: 0; overflow-wrap: anywhere; }
+.deciding > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
 .overlay-panel .deciding > button { flex: none; padding: 2px 12px 3px; font-size: 0.9em; }
 @media (pointer: coarse) { .overlay-panel .deciding > button { min-height: 40px; } }
 @media (max-width: 640px), (max-height: 520px) { .deciding { font-size: 17px; } }
@@ -36,4 +36,9 @@
   .modal.replay .table.game .actionbar .action-main > :is(h2, p) { max-width: 100%; flex: none; line-height: 1.1; }
   .modal.replay .table.game .actionbar .action-main > h2 { font-size: 18px; min-height: 0; }
   .modal.replay .table.game .actionbar .action-main > p { font-size: 15px; }
+}
+/* Low, wide windows (low.css, D-141): the words stand beside your card, both lines from the left. The table is as wide as their row, or they would lie under the card. */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
+  .replay .actionbar .action-main { align-items: flex-start; }
+  .modal.replay .table.game > .arena { max-width: none; }
 }

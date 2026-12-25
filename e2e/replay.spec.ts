@@ -3,7 +3,7 @@
 // LOOK=clockwork takes the other theme.
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Locator, Page } from '@playwright/test';
 import { getPlayerView, sortHand, turningPoint } from '@wizard/game-engine';
 import type { PlayerView } from '@wizard/game-engine';
 import { YOU, newDaily, nextStep, yourMove } from '../apps/web/src/daily.ts';
@@ -156,29 +156,33 @@ test('a game that no single trick decided says nothing', async ({ browser }) => 
   await expect(line(page)).toHaveCount(0);
 });
 
-test('by touch, in every window: the results keep their buttons, and the trick, its words and both buttons are in sight', async ({ browser }) => {
-  const page = await openPage(browser, SKIP, { viewport: { width: 320, height: 568 }, hasTouch: true });
+// Phones play on their side (D-141); narrow windows with a mouse stay as they are.
+const SIDEWAYS = [[844, 390], [667, 375]] as const;
+for (const touch of [true, false]) test(`${touch ? 'by touch, on phones on their side' : 'by mouse, in every window'}: the results keep their buttons, and the trick, its words and both buttons are in sight`, async ({ browser }) => {
+  const press = (what: Locator) => (touch ? what.tap() : what.click());
+  const page = await openPage(browser, SKIP, touch ? { viewport: { width: 844, height: 390 }, hasTouch: true } : {});
   await playDay(page, JESTER_DAY);
   const wrong: string[] = [];
-  for (const [width, height] of WINDOWS) {
+  for (const [width, height] of touch ? SIDEWAYS : [...WINDOWS, [1366, 585] as const]) {
     await page.setViewportSize({ width, height });
     await expect(line(page)).toBeAttached();
     for (const w of await unreachable(page, [{ what: '.deciding > button', how: 'scrolls' }, { what: '.overlay-foot .row button', how: 'now' }])) wrong.push(`${width}x${height} ${w}`);
     await watch(page).scrollIntoViewIfNeeded();
-    await shot(page, `${width}x${height}-line`);
-    await watch(page).tap();
+    await shot(page, `${width}x${height}${touch ? '-touch' : ''}-line`);
+    await press(watch(page));
     await expect(shown(page)).toContainText(/Otherwise .* would have won/);
     for (const w of await unreachable(page, [{ what: '.replay h2', how: 'now' }, { what: '.replay .hand button', how: 'now' }])) wrong.push(`${width}x${height} ${w}`);
-    // Every card: in the window, and not under the words.
+    // Every card: in the window, and not under the words. In low, wide windows (D-141) the words stand beside the cards and touch none.
     const hidden = await page.evaluate(() => {
       const words = document.querySelector('.replay h2')!.getBoundingClientRect();
+      const share = matchMedia('(min-aspect-ratio: 13/10) and (max-height: 760px)').matches ? 0 : 0.5;
       return [...document.querySelectorAll('.replay .trick figure .cardwrap')].map((c) => c.getBoundingClientRect())
         .filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight || r.width < 16
-          || (Math.min(r.right, words.right) - Math.max(r.left, words.left) > r.width / 2 && Math.min(r.bottom, words.bottom) - Math.max(r.top, words.top) > r.height / 2)).length;
+          || (Math.min(r.right, words.right) - Math.max(r.left, words.left) > r.width * share && Math.min(r.bottom, words.bottom) - Math.max(r.top, words.top) > r.height * share)).length;
     });
     if (hidden) wrong.push(`${width}x${height}: ${hidden} cards can't be seen`);
-    await shot(page, `${width}x${height}-trick`);
-    await shown(page).getByRole('button', { name: 'Close' }).tap();
+    await shot(page, `${width}x${height}${touch ? '-touch' : ''}-trick`);
+    await press(shown(page).getByRole('button', { name: 'Close' }));
     await expect(shown(page)).toHaveCount(0);
   }
   expect(wrong).toEqual([]);
