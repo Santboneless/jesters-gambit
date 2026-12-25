@@ -426,6 +426,7 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
       {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: (won || note) && <div className="battle-end">{won && <Stars n={battleStars(battle)} />}{note}</div> } } : {})}
+      aloud={`Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`}
       resultNote={<Damage battle={battle} boss={boss} />}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
@@ -514,7 +515,8 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
       <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={blow?.toYou ?? 0} blow={blow?.round ?? 0} />
       <Tip className="battle-face" label={`${boss.name}: rules of this battle`} tips={tips} wide onPin={onPin}><img src={faceURL(bossCard(boss))} alt="" draggable={false} /></Tip>
       <Life who="boss" name={boss.name} now={blow?.fallen ? 0 : b.boss} max={b.max.boss} hit={blow?.toBoss ?? 0} healed={blow?.healed ?? 0} blow={blow?.round ?? 0} />
-      {say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id} role="status"><Spoken text={say.text} /></p>}
+      {/* The box for his words is always there: what comes into it is read out, a new box would not be. */}
+      <div className="battle-voice" role="status">{say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id}><Spoken text={say.text} /></p>}</div>
     </section>
   );
 }

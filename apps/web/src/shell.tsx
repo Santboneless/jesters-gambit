@@ -404,7 +404,7 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
       </button>
       <span className="trump-pop" role="tooltip">
         {card ? (
-          <span className="cardwrap trump-card" title={cardName(card)}><PixelCard card={card} /></span>
+          <span className="cardwrap trump-card" role="img" aria-label={cardName(card)} title={cardName(card)}><PixelCard card={card} /></span>
         ) : (
           <span className="trump-empty">No card</span>
         )}
@@ -433,10 +433,10 @@ export function BotBadge({ tag }: { tag: string }) {
 
 /**
  * Bid and tricks as pips: ● won (toward the bid), ○ still needed, ✕ won beyond the bid.
- * More than six: "won/bid" as text. Screen readers get "bid 2 · won 1".
+ * More than six: "won/bid" as text. Screen readers get "bid 2, won 1".
  */
 export function BidPips({ bid, won }: { bid: number | null; won: number }) {
-  const text = <span className="sr-only">bid {bid ?? '-'} · won {won}</span>;
+  const text = <span className="sr-only">{bid === null ? 'no bid yet' : `bid ${bid}`}, won {won}</span>;
   if (bid === null) {
     return <span className="pips">{text}<span className="pips-wait" aria-hidden="true">{won ? `won ${won}` : 'bidding…'}</span></span>;
   }
@@ -509,7 +509,7 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
         return (
           <figure key={pc.card.id} data-card={pc.card.id} data-by={pc.playerId} className={`${winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} ${mine ? 'mine' : ''}`} style={style}>
             <span className="card-shadow" aria-hidden="true" />
-            <span className="cardwrap">
+            <span className="cardwrap" role="img" aria-label={`${cardName(pc.card)}${best === pc.card.id ? ', winning' : ''}`}>
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
             <figcaption>{nameOf(pc.playerId)}</figcaption>

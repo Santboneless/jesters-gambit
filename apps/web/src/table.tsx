@@ -4,7 +4,7 @@ import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import { DUEL_DIE, deckSuits, ledSuit, sortHand, trickWinnerIndex } from '@wizard/game-engine';
-import type { BidState, Card, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit, WildRule } from '@wizard/game-engine';
+import type { BidState, Card, LessonMove, Look, PlayedCard, PlayerView, RoundResult, SideBet, SideBetResult, Suit } from '@wizard/game-engine';
 import { ROUND_BREAK_MS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { DealerCoin, ScoreShield, Sprite, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -12,6 +12,7 @@ import { D20 } from './art/data.ts';
 import { cardURL } from './art/cardart.ts';
 import { say } from './art/theme.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
+import { Narrator } from './narrator.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { play } from './fx/audio.ts';
 import { crackURL } from './art/crack.ts';
@@ -21,6 +22,7 @@ import { GameMenu } from './menu.tsx';
 import { choose, useKeys, usingKeyboard } from './keys.ts';
 import { Sheet } from './scores.tsx';
 import { Spoken } from './spoken.tsx';
+import { WILD_INFO } from './wildinfo.ts';
 import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
@@ -28,7 +30,7 @@ import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
 import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
-import { NewAchievements, useAchievements } from './achievements.tsx';
+import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
 
 type Props = {
@@ -59,6 +61,8 @@ type Props = {
   banner?: (settled: boolean) => ReactNode;
   /** Boss battles: how it ended, instead of the winner on points. */
   verdict?: { title: string; sub: string; won: boolean; /** What it brought: before the points, which don't decide here. */ note?: ReactNode };
+  /** Boss battles: the lives, said with the results of a round to those who can't see them. */
+  aloud?: string;
   /** Boss battles: the boss's own rules, as chips in the top bar, and what comes first in the Rules pop-up. */
   house?: readonly Badge[];
   first?: readonly RuleTip[];
@@ -131,15 +135,6 @@ function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
   return colour > 1 ? `The highest ${SUIT_NAME[best.suit]} wins` : `Nobody else played ${SUIT_NAME[best.suit]}`;
 }
 
-/** What the Jester's wheel (EX9) can land on. */
-export const WILD_INFO: Record<WildRule, { name: string; short: string }> = {
-  halfBlind: { name: 'Half-blind', short: 'some of your cards are face down' },
-  sideBets: { name: 'Side bets', short: "bet 10 on someone else's tricks" },
-  doubleEdge: { name: 'Sword', short: "change a bid, but yours moves twice as far" },
-  chaos: { name: 'Chaos', short: 'bid, then every hand moves on' },
-  doublePoints: { name: 'Double points', short: 'everything counts twice' },
-};
-
 /** Teams (EX6): a letter and a colour per team. */
 const TEAMS = [
   { name: 'A', colour: '#7e1d18' },
@@ -159,7 +154,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, house, first, drawText, coach, record }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
@@ -464,7 +459,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         </section>
 
         <section className="trick"
-          aria-label={trickMode === 'current' ? 'Current trick' : 'Last trick'}>
+          aria-label={trickMode === 'held' || trickMode === 'last' ? 'Last trick' : 'Current trick'}>
           {trickMode === 'none' && view.lastTrick && view.phase === 'playing' && (
             <p className="table-note">Last trick won by {nameOf(view.lastTrick.winner)}</p>
           )}
@@ -505,7 +500,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         </TableOverlay>
       )}
 
-      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${idle ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite" ref={barRef}>
+      <section className={`prompt actionbar ${yourMove ? 'your-move' : ''} ${idle ? 'idle' : ''} ${coach ? 'coached' : ''}`} {...(coach ? { 'aria-live': 'polite' as const } : {})} ref={barRef}>
         {/* Whose turn, before and after: turns up when the turn passes, then fades (not in one-screen play).
             It has its place above the prompt, and is there only while someone has to move. */}
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
@@ -529,7 +524,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
             </p>
           )}
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
 
           {myTurn && view.phase === 'chooseTrump' && (
             <div className="row center">
@@ -548,7 +543,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <SideBetPicker view={view} actor={actor} bet={bet} setBet={setBet} goal={goalBid ? (goalBid.bet ?? null) : undefined} />
           )}
           {myTurn && view.phase === 'bidding' && (
-            <div className={`row center bids ${view.handSize > 14 ? 'many' : ''}`}>
+            <div className={`row center bids ${view.handSize > 14 ? 'many' : ''}`} role="group" aria-label="Your bid">
               {coach && view.config.modifiers?.sideBets && <span className="sb-q">Your bid</span>}
               {Array.from({ length: view.handSize + 1 }, (_, b) => (
                 <button
@@ -627,6 +622,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </span>
         ))}
       </section>
+      <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} quiet={!!coach && !coach.loose}
+        notBid={forbiddenBid} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
     </div>
   );
 }
@@ -673,7 +670,7 @@ function Seat(props: {
   const counting = shown !== score;
   const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : null;
   return (
-    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''} ${stands ? `stake-${stands}` : ''} ${danger ? 'stake-danger' : ''}`} data-seat={id}
+    <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''} ${stands ? `stake-${stands}` : ''} ${danger ? 'stake-danger' : ''}`} data-seat={id} role="group" aria-label={name}
       style={teamColour ? ({ ...style, '--team': teamColour } as CSSProperties) : style}>
       {stands && <span className="stake" aria-hidden="true" style={stands === 'over' || stands === 'short' ? { backgroundImage: `url(${crackURL()})` } : undefined} />}
       {word && <span className="stake-word" key={word} aria-hidden="true">{word}</span>}
@@ -735,7 +732,7 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
   const secs = left === null ? null : Math.ceil(left / 1000);
   const frac = left === null ? 1 : Math.min(1, left / ROUND_BREAK_MS);
   return (
-    <div className="next-round" role="status">
+    <div className="next-round">
       <span>
         {secs === null ? `Round ${round} is coming…` : secs > 0 ? `Round ${round} in ${secs}…` : `Dealing round ${round}…`}
       </span>
@@ -774,7 +771,7 @@ function BidMeter({ view }: { view: PlayerView }) {
   const title = `${sum} tricks bid for ${view.handSize} ${view.handSize === 1 ? 'card' : 'cards'} each` +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
-    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.handSize}, ${verdict}${all ? '' : ' so far'}`}>
+    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="img" aria-label={`Bids ${sum}, cards ${view.handSize}, ${verdict}${all ? '' : ' so far'}`}>
       <span>Bids <b>{sum}</b></span>
       <span className="sep" aria-hidden="true">·</span>
       <span>Cards <b>{view.handSize}</b></span>
@@ -1067,7 +1064,7 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
-          <tr><th>Player</th>{last.chaos ? <><th>Own bid</th><th>Hand played</th></> : <><th>Bid</th><th>Won</th></>}{bets && <th className="sb-cell">Side bet</th>}<th>Δ</th><th>Total</th></tr>
+          <tr><th scope="col">Player</th>{last.chaos ? <><th scope="col">Own bid</th><th scope="col">Hand played</th></> : <><th scope="col">Bid</th><th scope="col">Won</th></>}{bets && <th scope="col" className="sb-cell">Side bet</th>}<th scope="col" aria-label="Points">Δ</th><th scope="col">Total</th></tr>
         </thead>
         <tbody>
           {ranking.map((p, i) => (

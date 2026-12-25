@@ -1,6 +1,7 @@
 // Somebody at the table speaks (D-099, D-102): the letters come one after the other, as if they were being said, instead of
 // standing there all at once. The whole text is on the page from the start, what is still to come is only invisible (CSS),
-// so the bubble has its size from the first moment, no line jumps, and a screen reader reads it in one go.
+// so the bubble has its size from the first moment and no line jumps. A screen reader gets the whole text once (D-144): every
+// letter that comes is a change on the page, and it would read each of them.
 import { Fragment, useEffect, useMemo, useState } from 'react';
 import { reducedMotion } from './art/motion.ts';
 
@@ -54,7 +55,8 @@ export function Spoken({ text, wait = 0, all = false, onSaid }: { text: string |
   // `n` counts letters as people see them ([...text]), so that no emoji is cut in half.
   let from = 0;
   return (
-    <span className="spoken">
+    <>
+    <span className="spoken" aria-hidden="true">
       {parts.map((part, i) => {
         const letters = [...plain(part)];
         const k = Math.max(0, Math.min(letters.length, (now ? Infinity : n) - from));
@@ -63,5 +65,7 @@ export function Spoken({ text, wait = 0, all = false, onSaid }: { text: string |
         return typeof part === 'string' ? <Fragment key={i}>{out}</Fragment> : <b key={i}>{out}</b>;
       })}
     </span>
+    <span className="sr-only">{whole}</span>
+    </>
   );
 }

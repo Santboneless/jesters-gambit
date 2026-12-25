@@ -72,6 +72,14 @@ export function NewAchievements({ ids, covers }: News) {
   );
 }
 
+/** The same for a screen reader (narrator.tsx). */
+export function newsWords({ ids, covers }: News): string {
+  return [
+    ids.length ? `New ${ids.length > 1 ? 'achievements' : 'achievement'}: ${ids.map((id) => byId(id).name).join(', ')}.` : '',
+    covers.length ? `New under Theme: ${covers.map((c) => c.name).join(', ')}.` : '',
+  ].filter(Boolean).join(' ');
+}
+
 const TICK: Grid = ['.......KK', '......KGK', 'KK...KGK.', 'KGK.KGK..', '.KGKGK...', '..KGK....', '...K.....'];
 
 /** On the statistics page: all of them, yours and those still to come. */

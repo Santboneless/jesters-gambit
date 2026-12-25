@@ -89,6 +89,9 @@ function isTheirs(target: EventTarget | null, name: string): boolean {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => setMode('mouse'), true);
+  // A screen reader or voice control presses a button without a mouse and without a key (D-144). The button goes away with the
+  // move, and whoever can't see where the next one is needs the focus there.
+  window.addEventListener('click', (e) => { if (e.isTrusted && e.detail === 0 && mode === 'mouse' && !(e as PointerEvent).pointerType) setMode('keys'); }, true);
   window.addEventListener('keydown', (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const name = nameOf(e);

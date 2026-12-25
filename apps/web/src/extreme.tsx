@@ -26,6 +26,7 @@ import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx';
+import { Narrator } from './narrator.tsx';
 import { useTableKeys } from './tablekeys.ts';
 import { useKeys } from './keys.ts';
 import type { Coach } from './table.tsx';
@@ -40,7 +41,7 @@ import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './tri
 import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
-import { NewAchievements, useAchievements } from './achievements.tsx';
+import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
 import { newGameId } from './stats.ts';
 
@@ -321,7 +322,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
       <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} data-table={seating.table ? Object.values(seating.table).map(Math.round).join(' ') : undefined}>
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
-            <div key={p.id} data-seat={p.id} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
+            <div key={p.id} data-seat={p.id} role="group" aria-label={p.id === me ? 'You' : p.name} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
               className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''} ${coachShows(coach, p.id) ? 'pointed' : ''}`}>
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
@@ -352,7 +353,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           </h2>
           <div className="summary-wrap">
             <table className="summary">
-              <thead><tr><th>Player</th><th>Took</th><th>Won</th><th>Left</th><th>Points</th><th>Total</th></tr></thead>
+              <thead><tr><th scope="col">Player</th><th scope="col">Took</th><th scope="col">Won</th><th scope="col">Left</th><th scope="col">Points</th><th scope="col">Total</th></tr></thead>
               <tbody>
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
@@ -371,13 +372,13 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </TableOverlay>
       )}
 
-      <section className={`prompt actionbar ${myTurn && !holding ? 'your-move' : ''} ${roundOver && !error && !coach ? 'idle' : ''} ${coach ? 'coached' : ''}`} aria-live="polite" ref={barRef}>
+      <section className={`prompt actionbar ${myTurn && !holding ? 'your-move' : ''} ${roundOver && !error && !coach ? 'idle' : ''} ${coach ? 'coached' : ''}`} {...(coach ? { 'aria-live': 'polite' as const } : {})} ref={barRef}>
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {coach ? <CoachWords key={coach.id} coach={coach} /> : winner && !choosing && !roundOver
             ? <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{winner === me ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
             : !roundOver && <h2 className={choosing && !said ? 'unsaid' : ''}>{prompt}</h2>}
-          {error && <p className="error">{error}</p>}
+          {error && <p className="error" role="alert">{error}</p>}
           {!roundOver && (
             <p className="xpool" aria-label="Seal pool">
               <span className="muted xpool-label">Pool:</span>
@@ -436,13 +437,14 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           const legal = playing && view.legalCardIds.includes(c.id);
           const card = (
             <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
-              style={{ '--i': i } as CSSProperties} disabled={!legal} aria-label={cardName(c)} onClick={() => onAction({ type: 'play', cardId: c.id })}>
+              style={{ '--i': i } as CSSProperties} disabled={!legal} aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')} onClick={() => onAction({ type: 'play', cardId: c.id })}>
               <PixelCard card={c} />
             </button>
           );
           return i === perRow ? [<span key="row" className="row-break" />, card] : [card];
         })}
       </section>
+      <Narrator view={view} ready={myTurn && !holding && !dealing && (!choosing || said)} ended={roundOver} quiet={!!coach} more={newsWords(news)} />
     </div>
   );
 }
