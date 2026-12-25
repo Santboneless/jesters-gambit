@@ -1,5 +1,5 @@
 // The daily deal (D-109) on the screen: the table, and the result to copy. Its panel on the solo page: dailypanel.tsx. How the
-// deal comes from the date and what is kept of it: daily.ts.
+// deal comes from the date and what is kept of it: daily.ts, dailysaves.ts.
 import { useEffect, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
@@ -9,10 +9,12 @@ import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultLine, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
 import type { Daily } from './daily.ts';
-import { load, save, today } from './dailypanel.tsx';
+import { load, loadPlayed, save, today } from './dailysaves.ts';
+import { streakOn, streakText, withDays } from './streak.ts';
 import { useStats } from './stats.ts';
 import { Modal } from './dialog.tsx';
 import { GameTable } from './table.tsx';
+import './daily.css';
 
 const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
 
@@ -93,6 +95,8 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     ],
   };
   const result = counts ? (over ? resultOf(game) : null) : (load()[date]?.result ?? null);
+  // With this day in it, which is written down only after this has been drawn.
+  const streak = result ? streakText(streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date)) : '';
   return (
     <GameTable
       key={run}
@@ -122,6 +126,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
         <div className="daily-end">
           {!counts && <p>This game didn't count.{result && ' Your result for this day:'}</p>}
           {result && <CopyResult line={resultLine(date, result)} />}
+          {streak && <p className="daily-streak">{streak}</p>}
           <div className="row center">
             {date !== today() && <button className="primary" onClick={() => show(openDay(run + 1))}>Today's deal</button>}
             <button onClick={again}>Play again without a score</button>
