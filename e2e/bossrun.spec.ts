@@ -195,13 +195,15 @@ for (const look of ['medieval', 'clockwork']) {
   });
 }
 
-test('where nothing can be saved, a run still goes on from boss to boss', async ({ browser }) => {
+for (const older of [false, true]) test(`where nothing can be saved, a run still goes on from boss to boss${older ? ', also over an older save' : ''}`, async ({ browser }) => {
   const ctx = await profile(browser, null, SEED);
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((older) => {
     const get = Storage.prototype.getItem;
+    // Storage that is full, with what was saved before; or no storage at all, as in some private windows.
+    if (older) localStorage.setItem('jg-bossrun', JSON.stringify({ run: null, best: { bosses: 4, points: 500 }, last: { bosses: 2, points: 90, began: 1 } }));
     Storage.prototype.setItem = function () { throw new Error('full'); };
-    Storage.prototype.getItem = function (k) { if (k === 'jg-bossrun') throw new Error('blocked'); return get.call(this, k); };
-  });
+    if (!older) Storage.prototype.getItem = function (k) { if (k === 'jg-bossrun') throw new Error('blocked'); return get.call(this, k); };
+  }, older);
   const page = await newPage(ctx);
   await button(page, 'Fight').click();
   // Played from the same seed here, because there is nothing to read in the page.
@@ -227,6 +229,13 @@ test('where nothing can be saved, a run still goes on from boss to boss', async 
   await button(page, 'Next boss').click();
   await button(page, 'Fight').click();
   await expect(page.locator('.battle-bar')).toContainText('Wanda');
+  // The page still knows all of it: the run, and the boss beaten in the story as well.
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /leave/i }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(panel(page)).toContainText('This run: 1 boss');
+  await expect(page.getByRole('region', { name: 'Story mode' })).toContainText('1 of 9 beaten');
 });
 
 test('boss run by keyboard, with the entrances: a key skips each of them', async ({ browser }) => {
