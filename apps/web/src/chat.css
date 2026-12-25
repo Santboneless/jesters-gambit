@@ -115,21 +115,23 @@
   .bubble.is-emote .emote.acted { width: 93px; }
   .bubble.is-emote.mine .emote.acted { width: 62px; }
 }
-/* A phone held sideways: one row of small emotes and one of phrases, so the messages keep some room. */
+/* A phone on its side, the only way it plays (D-141): the chat has the whole height, the messages stand beside the emotes and
+   phrases, and everything is big enough for a finger. (Doubled class names: touch screens ask for 44 px in styles.css.) */
 @media (max-height: 480px) {
   .bubble.is-emote.mine .emote.acted { width: 62px; }
-  .chat-panel.choosing { width: min(640px, calc(100vw - 28px)); top: 6px; height: calc(100dvh - 12px); }
-  .chat-panel .deck-btn { display: flex; align-items: center; }
-  .chat-panel .deck-btn span { display: none; }
-  .chat-panel .chat-emotes { grid-template-columns: repeat(8, 1fr); }
-  .chat-panel .chat-emotes button { height: 38px; }
-  .chat-panel .chat-emotes .emote { width: 28px; height: auto; }
-  .chat-panel .chat-phrases { flex-wrap: nowrap; overflow-x: auto; }
-  .chat-panel .chat-phrases button { flex: none; white-space: nowrap; }
-}
-/* One button more than in a solo game: small laptops and tablets lose the word "Menu", the narrowest phones the words "2 under". */
-@media (min-width: 961px) and (max-width: 1099px) {
-  .game .bar-tools:has(.chat-btn) + .bar-extra .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .chat-panel, .chat-panel.emotes-only, .chat-panel.choosing { left: auto; right: 6px; top: 6px; padding: 5px 8px 8px; gap: 6px; }
+  .chat-panel { width: min(600px, calc(100vw - 12px)); height: calc(100dvh - 12px); }
+  .chat-panel.emotes-only { width: 340px; height: auto; max-height: calc(100dvh - 12px); }
+  .chat-panel.choosing { width: min(640px, calc(100vw - 12px)); height: calc(100dvh - 12px); }
+  .chat-panel:has(> .chat-log) { grid-template: auto auto minmax(0, 1fr) auto auto / minmax(0, 1fr) 272px; gap: 6px 10px; }
+  .chat-panel > .chat-head { grid-column: 1 / -1; }
+  .chat-panel > .chat-log { grid-area: 2 / 1 / 4 / 2; }
+  .chat-panel:has(> .chat-log) > .chat-form { grid-area: 4 / 1; }
+  .chat-panel:has(> .chat-log) > .chat-emote-row { grid-area: 2 / 2; }
+  .chat-panel:has(> .chat-log) > .chat-phrases { grid-area: 3 / 2 / 5 / 3; align-content: start; flex-wrap: wrap; overflow: hidden auto; }
+  .chat-panel:has(> .chat-log) > .chat-notice { grid-area: 5 / 1 / 6 / 3; }
+  .chat-panel.chat-panel .chat-emotes button { min-width: 0; height: 48px; }
+  .chat-panel.chat-panel .chat-phrases button { flex: 1 1 auto; min-height: 36px; padding: 1px 8px 2px; }
 }
 @media (max-width: 374px) {
   .topbar:has(.chat-btn) .bid-meter { min-width: 0; }
@@ -143,11 +145,17 @@
   .table.game:not(.extreme) .topbar:has(.chat-btn) .mod-badges:not(.open) { min-width: 64px; }
 }
 @media (max-width: 379px) {
-  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
+  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter:not(.other-size) > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
 }
-/* A phone held sideways has no height for a second line: the signs and colours say it. */
-@media (max-height: 520px) and (min-width: 560px) and (max-width: 760px) {
-  .game .topbar:has(.chat-btn) :is(.menu-label, .trump-name) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
-  .topbar:has(.chat-btn) .bid-meter { min-width: 0; }
-  .topbar:has(.chat-btn) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
+/* The smallest phones, upright: with 15 cards in two rows the bar has one line for everything, and one button more in it. */
+@media (max-width: 374px) and (min-height: 521px) and (max-height: 620px) {
+  .game.two-rows .topbar:has(.chat-btn) .round { font-size: 15px; }
+  .game.two-rows .topbar:has(.chat-btn) .bar-tools button.tool.tool { width: 32px; min-width: 32px; }
+  .game.two-rows .topbar:has(.chat-btn) .bar-extra .menu-btn { padding: 4px 5px; min-width: 0; }
 }
+/* The last step of the one-line bar (useOneLine in shell.tsx): with one button more, narrow windows need smaller gaps as well. */
+.game .topbar[data-short~='7']:has(.chat-btn) { gap: 5px; }
+.game .topbar[data-short~='7']:has(.chat-btn) .round { font-size: 18px; }
+.game .topbar[data-short~='7']:has(.chat-btn) :is(.bar-tools, .bar-extra) { gap: 5px; }
+.game .topbar[data-short~='7']:has(.chat-btn) .bar-tools button.tool { width: 40px; min-width: 40px; }
+.game .topbar[data-short~='7']:has(.chat-btn) .bar-extra .menu-btn { padding-inline: 9px; }

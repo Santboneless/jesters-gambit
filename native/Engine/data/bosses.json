@@ -1,0 +1,755 @@
+[
+ {
+  "id": "goblin",
+  "name": "Grik",
+  "title": "the Coin Thief",
+  "card": 2,
+  "strategy": "Greedy. He bids one trick too many more often than not, so let him choke on it.",
+  "twists": [],
+  "heads": [],
+  "bystanders": [
+   "Gnome Gus",
+   "Peasant Pip"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 270,
+   "boss": 150
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 300,
+    "boss": 130
+   },
+   "hard": {
+    "you": 200,
+    "boss": 160
+   },
+   "challenge": {
+    "you": 190,
+    "boss": 155
+   }
+  },
+  "options": {},
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "nerve": 0.8,
+   "budget": 30
+  },
+  "lines": {
+   "greet": [
+    "Shiny tricks! All for Grik!",
+    "You bring coins? Grik takes coins."
+   ],
+   "hit": [
+    "Mine! Mine! Mine!",
+    "Into the sack it goes!"
+   ],
+   "miss": [
+    "Grik was robbed!",
+    "Bah! Too many pockets, too few tricks."
+   ],
+   "youMiss": [
+    "Hee hee! You dropped something!",
+    "Clumsy hands, light purse!"
+   ],
+   "low": [
+    "Grik… Grik can share?"
+   ],
+   "win": [
+    "Grik keeps the coins AND your boots."
+   ],
+   "lose": [
+    "Take it! Take it! Grik didn't want it anyway!"
+   ]
+  }
+ },
+ {
+  "id": "witch",
+  "name": "Wanda",
+  "title": "of the Bog",
+  "card": 6,
+  "strategy": "She always bids 0 and ducks every trick she can. Play low and leave her with one she cannot duck: every trick she wins hurts her.",
+  "twists": [
+   {
+    "title": "Her brew",
+    "text": "The bids may never add up to the number of cards: in every round, someone must miss. If her 0 is forbidden, she bids 1."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Archer Ash",
+   "Troll Tor"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 190,
+   "boss": 145
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 200,
+    "boss": 130
+   },
+   "hard": {
+    "you": 140,
+    "boss": 165
+   },
+   "challenge": {
+    "you": 140,
+    "boss": 195
+   }
+  },
+  "options": {
+   "forbidBidSumEqualsHandSize": true
+  },
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "zero": true,
+   "budget": 60
+  },
+  "lines": {
+   "greet": [
+    "A pinch of nothing, a spoon of zero…",
+    "Come closer, dear. The pot is still empty."
+   ],
+   "hit": [
+    "Nothing! Delicious nothing!",
+    "It simmers just as I like it."
+   ],
+   "miss": [
+    "Who put a trick in my soup?!",
+    "Ugh. It boiled over."
+   ],
+   "youMiss": [
+    "That one was for you, dearie.",
+    "Did it taste bitter?"
+   ],
+   "low": [
+    "My poor cauldron has a crack…"
+   ],
+   "win": [
+    "Toad it is, then. Ribbit."
+   ],
+   "lose": [
+    "I shall be back with a bigger pot!"
+   ]
+  }
+ },
+ {
+  "id": "crusader",
+  "name": "Sir Cole",
+  "title": "the Crusader",
+  "card": 8,
+  "strategy": "Bids carefully, then uses the sword to spoil a bid that looks safe. Yours, usually.",
+  "twists": [
+   {
+    "modifier": true,
+    "title": "Double-edged sword",
+    "text": "From round 3, once the bids are in, each player may push one other bid up or down, and pays for it with their own."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Queen Maud the Fair",
+   "Brother Ambrose"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 270,
+   "boss": 115
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 280,
+    "boss": 110
+   },
+   "hard": {
+    "you": 200,
+    "boss": 145
+   },
+   "challenge": {
+    "you": 190,
+    "boss": 145
+   }
+  },
+  "options": {
+   "modifiers": {
+    "doubleEdge": true
+   }
+  },
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "budget": 60,
+   "cares": {
+    "you": -0.25
+   }
+  },
+  "lines": {
+   "greet": [
+    "Draw your cards, stranger.",
+    "My blade cuts both ways. Mostly your way."
+   ],
+   "hit": [
+    "Steel keeps its word.",
+    "As sworn."
+   ],
+   "miss": [
+    "A dent. Nothing more.",
+    "My own edge…"
+   ],
+   "youMiss": [
+    "Your guard was open.",
+    "You bid with your chin up."
+   ],
+   "low": [
+    "I kneel to no one!"
+   ],
+   "win": [
+    "Yield. There is no shame in it."
+   ],
+   "lose": [
+    "Well fought. The road is yours."
+   ]
+  }
+ },
+ {
+  "id": "basilisk",
+  "name": "Szeth",
+  "title": "the Basilisk",
+  "card": 18,
+  "strategy": "Reads the cards you cannot see. Bid on what you know and look at what the others are missing.",
+  "twists": [
+   {
+    "modifier": true,
+    "title": "Stone gaze",
+    "text": "While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Archer Ash",
+   "Sir Kay"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 220,
+   "boss": 125
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 240,
+    "boss": 105
+   },
+   "hard": {
+    "you": 190,
+    "boss": 145
+   },
+   "challenge": {
+    "you": 180,
+    "boss": 155
+   }
+  },
+  "options": {
+   "modifiers": {
+    "halfBlind": true
+   }
+  },
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 30
+  },
+  "lines": {
+   "greet": [
+    "Look at me. Go on. Jussst once.",
+    "I sssee your cardsss. Do you?"
+   ],
+   "hit": [
+    "Asss I sssaw it.",
+    "The ssstone never liesss."
+   ],
+   "miss": [
+    "Sssomething in my eye…",
+    "Hsss!"
+   ],
+   "youMiss": [
+    "You did not sssee it coming.",
+    "Ssstiff fingers?"
+   ],
+   "low": [
+    "My ssscales… they crack…"
+   ],
+   "win": [
+    "A fine ssstatue for my garden."
+   ],
+   "lose": [
+    "You… looked away. Clever."
+   ]
+  }
+ },
+ {
+  "id": "hydra",
+  "name": "The Hydra",
+  "title": "three heads, one life",
+  "card": 17,
+  "strategy": "All three opponents are one beast. The heads help each other to their bids and share one life.",
+  "twists": [
+   {
+    "title": "Three heads",
+    "text": "Every head bites with a third of its points, and every head that misses its bid bleeds for all of them."
+   }
+  ],
+  "heads": [
+   "Left head",
+   "Right head"
+  ],
+  "bystanders": [],
+  "rounds": 10,
+  "life": {
+   "you": 220,
+   "boss": 125
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 210,
+    "boss": 110
+   },
+   "hard": {
+    "you": 200,
+    "boss": 140
+   },
+   "challenge": {
+    "you": 170,
+    "boss": 155
+   }
+  },
+  "options": {},
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "budget": 120
+  },
+  "lines": {
+   "greet": [
+    "We are hungry. I am hungry. Quiet, both of you!",
+    "Which one of us do you want to lose to?"
+   ],
+   "hit": [
+    "We planned that! No, I did!",
+    "Snap! Snap! Snap!"
+   ],
+   "miss": [
+    "That was HIS trick!",
+    "Ow! Which one of us was that?"
+   ],
+   "youMiss": [
+    "Mine! No, mine! No, ours!",
+    "It tastes of wrong bids."
+   ],
+   "low": [
+    "Two heads are… still better than one…"
+   ],
+   "win": [
+    "Burp. Pardon us."
+   ],
+   "lose": [
+    "This is YOUR fault. And yours!"
+   ]
+  }
+ },
+ {
+  "id": "sphinx",
+  "name": "Neferu",
+  "title": "the Sphinx",
+  "card": 25,
+  "strategy": "She studies the table and bets on what the others will do. Be hard to read.",
+  "twists": [
+   {
+    "modifier": true,
+    "title": "Riddles",
+    "text": "With your bid you may also bet on how many tricks another player wins."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Nell the Necromancer",
+   "King Ralf"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 250,
+   "boss": 130
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 230,
+    "boss": 115
+   },
+   "hard": {
+    "you": 200,
+    "boss": 160
+   },
+   "challenge": {
+    "you": 180,
+    "boss": 165
+   }
+  },
+  "options": {
+   "modifiers": {
+    "sideBets": true
+   }
+  },
+  "level": "hard",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 80
+  },
+  "lines": {
+   "greet": [
+    "Answer me: how many tricks will you win? I already know.",
+    "Three thousand years, and still they bid too high."
+   ],
+   "hit": [
+    "As it was written.",
+    "The answer was obvious."
+   ],
+   "miss": [
+    "Curious. The stars said otherwise.",
+    "An unexpected answer."
+   ],
+   "youMiss": [
+    "Wrong. The answer was one less.",
+    "You did not listen to the question."
+   ],
+   "low": [
+    "Impossible. You are… a riddle."
+   ],
+   "win": [
+    "Another one who never understood the question."
+   ],
+   "lose": [
+    "At last. A worthy answer."
+   ]
+  }
+ },
+ {
+  "id": "dragon",
+  "name": "Ignara",
+  "title": "the Dragon",
+  "card": 13,
+  "strategy": "She plays to hurt you, even if it costs her. Survive the small rounds and strike when the fire starts.",
+  "twists": [
+   {
+    "title": "Dragonfire",
+    "text": "From round 5 on, every blow counts one and a half times, for both of you."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Griffin Greta",
+   "Troll Tor"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 260,
+   "boss": 160
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 270,
+    "boss": 130
+   },
+   "hard": {
+    "you": 220,
+    "boss": 190
+   },
+   "challenge": {
+    "you": 220,
+    "boss": 210
+   }
+  },
+  "options": {},
+  "level": "hard",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 60,
+   "cares": {
+    "you": -0.5
+   }
+  },
+  "fierceFrom": 5,
+  "lines": {
+   "greet": [
+    "You smell of courage. And of butter.",
+    "Kneel, or be toast."
+   ],
+   "hit": [
+    "BURN.",
+    "Feel that? That was a small one."
+   ],
+   "miss": [
+    "You scratched a scale. How dare you.",
+    "Grrrrh."
+   ],
+   "youMiss": [
+    "Crispy.",
+    "Your cards are on fire. So are you."
+   ],
+   "low": [
+    "Enough games. NOW I am angry."
+   ],
+   "win": [
+    "Ashes. As usual."
+   ],
+   "lose": [
+    "The hoard… is yours…"
+   ]
+  }
+ },
+ {
+  "id": "lich",
+  "name": "Mortimer",
+  "title": "the Lich",
+  "card": 21,
+  "strategy": "Remembers every card ever played and never makes the same mistake twice. Your mistakes feed him.",
+  "twists": [
+   {
+    "title": "Life drain",
+    "text": "Whenever you miss your bid, the Lich heals as much as you lose."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Nell the Necromancer",
+   "Sir Kay"
+  ],
+  "rounds": 11,
+  "life": {
+   "you": 230,
+   "boss": 115
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 250,
+    "boss": 100
+   },
+   "hard": {
+    "you": 180,
+    "boss": 145
+   },
+   "challenge": {
+    "you": 170,
+    "boss": 155
+   }
+  },
+  "options": {},
+  "level": "hard",
+  "bystanderLevel": "hard",
+  "persona": {
+   "sharp": 120,
+   "budget": 700,
+   "cares": {
+    "you": -0.35
+   }
+  },
+  "drains": true,
+  "lines": {
+   "greet": [
+    "I have waited nine hundred years for a decent opponent. Pity.",
+    "Sit. The dead have time."
+   ],
+   "hit": [
+    "I remember every card.",
+    "Inevitable."
+   ],
+   "miss": [
+    "Hm. A bone out of place.",
+    "I must be getting old."
+   ],
+   "youMiss": [
+    "Mmm. Fresh despair.",
+    "Thank you. I feel younger."
+   ],
+   "low": [
+    "No… not again…"
+   ],
+   "win": [
+    "Join the others. Mind the pile."
+   ],
+   "lose": [
+    "Finally… some rest."
+   ]
+  }
+ },
+ {
+  "id": "jester",
+  "name": "The Jester",
+  "title": "whose gambit this is",
+  "card": "jester",
+  "strategy": "No plan at all, or the best one of all. The rules change every round, and only he finds it funny.",
+  "twists": [
+   {
+    "modifier": true,
+    "title": "The Jester's wheel",
+    "text": "Every round has another special rule, drawn when the cards are dealt."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Demon Dax",
+   "The Archmage"
+  ],
+  "rounds": 12,
+  "life": {
+   "you": 250,
+   "boss": 180
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 250,
+    "boss": 150
+   },
+   "hard": {
+    "you": 220,
+    "boss": 205
+   },
+   "challenge": {
+    "you": 210,
+    "boss": 235
+   }
+  },
+  "options": {
+   "modifiers": {
+    "wild": true
+   }
+  },
+  "level": "hard",
+  "bystanderLevel": "hard",
+  "persona": {
+   "sharp": 100,
+   "budget": 500,
+   "cares": {
+    "you": -0.35
+   }
+  },
+  "lines": {
+   "greet": [
+    "Welcome to my gambit! Lose your bids, not your head!",
+    "Rules? I had some here a moment ago…"
+   ],
+   "hit": [
+    "Ta-daaa!",
+    "And for my next trick… that was it!"
+   ],
+   "miss": [
+    "I meant to do that!",
+    "Oops! Wrong pocket!"
+   ],
+   "youMiss": [
+    "HA HA! Do it again!",
+    "The audience loves you! I am the audience!"
+   ],
+   "low": [
+    "Is it hot in here, or is it the spotlight?"
+   ],
+   "win": [
+    "Applause! Curtain! Good night!"
+   ],
+   "lose": [
+    "You win? YOU win? Ha… ha ha… HA HA HA!"
+   ]
+  }
+ },
+ {
+  "id": "wizard",
+  "name": "The Sorcerer",
+  "title": "who dealt the first card",
+  "card": "wizard",
+  "secret": true,
+  "strategy": "He thinks every card through and remembers them all. Expect Sorcerers everywhere, and do not celebrate when he falls: the worst comes after that.",
+  "twists": [
+   {
+    "title": "Eight Sorcerers",
+    "text": "The deck holds eight Sorcerers instead of four. Even your best card may not be safe."
+   },
+   {
+    "title": "Second life",
+    "text": "When his life runs out for the first time he rises again with more than half of it, and brings chaos: from then on every hand passes to the left after the bids, and every blow counts one and a half times, for both of you."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "The Jester",
+   "Mortimer"
+  ],
+  "rounds": 12,
+  "life": {
+   "you": 245,
+   "boss": 125
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 275,
+    "boss": 120
+   },
+   "hard": {
+    "you": 220,
+    "boss": 145
+   },
+   "challenge": {
+    "you": 210,
+    "boss": 160
+   }
+  },
+  "options": {
+   "wizards": 8
+  },
+  "level": "hard",
+  "bystanderLevel": "hard",
+  "persona": {
+   "sharp": 140,
+   "budget": 500,
+   "cares": {
+    "you": -0.4
+   }
+  },
+  "rises": {
+   "life": 0.6,
+   "factor": 1.5,
+   "modifiers": {
+    "chaos": true
+   }
+  },
+  "lines": {
+   "greet": [
+    "So the Jester has finally lost. I was running out of cards to lend him.",
+    "Every card in your hand was mine once. They still listen to me."
+   ],
+   "hit": [
+    "I wrote that trick.",
+    "Precisely as foreseen."
+   ],
+   "miss": [
+    "Interesting. That was not in the book.",
+    "You surprise me. Few have."
+   ],
+   "youMiss": [
+    "You read the cards. I read you.",
+    "A small lesson. The first of many."
+   ],
+   "low": [
+    "Enough. Let us play by MY rules."
+   ],
+   "win": [
+    "Shuffle, apprentice. We begin again."
+   ],
+   "lose": [
+    "At last… Take the hat. It is yours now."
+   ]
+  }
+ }
+]

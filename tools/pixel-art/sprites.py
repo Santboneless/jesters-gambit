@@ -1,4 +1,4 @@
-"""Pixel sprites for the Wizard Online card set (16x16 figures, 9x9 suit icons).
+"""Pixel sprites for the card set (16x16 figures, 9x9 suit icons).
 
 Palette keys: '.' transparent; S/s/L = suit main/dark/light (recoloured per suit).
 """

@@ -8,6 +8,8 @@ import { CardBack, PixelCard } from './art/PixelCard.tsx';
 import { say } from './art/theme.ts';
 import { reducedMotion } from './art/motion.ts';
 import { play } from './fx/audio.ts';
+import { rectOf } from './rect.ts';
+import { LOW_QUERY } from './scale.ts';
 import { COMPACT_QUERY } from './shell.tsx';
 
 type Stage = 'wait' | 'back' | 'face' | 'fly' | 'done';
@@ -56,8 +58,9 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     const table = el?.closest('.table');
     const pic = table?.querySelector('.trump-pic .pcard');
     const chip = pic ?? table?.querySelector('.trump-chip');
-    const from = (el?.querySelector('.reveal-card') ?? el)?.getBoundingClientRect();
-    const to = chip?.getBoundingClientRect();
+    const card = el?.querySelector('.reveal-card') ?? el;
+    const from = card && rectOf(card);
+    const to = chip && rectOf(chip);
     if (el && from?.width && to?.width) {
       const own = el.getBoundingClientRect();
       // Let go of the table: it may shift while the card is in the air (a bid comes in, your buttons appear).
@@ -82,6 +85,7 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     // Around the table (laptops) the seats above and below stay free; on phones they are a strip of their own.
     if (!arena) return;
     const compact = matchMedia(COMPACT_QUERY).matches;
+    if (matchMedia(LOW_QUERY).matches) { setZoom(Math.min(1, Math.max(0.42, (arena.clientHeight - 84) / 216))); return; }
     const words = parseFloat(getComputedStyle(arena).getPropertyValue('--words-b')) || 0; // your card's place stays free
     const big = compact ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue('--s-text')) || 1;
     setZoom(Math.min(1.05 * big, Math.max(0.42, (arena.clientHeight - words * 0.5 - (compact ? 130 : 185 * big)) / 216)));

@@ -1,0 +1,191 @@
+// Online on bad lines and in two tabs (D-129, found by TEST-13): real pages at the real server, with a line that the test holds.
+import { expect, test } from '@playwright/test';
+import type { Browser, BrowserContext, Page, WebSocketRoute } from '@playwright/test';
+import { applyAction, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
+import type { Action } from '@wizard/game-engine';
+import { startServer } from './server.ts';
+import type { TestServer } from './server.ts';
+
+let server: TestServer;
+test.beforeEach(async ({}, info) => {
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
+});
+const open: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
+  await server.stop();
+});
+
+/** A browser without sound and animations that has seen the title page. Its pages are tabs: they share what is saved. */
+async function profile(browser: Browser): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce' });
+  open.push(ctx);
+  await ctx.addInitScript(() => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    sessionStorage.setItem('jg-entered', '1');
+    localStorage.setItem('jg-met-jester', '1');
+  });
+  return ctx;
+}
+
+/** Everything between a page and the server goes through here. */
+class Line {
+  now: WebSocketRoute | null = null;
+  opened = 0;
+  sent: { t: string; step?: string; action?: { type: string } }[] = [];
+  heard: { t: string; step?: string }[] = [];
+  private dead = new Set<WebSocketRoute>();
+  static async of(page: Page): Promise<Line> {
+    const line = new Line();
+    await page.routeWebSocket(/\/ws$/, (ws) => {
+      line.now = ws;
+      line.opened++;
+      const far = ws.connectToServer();
+      ws.onMessage((m) => { if (line.dead.has(ws)) return; line.sent.push(JSON.parse(String(m))); far.send(m); });
+      far.onMessage((m) => { if (line.dead.has(ws)) return; line.heard.push(JSON.parse(String(m))); ws.send(m); });
+    });
+    return line;
+  }
+  /** Nothing comes through any more, and nobody is told. The next line works. */
+  freeze() { this.dead.add(this.now!); }
+  cut() { return this.now!.close({ code: 1001 }); }
+}
+
+const banner = (page: Page) => page.getByText('Connection lost, reconnecting…');
+const codeOf = (page: Page) => new URL(page.url()).searchParams.get('room');
+async function create(page: Page, name: string): Promise<string> {
+  await page.getByPlaceholder('e.g. Sam').fill(name);
+  await page.getByRole('button', { name: 'Create room' }).click();
+  await expect(page).toHaveURL(/room=[A-Z0-9]{4}/);
+  return codeOf(page)!;
+}
+async function startWithBots(page: Page, extreme = false): Promise<void> {
+  if (extreme) {
+    await page.getByText('Additional game modes and options').click();
+    await page.getByText('Sealed Fate (3–5 players)').click();
+  }
+  for (const n of [2, 3]) {
+    await page.getByRole('button', { name: 'Add medium bot' }).click();
+    await expect(page.getByRole('heading', { name: `Players (${n})` })).toBeVisible();
+  }
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  await page.getByRole('button', { name: 'Start game with 3 players' }).click();
+  await expect(page.getByText(/^Round 1/).first()).toBeVisible();
+}
+const bids = (page: Page) => page.locator('.prompt button.bid:not([disabled])');
+
+test('a move says for which table it was meant, so that a second click cannot count for the next one', async ({ browser }) => {
+  const page = await (await profile(browser)).newPage();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  await startWithBots(page);
+  await bids(page).first().click();
+  await expect.poll(() => line.sent.some((m) => m.t === 'action')).toBe(true);
+  const move = line.sent.find((m) => m.t === 'action')!;
+  expect(move.step).toBeTruthy();
+  expect(line.heard.filter((m) => m.t === 'game').map((m) => m.step)).toContain(move.step);
+});
+
+test('a dead line is noticed: the page says so, and comes back to the table as it is now', async ({ browser }) => {
+  const page = await (await profile(browser)).newPage();
+  await page.clock.install();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  await startWithBots(page);
+  await expect(bids(page).first()).toBeVisible();
+  line.freeze();
+  // The server says something every 25 seconds: a minute without a word may still be bad luck.
+  await page.clock.fastForward(50_000);
+  await page.waitForTimeout(300);
+  expect(line.opened).toBe(1);
+  await page.clock.fastForward(30_000);
+  await expect.poll(() => line.opened).toBe(2);
+  await expect(banner(page)).toBeHidden();
+  await bids(page).first().click();
+  await expect(bids(page)).toHaveCount(0);
+});
+
+test('two tabs, two rooms: after a lost line and after a reload each is back in its own', async ({ browser }) => {
+  const ctx = await profile(browser);
+  const [one, two] = [await ctx.newPage(), await ctx.newPage()];
+  const line = await Line.of(one);
+  for (const p of [one, two]) await p.goto(server.url);
+  const first = await create(one, 'Ana');
+  const second = await create(two, 'Ana');
+  expect(second).not.toBe(first);
+  await line.cut();
+  await expect.poll(() => line.opened).toBe(2);
+  await expect.poll(() => line.heard.filter((m) => m.t === 'joined').length).toBe(2);
+  expect(codeOf(one)).toBe(first);
+  await expect(one.getByText(first).first()).toBeVisible();
+  await one.reload();
+  await expect(one.getByText(first).first()).toBeVisible();
+  // Leaving in the first does not take the seat of the second away.
+  await one.getByRole('button', { name: 'Leave room' }).click();
+  await expect(one.getByRole('button', { name: 'Create room' })).toBeVisible();
+  const later = await ctx.newPage();
+  await later.goto(server.url);
+  await expect(later.getByText(second).first()).toBeVisible();
+});
+
+test('two tabs, one seat: leaving in one leaves in both, and the other one says so', async ({ browser }) => {
+  const ctx = await profile(browser);
+  const one = await ctx.newPage();
+  await one.goto(server.url);
+  await create(one, 'Ana');
+  await startWithBots(one);
+  const two = await ctx.newPage();
+  await two.goto(server.url);
+  await expect(two.getByText(/^Round 1/).first()).toBeVisible();
+  await two.getByRole('button', { name: 'Menu' }).click();
+  await two.getByRole('button', { name: /Main menu/ }).click();
+  await two.getByRole('button', { name: 'Leave', exact: true }).click();
+  await expect(two.getByRole('button', { name: 'Create room' })).toBeVisible();
+  await expect(one.getByRole('button', { name: 'Create room' })).toBeVisible();
+  await expect(one.getByText('you left this room in another window')).toBeVisible();
+});
+
+test('"Not connected" goes away again, and in Sealed Fate nothing can be clicked without a line', async ({ browser }) => {
+  const page = await (await profile(browser)).newPage();
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  await page.waitForTimeout(600); // the room is written
+  await server.crash();
+  await expect(banner(page)).toBeVisible();
+  await page.getByRole('button', { name: "I'm ready" }).click();
+  const error = page.getByText('Not connected, retrying…');
+  await expect(error).toBeVisible();
+  await server.restart();
+  await expect(banner(page)).toBeHidden({ timeout: 30_000 });
+  await expect(error).toBeHidden({ timeout: 8000 });
+
+  await startWithBots(page, true);
+  const take = page.getByRole('button', { name: /Take no seals/ });
+  await expect(take).toBeEnabled({ timeout: 30_000 });
+  await page.waitForTimeout(600);
+  await server.crash();
+  await expect(banner(page)).toBeVisible();
+  await expect(take).toBeHidden();
+  await server.restart();
+  await expect(take).toBeEnabled({ timeout: 30_000 });
+});
+
+test('a game that ended while you were away is counted, without showing it', async ({ browser }) => {
+  // The end of a short game, as the server would send it to Ana.
+  let g = createGame({ players: ['a', 'b', 'c'].map((id) => ({ id, name: id })), config: createConfig({ playerCount: 3, rounds: 1 }), seed: 5 });
+  while (g.phase !== 'gameOver') {
+    const id = currentPlayerId(g)!;
+    const r = applyAction(g, { ...chooseBotMove(getPlayerView(g, id), 'easy', { rng: Math.random })!, playerId: id } as Action);
+    if (!r.ok) throw new Error(r.error.message);
+    g = r.state;
+  }
+  const page = await (await profile(browser)).newPage();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  for (let i = 0; i < 2; i++) line.now!.send(JSON.stringify({ t: 'missed', view: getPlayerView(g, 'a'), gameId: 'missed-game', botRounds: [] }));
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null')?.bots.games)).toBe(1);
+  await expect(page.getByRole('button', { name: "I'm ready" })).toBeVisible();
+});

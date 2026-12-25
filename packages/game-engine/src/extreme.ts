@@ -1,4 +1,4 @@
-// Sealed Fate (EX1): the official spin-off, as its own game. You predict how many tricks you win
+// Sealed Fate (EX1): a game of its own; its rules follow a published card game by Stefan Dorra. You predict how many tricks you win
 // *and in which colours*, by taking coloured seals; every trick you win lets you give one back.
 // Fewest penalty points wins. Rules: docs/RULES.md §10, decisions D-044.
 //
@@ -90,7 +90,7 @@ const emptySeals = (): SealSet => ({ colours: Object.fromEntries(EXTREME_COLOURS
 const sealCount = (s: SealSet) => Object.values(s.colours).reduce((a, b) => a + b, 0) + s.white + s.black;
 
 /**
- * What the doomsayer starts at, before the black seals the others took come off. The official 4 (or 5) makes it the
+ * What the doomsayer starts at, before the black seals the others took come off. The 4 (or 5) of the published game makes it the
  * obvious choice for whoever goes first; at 7 it is a real decision for every seat (D-069).
  */
 export const MAGICIAN_START = 7;

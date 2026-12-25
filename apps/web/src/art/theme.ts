@@ -6,13 +6,15 @@ import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
 import type { Grid } from './data.ts';
 import type { TableLook } from '../room.ts';
+import { setBands } from '../fx/audio.ts';
+import type { Band } from '../fx/audio.ts';
 import { storage } from '../platform.ts';
 
 export type LookId = 'medieval' | 'clockwork';
 /** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
 export type Costume = Partial<Pick<Boss, 'name' | 'title' | 'strategy' | 'twists' | 'heads' | 'bystanders' | 'lines'>> & { /** The last boss, when he rises again. */ rise?: string; she?: boolean; /** What the seats that share the boss's life are called. */ headTag?: string };
 /** The drawings of a look; card keys are ranks, "wizard" and "jester". */
-export type Pack = { bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after the nine are beaten. */ story?: { before: string; after: string }; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; table?: TableLook; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
+export type Pack = { /** Who plays the tune in this look (tools/music). The first one does until the player chooses another. */ bands?: readonly Band[]; bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after the nine are beaten. */ story?: { before: string; after: string }; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; table?: TableLook; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
 
 export const LOOKS: Record<LookId, { name: string; about: string }> = {
   medieval: { name: 'The Old Kingdom', about: 'Gnomes, knights and dragons, in front of the castle.' },
@@ -46,6 +48,7 @@ export async function setLook(id: LookId): Promise<void> {
   await loadLook(id);
   chosen = id;
   storage.set(KEY, id);
+  setBands(PACKS[id]!.bands);
   changed();
 }
 /** At the start: last time's look. If it can't be loaded, the game starts in the old one. */

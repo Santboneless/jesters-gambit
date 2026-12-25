@@ -1,6 +1,8 @@
-// The turn wheel: whenever the turn passes, a small wheel turns up above the prompt and rolls to
-// the player whose turn it is. Three fixed slots show three names: the player before (left), the
-// player to act (centre, under the pointer) and the player after (right). After a moment it fades.
+// The turn wheel: above the prompt, as long as somebody has to move. Three fixed slots show three names: the player before
+// (left), the player to act (centre, under the pointer) and the player after (right). When the turn passes it rolls on.
+//
+// It stays where it is (D-102): it used to fade after a moment and come back with the next turn, and with quick players that
+// was one long flicker. If the turn passes on while it is still rolling, it rolls on from there.
 //
 // It is a reel: every seat is on a strip in turn order, and the strip slides along the arc so the
 // names pass through the slots (a name leaving at an end shrinks into the rim). It always turns the
@@ -14,11 +16,10 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 
 const STEP_DEG = 24; // the rim's spokes: how far the rim turns per seat (decoration)
-const SPIN_MS_PER_STEP = 420;
-const SPIN_MAX_MS = 1100;
-const SHOW_MS = 1500; // how long it stays after it stops
-const FADE_MS = 350;
-const START_DELAY_MS = 150;
+const SPIN_MS = 220;
+const SPIN_MS_PER_STEP = 170;
+const SPIN_MAX_MS = 1000;
+const START_DELAY_MS = 60;
 
 // Slots, as shares of the wheel's width: margin · side · gap · centre · gap · side · margin.
 const MARGIN = 0.02;
@@ -87,21 +88,20 @@ export function TurnWheel({ players, actor, you, wait }: {
   actor: string | null;
   /** Your id, shown as "You". */
   you: string | null;
-  /** True while something else is on screen (deal, banner, finished trick): the wheel waits. */
+  /** True while something else is on screen (deal, banner, finished trick): the wheel stands still until it is over. */
   wait: boolean;
 }) {
   const n = players.length;
   const indexOf = (id: string | null) => players.findIndex((p) => p.id === id);
   /** Wheel position: the index under the pointer, a float while turning (can grow past n). */
   const [pos, setPos] = useState(() => Math.max(0, indexOf(actor)));
-  const [phase, setPhase] = useState<'hidden' | 'in' | 'out'>('hidden');
+  const [shown, setShown] = useState(false);
   const [spinning, setSpinning] = useState(false);
   const posRef = useRef(pos);
   posRef.current = pos;
   /** The player the wheel last showed (its resting place). */
   const shownFor = useRef<string | null>(null);
   const frame = useRef(0);
-  const timers = useRef<number[]>([]);
 
   useEffect(() => {
     if (wait || !actor || n < 2) return;
@@ -113,57 +113,46 @@ export function TurnWheel({ players, actor, you, wait }: {
       if (target < 0) return;
       const first = shownFor.current === null;
       shownFor.current = actor;
-
       cancelAnimationFrame(frame.current);
-      timers.current.forEach(clearTimeout);
-      timers.current = [];
-
-      // Turn forward (the direction of play) by the number of seats between the two players.
+      setShown(true);
+      // Forward (the direction of play) from where it stands now, also in the middle of a turn, to that player.
       const from = posRef.current;
-      const steps = ((target - Math.round(from)) % n + n) % n;
-      const duration = first || reducedMotion() ? 0 : Math.min(SPIN_MAX_MS, steps * SPIN_MS_PER_STEP);
-      setPhase('in');
-      if (duration === 0) {
+      const steps = (((target - from) % n) + n) % n;
+      if (first || reducedMotion()) {
         setPos(target);
         setSpinning(false);
-      } else {
-        setSpinning(true);
-        const start = performance.now();
-        const base = Math.round(from);
-        const tick = (now: number) => {
-          const t = Math.min(1, (now - start) / duration);
-          setPos(base + steps * easeOut(t));
-          if (t < 1) frame.current = requestAnimationFrame(tick);
-          else {
-            setPos(target);
-            setSpinning(false);
-          }
-        };
-        frame.current = requestAnimationFrame(tick);
+        return;
       }
-      timers.current.push(window.setTimeout(() => setPhase('out'), duration + SHOW_MS));
-      timers.current.push(window.setTimeout(() => setPhase('hidden'), duration + SHOW_MS + FADE_MS));
+      setSpinning(true);
+      const duration = Math.min(SPIN_MAX_MS, SPIN_MS + steps * SPIN_MS_PER_STEP);
+      const start = performance.now();
+      const tick = (now: number) => {
+        const t = Math.min(1, Math.max(0, now - start) / duration);
+        if (t < 1) {
+          setPos(from + steps * easeOut(t));
+          frame.current = requestAnimationFrame(tick);
+        } else {
+          setPos(target);
+          setSpinning(false);
+        }
+      };
+      frame.current = requestAnimationFrame(tick);
     }, START_DELAY_MS);
     return () => clearTimeout(pending);
   }, [actor, wait, n]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // Nobody to act (round over): forget the last turn, so the next round starts from a still wheel.
+  // Nobody to act (round over): it goes, and the next round starts from a still wheel.
   useEffect(() => {
-    if (actor === null) shownFor.current = null;
+    if (actor !== null) return;
+    shownFor.current = null;
+    setShown(false);
   }, [actor]);
-
-  useEffect(
-    () => () => {
-      cancelAnimationFrame(frame.current);
-      timers.current.forEach(clearTimeout);
-    },
-    [],
-  );
+  useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
   // ---- size: the slots are shares of the wheel's width, measured once it is on screen ----------
   const box = useRef<HTMLDivElement>(null);
   const [size, setSize] = useState<{ w: number; family: string; big: number; small: number } | null>(null);
-  const visible = phase !== 'hidden' && n >= 2;
+  const visible = shown && n >= 2;
   useLayoutEffect(() => {
     const el = box.current;
     if (!visible || !el) return;
@@ -211,7 +200,7 @@ export function TurnWheel({ players, actor, you, wait }: {
   const current = players[((Math.round(pos) % n) + n) % n];
 
   return (
-    <div ref={box} className={`turn-wheel ${phase === 'out' ? 'out' : ''} ${spinning ? 'spinning' : ''}`} aria-hidden="true"
+    <div ref={box} className={`turn-wheel ${spinning ? 'spinning' : ''}`} aria-hidden="true"
       style={W ? ({ '--tw-r': `${Math.round(W * 0.9)}px` } as CSSProperties) : undefined}>
       <div className="tw-rim" style={{ transform: `translateX(-50%) rotate(${-pos * STEP_DEG}deg)` }}>
         {Array.from({ length: Math.ceil(360 / STEP_DEG) }, (_, k) => (

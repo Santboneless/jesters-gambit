@@ -1,6 +1,6 @@
 # The program for Windows and Linux
 
-The same game as in the browser, as a program you download. It needs no internet: solo, story mode, the tutorial and a table for friends on the same Wi-Fi all run on the player's computer. It is also the base for a Steam version later (decision D-097).
+The same game as in the browser, as a program you download. It needs no internet: solo, story mode, the tutorial and a table for friends on the same Wi-Fi all run on the player's computer. It was made as the base for a Steam version (decision D-097); a lighter version in C# is being built to take its place ([NATIVE.md](NATIVE.md)). Until that one can do everything, this is the desktop game.
 
 ## Get it
 
@@ -70,13 +70,13 @@ Ready: a program that works offline, a save file in one fixed place, a window wi
 
 | Still to do | Where |
 |---|---|
-| **Rights and names first**: the Wizard card and Wizard Extreme have names of our own now (D-104); still open: check "Jester's Gambit" and those two, written permission for the Alagard font (phase 1 of the Steam plan) | everywhere |
+| **Rights and names first**: the names of the game, of Sealed Fate and of the Sorcerer are ours (D-124, D-152); check that they are free, and get written permission for the Alagard font (phase 1 of the Steam plan) | everywhere |
 | A Steam developer account and the $100 fee; that gives the app number everything below needs | Steamworks |
 | Start Steam's part of the program (for Electron there is `steamworks.js`) | `main.ts` |
 | Achievements. They can be worked out from the save: bosses beaten, stars, lessons | next to `save.ts` |
 | Steam Cloud: only a setting, pointing at `save.json` | Steamworks |
 | Inviting friends through Steam instead of a link | `table.ts`, `connection.ts` |
-| Playing with a controller, and the Steam Deck (1280 × 800; the layout fits, the controls don't yet). The keyboard is a start: arrows and one button already lead through menus and games (`keys.ts`, D-098) | `apps/web` |
+| The Steam Deck (1280 × 800): the layout fits and a controller works (D-117), but nobody has tried it on one, and names can't be typed with a controller | `controller.ts` |
 | Uploading: the unpacked folder (`desktop/release/win-unpacked`), not the installer | Steam's upload tool |
 
 None of these are in the code yet, because nothing of them can be tested without the account.

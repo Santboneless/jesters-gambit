@@ -3,6 +3,7 @@
 import type { BossId, Card } from '@wizard/game-engine';
 import { mix, suitColours } from './Pixel.tsx';
 import { FIG, SCENE } from './cards.ts';
+import { FACE_ELSE, FACES, PORTRAIT } from './portraits.ts';
 import type { Part } from './cards.ts';
 import { PACKS, activeLook } from './theme.ts';
 import type { LookId, Pack } from './theme.ts';
@@ -130,11 +131,15 @@ const sceneCanvas = memo((card, look) => {
 /** The empty scene, as an image address (while its character is out of the card). */
 export const sceneURL = memo((card) => sceneCanvas(card).toDataURL());
 
-/** The whole picture: the character in its scene, at rest. */
-export const cardURL = memo((card, look) => {
-  const c = canvas(SCENE.w, SCENE.h);
+/** The character in its scene, at rest: `w` x `h` pixels of the card from (x, y). */
+function picture(card: Card, look: LookId | undefined, x: number, y: number, w: number, h: number): string {
+  const c = canvas(w, h);
   const g = c.getContext('2d')!;
-  g.drawImage(sceneCanvas(card, look), 0, 0);
-  for (const p of limbs(card, look)) if (!p.alt) g.drawImage(p.image, p.x0 - FIG.o, p.y0 - FIG.o + FIG_ROW);
+  g.drawImage(sceneCanvas(card, look), -x, -y);
+  for (const p of limbs(card, look)) if (!p.alt) g.drawImage(p.image, p.x0 - FIG.o - x, p.y0 - FIG.o + FIG_ROW - y);
   return c.toDataURL();
-});
+}
+/** The whole picture. */
+export const cardURL = memo((card, look) => picture(card, look, 0, 0, SCENE.w, SCENE.h));
+/** Only the face, for a small square. */
+export const faceURL = memo((card, look) => picture(card, look, ...(FACES[artKey(card, look)] ?? FACE_ELSE), PORTRAIT.w, PORTRAIT.h));

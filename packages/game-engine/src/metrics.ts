@@ -1,6 +1,7 @@
 // Playtest metrics (X03, design notes §9): what to measure to compare decks and player counts.
 // Pure functions over a finished (or running) game. No names: players are identified by seat.
 
+import { cardsInRound } from './config.ts';
 import type { CompletedTrick, GameState, RoundResult, Suit } from './types.ts';
 
 /** How a trick was won: by a Sorcerer, by a trump, by the led colour, or (all Jesters) by the first Jester. */
@@ -65,7 +66,7 @@ export function gameMetrics(state: GameState): GameMetrics {
   let leaderChanges = 0;
 
   for (const r of state.history) {
-    const bucket = (bidsByHand[r.round] ??= { zero: 0, one: 0, twoPlus: 0 });
+    const bucket = (bidsByHand[cardsInRound(state.config, r.round)] ??= { zero: 0, one: 0, twoPlus: 0 });
     for (const id of ids) {
       const bid = r.bids[id] ?? 0;
       const key = bid === 0 ? 'zero' : bid === 1 ? 'one' : 'twoPlus';

@@ -1,0 +1,185 @@
+/* Low, wide windows (D-141): a small laptop has 580 to 730 px under the browser's own bars, a phone on its side 300 to 400.
+   The parts are the same as on a big screen (their sizes: "big windows" in styles.css, with --t below 1), but nothing stands
+   above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
+  .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
+  .hand.dock { padding-top: calc(14px * var(--t)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1)); }
+
+  /* ---- top bar: always one line ---- */
+  .game .topbar { gap: calc(10px * var(--t)); min-height: calc(51px * var(--t)); padding-bottom: calc(9px * var(--t)); }
+  .game .round, .battle-bar { --sheet: 3px; --line: 2px; }
+  .game .round { font-size: calc(22px * var(--t)); }
+  .trump-chip .trump-pic, :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { zoom: calc(0.165 * var(--t)); margin: 0 14px 0 0; }
+  button.trump-chip { padding-block: 0; min-height: calc(38px * var(--t)); }
+  .trump-chip:has(> .trump-pic) > svg, .trump-chip-label { display: none; } /* the picture shows the symbol */
+  .trump-chip .trump-name, .bid-meter { font-size: max(14px, calc(18px * var(--t))); }
+  .trump-chip .trump-name { white-space: nowrap; }
+  .bid-meter { padding: 1px calc(9px * var(--t)); gap: calc(5px * var(--t)); }
+  .game :is(.bar-tools, .bar-extra) { gap: calc(8px * var(--t)); }
+  .game .bar-extra .menu-btn, .game button.rules-chip { padding: 2px calc(12px * var(--t)); font-size: max(15px, calc(18px * var(--t))); }
+  .mod-badges { flex-wrap: nowrap; }
+
+  /* ---- plates ---- */
+  .table.game .arena.ring .seat.seat {
+    width: var(--plate-w); min-height: var(--plate-h); translate: -50% calc(var(--plate-h) / -2); align-content: center; border-width: 2px;
+    padding: calc(4px * var(--t)) calc(7px * var(--t)) calc(4px * var(--t)) calc(5px * var(--t)); gap: 0 calc(8px * var(--t));
+  }
+  .table.game .arena.ring .seat.me.me { width: var(--plate-me); }
+  .table.game .arena .seat.teamed { border-left-width: 6px; }
+  .arena .seat .seat-name, .arena .xseat .xname { font-size: max(14px, calc(18px * var(--t))); line-height: 1.2; }
+  .arena .seat .seat-stats, .pips-num { font-size: max(12.5px, calc(14px * var(--t))); }
+  .pips { min-height: 0; }
+  .arena .seat.active { box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink); }
+  .arena .seat .delta { top: -20px; font-size: 16px; }
+  /* Team and whose cards somebody plays stand on one line; what has no room is cut. */
+  .arena.ring .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; }
+  .arena.ring .seat .seat-extra > .team-badge { flex: none; }
+  .arena.ring .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { min-width: 0; }
+  .slim .arena.ring .seat.seat { grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 1px 5px 2px; }
+  .slim .arena .seat .shield-frame, .slim .arena .seat .seat-tag:not(.stand-in, .boss) { display: none; }
+  .slim .arena .seat .seat-name { grid-column: 1 / -1; font-size: max(13px, calc(16px * var(--t))); }
+  .slim .arena .seat .seat-stats { grid-column: 1; grid-row: 2; white-space: nowrap; overflow: hidden; }
+  .slim .arena .seat .seat-score { display: block; grid-column: 2; grid-row: 2; font-size: max(13px, calc(16px * var(--t))); line-height: 1.2; font-weight: 700; }
+  .slim .arena .seat .seat-extra { grid-row: 3; }
+  .slim .arena .seat .dealer { width: 14px; height: 14px; }
+  .has-banner .arena { margin-top: 0; }
+
+  .xseals { gap: 2px; min-height: 0; }
+  .arena .xseat .xseal { min-width: calc(23px * var(--t)); height: calc(23px * var(--t)); padding: 0 3px; font-size: calc(13px * var(--t)); }
+  .arena .xseat .xpen, .arena .xseat .xwon, .arena .xseat .xseat-seals { font-size: max(12.5px, calc(15px * var(--t))); }
+  .arena .xseat .xseat-seals .xmagician { font-size: 11px; padding: 0 4px; }
+
+  /* ---- your row: turn wheel, plate, card, words ---- */
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar {
+    min-height: var(--row-h); margin-bottom: 5px; padding: 0; align-content: end; pointer-events: none;
+    grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), 1fr); gap: 0;
+  }
+  .actionbar.actionbar > .wheel-slot { grid-column: 1; grid-row: 1; align-self: center; height: calc(74px * var(--t)); overflow: hidden; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main {
+    grid-column: 2; grid-row: 1; align-self: center; justify-self: start; width: fit-content; margin-left: var(--me-w); max-width: calc(100% - var(--me-w)); max-height: none;
+    padding: calc(3px * var(--t)) calc(12px * var(--t)); gap: calc(3px * var(--t)) calc(14px * var(--t)); justify-content: flex-start; text-align: left; pointer-events: auto;
+  }
+  .table.game.no-trick:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
+  /* A panel has the whole width. It grows upwards, over the table: while it is there, no cards lie on it. */
+  .table.game:not(.coach-end, .has-duel) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
+    grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center;
+  }
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
+  .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .wheel-slot { visibility: hidden; }
+  .action-main > :is(h2, .follow-note) { min-height: calc(40px * var(--t)); }
+  .table.game > .actionbar.actionbar.actionbar h2 { font-size: max(16px, calc(22px * var(--t))); line-height: 1.15; }
+  .follow-note, .next-trick, .actionbar .mod-hint, .action-main > .muted { font-size: max(14px, calc(17px * var(--t))); }
+  .actionbar .bids { gap: calc(6px * var(--t)); justify-content: flex-start; }
+  .actionbar .bids.many { justify-content: center; }
+  .table-note { font-size: max(14px, calc(18px * var(--t))); bottom: calc(var(--row-h) + 14px); }
+  .action-aside { padding: 4px 12px; }
+
+  /* ---- results ---- */
+  .table-overlay { padding: calc(6px * var(--t)); }
+  .overlay-panel { padding: calc(12px * var(--t)) calc(18px * var(--t)); gap: calc(9px * var(--t)); border-width: 3px; }
+  .overlay-panel h2.ribbon { font-size: calc(28px * var(--t)); padding-block: calc(4px * var(--t)); }
+  .overlay-panel .ribbon-sub { font-size: max(14px, calc(17px * var(--t))); }
+  .overlay-panel .summary-wrap { gap: calc(8px * var(--t)); }
+  .overlay-panel .summary { font-size: max(14px, calc(18px * var(--t))); }
+  .overlay-panel .summary :is(th, td) { padding: calc(3px * var(--t)) calc(12px * var(--t)); line-height: 1.2; }
+  .many-players .overlay-panel .summary { font-size: max(13px, calc(15px * var(--t))); }
+  .many-players .overlay-panel .summary :is(th, td) { padding-block: calc(1.5px * var(--t)); }
+
+  /* ---- lessons: the Jester has the rest of the row ---- */
+  .coach { width: 100%; min-height: 0; gap: calc(6px * var(--t)) calc(14px * var(--t)); }
+  .coach-face { width: calc(66px * var(--t)); height: calc(66px * var(--t)); }
+  .prompt p.coach-say { font-size: max(15px, calc(20px * var(--t))); line-height: 1.25; padding: calc(6px * var(--t)) calc(12px * var(--t)); }
+}
+
+/* Phones on their side */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  /* The menus: no pictures above what you came for. */
+  body:not(.game-screen) .battlements { display: none; }
+  body:not(.game-screen) .parchment { width: calc((100vw - 8px) / var(--page, 1)); min-height: calc((100vh - 8px) / var(--page, 1)); margin-block: 4px; padding: 10px 22px 14px; border-width: 14px; }
+  .setup { gap: 10px; }
+  .setup h1, .hero h1 { font-size: 30px; }
+  .hero .showcase, .choice .card-fan, .choice .choice-art { display: none; }
+  .panel.choice { gap: 8px; padding: 10px 14px 14px; }
+  .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
+  .boss-card .cardwrap { zoom: 0.8; }
+  .boss-quote { justify-self: start; }
+  .boss-quote::before { left: -11px; top: 14px; border: 3px solid var(--ink); border-right: none; border-top: none; }
+  .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+  button.boss-tile { padding: 6px 2px; }
+  button.boss-tile .cardwrap { zoom: 0.5; }
+
+  body.game-screen .parchment { border-width: 8px; padding: 6px 8px 2px; }
+  .hand.dock .cardbtn.legal { transform: translateY(-6px); }
+  /* The buttons beside the results, or twelve players wouldn't fit. */
+  .overlay-panel { flex-direction: row; justify-content: center; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 12px; }
+  .overlay-body { flex: 0 1 auto; align-self: stretch; width: auto; gap: 5px; }
+  .overlay-foot { max-height: 100%; }
+  .overlay-foot .row { flex-direction: column; align-items: stretch; }
+  .overlay-panel:has(.chaos-cell, td.sb-cell) { flex-direction: column; gap: 5px; } /* wide tables: the buttons below, side by side */
+  .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-body { align-self: auto; width: 100%; }
+  .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-foot .row { flex-direction: row; }
+  .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; }
+  .overlay-panel .ribbon-sub { font-size: 15px; }
+  /* Life bars: name, bar and number on one line. */
+  .battle-bar { gap: 4px 8px; }
+  .life { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
+  .life > * { grid-row: 1; }
+  .life-bar { height: 11px; border-width: 2px; grid-column: 2; }
+  .life-name { font-size: 15px; max-width: 120px; } .life-num { grid-column: 3; font-size: 12px; } .life-num b { font-size: 15px; }
+  button.battle-face { width: 38px; height: 32px; margin: -4px 0; border-width: 2px; }
+  /* Words */
+  .table.game > .actionbar.actionbar.actionbar h2 { font-size: 16px; }
+  .action-main > :is(h2, .follow-note) { min-height: 0; }
+  .follow-note { font-size: 14px; padding-block: 1px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
+  .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
+  /* The bids share their line with the question, which stays in sight: two short lines, even over only two bids. */
+  .bids-wait { width: max(100%, 108px); padding: 2px 4px 3px; font-size: 13px; line-height: 1.1; text-wrap: balance; }
+  /* The bids stand beside the question, and the panel has the rest. */
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
+  .table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
+  .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
+  .side-bet .sb-row { grid-column: 2; }
+  /* The seals to choose: five in a row. */
+  .xpredict, .side-bet, .de-panel { gap: 4px; }
+  .side-bet, .de-panel { padding: 3px 8px 5px; border-width: 1px; }
+  .side-bet .sb-title, .de-title { font-size: 15px; } .de-help { font-size: 14px; }
+  .xpick { flex-wrap: nowrap; gap: 4px clamp(4px, 1.4vw, 14px); }
+  .xpick-name { font-size: 14px; line-height: 1; }
+  .xpick .xseal { min-width: 18px; height: 18px; font-size: 11px; }
+  .action-aside, .actionbar .xpool-label, .seat .team-word { display: none; }
+  .table.game:not(.no-trick) .mod-hint { display: none; } /* your plate says whose cards you play */
+  .xcount { min-width: 22px; font-size: 18px; }
+  .arena .xseat .xseat-seals .xmagician { font-size: 10px; padding: 0 2px; }
+}
+/* For a finger: nothing you tap is lower than 40 px, whatever the scale. */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) and (pointer: coarse) {
+  .game .bar-extra .menu-btn, .game button.rules-chip, .game button.tool, button.trump-chip, .actionbar button { min-height: 40px; }
+  .game button.rules-chip, .game button.tool { min-width: 40px; width: 40px; }
+  .game .topbar { min-height: 50px; }
+  .actionbar button.bid { min-width: 40px; }
+  .actionbar button:is(.bid, .sb-btn, .suit-btn) { min-height: 40px; }
+  .xpick-ctl { gap: 0; }
+  .actionbar .xpick-ctl .sb-btn { min-width: 40px; }
+  .actionbar .bids.many button.bid { min-width: 38px; }
+}
+/* The lowest ones, with the browser's bars still there. */
+@media (min-aspect-ratio: 13/10) and (max-height: 350px) {
+  .de-help { display: none; } /* under Rules it says the same */
+  .many-players .overlay-panel .summary { font-size: 12.5px; }
+  .many-players .overlay-panel .summary :is(th, td) { line-height: 1.1; padding-block: 0; border-bottom-width: 1px; }
+  .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
+  .follow-note { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding-inline: 6px; }
+  .prompt p.coach-say { font-size: 14px; line-height: 1.2; padding: 3px 9px; }
+  .coach-face { width: 40px; height: 40px; }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 640px) {
+  .actionbar .xpick-ctl .sb-btn { min-width: 36px; padding-inline: 2px; }
+  .xpick-name { font-size: 13px; gap: 2px; }
+}

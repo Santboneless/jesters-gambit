@@ -9,7 +9,7 @@ export type SampleName =
   | 'round-good' | 'round-bad' | 'round-start' | 'game-over' | 'trick-won';
 
 /** Files in /sounds (see public/sounds/CREDITS.md); several files = random variation. */
-const FILES: Record<SampleName, string[]> = {
+export const FILES: Record<SampleName, string[]> = {
   play: ['play-1', 'play-2', 'play-3', 'play-4'],
   deal: ['deal-1', 'deal-2', 'deal-3'],
   shuffle: ['shuffle'],
@@ -32,18 +32,18 @@ const FILES: Record<SampleName, string[]> = {
 };
 
 /** Per-sound mix level, so the jingles don't drown the card sounds. */
-const LEVEL: Partial<Record<SampleName, number>> = {
+export const LEVEL: Partial<Record<SampleName, number>> = {
   play: 1, sweep: 0.9, coins: 0.9,
   click: 0.35, toggle: 0.45, select: 0.5, turn: 0.55, chip: 0.7, deal: 0.65, shuffle: 0.7,
   'round-good': 0.65, 'round-bad': 0.65, 'round-start': 0.6, 'game-over': 0.7, 'trick-won': 0.6,
 };
 
 /** The recordings of a card being played: when the slap comes (seconds), and a gain that makes them equally loud. */
-const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
+export const SLAP: Record<string, readonly [at: number, gain: number]> = { 'play-1': [0.17, 0.5], 'play-2': [0.2, 1.05], 'play-3': [0.46, 1], 'play-4': [0.33, 1] };
 
-/** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop. */
-export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number };
-const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6 };
+/** `muted`/`volume` are the master controls; `music`/`musicVolume` control the background loop; `band` is who plays it, where a look has several (empty: its first). */
+export type SoundSettings = { muted: boolean; volume: number; music: boolean; musicVolume: number; band: string };
+const DEFAULTS: SoundSettings = { muted: false, volume: 0.7, music: true, musicVolume: 0.6, band: '' };
 const clamp01 = (v: unknown, d: number) => (typeof v === 'number' && Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : d);
 // v2 (1 Nov 2026): the old settings could be left at 0 % by the first sound menu, which muted
 // with the same click that opened it. Starting from fresh defaults once fixes that for everyone.
@@ -58,6 +58,7 @@ function loadSettings(): SoundSettings {
         volume: clamp01(raw.volume, DEFAULTS.volume),
         music: raw.music !== false,
         musicVolume: clamp01(raw.musicVolume, DEFAULTS.musicVolume),
+        band: typeof raw.band === 'string' ? raw.band : DEFAULTS.band,
       };
   } catch {
     /* storage unavailable: use defaults */
@@ -74,9 +75,9 @@ let musicBus: GainNode | null = null;
 let musicGain: GainNode | null = null;
 
 // ---- background music ---------------------------------------------------------------------
-// One theme in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
+// One tune in two arrangements (tools/music, D-063): a lively one for the menus and a calm one for the
 // game table, with the same bars and chords at the same time. So a change of scene fades into the other
-// arrangement at the same spot, on the beat. Each file is a 90 s loop with 0.5 s of wrap-around padding on
+// arrangement at the same spot, on the beat. A look can bring bands of its own for both (setBands). Each file is a 90 s loop with 0.5 s of wrap-around padding on
 // each side; we loop between 0.5 s and 90.5 s: seamless whatever start delay the MP3 decoder adds.
 //
 // Keeping the music out of the way of the sound effects:
@@ -84,7 +85,11 @@ let musicGain: GainNode | null = null;
 // - an EQ dip around 2.5 kHz leaves room for card and coin sounds;
 // - it ducks (dips briefly) under every card played and under the round jingles.
 export type MusicScene = 'menu' | 'game';
-const TRACKS: Record<MusicScene, { file: string; level: number }> = {
+type Track = { file: string; level: number };
+export type Tunes = Record<MusicScene, Track>;
+/** Who plays the tune in a look; `name` is what the sound panel calls them. */
+export type Band = { id: string; name: string; tunes: Tunes };
+export const TUNES: Tunes = {
   menu: { file: 'music-loop', level: 0.45 },
   game: { file: 'music-game', level: 0.55 },
 };
@@ -93,8 +98,11 @@ const MUSIC_LOOP = 90;
 const FADE = 1.8;
 
 let scene: MusicScene = 'menu';
-let playing: { scene: MusicScene; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
-let starting: MusicScene | null = null;
+const HOUSE: readonly Band[] = [{ id: 'tavern', name: 'Tavern band', tunes: TUNES }];
+let bands = HOUSE;
+let tunes = TUNES;
+let playing: { track: Track; src: AudioBufferSourceNode; gain: GainNode; since: number } | null = null;
+let starting: Track | null = null;
 let ducked = 1;
 let duckTimer: ReturnType<typeof setTimeout> | null = null;
 
@@ -105,18 +113,18 @@ function musicTarget(): number {
 function applyMusic(timeConstant = 0.3) {
   if (!ctx || !musicGain) return;
   musicGain.gain.setTargetAtTime(musicTarget(), ctx.currentTime, timeConstant);
-  if (settings.music && (!playing || playing.scene !== scene)) void startScene();
+  if (settings.music && playing?.track !== tunes[scene]) void startScene();
 }
 
 /** Starts the current scene's track, cross-fading from whatever was playing. */
 async function startScene() {
-  if (!ctx || !musicGain || starting === scene) return;
-  const want = scene;
+  const want = tunes[scene];
+  if (!ctx || !musicGain || starting === want) return;
   starting = want;
-  const buf = await fetchBuffer(TRACKS[want].file);
+  const buf = await fetchBuffer(want.file);
   if (starting === want) starting = null;
-  if (!buf || !ctx || !musicGain || scene !== want || !settings.music) return;
-  if (playing?.scene === want) return;
+  if (!buf || !ctx || !musicGain || tunes[scene] !== want || !settings.music) return;
+  if (playing?.track === want) return;
   const old = playing;
   if (old) {
     old.gain.gain.setTargetAtTime(0, ctx.currentTime, FADE / 3);
@@ -129,18 +137,38 @@ async function startScene() {
   src.loopEnd = Math.min(buf.duration, MUSIC_PAD + MUSIC_LOOP);
   const gain = ctx.createGain();
   gain.gain.setValueAtTime(0, ctx.currentTime);
-  gain.gain.setTargetAtTime(TRACKS[want].level, ctx.currentTime, FADE / 3);
+  gain.gain.setTargetAtTime(want.level, ctx.currentTime, FADE / 3);
   src.connect(gain).connect(musicGain);
-  // `since`: when the loop's first bar was (or would have been) played, shared by both arrangements.
+  // `since`: when the loop's first bar was (or would have been) played, shared by all arrangements.
   const at = ctx.currentTime + 0.05;
   const since = old ? old.since : at;
   src.start(at, MUSIC_PAD + ((at - since) % MUSIC_LOOP));
-  playing = { scene: want, src, gain, since };
+  playing = { track: want, src, gain, since };
 }
 
 /** Switches between the menu music and the game-table music (cross-fade). */
 export function setMusicScene(next: MusicScene) {
   scene = next;
+  applyMusic();
+}
+
+/** Another theme's bands (D-123, D-125): the one that was chosen plays the same tune. */
+export function setBands(next: readonly Band[] = HOUSE) {
+  bands = next;
+  strikeUp();
+  listeners.forEach((l) => l());
+}
+
+/** The one that was chosen, or the first. */
+export const chosenBand = (all: readonly Band[], id: string): Band => all.find((b) => b.id === id) ?? all[0]!;
+
+/** Who should be playing now takes over in the middle of the bar. */
+function strikeUp() {
+  const next = chosenBand(bands, settings.band).tunes;
+  if (next === tunes) return;
+  // 90 seconds of music are 30 MB of memory: the other band's leave it.
+  for (const { file } of Object.values(tunes)) for (const known of [buffers, loading]) known.delete(file);
+  tunes = next;
   applyMusic();
 }
 
@@ -158,7 +186,7 @@ export function duckMusic(level: number, seconds: number) {
 }
 
 /** How much each effect dips the music, and for how long (seconds; null = the sound's length). */
-const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
+export const DUCK: Partial<Record<SampleName, [number, number | null]>> = {
   play: [0.55, 0.7],
   'dice-shake': [0.4, 1.2],
   dice: [0.4, 1.4],
@@ -189,18 +217,21 @@ export function setSoundSettings(next: Partial<SoundSettings>) {
   settings = { ...settings, ...next };
   storage.set(KEY, JSON.stringify(settings));
   applyVolume();
+  strikeUp();
   applyMusic();
   listeners.forEach((l) => l());
 }
 
-export function useSoundSettings(): SoundSettings {
-  return useSyncExternalStore(
-    (l) => {
-      listeners.add(l);
-      return () => listeners.delete(l);
-    },
-    () => settings,
-  );
+const subscribe = (l: () => void) => {
+  listeners.add(l);
+  return () => void listeners.delete(l);
+};
+export const useSoundSettings = (): SoundSettings => useSyncExternalStore(subscribe, () => settings);
+/** Who can play in the look worn now, and who does. */
+export function useBands(): { bands: readonly Band[]; playing: string } {
+  const all = useSyncExternalStore(subscribe, () => bands);
+  const { band } = useSoundSettings();
+  return { bands: all, playing: chosenBand(all, band).id };
 }
 
 /** The audio graph, or null before the first gesture / when Web Audio is unavailable. */
@@ -267,7 +298,7 @@ if (typeof window !== 'undefined') {
     master: master?.gain.value,
     musicBus: musicBus?.gain.value,
     music: musicGain?.gain.value,
-    track: playing ? { scene: playing.scene, level: playing.gain.gain.value } : null,
+    track: playing ? { file: playing.track.file, level: playing.gain.gain.value } : null,
     settings,
   });
 }

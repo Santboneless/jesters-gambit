@@ -29,3 +29,10 @@ __pycache__/
 
 # Instrument recordings an earlier version of tools/music/compose.py downloaded
 tools/music/.samples/
+
+# The C# version (native/)
+native/**/bin/
+native/**/obj/
+native/games.txt
+native/stats.txt
+native/views.txt

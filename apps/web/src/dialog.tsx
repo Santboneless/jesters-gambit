@@ -28,13 +28,14 @@ export function Modal({ title, onClose, children, className = '', labelledBy, ke
       choose(nearest(at, [...box.querySelectorAll('button')].filter(ready), a));
     }),
     Escape: onClose,
+    Start: onClose, // of a controller
     ...keys,
   }, { cover: true });
   useEffect(() => {
     const before = document.activeElement as HTMLElement | null;
     // The first button that isn't "danger" gets focus, so Enter never confirms something drastic by accident.
     const first = panel.current?.querySelector<HTMLElement>('[data-autofocus]') ?? panel.current?.querySelector<HTMLElement>('button:not(.danger):not(:disabled)');
-    (first ?? panel.current)?.focus();
+    (first ?? panel.current)?.focus({ preventScroll: true }); // a dialog that scrolls opens at its top
     const onKey = (e: KeyboardEvent) => {
       if (e.key === 'Tab' && panel.current) {
         // Keep Tab inside the dialog.

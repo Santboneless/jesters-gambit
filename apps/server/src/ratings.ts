@@ -143,7 +143,7 @@ export function pickTable(queue: readonly Waiting[], now: number): string[] | nu
 }
 
 /**
- * Nobody else came (D-103): once somebody has waited `after`, they get a table with whoever else is there, nearest
+ * Nobody else came (D-151): once somebody has waited `after`, they get a table with whoever else is there, nearest
  * ratings first, and bots in the empty seats. By then ratings no longer keep people apart (ANYONE_AFTER_MS).
  */
 export function pickWithBots(queue: readonly Waiting[], now: number, after: number): string[] | null {
@@ -153,7 +153,7 @@ export function pickWithBots(queue: readonly Waiting[], now: number, after: numb
   return [p, ...others.slice(0, RANKED_SEATS - 1)].map((o) => o.id);
 }
 
-// ---- bots at a ranked table (D-103) -------------------------------------------------------------
+// ---- bots at a ranked table (D-151) -------------------------------------------------------------
 
 /** How a bot decides: each time like the `stronger` level with probability `p`, otherwise like the `weaker` one. */
 export type BotMix = { weaker: BotLevel; stronger: BotLevel; p: number };

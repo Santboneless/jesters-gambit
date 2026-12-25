@@ -2,6 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
+import { createConfig } from '@wizard/game-engine';
 import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
 /** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
@@ -95,9 +96,11 @@ export type GameSettings = {
   cardsPerColour: number | null;
   /** Fewer rounds than the deck allows, or null for all of them. */
   rounds: number | null;
+  /** NEW-9: a short game of about a quarter of an hour. A number under `rounds` wins. */
+  short: boolean;
   /** Which game the room plays: the classic one, or Sealed Fate (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Sealed Fate variant: the doomsayer starts at 5 instead of 7 (easier, nearer to the official game's 4). */
+  /** Sealed Fate variant: the doomsayer starts at 5 instead of 7 (easier, nearer to the published game's 4). */
   magicianStart5: boolean;
 };
 
@@ -117,6 +120,7 @@ export const DEFAULT_SETTINGS: GameSettings = {
   extraColours: 0,
   cardsPerColour: null,
   rounds: null,
+  short: false,
   game: 'classic',
   magicianStart5: false,
 };
@@ -192,6 +196,32 @@ export type LadderRow = { place: number; name: string; rating: number; games: nu
 /** How a match changed a rating (a bot's never changes). `absent`: a bot was playing for them at the end, so they were placed last. */
 export type RankedResult = { playerId: string; place: number; before: number; after: number; absent: boolean };
 
+/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds. */
+export function gameMinutes(playerCount: number, rounds: number): number {
+  const tricks = (rounds * (rounds + 1)) / 2;
+  return (rounds * playerCount * 6 + tricks * playerCount * 3 + tricks * 2.3 + rounds * 8) / 60;
+}
+
+/** A short game (NEW-9) stays below this many minutes, which the setup page then calls "about 15". */
+const SHORT_GAME_MINUTES = 17;
+
+/** The rounds of a full and of a short game with this deck and this many players. Throws if no such game exists. */
+export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset'>, playerCount: number): { full: number; short: number } {
+  const full = createConfig({
+    playerCount,
+    ...(playerCount === 12 ? { preset: s.preset } : {}),
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
+  }).rounds;
+  let short = 1;
+  while (short < full && gameMinutes(playerCount, short + 1) < SHORT_GAME_MINUTES) short++;
+  return { full, short };
+}
+
+/** The rounds the settings ask for, or null for all of them: a number typed in wins over the short game. */
+export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
+  return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
+}
+
 export type RoomView = {
   code: RoomCode;
   players: RoomPlayer[];
@@ -254,8 +284,11 @@ export type ClientMessage =
    * activity, so an open game must send something back to keep the service awake. Ignored by the server.
    */
   | { t: 'pong' }
-  /** `actionId` is unique per action so the server can drop duplicates. */
-  | { t: 'action'; actionId: string; action: ClientAction };
+  /**
+   * `actionId` is unique per action so the server can drop duplicates. `step`: the one of the `game` message that was on
+   * the screen; a move meant for an earlier table is ignored (D-129). Optional: older programs don't send it.
+   */
+  | { t: 'action'; actionId: string; action: ClientAction; step?: string };
 
 export type ErrorReason =
   | 'BAD_MESSAGE'
@@ -271,6 +304,7 @@ export type ErrorReason =
   | 'SERVER_FULL'
   /** Too many chat messages in a short time; the message was not sent. */
   | 'CHAT_TOO_FAST'
+  | 'LEFT_ELSEWHERE'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 
@@ -281,8 +315,13 @@ export type ServerMessage =
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
    * `turnEndsInMs`: in a ranked match, how long the player to act has left.
+   * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
+   * which a bot played for you. Both are for your own statistics (D-110).
+   * `step`: names this moment of the game; it goes back with your move.
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; turnEndsInMs?: number }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; turnEndsInMs?: number; gameId?: string; botRounds?: number[]; step?: string }
+  /** After coming back to the lobby: the end of the game that went on without you, for your statistics (D-129). */
+  | { t: 'missed'; view: AnyView; gameId: string; botRounds: number[] }
   /** The room's recent messages, sent when a client joins or reconnects; replaces what it had. */
   | { t: 'chatLog'; entries: ChatEntry[] }
   /** A new message or emote (the sender gets it too). */

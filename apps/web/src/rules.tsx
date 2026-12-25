@@ -4,14 +4,17 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import type { CSSProperties, ReactNode } from 'react';
 import { LESSONS, MODE_LESSONS } from '@wizard/game-engine';
 import type { Card, Lesson, Suit } from '@wizard/game-engine';
+import { rectOf } from './rect.ts';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
-import { TutorialGame, lessonsDone } from './tutorial.tsx';
+import { TutorialGame } from './tutorial.tsx';
+import { lessonsDone } from './lessons.ts';
 import { reducedMotion } from './art/motion.ts';
 import { hasKeys, useKeys } from './keys.ts';
+import { ControllerList } from './controllerhints.tsx';
 import { KeyList } from './keycaps.tsx';
 import './rules.css';
 
@@ -125,6 +128,7 @@ const lessonsFor = (chapter: string): readonly LessonLabel[] => {
 /** Starts a lesson from inside the page. */
 const Play = createContext<(lesson: string, from: string) => void>(() => {});
 
+const topOf = (id: string) => { const e = document.getElementById(id); return e ? rectOf(e).top : undefined; };
 /** The chapter at the top of the window. It scrolls with the window, or with the parchment over a running game. */
 function useChapterInView(on: boolean, places: readonly string[]): string {
   const [here, setHere] = useState(places[0]!);
@@ -136,11 +140,11 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
       let last = places[0]!;
       for (const id of places) {
         // The head of a part belongs to its first chapter.
-        const top = document.getElementById(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`)?.getBoundingClientRect().top;
+        const top = topOf(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`);
         if (top !== undefined && top < window.innerHeight * 0.3) last = id;
       }
       // At the very end the last chapter is the one, however short it is.
-      const end = document.getElementById('rules-end')?.getBoundingClientRect().top;
+      const end = topOf('rules-end');
       setHere(end !== undefined && end < window.innerHeight ? places.at(-1)! : last);
     };
     const later = () => { raf ||= requestAnimationFrame(look); };
@@ -233,7 +237,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
 
           <h2 className="guide-part" id="rules-base">The rules</h2>
           <p className="rules-lead">
-            A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right
+            A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right
             and you score; miss and you lose points.
           </p>
           {chosenLook() !== 'medieval' && (
@@ -314,6 +318,10 @@ function BaseRules() {
           your bid <b>exactly</b>. Winning more tricks than you bid is just as bad as winning fewer.
         </p>
         <p>After the last round, the player with the most points wins.</p>
+        <p>
+          At the table your name plate turns <b>green</b> when you have exactly what you bid. From then on you don't want another trick:
+          if your heart starts beating, your card is about to win one. One too many, and the plate <b>cracks</b>.
+        </p>
         <Shot caption="Ana bid 1 and has won 1: on target. Ben bid 0 but already won a trick: he will lose points.">
           <div className="shields">
             <MiniSeat name="Ana" score={60} bid={1} won={1} />
@@ -535,6 +543,11 @@ function BaseRules() {
             <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
           </p>
           <KeyList again="Restart the battle, or a new game" />
+          <p>
+            <b>With a controller</b> it is the same: choosing plays nothing yet. The buttons are named by where they are, because
+            every maker writes something else on them.
+          </p>
+          <ControllerList />
         </Section>
       )}
     </>
@@ -633,7 +646,7 @@ function OptionRules() {
         </p>
         <p className="muted">
           Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as
-          usual. On a phone, the seats become small chips so your cards still fit on the screen.
+          usual. With many players the name plates get narrower, so everybody still fits on the screen.
         </p>
       </Section>
 
@@ -791,7 +804,7 @@ function OptionRules() {
 
       <Section id="extreme" n={12} title="Sealed Fate">
         <p>
-          A <b>different game</b> for 3 to 5 players, after the spin-off of the same name. Play it against bots (in free play, under
+          A <b>different game</b> for 3 to 5 players. Play it against bots (in free play, under
           Additional game modes and options) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
           <b>and in which colours</b>, and the <b>fewest penalty points</b> win.
         </p>
@@ -803,7 +816,7 @@ function OptionRules() {
           <li><b>Rounds:</b> as many as players (6 with 3 players).</li>
           <li>
             <b>Predict:</b> in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson,
-            3 of each other colour). No seals means you expect none. Or become the <b>doomsayer</b> (one per round): no seals.
+            3 of each other colour). No seals means you expect none. Or become the <b>doomsayer</b> (one per round): no seals, and you hope that the others fail.
           </li>
           <li>
             <b>Empty pool:</b> the seal is taken from the player holding the most of that colour, who gets a <b>white seal</b>{' '}
@@ -831,7 +844,7 @@ function OptionRules() {
             <tr><td>each coloured seal</td><td>2</td></tr>
             <tr><td>each black seal</td><td>3</td></tr>
             <tr><td>each white seal</td><td>4</td></tr>
-            <tr><td>doomsayer</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
+            <tr><td>the doomsayer</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
           </tbody>
         </table>
         <p className="muted">

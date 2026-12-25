@@ -1,39 +1,42 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Online } from './online.tsx';
-import { SoloMode } from './solo.tsx';
-import { BossMode } from './boss.tsx';
-import { SoloMenu } from './solomenu.tsx';
-import { ExtremeMode } from './extreme.tsx';
-import { Rules } from './rules.tsx';
+import { Later, PARTS, fetchEarly } from './later.tsx';
 import { Intro, introWanted } from './intro.tsx';
 import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
 import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
-import { choose, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
+import { TurnPhone } from './turnphone.tsx';
+import { choose, fromController, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
 import type { Arrow } from './keys.ts';
+import { Controller } from './controllerhints.tsx';
 import { fullScreen } from './platform.ts';
 import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#extreme" is Sealed Fate against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#daily" is the daily deal; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
+ * Every page but the home page is loaded when it is first opened (later.tsx).
  */
 const go = (page: string) => {
   location.hash = page;
   // The browser reports the change a moment later. Until then a quick next key would still go to the page that closes.
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 };
+/** Solo games live only in this page. */
+const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#extreme': PARTS.extreme };
+/** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */
+const opened = (): { rules?: boolean; page?: RulesPage; at?: string } => history.state ?? {};
 
 export function App() {
   useLook(); // names of the special cards are in many texts (say() in art/theme.ts): draw everything again when the look changes
   const [mode, setMode] = useState(() => location.hash);
-  const [rules, setRules] = useState(false);
-  const [rulesPage, setRulesPage] = useState<RulesPage>('tutorial');
+  const [rules, setRules] = useState(() => !!opened().rules);
+  const [rulesPage, setRulesPage] = useState<RulesPage>(() => opened().page ?? 'tutorial');
   /** Straight to a lesson, not to the page (a newcomer follows the Jester). */
-  const [lesson, setLesson] = useState<string | undefined>();
+  const [lesson, setLesson] = useState(() => opened().at);
   const [intro, setIntro] = useState(introWanted);
   useEffect(() => {
     const onHash = () => setMode(location.hash);
@@ -47,6 +50,9 @@ export function App() {
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
+  // "How to play" comes along with a solo game: if it failed later, the page couldn't be loaded again without losing the game.
+  const alone = ALONE[mode];
+  useEffect(() => { if (alone) fetchEarly(alone, PARTS.rules); }, [alone]);
   // Interface sounds for every button and tick box (cards, bids and suits have their own sounds).
   useEffect(() => {
     const onClick = (e: MouseEvent) => {
@@ -71,8 +77,14 @@ export function App() {
     const at = document.activeElement;
     const here = at instanceof HTMLElement && at !== document.body && screen.current?.contains(at) && ready(at) ? at : null;
     if (!here && !usedKeyboard()) return false; // the page scrolls, as always
+    // The speaker in the corner isn't part of the screen: Enter presses it.
+    if (!here && !a && at instanceof HTMLElement && at.matches('button, input') && ready(at)) return false;
+    // At the table, while the others play, a controller doesn't wander off to the buttons at the top.
+    if (!here && fromController() && document.body.classList.contains('in-game')) return false;
     const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input') ?? [])].filter(ready);
-    if (here) return a ? choose(nearest(here, all, a)) : false;
+    // Beside a boss there are only bosses; if they are still locked, left and right stay where they are.
+    const bosses = a === 'ArrowLeft' || a === 'ArrowRight' ? here?.closest('.boss-grid') : null;
+    if (here) return a ? choose(nearest(here, bosses ? all.filter((b) => bosses.contains(b)) : all, a)) : false;
     choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all[0]);
   };
   useKeys({ ...onArrows(walk), Space: () => walk(null), Enter: () => walk(null) });
@@ -82,13 +94,18 @@ export function App() {
   }, { always: true });
 
   // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
+  const before = useRef<HTMLElement | null>(null);
   const openRules = useCallback((page?: unknown, at?: string) => {
-    setRulesPage(typeof page === 'string' ? (page as RulesPage) : 'tutorial');
-    setLesson(typeof at === 'string' ? at : undefined);
+    const to = { page: typeof page === 'string' ? (page as RulesPage) : 'tutorial', at: typeof at === 'string' ? at : undefined };
+    before.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
+    setRulesPage(to.page);
+    setLesson(to.at);
     play('page', { delay: 40 });
-    history.pushState({ rules: true }, '');
+    history.pushState({ rules: true, ...to }, '');
     setRules(true);
   }, []);
+  // Back from "How to play": the keyboard goes on where it was. The page was hidden meanwhile, and that takes the focus away.
+  useEffect(() => { if (!rules) before.current?.focus({ preventScroll: true }); }, [rules]);
   const closeRules = useCallback(() => {
     if (history.state?.rules) history.back();
     else setRules(false);
@@ -98,20 +115,42 @@ export function App() {
     <Castle>
       <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
-          <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onBack={() => go('')} />
+          <Later part={PARTS.soloMenu} onBack={() => go('')}>
+            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onDaily={() => go('daily')} onBack={() => go('')} />}
+          </Later>
         ) : mode === '#free' ? (
-          <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+          <Later part={PARTS.solo} onBack={() => go('solo')}>
+            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
+        ) : mode === '#daily' ? (
+          <Later part={PARTS.daily} onBack={() => go('solo')}>
+            {({ DailyMode }) => <DailyMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
         ) : mode === '#story' || mode === '#bosses' ? (
-          <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />
+          <Later part={PARTS.story} onBack={() => go('solo')}>
+            {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
         ) : mode === '#extreme' ? (
-          <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />
+          <Later part={PARTS.extreme} onBack={() => go('free')}>
+            {({ ExtremeMode }) => <ExtremeMode onExit={() => go('')} onBack={() => go('free')} onRules={openRules} />}
+          </Later>
+        ) : mode === '#stats' ? (
+          <Later part={PARTS.stats} onBack={() => go('')}>
+            {({ StatsPage }) => <StatsPage onBack={() => go('')} />}
+          </Later>
         ) : (
           <Online onSolo={() => go('solo')} onRules={openRules} />
         )}
       </div>
-      {rules && <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+      {rules && (
+        <Later part={PARTS.rules} onBack={closeRules} cover keepPage={!!alone}>
+          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+        </Later>
+      )}
       {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
       <SoundControl />
+      <Controller />
+      <TurnPhone />
     </Castle>
   );
 }

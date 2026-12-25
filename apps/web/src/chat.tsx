@@ -20,7 +20,8 @@ import './chat.css';
 
 /** Ready-made messages: one tap, so you don't have to type during a game (or on a phone). */
 const PHRASES = ['Good luck!', 'Nice trick!', 'Oops…', 'Your turn!', 'Good game!'];
-const PHONE = '(max-width: 640px)';
+/** Upright, or on its side as low as chat.css says. */
+const PHONE = '(max-width: 640px), (max-height: 480px)';
 
 /** How long a bubble stays: long enough to read it. */
 export const bubbleMs = (e: ChatEntry) => (e.emote ? 3500 : 3500 + 45 * e.text!.length);

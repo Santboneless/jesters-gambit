@@ -11,11 +11,11 @@ const fresh = () => join(mkdtempSync(join(tmpdir(), 'jg-')), 'deeper', 'save.jso
 test('what is set is there next time, what is removed is not', () => {
   const path = fresh();
   const a = new SaveFile(path);
-  a.set('name', 'Anna');
+  a.set('name', 'Ana');
   a.set('sound', 'off');
   a.set('sound', null);
   a.flush();
-  assert.deepEqual(new SaveFile(path).entries, { name: 'Anna' });
+  assert.deepEqual(new SaveFile(path).entries, { name: 'Ana' });
 });
 
 test('a damaged file is set aside and the copy of last time is used', () => {

@@ -1,4 +1,4 @@
-// Bots at a ranked table (D-103): somebody waits alone, bots take the empty seats, and the match counts.
+// Bots at a ranked table (D-151): somebody waits alone, bots take the empty seats, and the match counts.
 import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';

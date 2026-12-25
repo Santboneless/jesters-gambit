@@ -320,7 +320,7 @@ describe('ranked matches', () => {
   });
 });
 
-describe('bots at a ranked table (D-103)', () => {
+describe('bots at a ranked table (D-151)', () => {
   const key = (name: string) => new FakeClient(name).key;
   /** A book in which these people already have a rating. */
   const bookWith = (ratings: Record<string, number>) =>

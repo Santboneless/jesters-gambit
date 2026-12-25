@@ -58,10 +58,36 @@ export class FileStore {
     return loadList(this.path, 'rooms', this.opts.log);
   }
 
-  /** Something changed: save soon. Many changes in a row are written once. */
+  /** Rooms that can't come back (FIX-13) go into a file of their own: the next save is without them. */
+  setAside(rooms: RoomSnapshot[]): void {
+    if (rooms.length === 0) return;
+    const aside = `${this.path}.bad-${Date.now()}`;
+    try {
+      const data: StoreFile = { version: VERSION, savedAt: new Date().toISOString(), rooms };
+      writeFileSync(aside, JSON.stringify(data));
+      this.opts.log?.(`put ${rooms.length} damaged room(s) aside in ${aside}`);
+      this.flush();
+    } catch (e) {
+      this.opts.log?.(`could not put ${rooms.length} damaged room(s) aside: ${(e as Error).message}`);
+    }
+  }
+
+  /** When the last write ended, and how long it took. */
+  private wrote = { at: -Infinity, ms: 0 };
+
+  /**
+   * Something changed: save it at once, so that a server that is killed loses next to nothing that people have seen (D-129). Many
+   * changes in a row are written once: after a write comes a pause of 20 times as long as it took, at most `delayMs`.
+   */
   changed(): void {
     if (this.timer) return;
-    this.timer = setTimeout(() => this.flush(), this.opts.delayMs ?? 300);
+    const pause = Math.min(this.opts.delayMs ?? 300, 20 * this.wrote.ms);
+    this.timer = setTimeout(() => {
+      const from = performance.now();
+      this.flush();
+      const at = performance.now();
+      this.wrote = { at, ms: at - from };
+    }, Math.max(0, this.wrote.at + pause - performance.now()));
     this.timer.unref?.();
   }
 

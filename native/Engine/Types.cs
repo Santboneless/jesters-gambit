@@ -1,0 +1,113 @@
+// What a game is made of. The rules are those of docs/RULES.md; packages/game-engine is the same engine for the web
+// version, and both must always play the same (Tests/Parity.cs).
+namespace JestersGambit.Engine;
+
+public enum Kind { Number, Wizard, Jester }
+/// <summary>The four colours, and the two extra ones of bigger decks.</summary>
+public enum Suit { Hearts, Diamonds, Clubs, Spades, White, Black }
+
+public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
+    public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
+    /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
+    public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
+    public static Card Jester(int n) => new(Kind.Jester, 0, n);
+    public bool IsNumber => Kind == Kind.Number;
+    public bool Is(Suit? suit) => Kind == Kind.Number && Suit == suit;
+    /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).</summary>
+    public string Id => (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
+    public static Card Parse(string id) {
+        int n = int.Parse(id.AsSpan(1));
+        return id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) };
+    }
+    /// <summary>In your hand: by colour and rank; Sorcerers first, Jesters last.</summary>
+    public int Order => Kind switch { Kind.Wizard => -100 + Rank, Kind.Jester => 100_000 + Rank, _ => (int)Suit * 1000 + Rank };
+    public override string ToString() => Id;
+}
+
+/// <summary>A player. Everywhere else players are their seat: 0, 1, 2 … clockwise.</summary>
+public sealed record Player(string Id, string Name);
+
+/// <summary>Ranks 1 to MaxRank in every colour, and the special cards.</summary>
+public sealed record Deck(int MaxRank, int Wizards, int Jesters, params Suit[] Extra) {
+    public Suit[] Suits { get; } = [Suit.Hearts, Suit.Diamonds, Suit.Clubs, Suit.Spades, .. Extra];
+    public int Size => Suits.Length * MaxRank + Wizards + Jesters;
+    public List<Card> Cards() {
+        var cards = new List<Card>(Size);
+        foreach (var s in Suits) for (int r = 1; r <= MaxRank; r++) cards.Add(Card.Number(s, r));
+        for (int i = 1; i <= Wizards; i++) cards.Add(Card.Wizard(i));
+        for (int i = 1; i <= Jesters; i++) cards.Add(Card.Jester(i));
+        return cards;
+    }
+}
+
+/// <summary>Additional rules a game can have. See RULES.md for each of them.</summary>
+[Flags] public enum Mods { None = 0, HalfBlind = 1, Teams = 2, SideBets = 4, DoubleEdge = 8, DoubleEdgeOnce = 16, Chaos = 32, Wheel = 64 }
+/// <summary>What the Jester's wheel can land on, in the order of the web version (the dice depend on it).</summary>
+public enum Wild { HalfBlind, SideBets, DoubleEdge, Chaos, DoublePoints }
+
+/// <summary>What happens when a Sorcerer, a Jester or nothing is turned up: every trick's lead colour, or the usual way.</summary>
+public enum TrumpRule { LeadEachTrick, Standard }
+
+public sealed record Config {
+    public required int Players { get; init; }
+    public bool Expanded { get; init; }
+    public string Preset { get; init; } = "original";
+    public required Deck Deck { get; init; }
+    public required int Rounds { get; init; }
+    /// <summary>Another number of cards for every round, e.g. 5, 3, 6, 8 (the daily deal, D-122). Null: round r deals r cards.</summary>
+    public int[]? Hands { get; init; }
+    /// <summary>How many cards every player gets in this round.</summary>
+    public int CardsIn(int round) => Hands is { } h && round >= 1 && round <= h.Length ? h[round - 1] : round;
+    public bool ForbidEvenBids { get; init; }
+    public TrumpRule TrumpRule { get; init; }
+    public bool MayTrump { get; init; } = true;
+    public bool ColourAfterWizard { get; init; } = true;
+    public int FirstDealer { get; init; }
+    public Mods Mods { get; init; }
+    public bool Has(Mods m) => (Mods & m) != 0;
+}
+
+/// <summary>Trump of a round. LeadColour: none; in each trick the colour that is led is the one to beat.</summary>
+public readonly record struct Trump(Card? Card, Suit? Suit, bool LeadColour, bool ByDealer = false);
+public readonly record struct Played(int Seat, Card Card);
+public sealed record Trick(Played[] Cards, int Winner);
+public readonly record struct BidChange(int By, int Target, int Delta);
+public readonly record struct SideBet(int Target, int Tricks);
+
+/// <summary>A finished round, everything by seat.</summary>
+public sealed record RoundResult {
+    public required int Round { get; init; }
+    public required int Dealer { get; init; }
+    public Suit? Trump { get; init; }
+    public Wild? Wild { get; init; }
+    public required int[] Bids { get; init; }
+    public required int[] Won { get; init; }
+    public required int[] Delta { get; init; }
+    public required int[] Totals { get; init; }
+    public (SideBet Bet, int Points)?[]? SideBets { get; init; }
+    public int[]? OriginalBids { get; init; }
+    public BidChange[]? Changes { get; init; }
+    /// <summary>Chaos: whose hand each player held, and the points of each as bidder and as holder.</summary>
+    public int[]? HandFrom { get; init; }
+    public (int AsBidder, int AsHolder)[]? Chaos { get; init; }
+}
+
+public readonly record struct Roll(int?[] Guesses, int Result, int? Winner);
+/// <summary>A tie for first place: everybody guesses a number, then the d20 rolls.</summary>
+public sealed record Duel(int[] Players, int[] Order, int?[] Guesses, Roll[] Rolls, int? Winner) { public const int Die = 20; }
+
+public enum Phase { ChooseTrump, Bidding, AdjustBids, Playing, RoundOver, Duel, GameOver }
+
+/// <summary>A move. Next deals the next round.</summary>
+public abstract record Move {
+    public sealed record ChooseTrump(Suit Suit) : Move;
+    public sealed record Bid(int Tricks, SideBet? Side = null) : Move;
+    public sealed record Play(Card Card) : Move;
+    public sealed record Guess(int Number) : Move;
+    public sealed record Adjust(int Target, int Delta) : Move;
+    public sealed record SkipAdjust : Move;
+    public sealed record Next : Move;
+}
+
+/// <summary>A move that isn't allowed, with the reason for the player.</summary>
+public sealed class RuleException(string why) : Exception(why);

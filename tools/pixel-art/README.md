@@ -44,4 +44,4 @@ Scenery and the archived figures use fixed letters (light / main / dark in `RAMP
 Added for the high figures 14–30 (D-055): `N`/`n` stone, `F` fire yellow (glow), `Q`/`q` sea teal (water,
 scales), `E`/`e` bone and horn, `C`/`c` lion fur.
 
-Design canvas with all boards (cards, suits, table, scoreboard): "Wizard Online – Card Designs" in the owner's claude.ai artifacts.
+The first designs (cards, suits, table, scoreboard) were drawn on a canvas outside the repository.

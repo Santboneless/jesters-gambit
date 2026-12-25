@@ -14,7 +14,7 @@ The game server runs on your computer. Cloudflare Tunnel gives it a public `http
    Close and reopen PowerShell afterwards so the command is found.
 3. In the project folder:
    ```powershell
-   cd C:\Games\jesters-gambit
+   cd path\to\jesters-gambit
    npm install
    ```
    Run `npm install` again whenever dependencies change (e.g. after pulling an update that touches a `package.json`).

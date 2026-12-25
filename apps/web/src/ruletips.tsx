@@ -6,6 +6,7 @@ import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
 import { say } from './art/theme.ts';
 import { useKeys } from './keys.ts';
+import { mouseMoved } from './mouse.ts';
 
 /** One rule in a pop-up: a title and short points. */
 export type RuleTip = { title: string; points: readonly ReactNode[] };
@@ -108,7 +109,7 @@ export function Tip({ className, label, title, children, tips, wide, onPin }: {
   const moves = useRef(false);
   const enter = hover(true);
   const move = (e: React.PointerEvent) => {
-    if (moves.current || !(e.movementX || e.movementY)) return;
+    if (moves.current || !mouseMoved()) return;
     moves.current = true;
     enter(e);
   };

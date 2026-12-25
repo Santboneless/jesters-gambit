@@ -18,6 +18,7 @@ import type { LookId } from './art/theme.ts';
 import { stopCardFx } from './fx/cardfx.ts';
 import { entranceSound, versusSound } from './fx/cardsounds.ts';
 import { useKeys } from './keys.ts';
+import { rectOf } from './rect.ts';
 import './bossentrance.css';
 
 type G = CanvasRenderingContext2D;
@@ -379,7 +380,7 @@ function Slam({ text }: { text: string }): ReactNode {
 // ---- the entrance ------------------------------------------------------------------------------
 type Box = { x: number; y: number; h: number };
 const boxOf = (el: Element | null | undefined): Box | null => {
-  const r = el?.getBoundingClientRect();
+  const r = el && rectOf(el);
   return r?.height ? { x: r.left + r.width / 2, y: r.top + r.height / 2, h: r.height } : null;
 };
 const LONG = { arrive: 400, burst: 860, name: 1060, title: 1420, line: 1560 };

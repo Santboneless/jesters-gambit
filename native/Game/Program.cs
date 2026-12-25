@@ -1,0 +1,570 @@
+// The window, and what runs in it: one screen at a time, drawn as often as the monitor shows a picture.
+using System.Diagnostics;
+
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+using static Sdl;
+
+public sealed unsafe class App {
+    public readonly Draw Draw;
+    public readonly Ui Ui;
+    public readonly Controller Controller;
+    public readonly Save Save;
+    public readonly Particles Particles;
+    public readonly Effects Effects;
+    public readonly Sound Sound;
+    public Options Options = new();
+    IScreen screen = null!;
+    /// <summary>Is this the kind of page that is shown?</summary>
+    public bool At<T>() => screen is T;
+    readonly nint window;
+    bool running = true, hidden;
+    int pictures;
+    double changedAt = -1e9;
+    public bool FullScreen { get; private set; }
+    /// <summary>The seed of the next game; the test robot fixes it.</summary>
+    public Func<uint> Seed = () => (uint)Random.Shared.NextInt64(1L << 32);
+    /// <summary>The player's own date, for the daily deal; the test robot sets it.</summary>
+    public Func<string> Today = () => Daily.Day(DateTime.Now);
+    /// <summary>Puts a text on the clipboard; whether that worked. The test robot keeps it to itself: the clipboard belongs to whoever sits at the computer.</summary>
+    public Func<string, bool> Copy = text => SDL_SetClipboardText(text) == 0;
+
+    /// <summary>The first line of what is on the clipboard.</summary>
+    public Func<string> Paste = () => {
+        nint text = SDL_GetClipboardText();
+        var s = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(text) ?? "";
+        SDL_free(text);
+        return s.Trim().Split('\n')[0].Trim();
+    };
+    /// <summary>Your place at a game server (Online.cs).</summary>
+    public readonly Net Net;
+
+    /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
+    App((int W, int H)? size, bool full, bool wait) {
+        Save = new();
+        SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
+        SDL_SetHint("SDL_RENDER_DRIVER", OperatingSystem.IsWindows() ? "direct3d11" : "");
+        SDL_SetHint("SDL_RENDER_BATCHING", "1");
+        if (SDL_Init(0x20) != 0 || TTF_Init() != 0) throw new InvalidOperationException($"SDL did not start: {System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SDL_GetError())}");
+        var (w, h) = size ?? Sized(ref full);
+        window = SDL_CreateWindow("Jester's Gambit", 0x2FFF0000, 0x2FFF0000, w, h, 0x20 | 0x2000); // may be resized, all pixels of the screen
+        SDL_SetWindowMinimumSize(window, 800, 500);
+        var r = SDL_CreateRenderer(window, -1, wait ? 0x2u | 0x4 | 0x8 : 0x2 | 0x8); // on the graphics card, in step with the monitor
+        if (r == 0) r = SDL_CreateRenderer(window, -1, 0x1 | 0x8);
+        if (r == 0) throw new InvalidOperationException("no way to draw on this computer");
+        SDL_SetRenderDrawBlendMode(r, 1);
+        Theme.Load(Save[Theme.Key]);
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
+        Draw = new(r);
+        // As it was chosen here, or else as the computer is set; the robot always begins with everything moving.
+        Draw.Calm = Save[CalmKey] is { } chosen ? chosen == "on" : wait && LessMotion();
+        Ui = new(Draw);
+        Controller = new(Ui, Draw);
+        Particles = new(Draw);
+        Effects = new(Particles);
+        Sound = new(Save);
+        Net = new(this);
+        Ui.OnPress = Pressed;
+        var icon = Art.Emblem;
+        fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
+        SDL_StartTextInput();
+        if (full) ToggleFull();
+        screen = new Title(this);
+    }
+
+    const string WindowKey = "native-window";
+    (int, int) Sized(ref bool full) {
+        Rect area;
+        if (SDL_GetDisplayUsableBounds(0, &area) != 0) area = new(0, 0, 1366, 768);
+        var was = (Save[WindowKey] ?? "").Split(' ');
+        if (was.Length == 3 && int.TryParse(was[0], out int w) && int.TryParse(was[1], out int h)) { full |= was[2] == "full"; return (Math.Clamp(w, 800, Math.Max(800, area.W)), Math.Clamp(h, 500, Math.Max(500, area.H))); }
+        h = (int)Math.Min(area.H * .86, area.W * .86 * 9 / 16);
+        return (Math.Max(800, h * 16 / 9), Math.Max(500, h));
+    }
+    void RememberWindow() {
+        int w, h;
+        SDL_GetWindowSize(window, &w, &h);
+        var was = (Save[WindowKey] ?? "").Split(' ');
+        Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
+    }
+
+    const string CalmKey = "native-calm";
+    /// <summary>Less motion (D-111).</summary>
+    public bool Calm {
+        get => Draw.Calm;
+        set { Draw.Calm = value; Save[CalmKey] = value ? "on" : "off"; Effects.Stop(); Particles.Clear(); }
+    }
+    /// <summary>The switch for it.</summary>
+    public void CalmSwitch(float x, float cy) { if (Ui.Check("calm", x, cy, "Less motion", Calm)) Calm = !Calm; }
+
+    /// <summary>What lies over the screen for a while: an entrance (Cover.cs).</summary>
+    public Cover? Cover { get; private set; }
+    /// <summary>From now on this lies over the screen, which goes quiet.</summary>
+    public void Lay(Cover next) {
+        Uncover();
+        Cover = next;
+        Effects.Stop();
+        Particles.Clear();
+        Sound.Hush("show");
+    }
+    public void Uncover() { Cover?.Free(); Cover = null; }
+    /// <summary>Another screen while this one is covered: nobody sees or hears the change.</summary>
+    public void Under(IScreen next) {
+        screen = next;
+        if (Theme.Teach(next.Teaches)) {
+            Effects.Dress();
+            Particles.Dress();
+            Sound.Dress();
+            if (!Theme.Teaching) Tidy();
+        }
+        Sound.Scene = next is Table ? Sound.Tune.Game : Sound.Tune.Menu;
+    }
+    public void Go(IScreen next) {
+        Uncover();
+        if (next is Title or Solo) Entrance.Leave();
+        changedAt = Ui.Now;
+        Ui.Reset();
+        Controller.Rest();
+        Effects.Stop();
+        Particles.Clear();
+        Sound.Hush("show");
+        Sound.Hush(null);
+        Under(next);
+        Sound.Play("page", 40);
+    }
+    /// <summary>Another theme, at once and everywhere; also a game that is running goes on in it.</summary>
+    public void Wear(string theme) {
+        Save[Theme.Key] = theme;
+        Sound.Play("page");
+        if (theme == Theme.Worn) return;
+        Theme.Wear(theme);
+        Draw.Dress();
+        Effects.Dress();
+        Particles.Dress();
+        Sound.Dress();
+        screen.Dressed();
+    }
+    /// <summary>A theme has been chosen: the others leave the memory.</summary>
+    public void Tidy() {
+        Theme.Tidy();
+        Draw.Tidy();
+        GC.Collect(2, GCCollectionMode.Aggressive, true, true);
+    }
+    public void Home() => Go(new Solo(this));
+    /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
+    public void Call(bool yours) {
+        if (yours == called) return;
+        called = yours;
+        SDL_SetWindowTitle(window, yours ? "Your turn · Jester's Gambit" : "Jester's Gambit");
+        if (yours && (SDL_GetWindowFlags(window) & 0x200) == 0) try { SDL_FlashWindow(window, 2); } catch (EntryPointNotFoundException) { } // an older SDL2 can't
+    }
+    bool called;
+    public void Quit() => running = false;
+    public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
+
+    // ---- sound ----------------------------------------------------------------------------------------
+    /// <summary>What a button sounds like.</summary>
+    void Pressed(string id) {
+        bool Is(params string[] names) => names.Any(n => id.StartsWith(n, StringComparison.Ordinal));
+        if (Is("card", "sound", "volume", "look:")) return;
+        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:", "length:", "calm") ? "toggle" : Is("theme", "rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
+    }
+    bool soundOpen;
+    Box speaker;
+    /// <summary>The button with the speaker; it opens the small panel for sound and music.</summary>
+    public void Speaker(Box b) {
+        speaker = b;
+        var s = Sound.Settings;
+        if (Ui.Button("sound", b, "", inside: (q, c) => Draw.Put($"icon/sound{(s.Off ? 0 : s.Volume < .5 ? 1 : 2)}", Box.Mid(q.Cx, q.Cy, 24, 24), 1, c))) soundOpen = true;
+    }
+    void SoundPanel() {
+        if (!soundOpen) return;
+        using var _ = Ui.Layer();
+        var s = Sound.Settings;
+        var bands = Sound.Bands;
+        float more = bands.Length > 1 ? bands.Length * 34 + 8 : 0; // who plays, where a theme leaves the choice
+        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, (s.Muted && s.Music ? 136 : 112) + more);
+        Draw.Sheet(b, Paper, 3, 4);
+        void Row(string id, string label, float y, bool on, bool can, double value, Func<bool, double, SoundSettings> made) {
+            if (Ui.Check($"sound:{id}", b.X + 14, y, label, on)) { Sound.Settings = made(!on, !on && value == 0 ? .6 : value); if (!on) Sound.Play("select", 30); }
+            double now = Ui.Slide($"volume:{id}", new(b.X + 126, y - 12, 164, 24), value, can, out bool done);
+            if (now != value) Sound.Settings = made(now > 0, now);
+            if (done) Sound.Play("chip");
+            Draw.Text(on ? $"{value * 100:0}%" : "off", b.R - 14, y, 18, Muted, 1);
+        }
+        Row("all", "Sound", b.Y + 32, !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
+        s = Sound.Settings;
+        Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        if (more > 0) {
+            Draw.Text("Band", b.X + 48, b.Y + 118, 20, Draw.Ink);
+            for (int i = 0; i < bands.Length; i++) if (Ui.Check($"sound:band:{bands[i].Id}", b.X + 122, b.Y + 118 + i * 34, bands[i].Name, bands[i].Plays, radio: true)) Sound.Settings = Sound.Settings with { Band = bands[i].Id };
+        }
+        if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
+        Ui.First("sound:all", atOnce: false);
+        if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
+    }
+
+    // ---- shared by the screens ------------------------------------------------------------------------
+    /// <summary>Three stars, `n` of them gold; `since`: they come one after the other from this moment (ms).</summary>
+    public void Stars(float cx, float cy, int n, float size, double since = 1e9) {
+        if (Calm) since = 1e9;
+        for (int i = 0; i < 3; i++) {
+            float t = i < n ? (float)Math.Clamp((since - i * 260) / 300, 0, 1) : 0, z = t is > 0 and < 1 ? 1 + .7f * MathF.Sin(t * MathF.PI) : 1;
+            var b = Box.Mid(cx + (i - 1) * size * 1.15f, cy, size * z, size * z);
+            Draw.Put("icon/star", b with { Y = b.Y + size / 11 }, .8, t > 0 ? Ink : "#a08a5c");
+            Draw.Put("icon/star", b, 1, t > 0 ? Gold : "#cdbb8c");
+        }
+    }
+    /// <summary>The four difficulties of the story.</summary>
+    public void Levels(float x, float y) {
+        var at = Save.Level;
+        float left = x;
+        foreach (var l in Enum.GetValues<Difficulty>()) {
+            var name = l.ToString();
+            float w = Ui.Wide(name) - 6;
+            bool on = l == at;
+            if (Ui.Button($"at:{l}", new(left, y, w, 38), on ? "" : name, Desktop.Look.Paper, size: 19, inside: !on ? null : (b, _) => { Draw.Fill(b.Grow(-3), "#24549c"); Draw.Text(name, b.Cx, b.Cy, 19, "#fff8e6", .5f); })) Save.Level = l;
+            left += w + 9;
+        }
+        Draw.Text(Words.About(at), x, y + 56, 17, Muted);
+    }
+    /// <summary>A question before something is lost.</summary>
+    public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") {
+        var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
+        Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
+        float w = Ui.Wide(yes) + 34;
+        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
+        Ui.First("yes");
+    }
+    /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
+    public static (string[] Keys, string Does)[] Shortcuts(string again, bool lesson = false) => [
+        (["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], lesson ? "Leave the lesson" : "Main menu (press twice)"),
+        (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[(["S"], "Scoreboard")], (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
+    /// <summary>The list of them. Without `again` this game can't be started again (the daily deal).</summary>
+    public void KeyList(string? again, Action close, bool lesson) {
+        if (Ui.Pad) { Controller.List(close, lesson); return; }
+        var rows = Shortcuts(again ?? "", lesson);
+        if (again is null) rows = [.. rows.Where(r => r.Keys[0] != "R")];
+        var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
+        float y = b.Y + 18;
+        foreach (var (keys, does) in rows) {
+            float x = b.X + 10;
+            foreach (var k in keys) x += Ui.Cap(k, x, y) + 8;
+            Draw.Text(does, b.X + 190, y, 19, Ink);
+            y += 34;
+        }
+        if (Ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed('k')) close();
+        Ui.First("resume");
+    }
+    /// <summary>After this frame.</summary>
+    public void Then(Action go) => then = go;
+    Action? then;
+
+    // ---- the loop -------------------------------------------------------------------------------------
+    void Events() {
+        var e = stackalloc byte[64];
+        while (SDL_PollEvent(e) != 0) {
+            uint type = *(uint*)e;
+            switch (type) {
+                case 0x100: running = false; break;
+                case 0x300: {
+                    int key = *(int*)(e + 20), mod = *(ushort*)(e + 24);
+                    bool alt = (mod & 0x300) != 0, again = e[13] != 0;
+                    if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
+                    if (key == Key.F4 && alt) { running = false; break; }
+                    if (key == 0x40000058) key = Key.Enter; // on the number pad
+                    if (key == 'v' && (mod & 0xC0) != 0) { Ui.TextIn(Paste()); break; }
+                    if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
+                    break;
+                }
+                case 0x303: Ui.TextIn(System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)(e + 12)) ?? ""); break;
+                case 0x400: Mouse(e + 20); break;
+                case 0x401: if (e[16] == 1) { Mouse(e + 20); Ui.MouseDown(); } break;
+                case 0x402: if (e[16] == 1) { Mouse(e + 20); Ui.MouseUp(); } break;
+                case 0x403: { float by = *(float*)(e + 32); Ui.Roll(by != 0 ? by : *(int*)(e + 20)); break; }
+                case >= 0x650 and <= 0x654: Controller.Event(e); break;
+                case 0x200: if (e[12] == 13) Controller.Rest(); else if (e[12] == 12) Controller.Wake(); if (e[12] == 7) hidden = true; else if (e[12] is 1 or 3 or 8 or 9) hidden = false; break; // minimised, and back
+                case 0x2000 or 0x2001: Draw.Forget(); Particles.Forget(); Cover?.Forget(); break;
+            }
+        }
+    }
+    void Mouse(byte* at) {
+        // SDL counts in the window's units; on a scaled screen a unit is more than a pixel.
+        int w, h, pw, ph;
+        SDL_GetWindowSize(window, &w, &h);
+        SDL_GetRendererOutputSize(Draw.R, &pw, &ph);
+        Ui.MouseMove((int)(*(int*)at * (double)pw / Math.Max(1, w)), (int)(*(int*)(at + 4) * (double)ph / Math.Max(1, h)));
+    }
+    void Picture(double now, double ms) {
+        Draw.Begin();
+        Ui.Begin(now);
+        Net.Update();
+        Controller.Update(now);
+        Particles.Update(now);
+        Effects.Update(now);
+        Cover?.Step();
+        screen.Frame(ms);
+        Cover?.Show();
+        Net.Banner();
+        SoundPanel();
+        if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);
+        // A new screen comes out of the dark.
+        double dark = 1 - (now - changedAt) / 180;
+        if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
+        if (Ui.Pressed('f')) ToggleFull();
+        if (Ui.Pressed('m')) Sound.Toggle();
+        Ui.End();
+        // A little tidying every few seconds takes a fraction of a millisecond; left alone, .NET lets some 100 MB pile up first.
+        if (++pictures % 400 == 0) GC.Collect(pictures % 4000 == 0 ? 1 : 0);
+        var go = then;
+        then = null;
+        go?.Invoke();
+    }
+
+    void Run(double benchmark) {
+        var info = stackalloc byte[128];
+        SDL_GetRendererInfo(Draw.R, info);
+        bool waits = (*(uint*)(info + sizeof(nint)) & 4) != 0; // showing a picture waits for the monitor
+        var clock = Stopwatch.StartNew();
+        double last = 0, work = 0;
+        var frames = new List<double>();
+        while (running) {
+            double now = clock.Elapsed.TotalMilliseconds, ms = Math.Min(100, now - last);
+            if (last > 0) frames.Add(now - last);
+            last = now;
+            Events();
+            if (hidden) { Net.Update(); Thread.Sleep(50); continue; }
+            Picture(now, ms);
+            if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
+            work += clock.Elapsed.TotalMilliseconds - now;
+            SDL_RenderPresent(Draw.R);
+            if (benchmark > 0 && frames.Count == 0) Console.WriteLine($"the first picture {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start");
+            if (benchmark > 0 && now > benchmark * 1000) break;
+            // If it doesn't, some 120 pictures a second are enough.
+            double took = clock.Elapsed.TotalMilliseconds - now;
+            if (!waits && took < 7) Thread.Sleep((int)(8 - took)); else if (took < 2) Thread.Sleep(1);
+        }
+        if (benchmark <= 0) { RememberWindow(); return; }
+        frames.Sort();
+        var p = Process.GetCurrentProcess();
+        Console.WriteLine($"{frames.Count} pictures, half of them within {frames[frames.Count / 2]:0.0} ms, 95 % within {frames[(int)(frames.Count * .95)]:0.0} ms; own work {work / frames.Count:0.0} ms each; {p.WorkingSet64 / 1048576} MB; {Sound.Heard:0.0} s of sound");
+    }
+
+    public static int Main(string[] args) {
+        string? Arg(string name) => Array.IndexOf(args, name) is >= 0 and var i && i + 1 < args.Length ? args[i + 1] : null;
+        App? app = null;
+        try {
+            (int, int)? size = Arg("--size")?.Split('x') is [var w, var h] ? (int.Parse(w), int.Parse(h)) : null;
+            app = new App(size, args.Contains("--full"), Arg("--robot") is null);
+            if (Arg("--robot") is { } script) return new Robot(app).Run(File.Exists(script) ? File.ReadAllText(script) : script, Arg("--shots") ?? ".");
+            app.Run(double.Parse(Arg("--bench") ?? "0", System.Globalization.CultureInfo.InvariantCulture));
+            return 0;
+        } catch (Exception e) {
+            // Say what went wrong, and leave it in the log next to the save file.
+            app?.Save.Log(e.ToString());
+            Console.Error.WriteLine(e);
+            if (Arg("--robot") is null) SDL_ShowSimpleMessageBox(0x10, "Jester's Gambit", $"Something went wrong, and the game has to stop.\n\n{e.Message}", 0);
+            return 1;
+        } finally { app?.Net.Close(); app?.Sound.Close(); SDL_Quit(); }
+    }
+
+    /// <summary>
+    /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
+    /// </summary>
+    sealed class Robot(App app) {
+        double now, tick = 1000 / 60.0;
+        readonly List<double> costs = [];
+        string? tape;
+        string copied = "";
+        /// <summary>At a server time can't be hurried.</summary>
+        bool real;
+        void Step(int n = 1) {
+            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+        }
+        /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
+        void Look() {
+            if (app.Cover is not null || app.screen is Title) return; // (whose button falls out of the picture)
+            var all = app.Ui.Things.Where(t => !t.Id.StartsWith("card", StringComparison.Ordinal)).ToArray();
+            void Bad(string who, string what) { if (bad.Add(who)) Console.WriteLine($"WRONG {what}"); }
+            for (int i = 0; i < all.Length; i++) {
+                var (id, b) = all[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad(id, $"\"{id}\" lies outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}");
+                for (int k = 0; k < i; k++) if (all[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 4 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 4) Bad($"{id} {all[k].Id}", $"\"{id}\" lies on \"{all[k].Id}\"");
+            }
+            // The big parts of the table as well: the bar at the top, the words, the results.
+            if (app.screen is not Table table) return;
+            var parts = table.Parts;
+            for (int i = 0; i < parts.Count; i++) {
+                var (id, b) = parts[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad($"part {id}", $"the {id} lie outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}, {table.Game.Seats} players, round {table.Game.Round}");
+                for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {table.Game.Seats} players, round {table.Game.Round}");
+            }
+        }
+        readonly HashSet<string> bad = [];
+        /// <summary>One card on an empty table that shows what it can do.</summary>
+        sealed class Stage(App app, Card card) : IScreen {
+            readonly double since = app.Ui.Now;
+            bool on;
+            public void Frame(double ms) {
+                var d = app.Draw;
+                d.Fill(0, 0, d.W, d.H, "#2c4a2e");
+                float cx = d.W / 2, cy = d.H / 2 + 60, z = 1;
+                if (!on) { on = true; app.Effects.Play(card, cx, cy, z, since); app.Sound.Card(card, .5f); }
+                d.Alive(card, cx, cy, z, 0, (float)((app.Ui.Now - since) / ShowMs(card)), behind: () => app.Particles.Show(true));
+                app.Particles.Show(false);
+            }
+        }
+        /// <summary>To a moment of its show, counted from the blow.</summary>
+        void Show(string what) {
+            var w = what.Split(' ');
+            var c = w[0] switch { "wizard" => Card.Wizard(1), "jester" => Card.Jester(1), _ => Card.Number((Suit)(int.Parse(w[0]) % 4), int.Parse(w[0])) };
+            app.Go(new Stage(app, c));
+            app.changedAt = -1e9;
+            Step((int)((Art.Of(c).Show.Ms * Art.Of(c).Show.Hit + (w.Length > 1 ? double.Parse(w[1]) : 0)) / tick));
+        }
+        /// <summary>What SDL would tell about a controller, through the same events as a real one. None has this number.</summary>
+        static void Tell(uint type, int button, int down) {
+            var e = stackalloc byte[64];
+            new Span<byte>(e, 64).Clear();
+            (*(uint*)e, *(int*)(e + 8), e[12], e[13]) = (type, 4711, (byte)button, (byte)down);
+            if (type == 0x650) *(short*)(e + 16) = (short)down;
+            SDL_PushEvent(e);
+        }
+        /// <summary>A button by its place, or the left stick; pressed and let go, unless only one of the two is asked for.</summary>
+        void Pad(string[] w) {
+            var how = w.Length > 1 ? w[1] : "";
+            var (axis, to) = w[0] switch { "stick-left" => (0, -30000), "stick-right" => (0, 30000), "stick-up" => (1, -30000), "stick-down" => (1, 30000), "right-up" => (3, -30000), "right-down" => (3, 30000), _ => (-1, 0) };
+            int button = axis >= 0 ? 0 : Array.IndexOf((string[])["bottom", "right", "left", "top", "select", "", "start", "", "", "l", "r", "d-up", "d-down", "d-left", "d-right"], w[0]);
+            if (button < 0) throw new InvalidOperationException($"a controller has no \"{w[0]}\"");
+            if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
+            if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
+        }
+        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        void Click(Box b) {
+            app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
+            Step();
+            app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2);
+        }
+        public int Run(string script, string folder) {
+            this.folder = folder;
+            var clock = Stopwatch.StartNew();
+            app.Copy = text => { copied = text; return true; };
+            app.Paste = () => copied;
+            foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
+                if (line.StartsWith('#')) continue;
+                var w = line.Split(' ', 2, StringSplitOptions.None);
+                var what = w.Length > 1 ? w[1] : "";
+                switch (w[0]) {
+                    case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
+                    case "click": Click(Wait(what, 20_000)); break;
+                    case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
+                    case "until": Wait(what, 60_000); break;
+                    case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
+                    case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
+                    case "real": real = what != "off"; break;
+                    case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
+                    case "known": app.Save.MeetJester(); break;
+                    case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
+                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;
+                    case "learn": Learn(what); break;
+                    case "tap": app.Ui.MouseMove((int)(app.Draw.W / 2 * app.Draw.K), (int)(app.Draw.H / 2 * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2); break;
+                    case "beaten":
+                        if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
+                        foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
+                        break;
+                    case "pad": Pad(what.Split(' ')); break;
+                    case "unplug": Tell(0x654, 0, 0); Step(3); break;
+                    case "type": app.Ui.TextIn(what); Step(2); break;
+                    case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
+                    case "date": app.Today = () => what; break;
+                    case "copied": if (!copied.StartsWith(what, StringComparison.Ordinal)) throw new InvalidOperationException($"copied was \"{copied}\""); Console.WriteLine($"copied: {copied}"); break;
+                    case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
+                    case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats)])); Step(); break;
+                    case "show": Show(what); break;
+                    case "memory": Memory(); break;
+                    case "record": app.Sound.Record(what.Length > 0); tape = what; break;
+                    case "clip": copied = new string('x', int.Parse(what)); break;
+                    case "quick": if (costs.TakeLast(4).Max() is var worst && worst > double.Parse(what)) throw new InvalidOperationException($"a picture took {worst:0} ms"); break;
+                    case "rules": if (app.Net.Room?.Rules.Mods is var mods && mods != Enum.Parse<Mods>(what)) throw new InvalidOperationException($"the server's rules are {mods}, not {what}"); break;
+                    case "agree": if (app.screen is not Lobby { Agrees: true }) throw new InvalidOperationException("the room shows other rules than the server has"); break;
+                    case "wrong": app.Net.Say(what); Step(2); break;
+                    case "say": Console.WriteLine(what.Replace("CODE", app.Net.Room?.Code)); break;
+                    case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
+                    case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
+                    default: throw new InvalidOperationException($"the robot does not know \"{line}\"");
+                }
+            }
+            if (tape is { Length: > 0 }) app.Sound.Write(Path.Combine(folder, tape + ".wav"));
+            if (bad.Count > 0) { Console.WriteLine($"the robot found {bad.Count} faults"); return 1; }
+            costs.Sort();
+            Console.WriteLine($"the robot is done: {now / 1000:0} s of play in {clock.Elapsed.TotalSeconds:0} s; a picture took {costs[costs.Count / 2]:0.0} ms, 99 % less than {costs[(int)(costs.Count * .99)]:0.0} ms, {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB");
+            return 0;
+        }
+        static void Memory() {
+            var i = GC.GetGCMemoryInfo();
+            Console.WriteLine($"memory {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB; own objects {GC.GetTotalMemory(false) / 1048576} MB of {i.TotalCommittedBytes / 1048576} MB, {GC.GetTotalAllocatedBytes() / 1048576} MB made so far, tidied up {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} times");
+        }
+        Box Wait(string id, double most) {
+            for (double t = 0; t < most; t += 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
+            throw new InvalidOperationException($"\"{id}\" never came; there is: {string.Join(", ", app.Ui.Things.Select(t => t.Id))}");
+        }
+        /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
+        void Play(int rounds) {
+            if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
+            for (int i = 0, done = 0, round = 0; ; i++) {
+                if (i > 200_000) throw new InvalidOperationException("the game never ended");
+                if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
+                if ((Find("again") ?? Find("lobby")) is not null) break;
+                if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
+                Act(Level.Hard, i);
+            }
+            tick = 1000 / 60.0;
+        }
+        /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
+        void Act(Level level, int i) {
+            var v = new View(((Table)app.screen).Game, ((Table)app.screen).Me);
+            var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
+            if (id != "" && Find(id) is { } b) Click(b); else Step(2);
+        }
+        /// <summary>Plays the lesson at the table as the Jester asks, with the mouse, up to its last button.</summary>
+        void Learn(string shots) {
+            var table = (Table)app.screen;
+            var t = table.Tutor!;
+            int n = 0;
+            for (int i = 0; app.screen == table; i++) {
+                if (i > 100_000) throw new InvalidOperationException($"the lesson \"{t.Lesson.Id}\" never ended; he says: {t.Words}");
+                if (!t.Asks && t.Next is null || !t.Finished) { Step(); continue; }
+                if (t.Own) { // the rest of it as a bot would
+                    if (Find("finish") is null) { Act(Level.Medium, i); continue; }
+                    if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{t.Lesson.Id}-{++n:00}.bmp"));
+                    Click(Wait("finish", 5000));
+                    return;
+                }
+                Step(30); // the card has landed
+                if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{t.Lesson.Id}-{++n:00}.bmp"));
+                if (t.Next is not null) { Click(Wait("coach", 5000)); continue; }
+                var was = t.At;
+                while (t.At == was) Click(Wait(table.Wanted(), 5000)); // a bet takes more than one click
+            }
+        }
+        string folder = ".";
+        void Shot(string path) {
+            int w, h;
+            SDL_GetRendererOutputSize(app.Draw.R, &w, &h);
+            app.Picture(now, 0); // what is shown is gone from memory: once more
+            var px = new byte[w * h * 4];
+            fixed (byte* b = px) SDL_RenderReadPixels(app.Draw.R, null, 372645892, b, w * 4); // blue, green, red
+            SDL_RenderPresent(app.Draw.R);
+            Directory.CreateDirectory(Path.GetDirectoryName(Path.GetFullPath(path))!);
+            using var f = new BinaryWriter(File.Create(path));
+            f.Write((ushort)0x4D42); f.Write(54 + px.Length); f.Write(0); f.Write(54); f.Write(40); f.Write(w); f.Write(-h); f.Write((ushort)1); f.Write((ushort)32);
+            for (int i = 0; i < 6; i++) f.Write(i == 1 ? px.Length : 0);
+            f.Write(px);
+        }
+    }
+}
