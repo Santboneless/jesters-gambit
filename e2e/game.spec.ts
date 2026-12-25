@@ -7,6 +7,7 @@ import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
+import { installRectOf } from './rect.ts';
 import { SKIP, installSpeed, setSpeed, stopAt } from './speed.ts';
 
 let server: TestServer;
@@ -27,16 +28,6 @@ test.afterEach(async () => {
 const FAST = 6;
 const SLOW = 3;
 
-declare global {
-  interface Window {
-    /**
-     * For code inside the page: where an element is on the screen. Cards are scaled with the CSS `zoom`, and WebKit leaves
-     * that out of getBoundingClientRect (D-113). The game has its own (rect.ts); this one is written separately on purpose.
-     */
-    rectOf(el: Element): DOMRect;
-  }
-}
-
 /**
  * A page in its own browser profile (like a separate computer), with the game's sound and music off. Unless it is `fresh`,
  * it is past the title page and knows the Jester already (D-093).
@@ -44,18 +35,8 @@ declare global {
 async function openPage(browser: Browser, opts: BrowserContextOptions = {}, speed = 1, fresh = false): Promise<Page> {
   const ctx = await browser.newContext({ ...(speed === SKIP ? { reducedMotion: 'reduce' } : {}), ...opts });
   open.push(ctx);
+  await installRectOf(ctx);
   await ctx.addInitScript((known) => {
-    window.rectOf = (el) => {
-      const probe = document.body.appendChild(document.createElement('div'));
-      probe.style.cssText = 'position: fixed; width: 10px; zoom: 2';
-      const wide = probe.getBoundingClientRect().width;
-      probe.remove();
-      const r = el.getBoundingClientRect();
-      if (wide === 20) return r;
-      let z = 1;
-      for (let e: Element | null = el; e; e = e.parentElement) z *= Number(getComputedStyle(e).zoom);
-      return new DOMRect(r.x * z, r.y * z, r.width * z, r.height * z);
-    };
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     if (!known) return;
     sessionStorage.setItem('jg-entered', '1');

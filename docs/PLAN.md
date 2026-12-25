@@ -50,7 +50,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | Code | What | Why, and where | Size |
 |---|---|---|---|
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
-| **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |
 
 ## For your agent
 

@@ -250,6 +250,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .join-row button { min-width: 88px; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
 .link-note + .ranked-btn { margin-top: -10px; } /* that line is nearly always empty: on a small laptop Play solo stays in sight */
+@media (max-height: 640px) and (min-width: 700px) { .link-note:has(+ .ranked-btn) { min-height: 1.35em; } } /* one line; only a server that wakes up needs two */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
 
