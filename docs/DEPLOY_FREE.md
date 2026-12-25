@@ -32,7 +32,7 @@ After 15 minutes without anyone connected, Render puts the service to sleep. The
 
 - **Sleep:** after 15 minutes without incoming requests or WebSocket messages. An open game counts as activity (see above), so a game in progress never falls asleep.
 - **750 free hours per month** for all your free services together. One service that sleeps whenever nobody plays stays far below that.
-- **No disk:** saved rooms (`rooms.json`, in `/tmp`) are lost when the service sleeps or is redeployed. That only affects rooms nobody is using: while anyone is connected the service stays awake and keeps them. Avoid pushing updates during a game night, since a redeploy restarts the server.
+- **No disk:** saved rooms (`rooms.json`, in `/tmp`) are lost when the service sleeps or is redeployed. That only affects rooms nobody is using: while anyone is connected the service stays awake and keeps them. Avoid pushing updates during a game night, since a redeploy restarts the server. **Ranked play's ratings go the same way** (`ratings.json`, beside the rooms): on the free plan everybody starts at 1200 again after every sleep. Fly.io keeps them ([DEPLOY.md](DEPLOY.md)).
 - **Small machine** (0.1 CPU, 512 MB): plenty for a few rooms of friends.
 
 ## Option 2: Koyeb (alternative)

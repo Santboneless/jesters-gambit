@@ -220,29 +220,3 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
     await expect(page.getByText('You know the game!')).toBeVisible();
   });
 }
-
-for (const [w, h] of [[844, 390], [667, 331]] as const) {
-  test(`the chat on a phone held sideways at ${w}x${h}: room to read, and everything in it can be tapped (CHAT-2)`, async ({ browser }) => {
-    const page = await phone(browser, w, h, 'medieval');
-    await page.goto(server.url);
-    await page.getByPlaceholder('e.g. Sam').fill('Ana');
-    await press(page.getByRole('button', { name: 'Create room' }));
-    for (let i = 0; i < 2; i++) await press(page.getByRole('button', { name: 'Add medium bot' }));
-    await press(page.getByRole('button', { name: "I'm ready" }));
-    await press(page.getByRole('button', { name: /^Start game/ }));
-    await expect(page.locator('.round')).toContainText('Round 1');
-    await press(page.locator('.chat-btn'));
-    const panel = page.getByRole('dialog', { name: 'Chat' });
-    await panel.getByLabel('Message', { exact: true }).fill('hello from my phone');
-    await press(panel.getByRole('button', { name: 'Send' }));
-    await expect(panel.getByRole('log')).toContainText('hello from my phone');
-    expect(await panel.getByRole('log').evaluate((e) => e.clientHeight)).toBeGreaterThan(140);
-    expect(await unreachable(page, '.chat-panel :is(button, input)')).toEqual([]);
-    if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/chat-sideways-${w}.png` });
-    // The bar keeps its one line, and a tap on an emote brings the table back.
-    expect(await page.locator('.topbar').evaluate((e) => e.clientHeight)).toBeLessThan(60);
-    await press(panel.getByRole('button', { name: /^Emote: / }).first());
-    await expect(panel).toBeHidden();
-    await expect(page.locator('.bubble.mine')).toBeVisible();
-  });
-}

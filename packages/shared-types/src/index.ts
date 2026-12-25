@@ -134,6 +134,31 @@ export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColo
   };
 }
 
+/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds. */
+export function gameMinutes(playerCount: number, rounds: number): number {
+  const tricks = (rounds * (rounds + 1)) / 2;
+  return (rounds * playerCount * 6 + tricks * playerCount * 3 + tricks * 2.3 + rounds * 8) / 60;
+}
+
+/** A short game (NEW-9) stays below this many minutes, which the setup page then calls "about 15". */
+const SHORT_GAME_MINUTES = 17;
+
+/** The rounds of a full and of a short game with this deck and this many players. Throws if no such game exists. */
+export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset'>, playerCount: number): { full: number; short: number } {
+  const full = createConfig({
+    playerCount,
+    ...(playerCount === 12 ? { preset: s.preset } : {}),
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
+  }).rounds;
+  let short = 1;
+  while (short < full && gameMinutes(playerCount, short + 1) < SHORT_GAME_MINUTES) short++;
+  return { full, short };
+}
+
+/** The rounds the settings ask for, or null for all of them: a number typed in wins over the short game. */
+export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
+  return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
+}
 // ---- chat and emotes (C01) ----------------------------------------------------------------------
 
 /** Reactions shown over the sender's seat (drawings in apps/web/src/art). The first eight are everyone's deck to begin with. */
@@ -143,6 +168,8 @@ export const EMOTES = [
 ] as const;
 export type Emote = (typeof EMOTES)[number];
 export const MAX_CHAT_LENGTH = 200;
+/** Whether there is anything to see in a message: not only spaces, accents without a letter and signs that are invisible. */
+export const isVisible = (text: string): boolean => /[^\s\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
 /** A room remembers this many messages, for players who reconnect or join later. */
 export const CHAT_HISTORY = 100;
 /** Each player may send this many messages and emotes per CHAT_WINDOW_MS. */
@@ -195,32 +222,6 @@ export type RankedProfile = {
 export type LadderRow = { place: number; name: string; rating: number; games: number; wins: number; me: boolean };
 /** How a match changed a rating (a bot's never changes). `absent`: a bot was playing for them at the end, so they were placed last. */
 export type RankedResult = { playerId: string; place: number; before: number; after: number; absent: boolean };
-
-/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds. */
-export function gameMinutes(playerCount: number, rounds: number): number {
-  const tricks = (rounds * (rounds + 1)) / 2;
-  return (rounds * playerCount * 6 + tricks * playerCount * 3 + tricks * 2.3 + rounds * 8) / 60;
-}
-
-/** A short game (NEW-9) stays below this many minutes, which the setup page then calls "about 15". */
-const SHORT_GAME_MINUTES = 17;
-
-/** The rounds of a full and of a short game with this deck and this many players. Throws if no such game exists. */
-export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset'>, playerCount: number): { full: number; short: number } {
-  const full = createConfig({
-    playerCount,
-    ...(playerCount === 12 ? { preset: s.preset } : {}),
-    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
-  }).rounds;
-  let short = 1;
-  while (short < full && gameMinutes(playerCount, short + 1) < SHORT_GAME_MINUTES) short++;
-  return { full, short };
-}
-
-/** The rounds the settings ask for, or null for all of them: a number typed in wins over the short game. */
-export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
-  return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
-}
 
 export type RoomView = {
   code: RoomCode;
@@ -302,9 +303,11 @@ export type ErrorReason =
   | 'NOT_READY'
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
+  | 'LEFT_ELSEWHERE'
   /** Too many chat messages in a short time; the message was not sent. */
   | 'CHAT_TOO_FAST'
-  | 'LEFT_ELSEWHERE'
+  /** So many people come and go in this room that nobody new gets in for a moment. */
+  | 'ROOM_BUSY'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 

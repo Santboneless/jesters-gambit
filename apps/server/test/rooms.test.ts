@@ -5,7 +5,8 @@ import type { GameSettings, RoomView, ServerMessage } from '@wizard/shared-types
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOBBY_GRACE_MS, RoomManager, cleanChat, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
+import { JOIN_WINDOW_MS, LOBBY_GRACE_MS, MAX_JOINS, RoomManager, cleanChat, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
+import type { RoomSnapshot } from '../src/rooms.ts';
 import { CHAT_BURST, CHAT_HISTORY, CHAT_WINDOW_MS, DEFAULT_SETTINGS, MAX_CHAT_LENGTH } from '@wizard/shared-types';
 import { FileStore } from '../src/store.ts';
 import type { Client, GameRecord } from '../src/rooms.ts';
@@ -450,6 +451,14 @@ describe('input validation', () => {
     assert.equal(cleanName('  Bob\n\t the   builder  '), 'Bob the builder');
     assert.equal(cleanName('x'.repeat(50)).length, 20);
     assert.equal(cleanName(42), '');
+  });
+  test('names have nothing invisible in them, so nobody can sit there as a second "Sam" (CHAT-6)', () => {
+    for (const twin of ['Sa\u200bm', '\u2060Sam', 'Sam\u3164', 'S\u202eam', 'Sam\u200d', '\ufeffSam\u00ad']) assert.equal(cleanName(twin), 'Sam', JSON.stringify(twin));
+    assert.equal(cleanName('\u200b\u2800 \u3164'), '');
+    assert.equal(cleanName('Zoe\u0308'), 'Zo\u00eb', 'two ways to write the same letter are one');
+    const flags = cleanName('\u{1F1E8}\u{1F1ED}'.repeat(12));
+    assert.equal([...flags].length, 20, 'flags are whole');
+    assert.ok([...cleanName(`${'x'.repeat(19)}\u{1F1E8}\u{1F1ED}`)].length === 19);
   });
 });
 
@@ -930,6 +939,61 @@ describe('chat and emotes (C01)', () => {
     const emoji = cleanChat('\u{1F600}'.repeat(300));
     assert.equal([...emoji].length, MAX_CHAT_LENGTH);
     assert.equal(emoji, '\u{1F600}'.repeat(MAX_CHAT_LENGTH));
+  });
+
+  test('a message nobody could see is dropped, and a flag at the end is whole or left out (CHAT-6)', () => {
+    for (const nothing of ['\u200b', '\u200d\ufe0f', '\u2800', '\u3164 \u00ad', '\u0301']) assert.equal(cleanChat(nothing), '', JSON.stringify(nothing));
+    assert.equal(cleanChat('\u{1F468}\u200d\u{1F469}\u200d\u{1F467}'), '\u{1F468}\u200d\u{1F469}\u200d\u{1F467}', 'a family stays one');
+    assert.equal(cleanChat(`${'x'.repeat(MAX_CHAT_LENGTH - 1)}\u{1F1E8}\u{1F1ED}`), 'x'.repeat(MAX_CHAT_LENGTH - 1));
+  });
+
+  test('leaving and joining again is no way round the speed limit, and a room takes only so many newcomers a minute (CHAT-6)', () => {
+    clock = 1_000_000;
+    const { mgr, clients, code } = setup(2);
+    const pest = new FakeClient();
+    for (let i = 0; i < 20; i++) {
+      mgr.handle(pest, { t: 'join', code, name: 'Pest' });
+      for (let k = 0; k < CHAT_BURST; k++) mgr.handle(pest, { t: 'chat', text: `${i} ${k}` });
+      mgr.handle(pest, { t: 'leave' });
+    }
+    assert.equal(heard(clients[0]!).length, CHAT_BURST);
+    // With a new connection each time, the room closes its door for a while; whoever sits in it can still come back.
+    let inside = 0;
+    for (let i = 0; i < 100; i++) {
+      const c = new FakeClient();
+      mgr.handle(c, { t: 'join', code, name: `N${i}` });
+      if (c.last('joined')) inside++;
+      mgr.handle(c, { t: 'leave' });
+    }
+    assert.ok(inside < MAX_JOINS, `${inside} got in`);
+    const late = new FakeClient();
+    mgr.handle(late, { t: 'join', code, name: 'Late' });
+    assert.equal(late.last('error')!.code, 'ROOM_BUSY');
+    const again = new FakeClient();
+    mgr.handle(again, { t: 'resume', token: clients[1]!.last('joined')!.token });
+    assert.ok(again.last('joined'));
+    clock += JOIN_WINDOW_MS;
+    mgr.handle(late, { t: 'join', code, name: 'Late' });
+    assert.ok(late.last('joined'));
+  });
+
+  test('a clock that is set back silences nobody, and a damaged history in the saved room is left out (CHAT-6)', () => {
+    clock = 1_000_000;
+    const { mgr, clients } = setup(2);
+    for (let i = 0; i < CHAT_BURST; i++) mgr.handle(clients[0]!, { t: 'chat', text: `a${i}` });
+    clock -= 3_600_000;
+    mgr.handle(clients[0]!, { t: 'chat', text: 'still here' });
+    assert.equal(heard(clients[1]!).at(-1)!.text, 'still here');
+    const [saved] = JSON.parse(JSON.stringify(mgr.snapshot())) as RoomSnapshot[];
+    for (const chat of ['oops', { a: 1 }, null, [null, 7, { id: 1 }, { id: 3, playerId: 'p', name: 'P', text: 'whole' }]]) {
+      const next = new RoomManager({ now: () => clock });
+      next.restore([{ ...saved!, chat } as unknown as RoomSnapshot]);
+      const back = new FakeClient();
+      next.handle(back, { t: 'resume', token: clients[1]!.last('joined')!.token });
+      assert.deepEqual(back.last('chatLog')!.entries.map((e) => e.text), Array.isArray(chat) ? ['whole'] : []);
+      next.handle(back, { t: 'chat', text: 'goes on' });
+      assert.equal(back.last('chat')!.entry.id, Array.isArray(chat) ? 4 : 1);
+    }
   });
 
   test('a flood is stopped for the sender only, and lifts after a moment', () => {

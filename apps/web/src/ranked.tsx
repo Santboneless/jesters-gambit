@@ -6,26 +6,7 @@ import { MIN_PLAYERS, RANKED_BOTS_AFTER_MS, RANKED_MISSES, RANKED_ROUNDS, RANKED
 import type { RankedMatch, RankedResult, RoomPlayer, ServerMessage } from '@wizard/shared-types';
 import { loadName, saveName } from './connection.ts';
 import { useKeys } from './keys.ts';
-import { storage } from './platform.ts';
 import './ranked.css';
-
-// ---- who you are ---------------------------------------------------------------------------------
-// No accounts: this browser makes up a secret per server, and whoever has it has the rating. It never leaves this device
-// except to that server, which keeps only a hash of it.
-const KEYS = 'jg-ranked-keys';
-const made = new Map<string, string>();
-export function rankKey(origin: string): string {
-  let saved: Record<string, unknown> = {};
-  try {
-    saved = (JSON.parse(storage.get(KEYS) ?? '{}') as Record<string, unknown> | null) ?? {};
-  } catch { /* unreadable: a new one */ }
-  const known = saved[origin] ?? made.get(origin);
-  if (typeof known === 'string' && /^[A-Za-z0-9_-]{32,64}$/.test(known)) return known;
-  const key = [...crypto.getRandomValues(new Uint8Array(24))].map((b) => b.toString(16).padStart(2, '0')).join('');
-  made.set(origin, key); // a private window may not be able to save it
-  storage.set(KEYS, JSON.stringify({ ...saved, [origin]: key }));
-  return key;
-}
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
@@ -61,7 +42,7 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
     <div className="setup setup-wide ranked">
       <header className="setup-head">
         <h1>Ranked play</h1>
-        <p className="muted">You meet two or three others with a rating near yours. Standard rules, {RANKED_ROUNDS} rounds. If nobody comes for {RANKED_BOTS_AFTER_MS / 60_000} minutes, bots of about your strength fill the table.</p>
+        <p className="muted">You meet two or three others with a rating near yours. The usual rules, {RANKED_ROUNDS} rounds. If nobody comes for {RANKED_BOTS_AFTER_MS / 60_000} minutes, bots of about your strength fill the table.</p>
       </header>
       <div className="setup-cols">
         <div className="setup-col">

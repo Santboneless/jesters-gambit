@@ -20,6 +20,24 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
    npm run dev:web     # web app with hot reload → http://localhost:5173
    ```
 
+### Your e-mail address
+
+Every commit carries one, and everybody can read it here. On GitHub under *Settings > Emails*, turn on *Keep my email addresses private* and *Block command line pushes that expose my email*. The page shows you an address that ends in `users.noreply.github.com`; tell Git to use it: `git config --global user.email "…"`.
+
+### You had the old repository
+
+Until 25 December 2026 we worked in a private repository with another name. This one has the same history without private e-mail addresses, so **every commit has a new number**, and an old clone doesn't fit any more.
+
+- Clone this repository anew, and **never push a branch from your old folder**: the old history would come with it.
+- Unfinished branches were brought over under their old names. A branch that is missing, or got new commits since, comes over like this, in the new clone:
+  ```sh
+  git fetch ../wizard-online main my-branch:old-my-branch     # the path of your old folder
+  git rebase --onto origin/main $(git merge-base FETCH_HEAD old-my-branch) old-my-branch
+  git log --format='%ae %ce' origin/main..                    # only noreply addresses? Then:
+  git push origin old-my-branch:my-branch
+  ```
+- Pull requests and issues stayed behind. A number up to 58 in the notes and commit messages means one of the old repository.
+
 ### Browser tests, quickly
 
 - Only the tests you need, by a word from their name: `npm run test:e2e -- -g "tutorial"`.

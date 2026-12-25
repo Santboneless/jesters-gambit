@@ -1,5 +1,7 @@
 # Test of chat and emotes, 24 December 2026
 
+> **Repaired on 25 December** (D-153): all of CHAT-1 to CHAT-6. The browser tests for them are in `e2e/chat.spec.ts`, those for the server in `apps/server/test/rooms.test.ts`. What is still open stands under *To decide* and *Not tried*.
+
 Two agents tried Martin's branch (`Martin`, commit `40cbdb9`), one at a real server with real sockets, one in Chromium on computers and phones. Everything here was **seen to happen, at least twice**, unless it says otherwise. The tasks made of it are CHAT-1 to CHAT-6 in [the plan](../PLAN.md#for-your-agent). Line numbers are those of that commit; the branch has moved on since.
 
 The base is good: all 16 emotes are drawn and move, 100 messages scroll without jumping, nothing leaks into the log or to the wrong player, about 1,100 reconnects lost and doubled nothing, and with eight people writing all the time bots and timers kept their pace.

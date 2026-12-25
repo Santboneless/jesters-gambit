@@ -230,8 +230,6 @@
         "The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add {b bots} (easy, medium or hard).",
         "Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page. If you are away for 15 seconds on your turn, a {b medium bot} plays for you until you return.",
         "Switched device? Join the room again with the {b same name} to take your seat back.",
-        "{b Chat} and send emotes in the lobby and at the table (the Chat button, top right). Everyone in the room can read it. Under Options you turn off the reading aloud or the emote sounds, or mute a player.",
-        "{b Ranked play} (home page) finds two or three others with a rating near yours, for ten rounds with the standard rules. After two minutes without them, {b bots} of about your strength take the empty seats; the match counts all the same. Finishing ahead of someone raises your rating and lowers theirs, more so if theirs was higher. A turn lasts 45 seconds, then a bot moves for you; whoever has left by the end is placed last.",
         "Want to play alone, or try the rules first? {b Free play} on the Solo page.",
         "In a game, the buttons at the top right open the {b scoreboard}, the {b sound}, the {b rules} of this table and the {b Menu}, which has the way out.",
         "Lost track of whose turn it is? Every time the turn passes, a small {b turn wheel} turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right."

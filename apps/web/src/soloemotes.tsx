@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { ChatEntry, Emote } from '@wizard/shared-types';
-import { Bubble, ChatPanel, EmoteButtons, EmoteOptions, bubbleMs, focusChatButton } from './chat.tsx';
+import { Bubble, ChatPanel, EmoteButtons, EmoteOptions } from './chat.tsx';
+import { bubbleMs, focusChatButton } from './chatstate.tsx';
 import { chatPrefs, setChatPrefs, useChatPrefs } from './chatprefs.ts';
 import { EmoteDeck } from './emotedeck.tsx';
 import { useKeys } from './keys.ts';

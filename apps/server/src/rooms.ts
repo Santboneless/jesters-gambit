@@ -20,7 +20,6 @@
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 // - Chat and emotes (C01) go to everyone in the room. The room keeps the last CHAT_HISTORY messages
 //   until it closes; what people write is never put in the server log.
-
 // - Ranked play (R01): people wait in a queue, and three or four with similar ratings get a room of their own that is in
 //   the game at once. Nobody is its host, the rules are fixed, and nobody can join by code. Only the
 //   same browser gets a seat back. A turn has a time limit; whoever is played by a bot at the end is placed last.
@@ -67,6 +66,7 @@ import {
   botDelay,
   chosenRounds,
   deckOptions,
+  isVisible,
   turnKey,
   RANKED_BOTS_AFTER_MS,
   RANKED_MISSES,
@@ -92,6 +92,9 @@ import { RANKED_SEATS, RatingBook, botFor, isRankKey, levelNow, pickTable, pickW
 import type { BotMix, Waiting } from './ratings.ts';
 
 export const LOBBY_GRACE_MS = 60_000;
+/** So many new people may sit down in one room within this time. */
+export const MAX_JOINS = 40;
+export const JOIN_WINDOW_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
 /** Error reports logged per connection; more are ignored. */
@@ -115,16 +118,16 @@ type Seat = {
   standIn: boolean;
   /** Lobby: ready to start. */
   ready: boolean;
+  /** Rounds of this game in which a bot stood in for them (D-110). */
+  botRounds: number[];
+  /** The end of a game that they were away for, until they are back (D-129). */
+  missed?: ServerMessage;
   /** When this player's latest chat messages were sent (for the rate limit). */
   chatTimes: number[];
   /** Ranked: who this is in the rating book. */
   rankId: string | null;
   /** Ranked: turns in a row that ran out of time. */
   misses: number;
-  /** Rounds of this game in which a bot stood in for them (D-110). */
-  botRounds: number[];
-  /** The end of a game that they were away for, until they are back (D-129). */
-  missed?: ServerMessage;
 };
 
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
@@ -151,6 +154,8 @@ type Room = {
   pace: Pace | null;
   /** The latest messages and emotes, oldest first. */
   chat: ChatEntry[];
+  /** When somebody new sat down lately. */
+  joins: number[];
   ranked: Ranked | null;
   /** The server was restarted and none of the players has come back yet: the table waits for them. */
   restored: boolean;
@@ -224,7 +229,7 @@ export type RoomSnapshot = {
   roundBreak: boolean;
   /** For how long nobody has been there. Not the time of day: the hours in which the server is off don't count. */
   emptyMs?: number;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; rankId?: string | null; botRounds?: number[] }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null }[];
   /** Missing in rooms saved before there was a chat. */
   chat?: ChatEntry[];
   ranked?: Ranked | null;
@@ -269,6 +274,16 @@ function damageOf(snap: RoomSnapshot): string | null {
   }
 }
 
+/** What is left of these moments: none older than `ms`, and none in the future, if the computer's clock was set back. */
+const recent = (times: readonly number[], now: number, ms: number): number[] => times.filter((x) => x <= now && now - x < ms);
+
+/** The saved messages that are whole. */
+function chatOf(raw: unknown): ChatEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as ChatEntry[]).filter((e) => e && Number.isInteger(e.id) && typeof e.playerId === 'string' && typeof e.name === 'string'
+    && (typeof e.text === 'string' || EMOTES.includes(e.emote as Emote))).slice(-CHAT_HISTORY);
+}
+
 /** Names a moment of the game: another one as soon as somebody has moved. */
 const stepOf = (g: AnyGame): string => (isExtreme(g) ? extremeKey(g, actorOf(g)) : turnKey(g, actorOf(g)));
 
@@ -286,6 +301,8 @@ export class RoomManager {
   private byToken = new Map<string, Session>();
   private byClient = new Map<Client, Session>();
   private reports = new WeakMap<Client, number>();
+  /** When each connection sent its latest chat messages. */
+  private chatTimes = new WeakMap<Client, number[]>();
   private now: () => number;
   private log: (msg: string) => void;
   private schedule: Scheduler;
@@ -333,7 +350,7 @@ export class RoomManager {
       gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
       emptyMs: r.emptySince === null ? 0 : this.now() - r.emptySince,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, rankId: s.rankId, botRounds: s.botRounds })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId })),
       chat: r.chat,
       ranked: r.ranked,
     }));
@@ -380,7 +397,8 @@ export class RoomManager {
         turnKey: '',
         turnSince: t,
         pace: snap.status === 'inGame' ? { startedAt: t, events: [], disconnects: 0, restored: true, recorded: false } : null,
-        chat: snap.chat ?? [],
+        chat: chatOf(snap.chat),
+        joins: [],
         ranked: snap.ranked ?? null,
         restored: true,
       };
@@ -452,9 +470,12 @@ export class RoomManager {
     if ('text' in what && !what.text) return;
     const { room, seat } = ctx;
     const t = this.now();
-    seat.chatTimes = seat.chatTimes.filter((x) => t - x < CHAT_WINDOW_MS);
-    if (seat.chatTimes.length >= CHAT_BURST) return sendError(client, 'CHAT_TOO_FAST', 'slow down a little: that message was not sent');
+    // Counted for the seat (several tabs) and for the connection (leaving and coming back gives you a new seat).
+    seat.chatTimes = recent(seat.chatTimes, t, CHAT_WINDOW_MS);
+    const line = recent(this.chatTimes.get(client) ?? [], t, CHAT_WINDOW_MS);
+    if (Math.max(seat.chatTimes.length, line.length) >= CHAT_BURST) return sendError(client, 'CHAT_TOO_FAST', 'slow down a little: that message was not sent');
     seat.chatTimes.push(t);
+    this.chatTimes.set(client, [...line, t]);
     const entry: ChatEntry = { id: (room.chat.at(-1)?.id ?? 0) + 1, playerId: seat.id, name: seat.name, ...what };
     room.chat.push(entry);
     if (room.chat.length > CHAT_HISTORY) room.chat.shift();
@@ -528,6 +549,7 @@ export class RoomManager {
       turnSince: 0,
       pace: null,
       chat: [],
+      joins: [],
       ranked: null,
       restored: false,
     };
@@ -541,13 +563,13 @@ export class RoomManager {
     if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
     const room = this.rooms.get(rawCode.trim().toUpperCase());
     if (!room) return sendError(client, 'ROOM_NOT_FOUND', 'no room with that code');
-    if (room.ranked) return sendError(client, 'RANKED_ROOM', 'that is a ranked match: only its players can come back, with Play ranked');
     // Sent twice (a quick double click): they sit here already, and a second seat would leave a ghost in the first (FIX-12).
     const here = this.context(client);
     if (here?.room === room) {
       if (room.status === 'lobby') this.rename(client, name);
       return this.attach(client, room, here.seat);
     }
+    if (room.ranked) return sendError(client, 'RANKED_ROOM', 'that is a ranked match: only its players can come back, with Play ranked');
     this.detach(client);
 
     if (room.status === 'inGame') {
@@ -561,6 +583,10 @@ export class RoomManager {
     }
 
     if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
+    // Nobody comes and goes this often by hand: a script would get round the chat's speed limit with ever new seats.
+    room.joins = recent(room.joins, this.now(), JOIN_WINDOW_MS);
+    if (room.joins.length >= MAX_JOINS) return sendError(client, 'ROOM_BUSY', 'too many people are coming and going there: try again in a minute');
+    room.joins.push(this.now());
     // Same name as someone already here? They still join; the clash is shown and must be resolved.
     const seat = this.newSeat(name);
     if (!room.seats.some((s) => !s.bot)) room.hostId = seat.id;
@@ -696,7 +722,8 @@ export class RoomManager {
     const n = room.seats.length;
     const players = room.seats.map((s) => ({ id: s.id, name: s.name }));
     const seed = randomInt(2 ** 32);
-    const o = { ...DEFAULT_SETTINGS, ...room.settings }; // rooms saved by an older server may miss newer settings
+    // Rooms saved by an older server may miss newer settings.
+    const o = { ...DEFAULT_SETTINGS, ...room.settings };
     if (o.game === 'extreme') {
       room.game = createExtremeGame({ players, config: createExtremeConfig(n, o.magicianStart5 ? MAGICIAN_START_LOW : MAGICIAN_START), seed });
     } else {
@@ -845,12 +872,12 @@ export class RoomManager {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
     }
+    // A bot plays for them, or moved for them because their time was up. The dice after the last round are luck, not play.
+    if (!seat.bot && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
     if (late) {
       seat.misses += 1;
       this.log(`[${room.code}] ${seat.name} ran out of time`);
     }
-    // Rounds in which a bot moved for them, away or too slow. The dice after the last round are luck, not play.
-    if ((away || late) && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
     if ((away && !seat.standIn) || seat.misses >= RANKED_MISSES) {
       seat.standIn = true;
       seat.misses = 0;
@@ -982,9 +1009,9 @@ export class RoomManager {
       seats,
       hostId: '',
       status: 'lobby',
-      gameId: null,
       settings: { ...DEFAULT_SETTINGS, rounds: RANKED_ROUNDS },
       game: null,
+      gameId: null,
       emptySince: null,
       nextRoundAt: null,
       cancelNextRound: null,
@@ -993,6 +1020,7 @@ export class RoomManager {
       turnSince: 0,
       pace: null,
       chat: [],
+      joins: [],
       ranked: { match: randomBytes(9).toString('base64url'), names, ratings, ...(filled ? { bots } : {}), results: null },
       restored: false,
     };
@@ -1215,10 +1243,10 @@ export class RoomManager {
       bot: null,
       standIn: false,
       ready: false,
+      botRounds: [],
       chatTimes: [],
       rankId: null,
       misses: 0,
-      botRounds: [],
     };
     return seat;
   }
@@ -1253,11 +1281,9 @@ function sendError(client: Client, code: ErrorReason, message: string, actionId?
 
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
+  // Nothing invisible: "Sam" and "Sam" with a hidden sign could sit side by side, and one pass for the other.
+  const name = raw.normalize('NFC').replace(/[^\S ]/gu, ' ').replace(HIDDEN, '').replace(/[\s\u2800]+/gu, ' ').trim();
+  return clip(name, MAX_NAME_LENGTH);
 }
 
 /**
@@ -1270,8 +1296,22 @@ export function cleanChat(raw: string): string {
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  // By character, not by UTF-16 unit, so an emoji at the limit isn't cut in half.
-  return [...text].slice(0, MAX_CHAT_LENGTH).join('').trim();
+  return isVisible(text) ? clip(text, MAX_CHAT_LENGTH) : '';
+}
+/** Signs nobody sees, on their own. (In a message some of them hold an emoji together, so there they stay.) */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu;
+const letters = new Intl.Segmenter('en', { granularity: 'grapheme' });
+/** The first `n` characters of what people see: a flag or a family at the limit isn't cut in half, and fits or stays out. */
+function clip(text: string, n: number): string {
+  if ([...text].length <= n) return text;
+  let out = '';
+  let used = 0;
+  for (const { segment } of letters.segment(text)) {
+    used += [...segment].length;
+    if (used > n) break;
+    out += segment;
+  }
+  return out.trim();
 }
 
 /**

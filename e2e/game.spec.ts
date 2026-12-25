@@ -876,6 +876,15 @@ for (const [w, h] of [[568, 320], [844, 340]] as const) {
       return [[2, 4], [28, 4], [2, 36], [28, 36]].some(([x, y]) => document.elementFromPoint(r.left + x!, r.top + y!)?.closest('.cardbtn') !== c);
     }).length);
     await expect(page.locator('.hand .cardbtn')).toHaveCount(15);
+    // The longest name, on the last card: Safari doesn't draw words this small, and a name wider than its card made the hand scroll.
+    expect(await page.locator('.hand .cardbtn .pc-name').last().evaluate((name) => {
+      const own = name.firstChild!.nodeValue;
+      name.firstChild!.nodeValue = 'Necromancer';
+      const hand = name.closest('.hand')!;
+      const over = hand.scrollWidth - hand.clientWidth;
+      name.firstChild!.nodeValue = own;
+      return over;
+    })).toBe(0);
     const before = await table();
     expect(before.scroll).toBe(0);
     for (const left of [14, 13]) {
@@ -942,7 +951,7 @@ for (const [w, h] of [[1366, 768], [1920, 950], [1366, 625], [1280, 585], [844, 
     const covered = await page.evaluate(() => {
       const wheel = document.querySelector('.turn-wheel');
       if (!wheel || getComputedStyle(wheel).visibility === 'hidden') return [];
-      const a = wheel.getBoundingClientRect();
+      const a = window.rectOf(wheel);
       return [...document.querySelectorAll('.arena .seat, .trick figure')].filter((e) => {
         const b = e.getBoundingClientRect();
         return Math.min(a.right, b.right) - Math.max(a.left, b.left) > 2 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 2;
@@ -1034,7 +1043,8 @@ test('the menus fit the screen: bigger on a big one, and on a small laptop the m
   expect(await width()).toBeGreaterThan(1150);
   for (const [w, h] of [[1366, 625], [1280, 585], [844, 390]] as const) {
     await page.setViewportSize({ width: w, height: h });
-    expect(await solo.evaluate((b) => window.rectOf(b).bottom), `${w}x${h}`).toBeLessThanOrEqual(h);
+    // The page takes its new size a moment after the window.
+    await expect.poll(() => solo.evaluate((b) => window.rectOf(b).bottom), { message: `${w}x${h}` }).toBeLessThanOrEqual(h);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
   }
 });
@@ -1424,6 +1434,8 @@ for (const mode of ['free play', 'daily deal', 'story', 'Sealed Fate'] as const)
       expect(box.y + box.height, `${width}`).toBeLessThanOrEqual(height);
       expect(await panel.evaluate((e) => e.scrollHeight - e.clientHeight), `${width}: nothing is cut off`).toBeLessThanOrEqual(1);
       await panel.getByLabel('Bots answer').click({ trial: true });
+      const face = (await panel.locator('.chat-emotes button').first().boundingBox())!;
+      expect(face.width, `${width}: the emotes aren't squeezed`).toBeGreaterThanOrEqual(38);
       await shot(`${width}`);
       await panel.getByRole('button', { name: 'Close emotes' }).click();
       expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}`).toBeLessThanOrEqual(0);
@@ -1752,7 +1764,12 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
   // Every emote's character looks out of its button.
   await expect(ben.getByRole('group', { name: 'Emotes' }).locator('img')).toHaveCount(8);
   await ben.getByRole('button', { name: 'Emote: Haha!' }).click();
-  await expect(ben.getByRole('dialog', { name: 'Chat' })).toBeHidden(); // on a phone it makes room for the table
+  // A finger makes room for the table (a phone on its side: chat.spec.ts); with a mouse you can write on, and Escape closes it.
+  if (await ben.evaluate(() => matchMedia('(pointer: fine)').matches)) {
+    await expect(ben.getByLabel('Message', { exact: true })).toBeFocused();
+    await ben.keyboard.press('Escape');
+  }
+  await expect(ben.getByRole('dialog', { name: 'Chat' })).toBeHidden();
   // His own bubble is a small one: it must not hide what he is asked.
   await expect(ben.locator('.bubble.mine')).toBeVisible();
   expect((await ben.locator('.bubble.mine').boundingBox())!.width).toBeLessThan(90);
@@ -1815,10 +1832,11 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await ben.getByLabel('Message', { exact: true }).fill(`spam ${i}`);
     await ben.getByLabel('Message', { exact: true }).press('Enter');
     if (await ben.getByText('Slow down a little').isVisible()) break;
-    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little'))).toBeVisible();
+    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little')).first()).toBeVisible();
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
-  await expect(ben.getByLabel('Message', { exact: true })).toHaveValue(/^spam \d$/); // not lost: it is back in the box
+  // Not lost: it stays in the list, and can be sent again (D-153).
+  await expect(ben.getByRole('listitem').filter({ hasText: /spam \d/ }).filter({ has: ben.getByRole('button', { name: 'Send again' }) })).toHaveCount(1);
 
   // A refresh keeps the conversation.
   await ana.reload();
