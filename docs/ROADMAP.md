@@ -75,7 +75,7 @@ In three days the project went from an empty repo to a friends beta that has bee
 
 ## Experimental features (after M5)
 
-Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Wizard Extreme (EX1) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
+Optional rules the host turns on in the lobby. Think of them as **modifiers**: each is off by default, and they can be stacked unless the table below says otherwise. Sealed Fate (EX1, called Wizard Extreme until D-104) is the exception: it is a separate game mode. Status for all: ⚪ idea. Hours are rough guesses, before AI speed-up.
 
 ### Shared foundation (EX0, ~8 h, do first)
 
@@ -92,7 +92,7 @@ Every modifier needs the same plumbing, so build it once:
 
 ### Compatibility
 
-- **Wizard Extreme (EX1)** is its own mode and combines with nothing.
+- **Sealed Fate (EX1)** is its own mode and combines with nothing.
 - **EX2–EX8** all combine with each other, in both original (3–6) and expanded (7–12) mode.
 - **Teams (EX6)** need an even number of players. **Double edge (EX7)** is skipped in rounds 1 and 2.
 

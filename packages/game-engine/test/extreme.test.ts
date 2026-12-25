@@ -24,7 +24,7 @@ function must(s: ExtremeState, a: ExtremeAction): ExtremeState {
 }
 const none = () => ({});
 
-describe('Wizard Extreme (EX1)', () => {
+describe('Sealed Fate (EX1)', () => {
   test('3 / 4 / 5 players: 1–9 / 1–12 / 1–15 in five colours, 15 cards each, 6 / 4 / 5 rounds', () => {
     for (const [n, rank, rounds] of [[3, 9, 6], [4, 12, 4], [5, 15, 5]] as const) {
       const s = game(n);
@@ -56,7 +56,7 @@ describe('Wizard Extreme (EX1)', () => {
     assert.equal(s.phase, 'playing');
   });
 
-  test('the black magician: only one per round, takes no seals', () => {
+  test('the doomsayer: only one per round, takes no seals', () => {
     let s = game(4);
     const ids = s.players.map((p) => p.id);
     s = must(s, { type: 'takeMagician', playerId: ids[0]! });
@@ -106,7 +106,7 @@ describe('Wizard Extreme (EX1)', () => {
     assert.equal(Object.values(r.penalty).reduce((a, b) => a + b, 0), EXTREME_BLACK_SEALS * 3);
   });
 
-  test('scoring: 2 per coloured seal left, 3 per black, 4 per white; the magician scores 4 (or 5) minus the others\' black seals', () => {
+  test('scoring: 2 per coloured seal left, 3 per black, 4 per white; the doomsayer scores 4 (or 5) minus the others\' black seals', () => {
     assert.equal(sealPenalty({ colours: { hearts: 0, diamonds: 1, spades: 0, clubs: 0, black: 0 }, white: 0, black: 1 }), 5); // roadmap example
     for (const start of [4, 5]) {
       let s = game(3, 4, start);
@@ -120,7 +120,7 @@ describe('Wizard Extreme (EX1)', () => {
       }
       const r = s.history.at(-1)!;
       const othersBlack = r.left[b]!.black + r.left[c]!.black;
-      assert.equal(r.left[a]!.black, 0, 'the magician never takes a black seal');
+      assert.equal(r.left[a]!.black, 0, 'the doomsayer never takes a black seal');
       assert.equal(r.penalty[a], Math.max(0, start - othersBlack));
     }
   });

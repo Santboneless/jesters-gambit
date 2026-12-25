@@ -17,7 +17,7 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#extreme" is Wizard Extreme against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#extreme" is Sealed Fate against bots; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  */

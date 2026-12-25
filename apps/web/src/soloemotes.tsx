@@ -1,4 +1,4 @@
-// Emotes in the games against bots (C01): free play, the story and Wizard Extreme. Everything stays in the browser.
+// Emotes in the games against bots (C01): free play, the story and Sealed Fate. Everything stays in the browser.
 // The same emotes, deck, bubbles and settings as online, without text: nobody would read it. One or two bots answer.
 import { useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';

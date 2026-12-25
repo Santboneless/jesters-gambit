@@ -2,11 +2,11 @@
 
 *Working title until 1 Nov 2026: Wizard Online. The repo and package names stay as they are.*
 
-A browser-based, real-time, room-code multiplayer trick-taking game that follows Wizard-style rules for **3–6 players**, plus an experimental **7–12 player** mode.
+A browser-based, real-time, room-code multiplayer trick-taking game (bid exactly the tricks you will win) for **3–6 players**, plus an experimental **7–12 player** mode.
 
 > Status: **playable online (friends beta), playtested with friends.** See [docs/ROADMAP.md](docs/ROADMAP.md) for what is done and what is next.
 
-**What's in it:** room codes and invite links · chat and emotes · ranked matches with Elo ratings · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and a table in perspective, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a title page where the Jester welcomes new players · a tutorial you play, with a lesson for every additional mode, and all the rules on one illustrated page · an in-game menu · playable with the keyboard alone, with shortcuts.
+**What's in it:** room codes and invite links · chat and emotes · ranked matches with Elo ratings (after two minutes of waiting, bots of about your strength fill the table) · bots (easy/medium/hard) to fill seats, stand in for disconnected players, or play solo against (free play) · story mode: nine bosses with a strategy and a rule of their own, four difficulties · a calm lobby: our base rules, and one menu with every additional mode and option · full games for 3–6 players (7–12 as an option) · reconnect after a refresh · pixel-art medieval cards and a table in perspective, and a steampunk theme (every player picks their own) · animations, a sound and a particle effect for every rank · an original tune in two arrangements (menu and table) · a title page where the Jester welcomes new players · a tutorial you play, with a lesson for every additional mode, and all the rules on one illustrated page · an in-game menu · playable with the keyboard alone, with shortcuts.
 
 ## Quick start
 

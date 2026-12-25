@@ -2,7 +2,7 @@
 
 The look stays the same (pixel-art cards, Alagard, parchment, wood and ink, sounds, particles, the turn
 wheel); this is about layout, hierarchy and spacing. Code: `apps/web/src/shell.tsx` (shared pieces),
-`table.tsx` (classic), `extreme.tsx` (Wizard Extreme), `styles.css` (the "GAME SCREEN" section at the end).
+`table.tsx` (classic), `extreme.tsx` (Sealed Fate), `styles.css` (the "GAME SCREEN" section at the end).
 
 ## The game screen: one viewport
 

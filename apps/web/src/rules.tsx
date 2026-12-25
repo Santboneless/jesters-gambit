@@ -105,7 +105,7 @@ const EXP_CHAPTERS = [
   ['chaos', 'Absolute chaos'],
   ['base-changes', 'Changing a base rule'],
   ['combine', 'Combining modes'],
-  ['extreme', 'Wizard Extreme'],
+  ['extreme', 'Sealed Fate'],
 ] as const;
 
 type Chapter = (typeof CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
@@ -521,7 +521,7 @@ function BaseRules() {
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
           <li><b>Chat</b> and send emotes in the lobby and at the table (the Chat button, top right). Everyone in the room can read it. Under Options you turn off the reading aloud or the emote sounds, or mute a player.</li>
-          <li><b>Ranked play</b> (home page) finds two or three others with a rating near yours, for ten rounds with the standard rules. Finishing ahead of someone raises your rating and lowers theirs, more so if theirs was higher. A turn lasts 45 seconds, then a bot moves for you; whoever has left by the end is placed last.</li>
+          <li><b>Ranked play</b> (home page) finds two or three others with a rating near yours, for ten rounds with the standard rules. After two minutes without them, <b>bots</b> of about your strength take the empty seats; the match counts all the same. Finishing ahead of someone raises your rating and lowers theirs, more so if theirs was higher. A turn lasts 45 seconds, then a bot moves for you; whoever has left by the end is placed last.</li>
           <li>Want to play alone, or try the rules first? <b>Solo</b> on the home page.</li>
           <li>In a game, the buttons at the top right open the <b>scoreboard</b>, the <b>sound</b>, the <b>rules</b> of this table and the <b>Menu</b>, which has the way out.</li>
           <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
@@ -789,7 +789,7 @@ function OptionRules() {
         </ol>
       </Section>
 
-      <Section id="extreme" n={12} title="Wizard Extreme">
+      <Section id="extreme" n={12} title="Sealed Fate">
         <p>
           A <b>different game</b> for 3 to 5 players, after the spin-off of the same name. Play it against bots (in free play, under
           Additional game modes and options) or online (the host chooses it as the room's game). You predict how many tricks you win{' '}
@@ -803,7 +803,7 @@ function OptionRules() {
           <li><b>Rounds:</b> as many as players (6 with 3 players).</li>
           <li>
             <b>Predict:</b> in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson,
-            3 of each other colour). No seals means you expect none. Or become the <b>black magician</b> (one per round): no seals.
+            3 of each other colour). No seals means you expect none. Or become the <b>doomsayer</b> (one per round): no seals.
           </li>
           <li>
             <b>Empty pool:</b> the seal is taken from the player holding the most of that colour, who gets a <b>white seal</b>{' '}
@@ -831,7 +831,7 @@ function OptionRules() {
             <tr><td>each coloured seal</td><td>2</td></tr>
             <tr><td>each black seal</td><td>3</td></tr>
             <tr><td>each white seal</td><td>4</td></tr>
-            <tr><td>black magician</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
+            <tr><td>doomsayer</td><td>7 minus the black seals the others took (never below 0; easier variant: 5)</td></tr>
           </tbody>
         </table>
         <p className="muted">

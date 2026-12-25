@@ -105,3 +105,22 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Wizard is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
 Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+
+## 5. Bots on the rating scale
+
+After two minutes in the queue, bots fill a ranked table (D-103), so they need ratings that are true. `node tools/balance/ratings.ts play [seconds] [seed]` lets the levels, and mixtures of two of them, play ranked matches (four seats, ten rounds) at tables drawn at random; `… fit` turns the places into ratings. 6160 matches, 24 December 2026:
+
+| Bot | Rating | ± (95%) |
+|---|---|---|
+| Easy | 944 | 13 |
+| Medium in 20% of decisions, else easy | 979 | 13 |
+| Medium in 40% | 1028 | 13 |
+| Medium in 60% | 1083 | 13 |
+| Medium in 80% | 1140 | 11 |
+| Medium | 1200 | fixed |
+| Hard in 50% of decisions, else medium | 1240 | 12 |
+| Hard | 1287 | 12 |
+
+Every step up is larger than its uncertainty, and one number per bot describes the results well: hard came before easy in 88.5% of matches (the ratings say 87.8%), medium before easy in 83.1% (81.4%).
+
+**Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.

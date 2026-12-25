@@ -610,15 +610,15 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
   expect(errors).toEqual([]);
 });
 
-test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
+test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
+  await page.getByRole('button', { name: 'Play Sealed Fate instead' }).click();
   // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
-  await expect(page.getByRole('heading', { name: /^Wizard Extreme/ })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Sealed Fate/ })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
   await expect(page.getByText('five colours of 1–9')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
@@ -646,14 +646,14 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
 });
 
-test('Wizard Extreme online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
+test('Sealed Fate online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByText('Wizard Extreme (3–5 players)').click();
-  await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
+  await page.getByText('Sealed Fate (3–5 players)').click();
+  await expect(page.getByText('Sealed Fate needs 3 to 5 players.')).toBeVisible();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await expect(page.getByText('3 players: five colours of 1–9, 15 cards each · 6 rounds')).toBeVisible();
@@ -965,7 +965,7 @@ test('top bar on phones: never a third line, whatever the bids and the trump are
   }
 });
 
-for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
+for (const mode of ['free play', 'story', 'Sealed Fate'] as const) {
   test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
     const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/solo-${mode.replace(' ', '-')}-${name}.png` }); };
@@ -1020,7 +1020,7 @@ for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
     // Phones, one held sideways, and a tablet: the button can be hit, and the whole panel is on the screen.
     for (const [width, height] of [[320, 568], [375, 667], [568, 320], [667, 375], [820, 1180]] as const) {
       await page.setViewportSize({ width, height });
-      // In Wizard Extreme your first question is the tallest panel there is: it must not cover the bar.
+      // In Sealed Fate your first question is the tallest panel there is: it must not cover the bar.
       await button.click({ timeout: 5000 });
       const box = (await panel.boundingBox())!;
       expect(box.x, `${width}`).toBeGreaterThanOrEqual(0);
@@ -1466,7 +1466,7 @@ async function makeMove(page: Page, m: LessonMove) {
   } else if ('seals' in m) {
     for (const [c, n] of Object.entries(m.seals)) for (let i = 0; i < n; i++) await page.getByRole('button', { name: `One ${COLOUR[c]} seal more` }).click();
     await page.locator('.xpredict').getByRole('button', { name: /^Take / }).click();
-  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the black magician' }).click();
+  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the doomsayer' }).click();
   else await page.locator('.actionbar').getByRole('button', { name: m.giveBack === 'white' ? 'White seal' : `${COLOUR[m.giveBack]} seal` }).click();
 }
 
@@ -1633,7 +1633,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
       await nav.getByRole('button', { name, exact: true }).click();
     };
     await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
-    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Wizard Extreme', 'extreme'], ['Bidding', 'bidding']] as const) {
+    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Sealed Fate', 'extreme'], ['Bidding', 'bidding']] as const) {
       await go(name);
       await expect(page.locator(`#rules-${id} h3`)).toBeInViewport();
       await expect(here).toContainText(name);
@@ -1652,7 +1652,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
-test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
+test('tutorial: "Try it" in the chapters of the additional modes: the sword and Sealed Fate at the table', async ({ browser }) => {
   const page = await openPage(browser, {}, FAST);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
@@ -1680,7 +1680,7 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
     expect(sizes.size).toBe(1);
     if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
   }
-  // Wizard Extreme has a second lesson, and the Menu leads out of it.
+  // Sealed Fate has a second lesson, and the Menu leads out of it.
   await jesterSays(page, (MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps[0] as { say: string }).say);
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();

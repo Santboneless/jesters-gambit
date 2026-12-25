@@ -17,9 +17,11 @@ const WEB_DIST = resolve(process.env.WEB_DIST ?? fileURLToPath(new URL('../../we
 const ROOMS_FILE = resolve(process.env.ROOMS_FILE ?? fileURLToPath(new URL('../data/rooms.json', import.meta.url)));
 // Metrics (X03): one JSON line per finished game (no names), for playtest and balance analysis.
 const METRICS_FILE = resolve(process.env.METRICS_FILE ?? join(dirname(ROOMS_FILE), 'metrics.jsonl'));
+// Ranked play: the wait before bots fill the table, in ms (the browser tests make it short).
+const RANKED_BOTS_AFTER_MS = Number(process.env.RANKED_BOTS_AFTER_MS) || undefined;
 
 const server = await startServer({
-  port: PORT, host: HOST, webDist: WEB_DIST, roomsFile: ROOMS_FILE, metricsFile: METRICS_FILE,
+  port: PORT, host: HOST, webDist: WEB_DIST, roomsFile: ROOMS_FILE, metricsFile: METRICS_FILE, rankedBotsAfterMs: RANKED_BOTS_AFTER_MS,
   log: (m) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`),
 });
 const local = `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;
