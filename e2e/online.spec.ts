@@ -140,11 +140,11 @@ test('an invitation to another room leads there, and the seat you have stays you
   const back = (p: Page) => p.getByRole('button', { name: `Back to room ${a}` });
   const join = (p: Page) => p.getByRole('button', { name: 'Join', exact: true });
 
-  // In a new tab: B's code is filled in, A plays on in its own tab, and a reload changes nothing.
+  // In a new tab: the page names B's room, A plays on in its own tab, and a reload changes nothing.
   const tab = await ctx.newPage();
   await tab.goto(`${server.url}/?room=${b}`);
   await expect(back(tab)).toBeEnabled();
-  await expect(tab.getByLabel('Room code')).toHaveValue(b);
+  await expect(tab.getByRole('heading', { name: `You are invited to room ${b}` })).toBeVisible();
   await tab.reload();
   await expect(back(tab)).toBeEnabled();
   expect(codeOf(tab)).toBe(b);
@@ -179,7 +179,7 @@ test('an invitation stays when the room before it is gone', async ({ browser }) 
   await ana.getByRole('button', { name: 'Back to room QQQQ' }).click();
   await expect(ana.getByText('Your previous game is no longer available.')).toBeVisible();
   await expect(ana.getByRole('button', { name: /^Back to room/ })).toHaveCount(0);
-  await expect(ana.getByLabel('Room code')).toHaveValue(b);
+  await expect(ana.getByRole('heading', { name: `You are invited to room ${b}` })).toBeVisible();
   expect(codeOf(ana)).toBe(b);
   await ana.getByPlaceholder('e.g. Sam').fill('Ana');
   await ana.getByRole('button', { name: 'Join', exact: true }).click();
