@@ -96,7 +96,7 @@
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   /* The menus: no pictures above what you came for. */
   body:not(.game-screen) .battlements { display: none; }
-  body:not(.game-screen) .parchment { width: calc((100vw - 8px) / var(--page, 1)); min-height: calc((100vh - 8px) / var(--page, 1)); margin-block: 4px; padding: 10px 22px 14px; border-width: 14px; }
+  body:not(.game-screen) .parchment { width: calc((100 * var(--vw) - 8px) / var(--page, 1)); min-height: calc((100 * var(--vh) - 8px) / var(--page, 1)); margin-block: 4px; padding: 10px 22px 14px; border-width: 14px; }
   .setup { gap: 10px; }
   .setup h1, .hero h1 { font-size: 30px; }
   .hero .showcase, .choice .card-fan, .choice .choice-art { display: none; }
