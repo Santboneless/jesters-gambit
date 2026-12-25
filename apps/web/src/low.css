@@ -2,7 +2,7 @@
    The parts are the same as on a big screen (their sizes: "big windows" in styles.css, with --t below 1), but nothing stands
    above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
 @media (min-aspect-ratio: 13/10) and (max-height: 760px) {
-  .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; gap: calc(6px * var(--t)); }
+  .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
   .hand.dock { padding-top: calc(14px * var(--t)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1)); }
 
   /* ---- top bar: always one line ---- */
@@ -46,23 +46,23 @@
   .arena .xseat .xseat-seals .xmagician { font-size: 11px; padding: 0 4px; }
 
   /* ---- your row: turn wheel, plate, card, words ---- */
-  .table.game:not(.coach-end) > .actionbar.actionbar {
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar {
     min-height: var(--row-h); margin-bottom: 5px; padding: 0; align-content: end; pointer-events: none;
     grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), auto); gap: 0;
   }
   .actionbar.actionbar > .wheel-slot { grid-column: 1; grid-row: 1; align-self: center; height: calc(74px * var(--t)); overflow: hidden; }
-  .table.game:not(.coach-end) > .actionbar > .action-main.action-main {
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main {
     grid-column: 2; grid-row: 1; align-self: center; justify-self: start; width: fit-content; margin-left: var(--me-w); max-width: calc(100% - var(--me-w)); max-height: none;
     padding: calc(3px * var(--t)) calc(12px * var(--t)); gap: calc(3px * var(--t)) calc(14px * var(--t)); justify-content: flex-start; text-align: left; pointer-events: auto;
   }
-  .table.game.no-trick:not(.coach-end) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
+  .table.game.no-trick:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
   /* A panel has the whole width. It grows upwards, over the table: while it is there, no cards lie on it. */
-  .table.game:not(.coach-end) > .actionbar:has(.side-bet, .de-panel, .xpredict, .duel, .bids.many) > .action-main.action-main {
+  .table.game:not(.coach-end, .has-duel) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
     grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center;
   }
-  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
-  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
-  .actionbar:has(.side-bet, .de-panel, .xpredict, .duel, .bids.many) > .wheel-slot { visibility: hidden; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
+  .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .wheel-slot { visibility: hidden; }
   .action-main > :is(h2, .follow-note) { min-height: calc(40px * var(--t)); }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: max(16px, calc(22px * var(--t))); line-height: 1.15; }
   .follow-note, .next-trick, .actionbar .mod-hint, .action-main > .muted { font-size: max(14px, calc(17px * var(--t))); }
@@ -124,7 +124,7 @@
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 16px; }
   .action-main > :is(h2, .follow-note) { min-height: 0; }
   .follow-note { font-size: 14px; padding-block: 1px; }
-  .table.game:not(.coach-end) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
   .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
   /* The seals to choose: five in a row. */
   .xpredict, .side-bet, .de-panel { gap: 4px; }
@@ -150,7 +150,12 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
-  .prompt p.coach-say { font-size: 14px; }
+  .table.game:not(.no-trick) .mod-hint { display: none; } /* the plates say whose cards you play */
+  .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }
+  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
+  .follow-note { font-size: 13px; padding-inline: 6px; }
+  .prompt p.coach-say { font-size: 14px; line-height: 1.2; padding: 3px 9px; }
+  .coach-face { width: 40px; height: 40px; }
 }
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 640px) {
   .actionbar .xpick-ctl .sb-btn { min-width: 36px; padding-inline: 2px; }

@@ -281,21 +281,21 @@ export function TopBar({ round, rounds, title, children, badges, menu }: {
 /**
  * The top bar has one line (D-127). What doesn't fit is said more shortly, step by step (`data-short`, styles.css): without the
  * names of the teams' players, then with all modes but one behind "+N", then without the words "over" and "under", without
- * the words on the buttons, without the name of the trump colour, without the modes. It gets longer again only with a new round or another
+ * the words on the buttons, without the name of the trump colour, without the modes and with only a letter for each team, and at last the teams' scores scroll. It gets longer again only with a new round or another
  * window, so that nothing jumps during a round. Narrow windows have two lines and rules of their own.
  */
 function useOneLine(bar: RefObject<HTMLElement | null>, round: number): void {
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
+    let k = 0;
+    const steps = () => { el.dataset['short'] = Array.from({ length: k }, (_, i) => i + 1).join(' '); };
     const fit = () => {
-      if (matchMedia(COMPACT_QUERY).matches) { el.dataset['short'] = '0'; return; }
-      for (let k = Number(el.dataset['short'] ?? 0); ; k++) {
-        el.dataset['short'] = String(k);
-        if (k >= 6 || el.scrollWidth <= el.clientWidth + 1) return;
-      }
+      if (matchMedia(COMPACT_QUERY).matches) k = 0;
+      steps();
+      while (!matchMedia(COMPACT_QUERY).matches && k < 7 && el.scrollWidth > el.clientWidth + 1) { k++; steps(); }
     };
-    const start = () => { el.dataset['short'] = '0'; fit(); };
+    const start = () => { k = 0; fit(); };
     start();
     let width = el.clientWidth;
     const ro = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; start(); } });
@@ -457,7 +457,8 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
         const mine = pc.playerId === you;
         const style = s
           ? ({
-              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': s.z, '--rot': `${(tilt(pc.card.id) / 7) * TILT}deg`, zIndex: Math.round(s.cy),
+              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': Math.max(0.1, s.z), // never 0: a card with `zoom: 0` is drawn in its full size
+              '--rot': `${(tilt(pc.card.id) / 7) * TILT}deg`, zIndex: Math.round(s.cy),
               // Where it comes from: its player, small and far away; yours, big, from your hand.
               '--fx': mine ? '0px' : `${(s.x - s.cx) * 0.9}px`, '--fy': mine ? `${216 * s.z * 1.15}px` : `${s.y - s.cy - 34 * s.z}px`, '--fs': mine ? 1.5 : 0.34,
               ...(w ? { '--wx': `${w.x - s.cx}px`, '--wy': `${(winner === you ? w.cy + 60 : w.y) - s.cy}px`, '--ws': winner === you ? 1.25 : 0.28 } : {}),

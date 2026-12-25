@@ -157,8 +157,13 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
   const rim = 10 * t; // the outer ones sit a little nearer: the edge of the table is round
   const MINE = 1.08;
   const near = 5;
+  const words = talk ? 88 : Math.max(56, 62 * t); // your row is at least as high as what is said there: his bubble, or two short lines
   /** The biggest card zoom if `over` px of the height go to other things and a card can be `wide`. */
-  const zoomOf = (over: number, wide: number) => Math.min(0.72, wide / TILTED_W, (h - 2 - rim - gap - near - over) / (TILTED_H * (1 + MINE)));
+  const zoomOf = (over: number, wide: number) => {
+    const free = h - 2 - rim - gap - near - over;
+    const both = free / (TILTED_H * (1 + MINE));
+    return Math.min(0.72, wide / TILTED_W, both * MINE * TILTED_H < words ? (free - words) / TILTED_H : both);
+  };
   const least = 118 * Math.max(t, 0.9); // a plate narrower than this has no room for a shield and a name
   const beside = zoomOf(0, col - Math.min(plate.w, 172 * t) - 6 - APART);
   const narrow = col - 5 < least;
@@ -169,7 +174,7 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
   const size: Size = thin ? { w: Math.min(slim.w, col - 5), h: slim.h } : { w: Math.min(plate.w * (n > 6 ? 1 : 1.12), stacked ? col - 5 : col - TILTED_W * z - 6 - APART), h: plate.h };
   const cardW = TILTED_W * z, cardH = TILTED_H * z;
   const mine = Math.min(z * MINE, 0.78);
-  const rowH = Math.max(TILTED_H * mine, 62 * t); // two short lines beside it
+  const rowH = Math.max(TILTED_H * mine, words);
   const far = stacked ? size.h + 4 + cardH : Math.max(size.h, cardH);
   const spare = Math.max(0, h - 2 - far - rim - gap - near - rowH);
   const drop = rim + Math.min(spare * 0.6, 44 * t);
