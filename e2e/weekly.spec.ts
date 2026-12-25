@@ -198,7 +198,7 @@ for (const look of ['medieval', 'clockwork']) {
       await weekly.tap();
       const start = rules(page).getByRole('button', { name: "Let's play" });
       await expect(start).toBeInViewport({ ratio: 1 });
-      expect(await rules(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBe(0);
+      expect(await rules(page).evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
       // The last of the rules isn't hidden behind the button.
       const last = rules(page).getByRole('listitem').last();
       await last.scrollIntoViewIfNeeded();

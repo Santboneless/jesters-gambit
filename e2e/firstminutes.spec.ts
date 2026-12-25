@@ -138,8 +138,22 @@ test('invited on a phone (D-143): a name and one button, the rules while waiting
   await expect(page.getByRole('heading', { name: 'How to play' })).toBeVisible();
 });
 
+test('an invitation on a slow line: Enter before the line is there is not forgotten', async ({ browser }) => {
+  const { page } = await newcomer(browser, {}, 1);
+  let open = () => {};
+  const ready = new Promise<void>((done) => { open = done; });
+  await page.routeWebSocket(/.*/, async (ws) => { await ready; ws.connectToServer(); });
+  await page.goto(`${server.url}/?room=QQQQ`);
+  await page.getByPlaceholder('e.g. Sam').fill('Ben');
+  await page.getByPlaceholder('e.g. Sam').press('Enter');
+  await expect(button(page, 'Join')).toBeDisabled();
+  await expect(page.locator('.link-note')).toContainText('Connecting');
+  open();
+  await expect(page.locator('.link-note .error')).toContainText(/no room with that code/i); // so it was asked for
+});
+
 test('an invitation can be put off (D-143): the menu is one click away, and a room that is gone says so', async ({ browser }) => {
-  const { page } = await newcomer(browser);
+  const { page } = await newcomer(browser, {}, 1);
   await page.goto(`${server.url}/?room=QQQQ`);
   await page.getByPlaceholder('e.g. Sam').fill('Ben');
   await page.getByPlaceholder('e.g. Sam').press('Enter');

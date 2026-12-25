@@ -114,7 +114,8 @@ function asMove(a: ClientAction): Move {
 /** A saved move as an action again. The engine refuses whatever doesn't fit. */
 function asAction(game: GameState, move: Move): ClientAction {
   const [a = '', b = '', c] = String(move).split(' ');
-  return game.phase === 'bidding' ? { type: 'bid', bid: Number(a), ...(c === undefined ? {} : { sideBet: { target: b, tricks: Number(c) } }) }
+  return game.phase === 'bidding' ? (c === undefined ? { type: 'bid', bid: move as number } // as it is: what isn't a number is damaged, here and in C#
+      : { type: 'bid', bid: a === '' ? NaN : Number(a), sideBet: { target: b, tricks: Number(c) } })
     : game.phase === 'adjustBids' ? (move === '-' ? { type: 'skipAdjust' } : { type: 'adjustBid', target: a, delta: Number(b) })
     : game.phase === 'duel' ? { type: 'duelGuess', guess: move as number }
     : { type: 'play', cardId: move as string };

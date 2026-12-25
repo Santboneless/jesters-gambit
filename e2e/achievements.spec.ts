@@ -35,7 +35,8 @@ async function profile(browser: Browser, saves: Record<string, unknown> = {}, op
 const FIRST = new Date(2026, 11, 1, 21, 0);
 async function newPage(ctx: BrowserContext, speed = SKIP): Promise<Page> {
   const page = await ctx.newPage();
-  await page.clock.setFixedTime(FIRST);
+  // The clock belongs to the whole profile: set again for a second tab, WebKit falls over it.
+  if (ctx.pages().length === 1) await page.clock.setFixedTime(FIRST);
   await installSpeed(page, speed);
   return page;
 }

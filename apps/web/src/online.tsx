@@ -349,6 +349,13 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
     saveName(name.trim());
     send({ t: 'join', code, name });
   };
+  /** Invited, and Enter pressed before the line was there: that is not forgotten, or nothing would seem to happen. */
+  const [joinSoon, setJoinSoon] = useState(false);
+  useEffect(() => {
+    if (!joinSoon || !connected) return;
+    setJoinSoon(false);
+    if (invited && ok) join();
+  }, [joinSoon, connected]); // eslint-disable-line react-hooks/exhaustive-deps
   const wait = waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…';
   const notNow = () => {
     setUrlRoom(null);
@@ -379,7 +386,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
           )}
           <label>
             Your name
-            <input value={name} maxLength={20} autoFocus enterKeyHint="go" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && ok && join()} placeholder="e.g. Sam" />
+            <input value={name} maxLength={20} autoFocus enterKeyHint="go" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { if (ok) join(); else setJoinSoon(true); } }} placeholder="e.g. Sam" />
           </label>
           <button className="primary" disabled={!ok} onClick={join}>Join</button>
           <p className="muted small link-note" role="status">{note ? <>{note} </> : connected ? '' : wait}</p>

@@ -10,6 +10,7 @@ import { YOU, newDaily, nextStep, yourMove } from '../apps/web/src/daily.ts';
 import { remember } from '../apps/web/src/decided.ts';
 import type { Decided, Kept } from '../apps/web/src/decided.ts';
 import { WINDOWS, unreachable } from './reach.ts';
+import { installRectOf } from './rect.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, setSpeed } from './speed.ts';
@@ -27,6 +28,7 @@ test.afterEach(async () => {
 async function openPage(browser: Browser, speed: number, opts: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 }, ...opts });
   open.push(ctx);
+  await installRectOf(ctx);
   await ctx.addInitScript((look) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     if (look) localStorage.setItem('jg-look', look);
@@ -174,9 +176,9 @@ for (const touch of [true, false]) test(`${touch ? 'by touch, on phones on their
     for (const w of await unreachable(page, [{ what: '.replay h2', how: 'now' }, { what: '.replay .hand button', how: 'now' }])) wrong.push(`${width}x${height} ${w}`);
     // Every card: in the window, and not under the words. In low, wide windows (D-141) the words stand beside the cards and touch none.
     const hidden = await page.evaluate(() => {
-      const words = document.querySelector('.replay h2')!.getBoundingClientRect();
+      const words = window.rectOf(document.querySelector('.replay h2')!);
       const share = matchMedia('(min-aspect-ratio: 13/10) and (max-height: 760px)').matches ? 0 : 0.5;
-      return [...document.querySelectorAll('.replay .trick figure .cardwrap')].map((c) => c.getBoundingClientRect())
+      return [...document.querySelectorAll('.replay .trick figure .cardwrap')].map((c) => window.rectOf(c))
         .filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight || r.width < 16
           || (Math.min(r.right, words.right) - Math.max(r.left, words.left) > r.width * share && Math.min(r.bottom, words.bottom) - Math.max(r.top, words.top) > r.height * share)).length;
     });
