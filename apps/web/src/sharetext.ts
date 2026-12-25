@@ -1,8 +1,8 @@
-// The text for the group chat after a daily deal (D-130). It is about how you did, never about the cards or the bots:
+// The text for the group chat after a daily deal (D-130) or a weekly challenge (D-137). It is about how you did, never about the cards or the bots:
 // whoever reads it may still have this deal to play. Pure (test/sharetext.test.ts); the button is in daily.tsx.
 import { gameWinner } from '@wizard/game-engine';
 import type { GameState } from '@wizard/game-engine';
-import { YOU, dayLabel, resultOf, resultText } from './daily.ts';
+import { YOU, bidMet, dayLabel, resultOf, resultText } from './daily.ts';
 import type { DailyResult } from './daily.ts';
 
 /** Where the game can be found. The game has no public address yet; once it does, put it here and it ends every text. */
@@ -18,17 +18,17 @@ const PLACES = ['1st', '2nd', '3rd', '4th'];
 
 /**
  * `game`: the finished game. Without it (its moves can't be read any more), or if it isn't the one that counted, the text
- * has only what was written down as the result. `streak`: "3 days in a row", or nothing.
+ * has only what was written down as the result. `streak`: "3 days in a row", or nothing. `of`: another name for the deal than its day.
  */
-export function shareText(date: string, result: DailyResult, game: GameState | null, streak = '', link = LINK): string {
+export function shareText(date: string, result: DailyResult, game: GameState | null, streak = '', link = LINK, of = dayLabel(date)): string {
   const own = game?.phase === 'gameOver' ? resultOf(game) : null;
   const known = own && own.points === result.points && own.hits === result.hits ? game : null;
   const [points, bids] = resultText(result).split(', ') as [string, string];
   return [
-    `Jester's Gambit, ${dayLabel(date)}`,
+    `Jester's Gambit, ${of}`,
     known ? `${points}, ${PLACES[placeOf(known) - 1]} of ${known.players.length}` : points,
     // Told apart by their shape as well, not only by red and green.
-    `${known ? `${known.history.map((h) => (h.bids[YOU] === h.tricksWon[YOU] ? '✅' : '❌')).join('')} ` : ''}${bids}`,
+    `${known ? `${known.history.map((h) => (bidMet(h) ? '✅' : '❌')).join('')} ` : ''}${bids}`,
     streak,
     link,
   ].filter(Boolean).join('\n');

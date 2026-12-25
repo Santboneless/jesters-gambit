@@ -1,4 +1,5 @@
-// Where the days of the daily deal are kept (D-109), and how many in a row were played (D-130). Without anything for the
+// Where the days of the daily deal are kept (D-109), the weeks of the weekly challenge (D-137), and how many days in a row
+// were played (D-130). Without anything for the
 // screen, so that any page can ask.
 import { dayToPlay, localDay, readDays } from './daily.ts';
 import type { SavedDays } from './daily.ts';
@@ -11,11 +12,16 @@ const KEY = 'jg-daily-4';
 const OLD_KEY = 'jg-daily';
 /** All days ever played: the list above forgets the old ones. */
 const PLAYED = 'jg-daily-played';
+/** The weeks of the weekly challenge, each under its Monday, written like the days. */
+const WEEKS = 'jg-weekly';
 
 export const today = () => localDay(new Date());
 export const load = (): SavedDays => readDays(storage.get(KEY));
 /** The days that were played, with those that only the list of games knows (saved before there was a streak, or by another window). */
 export const loadPlayed = (): Played => withDays(readPlayed(storage.get(PLAYED)), load());
+
+export const loadWeeks = (): SavedDays => readDays(storage.get(WEEKS));
+export const saveWeeks = (weeks: SavedDays): void => { storage.set(WEEKS, JSON.stringify(weeks)); };
 
 export function save(days: SavedDays): void {
   // First the days played: the list of games may be about to forget its oldest one.

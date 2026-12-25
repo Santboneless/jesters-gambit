@@ -48,7 +48,7 @@ export const ACHIEVEMENTS = [
   { id: 'served', name: 'First come, first served', how: 'Play a Wizard first, and win a trick with another Wizard in it.' },
   { id: 'jester', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', name: 'Hat party', how: 'Sit at the table when 3 Wizards or more meet in one trick.', hint: 'Too many hats, too little trick.' },
-  { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play or online.' },
+  { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
   { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more and be rid of every one of them.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
   { id: 'nine', name: 'The long road', how: 'Beat all nine bosses of story mode.' },

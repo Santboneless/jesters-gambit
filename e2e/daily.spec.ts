@@ -36,9 +36,11 @@ async function openPage(browser: Browser, date: Date, opts: BrowserContextOption
   return page;
 }
 const panel = (page: Page) => page.getByRole('region', { name: /^Daily deal/ });
+/** The other button there is the weekly challenge (weekly.spec.ts). */
+const dealButton = (page: Page) => panel(page).getByRole('button').first();
 async function start(page: Page) {
   await page.goto(`${server.url}/#solo`);
-  await panel(page).getByRole('button').click();
+  await dealButton(page).click();
   await expect(page.locator('.round')).toContainText('/ 4');
 }
 
@@ -187,10 +189,11 @@ test('it counts once: the text to copy with the days in a row, and a second game
   const before = await savedDays(page);
   expect(await counted(page)).toEqual([1, 4]);
   await page.getByRole('button', { name: 'Back to Solo' }).click();
-  await expect(panel(page).getByRole('button')).toHaveText(new RegExp(`^Today: ${points} points?, ${hits} of 4 bids$`));
+  await expect(dealButton(page)).toHaveAccessibleName(new RegExp(`^Today: ${points} points?, ${hits} of 4 bids$`));
+  await expect(dealButton(page)).toHaveText(new RegExp(`^Today: ${points} points?$`));
   await expect(panel(page)).toContainText('3 days in a row. Your longest streak so far.');
   await page.reload();
-  await panel(page).getByRole('button').click();
+  await dealButton(page).click();
   await expect(shown).toHaveText(text);
 
   // Again: the same cards, but it says that it doesn't count, and nothing is written down.

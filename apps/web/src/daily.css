@@ -1,6 +1,10 @@
-/* The daily deal (daily.tsx). On the solo page it is one of two small panels under the two big ones (the other: the boss run). */
+/* The daily deal and the weekly challenge (daily.tsx). On the solo page it is one of two small panels under the two big ones (the other: the boss run). */
 .panel.choice.solo-small { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-.panel.choice.solo-small > button { margin-top: auto; }
+.panel.choice.solo-small > button, .daily-buttons { margin-top: auto; }
+/* Today's deal and this week's: side by side, or one below the other where that is too narrow. */
+.daily-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
+.panel.choice .daily-buttons > button { flex: 0 1 auto; min-width: 42%; padding-inline: 4px; font-size: 22px; min-height: 52px; }
+.panel.choice .daily-buttons > :first-child { flex-grow: 1; } /* the wider one is the one that the arrows reach from above */
 .solo-small p > span { display: block; }
 .daily-date { font-size: var(--fs-m); font-weight: 600; color: var(--muted); }
 .daily-streak { color: var(--muted); }
@@ -11,7 +15,8 @@
   .solo-menu .choices { row-gap: var(--sp-3); }
   .solo-menu .panel.choice:not(.solo-small) { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
   .panel.choice.solo-small { padding-bottom: var(--sp-3); }
-  .solo-menu .panel.choice > button { min-height: 44px; padding-block: 4px; }
+  .solo-menu .panel.choice > button, .solo-menu .panel.choice .daily-buttons > button { min-height: 44px; padding-block: 4px; }
+  .solo-menu .panel.choice .daily-buttons > button { font-size: 20px; }
   .solo-menu .card-fan { min-height: 104px; }
   .solo-menu .card-fan .cardwrap { zoom: 0.44; }
   .solo-menu .setup-actions { padding: 6px 0; }
@@ -29,3 +34,12 @@
   width: 100%; resize: none; font: inherit; font-size: 17px; line-height: 1.4; padding: 8px 10px;
   color: var(--ink); background: var(--paper-light); border: 3px solid var(--ink); border-radius: 0;
 }
+
+/* The odd rules of the week, before the first cards. They may be longer than a phone; the button is always in sight. */
+.modal.odd-rules { width: min(500px, 100%); padding-bottom: 0; }
+.odd-rules > p { margin: 0; font-size: 18px; line-height: 1.35; }
+.odd-rules > .modal-actions {
+  position: sticky; bottom: 0; margin: 0 -22px; padding: 10px 22px 14px; border-top: 3px solid var(--edge);
+  background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px;
+}
+@media (max-width: 640px) { .odd-rules > .modal-actions { margin-inline: -14px; } }

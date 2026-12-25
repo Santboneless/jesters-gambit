@@ -14,7 +14,7 @@ const FREE_CARDS: Card[] = [
   { id: 'fan-queen', kind: 'number', suit: 'hearts', rank: 11 },
 ];
 
-export function SoloMenu({ onStory, onFree, onRun, onDaily, onBack }: { onStory: () => void; onFree: () => void; onRun: () => void; onDaily: () => void; onBack: () => void }) {
+export function SoloMenu({ onStory, onFree, onRun, onDaily, onWeekly, onBack }: { onStory: () => void; onFree: () => void; onRun: () => void; onDaily: () => void; onWeekly: () => void; onBack: () => void }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();
   const next = upNext && inCostume(upNext);
   useKeys({ Escape: onBack });
@@ -40,7 +40,7 @@ export function SoloMenu({ onStory, onFree, onRun, onDaily, onBack }: { onStory:
           <button className="primary" onClick={onFree}>Set up a game</button>
         </section>
         <BossRunPanel onPlay={onRun} />
-        <DailyPanel onPlay={onDaily} />
+        <DailyPanel onPlay={onDaily} onWeekly={onWeekly} />
       </div>
       <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
     </div>
