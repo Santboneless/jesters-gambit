@@ -6,6 +6,7 @@ import { reducedMotion } from './art/motion.ts';
 import { ARROWS, choose, nearest, pressKey, ready, setMode, usingController } from './keys.ts';
 import type { Arrow } from './keys.ts';
 import { mouseMoved } from './mouse.ts';
+import { rectOf } from './rect.ts';
 
 /** How far a stick has to be pushed to count, and how far it comes back before it no longer does. */
 const PUSHED = 0.5;
@@ -36,7 +37,7 @@ function chosen(): HTMLElement | null {
   return at instanceof HTMLElement && at !== document.body && at.tabIndex >= 0 && ready(at) ? at : null;
 }
 const inSight = (e: HTMLElement): boolean => {
-  const r = e.getBoundingClientRect();
+  const r = rectOf(e);
   return r.top >= 0 && r.bottom <= window.innerHeight;
 };
 /** Where a page starts, as with the arrow keys: at what it wants from you, or at the first thing in sight. */
@@ -88,7 +89,7 @@ function walk(dir: Arrow): void {
   if (box.matches('.open') && at.matches('button')) return choose(all.find((e) => e !== at)); // from the speaker into its panel, whichever way that lies
   const next = nearest(at, all, dir);
   if (next && !flat) {
-    const r = next.getBoundingClientRect();
+    const r = rectOf(next);
     const far = by > 0 ? r.bottom - window.innerHeight : -r.top;
     if (far > window.innerHeight * 0.4 && scroll(0, by * window.innerHeight * 0.4, true)) return;
   }
@@ -146,7 +147,7 @@ const roomy = (e: Element, flat: boolean): boolean =>
 function scroll(x: number, y: number, smooth = false): boolean {
   const flat = Math.abs(x) > Math.abs(y);
   const box = lastOf('.tip-pop') ?? scope();
-  const r = box === document.body ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : box.getBoundingClientRect();
+  const r = box === document.body ? { left: 0, top: 0, right: window.innerWidth, bottom: window.innerHeight } : rectOf(box);
   let e = document.elementFromPoint((Math.max(0, r.left) + Math.min(window.innerWidth, r.right)) / 2, (Math.max(0, r.top) + Math.min(window.innerHeight, r.bottom)) / 2);
   while (e && !roomy(e, flat)) e = e === box ? null : e.parentElement;
   if (!e && box === document.body && !inGame() && roomy(document.scrollingElement!, flat)) e = document.scrollingElement;

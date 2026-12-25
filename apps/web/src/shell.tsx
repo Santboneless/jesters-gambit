@@ -1,5 +1,7 @@
 // The in-game screen layout shared by the classic table (table.tsx) and Sealed Fate (extreme.tsx):
 //
+// Low, wide windows (small laptops, phones on their side) have the same four, laid out flatter: lowLayout, low.css (D-127).
+//
 //   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
 //   action bar  turn wheel + prompt + controls, in the middle of the table (short screens and lessons: a row below it)
@@ -10,8 +12,9 @@ import { Tip } from './ruletips.tsx';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
 import { rectOf } from './rect.ts';
+import { LOW_QUERY, lowText, tableScale, textScale } from './scale.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
-import { phoneCards, phoneLayout, ringLayout, tableEllipse, TILT } from './tablelayout.ts';
+import { lowLayout, phoneCards, phoneLayout, ringLayout, tableEllipse, TILT } from './tablelayout.ts';
 import type { Ellipse, Place, Words } from './tablelayout.ts';
 import type { CSSProperties, ReactNode, RefObject } from 'react';
 import type { Card, PlayedCard, Suit } from '@wizard/game-engine';
@@ -23,32 +26,8 @@ import { PixelCard, cardName } from './art/PixelCard.tsx';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
-  useLayoutEffect(() => {
-    const leave = bodyClass('game-screen');
-    const fit = () => {
-      const s = tableScale(window.innerWidth, window.innerHeight);
-      const css = document.documentElement.style;
-      css.setProperty('--s', s.toFixed(3));
-      css.setProperty('--s-hand', (s ** 1.2).toFixed(3)); // the cards get more of the extra room than the words
-      css.setProperty('--s-text', textScale(s).toFixed(3));
-    };
-    fit();
-    window.addEventListener('resize', fit);
-    return () => { window.removeEventListener('resize', fit); leave(); };
-  }, []);
+  useLayoutEffect(() => bodyClass('game-screen'), []);
 }
-
-/**
- * How much bigger than on a 1366 x 768 laptop everything at the table is drawn (D-082), so that a big window is filled
- * with bigger cards instead of empty parchment. Phones, small windows and portrait tablets have layouts of their own.
- */
-export function tableScale(width: number, height: number): number {
-  if (width < 1180 || height > width) return 1;
-  return Math.min(2.4, Math.max(1, Math.min(width / 1180, height / 768)));
-}
-
-/** Words and plates grow less than cards. */
-const textScale = (s: number) => 1 + (s - 1) * 0.72;
 
 // The tutorial can be open on top of a running game: two tables at once. The body classes and the table music go only
 // when the last one leaves.
@@ -120,12 +99,15 @@ export type Seating = {
   table: Ellipse | null;
   /** For the table's element: where the words go, and the plates' size on phones. */
   vars?: CSSProperties;
+  /** Low windows with many players: narrow plates without the shield. */
+  slim?: boolean;
 };
 /**
  * Who sits where, measured from the arena; it changes only with the window and the number of players.
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
+ * `low`: the flat layout for low windows; `talk` when somebody speaks there (lessons).
  */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;
@@ -138,7 +120,7 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
         w: el.clientWidth, h: el.clientHeight, below: game.offsetHeight - el.offsetTop - el.offsetHeight + 12,
         words: apart || !bar ? 0 : parseFloat(getComputedStyle(bar).minHeight) || 0,
         chips: el.classList.contains('strip') && chips ? chips.offsetHeight + 6 : 0,
-        s: tableScale(window.innerWidth, window.innerHeight),
+        s: low ? lowText(window.innerHeight) : tableScale(window.innerWidth, window.innerHeight),
       };
       setBox((b) => (b && (Object.keys(next) as (keyof typeof next)[]).every((k) => b[k] === next[k]) ? b : next));
     };
@@ -146,19 +128,25 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [arena, spots.size, compact, apart]);
+  }, [arena, spots.size, compact, apart, low]);
   // Worked out once for a window and a number of players, not for every card.
   const { w: plateW, h: plateH, phone } = plate;
   const n = spots.size;
-  const l = useMemo(() => (box?.w ? layOut(n, box, compact, { w: plateW, h: plateH, phone }) : null), [n, box, compact, plateW, plateH, phone]);
+  const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone }) : null), [n, box, compact, low, plateW, plateH, phone]);
   if (!l) return { places: null, cards: null, table: null };
   const ids = [...spots].sort((a, b) => a[1].k - b[1].k).map(([id]) => id);
   const of = (places: Place[] | null) => places && new Map(ids.map((id, i) => [id, places[i]!]));
   return { ...l, places: of(l.places), cards: of(l.cards) };
 }
 type Box = { w: number; h: number; below: number; /** The height kept for the words. */ words: number; /** The strip of chips. */ chips: number; s: number };
-function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boolean, plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties } {
+function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; slim?: boolean } {
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
+  if (low) {
+    // The plates' text has a least size, so they can't get lower than two lines of it.
+    const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(48, plate.h * s) }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk');
+    const px = (v: number) => `${v.toFixed(1)}px`;
+    return { places: l.places, cards: l.places, table: l.table, slim: l.slim, vars: vars(l.words, { '--words-w': '100%', '--words-wide': '100%', '--plate-me': px(l.row.plate), '--plate-w': px(l.plate.w), '--plate-h': px(l.plate.h), '--row-h': px(l.row.h), '--wheel-w': px(l.row.wheel), '--me-w': px(l.row.me), '--me-w-bidding': px(l.row.meBidding) }) };
+  }
   if (!compact) {
     const t = textScale(s);
     const l = ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, words ? { w: (w < NARROW ? 520 : 640) * t, h: words } : null);
@@ -174,8 +162,12 @@ function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boole
   return { places: null, cards: l.places, table, vars: vars(l.words) };
 }
 
-/** Phones and short screens: seats as a strip of chips (keep in step with styles.css). */
-export const COMPACT_QUERY = '(max-width: 699px), (max-height: 520px)';
+export function useLowWindow(): boolean {
+  return useMedia(LOW_QUERY);
+}
+
+/** Narrow windows, and small ones that are not wide: seats as a strip of chips (keep in step with styles.css). */
+export const COMPACT_QUERY = '(max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000)';
 export function useCompactLayout(): boolean {
   return useMedia(COMPACT_QUERY);
 }
@@ -192,7 +184,7 @@ function useMedia(query: string): boolean {
 }
 
 /** Screens with hardly any height: the words get a row of their own below the table (keep in step with styles.css). */
-const SHORT_QUERY = '(max-height: 520px)';
+const SHORT_QUERY = '(max-height: 520px) and (max-aspect-ratio: 1299/1000)';
 export function useShortScreen(): boolean {
   return useMedia(SHORT_QUERY);
 }
@@ -208,8 +200,10 @@ export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
     const check = () => {
       el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
       // A tall panel (side bets, many bids) can push the turn wheel up to the plates: then it stays away.
-      const turn = el.querySelector('.wheel-slot .turn-wheel');
-      const wheel = turn && rectOf(turn);
+      // Measured by its place: the wheel itself may turn up only later.
+      const slot = el.querySelector('.wheel-slot')?.getBoundingClientRect();
+      const half = slot ? Math.min(slot.width, 520 * (Number(getComputedStyle(document.documentElement).getPropertyValue('--s-text')) || 1)) / 2 : 0;
+      const wheel = slot && { left: slot.left + slot.width / 2 - half, right: slot.left + slot.width / 2 + half, top: slot.top, bottom: slot.bottom };
       const plates = [...(el.parentElement?.querySelectorAll('.arena.ring .seat') ?? [])].map((p) => p.getBoundingClientRect());
       el.classList.toggle('high', !!wheel && plates.some((p) => p.left < wheel.right && p.right > wheel.left && p.top < wheel.bottom && p.bottom > wheel.top));
     };
@@ -272,8 +266,10 @@ export function TopBar({ round, rounds, title, children, badges, menu }: {
   /** The buttons on the right: scoreboard, sound, Rules, Menu (GameMenu). */
   menu: ReactNode;
 }) {
+  const bar = useRef<HTMLElement>(null);
+  useOneLine(bar, round);
   return (
-    <header className="bar topbar">
+    <header className="bar topbar" ref={bar}>
       <span className="round">{title ?? `Round ${round} / ${rounds}`}</span>
       {children}
       {badges && badges.length > 0 && <ModeBadges badges={badges} />}
@@ -282,14 +278,44 @@ export function TopBar({ round, rounds, title, children, badges, menu }: {
   );
 }
 
-/** The special modes in play. Phones show the first one and a "+N" chip that opens the rest. */
+/**
+ * The top bar has one line (D-127). What doesn't fit is said more shortly, step by step (`data-short`, styles.css): without the
+ * names of the teams' players, then with all modes but one behind "+N", then without the words "over" and "under", without
+ * the words on the buttons, without the name of the trump colour, without the modes. It gets longer again only with a new round or another
+ * window, so that nothing jumps during a round. Narrow windows have two lines and rules of their own.
+ */
+function useOneLine(bar: RefObject<HTMLElement | null>, round: number): void {
+  useLayoutEffect(() => {
+    const el = bar.current;
+    if (!el) return;
+    const fit = () => {
+      if (matchMedia(COMPACT_QUERY).matches) { el.dataset['short'] = '0'; return; }
+      for (let k = Number(el.dataset['short'] ?? 0); ; k++) {
+        el.dataset['short'] = String(k);
+        if (k >= 6 || el.scrollWidth <= el.clientWidth + 1) return;
+      }
+    };
+    const start = () => { el.dataset['short'] = '0'; fit(); };
+    start();
+    let width = el.clientWidth;
+    const ro = new ResizeObserver(() => { if (el.clientWidth !== width) { width = el.clientWidth; start(); } });
+    ro.observe(el);
+    const mo = new MutationObserver(fit);
+    mo.observe(el, { childList: true, subtree: true, characterData: true });
+    let live = true;
+    void document.fonts?.ready.then(() => { if (live) start(); });
+    return () => { live = false; ro.disconnect(); mo.disconnect(); };
+  }, [bar, round]);
+}
+
+/** The special modes in play. Where they don't all fit, the first one and a "+N" chip that opens the rest. */
 function ModeBadges({ badges }: { badges: readonly Badge[] }) {
   const [open, setOpen] = useState(false);
+  const one = (b: Badge) => <Tip key={b.label} className="mod-badge" tips={b.tips}>{b.label}</Tip>;
   return (
     <span className={`mod-badges ${open ? 'open' : ''}`}>
-      {badges.map((b) => (
-        <Tip key={b.label} className="mod-badge" tips={b.tips}>{b.label}</Tip>
-      ))}
+      {badges.slice(0, 1).map(one)}
+      {badges.length > 1 && <span className="mod-rest">{badges.slice(1).map(one)}</span>}
       {badges.length > 1 && (
         <button className="mod-more" aria-expanded={open} aria-label={open ? 'Show fewer modes' : `Show all ${badges.length} modes`}
           onClick={() => setOpen(!open)}>

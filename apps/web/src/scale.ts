@@ -1,0 +1,35 @@
+// How big everything is drawn, by the window: the numbers behind the CSS variables --s… (the table), --low-hand (your cards
+// in low windows) and --page (menus, dialogs, How to play). Set once for the whole page, also for its first picture.
+
+/** Low, wide windows: small laptops and phones on their side (D-127; keep in step with low.css and styles.css). */
+export const LOW_QUERY = '(min-aspect-ratio: 13/10) and (max-height: 760px)';
+
+/**
+ * How much bigger than on a 1366 x 768 laptop everything at the table is drawn (D-082), so that a big window is filled
+ * with bigger cards instead of empty parchment. Phones, small windows and portrait tablets have layouts of their own.
+ */
+export function tableScale(width: number, height: number): number {
+  if (width < 1180 || height > width) return 1;
+  return Math.min(2.4, Math.max(1, Math.min(width / 1180, height / 768)));
+}
+
+/** Words and plates grow less than cards. */
+export const textScale = (s: number) => 1 + (s - 1) * 0.72;
+/** Low windows: plates, words and buttons get smaller with the height, but never too small to read. */
+export const lowText = (height: number) => Math.min(1, Math.max(0.74, height / 640));
+
+export function installScale(): void {
+  const fit = () => {
+    const [w, h] = [window.innerWidth, window.innerHeight];
+    const s = tableScale(w, h);
+    const css = document.documentElement.style;
+    css.setProperty('--s', s.toFixed(3));
+    css.setProperty('--s-hand', (s ** 1.2).toFixed(3)); // the cards get more of the extra room than the words
+    css.setProperty('--s-text', (matchMedia(LOW_QUERY).matches ? lowText(h) : textScale(s)).toFixed(3));
+    css.setProperty('--low-hand', Math.min(0.62, Math.max(0.3, h / 1100)).toFixed(3));
+    // On small laptops and on phones on their side the menus get smaller, so that their main button is in sight without scrolling.
+    css.setProperty('--page', (w >= 1100 && h < 700 ? Math.max(0.82, h / 735) : h <= 520 && w > h * 1.3 ? 0.85 : textScale(s)).toFixed(3));
+  };
+  fit();
+  window.addEventListener('resize', fit);
+}

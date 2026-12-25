@@ -9,6 +9,7 @@ import { say } from './art/theme.ts';
 import { reducedMotion } from './art/motion.ts';
 import { play } from './fx/audio.ts';
 import { rectOf } from './rect.ts';
+import { LOW_QUERY } from './scale.ts';
 import { COMPACT_QUERY } from './shell.tsx';
 
 type Stage = 'wait' | 'back' | 'face' | 'fly' | 'done';
@@ -84,6 +85,7 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
     // Around the table (laptops) the seats above and below stay free; on phones they are a strip of their own.
     if (!arena) return;
     const compact = matchMedia(COMPACT_QUERY).matches;
+    if (matchMedia(LOW_QUERY).matches) { setZoom(Math.min(1, Math.max(0.42, (arena.clientHeight - 84) / 216))); return; }
     const words = parseFloat(getComputedStyle(arena).getPropertyValue('--words-b')) || 0; // your card's place stays free
     const big = compact ? 1 : Number(getComputedStyle(document.documentElement).getPropertyValue('--s-text')) || 1;
     setZoom(Math.min(1.05 * big, Math.max(0.42, (arena.clientHeight - words * 0.5 - (compact ? 130 : 185 * big)) / 216)));

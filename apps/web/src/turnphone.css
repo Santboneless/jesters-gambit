@@ -1,0 +1,16 @@
+/* "Turn your phone sideways" (turnphone.tsx, D-127): only at a table, only on a phone, only upright. */
+.turn-phone { display: none; }
+@media (pointer: coarse) and (orientation: portrait) and (max-width: 699px) {
+  body.game-screen .turn-phone {
+    position: fixed; inset: 0; z-index: 95; display: grid; align-content: center; justify-items: center; gap: 12px; padding: 24px; text-align: center;
+    color: var(--cream); background-color: var(--night); background-image: var(--tex-stars); background-size: 384px 384px;
+  }
+}
+.turn-phone svg { width: min(56vw, 240px); height: auto; }
+.turn-phone h2 { margin: 0; font-size: 30px; color: var(--gold); text-wrap: balance; }
+.turn-phone p { margin: 0; font-size: 20px; max-width: 22em; }
+.turn-phone .turn-phone-lock { font-size: 17px; opacity: 0.8; }
+.turn-phone button { margin-top: 8px; font-size: 24px; padding: 10px 24px; }
+.turn-phone-it { transform-origin: 48px 48px; rotate: -90deg; animation: turn-phone 3.2s ease-in-out infinite; }
+@keyframes turn-phone { 0%, 22% { rotate: 0deg; } 48%, 100% { rotate: -90deg; } }
+@media (prefers-reduced-motion: reduce) { .turn-phone-it { animation: none; } }
