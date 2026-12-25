@@ -22,6 +22,8 @@ export async function startServer(port: number): Promise<TestServer> {
   let proc: ChildProcess | null = null;
 
   const launch = async () => {
+    // Another server there would answer as well, with another version of the game, and the tests would try that one.
+    if (await fetch(`${url}/health`).then(() => true, () => false)) throw new Error(`port ${port} is taken: choose another one with E2E_PORT`);
     proc = spawn(process.execPath, [ENTRY], {
       env: { ...process.env, PORT: String(port), HOST: '127.0.0.1', ROOMS_FILE: roomsFile },
       stdio: ['ignore', 'pipe', 'pipe'],

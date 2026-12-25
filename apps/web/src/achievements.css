@@ -19,7 +19,9 @@
 
 /* After a game: between the results and the buttons. */
 .new-achievements { display: grid; justify-items: center; gap: 4px; }
-.new-achievements p { margin: 0; }
+.new-achievements p { margin: 0; text-align: center; }
+.new-achievements h3 { margin: 0; font-size: var(--fs-s, 17px); line-height: 1.2; font-weight: 600; color: var(--muted); }
+.new-covers b { font-weight: 600; white-space: nowrap; }
 .new-achievements ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px var(--sp-4); }
 .new-achievements li { display: flex; align-items: center; gap: 10px; text-align: left; line-height: 1.15; }
 .new-achievements li > span { display: grid; }

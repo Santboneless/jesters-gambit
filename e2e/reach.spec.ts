@@ -9,7 +9,7 @@ import { WINDOWS, unreachable } from './reach.ts';
 import type { Ask } from './reach.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { SKIP, installSpeed } from './speed.ts';
+import { SKIP, installSpeed, setSpeed } from './speed.ts';
 
 const FULL = process.env['REACH'] === 'all';
 test.skip(({ browserName }) => browserName !== 'chromium' && !FULL, 'in this browser only with REACH=all');
@@ -24,7 +24,7 @@ test.afterEach(async () => {
   await server.stop();
 });
 
-async function openPage(browser: Browser): Promise<Page> {
+async function openPage(browser: Browser, speed = SKIP): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 } });
   open.push(ctx);
   await ctx.addInitScript((look) => {
@@ -34,7 +34,7 @@ async function openPage(browser: Browser): Promise<Page> {
     localStorage.setItem('jg-met-jester', '1');
   }, process.env['LOOK'] ?? '');
   const page = await ctx.newPage();
-  await installSpeed(page, SKIP);
+  await installSpeed(page, speed);
   return page;
 }
 
@@ -85,7 +85,7 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
       return document.querySelector('.next-round-btn') ? 'results' : document.querySelector('.overlay-foot button') ? 'over' : false;
     }
     return on('.prompt button.bid') ? 'bid' : on('.xpredict .primary') ? 'predict' : on('.de-panel button') ? 'sword' : false;
-  }, { untilRound, seenTrick }, { timeout: 90_000, polling: 20 });
+  }, { untilRound, seenTrick }, { timeout: 180_000, polling: 20 });
   return await seen.jsonValue() as Stage;
 }
 
@@ -95,7 +95,16 @@ async function everywhere(page: Page, asks: readonly Ask[], name: string): Promi
   const wrong: string[] = [];
   for (const [width, height] of WINDOWS) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r(0))); }));
+    // The table finds its new places a few frames after the window has changed: until nothing has moved for five of them.
+    await page.evaluate(async () => {
+      const where = () => [...document.querySelectorAll('.arena, .seat, .trick figure, .action-main, .overlay-panel, .prompt button')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).join()).join('|');
+      for (let same = 0, last = '', i = 0; same < 5 && i < 120; i++) {
+        await new Promise(requestAnimationFrame);
+        const now = where();
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+    });
     wrong.push(...(await unreachable(page, asks)).map((w) => `${name}, ${width}x${height}: ${w}`));
     if (SHOTS) {
       mkdirSync(SHOTS, { recursive: true });
@@ -208,9 +217,13 @@ test('a boss battle: the bid panel, the damage and the verdict', async ({ browse
 });
 
 test('online: the host gets back to the lobby', async ({ browser }) => {
-  test.setTimeout(120_000);
-  const page = await openPage(browser);
+  test.setTimeout(240_000); // dice duels in real time: with one card each, the totals are often level
+  // The server keeps real time. With a fast clock the page takes 2 s of silence for a dead line (D-129) and connects again,
+  // and each time the bot that is up starts to think anew: sometimes nobody ever bid.
+  const page = await openPage(browser, 1);
   await page.goto(server.url);
+  // Online the server keeps real time. With a fast clock the page takes every pause for a dead line (75 s, D-129) and connects anew.
+  await setSpeed(page, 1);
   await page.getByPlaceholder('e.g. Sam').fill(NAME);
   await page.getByRole('button', { name: 'Create room' }).click();
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add medium bot' }).click();

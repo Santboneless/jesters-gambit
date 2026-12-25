@@ -82,7 +82,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showError = (m: string) => {
-    setError(m);
+    setError(m.charAt(0).toUpperCase() + m.slice(1));
     if (errorTimer.current) clearTimeout(errorTimer.current);
     errorTimer.current = setTimeout(() => setError(null), 5000);
   };
@@ -326,6 +326,8 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
     return () => clearInterval(t);
   }, []);
   const ok = name.trim().length > 0 && connected;
+  /** What went wrong stands right below the field and the button, and comes into sight on a small screen. */
+  const note = error && <span className="error" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>{error}</span>;
   /** The program: an invite link, or the address of a server. */
   const [link, setLink] = useState('');
   const target = readLink(link);
@@ -359,7 +361,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
       <div className={`choices ${invited ? 'invited' : ''}`}>
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Story mode with nine bosses, or free play against bots.</p>
+          <p className="muted">Nine bosses, free play against bots, and a new deal every day.</p>
           <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
           <button className={invited ? '' : 'primary'} onClick={onSolo}>Play solo</button>
         </section>
@@ -388,7 +390,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
                 </label>
                 <button disabled={!name.trim() || !target} onClick={follow}>{target && !target.code ? 'Connect' : 'Join'}</button>
               </div>
-              <p className="muted small link-note" role="status">{link.trim() && !target ? "That doesn't look like a link." : ''}</p>
+              <p className="muted small link-note" role="status">{note ?? (link.trim() && !target ? "That doesn't look like a link." : '')}</p>
             </>
           ) : (
             <>
@@ -408,7 +410,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
                 <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
               </div>
               <p className="muted small link-note" role="status">
-                {connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+                {note ? <>{note} </> : connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
             </>
@@ -429,8 +431,6 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
       {theme && <LookPicker onClose={() => setTheme(false)} />}
-
-      {error && <p className="error">{error}</p>}
     </div>
   );
 }
@@ -452,6 +452,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
   const [newName, setNewName] = useState(mine?.name ?? '');
   useEffect(() => setNewName(mine?.name ?? ''), [mine?.name]);
   const notReady = room.players.filter((p) => !p.bot && !p.ready);
+  const others = notReady.filter((p) => p.id !== me);
   const clash = room.players.some((p) => p.nameTaken);
   const rename = () => {
     const name = newName.trim();
@@ -601,7 +602,8 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
         {isHost && n >= MIN_PLAYERS && !canStart && (
           <p className="muted small">
             {clash ? 'Two players have the same name; one of them must change it. ' : ''}
-            {notReady.length > 0 ? `Waiting for ${notReady.map((p) => p.name).join(', ')} to be ready.` : ''}
+            {mine && notReady.includes(mine) ? "Press \"I'm ready\" when you want to play. " : ''}
+            {others.length > 0 ? `Waiting for ${others.map((p) => p.name).join(', ')} to be ready.` : ''}
           </p>
         )}
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>

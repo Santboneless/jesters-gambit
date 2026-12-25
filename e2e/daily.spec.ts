@@ -236,7 +236,7 @@ test("a phone's own window for sharing, and what happens when it is closed or fa
     Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { w.copied.push(t); } } });
   }, almostDone(true));
   await page.goto(`${server.url}/#daily`);
-  const button = page.locator('.daily-send button');
+  const button = page.locator('.daily-send');
   await expect(button).toHaveText('Share result');
   const text = await page.locator('.daily-text').textContent();
   expect(text).not.toContain('in a row'); // the first day

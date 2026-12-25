@@ -100,6 +100,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
   const first = useMemo(() => (over && !counts ? resumeDaily(date, yourName(), load()[date]).game : null), [over, counts, date]);
   // With this day in it, which is written down only after this has been drawn.
   const streak = result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
+  const text = over && result && streak ? shareText(date, result, counts ? game : first, inARow(streak)) : null;
   return (
     <GameTable
       key={run}
@@ -126,15 +127,19 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
           Next round: deal {cardsInRound(game.config, game.round + 1)} cards
         </button>
       }
-      gameOverExtra={
+      endNote={
         <div className="daily-end">
           {!counts && <p>This game didn't count.{result && ' Your result for this day:'}</p>}
-          {result && streak && <ShareResult text={shareText(date, result, counts ? game : first, inARow(streak))} note={longestText(streak)} />}
-          <div className="row center">
-            {date !== today() && <button className="primary" onClick={() => show(openDay(run + 1))}>Today's deal</button>}
-            <button onClick={again}>Play again without a score</button>
-            <button onClick={onBack}>Back to Solo</button>
-          </div>
+          {text && <p className="daily-text">{text}</p>}
+          {streak && longestText(streak) && <p className="daily-streak">{longestText(streak)}</p>}
+        </div>
+      }
+      gameOverExtra={
+        <div className="row center">
+          {text && <ShareResult text={text} />}
+          {date !== today() && <button className="primary" onClick={() => show(openDay(run + 1))}>Today's deal</button>}
+          <button onClick={onBack}>Back to Solo</button>
+          <button onClick={again}>Play again without a score</button>
         </div>
       }
     />
@@ -144,8 +149,8 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
 /** Phones and tablets have a window of their own for sharing. (So has Windows, but there pasting is quicker.) */
 const canShare = typeof navigator.share === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
 
-/** The text for the group chat as it will be sent, and a button that shares or copies it. */
-function ShareResult({ text, note }: { text: string; note: string }) {
+/** Shares or copies the text for the group chat, which stands with the results as it will be sent. */
+function ShareResult({ text }: { text: string }) {
   const [copied, setCopied] = useState(false);
   /** The clipboard is blocked: show the text to copy by hand, as the lobby does with its link. */
   const [copyBox, setCopyBox] = useState(false);
@@ -171,13 +176,9 @@ function ShareResult({ text, note }: { text: string; note: string }) {
     }
   };
   return (
-    <div className="daily-share">
-      <p className="daily-text">{text}</p>
-      <div className="daily-send">
-        <button className="primary" onClick={canShare ? share : copy}>{copied ? 'Copied!' : canShare ? 'Share result' : 'Copy result'}</button>
-        <span className="sr-only" role="status">{copied && 'Copied'}</span>
-        {note && <p className="daily-streak">{note}</p>}
-      </div>
+    <>
+      <button className="primary daily-send" onClick={canShare ? share : copy}>{copied ? 'Copied!' : canShare ? 'Share result' : 'Copy result'}</button>
+      <span className="sr-only" role="status">{copied && 'Copied'}</span>
       {copyBox && (
         <Modal title="Copy your result" onClose={() => setCopyBox(false)}>
           <p className="modal-body">Your browser didn't let us copy it. Select the text and copy it, then send it to your friends.</p>
@@ -187,6 +188,6 @@ function ShareResult({ text, note }: { text: string; note: string }) {
           </div>
         </Modal>
       )}
-    </div>
+    </>
   );
 }
