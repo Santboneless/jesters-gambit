@@ -195,6 +195,40 @@ for (const look of ['medieval', 'clockwork']) {
   });
 }
 
+test('where nothing can be saved, a run still goes on from boss to boss', async ({ browser }) => {
+  const ctx = await profile(browser, null, SEED);
+  await ctx.addInitScript(() => {
+    const get = Storage.prototype.getItem;
+    Storage.prototype.setItem = function () { throw new Error('full'); };
+    Storage.prototype.getItem = function (k) { if (k === 'jg-bossrun') throw new Error('blocked'); return get.call(this, k); };
+  });
+  const page = await newPage(ctx);
+  await button(page, 'Fight').click();
+  // Played from the same seed here, because there is nothing to read in the page.
+  let f = openFight(startRun(NOTHING, 1, SEED), 'You');
+  while (!battleOf(f).winner) {
+    const next = nextStep(f);
+    if (next) {
+      if (f.game.phase === 'roundOver') await page.locator('.next-round-btn').click();
+      f = next;
+      continue;
+    }
+    const move = choice(f, true);
+    if (move.type === 'bid') await page.locator('.prompt').getByRole('button', { name: String(move.bid), exact: true }).click();
+    else if (move.type === 'play') {
+      const i = sortHand(getPlayerView(f.game, YOU_ID).hand).findIndex((c) => c.id === move.cardId);
+      await expect(page.locator('.hand .cardbtn')).toHaveCount(getPlayerView(f.game, YOU_ID).hand.length);
+      await page.locator('.hand .cardbtn').nth(i).click();
+    }
+    const r = yourMove(f, move);
+    if (!r.ok) throw new Error(r.error.message);
+    f = r.fight;
+  }
+  await button(page, 'Next boss').click();
+  await button(page, 'Fight').click();
+  await expect(page.locator('.battle-bar')).toContainText('Wanda');
+});
+
 test('boss run by keyboard, with the entrances: a key skips each of them', async ({ browser }) => {
   const { before } = playOut(startRun(NOTHING, 1, SEED), true);
   const ctx = await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' });

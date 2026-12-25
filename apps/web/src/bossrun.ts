@@ -146,7 +146,9 @@ export function readRuns(raw: string | null): Saved {
 export const scoreText = (s: Score): string => `${s.bosses} ${s.bosses === 1 ? 'boss' : 'bosses'}, ${s.points} ${s.points === 1 ? 'point' : 'points'}`;
 
 const KEY = 'jg-bossrun';
-export const loadRuns = (): Saved => readRuns(storage.get(KEY));
-export const saveRuns = (s: Saved): void => storage.set(KEY, JSON.stringify(s));
+/** Where nothing can be saved (some private windows), a run lasts as long as the page. */
+let unsaved: string | null = null;
+export const loadRuns = (): Saved => readRuns(storage.get(KEY) ?? unsaved);
+export const saveRuns = (s: Saved): void => storage.set(KEY, (unsaved = JSON.stringify(s)));
 /** The most bosses ever beaten in one run, also in the one that is on. */
 export const mostInARun = (s: Saved = loadRuns()): number => Math.max(s.best?.bosses ?? 0, s.run?.bosses ?? 0);
