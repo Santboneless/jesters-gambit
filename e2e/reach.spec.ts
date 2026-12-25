@@ -24,7 +24,7 @@ test.afterEach(async () => {
   await server.stop();
 });
 
-async function openPage(browser: Browser): Promise<Page> {
+async function openPage(browser: Browser, speed = SKIP): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 } });
   open.push(ctx);
   await ctx.addInitScript((look) => {
@@ -34,7 +34,7 @@ async function openPage(browser: Browser): Promise<Page> {
     localStorage.setItem('jg-met-jester', '1');
   }, process.env['LOOK'] ?? '');
   const page = await ctx.newPage();
-  await installSpeed(page, SKIP);
+  await installSpeed(page, speed);
   return page;
 }
 
@@ -85,7 +85,7 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
       return document.querySelector('.next-round-btn') ? 'results' : document.querySelector('.overlay-foot button') ? 'over' : false;
     }
     return on('.prompt button.bid') ? 'bid' : on('.xpredict .primary') ? 'predict' : on('.de-panel button') ? 'sword' : false;
-  }, { untilRound, seenTrick }, { timeout: 90_000, polling: 20 });
+  }, { untilRound, seenTrick }, { timeout: 180_000, polling: 20 });
   return await seen.jsonValue() as Stage;
 }
 
@@ -208,8 +208,10 @@ test('a boss battle: the bid panel, the damage and the verdict', async ({ browse
 });
 
 test('online: the host gets back to the lobby', async ({ browser }) => {
-  test.setTimeout(120_000);
-  const page = await openPage(browser);
+  test.setTimeout(240_000); // dice duels in real time: with one card each, the totals are often level
+  // The server keeps real time. With a fast clock the page takes 2 s of silence for a dead line (D-129) and connects again,
+  // and each time the bot that is up starts to think anew: sometimes nobody ever bid.
+  const page = await openPage(browser, 1);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill(NAME);
   await page.getByRole('button', { name: 'Create room' }).click();
