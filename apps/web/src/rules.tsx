@@ -2,8 +2,8 @@
 // components (cards, shields, trump panel), so it always matches what players see in a game.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { LESSONS, MODE_LESSONS } from '@wizard/game-engine';
-import type { Card, Lesson, Suit } from '@wizard/game-engine';
+import { BATTLE_LESSON, KEEPSAKES, LESSONS, MODE_LESSONS, TRICK_LESSONS } from '@wizard/game-engine';
+import type { Card, Lesson, ModeId, ShowId, Suit } from '@wizard/game-engine';
 import { rectOf } from './rect.ts';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
@@ -12,6 +12,9 @@ import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
 import { TutorialGame } from './tutorial.tsx';
 import { lessonsDone } from './lessons.ts';
+import { KINDS, Thing, wordsOf } from './keepsakes.tsx';
+import { ModeSign } from './modesign.tsx';
+import { WatchButton } from './watch.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { hasKeys, useKeys } from './keys.ts';
 import { ControllerList } from './controllerhints.tsx';
@@ -96,6 +99,14 @@ const CHAPTERS = [
   ['keyboard', 'Keyboard'],
 ] as const;
 
+/** What there is to play besides a normal game (D-158). In the browser only, so share.mjs leaves this part out. */
+const WAY_CHAPTERS = [
+  ['story', 'Story mode'],
+  ['road', 'The Road'],
+  ['deals', 'Daily and weekly'],
+  ['ranked', 'Ranked play'],
+] as const;
+
 const EXP_CHAPTERS = [
   ['about', 'How they work'],
   ['wheel', "The Jester's wheel"],
@@ -111,7 +122,7 @@ const EXP_CHAPTERS = [
   ['extreme', 'Sealed Fate'],
 ] as const;
 
-type Chapter = (typeof CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
+type Chapter = (typeof CHAPTERS)[number][0] | (typeof WAY_CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
 /** Where the page opens: at the tutorial, at the rules, at the additional modes, or at one chapter. */
 export type RulesPage = 'tutorial' | 'base' | 'options' | Chapter;
 /** Opens it; with a lesson: straight at the table, and closing the lesson closes everything. */
@@ -122,9 +133,14 @@ const LESSON_OF: Partial<Record<string, string>> = { goal: 'goal', cards: 'speci
 /** What a button for a lesson shows. */
 type LessonLabel = Pick<Lesson, 'id' | 'title' | 'about'>;
 const lessonsFor = (chapter: string): readonly LessonLabel[] => {
+  if (chapter === 'story') return [BATTLE_LESSON];
   const base = LESSONS.find((l) => l.id === LESSON_OF[chapter]);
   return base ? [base] : MODE_LESSONS.filter((l) => l.mode === chapter);
 };
+/** Where the page is again after a lesson that an example has led to. */
+const chapterOf = (lesson: string): string => (lesson === BATTLE_LESSON.id ? 'story' : (MODE_LESSONS.find((l) => l.id === lesson)?.mode ?? 'tutorial'));
+/** The example that shows a chapter (showcase.tsx). */
+const showFor = (chapter: string): ShowId | null => (chapter === 'goal' ? 'round' : chapter === 'story' || chapter === 'road' ? chapter : (MODE_LESSONS.find((l) => l.mode === chapter)?.mode ?? null));
 /** Starts a lesson from inside the page. */
 const Play = createContext<(lesson: string, from: string) => void>(() => {});
 
@@ -140,7 +156,7 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
       let last = places[0]!;
       for (const id of places) {
         // The head of a part belongs to its first chapter.
-        const top = topOf(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`);
+        const top = topOf(`rules-${id === 'goal' ? 'base' : id === 'story' ? 'ways' : id === 'about' ? 'options' : id}`);
         if (top !== undefined && top < window.innerHeight * 0.3) last = id;
       }
       // At the very end the last chapter is the one, however short it is.
@@ -157,8 +173,9 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
 }
 
 const GROUPS = [
-  { title: 'Tutorial', items: [['tutorial', 'Seven lessons']] },
+  { title: 'Tutorial', items: [['tutorial', 'Seven lessons'], ['tricks', 'Tricks of the trade']] },
   { title: 'The rules', items: CHAPTERS.filter(([id]) => id !== 'keyboard' || hasKeys) },
+  { title: 'Ways to play', items: WAY_CHAPTERS },
   { title: 'Additional modes', items: EXP_CHAPTERS },
 ] as const;
 const PLACES: string[] = GROUPS.flatMap((g) => g.items.map(([id]) => id));
@@ -167,7 +184,7 @@ const PLACES: string[] = GROUPS.flatMap((g) => g.items.map(([id]) => id));
  * "How to play" (D-093): one long page to scroll through, the lessons first, then the rules, then the additional modes,
  * and buttons on the left that jump to every chapter. `lesson`: starts with this lesson, and closing it closes everything.
  */
-export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { onClose: () => void; page?: RulesPage; lesson?: string; /** After the tutorial: a first game. */ onPlay?: () => void }) {
+export function Rules({ onClose, page = 'tutorial', lesson: first, ask, onPlay }: { onClose: () => void; page?: RulesPage; lesson?: string; /** An example leads to this lesson, from the chapter that is on the screen. */ ask?: { lesson: string; n: number }; /** After the tutorial: a first game. */ onPlay?: () => void }) {
   useClassicLook();
   /** The lesson at the table; null: the page. */
   const [lesson, setLesson] = useState<string | null>(first ?? null);
@@ -207,6 +224,8 @@ export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { o
     setLesson(id);
   };
 
+  useEffect(() => { if (ask) start(ask.lesson, chapterOf(ask.lesson)); }, [ask?.n]); // eslint-disable-line react-hooks/exhaustive-deps
+
   if (lesson !== null) return <TutorialGame id={lesson} onLesson={setLesson} onClose={first ? onClose : () => setLesson(null)} {...(onPlay ? { onPlay } : {})} />;
 
   const names = new Map<string, string>(GROUPS.flatMap((g) => g.items.map(([id, name]) => [id, id === 'tutorial' ? 'Tutorial' : name] as const)));
@@ -234,6 +253,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { o
         <div className="guide-main">
           <h1 id="rules-title">How to play</h1>
           <section id="rules-tutorial" className="guide-lessons" aria-label="Tutorial"><Lessons onPlay={(id) => start(id, 'tutorial')} /></section>
+          <section id="rules-tricks" className="guide-lessons browser-only" aria-labelledby="tricks-title"><Tricks onPlay={(id) => start(id, 'tricks')} /></section>
 
           <h2 className="guide-part" id="rules-base">The rules</h2>
           <p className="rules-lead">
@@ -247,6 +267,12 @@ export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { o
             </p>
           )}
           <BaseRules />
+
+          <div className="guide-ways browser-only">
+            <h2 className="guide-part" id="rules-ways">Ways to play</h2>
+            <p className="rules-lead">A normal game with friends or against bots is only the beginning.</p>
+            <WayRules />
+          </div>
 
           <h2 className="guide-part" id="rules-options">Additional modes</h2>
           <p className="rules-lead">
@@ -262,14 +288,15 @@ export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { o
   );
 }
 
-function LessonButton({ lesson, mark, done, next, onPlay }: { lesson: LessonLabel; mark: string; done: boolean; next?: boolean; onPlay: (id: string) => void }) {
+function LessonButton({ lesson, mark, done, next, mode, onPlay }: { lesson: LessonLabel; mark: string; done: boolean; next?: boolean; /** It has an example, too. */ mode?: ModeId; onPlay: (id: string) => void }) {
   return (
-    <li>
+    <li className={mode ? 'with-show' : ''}>
       <button className={`lesson ${done ? 'done' : ''} ${next ? 'next' : ''}`} onClick={() => onPlay(lesson.id)}>
-        <span className="rules-num" aria-hidden="true">{done ? '✓' : mark}</span>
+        {mode ? <ModeSign id={mode} className={done ? 'done' : ''} /> : <span className="rules-num" aria-hidden="true">{done ? '✓' : mark}</span>}
         <span className="lesson-text"><b>{lesson.title}</b><span>{lesson.about}</span></span>
         {done && <span className="sr-only">done</span>}
       </button>
+      {mode && <WatchButton id={mode} of={lesson.title} />}
     </li>
   );
 }
@@ -289,11 +316,24 @@ function Lessons({ onPlay }: { onPlay: (lesson: string) => void }) {
         <button className="primary" onClick={() => onPlay(LESSONS[start]!.id)}>
           {!some ? 'Start the tutorial' : next < 0 ? 'Play it again from the start' : `Go on with lesson ${start + 1}`}
         </button>
-        <span className="muted">{next < 0 ? 'You know the game!' : 'It takes about five minutes.'}</span>
+        <WatchButton id="round" className="big">Watch a round first</WatchButton>
+        <span className="muted">{next < 0 ? 'You know the game!' : 'Five minutes to play, half a minute to watch.'}</span>
       </div>
       <ol className="lesson-list">
         {LESSONS.map((l, i) => <LessonButton key={l.id} lesson={l} mark={`${i + 1}`} done={done.has(l.id)} next={i === next} onPlay={onPlay} />)}
       </ol>
+    </>
+  );
+}
+
+/** For those who know the rules and want to win. */
+function Tricks({ onPlay }: { onPlay: (lesson: string) => void }) {
+  const [done] = useState(lessonsDone);
+  return (
+    <>
+      <h2 id="tricks-title">Tricks of the trade</h2>
+      <p className="rules-lead">You know the rules, and still your bids go wrong? Three short scenes about playing well, and one about your first boss.</p>
+      <ul className="lesson-list">{[...TRICK_LESSONS, BATTLE_LESSON].map((l) => <LessonButton key={l.id} lesson={l} mark="▶" done={done.has(l.id)} onPlay={onPlay} />)}</ul>
     </>
   );
 }
@@ -304,7 +344,7 @@ function ModeLessons({ onPlay }: { onPlay: (lesson: string) => void }) {
   if (!MODE_LESSONS.length) return null;
   return (
     <ul className="lesson-list" aria-label="Lessons for the additional modes">
-      {MODE_LESSONS.map((l) => <LessonButton key={l.id} lesson={l} mark="▶" done={done.has(l.id)} onPlay={onPlay} />)}
+      {MODE_LESSONS.map((l, i) => <LessonButton key={l.id} lesson={l} mark="▶" done={done.has(l.id)} onPlay={onPlay} {...(MODE_LESSONS[i - 1]?.mode === l.mode ? {} : { mode: l.mode })} />)}
     </ul>
   );
 }
@@ -558,18 +598,71 @@ function BaseRules() {
 function Section({ id, n: num, title, children }: { id: string; n: number; title: string; children: ReactNode }) {
   const start = useContext(Play);
   const lessons = lessonsFor(id);
+  const show = showFor(id);
   return (
     <section id={`rules-${id}`} className="rules-section" style={{ '--n': num } as CSSProperties}>
       <h3>
         <span className="rules-num">{num}</span> <span>{title}</span>
         {lessons.map((l, i) => (
           <button key={l.id} className="try-it" title={`${l.title}: ${l.about}`} onClick={() => start(l.id, id)}>
-            <span aria-hidden="true">▶</span> Try it{lessons.length > 1 ? ` (${i + 1})` : ''}
+            Try it{lessons.length > 1 ? ` (${i + 1})` : ''}
           </button>
         ))}
+        {show && <WatchButton id={show} of={title} className={lessons.length ? '' : 'alone'} />}
       </h3>
       {children}
     </section>
+  );
+}
+
+/** Story mode, the Road, the deals and ranked play. */
+function WayRules() {
+  return (
+    <>
+      <Section id="story" n={1} title="Story mode">
+        <p>Nine bosses guard the way to the Jester's table. A battle is a normal game, but <b>points are blows</b>: what you score hurts the boss, what you lose hurts you, and the other way round.</p>
+        <ul className="rules-list">
+          <li>Whoever runs out of life first loses. After the last round the one with the greater share of life left wins, and the dice settle a draw.</li>
+          <li>Every boss has a <b>habit</b> and most have a <b>rule</b> of their own. Both are on the page before the battle, and behind the boss's face during it.</li>
+          <li>Four difficulties, and up to three stars for each: the more life you have left, the more stars.</li>
+          <li>Three lost battles open the next boss anyway: nobody gets stuck.</li>
+        </ul>
+      </Section>
+
+      <Section id="road" n={2} title="The Road">
+        <p>All bosses in one go, in another order every time, with <b>one life</b> for all of them. Before every fight you choose one of three <b>keepsakes</b>: small rules that only you have, until the road ends.</p>
+        <ul className="rules-list">
+          <li>Fights are short: rounds of 3, 4, 5, 6 and then 7 cards. After a win you get 20 life back.</li>
+          <li>Instead of a keepsake you can <b>rest</b>: 50 life back.</li>
+          <li>After every third boss the three are <b>treasures</b>, rare and strong.</li>
+          <li>Most keepsakes work by themselves. Some are buttons beside your hand, and you decide when to press them.</li>
+          <li>Your road is kept after every move. Your score: the bosses you have beaten, then the damage you did.</li>
+        </ul>
+        <details className="all-finds">
+          <summary>All {KEEPSAKES.length} keepsakes</summary>
+          <ul>
+            {KEEPSAKES.map((k) => (
+              <li key={k.id} className={k.treasure ? 'treasure' : ''}><Thing id={k.id} /><span><b>{k.name}</b> <span className="muted">{KINDS[k.kind]}{k.treasure ? ', a treasure' : ''}</span><br />{wordsOf(k)}</span></li>
+            ))}
+          </ul>
+        </details>
+      </Section>
+
+      <Section id="deals" n={3} title="Daily deal and weekly challenge">
+        <ul className="rules-list">
+          <li><b>Daily deal:</b> the same cards against the same bots for everybody, new every day. Four rounds, about six minutes. It counts once, so compare your result with your friends'.</li>
+          <li><b>Weekly challenge:</b> one game of five rounds a week, with odd rules made from the additional modes. They are explained before the first card.</li>
+          <li>Both are kept after every move: stop, and go on later.</li>
+        </ul>
+      </Section>
+
+      <Section id="ranked" n={4} title="Ranked play">
+        <p>
+          Online, against people with a rating near yours: three or four at a table, ten rounds with the usual rules. Finishing ahead of somebody
+          raises your rating, finishing behind them lowers it. Nobody there? After two minutes, bots of about your strength take the empty seats.
+        </p>
+      </Section>
+    </>
   );
 }
 

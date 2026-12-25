@@ -7,6 +7,10 @@ import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
 import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
 import { TurnPhone } from './turnphone.tsx';
+import { Watch } from './watch.tsx';
+import type { ShowId } from '@wizard/game-engine';
+import { twist } from './modes.ts';
+import type { Twist } from './modes.ts';
 import { choose, fromController, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
 import type { Arrow } from './keys.ts';
 import { Controller } from './controllerhints.tsx';
@@ -27,8 +31,8 @@ const go = (page: string) => {
 };
 /** Solo games live only in this page. */
 const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.road | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#weekly': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#road': PARTS.road, '#run': PARTS.road, '#extreme': PARTS.extreme };
-/** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */
-const opened = (): { rules?: boolean; page?: RulesPage; at?: string } => history.state ?? {};
+/** What openRules and `watch` leave in the history: a page that is loaded again opens "How to play" or an example where it was. */
+const opened = (): { rules?: boolean; page?: RulesPage; at?: string; show?: ShowId } => history.state ?? {};
 
 export function App() {
   useLook(); // names of the special cards are in many texts (say() in art/theme.ts): draw everything again when the look changes
@@ -37,10 +41,16 @@ export function App() {
   const [rulesPage, setRulesPage] = useState<RulesPage>(() => opened().page ?? 'tutorial');
   /** Straight to a lesson, not to the page (a newcomer follows the Jester). */
   const [lesson, setLesson] = useState(() => opened().at);
+  /** A lesson that an example leads to while "How to play" is open below it. */
+  const [ask, setAsk] = useState<{ lesson: string; n: number } | undefined>();
+  /** An example that plays by itself (showcase.tsx), on top of everything. */
+  const [show, setShow] = useState(() => opened().show ?? null);
   const [intro, setIntro] = useState(introWanted);
   /** Free play begins with a first game, already set up (D-143), instead of its settings. */
   const [first, setFirst] = useState(false);
-  useEffect(() => { if (mode !== '#free') setFirst(false); }, [mode]);
+  /** Free play opens with these rules switched on: somebody has seen what they do, and wants to play them. */
+  const [preset, setPreset] = useState<Twist | null>(null);
+  useEffect(() => { if (mode !== '#free') { setFirst(false); setPreset(null); } }, [mode]);
   /** The online room you are in, if any. */
   const [room, setRoom] = useState<'lobby' | 'inGame' | null>(null);
   useEffect(() => {
@@ -50,9 +60,9 @@ export function App() {
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
-  // The browser's back button closes the rules.
+  // The browser's back button closes an example, or the rules.
   useEffect(() => {
-    const onPop = () => setRules(false);
+    const onPop = () => { const { rules, show } = opened(); setShow(show ?? null); setRules(!!rules); };
     window.addEventListener('popstate', onPop);
     return () => window.removeEventListener('popstate', onPop);
   }, []);
@@ -117,31 +127,80 @@ export function App() {
     if (history.state?.rules) history.back();
     else setRules(false);
   }, []);
+  // An example lies over the page or the rules it was opened from. During a game it leads nowhere else.
+  const [atGame, setAtGame] = useState(false);
+  /** Where the page stood and what had the focus: a table takes the whole window, so both would be lost. */
+  const stood = useRef<{ y: number; at: Element | null } | null>(null);
+  const watch = useCallback((id: ShowId) => {
+    stood.current = { y: window.scrollY, at: document.activeElement };
+    setAtGame(document.body.classList.contains('in-game'));
+    play('page', { delay: 40 });
+    history.pushState({ ...history.state, show: id }, '');
+    setShow(id);
+  }, []);
+  useEffect(() => {
+    if (show || !stood.current) return;
+    const { y, at } = stood.current;
+    stood.current = null;
+    window.scrollTo(0, y);
+    if (at instanceof HTMLElement && at !== document.body) at.focus({ preventScroll: true });
+  }, [show]);
+  const closeShow = useCallback(() => {
+    if (opened().show) history.back();
+    else setShow(null);
+  }, []);
+  /** From an example to the lesson that teaches the same: on the page of the rules, or in place of the example. */
+  const toLesson = (lesson: string) => {
+    if (rules) {
+      closeShow();
+      setAsk({ lesson, n: (ask?.n ?? 0) + 1 });
+      return;
+    }
+    before.current = null;
+    setRulesPage('tutorial');
+    setLesson(lesson);
+    history.replaceState({ rules: true, page: 'tutorial', at: lesson }, '');
+    setShow(null);
+    setRules(true);
+  };
+  /** From an example to the game itself. */
+  const toPlay = (id: ShowId) => {
+    setShow(null);
+    if (id === 'round') return firstGame();
+    setRules(false);
+    history.replaceState(null, '');
+    setPreset(twist(id) ?? null);
+    go(id === 'story' || id === 'road' || id === 'extreme' ? id : 'free');
+  };
   // The cards are dealt while you read in the lobby: to the table. (What you open during a game stays open.)
   const roomWas = useRef(room);
   useEffect(() => {
-    if (roomWas.current === 'lobby' && room === 'inGame' && rules) closeRules();
+    if (roomWas.current === 'lobby' && room === 'inGame') {
+      if (show) setShow(null);
+      if (rules || show) closeRules();
+    }
     roomWas.current = room;
   }, [room]); // eslint-disable-line react-hooks/exhaustive-deps
   const firstGame = () => {
     setFirst(true);
     // From the tutorial its page in the history becomes the game, so that "back" leads home.
-    if (rules) history.replaceState(null, '', '#free');
+    if (rules || opened().show) history.replaceState(null, '', '#free');
     else history.pushState(null, '', '#free');
     setRules(false);
     setMode('#free');
   };
 
   return (
+    <Watch.Provider value={watch}>
     <Castle>
-      <div className="screen" hidden={rules} inert={intro} ref={screen}>
+      <div className="screen" hidden={rules} inert={intro || !!show} ref={screen}>
         {mode === '#solo' ? (
           <Later part={PARTS.soloMenu} onBack={() => go('')}>
-            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onRoad={() => go('road')} onDaily={() => go('daily')} onWeekly={() => go('weekly')} onBack={() => go('')} />}
+            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onRoad={() => go('road')} onDaily={() => go('daily')} onWeekly={() => go('weekly')} onExtreme={() => go('extreme')} onTwist={(t) => { setPreset(t); go('free'); }} onLesson={(lesson) => openRules('tutorial', lesson)} onBack={() => go('')} />}
           </Later>
         ) : mode === '#free' ? (
           <Later part={PARTS.solo} onBack={() => go('solo')}>
-            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} first={first} />}
+            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} first={first} preset={preset} />}
           </Later>
         ) : mode === '#daily' || mode === '#weekly' ? (
           <Later part={PARTS.daily} onBack={() => go('solo')}>
@@ -169,13 +228,19 @@ export function App() {
       </div>
       {rules && (
         <Later part={PARTS.rules} onBack={closeRules} cover keepPage={!!alone}>
-          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} {...(home && !room ? { onPlay: firstGame } : {})} />}
+          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} ask={ask} {...(home && !room ? { onPlay: firstGame } : {})} />}
         </Later>
       )}
       {intro && <Intro onDone={(way) => { setIntro(false); if (way === 'learn') openRules('tutorial', 'goal'); if (way === 'play') firstGame(); }} />}
+      {show && (
+        <Later part={PARTS.show} onBack={closeShow} cover keepPage={!!alone}>
+          {({ ShowPlayer }) => <ShowPlayer key={show} id={show} onClose={closeShow} onLesson={toLesson} {...(!room && !atGame && mode !== '#free' ? { onPlay: () => toPlay(show) } : {})} />}
+        </Later>
+      )}
       <SoundControl />
       <Controller />
       <TurnPhone />
     </Castle>
+    </Watch.Provider>
   );
 }

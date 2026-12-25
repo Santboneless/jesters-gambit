@@ -4,7 +4,7 @@ import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@play
 import { chooseBotMove, createRng, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { YOU, daysBefore, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
 import type { Daily } from '../apps/web/src/daily.ts';
-import { MIXES, mixOf, newWeekly } from '../apps/web/src/weekly.ts';
+import { MIXES, mixOf, mixTitle, newWeekly } from '../apps/web/src/weekly.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -41,7 +41,9 @@ async function openPage(browser: Browser, date: Date, opts: BrowserContextOption
   await installSpeed(page, SKIP);
   return page;
 }
-const panel = (page: Page) => page.getByRole('region', { name: /^Daily deal/ });
+const panel = (page: Page) => page.getByRole('region', { name: /^Weekly challenge/ });
+/** The one button that starts it, beside those that show the odd rules as an example (D-158). */
+const go = (page: Page) => page.getByRole('dialog', { name: 'Weekly challenge' }).getByRole('button', { name: "Let's play" });
 const rules = (page: Page) => page.getByRole('dialog', { name: 'Weekly challenge' });
 const text = (page: Page) => page.locator('.daily-text');
 const weeks = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-weekly') ?? '{}') as Record<string, { moves: (string | number)[]; result?: { points: number } }>);
@@ -68,12 +70,11 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   const monday = weekWith('side bets and sword');
   const page = await openPage(browser, evening(monday, 3));
   await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('Weekly challenge: side bets and sword.');
-  const weekly = panel(page).getByRole('button').nth(1);
-  await expect(weekly).toHaveText("This week's");
+  await expect(panel(page)).toContainText('This week: Side bets and sword.');
+  const weekly = panel(page).getByRole('button').last(); // (the one before it shows the odd rules as an example, D-158)
+  await expect(weekly).toHaveText("Play this week's");
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
-  await page.keyboard.press('ArrowRight');
   await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -83,7 +84,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   // First the odd rules. The bots wait until they are read.
   await expect(rules(page)).toContainText('Side bets');
   await expect(rules(page)).toContainText('Double-edged sword');
-  await expect(rules(page).getByRole('button')).toBeFocused();
+  await expect(go(page)).toBeFocused();
   await page.waitForTimeout(300); // more than ten bids' time for a bot
   await expect(page.locator('.seats')).not.toContainText(/bid \d/i);
   await page.keyboard.press('Enter');
@@ -122,7 +123,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   expect(await page.evaluate(() => [localStorage.getItem('jg-daily-4'), localStorage.getItem('jg-daily-played')])).toEqual([null, null]);
   await page.goto(`${server.url}/#solo`);
   await expect(weekly).toHaveAccessibleName(new RegExp(`^This week: ${result!.points} points?, \\d of 5 bids$`));
-  await expect(panel(page).getByRole('button', { name: "Play today's deal" })).toBeVisible();
+  await expect(page.getByRole('button', { name: "Play today's deal" })).toBeVisible();
   await weekly.click();
   await expect(text(page)).toHaveText(sent);
 
@@ -130,8 +131,8 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   await page.clock.setFixedTime(evening(monday, 14));
   await page.goto(`${server.url}/#solo`);
   await page.reload();
-  await expect(panel(page)).toContainText(`Weekly challenge: ${mixOf(daysBefore(monday, -14)).name}.`);
-  await expect(weekly).toHaveText("This week's");
+  await expect(panel(page)).toContainText(`This week: ${mixTitle(mixOf(daysBefore(monday, -14)))}.`);
+  await expect(weekly).toHaveText("Play this week's");
   await expect(panel(page)).not.toContainText(/last|miss|row/i);
 });
 
@@ -139,19 +140,19 @@ test('Sunday midnight in the middle of a game: it is finished first, then the ne
   const monday = weekWith('chaos');
   const page = await openPage(browser, evening(monday, 6));
   await page.goto(`${server.url}/#weekly`);
-  await rules(page).getByRole('button').click();
+  await go(page).click();
   await autoplay(page, 5);
   await expect(page.locator('.round')).toContainText('Round 5', { timeout: 60_000 });
   await page.clock.setFixedTime(evening(monday, 7));
   await page.goto(`${server.url}/#solo`);
   await page.reload();
-  await expect(panel(page)).toContainText('Last week, still open: chaos.');
+  await expect(panel(page)).toContainText('Last week, still open: Chaos.');
   await panel(page).getByRole('button', { name: 'Weekly: go on' }).click();
   await autoplay(page);
   await expect(text(page)).toContainText('Chaos', { timeout: 60_000 });
   await page.getByRole('button', { name: "This week's challenge" }).click();
   await expect(rules(page)).toContainText('Big deck');
-  await rules(page).getByRole('button').click();
+  await go(page).click();
   await expect(page.locator('.round')).toContainText('Round 1');
 });
 

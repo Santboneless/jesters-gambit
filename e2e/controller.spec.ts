@@ -106,6 +106,8 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await press(page, 'bottom');
   await axis(page, 0, 0.9); // the stick does the same as the D-pad
   await axis(page, 0, 0);
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await press(page, 'dright');
   await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await press(page, 'bottom');
 
@@ -356,7 +358,7 @@ test('controller: the Road, from the solo page over a keepsake to the first bid 
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
   await wake(page);
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
-  await press(page, 'down');
+  await press(page, 'dright');
   await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('heading', { name: 'The Road' })).toBeVisible();
@@ -384,8 +386,6 @@ test('controller: the weekly challenge, from the solo page over its rules to the
   await page.goto(`${server.url}/#solo`);
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
   await wake(page);
-  await press(page, 'dright');
-  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await press(page, 'down');
   await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await press(page, 'dright');

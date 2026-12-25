@@ -65,7 +65,7 @@ export function Powers({ kit, game, names, canUse, spent, onUse, onOpen }: {
   return (
     <div className="powers" role="group" aria-label="What you can use">
       {powers.map((k, i) => (
-        <button key={k.id} className={`power ${spent(k.id) ? 'spent' : ''}`} disabled={!canUse(k.id)} title={wordsOf(k)} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
+        <button key={k.id} data-id={k.id} className={`power ${spent(k.id) ? 'spent' : ''}`} disabled={!canUse(k.id)} title={wordsOf(k)} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
           aria-label={`${say(k.name)}${spent(k.id) ? ', used' : ''}`} onClick={() => { play('select'); if (k.needs) setAsks(k.id); else use(k.id, {}); }}>
           <Thing id={k.id} />
           <span className="power-name">{say(k.name)}</span>
@@ -86,7 +86,7 @@ function Ask({ what, game, names, onDone, onClose }: { what: Keepsake; game: Gam
       <p>{wordsOf(what)}</p>
       {what.needs === 'player' && (
         <div className="row center">
-          {game.players.filter((p) => p.id !== YOU_ID).map((p) => <button key={p.id} onClick={() => onDone({ target: p.id })}>{names.get(p.id) ?? p.name}</button>)}
+          {game.players.filter((p) => p.id !== YOU_ID).map((p) => <button key={p.id} data-player={p.id} onClick={() => onDone({ target: p.id })}>{names.get(p.id) ?? p.name}</button>)}
         </div>
       )}
       {what.needs === 'card' && (

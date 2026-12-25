@@ -1,6 +1,6 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { EXTREME_COLOURS, LESSONS, MODE_LESSONS, answerTo, applyAction, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView, goodMoves, isExtreme, legalPlaysInState, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '../src/index.ts';
+import { BATTLE_LESSON, EXTREME_COLOURS, LESSONS, MODE_LESSONS, TRICK_LESSONS, answerTo, applyAction, chooseBotMove, createScenario, currentPlayerId, freeAdvice, getPlayerView, goodMoves, isExtreme, legalPlaysInState, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '../src/index.ts';
 import type { ExtremeLesson, GameState, Lesson, LessonGame, LessonMove, LessonStep } from '../src/index.ts';
 
 function move<G extends LessonGame>(s: G, playerId: string, m: LessonMove): G {
@@ -19,7 +19,7 @@ function possible(g: LessonGame): LessonMove[] {
     if (g.phase === 'predict') all.push({ magician: true }, ...sets.map((seals) => ({ seals })));
     if (g.phase === 'returnSeal') all.push(...[...EXTREME_COLOURS, 'white'].map((giveBack) => ({ giveBack })));
   } else {
-    const upTo = Array.from({ length: g.round + 1 }, (_, i) => i);
+    const upTo = Array.from({ length: g.hands['you']!.length + 1 }, (_, i) => i);
     const others = g.players.map((p) => p.id).filter((id) => id !== 'you');
     if (g.phase === 'bidding') all.push(...upTo.flatMap((bid) => [{ bid }, ...others.flatMap((target) => upTo.map((tricks) => ({ bid, bet: { target, tricks } })))]));
     if (g.phase === 'adjustBids') all.push({ decline: true }, ...others.flatMap((push) => upTo.flatMap((n) => [{ push, by: n }, { push, by: -n }])));
@@ -67,7 +67,7 @@ describe('the tutorial', () => {
     });
   }
   test('nothing the Jester says is too long for a phone', () => {
-    for (const l of [...LESSONS, ...MODE_LESSONS]) for (const step of l.steps) {
+    for (const l of [...LESSONS, ...TRICK_LESSONS, BATTLE_LESSON, ...MODE_LESSONS]) for (const step of l.steps) {
       if ('say' in step) assert.ok(step.say.length <= 185, `${l.id}: ${step.say.length} ${step.say}`);
       if ('say' in step) assert.doesNotMatch(step.say, /—/);
       if ('instead' in step && typeof step.instead === 'string') assert.ok(step.instead.length <= 150, `${l.id}: ${step.instead}`);
@@ -105,11 +105,56 @@ describe('the tutorial', () => {
   });
 });
 
+describe('tricks of the trade, and the first boss (D-158)', () => {
+  for (const lesson of [...TRICK_LESSONS, BATTLE_LESSON]) {
+    test(`"${lesson.title}": every move is allowed, every other move gets an answer, and you end with exactly your bid`, () => {
+      for (const g of playThrough(lesson)) {
+        assert.equal(g.phase, 'roundOver');
+        assert.ok((g as GameState).history[0]!.scoreDelta.you! > 0);
+      }
+      assert.ok('next' in lesson.steps.at(-1)!, 'ends with a word and a button');
+    });
+  }
+  /** What the Jester says at the end, and what the engine makes of it. */
+  const ends: Record<string, { points: Record<string, number>; says: RegExp }> = {
+    bids: { points: { you: 40, pip: -10, kay: 20 }, says: /^40 points/ },
+    trumps: { points: { you: 50, pip: 20, kay: 20 }, says: /^3 of 3 are 50 points/ },
+    lowlead: { points: { you: 30, pip: 20, kay: -20 }, says: /^30 points for you. Sir Kay won 3 instead of 1, and loses 20/ },
+    battle: { points: { you: 30, guest1: 20, boss: -10, guest2: 20 }, says: /^30 points for you: he loses 30. He missed by one, and that costs him 10 more/ },
+  };
+  test('the scores the Jester names are the real ones', () => {
+    for (const lesson of [...TRICK_LESSONS, BATTLE_LESSON]) {
+      for (const g of playThrough(lesson)) assert.deepEqual((g as GameState).history[0]!.scoreDelta, ends[lesson.id]!.points, lesson.id);
+      const last = lesson.steps.at(-1)!;
+      assert.match('say' in last ? last.say : '', ends[lesson.id]!.says);
+    }
+  });
+  test('what he warns of is true: the other card costs you the bid', () => {
+    const other = (lesson: Lesson, at: string, play: string, rest: [string, string][]) => {
+      let s = createScenario(lesson.scene);
+      for (const step of lesson.steps) {
+        if ('you' in step && 'play' in step.you && step.you.play === at) break;
+        if ('by' in step) s = move(s, step.by, step.move);
+        else if ('you' in step) s = move(s, 'you', step.you);
+      }
+      s = move(s, 'you', { play });
+      for (const [by, card] of rest) s = move(s, by, { play: card });
+      return s;
+    };
+    // The Crimson Dragon first: a small trump takes him.
+    assert.equal(other(TRICK_LESSONS[1]!, 'S13', 'H13', [['pip', 'S5'], ['kay', 'H2']]).tricksWon.you, 0);
+    // The Gold 10 first: a trick too many.
+    assert.equal(other(TRICK_LESSONS[2]!, 'D2', 'D10', [['pip', 'D6'], ['kay', 'D8']]).tricksWon.you, 2);
+    // The Sorcerer at once: the 3 wins as well.
+    assert.equal(other(BATTLE_LESSON, 'H3', 'Z1', [['you', 'H3'], ['guest1', 'D4'], ['boss', 'D12'], ['guest2', 'C7']]).tricksWon.you, 2);
+  });
+});
+
 describe('the lessons of the additional modes', () => {
   test('one for every mode; two of the same mode follow each other', () => {
     assert.deepEqual([...new Set(MODE_LESSONS.map((l) => l.mode))].sort(), ['big', 'chaos', 'extreme', 'halfblind', 'sidebets', 'sword', 'teams', 'wheel']);
     assert.equal(MODE_LESSONS.filter((l, i) => l.mode !== MODE_LESSONS[i - 1]?.mode).length, 8);
-    const ids = [...LESSONS, ...MODE_LESSONS].map((l) => l.id);
+    const ids = [...LESSONS, ...TRICK_LESSONS, BATTLE_LESSON, ...MODE_LESSONS].map((l) => l.id);
     assert.equal(new Set(ids).size, ids.length); // what is done is kept by id
   });
   for (const lesson of MODE_LESSONS) {

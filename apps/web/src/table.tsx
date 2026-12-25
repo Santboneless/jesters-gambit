@@ -83,6 +83,8 @@ type Props = {
   coach?: Coach;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
+  /** An example plays by itself (showcase.tsx, D-158): these buttons instead of the menu, and only its own hand presses anything. */
+  example?: ReactNode;
   /** One trick is shown again (replay.tsx, D-136): with these words and buttons instead of a prompt and a hand, and it stays on the table. */
   replay?: ReplayParts;
 };
@@ -167,7 +169,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay, beside, open, endless }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay, example, beside, open, endless }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
   // Not in battles (life decides there, not points) and not in lessons.
@@ -333,7 +335,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     later(() => setRevealed(new Set()), 900);
   }, [view.hiddenCount, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useTableKeys(tableRef, myTurn);
+  useTableKeys(tableRef, myTurn, !example);
 
   // ---- layout: seats around the table, the trick between them ------------------------------------
   const n = view.players.length;
@@ -398,7 +400,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : endless ? { title: `Round ${view.round}` } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
-        menu={replay ? null : <GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
+        menu={replay ? null : example ?? <GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
         <span className={`trump-spot ${reveal.chip} ${coach?.look === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         <BidMeter view={view} />

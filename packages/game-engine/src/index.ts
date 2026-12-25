@@ -15,3 +15,4 @@ export * from './extreme.ts';
 export * from './boss.ts';
 export * from './road.ts';
 export * from './tutorial.ts';
+export * from './showcases.ts';

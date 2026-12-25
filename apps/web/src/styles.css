@@ -244,6 +244,19 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .panel.choice h2 { font-size: 28px; }
 .panel.choice > p { margin: 0; }
 .panel.choice > button { font-size: 22px; min-height: 52px; }
+/* One click to what is new (D-158): a sign, a name, a line. */
+.straight-to { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
+.straight-to button { width: 100%; min-height: 0; display: flex; align-items: center; gap: 12px; padding: 5px 12px 6px 8px; text-align: left; white-space: normal; color: var(--ink); background: var(--paper); font-weight: 400; }
+.straight-to button:hover:not(:disabled) { background: #fff6dd; }
+.straight-to svg { flex: none; width: 48px; height: 48px; }
+.straight-to button > span { display: grid; min-width: 0; line-height: 1.15; }
+.straight-to b { font-size: 21px; } .straight-to .muted { font-size: 17px; }
+.new-tag { display: inline-block; vertical-align: middle; padding: 0 7px 2px; font-size: 15px; line-height: 1.2; font-weight: 700; color: #fff6dd; background: #a3261d; border: 2px solid var(--ink); rotate: -4deg; }
+.mode-sign { flex: none; width: 48px; height: 48px; }
+button.watch { display: inline-flex; align-items: center; gap: 6px; min-height: 34px; padding: 2px 11px 3px; font-size: 17px; background: #23304a; color: var(--gold); border-width: 2px; box-shadow: 0 2px 0 var(--ink); }
+button.watch:hover:not(:disabled) { background: #2f3f60; }
+button.watch svg { flex: none; }
+button.try-lesson { min-height: 34px; padding: 2px 12px 3px; font-size: 17px; border-width: 2px; box-shadow: 0 2px 0 var(--ink); }
 /* With an invite link: a name and one button (D-143). */
 .panel.choice.invited { width: min(100%, 460px); justify-self: center; }
 .panel.choice.invited .link-note { min-height: 1.35em; }
@@ -260,7 +273,17 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .join-row button { min-width: 88px; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
 .link-note + .ranked-btn { margin-top: -10px; } /* that line is nearly always empty: on a small laptop Play solo stays in sight */
-@media (max-height: 640px) and (min-width: 700px) { .link-note:has(+ .ranked-btn) { min-height: 1.35em; } } /* one line; only a server that wakes up needs two */
+/* Laptops, and wide windows, where the page is drawn bigger: one line (only a server that wakes up needs two), and less air, so that the buttons at the end are in sight as well. */
+@media (max-height: 800px) and (min-width: 700px), (min-aspect-ratio: 5/4) and (min-width: 1100px) {
+  .link-note:has(+ .ranked-btn) { min-height: 1.35em; }
+  .parchment:has(.setup.home) { padding-block: 10px 8px; }
+  .setup.home { gap: 10px; }
+  .home .hero { gap: 4px; } .home .hero h1 { font-size: 42px; line-height: 1.05; } .hero .showcase .cardwrap { zoom: 0.34; }
+  .home .panel.choice { gap: 7px; padding: 10px 16px 14px; } .home .panel.choice > button { min-height: 46px; }
+  .straight-to svg { width: 42px; height: 42px; }
+  .home-foot .rules-btn { padding: 6px 18px; font-size: 20px; }
+}
+.link-note .error { scroll-margin-block: 14px; } /* the page scrolls to it: not only just */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
 
@@ -290,8 +313,6 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   .choice-art { display: none; }
   .card-fan { min-height: 86px; }
   .card-fan .cardwrap { zoom: 0.34; }
-  .solo-menu .panel.choice { gap: var(--sp-2); padding: var(--sp-3) var(--sp-3) var(--sp-4); }
-  #solo-free ~ .choice-note { display: none; }
   /* The Start button stays at the bottom of the screen while you scroll the settings. */
   .setup-actions {
     position: sticky; bottom: 0; z-index: 5; margin: 0 -8px; padding: var(--sp-2) 8px;
@@ -1138,6 +1159,16 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .base-rules { display: grid; gap: 10px; padding: 12px 14px; border: 3px solid var(--ink); background: var(--paper-light); }
 .base-rules ul { margin: 0; padding-left: 20px; display: grid; gap: 6px; font-size: 19px; line-height: 1.35; }
 .base-rules p { margin: 0; font-size: 17px; }
+.exp-signs { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 10px; margin: 0; }
+.exp-signs .mode-sign { width: 30px; height: 30px; }
+/* A mode's switch with its sign, and beside it the button to see what it does. */
+.mode-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.mode-row .rule-toggle { height: 100%; }
+.mode-row .rule-toggle { display: grid; grid-template: auto 1fr / 34px minmax(0, 1fr); justify-items: center; }
+.mode-row .mode-sign { width: 34px; height: 34px; }
+.mode-row .rule-text { grid-area: 1 / 2 / 3 / 3; justify-self: stretch; }
+.mode-row > .watch { min-height: 0; margin-left: -3px; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 9px; font-size: 15px; border-width: 3px; box-shadow: none; }
+.exp-game b { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; } .exp-game .mode-sign { width: 40px; height: 40px; }
 .exp-body { display: grid; gap: 12px; }
 .exp-body > p { margin: 0; }
 .exp-game { display: grid; gap: 6px; justify-items: start; padding: 10px 12px; border: 3px solid var(--ink); background: var(--paper-light); }

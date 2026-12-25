@@ -17,6 +17,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `kit.mjs` | The shapes and materials of `kit32.py` in JavaScript, for the two below: they run without installing anything |
 | `covers.mjs` | The card backs that players earn (48×70) and the emblems of the tablecloths (32×32, D-133): `node tools/pixel-art/covers.mjs [sheet.html]` writes `apps/web/src/art/covers.ts`. A cloth's colours and weave are in `apps/web/src/covers.ts` |
 | `keepsakes.mjs` | The keepsakes of the Road (20×20, D-157): `node tools/pixel-art/keepsakes.mjs [sheet.html]` writes `apps/web/src/art/keepsakes.ts` and the Crown's sign, `crownsign.ts` |
+| `modes.mjs` | The signs of the modes (24×24) and the hand of the examples (D-158): writes `apps/web/src/art/modesigns.ts` and, for the home page, `homesigns.ts` |
 | `signs.mjs` | The signs of the achievements (18×18, D-131): `node tools/pixel-art/signs.mjs [sheet.html]` writes `apps/web/src/art/signs.ts`, and a sheet to look at |
 | `textures.py` | Writes `apps/web/src/art/textures.css`: parchment, paper grain, felt, stars, battlements, card back, corner ornaments of the high cards |
 | `export_ts.py` | Writes `apps/web/src/art/data.ts` |

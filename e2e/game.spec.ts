@@ -211,7 +211,9 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await expect(name).toHaveValue('Mrs Quick 5');
   await keys.press('ArrowDown'); // out of the field
   await expect.poll(focus).toContain('Create room');
-  await keys.press('ArrowLeft');
+  await keys.press('ArrowLeft'); // what lies beside it: the Road
+  await expect(page.getByRole('list', { name: 'Straight to' }).getByRole('button').first()).toBeFocused();
+  await keys.press('ArrowUp');
   await expect(page.getByRole('button', { name: 'Play solo' })).toBeFocused();
   await keys.press('Enter');
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
@@ -1856,13 +1858,13 @@ test('parts are loaded when they are opened (D-107): nothing of them on the home
   expect(got).not.toContain('part-boss');
   await page.goBack();
   await page.getByRole('button', { name: 'Play solo' }).click();
-  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
   expect(got).not.toContain('part-boss');
   await page.getByRole('button', { name: 'Start the story' }).click();
   await expect(page.getByRole('button', { name: /^Grik/ })).toBeVisible();
   expect(got).toContain('part-boss');
   await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Free play' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: 'Free play', exact: true })).toBeVisible();
   // A file of an older version is missing; it is not the home page under another name.
   expect((await page.request.get(`${server.url}/assets/boss-old.js`)).status()).toBe(404);
 });

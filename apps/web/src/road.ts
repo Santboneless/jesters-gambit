@@ -87,7 +87,8 @@ export function battleOf(f: Fight): RoadBattle {
   return roadBattle(bossOf(f.run)!, { life, beads, burnt, beaten: bosses }, f.run.kit, f.rounds, f.dice ? (f.game.duel?.winner ?? null) : null);
 }
 
-function step(f: Fight, game: GameState, more: Partial<Fight> = {}): Fight {
+/** The fight with this as its table now. */
+export function step(f: Fight, game: GameState, more: Partial<Fight> = {}): Fight {
   // A round has just ended: what its keepsakes need to know is on the table now, and gone with the next deal.
   const rounds = !f.dice && game.history.length > f.rounds.length ? [...f.rounds, { result: game.history.at(-1)!, tricks: game.completedTricks }] : f.rounds;
   return { ...f, game, rounds, run: { ...f.run, steps: f.run.steps + 1 }, ...more };

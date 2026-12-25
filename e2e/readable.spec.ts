@@ -54,7 +54,7 @@ const playUntil = (page: Page, ...all: string[]) => page.waitForFunction((all) =
   if (document.querySelector('.herald, .trump-reveal')) return false;
   if (all.every((s) => document.querySelector(s))) return true;
   const on = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-  (on('.duel-picks button') ?? on('.next-round-btn') ?? on('.xpredict .primary') ?? on('.extreme .action-main > .row button') ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
+  (on('.duel-picks button') ?? on('.next-round-btn') ?? on('.xpredict .primary') ?? on('.extreme .action-main > .row button') ?? [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline' && !b.disabled) ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
   return false;
 }, all, { polling: 30, timeout: 100_000 });
 
