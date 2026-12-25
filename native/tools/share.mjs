@@ -67,7 +67,6 @@ const guide = howToPlay(['extreme'], [
   ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
   ['The panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.', 'Below the button you read what is on.'],
   ['In solo, pick the size under {b Big table}; online, just have 7 to 12 players (or bots) in the room.', 'In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room.'],
-  [' On a phone, the seats become small chips so your cards still fit on the screen.', ''],
   ['One player creates a room and shares', '{b Play online} on the Solo page: one player creates a room and shares'],
   ['(or the 4-letter room code).', '(or the 4-letter room code). The link opens in a browser; to play here, paste it.'],
   ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],

@@ -26,7 +26,7 @@ import { TurnWheel } from './turnwheel.tsx';
 import { useTrumpReveal } from './trumpreveal.tsx';
 import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
-import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
+import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { NewAchievements, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
@@ -372,7 +372,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const idle = roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach;
   // The words lie on the table, except where they need more room than it has, or where the results lie over it.
   const short = useShortScreen();
-  const apart = short || !!coach || (roundOver && !endHolding && !idle);
+  const low = useLowWindow();
+  const apart = short || (coach ? !low : roundOver && !endHolding && !idle);
   /** The dice come out when the last trick is gone: until then its cards are what there is to see. */
   const dueling = view.phase === 'duel' && !endHolding;
   const m = view.config.modifiers;
@@ -383,10 +384,11 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
   // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
   const more = chaos || marked || view.teamScores ? 17 : 0;
-  const seating = useSeating(arenaRef, spots, compact, apart, { ...(n > 6 ? { w: 158, h: 54 + more } : { w: 212, h: 64 + more }), phone: 48 + (more && 20) });
+  const seatW = n > 4 ? 212 : 244; // with room for long names where few sit
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${dueling ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
-      style={{ ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${dueling ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+      style={{ '--seat-w': `${seatW}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}

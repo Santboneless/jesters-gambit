@@ -6,6 +6,7 @@ import type { RulesPage } from './rules.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
 import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
+import { TurnPhone } from './turnphone.tsx';
 import { choose, fromController, nearest, onArrows, ready, usedKeyboard, useKeys } from './keys.ts';
 import type { Arrow } from './keys.ts';
 import { Controller } from './controllerhints.tsx';
@@ -149,6 +150,7 @@ export function App() {
       {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
       <SoundControl />
       <Controller />
+      <TurnPhone />
     </Castle>
   );
 }

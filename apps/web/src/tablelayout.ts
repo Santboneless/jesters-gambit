@@ -141,6 +141,70 @@ export function phoneLayout(n: number, w: number, h: number, below: number, plat
   };
 }
 
+/** Your row in low windows: how wide what lies left of the words is, with your card and without it (while bidding). */
+export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: number; me: number; meBidding: number };
+
+/**
+ * Low, wide windows (D-141): small laptops, where the browser's own bars leave 580 to 730 px, and
+ * phones on their side. Height is what is missing, so nothing stands above anything else that could stand beside it: the
+ * others sit side by side along the far edge, each with the card beside the plate, or below it where the columns are narrow;
+ * in front of your hand there is one row with the turn wheel, your plate, your card and the words.
+ * `talk`: somebody speaks in the words' place (lessons): your card moves to the left and leaves them the rest of the row.
+ */
+export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean): Layout & { row: LowRow; plate: Size; slim: boolean } {
+  const m = Math.max(1, n - 1);
+  const col = w / m;
+  const gap = 6 * t;
+  const rim = 10 * t; // the outer ones sit a little nearer: the edge of the table is round
+  const MINE = 1.08;
+  const near = 5;
+  const words = talk ? 88 : Math.max(56, 62 * t); // your row is at least as high as what is said there: his bubble, or two short lines
+  /** The biggest card zoom if `over` px of the height go to other things and a card can be `wide`. */
+  const zoomOf = (over: number, wide: number) => {
+    const free = h - 2 - rim - gap - near - over;
+    const both = free / (TILTED_H * (1 + MINE));
+    return Math.min(0.72, wide / TILTED_W, both * MINE * TILTED_H < words ? (free - words) / TILTED_H : both);
+  };
+  const least = 118 * Math.max(t, 0.9); // a plate narrower than this has no room for a shield and a name
+  const beside = zoomOf(0, col - Math.min(plate.w, 172 * t) - 6 - APART);
+  const narrow = col - 5 < least;
+  const above = zoomOf((narrow ? slim.h : plate.h) + 4, col - APART);
+  const stacked = beside < 0.2 || above >= beside * 0.94;
+  const z = Math.max(0.16, stacked ? above : beside);
+  const thin = stacked && narrow;
+  const size: Size = thin ? { w: Math.min(slim.w, col - 5), h: slim.h } : { w: Math.min(plate.w * (n > 6 ? 1 : 1.12), stacked ? col - 5 : col - TILTED_W * z - 6 - APART), h: plate.h };
+  const cardW = TILTED_W * z, cardH = TILTED_H * z;
+  const mine = Math.min(z * MINE, 0.78);
+  const rowH = Math.max(TILTED_H * mine, words);
+  const far = stacked ? size.h + 4 + cardH : Math.max(size.h, cardH);
+  const spare = Math.max(0, h - 2 - far - rim - gap - near - rowH);
+  const drop = rim + Math.min(spare * 0.6, 44 * t);
+  const others = Array.from({ length: m }, (_, i): Place => {
+    const u = m === 1 ? 0 : (2 * i) / (m - 1) - 1;
+    const x = col * (i + 0.5);
+    const top = 2 + spare * 0.2 + drop * u * u;
+    if (stacked) return { x, y: top + size.h / 2, z, cx: x, cy: top + size.h + 4 + cardH / 2 };
+    // The card towards the middle of the table.
+    const side = u > 0.01 ? 1 : -1;
+    const all = size.w + 6 + cardW;
+    return { x: x + side * (all - size.w) / 2, y: top + far / 2, z, cx: x - side * (all - cardW) / 2, cy: top + far / 2 };
+  });
+  const meW = Math.min(plate.w, 200 * t, thin ? slim.w * 1.25 : size.w); // you know your own name
+  const myW = TILTED_W * mine;
+  const cx = talk ? 4 + meW + gap + myW / 2 : w / 2;
+  const cy = h - near - rowH / 2;
+  const left = cx - myW / 2 - gap - meW;
+  const you: Place = { cx, cy, z: mine, x: left + meW / 2, y: cy };
+  const wheel = left - gap - 4;
+  const ROLL = 205; // the turn wheel needs this much
+  const at = Math.max(0, left - gap); // the first column ends here
+  const b = ((h + below) * 1.03 - size.h * 0.6) / 2;
+  return {
+    places: [you, ...others], table: { x: w / 2, y: size.h * 0.6 + b, a: w * 0.72, b }, words: { bottom: near, w, wide: w }, plate: { w: size.w, h: size.h }, slim: thin,
+    row: { h: rowH, plate: meW, wheel: !talk && wheel >= ROLL ? at : 0, me: cx + myW / 2 + gap - (!talk && wheel >= ROLL ? at : 0), meBidding: left + meW + gap + 2 - (!talk && wheel >= ROLL ? at : 0) },
+  };
+}
+
 /**
  * Low phones, where a place of your own would leave cards too small to see (D-127): your card is the first of the row, the others
  * follow in turn order, in one row or two, and the words go down to the end of the arena.

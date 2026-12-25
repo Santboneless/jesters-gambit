@@ -221,7 +221,7 @@ public sealed partial class Table : IScreen {
         bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
         // In a lesson the words have a row of their own below the table.
-        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : 212, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Lesson.Free ? 74 : 40 : extra ? 152 : 128, tutor is null ? 0 : 112);
+        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : 244, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Lesson.Free ? 74 : 40 : extra ? 152 : 128, tutor is null ? 0 : 112);
         bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel && (tutor?.Asks ?? true);
         if (myMove && !wasMine) app.Sound.Play("turn");

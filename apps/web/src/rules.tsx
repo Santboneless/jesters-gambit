@@ -4,6 +4,7 @@ import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState
 import type { CSSProperties, ReactNode } from 'react';
 import { LESSONS, MODE_LESSONS } from '@wizard/game-engine';
 import type { Card, Lesson, Suit } from '@wizard/game-engine';
+import { rectOf } from './rect.ts';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
@@ -127,6 +128,7 @@ const lessonsFor = (chapter: string): readonly LessonLabel[] => {
 /** Starts a lesson from inside the page. */
 const Play = createContext<(lesson: string, from: string) => void>(() => {});
 
+const topOf = (id: string) => { const e = document.getElementById(id); return e ? rectOf(e).top : undefined; };
 /** The chapter at the top of the window. It scrolls with the window, or with the parchment over a running game. */
 function useChapterInView(on: boolean, places: readonly string[]): string {
   const [here, setHere] = useState(places[0]!);
@@ -138,11 +140,11 @@ function useChapterInView(on: boolean, places: readonly string[]): string {
       let last = places[0]!;
       for (const id of places) {
         // The head of a part belongs to its first chapter.
-        const top = document.getElementById(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`)?.getBoundingClientRect().top;
+        const top = topOf(`rules-${id === 'goal' ? 'base' : id === 'about' ? 'options' : id}`);
         if (top !== undefined && top < window.innerHeight * 0.3) last = id;
       }
       // At the very end the last chapter is the one, however short it is.
-      const end = document.getElementById('rules-end')?.getBoundingClientRect().top;
+      const end = topOf('rules-end');
       setHere(end !== undefined && end < window.innerHeight ? places.at(-1)! : last);
     };
     const later = () => { raf ||= requestAnimationFrame(look); };
@@ -642,7 +644,7 @@ function OptionRules() {
         </p>
         <p className="muted">
           Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as
-          usual. On a phone, the seats become small chips so your cards still fit on the screen.
+          usual. With many players the name plates get narrower, so everybody still fits on the screen.
         </p>
       </Section>
 

@@ -83,7 +83,7 @@ Ownership means you're responsible for getting it done, not that you have to wri
 - [ ] The server rejects illegal moves, duplicate actions, wrong turns and invalid bids without corrupting the room.
 - [ ] No client ever receives an opponent's hidden cards, the seed or the deck order. Send `getPlayerView` only.
 - [ ] Works in two browsers. Reconnect behaviour is documented.
-- [ ] Usable at desktop and phone (320 px) widths. Keyboard focus works, and suits show a symbol as well as a colour.
+- [ ] Usable on a computer (also with 600 px of height) and on a phone on its side; menus at 320 px. Keyboard focus works, and suits show a symbol as well as a colour.
 - [ ] Reviewed by someone other than the author, when there is someone. Staging smoke test passes.
 - [ ] Known limitations noted in the PR or the docs.
 
