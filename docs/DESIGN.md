@@ -241,6 +241,7 @@ the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 
 
 ## Themes (D-084)
 - `art/theme.ts` holds which look is worn (`jg-look` in localStorage, `<html data-look>`), loads a look's files on demand, and gives texts the right names (`say('a Wizard')`). `lookpicker.tsx` is the dialog.
+- Card backs and tablecloths that players earn (D-133): `covers.ts` says which there are and what earns them, `coverpicker.tsx` shows them under the themes, `art/cover.ts` holds what is worn. A new one: a drawing in `tools/pixel-art/covers.mjs` and a line in `covers.ts`; `covers.test.ts` measures its contrast.
 - `artKey(card)` is the key for everything about a character: `7` in the old kingdom, `clockwork:7` in the Clockwork Court. Pictures, moves, effects, sounds and loudness are looked up by it. No picture in the look: the old kingdom's key.
 - `useClassicLook()` keeps the old cast while a screen is open (rules, tutorial). Cards whose id starts with `boss-` are drawn by the boss's costume (`Pack.bosses`, `inCostume(boss)`); a boss without one comes as itself, from the old kingdom.
 - A look's `look.css` changes colours and pictures only, under `[data-look='…']`. Sizes and places stay the game's, so the layout tests hold for every look.
