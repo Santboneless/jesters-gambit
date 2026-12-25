@@ -128,7 +128,7 @@ export function resultOf(game: GameState): DailyResult {
 
 /** "90 points, 3 of 4 bids" */
 export const resultText = (r: DailyResult): string => `${r.points} ${Math.abs(r.points) === 1 ? 'point' : 'points'}, ${r.hits} of ${r.rounds} bids`;
-/** The line for the group chat. */
+/** The line for the group chat in the C# version (tools/daily.mjs compares it); the browser has more to tell, see sharetext.ts. */
 export const resultLine = (date: string, r: DailyResult): string => `Jester's Gambit, ${dayLabel(date)}: ${resultText(r)}`;
 
 // ---- what is kept -----------------------------------------------------------------------------
