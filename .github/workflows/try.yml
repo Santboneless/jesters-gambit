@@ -5,23 +5,23 @@ on:
 permissions:
   contents: read
 jobs:
-  ff:
+  wk:
+    strategy:
+      fail-fast: false
+      matrix:
+        ref: [chat-and-ranked, night/t-safari, main]
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell firefox
+      - run: npx playwright install --with-deps --only-shell webkit
       - run: npm run build:web
-      - run: |
-          sudo apt-get install -y --no-install-recommends pulseaudio
-          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
-          pactl info | tail -5
-      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line -g "zz-diag"
-        continue-on-error: true
-      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line e2e/chat.spec.ts
-        continue-on-error: true
-      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line -g "chat and emotes|chat aloud|ranked play|emotes against bots"
+      - run: npx playwright test -c e2e --project=webkit --retries=0 --reporter=list --repeat-each=4 -g "Sealed Fate. every trick|a played card comes to life|called .You. wins"
+      - if: always()
+        run: for f in test-results/*/error-context.md; do echo "=== $f"; head -c 6000 "$f"; done
