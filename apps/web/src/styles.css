@@ -310,6 +310,8 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   background-color: #263350; background-image: var(--tex-cardback); background-size: 48px 48px; background-position: center;
   box-shadow: inset 0 0 0 4px var(--gold), inset 0 0 0 8px var(--ink), 0 6px 0 #0f0b09;
 }
+.pcard.back.own { background-image: none; box-shadow: 0 6px 0 #0f0b09; }
+.pc-back { position: absolute; inset: 0; width: 100%; height: 100%; border-radius: 4px; }
 .pc-emblem .pc-sprite { width: 102px; height: 102px; display: block; }
 .pc-emblem { width: 104px; height: 104px; display: flex; align-items: center; justify-content: center; background: #23304a; border: 3px solid var(--gold); }
 
@@ -968,6 +970,26 @@ button.look.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold), 0 
 .look b { font-size: 24px; }
 .look-about { font-size: 18px; font-weight: 400; line-height: 1.3; }
 .look .card-fan { min-height: 168px; }
+/* Card backs and tablecloths (D-133): a picture and a name; those still to earn are pressed into the parchment, like the achievements. */
+.look-picker { scroll-padding: 12px 0 92px; }
+.look-picker > .modal-actions { position: sticky; bottom: -22px; z-index: 5; margin: 0 -22px -22px; padding: 10px 22px 14px; background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px; border-top: 3px solid var(--edge); }
+@media (max-height: 480px) { .look-picker > .modal-actions { padding: 6px 22px 8px; } }
+.covers h3 { margin: 0 0 var(--sp-2); font-size: 22px; }
+.covers > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: var(--sp-2) var(--sp-3); }
+button.cover {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr); gap: 0 12px; align-items: center; min-height: 82px; padding: 6px 10px; white-space: normal; text-align: left;
+  background: var(--paper-light); color: var(--ink); border: 3px solid var(--edge);
+}
+.cloths button.cover { grid-template-columns: 104px minmax(0, 1fr); }
+button.cover:hover:not([aria-disabled]) { background: #fffaf0; }
+button.cover.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold), 0 4px 0 3px var(--ink); }
+button.cover[aria-disabled] { background: transparent; box-shadow: none; cursor: default; color: var(--muted); }
+button.cover[aria-disabled] .cover-picture { filter: grayscale(0.85) sepia(0.35); opacity: 0.6; }
+.cover-picture { display: block; line-height: 0; }
+.cover-picture .cardwrap { zoom: 0.3; }
+.cover-picture canvas { width: 104px; height: 70px; image-rendering: pixelated; border: 2px solid var(--ink); box-sizing: border-box; }
+.cover b { display: block; font-size: 19px; line-height: 1.15; }
+.cover small { display: block; margin-top: 2px; font-size: 16px; font-weight: 400; line-height: 1.2; }
 @media (max-width: 699px) { .look .card-fan { min-height: 92px; } .look b { font-size: 22px; } .home-foot .rules-btn { font-size: 20px; padding: 10px 12px; } }
 .modal .sound-panel { justify-self: center; font-size: 20px; }
 .modal input[readonly] { font-size: 17px; }
@@ -1030,6 +1052,7 @@ button.tool { display: grid; place-items: center; width: 44px; min-height: 40px;
 body.in-game .sound-ctl { display: none; }
 @media (max-width: 640px) {
   .modal { padding: 16px 14px 18px; }
+  .look-picker > .modal-actions { bottom: -18px; margin: 0 -14px -18px; }
   .modal-title { font-size: 26px; }
   .bar-extra .menu-btn { font-size: 18px; min-height: 40px; padding: 6px 12px; }
 }

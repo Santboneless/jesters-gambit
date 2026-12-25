@@ -1,18 +1,21 @@
-// The daily deal (D-109) on the screen: the table, and the result to copy. Its panel on the solo page: dailypanel.tsx. How the
-// deal comes from the date and what is kept of it: daily.ts.
-import { useEffect, useState } from 'react';
+// The daily deal (D-109) on the screen: the table, and the result to share. Its panel on the solo page: dailypanel.tsx. How the
+// deal comes from the date and what is kept of it: daily.ts, dailysaves.ts.
+import { useEffect, useMemo, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import type { OpenRules } from './rules.tsx';
 import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultLine, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
+import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
 import type { Daily } from './daily.ts';
-import { load, save, today } from './dailypanel.tsx';
+import { load, loadPlayed, save, today } from './dailysaves.ts';
+import { shareText } from './sharetext.ts';
+import { inARow, longestText, streakOn, withDays } from './streak.ts';
 import { useStats } from './stats.ts';
 import { Modal } from './dialog.tsx';
 import { GameTable } from './table.tsx';
+import './daily.css';
 
 const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
 
@@ -93,6 +96,10 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     ],
   };
   const result = counts ? (over ? resultOf(game) : null) : (load()[date]?.result ?? null);
+  // After a game for fun, the text is still about the one that counted.
+  const first = useMemo(() => (over && !counts ? resumeDaily(date, yourName(), load()[date]).game : null), [over, counts, date]);
+  // With this day in it, which is written down only after this has been drawn.
+  const streak = result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
   return (
     <GameTable
       key={run}
@@ -100,6 +107,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       onAction={act}
       error={error}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id !== YOU).map((p) => [p.id, botTag(DAILY_LEVEL)]))}
+      record={counts ? { id: `daily-${date}`, against: 'bots', daily: { streak: streak || null } } : null}
       house={[{ label: counts ? 'Daily deal' : 'No score', tips: [about] }]}
       first={[about]}
       menu={{
@@ -121,7 +129,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       gameOverExtra={
         <div className="daily-end">
           {!counts && <p>This game didn't count.{result && ' Your result for this day:'}</p>}
-          {result && <CopyResult line={resultLine(date, result)} />}
+          {result && streak && <ShareResult text={shareText(date, result, counts ? game : first, inARow(streak))} note={longestText(streak)} />}
           <div className="row center">
             {date !== today() && <button className="primary" onClick={() => show(openDay(run + 1))}>Today's deal</button>}
             <button onClick={again}>Play again without a score</button>
@@ -133,10 +141,13 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
   );
 }
 
-/** The line for the group chat, and a button that copies it. */
-function CopyResult({ line }: { line: string }) {
+/** Phones and tablets have a window of their own for sharing. (So has Windows, but there pasting is quicker.) */
+const canShare = typeof navigator.share === 'function' && matchMedia('(hover: none) and (pointer: coarse)').matches;
+
+/** The text for the group chat as it will be sent, and a button that shares or copies it. */
+function ShareResult({ text, note }: { text: string; note: string }) {
   const [copied, setCopied] = useState(false);
-  /** The clipboard is blocked: show the line to copy by hand, as the lobby does with its link. */
+  /** The clipboard is blocked: show the text to copy by hand, as the lobby does with its link. */
   const [copyBox, setCopyBox] = useState(false);
   useEffect(() => {
     if (!copied) return;
@@ -145,20 +156,32 @@ function CopyResult({ line }: { line: string }) {
   }, [copied]);
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(line);
+      await navigator.clipboard.writeText(text);
       setCopied(true);
     } catch {
       setCopyBox(true);
     }
   };
+  const share = async () => {
+    try {
+      await navigator.share({ text });
+    } catch (e) {
+      // Closed without sending, or pressed twice: nothing to do. Anything else: this browser can't, so copy.
+      if (!(e instanceof DOMException && (e.name === 'AbortError' || e.name === 'InvalidStateError'))) await copy();
+    }
+  };
   return (
-    <div className="daily-copy">
-      <p className="daily-line">{line}</p>
-      <button className="primary" onClick={copy}>{copied ? 'Copied!' : 'Copy result'}</button>
+    <div className="daily-share">
+      <p className="daily-text">{text}</p>
+      <div className="daily-send">
+        <button className="primary" onClick={canShare ? share : copy}>{copied ? 'Copied!' : canShare ? 'Share result' : 'Copy result'}</button>
+        <span className="sr-only" role="status">{copied && 'Copied'}</span>
+        {note && <p className="daily-streak">{note}</p>}
+      </div>
       {copyBox && (
         <Modal title="Copy your result" onClose={() => setCopyBox(false)}>
-          <p className="modal-body">Your browser didn't let us copy it. Select the line and copy it, then send it to your friends.</p>
-          <input readOnly value={line} data-autofocus onFocus={(e) => e.target.select()} aria-label="Your result" />
+          <p className="modal-body">Your browser didn't let us copy it. Select the text and copy it, then send it to your friends.</p>
+          <textarea className="daily-by-hand" readOnly rows={text.split('\n').length} value={text} tabIndex={0} data-autofocus onFocus={(e) => e.target.select()} aria-label="Your result" />
           <div className="modal-actions">
             <button className="primary" onClick={() => setCopyBox(false)}>Done</button>
           </div>

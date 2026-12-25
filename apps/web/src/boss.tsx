@@ -353,6 +353,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       view={view}
       onAction={act}
       error={error}
+      record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{
         title: `Battle: ${boss.name}, ${LEVELS[level].name}`,

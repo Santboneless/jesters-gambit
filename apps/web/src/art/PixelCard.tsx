@@ -2,9 +2,11 @@
 import type { Card } from '@wizard/game-engine';
 import type { ReactNode } from 'react';
 import { artName, cardURL, hasArt, sceneURL } from './cardart.ts';
+import { useBack } from './cover.ts';
+import type { BackArt } from './cover.ts';
 import { PACKS, useFrame, useLook } from './theme.ts';
 import type { LookId } from './theme.ts';
-import { EMBLEM, PLACEHOLDER_SPRITE } from './data.ts';
+import { EMBLEM, PALETTE, PLACEHOLDER_SPRITE } from './data.ts';
 import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
 
 /** Letters on the special cards. The group calls them Z (Zauberer) and N (Narr). */
@@ -69,8 +71,12 @@ export function MiniCard({ card }: { card: Card }) {
   );
 }
 
-export function CardBack() {
+/** The same for every card, whatever is on its other side. `art`: another one than the player's choice (null: the theme's own). */
+export function CardBack({ art }: { art?: BackArt | null }) {
   const skin = PACKS[useFrame()]?.skin;
+  const mine = useBack();
+  const own = art === undefined ? mine : art;
+  if (own) return <span className="pcard back own"><Sprite rows={own.rows} palette={{ ...PALETTE, ...own.colours }} className="pc-back" /></span>;
   return (
     <span className="pcard back">
       <span className="pc-emblem">{skin ? <Sprite rows={skin.emblem} palette={skin.brass} className="pc-sprite" /> : <Sprite rows={EMBLEM} className="pc-sprite" />}</span>

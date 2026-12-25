@@ -124,12 +124,14 @@ export const choose = (el: HTMLElement | null | undefined): void => el?.focus({ 
 /** Can be pressed now, and is on the screen. */
 export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
 
-/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge of a phone belong below the whole page. */
+/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge (of a phone, of the theme page) belong below everything. */
 function spot(el: HTMLElement): DOMRect {
   const r = (el.closest('.rule-toggle, .chip') ?? el).getBoundingClientRect();
-  const bar = el.closest('.setup-actions');
-  if (!bar?.parentElement || getComputedStyle(bar).position !== 'sticky') return r;
-  return new DOMRect(r.x, r.y + bar.parentElement.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom, r.width, r.height);
+  const bar = el.closest('.setup-actions, .look-picker > .modal-actions');
+  const box = bar?.parentElement;
+  if (!box || getComputedStyle(bar).position !== 'sticky') return r;
+  const below = bar.matches('.modal-actions') ? box.scrollHeight - box.scrollTop - box.clientHeight : 0; // the dialog scrolls inside
+  return new DOMRect(r.x, r.y + box.getBoundingClientRect().bottom + below - bar.getBoundingClientRect().bottom, r.width, r.height);
 }
 /** The nearest of these in the direction of the arrow. */
 export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: Arrow): HTMLElement | undefined {

@@ -85,6 +85,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
       onAction={act}
       error={error}
       seatTags={tags}
+      record={{ id: solo.id, against: 'bots', bots: Object.values(solo.levels) }}
       menu={{
         title: `Free play vs ${solo.players.length - 1} bots`,
         onNewGame: restart,
