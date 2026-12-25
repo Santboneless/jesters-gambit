@@ -1,4 +1,4 @@
-/* The daily deal and the weekly challenge (daily.tsx). On the solo page it is one of two small panels under the two big ones (the other: the boss run). */
+/* The daily deal and the weekly challenge (daily.tsx). On the solo page it is one of two small panels under the two big ones (the other: the Road). */
 .panel.choice.solo-small { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
 .panel.choice.solo-small > button, .daily-buttons { margin-top: auto; }
 /* Today's deal and this week's: side by side, or one below the other where that is too narrow. */

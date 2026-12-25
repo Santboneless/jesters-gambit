@@ -6,12 +6,13 @@ export function KeyCap({ children }: { children: ReactNode }) {
   return <kbd className="keycap" aria-hidden="true">{children}</kbd>;
 }
 
-/** `again`: what starting again is called here (online games can't). `chat`: what the C key opens, if anything. */
-export function KeyList({ again, chat }: { again: string | null; chat?: string }) {
+/** `again`: what starting again is called here (online games can't). `chat`: what the C key opens, if anything. `powers`: on the Road. */
+export function KeyList({ again, chat, powers }: { again: string | null; chat?: string; powers?: boolean }) {
   const rows: [ReactNode, string][] = [
     [<><kbd>1</kbd> to <kbd>9</kbd></>, 'Choose a bid or a card'],
     [<><kbd>←</kbd> <kbd>→</kbd></>, 'Choose the one beside it'],
     [<><kbd>Space</kbd> or <kbd>Enter</kbd></>, 'Play it, or go on'],
+    ...(powers ? [[<kbd key="p">P</kbd>, 'Your keepsakes to press'] as [ReactNode, string]] : []),
     ...(again ? [[<kbd key="r">R</kbd>, `${again} (press twice)`] as [ReactNode, string]] : []),
     [<kbd key="q">Q</kbd>, 'Main menu (press twice)'],
     [<kbd key="esc">Esc</kbd>, 'Menu, and close or back'],

@@ -12,7 +12,7 @@ const WIZARD = -1;
 const JESTER = -2;
 
 /** What the simulated round is worth to the bot, given everyone's points for the round (by seat). */
-export type Utility = (points: readonly number[], won: readonly number[]) => number;
+export type Utility = (points: readonly number[], won: readonly number[], bids: readonly number[]) => number;
 
 /** One round as seen from a seat, ready to be played out many times. */
 export class Imagined {
@@ -44,6 +44,9 @@ export class Imagined {
     this.n = view.players.length;
     this.me = view.players.findIndex((p) => p.id === view.you);
     const deck = createDeck(view.config.deck);
+    // A card that isn't in the deck (the Crown of the Road, D-157) joins it once this bot has seen it.
+    const met = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card), ...Object.values(view.othersHidden ?? {}).flat()];
+    for (const c of met) if (!deck.some((d) => d.id === c.id)) deck.push(c);
     this.deck = deck;
     const suits = deckSuits(view.config.deck);
     this.trump = view.trump.suit ? suits.indexOf(view.trump.suit) : -9;

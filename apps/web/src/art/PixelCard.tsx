@@ -1,4 +1,5 @@
 // Card faces of the pixel card set. Size is 150x216 design px; scale with the CSS `zoom` of a parent.
+import { isCrown } from '@wizard/game-engine';
 import type { Card } from '@wizard/game-engine';
 import type { ReactNode } from 'react';
 import { artName, cardURL, hasArt, sceneURL } from './cardart.ts';
@@ -7,6 +8,7 @@ import type { BackArt } from './cover.ts';
 import { PACKS, useFrame, useLook } from './theme.ts';
 import type { LookId } from './theme.ts';
 import { EMBLEM, PALETTE, PLACEHOLDER_SPRITE } from './data.ts';
+import { CROWN_SIGN } from './crownsign.ts';
 import { SUIT_NAME, SuitIcon, Sprite, suitVars } from './Pixel.tsx';
 
 /** Letters on the special cards. The group calls them Z (Zauberer) and N (Narr). */
@@ -19,6 +21,7 @@ export function figureName(rank: number): string {
 /** Accessible name, e.g. "Crimson 13, Dragon" or "Sorcerer". */
 export function cardName(card: Card): string {
   if (card.kind !== 'number') return artName(card);
+  if (isCrown(card)) return `The Crown, the highest trump (${SUIT_NAME[card.suit]})`;
   return `${SUIT_NAME[card.suit]} ${card.rank}, ${figureName(card.rank)}`;
 }
 
@@ -39,14 +42,14 @@ export function PixelCard({ card, show, look }: { card: Card; show?: ReactNode; 
     <span
       className={`pcard ${special ? card.kind : art ? '' : 'unknown'} ${show ? 'alive' : ''}`}
       style={special ? undefined : suitVars(card.suit)}
-      data-tier={special ? undefined : cardTier(card.rank)}
+      data-tier={special ? undefined : isCrown(card) ? 'mythic' : cardTier(card.rank)}
     >
       {art ? <img className="pc-scene" src={show ? sceneURL(card) : cardURL(card, look)} alt="" draggable={false} /> : <Sprite rows={PLACEHOLDER_SPRITE} className="pc-sprite" />}
       {show}
       {special ? (
         <span className="pc-corner pc-letter tl"><b>{SPECIAL_LETTERS[card.kind]}</b></span>
       ) : (
-        <span className="pc-corner tl"><b>{card.rank}</b><SuitIcon suit={card.suit} rim="#fff3d2" /></span>
+        <span className="pc-corner tl">{isCrown(card) ? <Sprite rows={CROWN_SIGN} className="pc-crown" /> : <b>{card.rank}</b>}<SuitIcon suit={card.suit} rim="#fff3d2" /></span>
       )}
       <span className="pc-name">{artName(card, look) || (special ? '' : `Rank ${card.rank}`)}</span>
     </span>
@@ -65,7 +68,7 @@ export function MiniCard({ card }: { card: Card }) {
   }
   return (
     <span className="mcard" style={suitVars(card.suit)} role="img" aria-label={name} title={name}>
-      <b>{card.rank}</b>
+      {isCrown(card) ? <Sprite rows={CROWN_SIGN} size={16} /> : <b>{card.rank}</b>}
       <SuitIcon suit={card.suit} size={14} />
     </span>
   );

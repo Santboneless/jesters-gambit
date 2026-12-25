@@ -272,7 +272,7 @@ export function battlePlayers(boss: Boss, yourName: string): { id: PlayerId; nam
   return [{ id: YOU_ID, name: yourName }, ...others.slice(0, left), { id: BOSS_ID, name: boss.name }, ...others.slice(left)];
 }
 
-const isBossSide = (id: PlayerId) => id === BOSS_ID || id.startsWith('head');
+export const isBossSide = (id: PlayerId) => id === BOSS_ID || id.startsWith('head');
 
 export function createBattle(boss: Boss, yourName: string, seed: number, firstDealer = 0): GameState {
   const players = battlePlayers(boss, yourName);

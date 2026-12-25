@@ -2,7 +2,7 @@
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
 import { achieved, catchUp, readAchieved } from '@wizard/game-engine';
 import type { Achieved, AchievementId, Past } from '@wizard/game-engine';
-import { mostInARun } from './bossrun.ts';
+import { mostInARun } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { storage } from './platform.ts';
 import { loadStats } from './stats.ts';

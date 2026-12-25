@@ -536,6 +536,16 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
     f.at(f.hit + 90, () => f.ring(14, 24, 40, { ramp: ['#ffe27a', f.c.light, f.c.main], w: 4, life: 0.5 }));
     f.at(f.hit + 60, () => f.throw('scrap', 16, 8, 26, { v: [80, 220], dir: -90, spread: 170, g: 170, drag: 1.2, spin: 14, life: [0.8, 1.4], size: 1.2, colours: [f.c.main, '#ffd23f', f.c.light] }));
   },
+  // The Crown (the Road): it turns in the air and glitters, then gold flies from under it.
+  crown: (f) => {
+    f.during(f.ms * 0.26, f.ms * 0.5, 40, () => f.sparks(16 + rnd(-12, 12), 2 + rnd(-14, 8), 1, { v: [20, 60], ramp: HOLY, len: 3, outline: false }));
+    f.at(f.hit, () => {
+      f.glow(16, 18, 50, '#fff2b0', { a: 0.95, life: 0.6 }); f.impact(16, 26, 1.6, ['#ffffff', '#ffe27a', f.c.light, f.c.main]); f.ring(16, 26, 46, { ramp: ['#ffffff', '#ffe27a', f.c.main], w: 5, life: 0.55 });
+      f.throw('coin', 16, 28, 16, { v: [90, 230], dir: -90, spread: 150, g: 300, drag: 0.8, spin: 12, size: 1.3, life: [0.8, 1.3] });
+    });
+    f.at(f.hit + 90, () => f.ring(16, 26, 62, { ramp: [f.c.light, f.c.main], w: 3, life: 0.6 }));
+    f.at(f.hit + 60, () => f.throw('spark', 16, 2, 10, { v: [50, 130], g: 0, spin: 0, drag: 1.6, size: 1.6, life: [0.7, 1.2], colours: ['#fff6c8', f.c.light] }));
+  },
   13: (f) => {
     const to = f.ms * 0.79;
     f.during(f.ms * 0.14, f.hit - 120, 60, () => { f.puffs(20, -4, 1, { v: [15, 40], dir: -60, spread: 50, r: [1, 2], ramp: SMOKE, g: -40 }); f.sparks(20 + rnd(-8, 8), -2 + rnd(-8, 8), 1, { v: [20, 50], ramp: FIRE, len: 3, outline: false }); });
@@ -669,7 +679,7 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
 };
 
 /** How hard the table shakes at the blow: 1 a little, 2 hard. */
-export const QUAKE: Record<string, 1 | 2> = { 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
+export const QUAKE: Record<string, 1 | 2> = { crown: 1, 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
 export const quake = (card: Card): 0 | 1 | 2 => (reducedMotion() ? 0 : (QUAKE[artKey(card)] ?? 0));
 
 /** Plays the effects of a card's show, which starts now. `puppet` is the canvas its character moves on. */

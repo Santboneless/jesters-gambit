@@ -13,4 +13,5 @@ export * from './achievements.ts';
 export * from './turningpoint.ts';
 export * from './extreme.ts';
 export * from './boss.ts';
+export * from './road.ts';
 export * from './tutorial.ts';

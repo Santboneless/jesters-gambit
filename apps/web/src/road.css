@@ -1,0 +1,152 @@
+/* The Road (D-157): the pages between the fights (roadpage.tsx) and the keepsakes at the table (keepsakes.tsx). */
+.thing { display: block; width: 40px; height: 40px; flex: none; }
+
+/* ---- the way so far ---- */
+.way { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.way li {
+  position: relative; display: grid; place-items: center; width: 44px; height: 40px; background: #3a2b33; color: #b9a99a; border: 2px solid var(--ink); font-size: 20px; font-weight: 700;
+}
+.way li + li::before { content: ''; position: absolute; right: 100%; top: 50%; width: 8px; border-top: 3px dotted var(--ink); }
+.way img { display: block; width: 100%; height: 100%; image-rendering: pixelated; }
+.way .beaten img { filter: grayscale(0.75) brightness(0.8); }
+.way .beaten::after { content: ''; position: absolute; inset: 0; background: linear-gradient(to top right, transparent 46%, var(--crimson) 46% 54%, transparent 54%); }
+.way .here { outline: 3px solid var(--gold); outline-offset: 1px; }
+.way .guards { border-color: #a3621b; box-shadow: inset 0 0 0 2px var(--gold); }
+
+.life-line { display: flex; align-items: center; justify-content: center; gap: 8px; margin: 0; }
+.life-line b { font-size: 22px; }
+.life-line-bar { position: relative; width: min(240px, 40vw); height: 14px; background: #3a2b33; border: 2px solid var(--ink); }
+.life-line-bar > span { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); }
+
+/* ---- choose one of three ---- */
+.road-choose { justify-items: center; }
+.road-choose .setup-head { display: grid; gap: var(--sp-3); justify-items: center; text-align: center; }
+.three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); width: 100%; }
+button.offer {
+  display: grid; grid-template-rows: auto auto auto 1fr; justify-items: center; align-content: start; gap: 6px; min-height: 230px; padding: var(--sp-4) var(--sp-3);
+  background: var(--paper-light); color: var(--ink); text-align: center; white-space: normal; font-weight: 400;
+  --kind: #8a5a12;
+}
+.offer.blade, .keep.blade { --kind: #a3261d; } .offer.shield, .keep.shield { --kind: #1f5aa8; } .offer.heart, .keep.heart { --kind: #2b7a3a; } .offer.eye, .keep.eye { --kind: #6a4699; }
+.offer .thing { width: 80px; height: 80px; }
+.offer-name { font-size: 24px; font-weight: 700; line-height: 1.1; }
+.offer-kind { font-size: 15px; color: var(--kind); font-weight: 700; }
+.offer-text { font-size: 18px; line-height: 1.25; }
+button.offer.treasure { background: #fff3cf; box-shadow: inset 0 0 0 3px var(--gold), var(--shadow-drop-s); }
+button.offer:hover, button.offer:focus-visible { translate: 0 -3px; }
+
+.road-start-panel { display: grid; gap: var(--sp-3); }
+.finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
+button.tip-chip.keep.treasure { background: #fff3cf; border-color: #a3621b; }
+.road-scores { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
+.road-how { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+.run-head { display: grid; gap: var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 3px solid var(--gold); }
+.run-head .way { justify-content: flex-start; }
+.run-result { margin: 0; text-align: center; }
+.run-result .muted { display: block; }
+
+/* ---- what you carry ---- */
+.keeps { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px; margin: 0; padding: 0; list-style: none; }
+button.tip-chip.keep {
+  position: relative; display: grid; place-items: center; min-width: 0; min-height: 0; width: 48px; height: 48px; padding: 0; background: var(--paper-light);
+  border: 2px solid var(--ink); box-shadow: inset 0 -4px 0 var(--kind, #8a5a12);
+}
+.keep .thing { translate: 0 -2px; }
+.keep.spent .thing, .power.spent .thing { filter: grayscale(1); opacity: 0.45; }
+.keep-mark { position: absolute; right: -4px; bottom: -4px; min-width: 18px; padding: 0 3px; font-size: 14px; line-height: 17px; text-align: center; background: var(--ink); color: var(--cream); }
+
+/* At the table: left and right of the hand, which is never more than seven cards wide here. They take no room of their own. */
+.table.game > .beside-hand { grid-row: -2; align-self: end; height: 0; position: relative; z-index: calc(var(--z-hand) + 1); --room: calc(50% - 560px * var(--hand-zoom, 0.5) - 14px); }
+.beside-hand.left { justify-self: start; width: 100%; pointer-events: none; }
+.beside-hand.right { justify-self: end; width: 100%; pointer-events: none; }
+.beside-hand > * { position: absolute; bottom: var(--sp-1); width: var(--room); pointer-events: auto; }
+.beside-hand.left > .keeps { left: 0; justify-content: flex-start; flex-wrap: wrap-reverse; }
+.beside-hand.right > .powers { right: 0; }
+.powers { display: flex; flex-wrap: wrap-reverse; justify-content: flex-end; gap: 6px; }
+button.power { position: relative; display: flex; align-items: center; gap: 4px; min-height: 48px; padding: 2px 8px 4px 4px; font-size: 16px; }
+.power-name { width: min-content; min-width: 62px; line-height: 0.95; text-align: left; }
+.power .keycap { position: absolute; right: -5px; top: -9px; margin: 0; }
+.power:not(:disabled) { box-shadow: 0 0 0 3px var(--gold), var(--shadow-drop-s); }
+.table:has(> .table-overlay) > .beside-hand { visibility: hidden; }
+
+/* ---- a dialog of a power ---- */
+.modal.ask .modal-title { display: flex; align-items: center; justify-content: center; gap: 8px; }
+.ask-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
+.ask-cards .cardbtn > .pcard { zoom: 0.6; }
+.ask-cards .cardbtn:disabled { opacity: 0.45; }
+
+/* ---- after a round ---- */
+.road-result { display: grid; justify-items: center; gap: 6px; }
+.coin-says, .last-chance { margin: 0; font-weight: 700; font-size: 20px; }
+.last-chance { color: var(--red); }
+.deeds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 18px; }
+.deeds li { display: flex; align-items: center; gap: 4px; }
+.deeds .thing { width: 30px; height: 30px; }
+button.after-round { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
+@media (min-width: 900px) { .row.road-next { flex-wrap: nowrap; gap: 10px; } .road-next > button { font-size: 18px; padding-inline: 12px; } }
+.after-round .thing { width: 30px; height: 30px; }
+.toss { position: fixed; left: 50%; top: 56%; z-index: var(--z-toast); pointer-events: none; animation: toss 0.95s linear 1 both; }
+.toss .thing { width: 100px; height: 100px; margin: -50px 0 0 -50px; animation: turn-coin 0.19s linear 5; }
+@keyframes toss { 0% { transform: translateY(24vh) scale(0.5); } 22% { transform: translateY(2vh) scale(0.9); } 50% { transform: translateY(-14vh) scale(1.1); } 78% { transform: translateY(-2vh) scale(1); } 100% { transform: translateY(12vh) scale(0.8); } }
+@keyframes turn-coin { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.08); } 100% { transform: scaleX(1); } }
+
+/* ---- small laptops, phones on their side ---- */
+@media (max-height: 760px) and (min-aspect-ratio: 13/10) {
+  .road-choose { gap: 10px; }
+  .road-choose .setup-head { grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 14px; width: 100%; }
+  .road-choose .setup-head h1 { font-size: 26px; }
+  .road-choose .setup-head > [role='status'] { grid-column: 1 / -1; }
+  .way { flex-wrap: nowrap; }
+  .way li { width: 34px; height: 31px; font-size: 16px; }
+  .life-line-bar { width: 120px; }
+  button.offer { min-height: 190px; padding: 10px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .way { gap: 5px; flex-wrap: nowrap; }
+  .way li { width: 27px; height: 25px; font-size: 14px; border-width: 1px; }
+  .life-line-bar { display: none; }
+  .life-line b { font-size: 18px; }
+  .road-choose .setup-head h1 { font-size: 20px; }
+  .road-choose .setup-head, .road-start .setup-head { padding-right: 40px; }
+  .road-start { gap: 8px; }
+  .road-start-panel { grid-template-columns: 1fr minmax(0, 1.15fr); padding: 8px 12px; gap: 6px 14px; }
+  .road-how { font-size: 16px; line-height: 1.2; }
+  .road-scores { grid-column: 1 / -1; font-size: 15px; }
+  .finds { gap: 3px; }
+  .three { gap: 8px; }
+  button.offer { grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr; justify-items: start; text-align: left; gap: 0 8px; min-height: 120px; padding: 8px; }
+  .offer .thing { width: 40px; height: 40px; grid-row: 1 / 3; }
+  .offer-name { font-size: 17px; align-self: end; }
+  .offer-kind { font-size: 12px; }
+  .offer-text { font-size: 14px; grid-column: 1 / -1; margin-top: 4px; }
+  button.tip-chip.keep { width: 30px; height: 30px; border-width: 1px; box-shadow: inset 0 -3px 0 var(--kind, #8a5a12); }
+  .keep .thing { width: 20px; height: 20px; }
+  .keep-mark { font-size: 11px; line-height: 13px; min-width: 13px; }
+  .keeps { gap: 3px; }
+  button.power { min-height: 40px; min-width: 40px; justify-content: center; padding: 2px; }
+  .power .thing { width: 30px; height: 30px; }
+  .power-name { display: none; }
+  .deeds { font-size: 14px; gap: 2px 8px; }
+  .deeds .thing, .after-round .thing { width: 20px; height: 20px; }
+  .coin-says, .last-chance { font-size: 15px; }
+  .ask-cards .cardbtn > .pcard { zoom: 0.42; }
+}
+@media (max-height: 350px) and (min-aspect-ratio: 13/10) {
+  .powers { gap: 4px; }
+  .table.game .powers > button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .thing { width: 26px; height: 26px; }
+  .table.game > .beside-hand { --room: calc(50% - 560px * var(--hand-zoom, 0.5) + 4px); }
+}
+/* Upright: one under the other. */
+@media (max-width: 640px) and (max-aspect-ratio: 13/10) {
+  .three { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  button.offer { grid-template-columns: auto 1fr; grid-template-rows: auto auto 1fr; justify-items: start; text-align: left; gap: 0 10px; min-height: 0; padding: 10px; }
+  .offer .thing { width: 60px; height: 60px; grid-row: 1 / 4; align-self: center; }
+  .offer-name { font-size: 20px; }
+  .offer-text { font-size: 16px; }
+  .way { gap: 5px; }
+  .way li { width: 25px; height: 23px; font-size: 13px; border-width: 1px; }
+}
+@media (prefers-reduced-motion: reduce) { button.offer:hover, button.offer:focus-visible { translate: none; } }
+
+/* The Crown (PixelCard.tsx): itself in the corner instead of a number. */
+.pc-corner .pc-crown { display: block; width: 26px; height: 26px; margin: -2px auto 0; }

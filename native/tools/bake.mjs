@@ -25,7 +25,9 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   const pack = theme?.PACKS[look] ?? { cards: cards.CARDS, codes: cards.CODES, fixed: cards.FIXED };
   const skin = pack.skin;
   const mine = (k) => (theme ? `${look}:${k}` : k);
-  const missing = Object.keys(cards.CARDS).filter((k) => !pack.cards[k]);
+  // The Crown is only on the Road, and that isn't in C# yet (D-157; NEW-18 in the plan).
+  const all = Object.keys(cards.CARDS).filter((k) => k !== 'crown');
+  const missing = all.filter((k) => !pack.cards[k]);
   if (missing.length) throw new Error(`${look} has no cards ${missing.join(', ')}`);
   const table = skin?.table ?? hall.OLD_TABLE;
   const emblem = skin?.emblem ?? data.EMBLEM;
@@ -59,7 +61,7 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   const N = 120;
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const deck = {};
-  for (const [k, v] of Object.entries(pack.cards)) {
+  for (const [k, v] of Object.entries(pack.cards).filter(([k]) => all.includes(k))) {
     const mv = moves.MOVES[mine(k)];
     const tracks = {};
     for (const n of new Set(['all', ...v.parts.map((q) => q.n)])) {
@@ -110,7 +112,7 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
     }
     return calls;
   };
-  const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[mine(k)] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
+  const effects = Object.fromEntries(all.map((k) => [k, { quake: fx.QUAKE[mine(k)] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
 
   grid('crack', crack.crackRows(), { K: crack.CRACK.line, L: crack.CRACK.edge });
 

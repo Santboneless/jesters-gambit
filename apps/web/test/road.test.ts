@@ -1,0 +1,194 @@
+// The Road (D-157): one life, choices that a reload doesn't change, powers and the coin played again, and two windows.
+import { test, describe } from 'node:test';
+import assert from 'node:assert/strict';
+import { BOSS_ID, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
+import type { KeepsakeId } from '@wizard/game-engine';
+import { ROAD_LENGTH, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
+import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
+
+const NOTHING: Saved = { run: null, best: null, last: null };
+const reload = (s: Saved): Saved => readRuns(JSON.stringify(s));
+const begin = (seed: number): Run => { const r = startRun(NOTHING, 1000, seed); return choose(r, offerOf(r)[0]!); };
+/** A run that has everything (more than anybody can carry). */
+const everything = (seed: number, bosses = 0): Run => ({ ...startRun(NOTHING, 1000, seed), bosses, picked: bosses + 1, kit: KEEPSAKES.map((k) => k.id), life: 120 });
+
+/** Your move: whatever can be used is used, and the cards are played as a medium bot would, or (to lose) as badly as possible. */
+function play(f: Fight, well = true): Fight {
+  const rng = createRng(f.run.steps + 1);
+  const b = battleOf(f);
+  const go = (m: RoadMove): Fight => { const r = yourMove(f, m); assert.ok(r.ok, `${JSON.stringify(m)}: ${r.ok ? '' : r.error.message}`); return r.fight; };
+  if (b.lastChance) return go(b.can[0] ? { type: b.can[0] } : { type: 'take' });
+  const card = f.game.hands[YOU_ID]!.find((c) => c.kind === 'number' && c.id !== 'crown' && !f.game.hidden?.[YOU_ID]?.includes(c.id));
+  if (well) {
+    if (canUse(f, 'spyglass')) return go({ type: 'power', id: 'spyglass', target: BOSS_ID });
+    for (const id of ['fingers', 'sleeve'] as const) if (card && canUse(f, id)) return go({ type: 'power', id, cardId: card.id });
+    if (canUse(f, 'sand')) return go({ type: 'power', id: 'sand' });
+    if (canUse(f, 'thoughts')) return go({ type: 'power', id: 'thoughts', delta: f.game.bids[YOU_ID]! > 0 ? -1 : 1 });
+  }
+  const v = roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied);
+  if (!well && v.phase === 'bidding') {
+    const all = yourMove(f, { type: 'bid', bid: v.handSize });
+    return all.ok ? all.fight : go({ type: 'bid', bid: v.handSize - 1 });
+  }
+  if (!well && v.phase === 'playing') return go({ type: 'play', cardId: v.legalCardIds[0]! });
+  return go(chooseBotMove(v, 'medium', { rng, seen: cardsPlayedThisRound(f.game) })!);
+}
+/** Every table of a fight, from the deal to the end. */
+function tables(run: Run, well = true): Fight[] {
+  const all = [openFight(run, 'Ana')];
+  while (!battleOf(all.at(-1)!).winner) {
+    assert.ok(all.length < 3000, 'the fight does not end');
+    const f = all.at(-1)!;
+    const b = battleOf(f);
+    // Sometimes the coin, although it isn't the last chance.
+    if (well && !b.lastChance && b.can.includes('coin') && f.run.steps % 2) { const r = yourMove(f, { type: 'coin' }); assert.ok(r.ok); all.push(r.fight); continue; }
+    all.push(nextStep(f) ?? play(f, well));
+  }
+  return all;
+}
+const winner = (f: Fight) => battleOf(f).winner;
+const run = Array.from({ length: 20 }, (_, i) => begin(i)).find((r) => winner(tables(r).at(-1)!) === 'you')!;
+const won = tables(run);
+const lost = tables(run, false);
+
+describe('choosing', () => {
+  test('one of three before the first fight, and again after every win; nothing else counts', () => {
+    const start = startRun(NOTHING, 1000, 7);
+    assert.ok(choosing(start));
+    assert.deepEqual([start.life, start.kit], [ROAD.life, []]);
+    const [a] = offerOf(start);
+    const other = KEEPSAKES.find((k) => !offerOf(start).includes(k.id))!.id;
+    assert.equal(choose(start, other), start);
+    const next = choose(start, a!);
+    assert.deepEqual(next.kit, [a]);
+    assert.ok(!choosing(next));
+    assert.equal(choose(next, offerOf(next)[0]!), next);
+    // The same three after a reload.
+    assert.deepEqual(offerOf(reload({ ...NOTHING, run: start }).run!), offerOf(start));
+  });
+  test('a rest gives life back and nothing to carry; a heart gives more life at once', () => {
+    const tired: Run = { ...begin(1), bosses: 2, picked: 2, life: 60 };
+    const rested = choose(tired, 'rest');
+    assert.deepEqual([rested.life, rested.kit, choosing(rested)], [60 + ROAD.rest, tired.kit, false]);
+    assert.equal(choose({ ...tired, life: lifeWith(tired.kit) }, 'rest').life, lifeWith(tired.kit));
+    const seed = Array.from({ length: 200 }, (_, i) => i).find((s) => offerOf({ ...tired, seed: s }).includes('heart'))!;
+    const hearty = choose({ ...tired, seed }, 'heart');
+    assert.equal(hearty.life - tired.life, lifeWith(['heart']) - lifeWith([]));
+  });
+  test('after the third, the sixth and the ninth boss it is a treasure', () => {
+    for (const bosses of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
+      const r: Run = { ...begin(3), bosses, picked: bosses };
+      assert.ok(offerOf(r).every((id) => !!keepsake(id).treasure === treasureAt(bosses)), String(bosses));
+    }
+  });
+});
+
+describe('the run', () => {
+  test('a win: on to the next boss with the life that is left and a little more, and something to choose', () => {
+    const end = won.at(-1)!;
+    const b = battleOf(end);
+    const s = withFight(NOTHING, end);
+    assert.equal(s.run!.bosses, 1);
+    assert.equal(s.run!.life, Math.min(lifeWith(run.kit), b.you + ROAD.heal + (run.kit.includes('basket') ? ROAD.basket : 0)));
+    assert.ok(choosing(s.run!));
+    assert.equal(s.run!.damage, b.blows.reduce((n, x) => n + x.toBoss, 0));
+    assert.deepEqual([s.run!.moves, s.run!.steps, s.best], [[], 0, null]);
+    assert.notEqual(bossOf(s.run!)!.id, bossOf(run)!.id);
+    assert.notEqual(fightId(s.run!), fightId(run));
+    assert.equal(mostInARun(s), 1);
+  });
+  test('a loss ends it: best and last are kept, and the next run is a later one, whatever the clock says', () => {
+    const end = lost.at(-1)!;
+    assert.equal(winner(end), 'boss');
+    const s = withFight({ ...NOTHING, best: { bosses: 2, damage: 5 } }, end);
+    assert.deepEqual([s.run, s.best, s.last], [null, { bosses: 2, damage: 5 }, { ...scoreOf(end), began: run.began }]);
+    const first = withFight(NOTHING, end);
+    assert.deepEqual(first.best, scoreOf(end));
+    const again = startRun(first, 5, 9);
+    assert.ok(again.began > run.began);
+    assert.equal(wentOn(first, again), false);
+  });
+  test('the last boss of all ends the run as well', () => {
+    const last: Run = { ...everything(2, ROAD_LENGTH - 1), life: 400 };
+    assert.equal(bossOf(last)!.id, 'wizard');
+    const all = Array.from({ length: 12 }, (_, i) => tables({ ...last, seed: i }).at(-1)!);
+    const end = all.find((f) => winner(f) === 'you')!;
+    const s = withFight(NOTHING, end);
+    assert.equal(s.run, null);
+    assert.equal(s.best!.bosses, ROAD_LENGTH);
+  });
+  test('with everything in the bag, against every boss: a reload at any moment changes neither cards, bots, coin nor powers', () => {
+    const used = new Set<KeepsakeId>();
+    for (let bosses = 0; bosses < ROAD_LENGTH; bosses++) {
+      const all = tables(everything(40 + bosses, bosses));
+      for (const f of all) for (const u of f.used) used.add(u.id);
+      if (all.some((f) => f.rounds.some((r) => r.coin))) used.add('coin');
+      for (let i = 0; i < all.length - 1; i += 5) {
+        const s = reload(withFight(NOTHING, all[i]!));
+        assert.deepEqual(openFight(s.run!, 'Ana'), all[i], `boss ${bosses}, step ${i}`);
+      }
+    }
+    for (const id of ['spyglass', 'fingers', 'sleeve', 'sand', 'thoughts', 'coin'] as const) assert.ok(used.has(id), id);
+  });
+  test('what is used up stays used up: once in a fight, or once in a round', () => {
+    for (const all of [tables(everything(50)), tables(everything(51, 4))]) {
+      const last = all.at(-1)!;
+      for (const { id, round } of last.used) {
+        const same = last.used.filter((u) => u.id === id && (keepsake(id).per === 'fight' || u.round === round));
+        assert.equal(same.length, 1, id);
+      }
+      // The bots never see the Crown before it is played, nor what you see.
+      for (const f of all) assert.equal(getPlayerView(f.game, BOSS_ID).hand.some((c) => c.id === 'crown'), f.game.hands[BOSS_ID]!.some((c) => c.id === 'crown'));
+    }
+  });
+  test('a move that makes no sense is refused, and changes nothing', () => {
+    const f = openFight(begin(4), 'Ana');
+    for (const m of [{ type: 'coin' }, { type: 'hourglass' }, { type: 'take' }, { type: 'power', id: 'crown' }, { type: 'power', id: 'sleeve', cardId: 'H1' }, { type: 'power', id: 'spyglass', target: 'boss' }] as RoadMove[]) {
+      if (m.type === 'power' && f.run.kit.includes(m.id)) continue;
+      assert.equal(yourMove(f, m).ok, false, JSON.stringify(m));
+    }
+    const all: Fight = { ...f, run: { ...f.run, kit: ['spyglass'] } };
+    assert.equal(yourMove(all, { type: 'power', id: 'spyglass', target: YOU_ID }).ok, false);
+    assert.equal(yourMove(all, { type: 'power', id: 'spyglass' }).ok, false);
+  });
+  test('a decided fight can not be played again, neither after a reload nor in a second window', () => {
+    const over = reload(withFight(NOTHING, lost.at(-1)!));
+    const old = lost[10]!;
+    assert.ok(wentOn(over, old.run));
+    assert.equal(withFight(over, old), over);
+    const further = withFight(NOTHING, won.at(-1)!);
+    assert.equal(withFight(further, old), further);
+  });
+  test('two windows: whoever is behind takes over what the other one played or chose', () => {
+    const ahead = withFight(NOTHING, won.findLast((f) => f.run.moves.length === 5)!);
+    const behind = won.find((f) => f.run.moves.length === 3)!;
+    assert.ok(wentOn(ahead, behind.run));
+    assert.equal(withFight(ahead, behind), ahead);
+    assert.equal(wentOn(withFight(NOTHING, behind), ahead.run!), false);
+    const won1 = withFight(NOTHING, won.at(-1)!).run!;
+    assert.ok(wentOn({ ...NOTHING, run: choose(won1, 'rest') }, won1));
+    assert.equal(wentOn(NOTHING, behind.run), false); // where nothing can be saved, the game goes on
+  });
+});
+
+describe('what is saved', () => {
+  test('damaged data: what makes sense stays, and the fight goes on from the last good move', () => {
+    for (const raw of [null, '', 'null', '[]', '7', '{"run":5}', '{"run":{"began":1}}', '{"best":{"bosses":-1,"damage":2}}', '{"last":{"bosses":1,"damage":2}}']) assert.deepEqual(readRuns(raw), NOTHING);
+    const at = won.findLast((f) => f.run.moves.length === 4)!;
+    const saved = JSON.parse(JSON.stringify(withFight(NOTHING, at))) as { run: Record<string, unknown> };
+    const broken = (change: Record<string, unknown>) => readRuns(JSON.stringify({ ...saved, run: { ...saved.run, ...change } })).run!;
+    assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 'x' }, ...at.run.moves.slice(2)] }), 'Ana').run.moves.length, 2);
+    assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 0, move: { type: 'play', cardId: 'nothing' } }] }), 'Ana').run.moves.length, 2);
+    assert.deepEqual(broken({ kit: ['purse', 'purse', 'nonsense', 'heart', 'heart', 7] }).kit, ['purse', 'heart', 'heart']);
+    assert.equal(broken({ life: 1e9, kit: [] }).life, ROAD.life);
+    assert.equal(broken({ life: 0 }).life, 1);
+    assert.equal(broken({ picked: 99 }).picked, 1);
+    assert.equal(broken({ beads: -4 }).beads, 0);
+  });
+  test('bosses count more than damage, and an equal score is no new best', () => {
+    assert.ok(better({ bosses: 3, damage: 10 }, { bosses: 2, damage: 900 }));
+    assert.ok(better({ bosses: 2, damage: 11 }, { bosses: 2, damage: 10 }));
+    assert.ok(!better({ bosses: 2, damage: 10 }, { bosses: 2, damage: 10 }));
+    assert.equal(scoreText({ bosses: 1, damage: 40 }), '1 boss, 40 damage');
+  });
+});

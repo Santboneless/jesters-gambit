@@ -350,19 +350,25 @@ test('controller: options, numbers, sound and the long page of rules', async ({ 
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
 });
 
-test('controller: a boss run, from the solo page to the first bid (D-134)', async ({ browser }) => {
+test('controller: the Road, from the solo page over a keepsake to the first bid (D-157)', async ({ browser }) => {
   const page = await openPage(browser, {}, true);
   await page.goto(`${server.url}/#solo`);
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
   await wake(page);
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
   await press(page, 'down');
-  await expect(page.getByRole('button', { name: 'Start a run' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
   await press(page, 'bottom');
-  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await expect(page.getByRole('heading', { name: 'The Road' })).toBeVisible();
   await press(page, 'right');
-  await expect(page.getByRole('region', { name: 'Boss run' })).toBeVisible();
-  await page.getByRole('button', { name: 'Start a run' }).focus();
+  await expect(page.getByRole('region', { name: 'The Road' })).toBeVisible();
+  await page.getByRole('button', { name: 'Set out' }).focus();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.locator('.offer').first()).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.locator('.offer').nth(1)).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
   await press(page, 'bottom');

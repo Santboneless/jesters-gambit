@@ -1,0 +1,444 @@
+// The Road (D-157): from the solo page over a win to a loss, the keepsakes at the table, reloads, a second window, the smallest
+// phone and the keyboard. How a run goes and is kept: apps/web/test/road.test.ts; what each keepsake does:
+// packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
+import { expect, test } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import { YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
+import type { KeepsakeId } from '@wizard/game-engine';
+import type { ClassicClientAction } from '@wizard/shared-types';
+import { battleOf, choose, nextStep, offerOf, openFight, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
+import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
+import { startServer } from './server.ts';
+import type { TestServer } from './server.ts';
+import { SKIP, installSpeed, setSpeed } from './speed.ts';
+
+let server: TestServer;
+test.beforeEach(async ({}, info) => {
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
+});
+const open: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
+  await server.stop();
+});
+
+const NOTHING: Saved = { run: null, best: null, last: null };
+/** A browser profile past the title page, silent and without animations. `seed`: what the next run gets. */
+async function profile(browser: Browser, saved: Saved | null, seed = 1, opts: BrowserContextOptions = {}, look = 'medieval'): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
+  open.push(ctx);
+  await ctx.addInitScript(([saved, seed, look]) => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    sessionStorage.setItem('jg-entered', '1');
+    localStorage.setItem('jg-met-jester', '1');
+    localStorage.setItem('jg-look', look);
+    if (saved && !localStorage.getItem('jg-road')) localStorage.setItem('jg-road', JSON.stringify(saved));
+    crypto.getRandomValues = (<T extends ArrayBufferView | null>(a: T) => { (a as unknown as Uint32Array).fill(seed); return a; }) as typeof crypto.getRandomValues;
+  }, [saved, seed, look] as const);
+  return ctx;
+}
+async function newPage(ctx: BrowserContext, hash = '#road'): Promise<Page> {
+  const page = await ctx.newPage();
+  await installSpeed(page, SKIP);
+  await page.goto(`${server.url}/${hash}`);
+  return page;
+}
+
+/** What to play here: as a hard bot would, or as badly as possible (every trick bid, the first card played). Keepsakes are left in the bag. */
+function choice(f: Fight, well: boolean): ClassicClientAction {
+  const v = roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied);
+  if (v.phase === 'adjustBids') return { type: 'skipAdjust' };
+  if (well) {
+    const move = chooseBotMove(v, 'hard', { rng: createRng(f.run.steps), seen: cardsPlayedThisRound(f.game) })!;
+    return move.type === 'bid' ? { type: 'bid', bid: move.bid } : move; // no side bets: they take more than one click
+  }
+  if (v.phase !== 'bidding') return { type: 'play', cardId: v.legalCardIds[0]! };
+  const all: ClassicClientAction = { type: 'bid', bid: v.handSize };
+  return yourMove(f, all).ok ? all : { type: 'bid', bid: v.handSize - 1 };
+}
+/** The fight played to the end, or until `stop`; `before`: as it stood before your last move. */
+function playOut(run: Run, well: boolean, stop: (f: Fight) => boolean = () => false): { end: Fight; before: Fight } {
+  let end = openFight(run, 'You');
+  let before = end;
+  while (!battleOf(end).winner && !stop(end)) {
+    const next = nextStep(end);
+    if (next) { end = next; continue; }
+    before = end;
+    const move: RoadMove = battleOf(end).lastChance ? { type: 'take' } : choice(end, well);
+    const r = yourMove(end, move);
+    if (!r.ok) throw new Error(r.error.message);
+    end = r.fight;
+  }
+  return { end, before };
+}
+/** A run at the beginning of a fight, with this in the bag. */
+const ready = (seed: number, more: Partial<Run> = {}): Run => { const r = startRun(NOTHING, 1, seed); return { ...r, picked: (more.bosses ?? 0) + 1, ...more, life: more.life ?? lifeWith(more.kit ?? []) }; };
+/** The first seed for which this is true. */
+const seedFor = (is: (seed: number) => boolean): number => Array.from({ length: 400 }, (_, i) => i + 1).find(is)!;
+/** The first choice, always the first of the three. */
+const setOut = (seed: number): Run => { const r = startRun(NOTHING, 1, seed); return choose(r, offerOf(r)[0]!); };
+/** The first fight is won by playing well, the second lost by playing badly, both without dice and without anything to use. */
+const SEED = seedFor((seed) => {
+  if (keepsake(offerOf(startRun(NOTHING, 1, seed))[0]!).use) return false;
+  const first = playOut(setOut(seed), true).end;
+  if (first.dice || battleOf(first).winner !== 'you') return false;
+  const next = withFight(NOTHING, first).run!;
+  if (keepsake(offerOf(next)[1]!).use) return false;
+  const second = playOut(choose(next, offerOf(next)[1]!), false).end;
+  return !second.dice && battleOf(second).winner === 'boss';
+});
+
+const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-road') ?? 'null') as Saved);
+/** Plays the fight in the page, one move at a time, until it is decided (or `moves` of yours are made). */
+async function play(page: Page, well: boolean, moves = Infinity): Promise<void> {
+  const result = page.locator('.run-result');
+  for (let n = 0; n < moves; n++) {
+    const next = page.locator('.next-round-btn');
+    const turn = page.locator('.prompt button.bid').or(page.locator('.hand .cardbtn.legal')).or(page.getByRole('button', { name: /^Decline/ }));
+    await expect(result.or(next).or(turn).first()).toBeVisible({ timeout: 30_000 });
+    if (await result.isVisible()) return;
+    if (await next.isVisible()) { await next.click(); n--; continue; }
+    const f = openFight((await kept(page)).run!, 'You');
+    if (currentPlayerId(f.game) !== YOU_ID) { n--; continue; }
+    const move = choice(f, well);
+    if (move.type === 'bid') await page.locator('.prompt').getByRole('button', { name: String(move.bid), exact: true }).click();
+    else if (move.type === 'play') await page.locator('.hand .cardbtn').nth(sortHand(getPlayerView(f.game, YOU_ID).hand).findIndex((c) => c.id === move.cardId)).click();
+    else if (move.type === 'skipAdjust') await page.getByRole('button', { name: /^Decline/ }).click();
+    await expect.poll(async () => { const s = await kept(page); return s.run?.began === f.run.began && s.run.bosses === f.run.bosses && s.run.moves.length <= f.run.moves.length; }, { intervals: [20] }).toBe(false);
+  }
+}
+const panel = (page: Page) => page.getByRole('region', { name: 'The Road' });
+const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, ...(typeof name === 'string' ? { exact: true } : {}) });
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+const offers = (page: Page) => page.locator('.offer');
+const bag = (page: Page) => page.getByRole('list', { name: 'What you carry' });
+
+test('from the solo page over a win to a loss: a keepsake before every fight, saved after every move, best and last kept', { tag: '@quick' }, async ({ browser }) => {
+  const page = await newPage(await profile(browser, null, SEED), '#solo');
+  await panel(page).getByRole('button', { name: 'Set out' }).click();
+  await button(page, 'Set out').click();
+  await expect(offers(page)).toHaveCount(3);
+  await expect(button(page, /^Rest instead/)).toHaveCount(0); // nobody is tired yet
+  const [first] = offerOf(startRun(NOTHING, 1, SEED));
+  await expect(offers(page).first()).toContainText(keepsake(first!).name);
+  await offers(page).first().click();
+  await expect(bag(page).getByRole('button', { name: keepsake(first!).name })).toBeVisible();
+  await button(page, 'Fight').click();
+  await play(page, true, 2);
+
+  // In the middle of the fight: the Menu says that it is kept, and it is.
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await expect(page.getByRole('button', { name: 'Restart battle' })).toHaveCount(0);
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await expect(page.getByRole('dialog')).toContainText('Your run is kept.');
+  const { moves } = (await kept(page)).run!;
+  await page.reload();
+  await expect(page.locator('.round')).toBeVisible();
+  expect((await kept(page)).run!.moves.slice(0, moves.length)).toEqual(moves);
+
+  await play(page, true);
+  await expect(page.locator('.run-result')).toContainText(/So far: 1 boss, \d+ damage/);
+  const run = (await kept(page)).run!;
+  // Another boss than the one of the story, so it doesn't count there.
+  expect(await page.evaluate(() => localStorage.getItem('jg-bosses'))).toBeNull();
+  await button(page, 'Choose a keepsake').click();
+  await expect(page.locator('.life-line')).toContainText(`${run.life} of ${lifeWith(run.kit)} life`);
+  await expect(page.getByRole('list', { name: '1 of 10 bosses beaten' }).locator('.beaten')).toHaveCount(1);
+
+  // Stop, and go on later: the same three.
+  const three = await offers(page).allTextContents();
+  await button(page, 'Stop for today').click();
+  await expect(panel(page)).toContainText(`On the way: 1 boss, ${run.damage} damage`);
+  await button(page, 'Walk on').click();
+  expect(await offers(page).allTextContents()).toEqual(three);
+  await offers(page).nth(1).click();
+  await button(page, 'Fight').click();
+  await play(page, false);
+
+  await expect(page.locator('.run-result')).toContainText('Your road ends here: 1 boss');
+  await expect(page.locator('.run-result')).toContainText('Your best so far.');
+  const after = await kept(page);
+  expect(after.run).toBeNull();
+  expect(after.last).toMatchObject(after.best!);
+  await page.goto(`${server.url}/#solo`);
+  await expect(panel(page)).toContainText('Best and last: 1 boss');
+});
+
+test('what you use yourself: the Spyglass, a swapped card, one more trick, and new cards for everybody', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['spyglass', 'sleeve', 'thoughts', 'sand', 'crown', 'fingers'];
+  // Somebody else leads the first trick, so that your bid can still be changed after the others have begun.
+  const seed = seedFor((s) => { const f = playOut(ready(s, { kit }), true, (x) => x.game.phase === 'playing' && currentPlayerId(x.game) === YOU_ID && !x.game.completedTricks.length).end; return f.game.currentTrick.length > 0 && f.game.bids[YOU_ID]! < 3; });
+  const page = await newPage(await profile(browser, { ...NOTHING, run: ready(seed, { kit }) }));
+  await button(page, 'Fight').click();
+  await page.locator('.prompt button.bid:enabled').first().waitFor();
+  const now = async () => openFight((await kept(page)).run!, 'You');
+
+  // The Crown lies in your hand, and the dialog doesn't take it.
+  await expect(page.locator('.hand').getByRole('button', { name: /^The Crown/ })).toBeVisible();
+  await button(page, 'Wide Sleeve').click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByRole('button', { name: /^The Crown/ })).toBeDisabled();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(button(page, 'Wide Sleeve')).toBeEnabled();
+
+  const before = (await now()).game.hands[YOU_ID]!.map((c) => c.id);
+  await button(page, 'Wide Sleeve').click();
+  await dialog.locator('.cardbtn:enabled').first().click();
+  await expect(button(page, 'Wide Sleeve, used')).toBeDisabled();
+  expect((await now()).game.hands[YOU_ID]!.filter((c) => !before.includes(c.id))).toHaveLength(1);
+
+  await button(page, 'Handful of Sand').click();
+  await expect(button(page, 'Handful of Sand, used')).toBeDisabled();
+  expect((await now()).game.hands[YOU_ID]!.filter((c) => before.includes(c.id) && c.id !== 'crown').length).toBeLessThan(2);
+  await page.locator('.prompt button.bid:enabled').first().waitFor({ timeout: 30_000 });
+
+  await button(page, 'Spyglass').click();
+  const { game } = await now();
+  const boss = game.players.find((p) => p.id === 'boss')!;
+  await dialog.getByRole('button', { name: boss.name }).click();
+  await expect(page.locator('.seat[data-seat="boss"] .seat-hidden .mcard')).toHaveCount(3);
+  await expect(page.locator('.seat[data-seat="boss"] .seat-hidden')).toHaveAttribute('aria-label', `${boss.name} holds:`);
+
+  await page.locator('.prompt button.bid[data-n="1"]').click();
+  await expect(button(page, 'Second Thoughts')).toBeEnabled({ timeout: 30_000 });
+  await button(page, 'Second Thoughts').click();
+  await dialog.getByRole('button', { name: 'One more: 2' }).click();
+  await expect(page.locator('.bar .bid-meter, .topbar').first()).toContainText(/Bids/);
+  expect((await now()).game.bids[YOU_ID]).toBe(2);
+  // After a reload everything is as it was: used, seen, changed.
+  await page.reload();
+  await expect(button(page, 'Second Thoughts, used')).toBeDisabled();
+  await expect(page.locator('.seat[data-seat="boss"] .seat-hidden .mcard').first()).toBeVisible();
+  expect((await now()).game.bids[YOU_ID]).toBe(2);
+});
+
+test('after a round: the coin and the hourglass can turn the last one, and giving up is final', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['coin', 'hourglass'];
+  // Badly played with little life: this round would be the last.
+  const run = ready(seedFor((s) => battleOf(playOut(ready(s, { kit, life: 12 }), false, (f) => battleOf(f).lastChance).end).lastChance), { kit, life: 12 });
+  const { before } = playOut(run, false, (f) => battleOf(f).lastChance);
+  const saved: Saved = { ...NOTHING, run: before.run };
+  const last = async () => {
+    const page = await newPage(await profile(browser, saved));
+    await play(page, false, 1);
+    await expect(page.locator('.last-chance')).toBeVisible({ timeout: 30_000 });
+    await expect(page.locator('.next-round-btn')).toHaveCount(0);
+    return page;
+  };
+  const glass = await last();
+  await button(glass, 'It never happened').click();
+  await expect(glass.locator('.coin-says')).toHaveText('This round never happened.');
+  await expect(glass.locator('.life.you .life-num')).toContainText('12');
+  await expect(glass.locator('.next-round-btn')).toBeVisible();
+
+  const coin = await last();
+  await button(coin, /^Double or nothing/).click();
+  const says = coin.locator('.coin-says');
+  const f = openFight((await kept(coin)).run ?? before.run, 'You');
+  if (f.rounds.at(-1)?.coin === 'nothing') await expect(says).toContainText('Nothing!');
+  else await expect(says).toContainText('Double.');
+
+  const page = await last();
+  await button(page, 'Give up').click();
+  await expect(page.locator('.run-result')).toContainText('Your road ends here');
+  expect((await kept(page)).run).toBeNull();
+});
+
+test('one life: a reload before the last card ends the same way, and a second window can not play on', async ({ browser }) => {
+  const before = playOut(ready(SEED + 1, { life: 20 }), false).before.run;
+  const best = { bosses: 4, damage: 500 };
+  const ctx = await profile(browser, { ...NOTHING, run: before, best });
+  const page = await newPage(ctx);
+  const other = await newPage(ctx);
+  await page.reload();
+  await expect(other.locator('.hand .cardbtn.legal').first()).toBeVisible();
+  await play(page, false);
+  await expect(page.locator('.run-result')).toContainText('Your road ends here: 0 bosses');
+  await expect(page.locator('.run-result')).toContainText('Your best: 4 bosses, 500 damage');
+
+  await other.locator('.hand .cardbtn.legal').first().click();
+  await expect(other.getByRole('status').filter({ hasText: 'This run went on in another window.' })).toBeVisible();
+  await expect(button(other, 'Set out')).toBeVisible();
+  expect((await kept(other)).run).toBeNull();
+
+  // A new run in one window; the other one notices, and doesn't begin a second one or choose twice.
+  await button(page, 'New run').click();
+  await button(page, 'Set out').click();
+  await button(other, 'Set out').click();
+  await expect(other.getByRole('status').filter({ hasText: 'This run went on in another window.' })).toBeVisible();
+  await offers(page).first().click();
+  await offers(other).nth(1).click();
+  await expect(button(other, 'Fight')).toBeVisible();
+  expect((await kept(other)).run!.kit).toHaveLength(1);
+  expect((await kept(other)).best).toEqual(best);
+});
+
+for (const look of ['medieval', 'clockwork']) {
+  test(`the Road on the smallest phone, by touch (${look}): every page fits, and the third win brings its achievement`, async ({ browser }) => {
+    // Eleven things in the bag, four of them to use: more than anybody has after two bosses.
+    const kit: KeepsakeId[] = ['heart', 'purse', 'soup', 'net', 'beads', 'salt', 'hat', 'spyglass', 'sleeve', 'thoughts', 'sand'];
+    const more = { kit, bosses: 2, damage: 300 };
+    const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.dice && f.rounds.length < 5 && battleOf(f).winner === 'you'; });
+    const { before } = playOut(ready(seed, more), true);
+    const ctx = await profile(browser, { ...NOTHING, run: { ...before.run, moves: [], steps: 0 } }, 1, { viewport: { width: 320, height: 568 }, hasTouch: true }, look);
+    const page = await newPage(ctx, '#solo');
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await button(page, 'Walk on').tap();
+    await expect(page.locator('.way .beaten')).toHaveCount(2);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await page.setViewportSize({ width: 568, height: 320 }); // at the table a phone lies on its side (D-141)
+    await button(page, 'Fight').tap();
+    await page.locator('.prompt button.bid:enabled').first().waitFor();
+    // What you carry and what you can use: all of it in sight, big enough to tap, and nothing lies on your cards or the bids.
+    const box = (sel: string) => page.locator(sel).evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, right: r.right, bottom: r.bottom }; }));
+    const cards = await box('.hand .cardbtn');
+    const bids = await box('.prompt button.bid');
+    const [keeps, powers] = [await box('.keep'), await box('.power')];
+    expect(keeps).toHaveLength(7);
+    expect(powers).toHaveLength(4);
+    for (const b of [...keeps, ...powers]) {
+      expect(b.x >= 0 && b.right <= 568 && b.bottom <= 320, JSON.stringify(b)).toBe(true);
+      for (const c of [...cards, ...bids]) expect(b.right <= c.x + 1 || b.x >= c.right - 1 || b.bottom <= c.y + 1 || b.y >= c.bottom - 1, JSON.stringify([b, c])).toBe(true);
+    }
+    for (const b of powers) expect(b.right - b.x).toBeGreaterThanOrEqual(36);
+    await page.evaluate((run) => localStorage.setItem('jg-road', JSON.stringify({ run, best: null, last: null })), before.run);
+    await page.reload();
+    await page.locator('.hand .cardbtn.legal').first().waitFor();
+    await play(page, true);
+    await expect(page.locator('.run-result')).toContainText('So far: 3 bosses');
+    await expect(page.getByRole('region', { name: /^New achievement/ })).toBeVisible();
+    expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('jg-achievements') ?? '{}').have))).toContain('run');
+    expect(await page.locator('.overlay-panel').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    await button(page, 'To the treasure').tap();
+    for (const [width, height] of [[568, 320], [320, 568]] as const) {
+      await page.setViewportSize({ width, height });
+      await expect(offers(page)).toHaveCount(3);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+      await expect(offers(page).first()).toBeInViewport({ ratio: 0.99 });
+    }
+    await expect(page.getByRole('heading', { name: 'A treasure' })).toBeVisible();
+  });
+}
+
+for (const [w, h] of [[1366, 768], [1366, 625], [844, 390], [667, 331]] as const) {
+  test(`seven cards and a full bag at ${w} x ${h}: nothing lies on the cards, the bids or the plates`, async ({ browser }) => {
+    const kit: KeepsakeId[] = ['heart', 'purse', 'soup', 'net', 'beads', 'salt', 'coat', 'crown', 'magpie', 'hat', 'spyglass', 'sleeve', 'thoughts', 'sand', 'fingers'];
+    // The fifth round, on your turn to bid; a boss without a rule of its own.
+    const at = (f: Fight) => f.game.round === 5 && f.game.phase === 'bidding' && currentPlayerId(f.game) === YOU_ID;
+    const seed = seedFor((s) => { const r = ready(s, { kit, bosses: 6, life: 190 }); const f = playOut(r, true, at).end; return at(f); });
+    const { end } = playOut(ready(seed, { kit, bosses: 6, life: 190 }), true, at);
+    const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }, 1, { viewport: { width: w, height: h }, hasTouch: h < 500 }));
+    await expect(page.locator('.hand .cardbtn')).toHaveCount(7);
+    await page.locator('.prompt button.bid:enabled').first().waitFor();
+    const over = await page.evaluate(() => {
+      const box = (e: Element) => e.getBoundingClientRect();
+      const mine = [...document.querySelectorAll('.keep, .power')];
+      const others = [...document.querySelectorAll('.hand .cardbtn, .prompt button, .action-main h2, .seat')];
+      return mine.flatMap((m) => others.filter((o) => { const [a, b] = [box(m), box(o)]; return a.right > b.left + 1 && a.left < b.right - 1 && a.bottom > b.top + 1 && a.top < b.bottom - 1; }).map((o) => `${m.className} on ${o.className || o.textContent}`));
+    });
+    expect(over).toEqual([]);
+    for (const b of await page.locator('.keep, .power').all()) await expect(b).toBeInViewport({ ratio: 0.99 });
+  });
+}
+
+for (const older of [false, true]) test(`where nothing can be saved, a run still goes on from boss to boss${older ? ', also over an older save' : ''}`, async ({ browser }) => {
+  const ctx = await profile(browser, null, SEED);
+  await ctx.addInitScript((older) => {
+    const get = Storage.prototype.getItem;
+    // Storage that is full, with what was saved before; or no storage at all, as in some private windows.
+    if (older) localStorage.setItem('jg-road', JSON.stringify({ run: null, best: { bosses: 4, damage: 500 }, last: { bosses: 2, damage: 90, began: 1 } }));
+    Storage.prototype.setItem = function () { throw new Error('full'); };
+    if (!older) Storage.prototype.getItem = function (k) { if (k === 'jg-road') throw new Error('blocked'); return get.call(this, k); };
+  }, older);
+  const page = await newPage(ctx);
+  await button(page, 'Set out').click();
+  await offers(page).first().click();
+  await button(page, 'Fight').click();
+  // Played from the same seed here, because there is nothing to read in the page.
+  let f = openFight(setOut(SEED), 'You');
+  while (!battleOf(f).winner) {
+    const next = nextStep(f);
+    if (next) {
+      if (f.game.phase === 'roundOver') await page.locator('.next-round-btn').click();
+      f = next;
+      continue;
+    }
+    const move = choice(f, true);
+    if (move.type === 'bid') await page.locator('.prompt').getByRole('button', { name: String(move.bid), exact: true }).click();
+    else if (move.type === 'play') {
+      const i = sortHand(getPlayerView(f.game, YOU_ID).hand).findIndex((c) => c.id === move.cardId);
+      await expect(page.locator('.hand .cardbtn')).toHaveCount(getPlayerView(f.game, YOU_ID).hand.length);
+      await page.locator('.hand .cardbtn').nth(i).click();
+    } else if (move.type === 'skipAdjust') await page.getByRole('button', { name: /^Decline/ }).click();
+    const r = yourMove(f, move);
+    if (!r.ok) throw new Error(r.error.message);
+    f = r.fight;
+  }
+  await button(page, 'Choose a keepsake').click();
+  await offers(page).first().click();
+  await button(page, 'Fight').click();
+  await expect(page.locator('.battle-bar')).toBeVisible();
+  // The page still knows all of it.
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /leave/i }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(panel(page)).toContainText('On the way: 1 boss');
+});
+
+test('by keyboard, with the entrances: a key skips each of them, P goes from one thing you can use to the next', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['sand', 'sleeve'];
+  const seed = seedFor((s) => { const f = playOut(ready(s, { kit }), true).end; return !f.dice && battleOf(f).winner === 'you'; });
+  const { before } = playOut(ready(seed, { kit }), true);
+  const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
+  await page.locator('.hand .cardbtn.legal').first().waitFor();
+  await play(page, true);
+  await expect(button(page, 'Choose a keepsake')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(offers(page).first()).toBeFocused();
+  await page.keyboard.press('ArrowRight');
+  await expect(offers(page).nth(1)).toBeFocused();
+  await setSpeed(page, 1);
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.be')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.be')).toHaveCount(0);
+  await expect(button(page, 'Fight')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.vs')).toBeVisible();
+  await page.keyboard.press('Enter');
+  await expect(page.locator('.vs')).toHaveCount(0);
+  await expect(page.locator('.round')).toContainText('Round 1');
+  await setSpeed(page, SKIP);
+  await expect(page.locator('.prompt button.bid:enabled').first()).toBeFocused({ timeout: 30_000 });
+  await page.keyboard.press('p');
+  await expect(button(page, 'Handful of Sand')).toBeFocused();
+  await page.keyboard.press('p');
+  await expect(button(page, 'Wide Sleeve')).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('1');
+  await expect(page.locator('.prompt button.bid[data-n="1"]')).toBeFocused();
+});
+
+test('after the nine somebody else is waiting, and beating them all is the end of the Road', async ({ browser }) => {
+  const wins = (bosses: number) => {
+    const more = { bosses, damage: 900, kit: ['heart', 'crown', 'beads', 'purse', 'salt', 'thumb'] as KeepsakeId[] };
+    return playOut(ready(seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.dice && battleOf(f).winner === 'you'; }), more), true).before.run;
+  };
+  const page = await newPage(await profile(browser, { ...NOTHING, run: wins(8) }));
+  await play(page, true);
+  await button(page, 'To the treasure').click();
+  await offers(page).first().click();
+  await page.getByRole('button', { name: /^Face/ }).click();
+  await expect(page.getByRole('heading', { name: /^The Sorcerer/ })).toBeVisible();
+  await expect(page.locator('.way .beaten')).toHaveCount(9);
+
+  const last = await newPage(await profile(browser, { ...NOTHING, run: wins(9) }));
+  await play(last, true);
+  await expect(last.locator('.run-result')).toContainText('You have walked the whole Road: 10 bosses');
+  await button(last, 'New run').click();
+  await expect(button(last, 'Set out')).toBeVisible();
+});

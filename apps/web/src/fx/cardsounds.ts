@@ -469,6 +469,16 @@ export const SCORES: Record<string, (s: Snd) => void> = {
     s.voice(s.hit, 330, [165, 208, 180, 120], { vol: 0.5, mouth: ['a', 'a', 'o'], size: 1.12, rough: 0.35, rate: 47, breath: 0.15, env: [0.7, 1, 0.8, 0.3, 0] });
     for (let i = 0; i < 6; i++) s.coin(s.hit + 160 + i * 70, 0.05, rnd(-0.5, 0.5));
   },
+  // The Crown (the Road): a spring, a glitter while it turns, then a short fanfare and falling gold
+  crown: (s) => {
+    s.tone(s.f(0.2), 190, [semi(s.maj, -12), semi(s.maj, 5)], { vol: 0.26 });
+    s.noise(s.f(0.24), s.f(0.24), { f: [900, 2400, 1300], q: 0.8, vol: 0.18, env: SWELL });
+    for (let i = 0; i < 5; i++) s.coin(s.f(0.28) + i * 60, 0.03, rnd(-0.4, 0.4));
+    s.brass(s.hit, 150, s.maj, [0, 4, 7], 0.22);
+    s.brass(s.hit + 160, 620, s.maj, [-12, 4, 7, 12, 16], 0.26);
+    s.thud(s.hit, 0.8, 0.5);
+    for (let i = 0; i < 8; i++) s.coin(s.hit + 120 + i * 65, 0.05, rnd(-0.6, 0.6));
+  },
   // Dragon: a long breath in, then the roar and the river of fire for exactly as long as it burns
   13: (s) => {
     const to = s.f(0.79);
@@ -691,7 +701,7 @@ export const SCORES: Record<string, (s: Snd) => void> = {
  * Balance between the cards, measured as a small speaker plays them (nothing below 220 Hz): from the Gnome up to the
  * Titan 5 dB louder, the Sorcerer loudest.
  */
-export const LEVEL: Record<string, number> = { 1: 0.66, 2: 0.69, 3: 0.83, 4: 0.72, 5: 0.55, 6: 0.66, 7: 0.59, 8: 0.59, 9: 0.56, 10: 0.46, 11: 0.69, 12: 0.57, 13: 0.48, 14: 0.7, 15: 0.57, 16: 0.57, 17: 0.6, 18: 0.66, 19: 0.5, 20: 0.66, 21: 0.69, 22: 0.52, 23: 0.77, 24: 0.77, 25: 0.66, 26: 1.25, 27: 0.8, 28: 0.92, 29: 0.71, 30: 0.46, wizard: 0.67, jester: 0.77 };
+export const LEVEL: Record<string, number> = { crown: 0.6, 1: 0.66, 2: 0.69, 3: 0.83, 4: 0.72, 5: 0.55, 6: 0.66, 7: 0.59, 8: 0.59, 9: 0.56, 10: 0.46, 11: 0.69, 12: 0.57, 13: 0.48, 14: 0.7, 15: 0.57, 16: 0.57, 17: 0.6, 18: 0.66, 19: 0.5, 20: 0.66, 21: 0.69, 22: 0.52, 23: 0.77, 24: 0.77, 25: 0.66, 26: 1.25, 27: 0.8, 28: 0.92, 29: 0.71, 30: 0.46, wizard: 0.67, jester: 0.77 };
 
 /** Makes the noise, crackle and room ahead of time, so the first card doesn't have to wait for them. */
 export function warmUp() {

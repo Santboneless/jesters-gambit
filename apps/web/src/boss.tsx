@@ -24,7 +24,7 @@ import {
   currentPlayerId,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, RoundResult } from '@wizard/game-engine';
+import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
@@ -243,8 +243,8 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
   /** The greeting it came with. */
   said?: string;
   boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
-  /** On a boss run (D-134): how it stands, instead of the choice of a difficulty, and what the way back is called. */
-  run?: { head: ReactNode; back: string };
+  /** On the Road (D-157): how the run stands, instead of the choice of a difficulty, the words about life, and what the way back is called. */
+  run?: { head: ReactNode; life: ReactNode; back: string };
   /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
@@ -270,7 +270,7 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
         {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}
-        <p><b>Life</b>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</p>
+        <p><b>Life</b>{run?.life ?? <>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</>}</p>
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         {onLevel && <LevelPicker level={level} onChange={onLevel} />}
         <div className="row setup-actions">
@@ -375,8 +375,24 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   );
 }
 
-/** The table of a battle as it stands, for the story and for a boss run (D-134), which keep their battles in their own ways. */
-export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, note, end, tip, run, onRules }: {
+/** What is different at the table of a fight on the Road (D-157, roadpage.tsx). */
+export type RoadParts = {
+  /** With what the keepsakes did. */
+  battle: Battle;
+  /** The life you came with. */
+  from: number;
+  see: (v: PlayerView) => PlayerView;
+  open?: ReadonlySet<string>;
+  beside: { left: ReactNode; right: ReactNode };
+  /** Instead of the first page of the rules of a battle. */
+  tips: readonly RuleTip[];
+  /** Under the results of a round: what it did, and what comes next. */
+  result: ReactNode;
+  next: ReactNode;
+};
+
+/** The table of a battle as it stands, for the story and for the Road, which keep their battles in their own ways. */
+export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, note, end, run, road, onRules }: {
   boss: Boss; level: Difficulty;
   /** Of this battle, for the statistics. */
   id: string;
@@ -389,26 +405,26 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
   /** When the battle is over: what stands with the results, and the buttons below them, which stay in sight. */
   note?: ReactNode;
   end: ReactNode;
-  /** One more page of rules. */
-  tip?: RuleTip;
-  /** On a boss run: the bosses beaten in it, this one included as soon as it is. */
+  /** On the Road: the bosses beaten on it, this one included as soon as it is. */
   run?: number;
+  road?: RoadParts;
   onRules: OpenRules;
 }) {
   const diceWinner = dice ? (game.duel?.winner ?? null) : null;
-  const battle = battleState(boss, game.history, diceWinner);
+  const battle = road?.battle ?? battleState(boss, game.history, diceWinner);
   const over = battle.winner !== null;
   useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
 
   // The names go with the look, also when it is changed during the battle.
   const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
-  const seen = getPlayerView(game, YOU_ID);
+  const plain = getPlayerView(game, YOU_ID);
+  const seen = road ? road.see(plain) : plain;
   const full = { ...seen, players: seen.players.map((p) => ({ ...p, name: cast[p.id] ?? p.name })) };
   // A battle ends when it is decided, whatever the card game would still do (more rounds, a dice duel for the points).
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: dice ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
   const by = dice ? ', by the dice' : '';
-  const tips = [...battleTips(boss, level), ...(tip ? [tip] : [])];
+  const tips = road ? [...road.tips, ...battleTips(boss, level).slice(1)] : battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);
@@ -422,14 +438,15 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{ ...menu, onRules: () => onRules('base'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
-      banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
+      banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
       {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: (won || note) && <div className="battle-end">{won && <Stars n={battleStars(battle)} />}{note}</div> } } : {})}
       aloud={`Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`}
-      resultNote={<Damage battle={battle} boss={boss} />}
-      roundOverExtra={
+      resultNote={road?.result ?? <Damage battle={battle} boss={boss} />}
+      {...(road ? { beside: road.beside, ...(road.open ? { open: road.open } : {}), endless: true } : {})}
+      roundOverExtra={road?.next ??
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
           Next round: deal {game.round + 1} cards
         </button>
@@ -454,54 +471,59 @@ function Damage({ battle, boss }: { battle: Battle; boss: Boss }) {
   );
 }
 
-/** What the boss has to say about a round. */
-function remark(boss: Boss, history: readonly RoundResult[]): keyof BossLines {
-  const now = battleState(boss, history);
-  if (now.draw) return 'miss';
-  if (now.winner) return now.winner === 'you' ? 'lose' : 'win';
-  const before = battleState(boss, history.slice(0, -1));
-  const low = boss.life.boss * 0.3;
-  if (now.boss <= low && before.boss > low) return 'low';
-  const r = history.at(-1)!;
-  if ((r.scoreDelta[YOU_ID] ?? 0) < 0) return 'youMiss';
-  return (r.scoreDelta[BOSS_ID] ?? 0) < 0 ? 'miss' : 'hit';
+/** What the boss has to say about the last of these blows. */
+function remark(battle: Battle, blows: readonly Blows[], history: readonly RoundResult[]): keyof BossLines {
+  const all = blows.length === battle.blows.length;
+  if (all && battle.draw) return 'miss';
+  if (all && battle.winner) return battle.winner === 'you' ? 'lose' : 'win';
+  const now = blows.at(-1)!;
+  const before = blows.at(-2)?.boss ?? battle.max.boss;
+  const low = battle.max.boss * 0.3;
+  if (now.boss <= low && before > low) return 'low';
+  // The coin or the hourglass (the Road): it is only about you.
+  if (blows.at(-2)?.round === now.round) return now.toYou > 0 ? 'hit' : 'miss';
+  const r = history.find((h) => h.round === now.round);
+  if ((r?.scoreDelta[YOU_ID] ?? 0) < 0) return 'youMiss';
+  return (r?.scoreDelta[BOSS_ID] ?? 0) < 0 ? 'miss' : 'hit';
 }
 
 /**
  * Both life bars above the table, the boss's face between them, right above its seat. It speaks from there: at the start
- * and after every round. `history`: the rounds whose result may be seen by now.
+ * and after every round. `history`: the rounds whose result may be seen by now. `from`: the life you came with.
  */
-function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
-  boss: Boss; yourName: string; history: readonly RoundResult[]; dice: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
+function BattleBar({ boss, yourName, battle, from, history, dice, tips, onRise, onPin }: {
+  boss: Boss; yourName: string; battle: Battle; from: number; history: readonly RoundResult[]; dice: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
 }) {
-  // How many rounds the bars show. It only ever goes up, one blow at a time, so no blow is shown twice.
-  const [shown, setShown] = useState(history.length);
-  const [say, setSay] = useState<{ id: number; text: string } | null>(() => (history.length ? null : { id: 0, text: pick(boss.lines.greet) }));
+  const blows = battle.blows.filter((b) => b.round <= history.length);
+  // How many blows the bars show. It only ever goes up, so no blow is shown twice.
+  const [shown, setShown] = useState(blows.length);
+  const [say, setSay] = useState<{ id: number; text: string } | null>(() => (blows.length ? null : { id: 0, text: pick(boss.lines.greet) }));
   /** The blow whose numbers are floating up now. */
-  const [blow, setBlow] = useState<(Blows & { fallen?: boolean }) | null>(null);
+  const [blow, setBlow] = useState<(Blows & { n: number; mended?: number; fallen?: boolean }) | null>(null);
   const later = useTimers();
   useEffect(() => {
-    if (history.length <= shown) return;
+    if (blows.length <= shown) return;
     // A moment's delay: the summary comes up first.
     const t = setTimeout(() => {
-      const b = battleState(boss, history);
-      const last = b.blows.at(-1)!;
-      setShown(history.length);
-      setSay({ id: history.length, text: pick(boss.lines[remark(boss, history)]) });
-      setBlow({ ...last, ...(last.rose ? { fallen: true } : {}) });
+      const last = blows.at(-1)!;
+      setShown(blows.length);
+      setSay({ id: blows.length, text: pick(boss.lines[remark(battle, blows, history)]) });
+      const n = blows.length;
+      setBlow({ ...last, n, ...(last.rose ? { fallen: true } : {}) });
       if (last.toBoss + last.toYou > 0) play('chip', { delay: 120 });
       // Second life: the bar runs empty first, then he rises and it fills again.
       if (last.rose) {
         later(onRise, 900);
-        later(() => setBlow((x) => (x?.round === last.round ? { ...x, fallen: false } : x)), 900 + 1500);
+        later(() => setBlow((x) => (x?.n === n ? { ...x, fallen: false } : x)), 900 + 1500);
       }
-      later(() => setBlow((x) => (x?.round === last.round ? null : x)), last.rose ? 4500 : 1900);
+      later(() => setBlow((x) => (x?.n === n ? null : x)), last.rose ? 4500 : 1900);
     }, 80);
     return () => clearTimeout(t);
-  }, [history.length, shown]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [blows.length, shown]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const b = battleState(boss, history.slice(0, shown), dice);
-  const ended = b.winner !== null;
+  const at = blows[shown - 1];
+  const b = { you: at?.you ?? from, boss: at?.boss ?? battle.max.boss, max: battle.max, risen: battle.risen && blows.slice(0, shown).some((x) => x.rose) };
+  const ended = battle.winner !== null && shown === battle.blows.length;
   // The dice have decided: the last word.
   useEffect(() => { if (dice) setSay({ id: -1, text: pick(boss.lines[dice === YOU_ID ? 'lose' : 'win']) }); }, [dice]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
@@ -510,12 +532,12 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
     return () => clearTimeout(t);
   }, [say?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const fierce = !ended && (b.risen || (boss.fierceFrom !== undefined && shown + 1 >= boss.fierceFrom));
+  const fierce = !ended && (b.risen || (boss.fierceFrom !== undefined && (at?.round ?? 0) + 1 >= boss.fierceFrom));
   return (
     <section className={`battle-bar ${fierce ? 'fierce' : ''} ${boss.secret ? 'secret' : ''}`} aria-label="Life">
-      <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={blow?.toYou ?? 0} blow={blow?.round ?? 0} />
+      <Life who="you" name={yourName} now={b.you} max={b.max.you} hit={blow?.toYou ?? 0} healed={blow?.mended ?? 0} blow={blow?.n ?? 0} />
       <Tip className="battle-face" label={`${boss.name}: rules of this battle`} tips={tips} wide onPin={onPin}><img src={faceURL(bossCard(boss))} alt="" draggable={false} /></Tip>
-      <Life who="boss" name={boss.name} now={blow?.fallen ? 0 : b.boss} max={b.max.boss} hit={blow?.toBoss ?? 0} healed={blow?.healed ?? 0} blow={blow?.round ?? 0} />
+      <Life who="boss" name={boss.name} now={blow?.fallen ? 0 : b.boss} max={b.max.boss} hit={blow?.toBoss ?? 0} healed={blow?.healed ?? 0} blow={blow?.n ?? 0} />
       {/* The box for his words is always there: what comes into it is read out, a new box would not be. */}
       <div className="battle-voice" role="status">{say && <p className={`battle-say ${say.id === 0 ? 'greet' : ''}`} key={say.id}><Spoken text={say.text} /></p>}</div>
     </section>

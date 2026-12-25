@@ -113,7 +113,7 @@
   .panel.choice { gap: 8px; padding: 10px 14px 14px; }
   .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
   .boss-card .cardwrap { zoom: 0.8; }
-  /* Fight stays in sight below a long rule, or below how a boss run stands. */
+  /* Fight stays in sight below a long rule, or below how you stand on the Road. */
   .boss-meet .setup-actions { position: sticky; bottom: 0; z-index: 5; justify-self: stretch; padding: 6px 0; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
   .run-head ul { grid-area: 1 / 2; align-self: start; }
   .run-head:has(ul) { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
@@ -188,6 +188,11 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
+  .has-banner .actionbar .bids:not(.many) { gap: 3px; } /* eight bids in one line: a second one lies on the boss */
+  .has-banner .actionbar .bids:not(.many) button.bid { min-width: 36px; padding-inline: 0; }
+  .has-banner .arena .seat .seat-hidden-label { display: none; }
+  .has-banner .arena .seat .seat-hidden { margin-top: -3px; gap: 2px; } .has-banner .arena .seat .seat-hidden .mcard { zoom: 0.72; }
+  .has-banner .arena .seat:has(.seat-hidden) { padding-block: 1px 2px; }
   .slim .seat:not(.me) .was, .slim .seat .seat-away { display: none; } /* a plate that is faded says it */
   /* Sealed Fate: each colour is its seal beside the two buttons, and the others' plates are free above the question. */
   .extreme:not(.has-coach) .xpick { gap: 6px; }

@@ -55,7 +55,8 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     synth.scoreNotes({ ctx, out: ctx.destination }, gain, 0);
     sounds.push(packed(gain ? 'score-up' : 'score-down', mono(await ctx.startRendering())));
   }
-  for (const key of only ? [] : Object.keys(cards.CARDS)) {
+  // Without the Crown: it is only on the Road, which isn't in C# yet (D-157; NEW-18 in the plan).
+  for (const key of only ? [] : Object.keys(cards.CARDS).filter((k) => k !== 'crown')) {
     const card = key === 'wizard' || key === 'jester' ? { id: key, kind: key } : { id: key, kind: 'number', suit: 'hearts', rank: Number(key) };
     const ms = moves.MOVES[look ? `${look}:${key}` : key].ms;
     const ctx = new OfflineAudioContext(1, Math.round((ms / 1000 + 1.6) * RATE), RATE);

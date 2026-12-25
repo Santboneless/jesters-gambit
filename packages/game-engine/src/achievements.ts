@@ -23,7 +23,7 @@ const MODE_IDS = Object.keys(EXTRA_MODES) as ExtraMode[];
 /** Bids in a row, and days in a row, that are asked for. */
 const ROW = 10;
 const WEEK = 7;
-/** Bosses in one boss run (D-134). */
+/** Bosses on one Road (D-157; before that a boss run, D-134). */
 const RUN = 3;
 const NINE = BOSSES.filter((b) => !b.secret);
 const LAST = BOSSES.find((b) => b.secret)!;
@@ -51,12 +51,12 @@ export const ACHIEVEMENTS = [
   { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
   { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more and be rid of every one of them.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
-  { id: 'nine', name: 'The long road', how: 'Beat all nine bosses of story mode.' },
+  { id: 'nine', name: 'Nine down', how: 'Beat all nine bosses of story mode.' },
   { id: 'stars', name: 'Hardly a scratch', how: 'Beat a boss on Hard or Challenge with three stars.' },
   { id: 'secret', name: 'A new head for the hat', how: 'Beat the one who came after the nine.', hint: 'Beat all nine bosses, and stay in your seat.' },
-  { id: 'run', name: 'Just one more', how: 'Beat 3 bosses in one boss run.' },
-  { id: 'close', name: 'All according to plan', how: 'In a boss run, win a battle with 10 life or less left.' },
-  { id: 'road', name: 'No time to sit down', how: 'Beat all nine bosses in one boss run.' },
+  { id: 'run', name: 'Just one more', how: 'Beat 3 bosses on one Road.' },
+  { id: 'close', name: 'All according to plan', how: 'On the Road, win a fight with 10 life or less left.' },
+  { id: 'road', name: 'No time to sit down', how: 'Beat nine bosses on one Road.' },
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
   { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
@@ -106,7 +106,7 @@ export type Past = {
   streak: { now: number; best: number };
   /** The daily deals that are still known. */
   days: readonly { hits: number; rounds: number }[];
-  /** The most bosses beaten in one boss run. */
+  /** The most bosses beaten on one Road. */
   run?: number;
 };
 
@@ -149,8 +149,8 @@ export type Seen = {
   /** Rounds in which a bot played for you while you were away: nothing in them is yours. */
   botRounds?: readonly number[];
   /**
-   * Story mode. `stars`: null while the battle goes on, 0 if it is lost. On a boss run also how many bosses are beaten in it,
-   * with this one as soon as it is, and the life you have left.
+   * Story mode. `stars`: null while the battle goes on, 0 if it is lost. On the Road also how many bosses are beaten on it,
+   * with this one as soon as it is, and the life you have left; its bosses are others than those of the story.
    */
   battle?: { boss: BossId; level: Difficulty; stars: number | null; run?: { beaten: number; life: number } };
   /** The daily deal that counts. `streak`: the days in a row, with this one as soon as it is over. */
@@ -233,7 +233,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   add('friends', over && seen.against === 'people');
   add('rival', won && seen.against === 'people');
 
-  const stars = battle?.stars ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
+  const stars = battle?.stars && !battle.run ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
   const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, battle?.run?.beaten ?? 0) };
   const next = put(a, [...got, ...proven(now)], seen.id, over && !battle ? modes : []);
   return next.modes.length === MODE_IDS.length ? put(next, ['modes'], seen.id) : next;
