@@ -275,3 +275,19 @@ test('after the nine somebody else is waiting, and beating them all ends the run
   await button(last, 'New run').click();
   await expect(last.getByRole('heading', { name: /^Grik/ })).toBeVisible();
 });
+
+test('the first win against a boss says which card back it brings, above the points; the next one says nothing', async ({ browser }) => {
+  // Against the witch, the second boss, up to the last card that is yours.
+  const run = Array.from({ length: 50 }, (_, i) => playOut({ ...startRun(NOTHING, 1, i + 1), bosses: 1, points: 90 }, true)).find((x) => !x.end.dice && battleOf(x.end).winner === 'you')!.before.run;
+  for (const beaten of [false, true]) {
+    const ctx = await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 1366, height: 650 } });
+    if (beaten) await ctx.addInitScript(() => localStorage.setItem('jg-bosses', JSON.stringify({ witch: { stars: { easy: 1 }, losses: 0 } })));
+    const page = await newPage(ctx);
+    await play(page, true);
+    await expect(page.locator('.run-result')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.battle-end .stars')).toBeInViewport({ ratio: 1 });
+    if (beaten) await expect(page.getByText('Night moth')).toHaveCount(0);
+    else await expect(page.getByRole('region', { name: /^New/ })).toContainText('New under Theme: ');
+    if (!beaten) await expect(page.locator('.new-covers')).toContainText('card back “Night moth”');
+  }
+});

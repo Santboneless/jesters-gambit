@@ -8,7 +8,7 @@ import { EMBLEM } from './art/data.ts';
 import type { ClothArt } from './art/cover.ts';
 import { PACKS, inCostume, say, useFrame } from './art/theme.ts';
 import { BACKS, CLOTHS, chooseCover, chosenCover, earned } from './covers.ts';
-import type { Kind, Reason } from './covers.ts';
+import type { Kind, Reason } from './coverlist.ts';
 import { play } from './fx/audio.ts';
 import { OLD_TABLE } from './oldhall.ts';
 import { paintScene, stageOf } from './room.ts';

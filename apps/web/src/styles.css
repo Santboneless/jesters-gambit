@@ -268,8 +268,18 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
   .setup-actions .primary { flex: 1 1 100%; }
   .setup-actions button:not(.primary) { min-height: 44px; padding: 4px 12px; font-size: 17px; }
   .setup-actions > p { margin: 0; flex: 1 1 100%; }
+  /* The page before a battle: both in one row, so that the boss keeps the room. */
+  .boss-about .setup-actions .primary { flex: 1 1 0; }
   /* Whatever gets focus scrolls clear of the sticky Start bar. */
   html:has(.setup-actions) { scroll-padding-bottom: 150px; }
+}
+@media (max-width: 360px) { .hero .showcase { gap: 6px; } } /* the five cards were wider than the page */
+/* "Back" stays in sight where a page is much longer than the window: the statistics everywhere, Solo in low windows. */
+.stats-page > .setup-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
+html:has(.stats-page) { scroll-padding-bottom: 90px; }
+@media (min-width: 641px) and (max-height: 720px) {
+  .solo-menu > .setup-actions { position: sticky; bottom: 0; z-index: 5; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
+  html:has(.solo-menu) { scroll-padding-bottom: 90px; }
 }
 
 /* ---- pixel cards (150x216 design px; scale with `zoom` on a wrapper) ----------------
@@ -420,7 +430,6 @@ button.bid { min-width: 48px; font-size: 24px; }
 .summary th:first-child, .summary td:first-child { text-align: left; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red); font-weight: 700; }
-.winner { margin: 0; font-size: 28px; font-weight: 700; }
 
 .duel {
   display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px; max-width: 640px;

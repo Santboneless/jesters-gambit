@@ -359,7 +359,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
       <div className={`choices ${invited ? 'invited' : ''}`}>
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Story mode with nine bosses, or free play against bots.</p>
+          <p className="muted">Nine bosses, free play against bots, and a new deal every day.</p>
           <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
           <button className={invited ? '' : 'primary'} onClick={onSolo}>Play solo</button>
         </section>
