@@ -197,7 +197,8 @@ test('a whole game by ear: every card, bid and trick once, your turn with what y
       // What lies on the table was said, and has a name with its suit.
       const cards = await page.locator('.trick figure').evaluateAll((all) => all.map((f) => [f.querySelector('figcaption')!.textContent!, f.querySelector('[role=img]')!.getAttribute('aria-label')!.split(',')[0]!] as const));
       const played = [...heard.matchAll(/([\w ]+): ((?:Crimson|Azure|Verdant|Gold) \d+|Wizard|Jester)\./g)].map((m) => `${m[1]!.trim()}: ${m[2]}`);
-      expect(new Set(played).size, `said twice:\n${heard}`).toBe(played.length);
+      const once = played.filter((p) => /\d$/.test(p)); // a Wizard and another Wizard sound the same
+      expect(new Set(once).size, `said twice:\n${heard}`).toBe(once.length);
       for (const [who, card] of cards) expect(played).toContain(`${who}: ${card}`);
       played.forEach((p) => seen.add(p));
       if (await page.locator('.hand .illegal').count()) expect(heard).toMatch(/You may play: /);
@@ -208,6 +209,28 @@ test('a whole game by ear: every card, bid and trick once, your turn with what y
   }
   expect(turns).toBeGreaterThanOrEqual(3 + 1 + 2 + 3);
   expect(seen.size).toBeGreaterThan(5);
+});
+
+test('the trick that decided the game, by ear: its cards and who won it, once each, and nobody is waited for', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.clock.setFixedTime(new Date(2026, 11, 28, 21, 0)); // a deal in which a Jester breaks a bid (replay.spec.ts)
+  await page.goto(`${server.url}/#daily`);
+  await page.evaluate(() => window.setInterval(() => {
+    const pick = (s: string) => document.querySelector<HTMLButtonElement>(s);
+    if (!document.querySelector('.replay')) (pick('.next-round-btn') ?? pick('.duel-picks button:enabled') ?? pick('.prompt button.bid:enabled') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+  }, 200));
+  await expect(page.locator('.deciding')).toBeVisible({ timeout: 60_000 });
+  await page.locator('.deciding').getByRole('button', { name: 'Watch' }).click();
+  const log = page.locator('.replay [role=log]');
+  await expect(log).toContainText(/wins? the trick/);
+  await page.waitForTimeout(500);
+  const heard = (await log.locator('p').allTextContents()).join('\n');
+  const names = await page.locator('.replay .trick figure [role=img]').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.split(',')[0]!));
+  expect(names.length).toBeGreaterThan(2);
+  expect(heard.match(/: (?:(?:Crimson|Azure|Verdant|Gold) \d+|Wizard|Jester)\./g), heard).toHaveLength(names.length);
+  for (const name of names) expect(heard).toContain(`: ${name}.`);
+  expect(heard.match(/wins? the trick/g)).toHaveLength(1);
+  expect(heard).not.toMatch(/Waiting for|Your turn/);
 });
 
 test('the Jester\'s words are read once and whole, not letter by letter', async ({ browser }) => {

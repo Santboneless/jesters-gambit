@@ -130,6 +130,62 @@ test('two tabs, two rooms: after a lost line and after a reload each is back in 
   await expect(later.getByText(second).first()).toBeVisible();
 });
 
+test('an invitation to another room leads there, and the seat you have stays yours until you say so', async ({ browser }) => {
+  const [ctx, other] = [await profile(browser), await profile(browser)];
+  const [ana, ben] = [await ctx.newPage(), await other.newPage()];
+  for (const p of [ana, ben]) await p.goto(server.url);
+  const a = await create(ana, 'Ana');
+  await startWithBots(ana);
+  const b = await create(ben, 'Ben');
+  const back = (p: Page) => p.getByRole('button', { name: `Back to room ${a}` });
+  const join = (p: Page) => p.getByRole('button', { name: 'Join', exact: true });
+
+  // In a new tab: B's code is filled in, A plays on in its own tab, and a reload changes nothing.
+  const tab = await ctx.newPage();
+  await tab.goto(`${server.url}/?room=${b}`);
+  await expect(back(tab)).toBeEnabled();
+  await expect(tab.getByLabel('Room code')).toHaveValue(b);
+  await tab.reload();
+  await expect(back(tab)).toBeEnabled();
+  expect(codeOf(tab)).toBe(b);
+  await join(tab).click();
+  await expect(tab.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await expect(ben.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await tab.reload();
+  await expect(tab.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  await ana.reload();
+  await expect(ana.getByText(/^Round 1/).first()).toBeVisible();
+  expect(codeOf(ana)).toBe(a);
+
+  // In the same tab: one click leads back to the table, at the same seat.
+  await ana.goto(`${server.url}/?room=${b}`);
+  await back(ana).click();
+  await expect(ana.getByText(/^Round 1/).first()).toBeVisible();
+  expect(codeOf(ana)).toBe(a);
+  // The link to the room where you sit, and an address without a room or with half a code, lead to your seat at once.
+  for (const address of [`?room=${a.toLowerCase()}`, '', '?room=AB']) {
+    await ana.goto(`${server.url}/${address}`);
+    await expect(ana.getByText(/^Round 1/).first()).toBeVisible();
+  }
+});
+
+test('an invitation stays when the room before it is gone', async ({ browser }) => {
+  const [ctx, other] = [await profile(browser), await profile(browser)];
+  const [ana, ben] = [await ctx.newPage(), await other.newPage()];
+  for (const p of [ana, ben]) await p.goto(server.url);
+  const b = await create(ben, 'Ben');
+  await ana.evaluate(() => localStorage.setItem('wizard.session', JSON.stringify({ token: 'long-gone', code: 'QQQQ' })));
+  await ana.goto(`${server.url}/?room=${b}`);
+  await ana.getByRole('button', { name: 'Back to room QQQQ' }).click();
+  await expect(ana.getByText('Your previous game is no longer available.')).toBeVisible();
+  await expect(ana.getByRole('button', { name: /^Back to room/ })).toHaveCount(0);
+  await expect(ana.getByLabel('Room code')).toHaveValue(b);
+  expect(codeOf(ana)).toBe(b);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ana.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+});
+
 test('two tabs, one seat: leaving in one leaves in both, and the other one says so', async ({ browser }) => {
   const ctx = await profile(browser);
   const one = await ctx.newPage();

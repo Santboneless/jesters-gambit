@@ -4,7 +4,7 @@ import { CardFan } from './cardfan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
-import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
+import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop } from './platform.ts';
 import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
@@ -45,10 +45,6 @@ const WAKE_HINT_AFTER_MS = 4000;
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-// The room's code is in the address of the page, so that a reload or a shared address leads back to it. The program has no address.
-function roomFromUrl(): string {
-  return new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-}
 function setUrlRoom(code: string | null): void {
   if (desktop) return;
   const url = new URL(location.href);
@@ -75,7 +71,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resuming, setResuming] = useState(() => loadSession() !== null);
+  const [resuming, setResuming] = useState(() => loadSession() !== null && !seatElsewhere());
   /** Other people are in the room. */
   const people = useRef(false);
   const conn = useRef<GameConnection | null>(null);
@@ -108,8 +104,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
         case 'left':
+          if (!seatElsewhere()) setUrlRoom(null); // an invitation to another room stays
           saveSession(null);
-          setUrlRoom(null);
           setRoom(null);
           setView(null);
           setMe(null);
@@ -318,6 +314,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const [code, setCode] = useState(roomFromUrl);
   const invited = roomFromUrl() !== '';
+  const seat = seatElsewhere();
   const [theme, setTheme] = useState(false);
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);
@@ -367,7 +364,14 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
         </section>
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>
-          <p className="muted">{server ? 'Create a room and send your friends the link, or join with a code.' : 'Open a table for your friends, or join theirs with the link they sent you.'}</p>
+          {seat ? (
+            <p className="muted">
+              You were in room {seat.code}: its code and the same name also lead back later.{' '}
+              <button className="link" disabled={!connected} onClick={() => send({ t: 'resume', token: seat.token })}>Back to room {seat.code}</button>
+            </p>
+          ) : (
+            <p className="muted">{server ? 'Create a room and send your friends the link, or join with a code.' : 'Open a table for your friends, or join theirs with the link they sent you.'}</p>
+          )}
           <label>
             Your name
             <input

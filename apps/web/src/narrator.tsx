@@ -21,11 +21,13 @@ const KEPT = 12;
  * `ready`: you can make your move now (nothing is being dealt or held any more). `ended`: the results are on the screen.
  * `quiet`: somebody explains the table (lessons), so only what happens is said, not what to do. `notBid`: not allowed.
  */
-export function Narrator({ view, ready, ended, quiet = false, notBid = null, verdict, more = '' }: {
+export function Narrator({ view, ready, ended, quiet = false, replay = false, notBid = null, verdict, more = '' }: {
   view: PlayerView | ExtremeView;
   ready: boolean;
   ended: boolean;
   quiet?: boolean;
+  /** A trick is shown again: your own card is said too, because you didn't just press it. */
+  replay?: boolean;
   notBid?: number | null;
   verdict?: { title: string; sub: string } | null;
   /** Said with the results: a boss's life, new achievements. */
@@ -46,10 +48,10 @@ export function Narrator({ view, ready, ended, quiet = false, notBid = null, ver
     const t = setTimeout(() => {
       const [a, b] = [before.current, now.current.view];
       before.current = b;
-      say(b.kind === 'extreme' ? sealsHappened(a as ExtremeView | null, b, names()) : happened(a as PlayerView | null, b, names()));
+      say(b.kind === 'extreme' ? sealsHappened(a as ExtremeView | null, b, names()) : happened(a as PlayerView | null, b, names(), replay));
     }, before.current ? 0 : AFTER_FOCUS_MS);
     return () => clearTimeout(t);
-  }, [at, say]);
+  }, [at, say, replay]);
 
   useEffect(() => {
     if (!ready || quiet) return;

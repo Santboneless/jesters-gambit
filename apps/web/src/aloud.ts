@@ -34,9 +34,9 @@ export function handWords(hand: readonly Card[], n: Names): string {
 
 const trickKey = (t: CompletedTrick | null) => t?.cards.map((c) => c.card.id).join() ?? '';
 /** The cards that the others played since `a`, and who won a trick. Your own card you have just chosen, so nobody repeats it. */
-function plays(a: Table | null, b: Table, n: Names, won: (id: string) => string): string[] {
+function plays(a: Table | null, b: Table, n: Names, won: (id: string) => string, own = false): string[] {
   const out: string[] = [];
-  const say = (all: readonly PlayedCard[]) => { for (const c of all) if (c.playerId !== b.you) out.push(`${who(b, c.playerId)}: ${cardWord(c.card, n)}.`); };
+  const say = (all: readonly PlayedCard[]) => { for (const c of all) if (own || c.playerId !== b.you) out.push(`${who(b, c.playerId)}: ${cardWord(c.card, n)}.`); };
   if (a && b.lastTrick && trickKey(a.lastTrick) !== trickKey(b.lastTrick)) {
     say(b.lastTrick.cards.slice(a.currentTrick.length));
     out.push(won(b.lastTrick.winner));
@@ -46,7 +46,7 @@ function plays(a: Table | null, b: Table, n: Names, won: (id: string) => string)
 }
 
 /** What has happened between two views; without one before (a new game, or the page was loaded again), how things stand. */
-export function happened(a: PlayerView | null, b: PlayerView, n: Names): string {
+export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = false): string {
   const out: string[] = [];
   const old = a?.round === b.round ? a : null;
   const trump = b.trump.eachTrickLead ? "Each trick's first colour is trump." : b.trump.suit ? `Trump: ${n.suit[b.trump.suit]}.` : 'No trump.';
@@ -79,7 +79,7 @@ export function happened(a: PlayerView | null, b: PlayerView, n: Names): string 
   } else if (old?.hiddenCount && !b.hiddenCount) {
     out.push(`Your face-down cards: ${handWords(b.hand.filter((c) => !old.hand.some((x) => x.id === c.id)), n)}.`);
   }
-  if (b.phase === 'playing') out.push(...plays(old, b, n, trickWon(b)));
+  if (b.phase === 'playing') out.push(...plays(old, b, n, trickWon(b), own));
   return out.join(' ');
 }
 const trickWon = (v: PlayerView) => (id: string): string => {
