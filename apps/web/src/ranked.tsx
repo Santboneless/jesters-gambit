@@ -2,7 +2,7 @@
 // ratings. The server does the matching and the rating (apps/server/src/ratings.ts).
 import { useEffect, useState } from 'react';
 import type { PointerEvent } from 'react';
-import { MIN_PLAYERS, RANKED_MISSES, RANKED_ROUNDS, RANKED_WARN_MS } from '@wizard/shared-types';
+import { MIN_PLAYERS, RANKED_BOTS_AFTER_MS, RANKED_MISSES, RANKED_ROUNDS, RANKED_WARN_MS } from '@wizard/shared-types';
 import type { RankedMatch, RankedResult, RoomPlayer, ServerMessage } from '@wizard/shared-types';
 import { loadName, saveName } from './connection.ts';
 import { useKeys } from './keys.ts';
@@ -30,15 +30,18 @@ export function rankKey(origin: string): string {
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
 const signed = (n: number) => (n > 0 ? `+${n}` : n < 0 ? `−${-n}` : '±0');
 const Change = ({ by }: { by: number }) => <span className={by > 0 ? 'pos' : by < 0 ? 'neg' : ''}>{signed(by)}</span>;
+const clock = (ms: number) => `${Math.floor(ms / 60_000)}:${String(Math.floor(ms / 1000) % 60).padStart(2, '0')}`;
 const plural = (n: number, one: string, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 
 // ---- the page ------------------------------------------------------------------------------------
 export type Ranking = Extract<ServerMessage, { t: 'ranking' }>;
 
-export function RankedPage({ ranking, others, connected, error, onPlay, onStop, onBack }: {
+export function RankedPage({ ranking, others, bots, connected, error, onPlay, onStop, onBack }: {
   ranking: Ranking | null;
   /** Looking for a match, with this many others; null: not looking. */
   others: number | null;
+  /** When bots of which rating take the empty seats, if nobody else comes. */
+  bots: { at: number; rating: number } | null;
   connected: boolean;
   error: string | null;
   onPlay: (name: string) => void;
@@ -58,7 +61,7 @@ export function RankedPage({ ranking, others, connected, error, onPlay, onStop, 
     <div className="setup setup-wide ranked">
       <header className="setup-head">
         <h1>Ranked play</h1>
-        <p className="muted">You meet two or three others with a rating near yours. Standard rules, {RANKED_ROUNDS} rounds, no bots.</p>
+        <p className="muted">You meet two or three others with a rating near yours. The usual rules, {RANKED_ROUNDS} rounds. If nobody comes for {RANKED_BOTS_AFTER_MS / 60_000} minutes, bots of about your strength fill the table.</p>
       </header>
       <div className="setup-cols">
         <div className="setup-col">
@@ -73,7 +76,7 @@ export function RankedPage({ ranking, others, connected, error, onPlay, onStop, 
           </section>
           <section className="panel" aria-label="Find a match">
             {looking ? (
-              <Looking others={others} connected={connected} onStop={onStop} />
+              <Looking others={others} bots={bots} connected={connected} onStop={onStop} />
             ) : (
               <>
                 <label>
@@ -116,18 +119,19 @@ export function RankedPage({ ranking, others, connected, error, onPlay, onStop, 
   );
 }
 
-function Looking({ others, connected, onStop }: { others: number; connected: boolean; onStop: () => void }) {
+function Looking({ others, bots, connected, onStop }: { others: number; bots: { at: number; rating: number } | null; connected: boolean; onStop: () => void }) {
   const [since] = useState(() => Date.now());
-  const s = Math.floor((useNow(1000) - since) / 1000);
+  const now = useNow(1000);
   const missing = MIN_PLAYERS - 1 - others;
   return (
     <>
-      <h2>Looking for players… <span className="clock">{Math.floor(s / 60)}:{String(s % 60).padStart(2, '0')}</span></h2>
+      <h2>Looking for players… <span className="clock">{clock(Math.max(0, now - since))}</span></h2>
       <p role="status">
         {!connected ? 'Connection lost. The search goes on as soon as it is back.'
           : missing > 0 ? `${others === 0 ? 'Nobody else is looking right now' : `${plural(others, 'other player')} looking`}. ${missing} more needed.`
           : `${others} others looking. The match starts in less than a minute.`}
       </p>
+      {connected && missing > 0 && bots && <p>If nobody else comes, bots rated {bots.rating} take the empty seats in <span className="clock">{clock(Math.max(0, bots.at - now))}</span>.</p>}
       <button autoFocus onClick={onStop}>Stop looking</button>
     </>
   );
@@ -173,7 +177,7 @@ function RatingChart({ history }: { history: readonly RankedMatch[] }) {
       </svg>
       {m && (
         <figcaption>
-          {at === null ? 'Last match' : new Date(m.at).toLocaleDateString()}: {ordinal(m.place)} of {m.of}, <Change by={m.change} /> → {m.rating}
+          {at === null ? 'Last match' : new Date(m.at).toLocaleDateString()}: {ordinal(m.place)} of {m.of}{m.bots && ` (${plural(m.bots, 'bot')})`}, <Change by={m.change} /> → {m.rating}
         </figcaption>
       )}
     </figure>
@@ -203,22 +207,26 @@ export function RankedOutcome({ results, players, me, onAgain, onLeave }: {
   onAgain: () => void;
   onLeave: () => void;
 }) {
+  const seat = (id: string) => players.find((p) => p.id === id);
   return (
     <div className="ranked-outcome">
       {results ? (
+        <>
         <table aria-label="New ratings">
           <thead><tr><th scope="col" aria-label="Place">#</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col" aria-label="Change">±</th></tr></thead>
           <tbody>
             {results.map((r) => (
               <tr key={r.playerId} className={r.playerId === me ? 'me' : ''}>
                 <td>{r.place}</td>
-                <th scope="row">{players.find((p) => p.id === r.playerId)?.name}{r.absent && <span className="muted"> (left)</span>}</th>
+                <th scope="row">{seat(r.playerId)?.bot && <><span className="badge bot">bot</span> </>}{seat(r.playerId)?.name}{r.absent && <span className="muted"> (left)</span>}</th>
                 <td>{r.after}</td>
-                <td><Change by={r.after - r.before} /></td>
+                <td>{seat(r.playerId)?.bot ? '–' : <Change by={r.after - r.before} />}</td>
               </tr>
             ))}
           </tbody>
         </table>
+        {players.some((p) => p.bot) && <p className="muted small">A bot keeps its rating. Yours counts as usual.</p>}
+        </>
       ) : <p className="muted">Working out the new ratings…</p>}
       <div className="row">
         <button className="primary" onClick={onAgain}>Find another match</button>

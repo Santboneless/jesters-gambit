@@ -130,3 +130,22 @@ Question: how short can the daily deal be, and may the rounds come in any order 
 - The order and the mix change next to nothing; the number of cards does.
 - Against one bot, the last round still turns the result round in about 25 % of the days if it is the biggest, in 18 % if it is the smallest.
 - A whole game took 149 seconds with a player who never thinks (21 cards, 28 clicks). With 6 to 10 seconds for each of about 25 decisions that makes 5 to 7 minutes.
+
+## 6. Bots on the rating scale
+
+After two minutes in the queue, bots fill a ranked table (D-151), so they need ratings that are true. `node tools/balance/ratings.ts play [seconds] [seed]` lets the levels, and mixtures of two of them, play ranked matches (four seats, ten rounds) at tables drawn at random; `… fit` turns the places into ratings. 6160 matches, 24 December 2026:
+
+| Bot | Rating | ± (95%) |
+|---|---|---|
+| Easy | 944 | 13 |
+| Medium in 20% of decisions, else easy | 979 | 13 |
+| Medium in 40% | 1028 | 13 |
+| Medium in 60% | 1083 | 13 |
+| Medium in 80% | 1140 | 11 |
+| Medium | 1200 | fixed |
+| Hard in 50% of decisions, else medium | 1240 | 12 |
+| Hard | 1287 | 12 |
+
+Every step up is larger than its uncertainty, and one number per bot describes the results well: hard came before easy in 88.5% of matches (the ratings say 87.8%), medium before easy in 83.1% (81.4%).
+
+**Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.

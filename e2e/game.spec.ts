@@ -1371,7 +1371,7 @@ test('top bar on phones: never a third line, whatever the bids and the trump are
   }
 });
 
-for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
+for (const mode of ['free play', 'story', 'Sealed Fate'] as const) {
   test(`emotes against bots (C01), ${mode}: your eight, the deck, the bots answer, on every screen size`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: 1280, height: 800 } });
     const shot = async (name: string) => { if (process.env.SHOTS) await page.screenshot({ path: `${process.env.SHOTS}/solo-${mode.replace(' ', '-')}-${name}.png` }); };
@@ -1426,7 +1426,7 @@ for (const mode of ['free play', 'story', 'Wizard Extreme'] as const) {
     // Phones, one held sideways, and a tablet: the button can be hit, and the whole panel is on the screen.
     for (const [width, height] of [[320, 568], [375, 667], [568, 320], [667, 375], [820, 1180]] as const) {
       await page.setViewportSize({ width, height });
-      // In Wizard Extreme your first question is the tallest panel there is: it must not cover the bar.
+      // In Sealed Fate your first question is the tallest panel there is: it must not cover the bar.
       await button.click({ timeout: 5000 });
       const box = (await panel.boundingBox())!;
       expect(box.x, `${width}`).toBeGreaterThanOrEqual(0);

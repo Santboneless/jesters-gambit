@@ -89,6 +89,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [ranked, setRanked] = useState(false);
   const [ranking, setRanking] = useState<Ranking | null>(null);
   const [others, setOthers] = useState<number | null>(null);
+  /** Bots that take the empty seats if nobody else comes: when (local time), and their rating. */
+  const [bots, setBots] = useState<{ at: number; rating: number } | null>(null);
   /** When the player to act runs out of time (local time). */
   const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
   /** Looking for a match under this name: it goes on after a lost connection. */
@@ -133,6 +135,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         case 'queue':
           if (msg.others === null) looking.current = null;
           setOthers(msg.others);
+          setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
         case 'left':
           saveSession(null);
@@ -258,7 +261,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
         ) : ranked && server ? (
-          <RankedPage ranking={ranking} others={others} connected={status === 'open'} error={error}
+          <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error}
             onPlay={findMatch} onStop={stopLooking} onBack={() => { if (others !== null) stopLooking(); setRanked(false); }} />
         ) : (
           <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
@@ -272,7 +275,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
   const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
   const seatTags = Object.fromEntries(
-    room.players.flatMap((p) => (p.bot ? [[p.id, botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
+    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
   );
 
   const over = view?.phase === 'gameOver';

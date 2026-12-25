@@ -35,6 +35,15 @@
 .overlay-panel .summary-wrap:has(.ranked-outcome) { flex: none; }
 .summary-wrap:has(.ranked-outcome) .winner { display: none; } /* the ribbon says it */
 .table.game .seat-tag.rating { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ranked-outcome p { margin: 0; }
+/* Small screens have no room for tags next to the name, but a bot is always marked: on the upper edge of its plate. */
+@media (max-width: 1100px), (max-height: 520px) {
+  .table.game .arena.ring .seat .seat-tag.rating.bot {
+    display: inline-flex; position: absolute; top: -10px; right: 4px; z-index: 1; padding: 0 3px;
+    font-size: 11px; line-height: 14px; background: var(--paper-light); border: 2px solid var(--ink);
+  }
+  .table.game .arena.ring .seat .seat-tag.rating.bot svg { width: 13px; height: 13px; }
+}
 @media (max-width: 480px) {
   .ladder :is(td, th):nth-child(4) { display: none; } /* room for the name: the number of matches goes */
   :is(.ladder, .ranked-outcome) :is(td, th) { padding: 5px 5px; }

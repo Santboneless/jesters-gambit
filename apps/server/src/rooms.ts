@@ -21,8 +21,11 @@
 // - Chat and emotes (C01) go to everyone in the room. The room keeps the last CHAT_HISTORY messages
 //   until it closes; what people write is never put in the server log.
 // - Ranked play (R01): people wait in a queue, and three or four with similar ratings get a room of their own that is in
-//   the game at once. Nobody is its host, there are no bots, the rules are fixed, and nobody can join by code. Only the
+//   the game at once. Nobody is its host, the rules are fixed, and nobody can join by code. Only the
 //   same browser gets a seat back. A turn has a time limit; whoever is played by a bot at the end is placed last.
+// - After RANKED_BOTS_AFTER_MS without a table, bots with ratings of their own take the empty seats (D-151). They are
+//   opponents (`seat.bot`), not to be confused with a bot that stands in for a player (`seat.standIn`). Such a match goes
+//   on when all its people have left, so leaving doesn't get anybody out of losing it.
 
 import { randomBytes, randomInt } from 'node:crypto';
 import {
@@ -64,6 +67,7 @@ import {
   chosenRounds,
   deckOptions,
   turnKey,
+  RANKED_BOTS_AFTER_MS,
   RANKED_MISSES,
   RANKED_ROUNDS,
   RANKED_TURN_MS,
@@ -83,8 +87,8 @@ import type {
   RoomView,
   ServerMessage,
 } from '@wizard/shared-types';
-import { RatingBook, isRankKey, pickTable, places, rankId } from './ratings.ts';
-import type { Waiting } from './ratings.ts';
+import { RANKED_SEATS, RatingBook, botFor, isRankKey, levelNow, pickTable, pickWithBots, places, rankId } from './ratings.ts';
+import type { BotMix, Waiting } from './ratings.ts';
 
 export const LOBBY_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
@@ -104,7 +108,7 @@ type Seat = {
   clients: Set<Client>;
   disconnectedAt: number | null;
   recentActionIds: string[];
-  /** Computer player of this level (no clients ever attach to it). */
+  /** Computer player of this level (no clients ever attach to it). In a ranked match `Ranked.bots` says how it plays. */
   bot: BotLevel | null;
   /** A bot is currently playing for this disconnected human. */
   standIn: boolean;
@@ -147,12 +151,14 @@ type Room = {
   /** The latest messages and emotes, oldest first. */
   chat: ChatEntry[];
   ranked: Ranked | null;
+  /** The server was restarted and none of the players has come back yet: the table waits for them. */
+  restored: boolean;
 };
 /**
  * A ranked match: its own id (a match is rated once), the names (at the table two Sams are Sam and Sam 2) and
- * ratings at the start by seat, and the outcome.
+ * ratings at the start by seat, how its bots play (missing in matches saved before there were any), and the outcome.
  */
-type Ranked = { match: string; names: Record<string, string>; ratings: Record<string, number>; results: RankedResult[] | null };
+type Ranked = { match: string; names: Record<string, string>; ratings: Record<string, number>; bots?: Record<string, BotMix>; results: RankedResult[] | null };
 
 type PaceEvent = { t: number; seat: number; round: number; by: 'human' | 'bot' | 'standIn' };
 type Pace = { startedAt: number; events: PaceEvent[]; disconnects: number; restored: boolean; recorded: boolean };
@@ -283,6 +289,7 @@ export class RoomManager {
   private log: (msg: string) => void;
   private schedule: Scheduler;
   private roundBreakMs: number;
+  private rankedBotsAfterMs: number;
   private onChange: () => void;
   private onGameOver: (record: GameRecord) => void;
   readonly ratings: RatingBook;
@@ -296,6 +303,7 @@ export class RoomManager {
       log?: (msg: string) => void;
       schedule?: Scheduler;
       roundBreakMs?: number;
+      rankedBotsAfterMs?: number;
       /** Called after any change worth saving (see `snapshot`). */
       onChange?: () => void;
       /** Metrics (X03): called once when a game ends, with its anonymous record. */
@@ -307,6 +315,7 @@ export class RoomManager {
     this.log = opts.log ?? (() => {});
     this.schedule = opts.schedule ?? realScheduler;
     this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
+    this.rankedBotsAfterMs = opts.rankedBotsAfterMs ?? RANKED_BOTS_AFTER_MS;
     this.onChange = opts.onChange ?? (() => {});
     this.onGameOver = opts.onGameOver ?? (() => {});
     this.ratings = opts.ratings ?? new RatingBook();
@@ -372,6 +381,7 @@ export class RoomManager {
         pace: snap.status === 'inGame' ? { startedAt: t, events: [], disconnects: 0, restored: true, recorded: false } : null,
         chat: snap.chat ?? [],
         ranked: snap.ranked ?? null,
+        restored: true,
       };
       this.rooms.set(room.code, room);
       for (const seat of room.seats) if (!seat.bot) this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
@@ -518,6 +528,7 @@ export class RoomManager {
       pace: null,
       chat: [],
       ranked: null,
+      restored: false,
     };
     this.rooms.set(code, room);
     this.log(`[${code}] created by ${name}`);
@@ -628,9 +639,7 @@ export class RoomManager {
     const { room } = ctx;
     if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'bots can only be added in the lobby');
     if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
-    const taken = room.seats.map((s) => s.name);
-    const free = BOT_NAMES.filter((n) => !taken.includes(n));
-    const name = uniqueName(free[randomInt(free.length || 1)] ?? 'Bot', taken);
+    const name = botName(room.seats.map((s) => s.name));
     const seat = this.newSeat(name);
     seat.bot = level;
     seat.ready = true;
@@ -804,8 +813,8 @@ export class RoomManager {
     this.watchTurn(room);
     const away = isAway(seat);
     if (!seat.bot && !away && !room.ranked) return;
-    // Nobody is watching (everyone disconnected): pause until someone comes back.
-    if (!room.seats.some((s) => s.clients.size > 0)) return;
+    // Nobody is watching (everyone disconnected): pause until someone comes back. Not in a ranked match with bots.
+    if (!room.seats.some((s) => s.clients.size > 0) && (room.restored || !room.ranked?.bots)) return;
     let delay = isExtreme(g) ? extremeDelay(g) : botDelay(g);
     // Ranked: someone who is there, but has only so long to move.
     if (!seat.bot && !away) delay = Math.max(0, room.turnSince + RANKED_TURN_MS - this.now());
@@ -827,9 +836,10 @@ export class RoomManager {
     const away = isAway(seat);
     const late = !seat.bot && !away;
     if (late && !room.ranked) return;
+    const mix = room.ranked?.bots?.[seat.id];
     const move = isExtreme(g)
       ? chooseExtremeBotMove(getExtremeView(g, playerId))
-      : chooseBotMove(getPlayerView(g, playerId), seat.bot ?? STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
+      : chooseBotMove(getPlayerView(g, playerId), mix ? levelNow(mix) : (seat.bot ?? STAND_IN_LEVEL), { seen: cardsPlayedThisRound(g) });
     const result = move && applyAny(g, { ...move, playerId } as Action | ExtremeAction);
     if (!result || !result.ok) {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
@@ -867,7 +877,7 @@ export class RoomManager {
     const actor = g && !isExtreme(g) && awaitsMove(g) && room.seats.find((s) => s.id === actorOf(g));
     return {
       ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
-      ...(room.ranked && actor && !isAway(actor) ? { turnEndsInMs: Math.max(0, room.turnSince + RANKED_TURN_MS - this.now()) } : {}),
+      ...(room.ranked && actor && !actor.bot && !isAway(actor) ? { turnEndsInMs: Math.max(0, room.turnSince + RANKED_TURN_MS - this.now()) } : {}),
     };
   }
 
@@ -913,33 +923,60 @@ export class RoomManager {
     }
   }
 
-  /** Makes every table that is possible now, tells the others how many are waiting, and looks again in a second. */
+  /** Who gets a table now: people among themselves if possible, otherwise with bots. */
+  private nextTable(): string[] | null {
+    if (this.rooms.size >= MAX_ROOMS) return null;
+    const queue = [...this.queue.values()];
+    return pickTable(queue, this.now()) ?? pickWithBots(queue, this.now(), this.rankedBotsAfterMs);
+  }
+
+  /** Makes every table that is possible now, tells the others how things stand, and looks again in a second. */
   private queueChanged(): void {
     this.cancelMatching?.();
     this.cancelMatching = null;
-    for (let ids; this.rooms.size < MAX_ROOMS && (ids = pickTable([...this.queue.values()], this.now())); ) this.openRanked(ids);
-    for (const w of this.queue.values()) w.client.send({ t: 'queue', others: this.queue.size - 1 });
-    if (this.queue.size >= MIN_PLAYERS) this.scheduleMatching();
+    for (let ids; (ids = this.nextTable()); ) this.openRanked(ids);
+    const queue = [...this.queue.values()];
+    if (queue.length === 0) return;
+    // They would all sit at the same table.
+    const inMs = Math.max(0, Math.min(...queue.map((w) => w.since)) + this.rankedBotsAfterMs - this.now());
+    const bots = queue.length < RANKED_SEATS ? { bots: { inMs, rating: botAmong(queue).rating } } : {};
+    for (const w of queue) w.client.send({ t: 'queue', others: queue.length - 1, ...bots });
+    this.scheduleMatching();
   }
 
   private scheduleMatching(): void {
     this.cancelMatching = this.schedule(() => {
       this.cancelMatching = null;
-      if (this.rooms.size < MAX_ROOMS && pickTable([...this.queue.values()], this.now())) this.queueChanged();
-      else if (this.queue.size >= MIN_PLAYERS) this.scheduleMatching();
+      if (this.nextTable()) this.queueChanged();
+      else if (this.queue.size > 0) this.scheduleMatching();
     }, 1000);
   }
 
   private openRanked(ids: readonly string[]): void {
     const people = ids.map((id) => this.queue.get(id)!);
     for (const id of ids) this.queue.delete(id);
-    // Seats in a random order: who sits before whom matters.
-    for (let i = people.length - 1; i > 0; i--) {
-      const j = randomInt(i + 1);
-      [people[i], people[j]] = [people[j]!, people[i]!];
-    }
     const seats: Seat[] = [];
-    for (const p of people) seats.push({ ...this.newSeat(uniqueName(p.name, seats.map((s) => s.name))), rankId: p.id, ready: true });
+    const taken = () => seats.map((s) => s.name);
+    for (const p of people) seats.push({ ...this.newSeat(uniqueName(p.name, taken())), rankId: p.id, ready: true });
+    const names = Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.name]));
+    const ratings = Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.rating]));
+    // Three people play among themselves; with fewer, bots make it four.
+    const bots: Record<string, BotMix> = {};
+    if (seats.length < MIN_PLAYERS) {
+      const { rating, ...mix } = botAmong(people);
+      while (seats.length < RANKED_SEATS) {
+        const seat: Seat = { ...this.newSeat(botName(taken())), bot: mix.weaker, ready: true };
+        seats.push(seat);
+        bots[seat.id] = mix;
+        ratings[seat.id] = rating;
+      }
+    }
+    const filled = seats.length - people.length;
+    // Seats in a random order: who sits before whom matters.
+    for (let i = seats.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [seats[i], seats[j]] = [seats[j]!, seats[i]!];
+    }
     const room: Room = {
       code: this.newCode(),
       seats,
@@ -956,12 +993,13 @@ export class RoomManager {
       turnSince: 0,
       pace: null,
       chat: [],
-      ranked: { match: randomBytes(9).toString('base64url'), names: Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.name])), ratings: Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.rating])), results: null },
+      ranked: { match: randomBytes(9).toString('base64url'), names, ratings, ...(filled ? { bots } : {}), results: null },
+      restored: false,
     };
     this.deal(room);
     this.rooms.set(room.code, room);
-    this.log(`[${room.code}] ranked match with ${seats.length} players`);
-    people.forEach((p, i) => this.attach(p.client, room, seats[i]!));
+    this.log(`[${room.code}] ranked match with ${people.length} players${filled ? ` and ${filled} bots` : ''}`);
+    for (const p of people) this.attach(p.client, room, seats.find((s) => s.rankId === p.id)!);
   }
 
   /** The match is over: places and new ratings, once. */
@@ -969,7 +1007,8 @@ export class RoomManager {
     const g = room.game;
     if (!room.ranked || room.ranked.results || !g || isExtreme(g) || g.phase !== 'gameOver') return false;
     const place = places(room.seats.map((s) => ({ id: s.id, score: g.scores[s.id] ?? 0, absent: s.standIn })), gameWinner(g));
-    const changes = this.ratings.record(room.ranked.match, this.now(), room.seats.map((s) => ({ id: s.rankId!, name: room.ranked!.names[s.id]!, place: place.get(s.id)! })));
+    const { match, names, ratings } = room.ranked;
+    const changes = this.ratings.record(match, this.now(), room.seats.map((s) => (s.bot ? { bot: ratings[s.id]!, place: place.get(s.id)! } : { id: s.rankId!, name: names[s.id]!, place: place.get(s.id)! })));
     room.ranked.results = room.seats
       .map((s, i) => ({ playerId: s.id, place: place.get(s.id)!, absent: s.standIn, ...changes[i]! }))
       .sort((a, b) => a.place - b.place);
@@ -1035,6 +1074,7 @@ export class RoomManager {
     seat.misses = 0;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
     room.emptySince = null;
+    room.restored = false;
     this.dequeue(client);
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
@@ -1190,6 +1230,14 @@ export class RoomManager {
       if (!this.rooms.has(code)) return code;
     }
   }
+}
+
+/** The bot for a table with these people: as strong as they are on average. */
+const botAmong = (people: readonly Waiting[]) => botFor(people.reduce((sum, p) => sum + p.rating, 0) / people.length);
+
+function botName(taken: string[]): string {
+  const free = BOT_NAMES.filter((n) => !taken.includes(n));
+  return uniqueName(free[randomInt(free.length || 1)] ?? 'Bot', taken);
 }
 
 /** Nobody at the seat, or somebody who has stopped moving (ranked). */

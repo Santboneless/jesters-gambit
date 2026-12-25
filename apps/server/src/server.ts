@@ -50,6 +50,8 @@ export type ServerOptions = {
   roomsFile: string;
   /** Ranked play (R01): everyone's rating. Default: ratings.json next to the rooms. */
   ratingsFile?: string;
+  /** How long somebody waits for a ranked match before bots fill the table. Default: RANKED_BOTS_AFTER_MS. */
+  rankedBotsAfterMs?: number;
   /** One JSON line per finished game, no names (X03); null: don't write any. */
   metricsFile: string | null;
   log?: (m: string) => void;
@@ -70,6 +72,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   const rooms = new RoomManager({
     log,
     ratings,
+    rankedBotsAfterMs: options.rankedBotsAfterMs,
     onChange: () => store.changed(),
     onGameOver: (record) => {
       // Before anybody sees the end: a game that ends twice can have two winners.

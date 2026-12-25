@@ -57,7 +57,7 @@ export type RoomPlayer = {
   name: string;
   connected: boolean;
   isHost: boolean;
-  /** Set for computer players added by the host. */
+  /** Set for computer players: added by the host, or in a ranked match by the server (then its rating tells its strength). */
   bot: BotLevel | null;
   /** A disconnected player whose turns a bot is currently playing. */
   standIn: boolean;
@@ -194,13 +194,19 @@ export const RANKED_TURN_MS = 45_000;
 export const RANKED_WARN_MS = 15_000;
 /** After this many such turns in a row a bot takes over until they say that they are back. */
 export const RANKED_MISSES = 2;
+/** Whoever has waited this long for a match gets a table at once: bots of about their strength take the empty seats. */
+export const RANKED_BOTS_AFTER_MS = 120_000;
 /** The server remembers this many matches of each player. */
 export const MAX_RANKED_HISTORY = 50;
 /** The table of the best shows this many. */
 export const LADDER_SIZE = 20;
 
 /** One finished match of a player: the place, and the rating after it. */
-export type RankedMatch = { at: number; place: number; of: number; rating: number; change: number };
+export type RankedMatch = {
+  at: number; place: number; of: number; rating: number; change: number;
+  /** How many of the others were bots, if any. */
+  bots?: number;
+};
 export type RankedProfile = {
   rating: number;
   best: number;
@@ -212,7 +218,7 @@ export type RankedProfile = {
   history: RankedMatch[];
 };
 export type LadderRow = { place: number; name: string; rating: number; games: number; wins: number; me: boolean };
-/** How a match changed a rating. `absent`: a bot was playing for them at the end, so they were placed last. */
+/** How a match changed a rating (a bot's never changes). `absent`: a bot was playing for them at the end, so they were placed last. */
 export type RankedResult = { playerId: string; place: number; before: number; after: number; absent: boolean };
 
 export type RoomView = {
@@ -322,8 +328,11 @@ export type ServerMessage =
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Ranked play. `inMatch`: a match of yours is still going on. */
   | { t: 'ranking'; me: RankedProfile; ladder: LadderRow[]; players: number; inMatch: boolean }
-  /** You are looking for a match, together with this many others; null: not any more. */
-  | { t: 'queue'; others: number | null }
+  /**
+   * You are looking for a match, together with this many others; null: not any more.
+   * `bots`: if no table comes about before, bots of this rating take the empty seats in so many milliseconds.
+   */
+  | { t: 'queue'; others: number | null; bots?: { inMs: number; rating: number } }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }
   /** Keep-alive so tunnels / proxies don't close idle connections. */

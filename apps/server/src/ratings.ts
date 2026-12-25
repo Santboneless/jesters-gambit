@@ -4,6 +4,7 @@
 // that key, so the ratings file can't be used to play as someone else, and the hash is never sent to anybody.
 import { createHash } from 'node:crypto';
 import { MAX_RANKED_HISTORY, START_RATING } from '@wizard/shared-types';
+import type { BotLevel } from '@wizard/game-engine';
 import type { LadderRow, RankedMatch, RankedProfile } from '@wizard/shared-types';
 
 /** How far one match can move a rating: more at first, so that newcomers soon stand where they belong. */
@@ -43,6 +44,10 @@ export const rankId = (key: string): string => createHash('sha256').update(key).
 
 export type RatedPlayer = { id: string; name: string; rating: number; best: number; games: number; wins: number; history: (RankedMatch & { match: string })[] };
 
+/** Who finished where: a player of the book, or a bot, known only by its rating. */
+type Entrant = { id: string; name: string; place: number };
+type BotEntrant = { bot: number; place: number };
+
 export class RatingBook {
   private players = new Map<string, RatedPlayer>();
   private readonly save: () => void;
@@ -63,15 +68,20 @@ export class RatingBook {
   /**
    * Writes a match into the book and returns each player's rating before and after it. A match counts once: if the server
    * stopped right after saving it and the end is played again, the answer is the one from before.
+   * A bot counts as an opponent with its measured rating; it is never written down and never gains or loses.
    */
-  record(match: string, at: number, table: readonly { id: string; name: string; place: number }[]): { before: number; after: number }[] {
-    const known = table.map((t) => this.players.get(t.id)?.history.find((h) => h.match === match));
+  record(match: string, at: number, table: readonly (Entrant | BotEntrant)[]): { before: number; after: number }[] {
+    const known = table.map((t) => ('bot' in t ? { rating: t.bot, change: 0 } : this.players.get(t.id)?.history.find((h) => h.match === match)));
     if (known.every((h) => h !== undefined)) return known.map((h) => ({ before: h.rating - h.change, after: h.rating }));
-    const rows = table.map((t): RatedPlayer => this.players.get(t.id) ?? { id: t.id, name: t.name, rating: START_RATING, best: START_RATING, games: 0, wins: 0, history: [] });
-    const next = rate(rows.map((r, i) => ({ rating: r.rating, games: r.games, place: table[i]!.place })));
-    const results = rows.map((r, i) => ({ before: r.rating, after: next[i]! }));
-    rows.forEach((r, i) => {
-      const { place, name } = table[i]!;
+    const rows = table.map((t): RatedPlayer | null => ('bot' in t ? null : (this.players.get(t.id) ?? { id: t.id, name: t.name, rating: START_RATING, best: START_RATING, games: 0, wins: 0, history: [] })));
+    const before = table.map((t, i) => ('bot' in t ? t.bot : rows[i]!.rating));
+    const next = rate(table.map((t, i) => ({ rating: before[i]!, games: rows[i]?.games ?? 0, place: t.place })));
+    const results = table.map((t, i) => ({ before: before[i]!, after: 'bot' in t ? t.bot : next[i]! }));
+    const bots = rows.filter((r) => !r).length;
+    table.forEach((t, i) => {
+      const r = rows[i];
+      if (!r || 'bot' in t) return;
+      const { place, name } = t;
       const after = next[i]!;
       this.players.set(r.id, {
         ...r,
@@ -80,7 +90,7 @@ export class RatingBook {
         best: Math.max(r.best, after),
         games: r.games + 1,
         wins: r.wins + (place === 1 ? 1 : 0),
-        history: [...r.history, { match, at, place, of: table.length, rating: after, change: after - r.rating }].slice(-MAX_RANKED_HISTORY),
+        history: [...r.history, { match, at, place, of: table.length, rating: after, change: after - r.rating, ...(bots ? { bots } : {}) }].slice(-MAX_RANKED_HISTORY),
       });
     });
     this.save();
@@ -112,6 +122,7 @@ export class RatingBook {
 // ---- who plays with whom ------------------------------------------------------------------------
 
 export type Waiting = { id: string; rating: number; since: number };
+export const RANKED_SEATS = 4;
 /** Tables have three or four players. With three, wait this long for a fourth. */
 export const FOURTH_AFTER_MS = 15_000;
 /** How far apart ratings may be; the longer you wait, the further. After ANYONE_AFTER_MS it no longer matters. */
@@ -130,3 +141,43 @@ export function pickTable(queue: readonly Waiting[], now: number): string[] | nu
   }
   return null;
 }
+
+/**
+ * Nobody else came (D-151): once somebody has waited `after`, they get a table with whoever else is there, nearest
+ * ratings first, and bots in the empty seats. By then ratings no longer keep people apart (ANYONE_AFTER_MS).
+ */
+export function pickWithBots(queue: readonly Waiting[], now: number, after: number): string[] | null {
+  const p = queue.reduce<Waiting | null>((a, b) => (a && a.since <= b.since ? a : b), null);
+  if (!p || now - p.since < after) return null;
+  const others = queue.filter((o) => o !== p).sort((a, b) => Math.abs(a.rating - p.rating) - Math.abs(b.rating - p.rating));
+  return [p, ...others.slice(0, RANKED_SEATS - 1)].map((o) => o.id);
+}
+
+// ---- bots at a ranked table (D-151) -------------------------------------------------------------
+
+/** How a bot decides: each time like the `stronger` level with probability `p`, otherwise like the `weaker` one. */
+export type BotMix = { weaker: BotLevel; stronger: BotLevel; p: number };
+export type RankedBot = BotMix & { rating: number };
+
+/** The level that takes this decision. */
+export const levelNow = (bot: BotMix, rng: () => number = Math.random): BotLevel => (rng() < bot.p ? bot.stronger : bot.weaker);
+
+/**
+ * The bots there are, weakest first, with their measured ratings: 6160 bot matches with the ranked rules, each number
+ * within about 13 points (tools/balance/ratings.ts). Elo only knows differences and nobody has measured people yet, so
+ * one number is an ASSUMPTION: a medium bot plays like somebody at START_RATING. If newcomers turn out stronger or
+ * weaker than a medium bot, all numbers move together.
+ */
+export const BOTS: readonly RankedBot[] = [
+  { rating: 944, weaker: 'easy', stronger: 'medium', p: 0 },
+  { rating: 979, weaker: 'easy', stronger: 'medium', p: 0.2 },
+  { rating: 1028, weaker: 'easy', stronger: 'medium', p: 0.4 },
+  { rating: 1083, weaker: 'easy', stronger: 'medium', p: 0.6 },
+  { rating: 1140, weaker: 'easy', stronger: 'medium', p: 0.8 },
+  { rating: START_RATING, weaker: 'medium', stronger: 'hard', p: 0 },
+  { rating: 1240, weaker: 'medium', stronger: 'hard', p: 0.5 },
+  { rating: 1287, weaker: 'medium', stronger: 'hard', p: 1 },
+];
+
+/** The bot nearest to a rating. Beyond either end it is the last one there is, with its own rating. */
+export const botFor = (rating: number): RankedBot => BOTS.reduce((a, b) => (Math.abs(b.rating - rating) < Math.abs(a.rating - rating) ? b : a));
