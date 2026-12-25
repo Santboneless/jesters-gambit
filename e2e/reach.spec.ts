@@ -95,7 +95,16 @@ async function everywhere(page: Page, asks: readonly Ask[], name: string): Promi
   const wrong: string[] = [];
   for (const [width, height] of WINDOWS) {
     await page.setViewportSize({ width, height });
-    await page.evaluate(() => new Promise((r) => { requestAnimationFrame(() => requestAnimationFrame(() => r(0))); }));
+    // The table finds its new places a few frames after the window has changed: until nothing has moved for five of them.
+    await page.evaluate(async () => {
+      const where = () => [...document.querySelectorAll('.arena, .seat, .trick figure, .action-main, .overlay-panel, .prompt button')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).join()).join('|');
+      for (let same = 0, last = '', i = 0; same < 5 && i < 120; i++) {
+        await new Promise(requestAnimationFrame);
+        const now = where();
+        same = now === last ? same + 1 : 0;
+        last = now;
+      }
+    });
     wrong.push(...(await unreachable(page, asks)).map((w) => `${name}, ${width}x${height}: ${w}`));
     if (SHOTS) {
       mkdirSync(SHOTS, { recursive: true });
