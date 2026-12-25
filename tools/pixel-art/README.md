@@ -14,6 +14,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
 | `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, d20, bot and dealer badges, castle tower |
+| `signs.mjs` | The signs of the achievements (18×18, D-131), with the shapes and materials of `kit32.py` in JavaScript: `node tools/pixel-art/signs.mjs [sheet.html]` writes `apps/web/src/art/signs.ts`, and a sheet to look at |
 | `textures.py` | Writes `apps/web/src/art/textures.css`: parchment, paper grain, felt, stars, battlements, card back, corner ornaments of the high cards |
 | `export_ts.py` | Writes `apps/web/src/art/data.ts` |
 | `preview.py` | Renders whole cards, one row per suit, to a PNG for review: `python3 tools/pixel-art/preview.py out.png 14,20,30` (scale and theme may follow: `… 1,wizard 3 clockwork`) |
