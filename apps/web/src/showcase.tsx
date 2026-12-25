@@ -251,7 +251,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
     };
     table = (
       <RoadTable fight={now.fight} saved={battleOf(now.fight).winner ? withFight(NOTHING, now.fight) : NOTHING} note={null} onAct={roadAct} coach={coach} example={tools} foot={foot}
-        onPause={() => {}} onDeal={() => {}} onRules={() => {}} onExit={() => {}} onBack={() => {}} onGoOn={() => {}} />
+        onPause={() => {}} onDeal={() => {}} onRules={() => {}} onExit={() => {}} onBack={() => {}} onGoOn={() => {}} onAgain={() => {}} />
     );
   } else if (isExtreme(game)) {
     table = <ExtremeTable view={getExtremeView(game, YOU_ID)} onAction={act} coach={coach} example={tools} error={null} menu={menu} roundOverExtra={foot} />;

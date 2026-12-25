@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_ID, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
 import type { KeepsakeId } from '@wizard/game-engine';
-import { ROAD_LENGTH, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
+import { ROAD_LENGTH, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 const NOTHING: Saved = { run: null, best: null, last: null };
@@ -158,6 +158,26 @@ describe('the run', () => {
     assert.equal(withFight(over, old), over);
     const further = withFight(NOTHING, won.at(-1)!);
     assert.equal(withFight(further, old), further);
+  });
+  test('starting over: the run counts as it stands, the next one begins, and the old one can not come back (D-159)', () => {
+    const before = withFight(NOTHING, won.at(-1)!); // one boss beaten
+    // In the middle of a fight, after a round that hurt the boss: that counts as well.
+    const hit = won.findLast((f) => scoreOf(f).damage > f.run.damage && !battleOf(f).winner)!;
+    assert.ok(hit);
+    for (const [saved, score] of [[before, { bosses: 1, damage: before.run!.damage }], [withFight(NOTHING, hit), scoreOf(hit)]] as const) {
+      const after = reload(startOver(saved, 5, 77));
+      assert.deepEqual(after.best, score);
+      assert.deepEqual(after.last, { ...score, began: saved.run!.began });
+      assert.deepEqual({ ...after.run!, began: 0 }, { ...startRun(NOTHING, 0, 77), began: 0 });
+      assert.ok(after.run!.began > saved.run!.began, 'later than the one before, also if the clock was put back');
+      assert.ok(wentOn(after, saved.run!)); // in a second window it is over as well
+    }
+    // A better one from before stays the best; a run without a single hit leaves no trace.
+    const best = { bosses: 7, damage: 1000 };
+    assert.deepEqual(startOver({ ...before, best }, 5, 1).best, best);
+    const fresh: Saved = { ...NOTHING, best, run: choose(startRun(NOTHING, 9, 3), offerOf(startRun(NOTHING, 9, 3))[0]!) };
+    assert.deepEqual({ ...startOver(fresh, 5, 1), run: null }, { ...fresh, run: null });
+    assert.ok(startOver(fresh, 5, 1).run!.began > 9);
   });
   test('two windows: whoever is behind takes over what the other one played or chose', () => {
     const ahead = withFight(NOTHING, won.findLast((f) => f.run.moves.length === 5)!);

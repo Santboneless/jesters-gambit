@@ -247,7 +247,7 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
   said?: string;
   boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
   /** On the Road (D-157): how the run stands, instead of the choice of a difficulty, the words about life, and what the way back is called. */
-  run?: { head: ReactNode; life: ReactNode; back: string };
+  run?: { head: ReactNode; life: ReactNode; back: string; more: ReactNode };
   /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
@@ -279,6 +279,7 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
         <div className="row setup-actions">
           <button className="primary" ref={fightRef} onClick={onFight}>Fight</button>
           <button onClick={onBack}>{run?.back ?? 'All bosses'}</button>
+          {run?.more}
           {stars > 0 && <Stars n={stars} />}
         </div>
       </div>

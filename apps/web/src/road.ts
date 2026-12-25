@@ -45,6 +45,20 @@ export const better = (a: Score, b: Score | null): boolean => !b || a.bosses > b
 export function startRun(saved: Saved, now: number, seed: number): Run {
   return { began: Math.max(now, (saved.last?.began ?? 0) + 1), seed, bosses: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: false, moves: [], steps: 0 };
 }
+/** Has anything happened yet that would be lost? */
+export const begun = (run: Run): boolean => run.picked > 0;
+/** The score as it stands, with the fight that is on. */
+const standing = (run: Run): Score => (run.steps ? scoreOf(openFight(run, '')) : { bosses: run.bosses, damage: run.damage });
+/**
+ * Enough of this run (D-159, the owner's wish): it ends as it stands and counts like one that was lost, and a new one begins.
+ * One without a single hit leaves no trace.
+ */
+export function startOver(saved: Saved, now: number, seed: number): Saved {
+  const { run } = saved;
+  const score = run && standing(run);
+  const ended: Saved = run && score && (score.bosses || score.damage) ? { run: null, last: { ...score, began: run.began }, best: better(score, saved.best) ? score : saved.best } : { ...saved, run: null };
+  return { ...ended, run: startRun(ended, Math.max(now, (run?.began ?? 0) + 1), seed) };
+}
 /** Before every fight there is something to choose, before the first one too. */
 export const choosing = (run: Run): boolean => run.picked <= run.bosses;
 export const offerOf = (run: Run): KeepsakeId[] => roadOffer(run.seed, run.bosses, run.kit);

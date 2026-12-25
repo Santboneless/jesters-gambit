@@ -3,7 +3,7 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
+import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
 import type { KeepsakeId } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { battleOf, choose, nextStep, offerOf, openFight, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
@@ -263,8 +263,7 @@ test('one life: a reload before the last card ends the same way, and a second wi
   expect((await kept(other)).run).toBeNull();
 
   // A new run in one window; the other one notices, and doesn't begin a second one or choose twice.
-  await button(page, 'New run').click();
-  await button(page, 'Set out').click();
+  await button(page, 'New run').click(); // it begins at once
   await button(other, 'Set out').click();
   await expect(other.getByRole('status').filter({ hasText: 'This run went on in another window.' })).toBeVisible();
   await offers(page).first().click();
@@ -423,6 +422,45 @@ test('by keyboard, with the entrances: a key skips each of them, P goes from one
   await expect(page.locator('.prompt button.bid[data-n="1"]')).toBeFocused();
 });
 
+test('start over (D-159): from the page before a fight, from the Menu during one, with the R key; it asks first, and the run counts', { tag: '@quick' }, async ({ browser }) => {
+  const { before } = playOut(ready(SEED), true);
+  const run = { ...before.run, bosses: 2, picked: 2, damage: 150, moves: [], steps: 0 };
+  const page = await newPage(await profile(browser, { ...NOTHING, run }));
+  const dialog = page.getByRole('dialog', { name: 'Start the Road over?' });
+  // Between two fights. "Keep going" changes nothing.
+  await button(page, 'Start over').click();
+  await expect(dialog).toContainText('This run ends here, with 2 bosses, 150 damage. It still counts for your best.');
+  await button(page, 'Keep going').click();
+  await expect(dialog).toHaveCount(0);
+  expect((await kept(page)).run).toEqual(run);
+  await page.keyboard.press('r');
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('r');
+  await expect(offers(page)).toHaveCount(3);
+  await expect(page.locator('.life-line')).toContainText(`${ROAD.life} of ${ROAD.life} life`);
+  await expect(page.getByRole('list', { name: '0 of 10 bosses beaten' })).toBeVisible();
+  await expect(button(page, 'Start over')).toHaveCount(0); // nothing to lose yet
+  const first = await kept(page);
+  expect([first.best, first.last]).toEqual([{ bosses: 2, damage: 150 }, { bosses: 2, damage: 150, began: run.began }]);
+
+  // In the middle of a fight, from the Menu.
+  await offers(page).first().click();
+  await button(page, 'Fight').click();
+  await play(page, true, 2);
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Start over' }).click();
+  await expect(dialog).toContainText(/This run ends here, with 0 bosses, \d+ damage/);
+  await dialog.getByRole('button', { name: 'Start over' }).click();
+  await expect(offers(page)).toHaveCount(3);
+  const second = await kept(page);
+  expect(second.run!.began).toBeGreaterThan(first.run!.began);
+  expect(second.run!.kit).toEqual([]);
+  expect(second.best).toEqual({ bosses: 2, damage: 150 });
+  // A reload doesn't bring the old one back.
+  await page.reload();
+  await expect(offers(page)).toHaveCount(3);
+});
+
 test('after the nine somebody else is waiting, and beating them all is the end of the Road', async ({ browser }) => {
   const wins = (bosses: number) => {
     const more = { bosses, damage: 900, kit: ['heart', 'crown', 'beads', 'purse', 'salt', 'thumb'] as KeepsakeId[] };
@@ -440,5 +478,6 @@ test('after the nine somebody else is waiting, and beating them all is the end o
   await play(last, true);
   await expect(last.locator('.run-result')).toContainText('You have walked the whole Road: 10 bosses');
   await button(last, 'New run').click();
-  await expect(button(last, 'Set out')).toBeVisible();
+  await expect(offers(last)).toHaveCount(3);
+  await expect(last.getByRole('list', { name: '0 of 10 bosses beaten' })).toBeVisible();
 });
