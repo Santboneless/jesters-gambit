@@ -1,8 +1,10 @@
 // The weekly challenge (D-137): one game a week with odd rules, from the daily deal's panel to the text for the group chat.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { daysBefore } from '../apps/web/src/daily.ts';
-import { MIXES, mixOf } from '../apps/web/src/weekly.ts';
+import { chooseBotMove, createRng, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
+import { YOU, daysBefore, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
+import type { Daily } from '../apps/web/src/daily.ts';
+import { MIXES, mixOf, newWeekly } from '../apps/web/src/weekly.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -151,6 +153,35 @@ test('Sunday midnight in the middle of a game: it is finished first, then the ne
   await expect(rules(page)).toContainText('Big deck');
   await rules(page).getByRole('button').click();
   await expect(page.locator('.round')).toContainText('Round 1');
+});
+
+/** A week that a good player wins, up to the last card that is yours, as it is saved. */
+function oneCardLeft(): { monday: string; saved: string } {
+  for (let i = 0; i < 50; i++) {
+    const monday = daysBefore('2026-12-21', -7 * i);
+    let d = newWeekly(monday, 'You');
+    let before: Daily = d;
+    while (d.game.phase !== 'gameOver') {
+      if (currentPlayerId(d.game) !== YOU) { d = nextStep(d)!; continue; }
+      const r = yourMove(d, chooseBotMove(getPlayerView(d.game, YOU), 'hard', { rng: createRng(d.steps) })!);
+      if (!r.ok) throw new Error(r.error.message);
+      before = d;
+      d = r.daily;
+    }
+    if (gameWinner(d.game) === YOU && !d.game.duel) return { monday, saved: JSON.stringify(withGame({}, before)) };
+  }
+  throw new Error('no such week');
+}
+
+test('a week that was won brings its achievement, once', async ({ browser }) => {
+  const { monday, saved } = oneCardLeft();
+  const page = await openPage(browser, evening(monday, 2));
+  await page.addInitScript((game) => { if (!localStorage.getItem('jg-weekly')) localStorage.setItem('jg-weekly', game); }, saved);
+  await page.goto(`${server.url}/#weekly`);
+  await page.locator('.cardbtn.legal').click();
+  const news = page.locator('.new-achievements');
+  await expect(news).toContainText(/Odd one out|more, on the page/, { timeout: 30_000 });
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have['odd'])).toBe(`weekly-${monday}`);
 });
 
 for (const look of ['medieval', 'clockwork']) {

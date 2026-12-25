@@ -137,7 +137,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
       onAction={act}
       error={error}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id !== YOU).map((p) => [p.id, botTag(DAILY_LEVEL)]))}
-      record={counts ? { id: `${kind}-${date}`, against: 'bots', ...(kind === 'daily' ? { daily: { streak: streak || null } } : {}) } : null}
+      record={counts ? { id: `${kind}-${date}`, against: 'bots', ...(kind === 'daily' ? { daily: { streak: streak || null } } : { weekly: true }) } : null}
       house={[{ label: !counts ? 'No score' : odd ? 'Weekly' : deal.name, tips: [about] }, ...extra.map((tip) => ({ label: tip.title, tips: [tip] }))]}
       first={[about, ...extra]}
       menu={{

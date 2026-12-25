@@ -59,6 +59,7 @@ export const ACHIEVEMENTS = [
   { id: 'road', name: 'No time to sit down', how: 'Beat all nine bosses in one boss run.' },
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
+  { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
   { id: 'friends', name: 'Real people', how: 'Finish an online game with a friend at the table.' },
   { id: 'rival', name: 'Still friends?', how: 'Win an online game with a friend at the table.' },
 ] as const satisfies readonly Text[];
@@ -154,6 +155,8 @@ export type Seen = {
   battle?: { boss: BossId; level: Difficulty; stars: number | null; run?: { beaten: number; life: number } };
   /** The daily deal that counts. `streak`: the days in a row, with this one as soon as it is over. */
   daily?: { streak: Past['streak'] | null };
+  /** The weekly challenge that counts (D-137). */
+  weekly?: boolean;
 };
 
 /** The cards everybody had: every trick is won by somebody. */
@@ -221,6 +224,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
       add('comeback', won && !battle && team === null && history.length >= 4 && history.some((r, i) => i + 1 >= history.length / 2 && i + 1 < history.length && behind(r)));
       add('hard', won && !battle && (seen.bots?.length ?? 0) >= 3 && seen.bots!.length === seats - 1 && seen.bots!.every((l) => l === 'hard'));
       add('daily', won && !!seen.daily);
+      add('odd', won && !!seen.weekly);
       add('close', won && !!battle?.run && battle.run.life <= 10);
     }
   }
