@@ -38,6 +38,13 @@ jobs:
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
           code=0; SDL_AUDIODRIVER=dummy timeout 10 ./out/JestersGambit.exe || code=$?
           [ $code = 124 ] # still running after ten seconds, and only then stopped
+      # Compiled as it runs (dotnet run) it finds Windows' own functions in another way than the finished program does.
+      - name: And from the source, as for whoever works on it
+        run: |
+          dotnet build native/Game -c Debug -o dev && cp out/SDL2*.dll dev/
+          export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-developer"
+          code=0; SDL_AUDIODRIVER=dummy timeout 20 ./dev/JestersGambit.exe || code=$?
+          [ $code = 124 ]
       - name: It plays itself once through
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
