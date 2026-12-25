@@ -112,7 +112,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 
 ## Only the owner (Santboneless)
 
-- *Done on 25 December:* the repository is public (D-146). The old one stays private, as an archive of its issues and pull requests.
+- *Done on 25 December:* the repository is public (D-148). The old one stays private, as an archive of its issues and pull requests.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).
