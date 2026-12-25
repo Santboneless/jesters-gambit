@@ -150,8 +150,9 @@ export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: numbe
  * others sit side by side along the far edge, each with the card beside the plate, or below it where the columns are narrow;
  * in front of your hand there is one row with the turn wheel, your plate, your card and the words.
  * `talk`: somebody speaks in the words' place (lessons): your card moves to the left and leaves them the rest of the row.
+ * `high`: a question comes that takes most of a phone's table (Sealed Fate): there the plates stay at its upper edge.
  */
-export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean): Layout & { row: LowRow; plate: Size; slim: boolean } {
+export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean, high = false): Layout & { row: LowRow; plate: Size; slim: boolean } {
   const m = Math.max(1, n - 1);
   const col = w / m;
   const gap = 6 * t;
@@ -178,16 +179,17 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
   const rowH = Math.max(TILTED_H * mine, words);
   const far = stacked ? size.h + 4 + cardH : Math.max(size.h, cardH);
   const spare = Math.max(0, h - 2 - far - rim - gap - near - rowH);
-  const drop = rim + Math.min(spare * 0.6, 44 * t);
+  const up = high && h < 320;
+  const drop = up ? 4 * t : rim + Math.min(spare * 0.6, 44 * t);
   const others = Array.from({ length: m }, (_, i): Place => {
     const u = m === 1 ? 0 : (2 * i) / (m - 1) - 1;
     const x = col * (i + 0.5);
-    const top = 2 + spare * 0.2 + drop * u * u;
+    const top = 2 + (up ? 0 : spare * 0.2) + drop * u * u;
     if (stacked) return { x, y: top + size.h / 2, z, cx: x, cy: top + size.h + 4 + cardH / 2 };
     // The card towards the middle of the table.
     const side = u > 0.01 ? 1 : -1;
     const all = size.w + 6 + cardW;
-    return { x: x + side * (all - size.w) / 2, y: top + far / 2, z, cx: x - side * (all - cardW) / 2, cy: top + far / 2 };
+    return { x: x + side * (all - size.w) / 2, y: top + (up ? size.h : far) / 2, z, cx: x - side * (all - cardW) / 2, cy: top + far / 2 };
   });
   const meW = Math.min(plate.w, 200 * t, thin ? slim.w * 1.25 : size.w); // you know your own name
   const myW = TILTED_W * mine;

@@ -19,9 +19,11 @@ const ROOMS_FILE = resolve(process.env.ROOMS_FILE ?? fileURLToPath(new URL('../d
 const METRICS_FILE = resolve(process.env.METRICS_FILE ?? join(dirname(ROOMS_FILE), 'metrics.jsonl'));
 // Ranked play: the wait before bots fill the table, in ms (the browser tests make it short).
 const RANKED_BOTS_AFTER_MS = Number(process.env.RANKED_BOTS_AFTER_MS) || undefined;
+// The same for the wait before the host can let a bot play for somebody who doesn't move.
+const IDLE_AFTER_MS = Number(process.env.IDLE_AFTER_MS) || undefined;
 
 const server = await startServer({
-  port: PORT, host: HOST, webDist: WEB_DIST, roomsFile: ROOMS_FILE, metricsFile: METRICS_FILE, rankedBotsAfterMs: RANKED_BOTS_AFTER_MS,
+  port: PORT, host: HOST, webDist: WEB_DIST, roomsFile: ROOMS_FILE, metricsFile: METRICS_FILE, rankedBotsAfterMs: RANKED_BOTS_AFTER_MS, idleAfterMs: IDLE_AFTER_MS,
   log: (m) => console.log(`${new Date().toISOString().slice(11, 19)} ${m}`),
 });
 const local = `http://${HOST === '0.0.0.0' ? 'localhost' : HOST}:${PORT}`;

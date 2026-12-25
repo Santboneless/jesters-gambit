@@ -433,7 +433,14 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
   await expect(targets.first()).toBeVisible({ timeout: 30_000 });
   await setSpeed(page, 1); // the bots after you may change bids too, but not at once
   const target = (await targets.first().textContent())!.replace(/ \(\d+\)$/, '');
-  const markers = [target, 'You'].map((name) => page.locator('.seat', { has: page.locator(`.seat-name[title="${name}"]`) }).locator('.de-marker'));
+  // "was 1" stands beside the bid it belongs to: on that player's own plate, or, if you were the last to decide,
+  // on the plate of whoever got the cards and the bid (D-156).
+  const markers = [target, 'You'].map((name) =>
+    page
+      .locator('.seat', { has: page.locator(`.seat-name[title="${name}"]`), hasNot: page.locator('.chaos-marker') })
+      .or(page.locator('.seat', { has: page.locator(`.chaos-marker[title="Plays ${name === 'You' ? 'your' : `${name}'s`} cards and bid"]`) }))
+      .locator('.de-marker'),
+  );
   await targets.first().click();
   const change = panel.locator('.sb-btn.num').first();
   const [, his, mine] = (await change.locator('.de-result').textContent())!.match(/ (\d+), you (\d+)$/)!;

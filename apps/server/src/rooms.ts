@@ -10,6 +10,8 @@
 //   STAND_IN_AFTER_MS, then a medium bot plays for them until they come back (D-020).
 //   The host can always end the game (back to lobby). A host who leaves during a game, or is away for LOBBY_GRACE_MS,
 //   hands the role to somebody who is there.
+// - Somebody who is there but doesn't move holds everybody up. Nothing happens by itself (people think, or fetch a drink), but after
+//   IDLE_AFTER_MS the host can let a bot play for them until they are back, and in the lobby take them out of the room (D-156).
 // - The host can add computer players ("bots", easy/medium/hard) in the lobby.
 // - Names: two players may join with the same name, but the later one is flagged (nameTaken)
 //   and must rename before they can get ready. The host can only start when every human is
@@ -17,7 +19,8 @@
 //   keeps "rejoin with the same name" unambiguous).
 // - Lobby players who stay disconnected for LOBBY_GRACE_MS are removed. The room stays, also without any seat, so that
 //   the invitation goes on working (D-129); whoever comes first is its host.
-// - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
+// - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted. One page can open MAX_CREATES rooms in CREATE_WINDOW_MS, and if
+//   there are MAX_ROOMS, a new one takes the place of the one that has been empty the longest (D-156).
 // - Chat and emotes (C01) go to everyone in the room. The room keeps the last CHAT_HISTORY messages
 //   until it closes; what people write is never put in the server log.
 // - Ranked play (R01): people wait in a queue, and three or four with similar ratings get a room of their own that is in
@@ -73,6 +76,7 @@ import {
   RANKED_ROUNDS,
   RANKED_TURN_MS,
   RANKED_WARN_MS,
+  IDLE_AFTER_MS,
   ROUND_BREAK_MS,
   STAND_IN_AFTER_MS,
   STAND_IN_LEVEL,
@@ -97,6 +101,11 @@ export const MAX_JOINS = 40;
 export const JOIN_WINDOW_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
+/** So many rooms may one connection open within this time. */
+export const MAX_CREATES = 10;
+export const CREATE_WINDOW_MS = 10 * 60_000;
+/** On a full server a game nobody is at keeps its room at least this long: they may be on their way back. */
+export const EMPTY_GAME_KEPT_MS = 5 * 60_000;
 /** Error reports logged per connection; more are ignored. */
 export const MAX_REPORTS = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -114,7 +123,7 @@ type Seat = {
   recentActionIds: string[];
   /** Computer player of this level (no clients ever attach to it). In a ranked match `Ranked.bots` says how it plays. */
   bot: BotLevel | null;
-  /** A bot is currently playing for this disconnected human. */
+  /** A bot is currently playing for this human, who is disconnected or doesn't move. */
   standIn: boolean;
   /** Lobby: ready to start. */
   ready: boolean;
@@ -305,10 +314,14 @@ export class RoomManager {
   private reports = new WeakMap<Client, number>();
   /** When each connection sent its latest chat messages. */
   private chatTimes = new WeakMap<Client, number[]>();
+  /** When each connection opened its latest rooms. */
+  private creates = new WeakMap<Client, number[]>();
   private now: () => number;
   private log: (msg: string) => void;
   private schedule: Scheduler;
   private roundBreakMs: number;
+  private maxRooms: number;
+  private idleAfterMs: number;
   private rankedBotsAfterMs: number;
   private onChange: () => void;
   private onGameOver: (record: GameRecord) => void;
@@ -323,6 +336,8 @@ export class RoomManager {
       log?: (msg: string) => void;
       schedule?: Scheduler;
       roundBreakMs?: number;
+      maxRooms?: number;
+      idleAfterMs?: number;
       rankedBotsAfterMs?: number;
       /** Called after any change worth saving (see `snapshot`). */
       onChange?: () => void;
@@ -335,6 +350,8 @@ export class RoomManager {
     this.log = opts.log ?? (() => {});
     this.schedule = opts.schedule ?? realScheduler;
     this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
+    this.maxRooms = opts.maxRooms ?? MAX_ROOMS;
+    this.idleAfterMs = opts.idleAfterMs ?? IDLE_AFTER_MS;
     this.rankedBotsAfterMs = opts.rankedBotsAfterMs ?? RANKED_BOTS_AFTER_MS;
     this.onChange = opts.onChange ?? (() => {});
     this.onGameOver = opts.onGameOver ?? (() => {});
@@ -446,6 +463,10 @@ export class RoomManager {
         return this.addBot(client, msg.level);
       case 'removeBot':
         return this.removeBot(client, msg.playerId);
+      case 'remove':
+        return this.removePerson(client, msg.playerId);
+      case 'botFor':
+        return this.botFor(client, msg.playerId);
       case 'chat':
         return this.chat(client, { text: cleanChat(msg.text) });
       case 'emote':
@@ -531,7 +552,10 @@ export class RoomManager {
   private create(client: Client, rawName: string): void {
     const name = cleanName(rawName);
     if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
-    if (this.rooms.size >= MAX_ROOMS) return sendError(client, 'SERVER_FULL', 'too many rooms, try later');
+    const made = recent(this.creates.get(client) ?? [], this.now(), CREATE_WINDOW_MS);
+    if (made.length >= MAX_CREATES) return sendError(client, 'TOO_MANY_ROOMS', 'you have opened many rooms just now: try again in a few minutes');
+    if (!this.makeSpace()) return sendError(client, 'SERVER_FULL', 'too many rooms, try later');
+    this.creates.set(client, [...made, this.now()]);
     this.detach(client);
     const code = this.newCode();
     const seat = this.newSeat(name);
@@ -685,6 +709,39 @@ export class RoomManager {
     const seat = room.seats.find((s) => s.id === playerId && s.bot);
     if (!seat) return sendError(client, 'BAD_MESSAGE', 'no such bot');
     this.removeSeat(room, seat);
+  }
+
+  /** The lobby's host takes somebody out, for example a person who has gone away without getting ready (D-156). */
+  private removePerson(client: Client, playerId: string): void {
+    const ctx = this.requireHost(client);
+    if (!ctx) return;
+    const { room } = ctx;
+    if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'players can only be removed in the lobby');
+    const seat = room.seats.find((s) => s.id === playerId && !s.bot && s !== ctx.seat);
+    if (!seat) return; // they have just left by themselves
+    const theirs = [...seat.clients];
+    this.removeSeat(room, seat);
+    for (const c of theirs) sendError(c, 'REMOVED', 'the host took you out of the room (the invitation still works)');
+  }
+
+  /** Everybody waits for somebody who is there but doesn't move: a bot plays for them until they are back (D-156). */
+  private botFor(client: Client, playerId: string): void {
+    const ctx = this.context(client);
+    if (!ctx) return sendError(client, 'NOT_IN_ROOM', 'join a room first');
+    const { room, seat } = ctx;
+    const g = room.game;
+    if (!g || room.ranked) return sendError(client, 'WRONG_PHASE', 'that is not possible now');
+    if (room.hostId !== seat.id && room.hostId !== playerId) return sendError(client, 'NOT_HOST', 'only the host can do that');
+    const late = room.seats.find((s) => s.id === playerId);
+    // They have moved in the meantime, or are away, and then a bot takes over by itself.
+    if (!late || late === seat || late.bot || actorOf(g) !== late.id || isAway(late)) return;
+    this.watchTurn(room);
+    if (this.now() - room.turnSince < this.idleAfterMs) return sendError(client, 'NOT_YET', `${late.name} still has a moment to think`);
+    late.standIn = true;
+    if (room.hostId === late.id) room.hostId = seat.id;
+    this.log(`[${room.code}] ${late.name} doesn't move; a bot is playing for them`);
+    this.broadcastRoom(room);
+    this.scheduleBot(room);
   }
 
   private updateSettings(client: Client, settings: GameSettings): void {
@@ -957,7 +1014,7 @@ export class RoomManager {
 
   /** Who gets a table now: people among themselves if possible, otherwise with bots. */
   private nextTable(): string[] | null {
-    if (this.rooms.size >= MAX_ROOMS) return null;
+    if (this.rooms.size >= this.maxRooms && !this.oldestEmpty()) return null;
     const queue = [...this.queue.values()];
     return pickTable(queue, this.now()) ?? pickWithBots(queue, this.now(), this.rankedBotsAfterMs);
   }
@@ -985,6 +1042,7 @@ export class RoomManager {
   }
 
   private openRanked(ids: readonly string[]): void {
+    this.makeSpace();
     const people = ids.map((id) => this.queue.get(id)!);
     for (const id of ids) this.queue.delete(id);
     const seats: Seat[] = [];
@@ -1187,6 +1245,23 @@ export class RoomManager {
     this.onChange();
   }
 
+  /** The room that a full server can do without: a lobby with nobody in it, or a game that nobody has come back to. */
+  private oldestEmpty(): Room | null {
+    const t = this.now();
+    const empty = [...this.rooms.values()].filter((r) => r.emptySince !== null
+      && (r.status === 'lobby' || (t - r.emptySince >= EMPTY_GAME_KEPT_MS && !(r.ranked && r.game?.phase !== 'gameOver'))));
+    const order = (r: Room) => (r.status === 'lobby' ? 0 : 1);
+    return empty.sort((a, b) => order(a) - order(b) || a.emptySince! - b.emptySince!)[0] ?? null;
+  }
+
+  /** Room for one more, if there can be. */
+  private makeSpace(): boolean {
+    if (this.rooms.size < this.maxRooms) return true;
+    const oldest = this.oldestEmpty();
+    if (oldest) this.deleteRoom(oldest);
+    return oldest !== null;
+  }
+
   private touchEmpty(room: Room): void {
     const anyone = room.seats.some((s) => s.clients.size > 0);
     room.emptySince = anyone ? null : (room.emptySince ?? this.now());
@@ -1339,7 +1414,7 @@ function uniqueName(name: string, taken: string[]): string {
   const lower = new Set(taken.map((t) => t.toLowerCase()));
   if (!lower.has(name.toLowerCase())) return name;
   for (let i = 2; ; i++) {
-    const candidate = `${name.slice(0, MAX_NAME_LENGTH - 3)} ${i}`;
+    const candidate = `${clip(name, MAX_NAME_LENGTH - 3)} ${i}`;
     if (!lower.has(candidate.toLowerCase())) return candidate;
   }
 }
@@ -1380,7 +1455,9 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'addBot':
       return BOT_LEVELS.includes(o.level as BotLevel) ? { t: 'addBot', level: o.level as BotLevel } : null;
     case 'removeBot':
-      return isStr(o.playerId, 40) ? { t: 'removeBot', playerId: o.playerId } : null;
+    case 'remove':
+    case 'botFor':
+      return isStr(o.playerId, 40) ? { t: o.t, playerId: o.playerId } : null;
     case 'chat':
       return isStr(o.text, 4 * MAX_CHAT_LENGTH) ? { t: 'chat', text: o.text } : null;
     case 'emote':

@@ -57,6 +57,8 @@ export type ServerOptions = {
   ratingsFile?: string;
   /** How long somebody waits for a ranked match before bots fill the table. Default: RANKED_BOTS_AFTER_MS. */
   rankedBotsAfterMs?: number;
+  /** How long a player who is there may take before the host can let a bot play for them. Default: IDLE_AFTER_MS. */
+  idleAfterMs?: number;
   /** One JSON line per finished game, no names (X03); null: don't write any. */
   metricsFile: string | null;
   log?: (m: string) => void;
@@ -92,6 +94,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
     },
     ratings,
     rankedBotsAfterMs: options.rankedBotsAfterMs,
+    idleAfterMs: options.idleAfterMs,
     onChange: () => store.changed(),
     onGameOver: (record) => {
       // Before anybody sees the end: a game that ends twice can have two winners.

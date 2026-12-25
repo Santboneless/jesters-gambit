@@ -1,4 +1,5 @@
 // The game table, driven only by a PlayerView. Used by the online game and by solo mode.
+import { shortName } from './botnames.ts';
 import { ruleBadges, rulesInPlay } from './ruletips.tsx';
 import type { Badge, RuleTip } from './ruletips.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -55,6 +56,8 @@ type Props = {
   error?: string | null;
   /** Local time at which the next round is dealt automatically (round break), if known. */
   nextRoundAt?: number | null;
+  /** Online, beside "Waiting for Ben…": what can be done if he doesn't move (idle.tsx). */
+  late?: ReactNode;
   /** Shown at the end of a round instead of the automatic countdown (solo: a "Next round" button). */
   roundOverExtra?: ReactNode;
   /** Small label under a player's name, e.g. "BOT · HARD" or "BOT PLAYING". */
@@ -158,7 +161,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
   // Not in battles (life decides there, not points) and not in lessons.
@@ -208,7 +211,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // ---- round-start banner (round end/game over: the prompt itself becomes a ribbon) ----------
   const [herald, setHerald] = useState<{ id: number; title: string; sub: string; wheel?: boolean } | null>(null);
   const heraldId = useRef(0);
-  // Double-edged sword: a seat's bid before the changes (null when unchanged).
+  // Double-edged sword: the bid somebody made, before the changes (null when unchanged).
   const bidWas = (id: string): number | null => {
     const was = view.originalBids[id];
     const now = view.players.find((p) => p.id === id)?.bid;
@@ -433,22 +436,21 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               team={p.team}
               style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
               extra={
-                p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.id) !== null ? (
+                p.team !== null || view.othersHidden[p.id]?.length || view.mySideBet?.target === p.id || p.holdsHandOf || bidWas(p.holdsHandOf ?? p.id) !== null ? (
                   <>
                     {p.team !== null && <TeamBadge team={p.team} />}
                     {p.holdsHandOf && (
-                      <span className="chaos-marker" title={`Plays ${whose(p.holdsHandOf).toLowerCase()} cards and bid`}>
-                        {whose(p.holdsHandOf)} cards
+                      <span className="chaos-marker" title={`Plays ${whose(p.holdsHandOf).replace(/^Your$/, 'your')} cards and bid`}>
+                        {!hotseat && p.holdsHandOf === view.you ? 'You' : shortName(nameOf(p.holdsHandOf))}<span className="marker-word">{!hotseat && p.holdsHandOf === view.you ? 'r' : "'s"} cards</span>
                       </span>
                     )}
-                    {bidWas(p.id) !== null && (
-                      <span className="de-marker" title="Changed by the double-edged sword">
-                        {p.holdsHandOf ? 'own bid ' : ''}was {bidWas(p.id)}
-                      </span>
+                    {/* It belongs to the bid beside it: under chaos that is the bid that came with the cards. */}
+                    {bidWas(p.holdsHandOf ?? p.id) !== null && (
+                      <span className="de-marker" title="Changed by the double-edged sword"><span className="was">was </span>{bidWas(p.holdsHandOf ?? p.id)}</span>
                     )}
                     {view.mySideBet?.target === p.id && (
                       <span className="sb-marker" title="Your secret side bet on this player">
-                        your bet: {view.mySideBet.tricks}
+                        <span className="marker-word">your </span>bet: {view.mySideBet.tricks}
                       </span>
                     )}
                     {view.othersHidden[p.id]?.length ? (
@@ -526,6 +528,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
+          {actor && !myTurn && !holding && !endHolding && late}
           {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
               Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
@@ -701,7 +704,7 @@ function Seat(props: {
       </span>
       <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
       <span className="seat-stats">
-        {away ? <span className="seat-away">offline</span> : <BidPips bid={bid} won={won} />}
+        {away ? <span className="seat-away"><span className="away-word">offline</span><span className="away-short" aria-hidden="true">away</span></span> : <BidPips bid={bid} won={won} />}
       </span>
       {extra && <span className="seat-extra">{extra}</span>}
     </div>

@@ -229,6 +229,7 @@
         "{b Play online} on the Solo page: one player creates a room and shares the {b invite link} (or the 4-letter room code). The link opens in a browser; to play here, paste it.",
         "The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add {b bots} (easy, medium or hard).",
         "Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page. If you are away for 15 seconds on your turn, a {b medium bot} plays for you until you return.",
+        "Somebody doesn't move for half a minute? The host can let a bot play for them until they are back.",
         "Switched device? Join the room again with the {b same name} to take your seat back.",
         "Want to play alone, or try the rules first? {b Free play} on the Solo page.",
         "In a game, the buttons at the top right open the {b scoreboard}, the {b sound}, the {b rules} of this table and the {b Menu}, which has the way out.",

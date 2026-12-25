@@ -6,7 +6,7 @@ using System.Text.Json;
 
 namespace JestersGambit.Engine;
 
-/// <summary>Somebody in a room. `StandIn`: a bot plays for them while they are away. `NameTaken`: somebody who came earlier has this name.</summary>
+/// <summary>Somebody in a room. `StandIn`: a bot plays for them while they are away, or there but don't move. `NameTaken`: somebody who came earlier has this name.</summary>
 public sealed record RoomPlayer(string Id, string Name, bool Connected, bool Host, Level? Bot, bool StandIn, bool Ready, bool NameTaken);
 
 /// <summary>The rules of a room, chosen by its host.</summary>
@@ -156,6 +156,14 @@ public static class Wire {
     public static byte[] BackToLobby() => Write("backToLobby");
     public static byte[] AddBot(Level level) => Write("addBot", j => j.WriteString("level", levels[(int)level]));
     public static byte[] RemoveBot(string id) => Write("removeBot", j => j.WriteString("playerId", id));
+    /// <summary>In the lobby: takes a person out of the room (D-156).</summary>
+    public static byte[] Remove(string id) => Write("remove", j => j.WriteString("playerId", id));
+    /// <summary>In a game: a bot plays for somebody who is there but doesn't move, until they are back (D-156).</summary>
+    public static byte[] BotFor(string id) => Write("botFor", j => j.WriteString("playerId", id));
+    /// <summary>"I'm back": the bot gives you your seat.</summary>
+    public static byte[] Back() => Write("back");
+    /// <summary>So long the table waits for somebody before the host may do that, in ms (IDLE_AFTER_MS).</summary>
+    public const double IdleAfter = 30_000;
     public static byte[] Rules(RoomRules r) => Write("settings", j => {
         void Number(string name, int? n) { if (n is { } x) j.WriteNumber(name, x); else j.WriteNull(name); }
         j.WriteStartObject("settings");

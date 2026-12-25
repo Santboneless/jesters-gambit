@@ -60,6 +60,16 @@ public sealed partial class Table {
     public void Refused(string why) { (error, askedAt) = (why, -1e9); app.Sound.Play("error"); }
 
     string? Waits(int seat) => Who(seat) is { Connected: false, StandIn: false, Bot: null } p ? $"{p.Name} has lost the connection. A bot takes over in a moment." : null;
+    /// <summary>The moment everybody is waiting in, and since when.</summary>
+    (string At, double Since) waiting = ("", 0);
+    /// <summary>Who holds everybody up, if it is yours to do something about it (D-156): the host lets a bot play for them. If it is the host who doesn't move, anybody can.</summary>
+    RoomPlayer? Idle(int seat) {
+        if (net is null) return null;
+        if (Moment(g) is var at && at != waiting.At) waiting = (at, now);
+        return now - waiting.Since > Wire.IdleAfter && seat != me && Who(seat) is { Bot: null, Connected: true, StandIn: false } p && (net.Hosts || p.Host) ? p : null;
+    }
+    /// <summary>A bot has your seat because you didn't move.</summary>
+    bool Replaced => net?.Mine is { StandIn: true };
     /// <summary>Below the results: what comes next, which is not yours to decide.</summary>
     void Next(Flow f) {
         if (!Over) {

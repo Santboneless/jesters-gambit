@@ -46,6 +46,8 @@ public sealed partial class Table {
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);
             if (Waits(turn) is { } away) { f.Break(); Say(f, away, 17, Muted); }
+            if (Idle(turn) is { } late) Press(f, "instead", "Let a bot play", () => net!.Send(Wire.BotFor(late.Id)), size: 18, move: false);
+            if (Replaced) { f.Break(); Say(f, "You were away, so a bot is playing for you.", 18, Crimson, 46); Press(f, "back", "I'm back", () => net!.Send(Wire.Back()), Desktop.Look.Gold, move: false); f.Break(); }
             if (g.Phase == Phase.ChooseTrump && mine) {
                 f.Break();
                 foreach (var s in g.Config.Deck.Suits) {

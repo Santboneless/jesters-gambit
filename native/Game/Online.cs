@@ -235,6 +235,8 @@ public sealed class Lobby : OnlinePage {
     double askedAt, copiedAt = -1e9;
     int upsets;
     bool more, copied, leaving;
+    /// <summary>"Remove Ben?" is on the screen.</summary>
+    RoomPlayer? removing;
 
     public Lobby(App app) : base(app) { sheet = new(app, o); name = was = Net.Mine?.Name ?? ""; }
 
@@ -314,6 +316,8 @@ public sealed class Lobby : OnlinePage {
         if (Ui.Button("leave", new(at + 164, Bottom - 44, 150, 44), "Leave room", Desktop.Look.Paper) || Ui.Pressed(Key.Esc)) leaving = true;
         Ui.First(!me.Ready ? "ready" : host ? "start" : "copy", atOnce: false);
         if (more) more = sheet.Show();
+        if (removing is { } gone && (!host || room.Players.All(p => p.Id != gone.Id))) removing = null; // they have left by themselves
+        if (removing is { } out_) using (Ui.Layer()) App.Ask($"Remove {out_.Name} from the room?", "They can come back with the invite link.", "Remove", 'r', () => { Net.Send(Wire.Remove(out_.Id)); removing = null; }, () => removing = null, "Keep");
         if (leaving) using (Ui.Layer()) App.Ask("Leave the room?", host && room.Players.Any(p => p.Bot is null && p.Id != me.Id) ? "Someone else becomes the host. You can come back with the code." : "You can come back with the code as long as somebody is here.", "Leave", 'l', Net.Leave, () => leaving = false, "Stay");
     }
     void Ask(RoomRules rules) { if (Net.Send(Wire.Rules(rules))) (asked, askedAt) = (rules, Ui.Now); else seen = null; }
@@ -329,6 +333,9 @@ public sealed class Lobby : OnlinePage {
             Ui.Round(X + 9, cy, 4.5f, p.Connected ? "#5aa845" : "#b9ab8a");
             if (p.Bot is not null && me.Host) {
                 if (Ui.Button($"remove:{p.Id}", new(end - 74, cy - row / 2 + 1, 74, row - 3), "Remove", Desktop.Look.Paper, size: size - 3)) Net.Send(Wire.RemoveBot(p.Id));
+                end -= 84;
+            } else if (p.Bot is null && me.Host && p.Id != me.Id) {
+                if (Ui.Button($"out:{p.Id}", new(end - 74, cy - row / 2 + 1, 74, row - 3), "Remove", Desktop.Look.Paper, size: size - 3)) removing = p;
                 end -= 84;
             }
             var (tag, colour) = p.NameTaken ? ("same name", Crimson) : p.Bot is { } level ? ($"{level.ToString().ToLowerInvariant()} bot", Muted) : p.Ready ? ("ready", Green) : ("not ready", Muted);
