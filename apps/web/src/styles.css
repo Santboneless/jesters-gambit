@@ -1832,9 +1832,8 @@ h2.ribbon.made { background: #2f6b2f; }
   .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
   .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
   .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
-  /* The bids share their line with the question: what they wait for takes its place. */
-  .bids-wait { left: auto; right: 0; translate: 0 -50%; }
-  .action-main:has(.bids-wait) > h2 { visibility: hidden; }
+  /* The bids share their line with the question, which stays in sight: two short lines, even over only two bids. */
+  .bids-wait { width: max(100%, 108px); padding: 2px 4px 3px; font-size: 13px; line-height: 1.1; text-wrap: balance; }
   .table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
   .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
