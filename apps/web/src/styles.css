@@ -1525,6 +1525,7 @@ h2.ribbon.made { background: #2f6b2f; }
 .table-note { color: var(--muted); }
 .away-short, .slim .away-word { display: none; }
 .slim .away-short { display: inline; }
+.slim .arena .seat.away .seat-stats { margin-right: -4px; } /* a computer that draws letters a little wider needs the room */
 
 .topbar .team-strip { gap: 6px; }
 .topbar .team-score { font-size: 16px; padding: 3px 8px; background: var(--paper-light); border-color: var(--ink); white-space: nowrap; }
