@@ -1025,6 +1025,7 @@ button.cover[aria-disabled] .cover-picture { filter: grayscale(0.85) sepia(0.35)
 /* A phone on its side: both themes and "Done" in one picture. */
 @media (max-height: 520px) and (min-width: 640px) {
   .modal.look-picker { gap: 6px; padding: 8px 14px 12px; }
+  .look-picker > .modal-actions { bottom: -12px; margin: 0 -14px -12px; }
   button.look { padding: 6px 10px 8px; }
   .look .card-fan { min-height: 92px; }
   .look .card-fan .cardwrap { zoom: 0.4; }
