@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **Torvikat's** new things to play for (pull request 3: a run against all bosses, a weekly challenge, achievements with card backs and tablecloths, a result to share, the trick that decided a game, the first minutes, D-130 to D-144) are joined with chat and ranked play on `reasons-to-play`; he works on more (`night/speed`, `night/rivals`, `night/calm-end`). **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (25 December): the six faults of the fuzz test on `nobody-waits` (D-156). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -67,10 +67,13 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Much of it is done (D-129); what is left is real people and real lines* | M |
 | | **Tidy up** | | |
 | **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code | M |
+| **FIX-15** | Two small ones of the fuzz test | (1) Whoever comes back in the middle of a round is told "bet 10 on someone else's tricks" or "change a bid" (the Jester's wheel), although the cards are already being played: `herald` in `table.tsx`. (2) A name that is one word of 20 wide letters pushes *Total* out of the results, with side bets and the sword together | S |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
 | **NEW-15** | The new reasons to play in C# | Boss run, weekly challenge, achievements, card backs, streak and shared text, the deciding trick. Rules and saves are pure functions with tests (`bossrun.ts`, `weekly.ts`, `achievements.ts`, `streak.ts`); the save file is shared already. After ASK-8 | L |
+| **NEW-16** | A free game and a story battle survive a reload | The daily deal, the weekly challenge and the boss run are saved after every move and go on (`daily.ts`, `bossrun.ts`: the moves are kept and played again). Free play and the story are gone when the page is loaded again | M |
+| **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 

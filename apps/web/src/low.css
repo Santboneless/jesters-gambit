@@ -32,10 +32,13 @@
   .pips { min-height: 0; }
   .arena .seat.active { box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink); }
   .arena .seat .delta { top: -20px; font-size: 16px; }
-  /* Team and whose cards somebody plays stand on one line; what has no room is cut. */
+  /* Team, whose cards somebody plays, the bid before the sword and your side bet stand on one line. The numbers are always whole; a long name is cut. */
   .arena.ring .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; }
-  .arena.ring .seat .seat-extra > .team-badge { flex: none; }
-  .arena.ring .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { min-width: 0; }
+  .arena.ring .seat .seat-extra > :is(.team-badge, .de-marker, .sb-marker) { flex: none; }
+  .arena.ring .seat .seat-extra > .chaos-marker { min-width: 0; }
+  .arena.ring .sb-marker .marker-word, .slim .arena.ring .seat :is(.marker-word, .team-word) { display: none; }
+  .slim .arena.ring .seat .seat-extra { gap: 2px; }
+  .slim .arena.ring .seat .seat-extra > :is(.team-badge, .chaos-marker, .de-marker, .sb-marker) { padding-inline: 3px; }
   .slim .arena.ring .seat.seat { grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 1px 5px 2px; }
   .slim .arena .seat .shield-frame, .slim .arena .seat .seat-tag:not(.stand-in, .boss) { display: none; }
   .slim .arena .seat .seat-name { grid-column: 1 / -1; font-size: max(13px, calc(16px * var(--t))); }
@@ -68,6 +71,12 @@
   .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
   .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
   .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .wheel-slot { visibility: hidden; }
+  /* Sealed Fate: what the others have must stay in sight above the question. So the pool stands beside it, and all of it lies as low as it can. */
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { flex-flow: row wrap; align-items: center; gap: calc(3px * var(--t)) 16px; }
+  .table.game.extreme:not(.has-coach) .action-main > .xpredict { flex: 1 0 100%; }
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { grid-template-rows: auto 0 auto; min-height: 0; max-height: 100%; margin-bottom: 5px; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool-label { display: none; }
+  .extreme .action-aside { margin-top: 4px; }
   .action-main > :is(h2, .follow-note) { min-height: calc(40px * var(--t)); }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: max(16px, calc(22px * var(--t))); line-height: 1.15; }
   .follow-note, .next-trick, .actionbar .mod-hint, .action-main > .muted { font-size: max(14px, calc(17px * var(--t))); }
@@ -160,6 +169,7 @@
   .xpick-name { font-size: 14px; line-height: 1; }
   .xpick .xseal { min-width: 18px; height: 18px; font-size: 11px; }
   .action-aside, .actionbar .xpool-label, .seat .team-word { display: none; }
+  .slim .seat:not(.me) .seat-extra:has(.chaos-marker ~ *, .team-badge) > .chaos-marker { display: none; } /* no room for a name; whose cards you play stands on your own plate */
   .table.game:not(.no-trick) .mod-hint { display: none; } /* your plate says whose cards you play */
   .xcount { min-width: 22px; font-size: 18px; }
   .arena .xseat .xseat-seals .xmagician { font-size: 10px; padding: 0 2px; }
@@ -178,6 +188,18 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
+  .slim .seat:not(.me) .was, .slim .seat .seat-away { display: none; } /* a plate that is faded says it */
+  /* Sealed Fate: each colour is its seal beside the two buttons, and the others' plates are free above the question. */
+  .extreme:not(.has-coach) .xpick { gap: 6px; }
+  .extreme:not(.has-coach) .xpick-unit { display: flex; align-items: center; gap: 1px; }
+  .extreme:not(.has-coach) .xcount { min-width: 17px; text-align: center; }
+  .extreme.no-trick .xseat .xwon { display: none; } /* nobody has won anything yet */
+  .extreme.no-trick .arena .xseat .xseal { min-width: 18px; height: 18px; padding: 0 2px; font-size: 11px; }
+  .extreme:not(.has-coach) .xpick-name .suit-word { display: none; }
+  .extreme:not(.has-coach) .actionbar .xpick-ctl .sb-btn { min-width: 37px; padding-inline: 0; }
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { margin-bottom: 0; }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { padding-block: 2px 3px; row-gap: 1px; }
+  .extreme:not(.has-coach) .xpredict { gap: 2px; }
   .many-players .overlay-panel .summary { font-size: 12.5px; }
   .many-players .overlay-panel .summary :is(th, td) { line-height: 1.1; padding-block: 0; border-bottom-width: 1px; }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }

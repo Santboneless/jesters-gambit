@@ -141,6 +141,7 @@ static class OnlineTests {
             foreach (var (made, asked) in ((byte[], string)[])[
                 (Wire.Create("Zoë"), """{"t":"create","name":"Zo\u00EB"}"""), (Wire.Join("K7QF", "Ana"), """{"t":"join","code":"K7QF","name":"Ana"}"""), (Wire.Resume("tok"), """{"t":"resume","token":"tok"}"""), (Wire.Leave(), """{"t":"leave"}"""),
                 (Wire.Ready(true), """{"t":"ready","ready":true}"""), (Wire.Rename("Eve"), """{"t":"rename","name":"Eve"}"""), (Wire.AddBot(Level.Hard), """{"t":"addBot","level":"hard"}"""), (Wire.RemoveBot("b"), """{"t":"removeBot","playerId":"b"}"""),
+                (Wire.Remove("c"), """{"t":"remove","playerId":"c"}"""), (Wire.BotFor("c"), """{"t":"botFor","playerId":"c"}"""), (Wire.Back(), """{"t":"back"}"""),
                 (Wire.Start(), """{"t":"start"}"""), (Wire.BackToLobby(), """{"t":"backToLobby"}"""), (Wire.Pong(), """{"t":"pong"}"""),
                 (Wire.Act("1", new Move.Bid(2), p), """{"t":"action","actionId":"1","action":{"type":"bid","bid":2}}"""), (Wire.Act("2", new Move.Bid(0, new(1, 3)), p), """{"t":"action","actionId":"2","action":{"type":"bid","bid":0,"sideBet":{"target":"y2","tricks":3}}}"""),
                 (Wire.Act("3", new Move.Play(Card.Parse("H13")), p), """{"t":"action","actionId":"3","action":{"type":"play","cardId":"H13"}}"""), (Wire.Act("4", new Move.ChooseTrump(Suit.White), p), """{"t":"action","actionId":"4","action":{"type":"chooseTrump","suit":"white"}}"""),
@@ -368,6 +369,12 @@ static class OnlineTests {
         foreach (var p in ana.Room.Players[3..]) ana.Line.Send(Wire.RemoveBot(p.Id));
         ana.Line.Send(Wire.Rules(new() { Rounds = 1 }));
         await Until(us, () => ana.Room!.Players.Length == 3 && ana.Room.Rules.Rounds == 1, "two bots to go");
+        // The host takes somebody out, who hears of it.
+        eve.Line.Send(Wire.Join(ana.Room!.Code, "Eve"));
+        await Until(us, () => ana.Room!.Players.Length == 4 && eve.Seat is not null, "Eve");
+        ana.Line.Send(Wire.Remove(eve.Seat!.You));
+        await Until(us, () => eve is { Left: 1, Line.Token: null } && eve.Refused.Count > 0 && ana.Room!.Players.Length == 3, "Eve to go");
+        That(eve.Refused[^1].Code == "REMOVED", $"{eve.Refused[^1]}");
         ana.Line.Send(Wire.Ready(true));
         bob.Line.Send(Wire.Ready(true));
         await Until(us, () => ana.Room!.Players.All(p => p.Ready), "everybody to be ready");
@@ -377,10 +384,13 @@ static class OnlineTests {
         // A move that isn't allowed comes back with its name.
         await No(next, Wire.Act("mine", new Move.Bid(9), next.Now!.Game!.Players), "INVALID_BID");
         That(next.Refused[0].Action == "mine", "the refused move has no name");
+        // A bot for somebody who doesn't move, but not at once. (The server's own tests wind the clock on.)
+        await No(us[..2].First(g => g != next), Wire.BotFor(next.Seat!.You), "NOT_YET");
+        await No(ana, Wire.Remove(ana.Room!.Players[1].Id), "GAME_IN_PROGRESS");
         // A seat that isn't there any more, and leaving for good.
         eve.Line.Token = "nobody has this one";
         await No(eve, Wire.Resume(eve.Line.Token), "SESSION_EXPIRED");
-        That(eve is { Left: 1, Line.Token: null }, "the old seat is still remembered");
+        That(eve is { Left: 2, Line.Token: null }, "the old seat is still remembered");
         bob.Line.Send(Wire.Leave());
         await Until(us, () => bob is { Left: 1, Line.Token: null }, "leaving");
         // Hanging up right after a word: it still arrives.

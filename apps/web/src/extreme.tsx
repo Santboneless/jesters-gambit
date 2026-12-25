@@ -194,13 +194,15 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled, record }: {
+export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled, record }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
   /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   /** Shown under the round summary: "Next round" (solo) or the countdown (online). */
+  /** See table.tsx. */
+  late?: ReactNode;
   roundOverExtra?: ReactNode;
   gameOverExtra?: ReactNode;
   /** Whose game this is, for the achievements (D-131); without it nothing counts. */
@@ -297,7 +299,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const short = useShortScreen();
   const low = useLowWindow();
   const apart = short || (!!coach && !low) || (roundOver && !!error); // see table.tsx
-  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86 });
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86, high: true });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   // Phones: 15 cards lie in two rows, so that all of them are in sight and wide enough for a finger. How many were dealt
@@ -381,6 +383,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
             ? <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{winner === me ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
             : !roundOver && <h2 className={choosing && !said ? 'unsaid' : ''}>{prompt}</h2>}
           {error && <p className="error" role="alert">{error}</p>}
+          {!roundOver && !myTurn && !holding && late}
           {!roundOver && (
             <p className="xpool" aria-label="Seal pool">
               <span className="muted xpool-label">Pool:</span>

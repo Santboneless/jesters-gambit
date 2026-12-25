@@ -14,6 +14,7 @@ import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { ChatButton, useChat } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
 import type { BotLevel } from '@wizard/game-engine';
+import { BotHasYourSeat, LetABotPlay, RemovePerson } from './idle.tsx';
 import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
@@ -93,10 +94,11 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   const looking = useRef<string | null>(null);
   const chat = useChat((msg) => conn.current?.send(msg) ?? false);
 
-  const showError = (m: string) => {
+  /** `stays`: whoever wasn't looking at the page finds it when they come back. */
+  const showError = (m: string, stays = false) => {
     setError(m.charAt(0).toUpperCase() + m.slice(1));
     if (errorTimer.current) clearTimeout(errorTimer.current);
-    errorTimer.current = setTimeout(() => setError(null), 5000);
+    errorTimer.current = stays ? null : setTimeout(() => setError(null), 5000);
   };
   useEffect(() => {
     if (!server) return;
@@ -105,6 +107,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
       switch (msg.t) {
         case 'joined':
           otherwise.current = null;
+          setError(null);
           saveSession({ token: msg.token, code: msg.code });
           setUrlRoom(msg.code);
           setMe(msg.playerId);
@@ -145,7 +148,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
-          else showError(msg.message);
+          else showError(msg.message, msg.code === 'REMOVED');
           break;
         case 'missed':
           if (msg.view.kind === 'classic' && msg.view.you) {
@@ -298,6 +301,9 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
       : { leaveMessage: room.ranked ? 'A bot plays for you until you come back (Ranked play, Back to your match). If you stay away to the end, you are placed last.' : 'You leave the room. A bot plays your seat until you join again with the same name and room code.' }),
     ...(isHost && !over ? { onEndForAll: () => send({ t: 'backToLobby' }) } : {}),
   };
+  /** A bot has your seat because you didn't move (D-156). In a ranked match the clock says so. */
+  const botHasYours = !banner && !room.ranked && !over && room.players.find((p) => p.id === me)?.standIn && <BotHasYourSeat onBack={() => send({ t: 'back' })} />;
+  const late = <LetABotPlay room={room} me={me} actor={view?.currentPlayer ?? null} step={step} send={send} />;
   const afterGame = room.ranked ? (
     <Soon part={PARTS.ranked}>
       {({ RankedOutcome }) => <RankedOutcome results={room.ranked!.results} players={room.players} me={me} onAgain={() => findMatch(loadName() || 'Player')} onLeave={() => send({ t: 'leave' })} />}
@@ -311,6 +317,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
     return (
       <>
         {banner}
+        {botHasYours}
         <Later part={PARTS.extreme} note={SEAT}>
           {({ ExtremeTable }) => (
             <ExtremeTable
@@ -321,6 +328,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
               turnTitle
               disabled={status !== 'open'}
               menu={menu}
+              late={late}
               record={record}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}
@@ -335,6 +343,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
     return (
       <>
         {banner}
+        {botHasYours}
         {!banner && room.ranked && !over && (
           <Soon part={PARTS.ranked}>
             {({ RankedClock }) => <RankedClock endsAt={turnEndsAt} myTurn={view.currentPlayer === me} standIn={room.players.find((p) => p.id === me)?.standIn ?? false} onBack={() => send({ t: 'back' })} />}
@@ -353,6 +362,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
               disabled={status !== 'open'}
               error={error}
               menu={menu}
+              late={late}
               gameOverExtra={afterGame}
             />
           )}
@@ -633,6 +643,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
                   remove
                 </button>
               )}
+              {!p.bot && isHost && p.id !== me && <RemovePerson name={p.name} onRemove={() => send({ t: 'remove', playerId: p.id })} />}
             </li>
           ))}
         </ul>

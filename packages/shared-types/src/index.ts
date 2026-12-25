@@ -49,6 +49,8 @@ export function botDelay(g: GameState): number {
 }
 /** How long the game waits for a disconnected player before a bot plays for them. */
 export const STAND_IN_AFTER_MS = 15_000;
+/** Somebody who is there but doesn't move: after this long the host may let a bot play for them (D-156). Nothing happens by itself. */
+export const IDLE_AFTER_MS = 30_000;
 /** The level of the bot that stands in for a disconnected player. */
 export const STAND_IN_LEVEL: BotLevel = 'medium';
 
@@ -59,7 +61,7 @@ export type RoomPlayer = {
   isHost: boolean;
   /** Set for computer players: added by the host, or in a ranked match by the server (then its rating tells its strength). */
   bot: BotLevel | null;
-  /** A disconnected player whose turns a bot is currently playing. */
+  /** A bot is currently playing this player's turns: they are disconnected, or there but idle (D-156, ranked play). */
   standIn: boolean;
   /** Lobby: ready to start (bots always are). */
   ready: boolean;
@@ -268,6 +270,13 @@ export type ClientMessage =
   /** Host only, in the lobby: add a computer player / remove one. */
   | { t: 'addBot'; level: BotLevel }
   | { t: 'removeBot'; playerId: string }
+  /** Host only, in the lobby: take a person out of the room (D-156). They can come back with the invitation. */
+  | { t: 'remove'; playerId: string }
+  /**
+   * During a game: a bot plays for the player everybody has been waiting for (IDLE_AFTER_MS) until they are back (D-156). From the
+   * host; if it is the host who doesn't move, from anybody, and whoever says it is the host then. Not in a ranked match.
+   */
+  | { t: 'botFor'; playerId: string }
   /** To everyone in the room, in the lobby or during a game. */
   | { t: 'chat'; text: string }
   | { t: 'emote'; emote: Emote }
@@ -276,7 +285,7 @@ export type ClientMessage =
   /** Look for a ranked match, or go back to the one you are in the middle of. */
   | { t: 'queue'; key: string; name: string }
   | { t: 'unqueue' }
-  /** Ranked: a bot has taken over because you didn't move; you are there again. */
+  /** A bot has taken over because you didn't move; you are there again. */
   | { t: 'back' }
   /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
   | { t: 'report'; message: string }
@@ -304,6 +313,10 @@ export type ErrorReason =
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
   | 'LEFT_ELSEWHERE'
+  /** The host took you out of the room. */
+  | 'REMOVED'
+  /** So many rooms opened by one page: no more for a while. */
+  | 'TOO_MANY_ROOMS'
   /** Too many chat messages in a short time; the message was not sent. */
   | 'CHAT_TOO_FAST'
   /** So many people come and go in this room that nobody new gets in for a moment. */

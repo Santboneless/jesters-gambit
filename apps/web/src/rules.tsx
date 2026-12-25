@@ -527,6 +527,7 @@ function BaseRules() {
           <li>One player creates a room and shares the <b>invite link</b> (or the 4-letter room code).</li>
           <li>The host picks the rules in the lobby and starts the game when 3 to 12 players are in. Short of players? The host can add <b>bots</b> (easy, medium or hard).</li>
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
+          <li>Somebody doesn't move for half a minute? The host can let a bot play for them until they are back.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
           <li className="browser-only"><b>Chat</b> and send emotes in the lobby and at the table (the Chat button, top right). Everyone in the room can read it. Under Options you turn off the reading aloud or the emote sounds, or mute a player.</li>
           <li className="browser-only"><b>Ranked play</b> (home page) finds two or three others with a rating near yours, for ten rounds with the usual rules. After two minutes without them, <b>bots</b> of about your strength take the empty seats; the match counts all the same. Finishing ahead of someone raises your rating and lowers theirs, more so if theirs was higher. A turn lasts 45 seconds, then a bot moves for you; whoever has left by the end is placed last.</li>
