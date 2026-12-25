@@ -1,4 +1,5 @@
 // Your own statistics (NEW-11, D-110): what a real game leaves on the page, with reloads, a second tab and a server crash.
+import { readFileSync, writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import type { Stats } from '@wizard/game-engine';
@@ -72,6 +73,11 @@ test('statistics of online games: every round once, with reloads, a second tab, 
   await expect(ana.locator('.round')).toContainText('/ 2');
   await ana.waitForTimeout(1000); // the rooms file is written ~0.3 s after a change
   await server.crash();
+  // A bot gets far ahead: a tie would end in a dice duel, and that takes as many rolls as it takes, now and then over a minute.
+  const file = JSON.parse(readFileSync(server.roomsFile, 'utf8')) as { rooms: { seats: { id: string; bot: unknown }[]; game: { scores: Record<string, number> } }[] };
+  const { seats, game } = file.rooms[0]!;
+  game.scores[seats.find((s) => s.bot)!.id]! += 1000;
+  writeFileSync(server.roomsFile, JSON.stringify(file));
   await expect(ana.getByText('Connection lost, reconnecting…')).toBeVisible();
   await server.restart();
   await expect(ana.getByText('Connection lost, reconnecting…')).toBeHidden({ timeout: 30_000 });

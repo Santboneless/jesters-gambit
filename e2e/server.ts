@@ -11,6 +11,8 @@ export type TestServer = {
   url: string;
   /** Kills the process at once, like a crash: nothing gets a chance to save. */
   crash(): Promise<void>;
+  /** Where it keeps the rooms. A test may change something in it between crash and restart. */
+  roomsFile: string;
   /** Starts the server again on the same port with the same rooms file. */
   restart(): Promise<void>;
   stop(): Promise<void>;
@@ -51,5 +53,5 @@ export async function startServer(port: number): Promise<TestServer> {
   };
 
   await launch();
-  return { url, crash: kill, restart: launch, stop: kill };
+  return { url, roomsFile, crash: kill, restart: launch, stop: kill };
 }

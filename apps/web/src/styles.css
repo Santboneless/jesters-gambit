@@ -37,6 +37,13 @@
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
+/* A hundredth of the window (--dvh: of what the bars of a phone's browser leave), measured once for the whole page. Use these
+   instead of vw, vh and dvh wherever --page or another `zoom` counts: Safari doesn't enlarge vw and vh (nor rem) in a zoom, but
+   does enlarge px, so menus got too narrow on big screens and too wide on phones. As registered lengths they arrive as px. */
+@property --vw { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --vh { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --dvh { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
 /* ---- tokens ------------------------------------------------------------------
    One place for the design's numbers (see docs/DESIGN.md). Pixel look: no rounded corners,
    hard "drop" shadows. Colours keep their old short names too, so older rules still read well. */
@@ -91,6 +98,7 @@
   --shadow-drop-s: 0 2px 0 var(--ink);
   --shadow-soft: 0 4px 0 rgba(29, 22, 34, 0.25);
   --tower-w: 0px;
+  --vw: 1vw; --vh: 1vh; --dvh: 1vh;
   /* Alagard (Hewett Tsoi, free; see public/fonts/CREDITS.md) for everything; Pixelify Sans fills in
      the few symbols Alagard lacks (·, –, …) and is kept for the tiny tags, where Alagard gets too small. */
   font-family: 'Alagard', 'Pixelify Sans', system-ui, sans-serif;
@@ -100,6 +108,7 @@
   color: var(--ink);
   background: var(--night);
 }
+@supports (height: 1dvh) { :root { --dvh: 1dvh; } }
 * { box-sizing: border-box; }
 /* The menus always keep the room for a scroll bar, so a longer page isn't narrower than a short one. */
 html:not(:has(body.game-screen)) { overflow-y: scroll; }
@@ -127,8 +136,8 @@ h1, h2 { line-height: 1.15; }
 .parchment {
   position: relative; z-index: 2; display: block;
   /* --page (scale.ts): on big screens the menus are drawn bigger, like the table */
-  zoom: var(--page, 1); width: min(1040px, calc((100vw - 2 * var(--tower-w) - 24px) / var(--page, 1)));
-  min-height: calc((100vh - 60px) / var(--page, 1));
+  zoom: var(--page, 1); width: min(1040px, calc((100 * var(--vw) - 2 * var(--tower-w) - 24px) / var(--page, 1)));
+  min-height: calc((100 * var(--vh) - 60px) / var(--page, 1));
   margin: 0 auto 24px; padding: 32px 40px;
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   background-clip: padding-box;
@@ -137,7 +146,7 @@ h1, h2 { line-height: 1.15; }
 /* What fills the window is not part of the page. */
 body:not(.game-screen) .parchment :is(.intro, .summon) { zoom: calc(1 / var(--page, 1)); }
 @media (min-width: 1100px) {
-  :root { --tower-w: clamp(150px, 14vw, calc(230px * var(--page, 1))); }
+  :root { --tower-w: clamp(150px, 14 * var(--vw), calc(230px * var(--page, 1))); }
   .tower { display: block; }
   .battlements { display: none; }
   .parchment { margin-top: 20px; }
@@ -328,6 +337,7 @@ html:has(.stats-page) { scroll-padding-bottom: 90px; }
 .pc-corner svg { width: 28px; height: 28px; margin-top: 2px; display: block; overflow: visible; }
 .pc-name {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 25px; padding-top: 3px; border-radius: 0 0 4px 4px; text-align: center; white-space: nowrap;
+  overflow-x: clip; /* Safari draws no text below 9 px: on small cards a long name would lie over the next card and make the hand scroll */
   font-size: 17px; line-height: 20px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #fff3d2;
   background: var(--s0, #2a1a4a); border-top: 3px solid var(--s, #7a55b0);
 }
@@ -485,7 +495,7 @@ button.bid { min-width: 48px; font-size: 24px; }
 .duel-past { font-size: 16px; }
 
 .sheet-wrap { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.modal .sheet-box { max-height: calc(60vh / var(--page, 1)); }
+.modal .sheet-box { max-height: calc(60 * var(--vh) / var(--page, 1)); }
 .sheet-box { max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
 .sheet th, .sheet td { padding: 5px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
@@ -984,7 +994,7 @@ button.sb-btn.num { min-width: 40px; }
   background: rgba(15, 11, 20, 0.62); animation: modal-fade 0.15s ease-out;
 }
 .modal {
-  zoom: var(--page, 1); width: min(420px, 100%); max-height: calc((100vh - 32px) / var(--page, 1)); overflow: auto; display: grid; gap: 14px;
+  zoom: var(--page, 1); width: min(420px, 100%); max-height: calc((100 * var(--vh) - 32px) / var(--page, 1)); overflow: auto; display: grid; gap: 14px;
   padding: 20px 22px 22px; color: var(--ink);
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--edge), 0 8px 0 #0f0b09;
