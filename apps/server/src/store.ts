@@ -54,7 +54,7 @@ export class FileStore {
   private wrote = { at: -Infinity, ms: 0 };
 
   /**
-   * Something changed: save it at once, so that a server that is killed loses nothing that people have seen (D-129). Many
+   * Something changed: save it at once, so that a server that is killed loses next to nothing that people have seen (D-129). Many
    * changes in a row are written once: after a write comes a pause of 20 times as long as it took, at most `delayMs`.
    */
   changed(): void {
