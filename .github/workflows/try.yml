@@ -1,0 +1,23 @@
+name: Try
+on:
+  push:
+    branches: [try-firefox]
+permissions:
+  contents: read
+jobs:
+  ff:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - run: npx playwright install --with-deps --only-shell firefox
+      - run: npm run build:web
+      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line -g "zz-diag"
+        continue-on-error: true
+      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line e2e/chat.spec.ts
+        continue-on-error: true
+      - run: npx playwright test -c e2e --project=firefox --retries=0 --reporter=line -g "chat and emotes|chat aloud|ranked play|emotes against bots"
