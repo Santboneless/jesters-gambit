@@ -3,6 +3,7 @@
    above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
 @media (min-aspect-ratio: 13/10) and (max-height: 760px) {
   .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
+  .table.game > .arena { max-width: none; } /* as wide as the row with the words, or these end up below your card */
   .hand.dock { padding-top: calc(14px * var(--t)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1)); }
 
   /* ---- top bar: always one line ---- */
