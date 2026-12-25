@@ -168,6 +168,8 @@ export const EMOTES = [
 ] as const;
 export type Emote = (typeof EMOTES)[number];
 export const MAX_CHAT_LENGTH = 200;
+/** Whether there is anything to see in a message: not only spaces, accents without a letter and signs that are invisible. */
+export const isVisible = (text: string): boolean => /[^\s\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
 /** A room remembers this many messages, for players who reconnect or join later. */
 export const CHAT_HISTORY = 100;
 /** Each player may send this many messages and emotes per CHAT_WINDOW_MS. */
@@ -304,6 +306,8 @@ export type ErrorReason =
   | 'LEFT_ELSEWHERE'
   /** Too many chat messages in a short time; the message was not sent. */
   | 'CHAT_TOO_FAST'
+  /** So many people come and go in this room that nobody new gets in for a moment. */
+  | 'ROOM_BUSY'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 

@@ -66,6 +66,7 @@ import {
   botDelay,
   chosenRounds,
   deckOptions,
+  isVisible,
   turnKey,
   RANKED_BOTS_AFTER_MS,
   RANKED_MISSES,
@@ -91,6 +92,9 @@ import { RANKED_SEATS, RatingBook, botFor, isRankKey, levelNow, pickTable, pickW
 import type { BotMix, Waiting } from './ratings.ts';
 
 export const LOBBY_GRACE_MS = 60_000;
+/** So many new people may sit down in one room within this time. */
+export const MAX_JOINS = 40;
+export const JOIN_WINDOW_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
 /** Error reports logged per connection; more are ignored. */
@@ -150,6 +154,8 @@ type Room = {
   pace: Pace | null;
   /** The latest messages and emotes, oldest first. */
   chat: ChatEntry[];
+  /** When somebody new sat down lately. */
+  joins: number[];
   ranked: Ranked | null;
   /** The server was restarted and none of the players has come back yet: the table waits for them. */
   restored: boolean;
@@ -268,6 +274,16 @@ function damageOf(snap: RoomSnapshot): string | null {
   }
 }
 
+/** What is left of these moments: none older than `ms`, and none in the future, if the computer's clock was set back. */
+const recent = (times: readonly number[], now: number, ms: number): number[] => times.filter((x) => x <= now && now - x < ms);
+
+/** The saved messages that are whole. */
+function chatOf(raw: unknown): ChatEntry[] {
+  if (!Array.isArray(raw)) return [];
+  return (raw as ChatEntry[]).filter((e) => e && Number.isInteger(e.id) && typeof e.playerId === 'string' && typeof e.name === 'string'
+    && (typeof e.text === 'string' || EMOTES.includes(e.emote as Emote))).slice(-CHAT_HISTORY);
+}
+
 /** Names a moment of the game: another one as soon as somebody has moved. */
 const stepOf = (g: AnyGame): string => (isExtreme(g) ? extremeKey(g, actorOf(g)) : turnKey(g, actorOf(g)));
 
@@ -285,6 +301,8 @@ export class RoomManager {
   private byToken = new Map<string, Session>();
   private byClient = new Map<Client, Session>();
   private reports = new WeakMap<Client, number>();
+  /** When each connection sent its latest chat messages. */
+  private chatTimes = new WeakMap<Client, number[]>();
   private now: () => number;
   private log: (msg: string) => void;
   private schedule: Scheduler;
@@ -379,7 +397,8 @@ export class RoomManager {
         turnKey: '',
         turnSince: t,
         pace: snap.status === 'inGame' ? { startedAt: t, events: [], disconnects: 0, restored: true, recorded: false } : null,
-        chat: snap.chat ?? [],
+        chat: chatOf(snap.chat),
+        joins: [],
         ranked: snap.ranked ?? null,
         restored: true,
       };
@@ -451,9 +470,12 @@ export class RoomManager {
     if ('text' in what && !what.text) return;
     const { room, seat } = ctx;
     const t = this.now();
-    seat.chatTimes = seat.chatTimes.filter((x) => t - x < CHAT_WINDOW_MS);
-    if (seat.chatTimes.length >= CHAT_BURST) return sendError(client, 'CHAT_TOO_FAST', 'slow down a little: that message was not sent');
+    // Counted for the seat (several tabs) and for the connection (leaving and coming back gives you a new seat).
+    seat.chatTimes = recent(seat.chatTimes, t, CHAT_WINDOW_MS);
+    const line = recent(this.chatTimes.get(client) ?? [], t, CHAT_WINDOW_MS);
+    if (Math.max(seat.chatTimes.length, line.length) >= CHAT_BURST) return sendError(client, 'CHAT_TOO_FAST', 'slow down a little: that message was not sent');
     seat.chatTimes.push(t);
+    this.chatTimes.set(client, [...line, t]);
     const entry: ChatEntry = { id: (room.chat.at(-1)?.id ?? 0) + 1, playerId: seat.id, name: seat.name, ...what };
     room.chat.push(entry);
     if (room.chat.length > CHAT_HISTORY) room.chat.shift();
@@ -527,6 +549,7 @@ export class RoomManager {
       turnSince: 0,
       pace: null,
       chat: [],
+      joins: [],
       ranked: null,
       restored: false,
     };
@@ -560,6 +583,10 @@ export class RoomManager {
     }
 
     if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
+    // Nobody comes and goes this often by hand: a script would get round the chat's speed limit with ever new seats.
+    room.joins = recent(room.joins, this.now(), JOIN_WINDOW_MS);
+    if (room.joins.length >= MAX_JOINS) return sendError(client, 'ROOM_BUSY', 'too many people are coming and going there: try again in a minute');
+    room.joins.push(this.now());
     // Same name as someone already here? They still join; the clash is shown and must be resolved.
     const seat = this.newSeat(name);
     if (!room.seats.some((s) => !s.bot)) room.hostId = seat.id;
@@ -993,6 +1020,7 @@ export class RoomManager {
       turnSince: 0,
       pace: null,
       chat: [],
+      joins: [],
       ranked: { match: randomBytes(9).toString('base64url'), names, ratings, ...(filled ? { bots } : {}), results: null },
       restored: false,
     };
@@ -1253,11 +1281,9 @@ function sendError(client: Client, code: ErrorReason, message: string, actionId?
 
 export function cleanName(raw: unknown): string {
   if (typeof raw !== 'string') return '';
-  return raw
-    .replace(/[\u0000-\u001f\u007f]/g, '')
-    .replace(/\s+/g, ' ')
-    .trim()
-    .slice(0, MAX_NAME_LENGTH);
+  // Nothing invisible: "Sam" and "Sam" with a hidden sign could sit side by side, and one pass for the other.
+  const name = raw.normalize('NFC').replace(/[^\S ]/gu, ' ').replace(HIDDEN, '').replace(/[\s\u2800]+/gu, ' ').trim();
+  return clip(name, MAX_NAME_LENGTH);
 }
 
 /**
@@ -1270,8 +1296,22 @@ export function cleanChat(raw: string): string {
     .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
     .replace(/\s+/g, ' ')
     .trim();
-  // By character, not by UTF-16 unit, so an emoji at the limit isn't cut in half.
-  return [...text].slice(0, MAX_CHAT_LENGTH).join('').trim();
+  return isVisible(text) ? clip(text, MAX_CHAT_LENGTH) : '';
+}
+/** Signs nobody sees, on their own. (In a message some of them hold an emoji together, so there they stay.) */
+const HIDDEN = /[\p{Cc}\p{Cf}\p{Cs}\p{Default_Ignorable_Code_Point}]/gu;
+const letters = new Intl.Segmenter('en', { granularity: 'grapheme' });
+/** The first `n` characters of what people see: a flag or a family at the limit isn't cut in half, and fits or stays out. */
+function clip(text: string, n: number): string {
+  if ([...text].length <= n) return text;
+  let out = '';
+  let used = 0;
+  for (const { segment } of letters.segment(text)) {
+    used += [...segment].length;
+    if (used > n) break;
+    out += segment;
+  }
+  return out.trim();
 }
 
 /**
