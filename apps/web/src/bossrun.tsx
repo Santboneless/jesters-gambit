@@ -168,7 +168,7 @@ export function BossRun({ onExit, onBack, onRules }: { onExit: () => void; onBac
         end={battle.winner && (
           <>
             {won && <Stars n={battleStars(battle)} />}
-            <p className="run-result">{won && saved.run ? <>Your run: <b>{scoreText(score)}</b></> : <>{won ? 'You have beaten them all!' : 'Your run is over'}: <b>{scoreText(score)}</b></>}
+            <p className="run-result">{won && saved.run ? <>Your run: <b>{scoreText(score)}</b></> : <>{won ? 'You have beaten them all' : 'Your run is over'}: <b>{scoreText(score)}</b></>}
               {!saved.run && saved.best && <span className="muted">{saved.best.bosses === score.bosses && saved.best.points === score.points ? 'Your best run so far.' : `Your best: ${scoreText(saved.best)}`}</span>}</p>
             <div className="row center">
               <button className="primary" autoFocus onClick={saved.run ? goOn : () => { setNote(null); setFight(null); }}>{saved.run ? (next.secret ? 'Who is there?' : 'Next boss') : 'New run'}</button>
@@ -187,7 +187,7 @@ function Head({ saved, note }: { saved: Saved; note: string | null }): ReactNode
   const beaten = BOSSES.slice(0, run?.bosses ?? 0);
   return (
     <div className="run-head">
-      <p><b>Boss run</b> {run ? scoreText(run) : 'The bosses one after another, on Medium. One lost battle ends it.'}{best && <span className="muted"> Best: {scoreText(best)}</span>}</p>
+      <p><b>Boss run</b> {run ? scoreText(run) : 'The bosses one after another, on Medium. One lost battle ends it.'}{best && <span className="muted small">Best: {scoreText(best)}</span>}</p>
       {beaten.length > 0 && (
         <ul aria-label="Beaten">
           {beaten.map((b) => <li key={b.id}><img src={faceURL(bossCard(b))} alt={inCostume(b).name} title={inCostume(b).name} draggable={false} /></li>)}
