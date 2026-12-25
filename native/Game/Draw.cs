@@ -230,7 +230,10 @@ public sealed unsafe partial class Draw(nint r) {
         if (text.Length == 0) return 0;
         int px = Px(size);
         float w = 0;
-        foreach (var (t, other) in font == Face.Alagard ? Split(text) : [(text, false)]) w += Measure(t, px, other ? Face.Small : font);
+        foreach (var (t, other) in font == Face.Alagard ? Split(text) : [(text, false)]) {
+            var f = other ? Face.Small : font;
+            if (gap == 0) w += Measure(t, px, f); else foreach (char ch in t) w += Measure(ch.ToString(), px, f); // as Text sets it: every letter by itself, each a whole number of pixels wide
+        }
         return w / K + gap * text.Length;
     }
     /// <summary>align: 0 left, .5 centre, 1 right. y is the middle of the line. Returns its width.</summary>

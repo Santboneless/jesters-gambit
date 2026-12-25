@@ -37,7 +37,7 @@ import { Sheet } from './scores.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -285,8 +285,9 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const arenaRef = useRef<HTMLElement>(null);
   const short = useShortScreen();
-  const apart = short || !!coach || (roundOver && !!error); // see table.tsx
-  const seating = useSeating(arenaRef, spots, compact, apart, { w: 190, h: 64, phone: 86 });
+  const low = useLowWindow();
+  const apart = short || (!!coach && !low) || (roundOver && !!error); // see table.tsx
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86 });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   // Phones: 15 cards lie in two rows, so that all of them are in sight and wide enough for a finger. How many were dealt
@@ -297,7 +298,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const boost = !compact ? 1 : twoRows ? (window.innerHeight >= 720 ? 1.2 : 1) : phoneHandBoost(dealt);
   const wheel = turnPhase && !coach ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={dealing || holding} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${coachClass(coach, roundOver)}`} ref={root}
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${seating.wheelAway ? 'wheel-away' : ''} ${coachClass(coach, roundOver)}`} ref={root}
       style={{ ...seating.vars, ...(boost !== 1 ? { '--hand-boost': boost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -337,7 +338,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </section>
       </section>
       {roundOver && last && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach}>
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach} foot={view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}>
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {view.phase === 'gameOver' ? 'Game over' : prompt}
             <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
@@ -349,7 +350,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
                     <td>{p.id === me ? 'You' : p.name}</td>
-                    <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
+                    <td>{last.magician === p.id ? <span className="took-none">Doomsayer</span> : <Seals seals={last.predicted[p.id]!} />}</td>
                     <td>{last.tricksWon[p.id]}</td>
                     <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
                     <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
@@ -358,7 +359,6 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 ))}
               </tbody>
             </table>
-            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
           </div>
         </TableOverlay>
       )}
@@ -450,7 +450,7 @@ function ExtremeSheet({ view }: { view: ExtremeView }) {
       cell={(round, id) => {
         const r = view.history.find((h) => h.round === round)!;
         const lost = r.penalty[id];
-        return { total: r.totals[id] ?? 0, detail: <>{r.magician === id ? 'magician ' : `won ${r.tricksWon[id]} `}<span className={lost ? 'neg' : 'pos'}>{lost ? `+${lost}` : '0'}</span></> };
+        return { total: r.totals[id] ?? 0, detail: <>{r.magician === id ? 'doomsayer ' : `won ${r.tricksWon[id]} `}<span className={lost ? 'neg' : 'pos'}>{lost ? `+${lost}` : '0'}</span></> };
       }}
       about="Fewest points win, so the fewest are at the top. In each round: the penalty total, then tricks won and the penalty points."
     />

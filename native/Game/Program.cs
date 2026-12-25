@@ -372,7 +372,8 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
@@ -382,8 +383,28 @@ public sealed unsafe class App {
         /// <summary>At a server time can't be hurried.</summary>
         bool real;
         void Step(int n = 1) {
-            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
+        /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
+        void Look() {
+            if (app.Cover is not null || app.screen is Title) return; // (whose button falls out of the picture)
+            var all = app.Ui.Things.Where(t => !t.Id.StartsWith("card", StringComparison.Ordinal)).ToArray();
+            void Bad(string who, string what) { if (bad.Add(who)) Console.WriteLine($"WRONG {what}"); }
+            for (int i = 0; i < all.Length; i++) {
+                var (id, b) = all[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad(id, $"\"{id}\" lies outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}");
+                for (int k = 0; k < i; k++) if (all[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 4 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 4) Bad($"{id} {all[k].Id}", $"\"{id}\" lies on \"{all[k].Id}\"");
+            }
+            // The big parts of the table as well: the bar at the top, the words, the results.
+            if (app.screen is not Table table) return;
+            var parts = table.Parts;
+            for (int i = 0; i < parts.Count; i++) {
+                var (id, b) = parts[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad($"part {id}", $"the {id} lie outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}, {table.Game.Seats} players, round {table.Game.Round}");
+                for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {table.Game.Seats} players, round {table.Game.Round}");
+            }
+        }
+        readonly HashSet<string> bad = [];
         /// <summary>One card on an empty table that shows what it can do.</summary>
         sealed class Stage(App app, Card card) : IScreen {
             readonly double since = app.Ui.Now;
@@ -422,7 +443,7 @@ public sealed unsafe class App {
             if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
             if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
-        Box? Find(string id) => app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
             Step();
@@ -440,6 +461,7 @@ public sealed unsafe class App {
                 switch (w[0]) {
                     case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
                     case "click": Click(Wait(what, 20_000)); break;
+                    case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
@@ -478,6 +500,7 @@ public sealed unsafe class App {
                 }
             }
             if (tape is { Length: > 0 }) app.Sound.Write(Path.Combine(folder, tape + ".wav"));
+            if (bad.Count > 0) { Console.WriteLine($"the robot found {bad.Count} faults"); return 1; }
             costs.Sort();
             Console.WriteLine($"the robot is done: {now / 1000:0} s of play in {clock.Elapsed.TotalSeconds:0} s; a picture took {costs[costs.Count / 2]:0.0} ms, 99 % less than {costs[(int)(costs.Count * .99)]:0.0} ms, {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB");
             return 0;
@@ -493,11 +516,11 @@ public sealed unsafe class App {
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
         void Play(int rounds) {
             if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
-            for (int i = 0, done = 0; ; i++) {
+            for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Wizard who rises
                 if ((Find("again") ?? Find("lobby")) is not null) break;
-                if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
+                if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }
             tick = 1000 / 60.0;

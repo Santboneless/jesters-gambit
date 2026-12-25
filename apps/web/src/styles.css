@@ -126,15 +126,18 @@ h1, h2 { line-height: 1.15; }
 }
 .parchment {
   position: relative; z-index: 2; display: block;
-  width: min(1040px, calc(100vw - 2 * var(--tower-w) - 24px));
-  min-height: calc(100vh - 60px);
+  /* --page (scale.ts): on big screens the menus are drawn bigger, like the table */
+  zoom: var(--page, 1); width: min(1040px, calc((100vw - 2 * var(--tower-w) - 24px) / var(--page, 1)));
+  min-height: calc((100vh - 60px) / var(--page, 1));
   margin: 0 auto 24px; padding: 32px 40px;
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   background-clip: padding-box;
   border: 24px solid transparent; border-image: var(--tex-parchment-edge) 12 round;
 }
+/* What fills the window is not part of the page. */
+body:not(.game-screen) .parchment :is(.intro, .summon) { zoom: calc(1 / var(--page, 1)); }
 @media (min-width: 1100px) {
-  :root { --tower-w: clamp(150px, 14vw, 230px); }
+  :root { --tower-w: clamp(150px, 14vw, calc(230px * var(--page, 1))); }
   .tower { display: block; }
   .battlements { display: none; }
   .parchment { margin-top: 20px; }
@@ -163,6 +166,11 @@ button.link {
 /* Touch screens: every control is at least 44 x 44 px. */
 @media (pointer: coarse) {
   button:not(.cardbtn):not(.link), select, .chip, .sb-btn { min-height: 44px; min-width: 44px; }
+}
+/* What is smaller than a button is as high as a finger, too. */
+@media (pointer: coarse) {
+  button.link.remove-bot { min-height: 40px; padding: 0 8px; }
+  .sound-panel label, .sound-row input[type=range] { min-height: 40px; }
 }
 input:not([type]), input[type='text'], select {
   font: inherit; font-size: 20px; color: var(--ink); background: var(--paper-light);
@@ -234,6 +242,13 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
+
+/* The narrowest phones: five cards in a row must not push the page out of its frame. */
+@media (max-width: 380px) {
+  .hero, .choices { min-width: 0; }
+  .hero .showcase { gap: 5px; }
+  .choices { gap: var(--sp-3); }
+}
 
 /* ---- setup screens (solo, lobby): two columns on wide screens ------------------------------- */
 .setup.setup-wide { max-width: 960px; }
@@ -443,11 +458,17 @@ button.bid { min-width: 48px; font-size: 24px; }
 .duel-guesses li.won { background: var(--gold); border-color: var(--ink); }
 .duel-guess { font-weight: 700; min-width: 2ch; text-align: right; }
 .duel-news { font-size: 20px; font-weight: 700; text-align: center; }
+.duel-top { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
+.duel-top > * { flex: none; }
+.duel > :not(.duel-top) { flex: none; }
+.duel.many .duel-guesses { grid-template-columns: repeat(2, minmax(0, auto)); gap: 2px 12px; }
+.duel-picks.later { display: none; }
 .duel-picks { display: grid; grid-template-columns: repeat(10, minmax(0, 48px)); gap: 6px; justify-content: center; }
 .duel-picks button.bid { min-width: 0; padding: 6px 0; font-size: 20px; }
 .duel-past { font-size: 16px; }
 
 .sheet-wrap { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
+.modal .sheet-box { max-height: calc(60vh / var(--page, 1)); }
 .sheet-box { max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
 .sheet th, .sheet td { padding: 5px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
@@ -587,7 +608,7 @@ h2.ribbon {
   box-shadow: inset 0 0 0 3px var(--gold), 0 6px 0 var(--ink);
   animation: ribbon-pop 0.55s cubic-bezier(0.2, 0.9, 0.3, 1.3) backwards;
 }
-.ribbon-sub { font-size: 20px; font-weight: 600; color: #f7dc8c; }
+.ribbon-sub { font-size: 20px; font-weight: 600; color: #f7dc8c; text-align: center; }
 @keyframes ribbon-pop {
   from { opacity: 0; transform: scale(0.5) rotate(-3deg); }
 }
@@ -715,7 +736,7 @@ h2.ribbon {
 .fx-grid { right: auto; bottom: auto; image-rendering: pixelated; }
 .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 .sound-ctl {
-  position: fixed; top: 6px; right: 8px; z-index: 70; display: flex; align-items: center; gap: 8px;
+  zoom: var(--page, 1); position: fixed; top: 6px; right: 8px; z-index: 70; display: flex; align-items: center; gap: 8px;
 }
 .sound-btn {
   width: 40px; height: 40px; padding: 0; display: grid; place-items: center;
@@ -784,7 +805,7 @@ h2.ribbon {
 .you-box .row { display: flex; gap: 8px; flex-wrap: wrap; }
 .you-box input { flex: 1 1 160px; }
 .ready-btn { justify-self: start; font-size: 22px; padding: 10px 18px; }
-.ready-btn.on { background: #7bd34a; color: #1f3a10; border-color: #1f3a10; }
+button.ready-btn.on, button.ready-btn.on:hover:not(:disabled) { background: #7bd34a; color: #1f3a10; border-color: #1f3a10; }
 
 /* speaker hint until the browser allows sound */
 .sound-hint {
@@ -845,12 +866,31 @@ button.mod-badge { min-height: 28px; box-shadow: none; cursor: help; }
 .side-bet .sb-title .muted { font-weight: 400; font-size: 15px; }
 .sb-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
 .sb-q { font-size: 17px; margin-right: 4px; }
+.bids { position: relative; }
+.bids-wait {
+  position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: 88vw; padding: 3px 12px 5px; font-size: 17px; line-height: 1.15; font-weight: 700; text-align: center;
+  color: var(--plum-light); background: var(--paper-light); border: 2px solid #6a4699; pointer-events: none;
+}
 button.sb-btn { font-size: 16px; min-height: 36px; padding: 4px 10px; background: #e6dcf2; color: var(--plum); box-shadow: 0 3px 0 var(--ink); }
 button.sb-btn:hover:not(:disabled) { background: #d6c6ec; }
 button.sb-btn.on { background: var(--plum-light); color: var(--cream); }
 button.sb-btn.num { min-width: 40px; }
 .sb-cell { white-space: nowrap; font-size: 0.9em; }
-@media (max-width: 640px) { .sb-cell { white-space: normal; min-width: 96px; font-size: 0.8em; } }
+/* Phones: what needs words stands under the name, so that the points and the total stay in sight. */
+.row-notes { display: none; }
+@media (max-width: 640px) {
+  .sb-cell, .chaos-cell small { display: none !important; }
+  .row-notes { display: grid; gap: 1px; font-size: 0.78em; line-height: 1.2; color: var(--muted); }
+  .summary { width: 100%; }
+  .summary td:first-child { overflow-wrap: anywhere; min-width: 5.5em; width: 99%; }
+  /* Sealed Fate has six columns: the seals take two lines before a number goes out of sight. */
+  .extreme .summary td:first-child { min-width: 3.5em; width: auto; }
+  .extreme .overlay-panel .summary :is(th, td) { padding: 4px 2px; }
+  .extreme .overlay-panel .summary { font-size: 14px; }
+  .extreme .summary .took-none { font-size: 12px; letter-spacing: -0.02em; }
+  .extreme .summary .xseals { gap: 2px; justify-content: flex-end; }
+  .extreme .summary .xseal { min-width: 20px; height: 20px; font-size: 12px; }
+}
 /* How to play: special modes */
 .modes-list { margin: 0; display: grid; gap: 4px 0; font-size: 20px; line-height: 1.45; }
 .modes-list dt { font-weight: 700; color: var(--plum-light); margin-top: 8px; }
@@ -899,7 +939,7 @@ button.sb-btn.num { min-width: 40px; }
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; font-weight: 700; padding: 1px 8px;
   background: #1d1622; color: var(--gold); border: 1px solid var(--gold);
 }
-@media (max-width: 359px) {
+@media (max-width: 359px) and (max-aspect-ratio: 1299/1000) {
   .table.game.extreme .seat .xmagician { padding-inline: 2px; } /* one word, as wide as the plate */
 }
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: center; align-items: center; min-height: 26px; font-size: 14px; }
@@ -927,7 +967,7 @@ button.sb-btn.num { min-width: 40px; }
   background: rgba(15, 11, 20, 0.62); animation: modal-fade 0.15s ease-out;
 }
 .modal {
-  width: min(420px, 100%); max-height: calc(100vh - 32px); overflow: auto; display: grid; gap: 14px;
+  zoom: var(--page, 1); width: min(420px, 100%); max-height: calc((100vh - 32px) / var(--page, 1)); overflow: auto; display: grid; gap: 14px;
   padding: 20px 22px 22px; color: var(--ink);
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--edge), 0 8px 0 #0f0b09;
@@ -951,6 +991,15 @@ button.look.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold), 0 
 .look-about { font-size: 18px; font-weight: 400; line-height: 1.3; }
 .look .card-fan { min-height: 168px; }
 @media (max-width: 699px) { .look .card-fan { min-height: 92px; } .look b { font-size: 22px; } .home-foot .rules-btn { font-size: 20px; padding: 10px 12px; } }
+/* A phone on its side: both themes and "Done" in one picture. */
+@media (max-height: 520px) and (min-width: 640px) {
+  .modal.look-picker { gap: 6px; padding: 8px 14px 12px; }
+  button.look { padding: 6px 10px 8px; }
+  .look .card-fan { min-height: 92px; }
+  .look .card-fan .cardwrap { zoom: 0.4; }
+  .look .card-fan .cardwrap:first-child { translate: 22px 6px; }
+  .look .card-fan .cardwrap:last-child { translate: -22px 6px; }
+}
 .modal .sound-panel { justify-self: center; font-size: 20px; }
 .modal input[readonly] { font-size: 17px; }
 button.danger { background: var(--red); color: var(--cream); }
@@ -1082,7 +1131,7 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .tw-name.now { z-index: 1; background: var(--plum); color: var(--gold); box-shadow: 0 0 0 2px var(--gold); }
 .tw-name.me.now { background: var(--red); color: var(--cream); }
 @keyframes tw-in { from { opacity: 0; transform: translateY(8px); } }
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .turn-wheel { --tw-font-now: var(--fs-m); --tw-font-side: var(--fs-s); width: min(400px, 100%); height: 64px; }
   .tw-name { top: 13px; padding-top: 2px; padding-bottom: 3px; }
   .tw-name small { font-size: 10px; }
@@ -1101,13 +1150,13 @@ body.game-screen { overflow: hidden; }
 body.game-screen .castle { min-height: 0; height: 100vh; height: 100dvh; }
 body.game-screen .battlements { display: none; }
 body.game-screen .parchment {
-  width: 100vw; max-width: none; min-height: 0; height: 100vh; height: 100dvh;
+  zoom: 1; width: 100vw; max-width: none; min-height: 0; height: 100vh; height: 100dvh;
   margin: 0 auto; padding: var(--sp-2) var(--sp-3); border-width: 16px; overflow-y: auto; overflow-x: hidden;
 }
 body.game-screen .screen { height: 100%; }
 body.game-screen { --tower-w: 0px; }
 body.game-screen .tower { display: none; }
-@media (max-width: 699px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000) {
   body.game-screen .parchment { width: 100vw; padding: var(--sp-1) 6px; border-width: 10px; }
 }
 
@@ -1137,12 +1186,36 @@ body.game-screen .tower { display: none; }
 .coach-end .hand.dock { visibility: hidden; }
 .coach-end .table-overlay { grid-row: 2 / -2; }
 /* Phones: his words are higher than your cards were. They reach up over the row above, so that the table keeps its size. */
-@media (max-width: 699px) and (min-height: 521px) {
+@media (max-width: 699px) and (min-height: 521px) and (max-aspect-ratio: 1299/1000) {
   .table.game.coach-end > .actionbar { grid-row: -3 / -1; align-self: end; }
   .coach-end .table-overlay { margin-bottom: 72px; }
 }
-@media (max-width: 360px) and (min-height: 521px) { .coach-end .table-overlay { margin-bottom: 116px; } }
-.table.game.has-duel { --bar-h: auto; }
+@media (max-width: 360px) and (min-height: 521px) and (max-aspect-ratio: 1299/1000) { .coach-end .table-overlay { margin-bottom: 116px; } }
+/* The dice duel: never higher than the room between the top bar and the hand. Where that is not enough, the names scroll and the
+   numbers stay in sight. The round's results lie above it only where they fit whole: else they wrap into a second column, out of sight. */
+.table.game.has-duel { --bar-h: auto; grid-template-rows: auto minmax(0, 1fr) minmax(0, auto) auto; }
+.table.game.has-banner.has-duel { grid-template-rows: auto auto minmax(0, 1fr) minmax(0, auto) auto; }
+.has-duel > .actionbar { grid-template-rows: auto minmax(0, 1fr); align-self: stretch; min-height: 0; }
+.has-duel .action-main { flex-flow: column nowrap; align-items: center; align-self: stretch; min-height: 0; }
+.has-duel .action-main > .duel { flex: 0 1 auto; min-height: 0; width: 640px; max-width: 100%; }
+.has-duel .action-main > :is(h2, p) { flex: none; }
+.has-duel:has(.duel.many) > .hand.dock { display: none; } /* it is empty */
+.has-duel > .table-overlay { display: flex; flex-flow: column wrap; justify-content: center; align-content: flex-start; column-gap: 40px; overflow: hidden; }
+.has-duel > .table-overlay::before { content: ''; width: 100%; height: 1px; margin-bottom: -1px; }
+.has-duel > .table-overlay > .overlay-panel { flex: none; margin-inline: auto; max-height: none; }
+/* On big screens the table and the plates stay as they were; the panel lies over them. */
+@media (min-width: 700px) and (min-height: 521px) { .table.game.has-duel > .arena { grid-row: -4 / -2; } }
+@media (min-width: 700px) and (min-height: 521px) and (max-height: 700px) {
+  .has-duel > .hand.dock { min-height: 40px; }
+  .duel.many :is(.duel-title, .duel-who, .d20:not(.rolling, .hit)) { display: none; }
+}
+@media (min-width: 1000px) and (min-height: 521px) {
+  /* Whose turn it is stands beside the dice. */
+  .has-duel .action-main { display: grid; grid-template: minmax(0, 1fr) auto auto minmax(0, 1fr) / auto minmax(0, 640px); }
+  .has-duel .action-main > h2 { grid-row: 2; }
+  .has-duel .action-main > p { grid-row: 3; }
+  .has-duel .action-main > .duel { grid-area: 1 / 2 / -1 / 3; max-height: 100%; }
+}
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
 /* WebKit (Safari) has no such margin and would cut the room off before it reaches the frame: there the frame itself cuts (D-113). */
@@ -1161,7 +1234,7 @@ body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16p
 /* ---- top bar ---- */
 /* No bar: every piece is a sheet of its own in front of the room (D-095), as high as before. Shadows make the sheets, because they take no room. */
 .game .topbar {
-  display: flex; flex-wrap: wrap; align-items: center; gap: var(--sp-2) var(--sp-3); justify-content: flex-start;
+  display: flex; align-items: center; gap: var(--sp-2) var(--sp-3); justify-content: flex-start;
   padding-bottom: calc(var(--sp-2) + 3px);
 }
 .game .round, .battle-bar { --sheet: 5px; --line: 3px; background: var(--paper-light); box-shadow: 0 0 0 var(--sheet) var(--paper-light), 0 0 0 calc(var(--sheet) + var(--line)) var(--ink), 0 4px 0 calc(var(--sheet) + var(--line)) var(--ink); }
@@ -1187,6 +1260,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .trump-pic .pcard { box-shadow: 0 8px 0 #0f0b09, 0 0 0 5px var(--sd, var(--ink)); }
 /* No empty corner: under the life bars of a boss battle, or with a full row of players there, the bar grows instead. */
 :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 6px 4px 12px 0; zoom: calc(0.3 * var(--s-text, 1)); }
+@media (max-height: 700px) and (min-width: 700px) { :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 0 4px 5px 0; zoom: 0.23; } }
 @media (max-width: 960px) { .trump-chip-label { display: none; } } /* round, trump, bids, Rules and Menu fit one line */
 .trump-chip .mcard { width: 22px; height: 30px; font-size: 13px; }
 .mcard.none { color: var(--muted); border-style: dashed; animation: none; }
@@ -1218,6 +1292,25 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .bid-verdict { font-weight: 700; }
 
 .mod-badges { display: inline-flex; flex-wrap: wrap; align-items: center; gap: var(--sp-1); }
+.mod-rest { display: contents; }
+.mod-badge { white-space: nowrap; }
+/* One line (useOneLine in shell.tsx): what doesn't fit is said more shortly, step by step. */
+.game .topbar { flex-wrap: nowrap; }
+.topbar > * { flex: none; }
+.topbar[data-short~='1'] .team-members { display: none; }
+.topbar[data-short~='2'] .mod-badges { position: relative; }
+.topbar[data-short~='2'] button.mod-more { display: inline-flex; align-items: center; }
+.topbar[data-short~='2'] .mod-rest { display: none; }
+.topbar[data-short~='2'] .mod-badges.open .mod-rest {
+  display: flex; flex-direction: column; align-items: stretch; gap: var(--sp-1); position: absolute; right: 0; top: calc(100% + 8px); z-index: calc(var(--z-overlay) + 5);
+  padding: 8px; background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop);
+}
+.topbar[data-short~='3'] .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; } /* its colour says it */
+.topbar[data-short~='4'] :is(.menu-label, .rules-chip-label) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+.topbar[data-short~='5'] .trump-chip .trump-name { display: none; }
+.topbar[data-short~='6'] .mod-badges { display: none; } /* under Rules is what they say */
+.topbar[data-short~='6'] .team-word { display: none; } /* a letter in its colour */
+.topbar[data-short~='7'] .team-strip { flex: 1 1 0; min-width: 60px; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } /* six teams on the smallest phone */
 button.mod-more {
   display: none; min-height: 28px; padding: 0 8px; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 14px;
   color: var(--gold); background: var(--plum); border-width: 2px; box-shadow: none;
@@ -1233,7 +1326,7 @@ button.mod-more {
 .arena .seats { position: absolute; inset: 0; z-index: 3; pointer-events: none; }
 .arena .seat {
   position: absolute; translate: -50% -50%; pointer-events: auto; left: var(--x); top: var(--y); /* tablelayout.ts */
-  width: 212px; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px;
+  width: var(--seat-w, 212px); display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px;
   padding: 5px 8px 6px 6px; text-align: left;
   background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop);
 }
@@ -1370,7 +1463,9 @@ h2.ribbon.made { background: #2f6b2f; }
 .table-note { color: var(--muted); }
 
 .topbar .team-strip { gap: 6px; }
-.topbar .team-score { font-size: 16px; padding: 1px 8px; }
+.topbar .team-score { font-size: 16px; padding: 3px 8px; background: var(--paper-light); border-color: var(--ink); white-space: nowrap; }
+.topbar .team-score.won { background: var(--gold); }
+.topbar .team-score .team-badge { flex: none; }
 .arena .herald { top: 34%; z-index: var(--z-herald); }
 
 /* round summary / game over: a panel over the table area */
@@ -1386,13 +1481,24 @@ h2.ribbon.made { background: #2f6b2f; }
 .table-overlay .overlay-panel { animation: overlay-pop 0.16s ease-out; }
 @keyframes overlay-pop { from { transform: translateY(8px) scale(0.98); } }
 .overlay-panel {
-  width: min(780px, 100%); max-height: 100%; overflow: auto; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
+  width: min(780px, 100%); max-height: 100%; overflow: hidden; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3);
   padding: var(--sp-4) var(--sp-5);
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--edge), 0 8px 0 #0f0b09;
 }
 .overlay-panel h2.ribbon { margin: 0; }
+/* What there is to read scrolls as one, from its top; the buttons below it are always there (D-127). */
+.overlay-body { width: 100%; min-height: 0; overflow: hidden auto; overscroll-behavior: contain; display: flex; flex-direction: column; align-items: center; gap: var(--sp-3); }
+.overlay-body > * { flex: none; }
+.overlay-foot { flex: none; max-width: 100%; max-height: 66%; overflow-y: auto; display: grid; justify-items: center; padding: 3px 5px 5px; }
+.overlay-foot:empty { display: none; }
 .overlay-panel .summary-wrap { width: 100%; }
+@media (max-height: 900px) and (min-width: 700px) {
+  .many-players .overlay-panel .summary { font-size: 17px; }
+  .many-players .overlay-panel .summary :is(th, td) { padding-block: 1px; line-height: 1.25; }
+}
+.overlay-panel:has(.chaos-cell) { width: min(calc(960px * var(--t, 1)), 100%); }
+.overlay-panel .sheet-box { max-height: none; }
 @media (prefers-reduced-motion: reduce) { .table-overlay, .table-overlay .overlay-panel, .arena .seat.active { animation: none; } }
 
 /* ---- action bar: turn wheel · prompt and controls ---- */
@@ -1402,8 +1508,31 @@ h2.ribbon.made { background: #2f6b2f; }
   align-items: start; align-content: end; gap: 0 var(--sp-2); min-height: var(--bar-h); text-align: center;
   align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */
 }
+/* As far as the top bar and no further (D-127). What is higher than that gets the room of the turn wheel and of the place for
+   your card (`tight`, useBarOverflow in shell.tsx), and then it scrolls. The lessons and the dice duel have rules of their own. */
+.table.game:not(.has-coach, .has-duel) > .actionbar {
+  grid-template-rows: var(--wheel-h) minmax(calc(var(--line-h) + var(--more-h)), 1fr); max-height: calc(100% - var(--words-b, 0px));
+}
+.table.game.apart:not(.has-coach, .has-duel) > .actionbar { grid-row: -4 / -2; max-height: 100%; }
+.table.game:not(.has-coach, .has-duel) > .actionbar.tight { grid-template-rows: 0 minmax(calc(var(--line-h) + var(--more-h)), 1fr); margin-bottom: 0; max-height: 100%; }
+.actionbar.tight .wheel-slot, .wheel-away .wheel-slot { visibility: hidden; }
+.table.game:not(.has-coach, .has-duel) > .actionbar > .action-main { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+/* The question, the panel and the bids lie below each other, and only the panel gives way. */
+.table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) { flex-flow: column nowrap; justify-content: flex-start; align-items: center; padding-bottom: 6px; }
+.table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) > * { flex: 0 0 auto; }
+.table.game:not(.has-coach, .has-duel) .action-main > :is(.side-bet, .de-panel, .xpredict) { flex: 0 1 auto; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel, .xpredict) { min-height: 76px; }
+/* A box that scrolls fades where it goes on (moreHints in shell.tsx). */
+:is(.side-bet, .de-panel, .xpredict, .overlay-body) { --up: #000; --down: #000; }
+:is(.side-bet, .de-panel, .xpredict, .overlay-body):is(.more-up, .more-down) {
+  -webkit-mask-image: linear-gradient(var(--up), #000 26px, #000 calc(100% - 26px), var(--down)); mask-image: linear-gradient(var(--up), #000 26px, #000 calc(100% - 26px), var(--down));
+}
+.more-up { --up: transparent !important; }
+.more-down { --down: transparent !important; }
 .table.game:not(.apart) > .actionbar { justify-self: center; width: min(100%, var(--words-w, 100%)); }
 .table.game.no-trick:not(.apart) > .actionbar { width: min(100%, var(--words-wide, 100%)); }
+/* No cards lie on the table yet: a panel is rather wide than high. */
+.table.game.no-trick:not(.apart) > .actionbar:has(.side-bet, .de-panel, .xpredict) { width: min(100%, max(var(--words-wide, 100%), 960px * var(--t, 1))); }
 .actionbar.high .wheel-slot { visibility: hidden; }
 .actionbar.over { z-index: 6; } /* a panel over the edge of the table lies in front of the turn wheel too */
 /* The words lie on a sheet of their own, in front of the table. */
@@ -1476,7 +1605,7 @@ h2.ribbon.made { background: #2f6b2f; }
 .game.many-players .arena .trick figcaption { font-size: 11px; line-height: 15px; }
 
 /* ---- phones and short screens: a strip of seat chips, the trick as a row ---- */
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   /* --hand-boost (table.tsx): bigger cards when you hold only a few, so the dock fills its row. */
   .table.game { --hand-zoom: calc(0.44 * var(--hand-boost, 1)); --trick-zoom: 0.5; gap: 6px; }
   .game.many-players { --trick-zoom: 0.36; }
@@ -1491,7 +1620,9 @@ h2.ribbon.made { background: #2f6b2f; }
   .trump-chip .trump-name { font-size: 16px; max-width: 3.8em; white-space: normal; line-height: 1; text-align: left; }
   .bid-meter { font-size: 15px; padding: 2px 8px; gap: 4px; min-height: 32px; }
   .bid-meter b { font-size: 16px; }
-  .mod-badges:not(.open) .mod-badge:nth-child(n + 2) { display: none; }
+  .game .topbar { flex-wrap: wrap; }
+  .topbar > * { flex: 0 1 auto; }
+  .mod-badges:not(.open) .mod-rest { display: none; }
   button.mod-more { display: inline-flex; align-items: center; }
 
   .arena.strip { display: flex; flex-direction: column; gap: 6px; }
@@ -1540,6 +1671,10 @@ h2.ribbon.made { background: #2f6b2f; }
 
   .topbar .team-members { display: none; }
   .topbar .team-score { font-size: 14px; gap: 4px; }
+  /* Many teams: their letters are enough, so that they stay on one line. */
+  .topbar .team-strip:has(> :nth-child(4)) { width: 100%; flex-wrap: nowrap; gap: 4px; }
+  .topbar .team-strip:has(> :nth-child(4)) .team-score { flex: 1 1 0; justify-content: center; padding: 1px 3px; }
+  .topbar .team-strip:has(> :nth-child(4)) .team-word { display: none; }
   /* Top bar on phones: round, trump and Menu on the first line; the meter and badges below. */
   .game .topbar .round { order: 0; }
   .game .topbar :is(.trump-spot, .trump-chip-wrap) { order: 1; }
@@ -1579,7 +1714,7 @@ h2.ribbon.made { background: #2f6b2f; }
   /* The prompt on one line, what goes with it below. */
   .table.game { --wheel-h: 64px; --line-h: 62px; } /* bids need more, but then no cards lie on the table */
   .actionbar .action-main { padding: 3px 8px; }
-  .table.game.extra-line { --more-h: 20px; }
+  .table.game.extra-line { --more-h: 24px; }
   .table.game.has-coach { --line-h: 150px; }
   .table.game.has-coach.no-wheel { --line-h: 214px; }
   .table.game.extreme.has-coach.no-wheel { --line-h: 242px; }
@@ -1601,52 +1736,91 @@ h2.ribbon.made { background: #2f6b2f; }
   .actionbar button.bid { min-width: 44px; font-size: 20px; padding: 6px 8px; }
   .wheel-slot { grid-column: 1; grid-row: 1; }
   .actionbar .mod-hint { font-size: 15px; }
+  /* A second line of these would lie over the cards on the table. */
+  .table.game:not(.no-trick, .has-coach) .action-main > :is(.follow-note, .mod-hint) { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .actionbar .follow-note { font-size: clamp(12px, 3.9vw, 16px); line-height: 1.2; }
+  .table.game:not(.no-trick, .has-coach) .action-main { row-gap: 1px; line-height: 1.3; }
+  .table.game:not(.no-trick, .has-coach) .action-main > h2 { min-height: 24px; line-height: 24px; }
 
   .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }
   .overlay-panel { padding: var(--sp-3) var(--sp-2); gap: var(--sp-2); }
   .overlay-panel .summary { font-size: 16px; min-width: 0; }
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
   .table-overlay { padding: 4px; }
+  .overlay-body { gap: var(--sp-2); }
+  .overlay-foot .row { gap: 6px 8px; }
+  .overlay-foot button { font-size: 17px; padding: 6px 10px; min-height: 44px; }
 }
 /* The long explanation in Sealed Fate would push the question over the top bar. (It is behind the badge at the top, too.) */
-@media (max-width: 699px) and (max-height: 780px), (max-height: 520px) { .action-aside { display: none; } }
+@media (max-width: 699px) and (max-height: 780px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) { .action-aside { display: none; } }
 /* Small phones: the cards need the room of the turn wheel; plates and prompt say whose turn it is. */
-@media (max-width: 699px) and (max-height: 620px) {
+@media (max-width: 699px) and (max-height: 620px) and (max-aspect-ratio: 1299/1000) {
   .table.game { --wheel-h: 0px; }
   .wheel-slot { display: none; }
 }
-@media (max-width: 400px) {
+@media (max-width: 400px) and (max-aspect-ratio: 1299/1000) {
   .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }
-@media (max-width: 360px) {
+@media (max-width: 360px) and (max-aspect-ratio: 1299/1000) {
   .table.game { --hand-zoom: calc(0.43 * var(--hand-boost, 1)); --trick-zoom: 0.38; } /* cards stay ≥ 64 px wide */
   /* Round, trump and Menu stay on one line (a long "Lead colour" no longer pushes Menu down). */
   .game .round { font-size: 18px; }
   .trump-chip .trump-name { max-width: 6em; }
   .trump-chip .trump-name { display: none; } /* the picture and the symbol say it; the name is one tap away */
+  /* With modes the second line holds the meter, a badge, the cup and the speaker. */
+  .topbar:has(.mod-badges) { gap: 6px 4px; }
+  .topbar:has(.mod-badges) .bid-meter { font-size: 13px; padding: 2px 5px; gap: 3px; }
+  .topbar:has(.mod-badges) .bid-meter b { font-size: 14px; }
+  .topbar:has(.mod-badges) button.tool { width: 34px; min-width: 34px; }
+  .topbar:has(.mod-badges) .bar-tools { gap: 4px; }
+  .topbar .team-strip:has(> :nth-child(4)) .team-score { font-size: 13px; gap: 2px; padding: 1px; }
+  .overlay-panel h2.ribbon { font-size: 22px; padding: 6px 12px 7px; }
+  .overlay-panel .ribbon-sub { font-size: 16px; }
+  .overlay-panel .summary { font-size: 15px; }
+  .overlay-foot button { font-size: 16px; padding: 6px 8px; }
+  .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 3px; }
+}
+/* Low windows: a panel does without its explanations (they are behind the badge at the top), its buttons need the room. */
+@media (max-width: 699px) and (max-height: 700px), (max-height: 520px) {
+  .action-main:has(> .side-bet) > .mod-hint, .side-bet .sb-title .muted, .de-title { display: none; }
+  .side-bet, .de-panel { gap: 4px; padding: 4px 6px; }
+  .sb-row { gap: 5px; }
 }
 
-/* Phones on their side: hardly any height, so one line of words and smaller cards. */
-@media (max-height: 520px) and (min-width: 560px) {
-  .table.game { --wheel-h: 0px; --line-h: 46px; --hand-zoom: 0.36; --trick-zoom: 0.29; }
-  .game .topbar { padding-bottom: 6px; }
-  /* All on one line: the buttons at its end, as on big screens. */
-  .game .topbar :is(.bid-meter, .mod-badges, .team-strip) { order: 2; }
-  .game .topbar .bar-extra { order: 6; margin-left: 0; }
-  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 0 1 auto; }
-  .actionbar .action-main { padding: 0 12px; }
-  .action-main > h2 { flex: 0 1 auto; }
-  .arena.strip .trick { padding: 0; }
-  .arena.strip .trick-cards:not(.placed) figure { position: relative; }
-  .arena.strip .trick-cards:not(.placed) { gap: 6px 20px; }
-  .arena.strip .trick-cards:not(.placed) figcaption { position: absolute; translate: -50% 0; max-width: calc(100% + 16px); }
-  .hand.dock { padding-top: 10px; min-height: calc(216px * var(--hand-zoom) + 14px); }
-  .wheel-slot { display: none; }
+/* Narrow windows that are low as well. */
+@media (max-width: 699px) and (max-height: 700px) and (max-aspect-ratio: 1299/1000) {
+  /* The cards on the table need the height (TEST-12), so every plate has two lines in every mode: its markers stand beside the bid. */
+  .table.game .arena.strip .seats { min-height: 0; }
+  .arena.strip .seat:not(.xseat) { grid-template-columns: auto minmax(0, 1fr) auto; grid-template-rows: 20px 20px; align-content: start; }
+  :is(.seats-marked, .seats-chaos, .seats-blind, .table:has(.team-strip)) .arena.strip .seat { max-width: min(220px, 56vw); }
+  .arena.strip .seat:not(.xseat) .seat-name { grid-column: 1 / 3; max-width: 126px; }
+  .arena.strip .seat:not(.xseat) .seat-score { grid-column: 3; }
+  .arena.strip .seat:not(.xseat) .seat-stats { grid-column: 1; white-space: nowrap; }
+  .arena.strip .seat:not(.xseat) .seat-extra { grid-area: 2 / 2 / 3 / 4; justify-self: end; flex-wrap: nowrap; margin: 0; }
+  .arena.strip .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { min-width: 0; max-width: 130px; }
+  .arena.strip .seat .seat-hidden { flex-wrap: nowrap; }
+  .arena.strip .seat .mcard { width: 22px; height: 20px; font-size: 12px; }
+  /* As few lines as can be for the top bar: a team is a letter in its colour. */
+  .team-word { display: none; }
+  .game .topbar .team-strip { flex-wrap: nowrap; gap: 4px; }
+  .topbar .team-score { padding: 1px 4px; }
+  .topbar:has(.team-strip) :is(.trump-name, .menu-label), .topbar:has(.team-strip) .mod-badges:has(.mod-more):not(.open) .mod-badge { display: none; }
+  .game .topbar:has(.team-strip) .mod-badges:not(.open) { flex: none; min-width: 0; }
+  .many-players .topbar:has(.team-strip) :is(.mod-badges, .bid-meter) { display: none; } /* "?" has all the modes, the plates every bid */
+  .many-players .topbar .team-strip { flex: 1 1 0; min-width: 120px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
+}
+@media (max-width: 699px) and (min-height: 521px) and (max-height: 700px) and (max-aspect-ratio: 1299/1000) {
+  /* Two lines: with teams their scores stand where the bids were counted. */
+  .game .topbar { gap: 6px; }
+  .game .topbar .mod-badges:not(.open) { min-width: 0; }
+  .game button.tool { width: 36px; min-width: 36px; }
+  .topbar:has(.team-strip) :is(.bid-meter, .mod-badges:not(:has(.mod-more))) { display: none; }
+  .game .topbar .team-strip { order: 3; flex: 1 1 0; min-width: 100px; justify-content: safe center; overflow-x: auto; scrollbar-width: none; }
 }
 
 /* Tablets: smaller plates (NARROW in shell.tsx). */
-@media (min-width: 700px) and (max-width: 1100px) and (min-height: 521px) { .arena .seat, .arena .seat.xseat { width: 172px; } .game.many-players .arena .seat { width: 158px; } }
+@media (min-width: 700px) and (max-width: 1100px) and (min-height: 761px) { .arena .seat, .arena .seat.xseat { width: 172px; } .game.many-players .arena .seat { width: 158px; } }
 
 /* ---- Sealed Fate on the same shell: seals on the plaques, the pool in the action bar ---- */
 .arena .seat.xseat { grid-template-columns: minmax(0, 1fr) auto; width: 190px; padding: 5px 8px 6px; }
@@ -1659,12 +1833,22 @@ h2.ribbon.made { background: #2f6b2f; }
 .xwon { font-size: 14px; white-space: nowrap; }
 .xseals { display: inline-flex; flex-wrap: wrap; gap: 3px; justify-content: flex-start; align-items: center; min-height: 24px; font-size: 14px; }
 .actionbar .xpool { font-size: 16px; }
+/* The prediction needs the turn wheel's room as well: everybody predicts in turn, and it is yours. */
+.actionbar:has(.xpredict) .wheel-slot { display: none; }
+.actionbar:has(.xpredict) .action-main { max-width: min(100%, calc(820px * var(--t, 1))); }
+@media (min-width: 900px) and (min-height: 521px) {
+  /* No card lies in front of you yet: the panel may be wider and lower than words are, and stays clear of the plates. */
+  .table.game.no-trick:not(.apart) > .actionbar:has(.xpredict) {
+    --low: min(var(--words-b, 0px), 98px * var(--t, 1)); width: min(100%, calc(860px * var(--t, 1))); margin-bottom: var(--low);
+    grid-template-rows: 0 minmax(0, 1fr) auto; max-height: calc(100% - var(--low)); /* no turn wheel meanwhile */
+  }
+}
 /* The pool has a line of its own under every sentence, short or long, so that the turn wheel above them stays where it is. */
 @media (min-width: 700px) and (min-height: 521px) {
   .table.game.extreme:not(.has-coach) { --more-h: calc(30px * var(--t, 1)); }
   .extreme:not(.has-coach) .xpool { flex: 0 0 100%; }
 }
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .arena.strip .seat.xseat { width: auto; min-width: 120px; max-width: 170px; }
   .arena .seat.xseat { padding: 3px 6px; }
   .arena.ring .seat.xseat { width: var(--plate-w); align-content: center; }
@@ -1684,23 +1868,68 @@ h2.ribbon.made { background: #2f6b2f; }
   .two-rows .row-break ~ .cardbtn { margin-top: calc(-104px * var(--hand-zoom)); }
 }
 /* The second row takes the turn wheel's room; plates and prompt say whose turn it is. */
-@media (max-width: 699px) and (max-height: 780px) {
+@media (max-width: 699px) and (max-height: 780px) and (max-aspect-ratio: 1299/1000) {
   .table.game.two-rows { --wheel-h: 0px; }
   .two-rows .wheel-slot { display: none; }
 }
 /* The pool stays on one line, or the words would lie under the cards. */
-@media (max-width: 400px) { .two-rows .xpool-label { display: none; } }
+@media (max-width: 400px) and (max-aspect-ratio: 1299/1000) { .two-rows .xpool-label { display: none; } }
 /* On low phones the top bar gives up its second line as well: How to play in the Menu has what the badge says. The symbol
    stands between − and +, over the number, so that the whole prediction fits above the hand. */
-@media (max-width: 699px) and (min-height: 521px) and (max-height: 620px) {
+@media (max-width: 699px) and (min-height: 521px) and (max-height: 620px) and (max-aspect-ratio: 1299/1000) {
   .two-rows .topbar { flex-wrap: nowrap; gap: 4px; }
   .table.two-rows .topbar .mod-badges { display: none; }
   .two-rows .topbar .bar-tools { order: 1; gap: 4px; margin-left: auto; }
   .two-rows .topbar .bar-tools + .bar-extra { margin-left: 0; }
-  .two-rows .xpick-unit > * { grid-area: 1 / 1; }
-  .two-rows .xpick-name { align-self: start; }
-  .two-rows .xpick-name .suit-word { display: none; }
-  .two-rows .xcount { min-width: 30px; padding-top: 20px; line-height: 20px; text-align: center; }
+  :is(.two-rows, .extreme.has-coach) .xpick-unit > * { grid-area: 1 / 1; }
+  :is(.two-rows, .extreme.has-coach) .xpick-name { align-self: start; }
+  :is(.two-rows, .extreme.has-coach) .xpick-name .suit-word { display: none; }
+  :is(.two-rows, .extreme.has-coach) .xcount { min-width: 30px; padding-top: 20px; line-height: 20px; text-align: center; }
+}
+
+/* ---- the dice duel on small screens (D-128) ---- */
+@media (max-width: 699px), (max-height: 520px) {
+  /* The dice duel takes the room of the table and of your hand, which is empty. The numbers are at the lower edge and stay there. */
+  .has-duel > .hand.dock, .has-duel > .table-overlay { display: none; }
+  .has-duel .action-main { gap: 2px; padding: 4px; }
+  .has-duel .action-main > .duel { padding: 6px; gap: 6px; }
+  .duel-top { gap: 4px; }
+  .duel-title { font-size: 22px; line-height: 1.1; }
+  .duel-who { display: none; } /* they are named beside the die */
+  .duel-row { flex-wrap: nowrap; gap: 14px; max-width: 100%; } /* a long name gets shorter, the die stays whole */
+  .d20 { width: 72px; height: 80px; }
+  .d20 span { font-size: 24px; }
+  .duel-guesses { gap: 2px; min-width: 150px; grid-template-columns: minmax(0, 1fr); }
+  .duel-guesses li { gap: 8px; padding: 0 6px; font-size: 17px; }
+  .duel-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .duel-news { font-size: 16px; line-height: 1.2; }
+  .duel-past { order: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
+  .duel-picks, .duel-picks.later { order: 2; display: grid; width: 100%; grid-template-columns: repeat(5, minmax(0, 56px)); gap: 5px; }
+  .duel-picks.later { visibility: hidden; }
+  .duel-picks button.bid { min-height: 40px; padding: 0; }
+  /* No plates that look out from behind the panel by half. */
+  .has-duel > .arena { container-type: size; }
+  @container (max-height: 60px) { .has-duel .seats { visibility: hidden; } }
+  @container (max-height: 106px) { :is(.seats-marked, .seats-chaos, .seats-blind, .many-players).has-duel .seats { visibility: hidden; } }
+  /* A tie of teams: up to 12 players. */
+  .has-duel:has(.duel.many) .topbar :is(.bid-meter, .mod-badges) { display: none; }
+  .has-banner .duel-title, .duel.many .duel-title, .duel.many .d20 { display: none; }
+  .duel.many .d20.rolling, .duel.many .d20.hit { display: flex; position: absolute; z-index: 1; }
+  .duel.many .duel-top { min-height: 48px; }
+  .duel.many .duel-row, .duel.many .duel-guesses { width: 100%; }
+  .duel.many .duel-guesses { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; gap: 0 6px; }
+  .duel.many li { min-width: 0; padding: 0 4px; font-size: 15px; }
+  .duel.many .duel-news { font-size: 14px; flex: 0 1 auto; min-height: 20px; overflow-y: auto; }
+  .duel.many .duel-picks { grid-template-columns: repeat(7, minmax(0, 48px)); gap: 4px; }
+}
+/* Phones on their side: the die and the names at the left, what to do at the right. */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .has-duel .action-main > .duel { width: 780px; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, auto) minmax(0, 1fr); gap: 4px 14px; }
+  .duel-top { grid-area: 1 / 1 / -1 / 2; max-height: 100%; align-self: center; }
+  .duel-news { grid-area: 1 / 2; align-self: center; min-height: 0; max-height: 100%; overflow-y: auto; }
+  .duel-past { grid-area: 2 / 2; justify-self: center; }
+  .duel .duel-picks, .duel.many .duel-picks { grid-area: 3 / 2; grid-template-columns: repeat(10, minmax(0, 56px)); }
+  .has-duel .action-main > .duel.many { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); }
 }
 
 /* Everything that moves on the game screen stays still with "reduce motion". */
@@ -1748,7 +1977,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 }
 
 /* The life bars need room too: on laptops the hand and the action bar give it, so the cards on the table stay clear of the seats. */
-@media (min-width: 700px) and (max-height: 860px) {
+@media (min-width: 700px) and (min-height: 761px) and (max-height: 860px) {
   .table.game.has-banner { --hand-zoom: 0.54; --wheel-h: 66px; --line-h: 50px; }
 }
 .table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) auto; }
@@ -1808,7 +2037,7 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   .boss-tile-name { font-size: 16px; }
   .stars svg { width: 18px; height: 18px; }
 }
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .battle-bar { gap: 6px 8px; }
   .life-name { font-size: 15px; }
   .life-num { font-size: 13px; }
@@ -1819,6 +2048,9 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   .battle-say::before { left: calc(50% - 7px); top: -10px; border: 2px solid var(--ink); border-right: none; border-bottom: none; }
   .life-hit { font-size: 24px; }
   .battle-say.greet { display: none; }
+  /* The results lie right below the bars: there he speaks upwards, or his words would cover "Victory!". */
+  .table:has(> .table-overlay) .battle-say { top: auto; bottom: calc(100% + 10px); }
+  .table:has(> .table-overlay) .battle-say::before { top: auto; bottom: -10px; rotate: 180deg; }
   .has-banner .arena { margin-top: 0; }
   .has-banner .arena.strip .seat:not(.me) { translate: none; }
   .has-banner .arena.ring .seat:not(.me) { translate: -50% calc(var(--plate-h) / -2); }
@@ -1834,13 +2066,13 @@ button.rules-chip { display: inline-flex; align-items: center; gap: 6px; backgro
 button.rules-chip > span[aria-hidden] { font-weight: 700; }
 .bar-extra { display: inline-flex; align-items: center; gap: 8px; }
 .tip-pop {
-  position: fixed; left: 8px; top: 8px; z-index: calc(var(--z-modal) - 1); width: min(340px, calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
+  position: fixed; left: 8px; top: 8px; z-index: calc(var(--z-modal) - 1); width: min(calc(340px * var(--page, 1)), calc(100vw - 16px)); overflow: auto; overscroll-behavior: contain;
   padding: 12px 16px 14px; display: grid; gap: 10px; color: var(--ink); background: var(--paper-light);
   border: 3px solid var(--ink); box-shadow: var(--shadow-drop); animation: modal-fade 0.12s ease-out;
 }
-.tip-pop.wide { width: min(480px, calc(100vw - 16px)); }
-.tip-rule h3 { margin: 0 0 2px; font-size: 20px; color: var(--crimson-dark); }
-.tip-rule ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: 17px; line-height: 1.35; }
+.tip-pop.wide { width: min(calc(480px * var(--page, 1)), calc(100vw - 16px)); }
+.tip-rule h3 { margin: 0 0 2px; font-size: calc(20px * var(--page, 1)); color: var(--crimson-dark); }
+.tip-rule ul { margin: 0; padding-left: 20px; display: grid; gap: 3px; font-size: calc(17px * var(--page, 1)); line-height: 1.35; }
 
 /* ---- difficulty (story mode) ---- */
 .level-picker { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px; }
@@ -1884,6 +2116,7 @@ button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0
   .bar-extra { gap: 6px; }
 }
 @media (max-width: 640px) { button.level { padding: 6px 4px; flex: 1 1 auto; min-width: 0; font-size: 17px; } .level-row { gap: 6px; flex-wrap: nowrap; } }
+@media (max-width: 359px) { button.level { padding-inline: 1px; font-size: 15px; } .level-row { gap: 4px; } .rules-table th, .rules-table td { padding: 3px 2px; font-size: 15px; } }
 @media (max-height: 520px) { .summon-words { bottom: 1vh; min-height: 110px; } .summon-him { top: 34%; } }
 @media (prefers-reduced-motion: reduce) { .summon, .summon-words h1 > span[aria-hidden], .summon-words p { animation: none; } }
 
@@ -1956,7 +2189,7 @@ span.pointed::after { top: auto; bottom: -22px; clip-path: polygon(50% 0, 100% 1
 .has-coach .arena.ring .table-note { top: 50%; bottom: auto; }
 .has-coach.extreme .action-main > .coach { flex-basis: min(900px, 100%); } /* the pool below it, with the seals to give back */
 button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .lesson-text { font-size: 16px; }
   .lesson-text b { font-size: 20px; }
   .coach { grid-template-columns: auto minmax(0, 1fr); gap: 6px 12px; min-height: 134px; align-content: start; }
@@ -1965,19 +2198,50 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .coach-say::before { top: 24px; }
   .coach-next { grid-column: 1 / -1; justify-self: center; min-height: 40px; padding: 6px 22px; }
 }
-@media (max-width: 360px) {
+@media (max-width: 360px) and (max-aspect-ratio: 1299/1000) {
   .prompt p.coach-say { font-size: 15px; line-height: 1.25; }
   .coach-face { width: 40px; height: 40px; }
   .has-coach.extreme .topbar .mod-badges { order: 4; }
   .has-coach.extreme .xpool > .muted:last-child { display: none; }
 }
-@media (max-height: 520px) {
+@media (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .coach { grid-template-columns: auto minmax(0, 1fr) auto; min-height: 60px; }
   .coach-next { grid-column: auto; }
-  .table.game.has-coach.no-wheel { --line-h: 74px; --more-h: 0px; }
+  .table.game.has-coach, .table.game.has-coach.no-wheel { --line-h: 74px; --more-h: 0px; }
   .table.game.extreme.has-coach.no-wheel { --line-h: 96px; }
   .coach-end .overlay-panel { padding: 6px; }
   .coach-end .overlay-panel .ribbon { display: none; } /* room for the results */
+}
+/* He never covers the cards he talks about (TEST-12). */
+@media (max-width: 699px) and (min-height: 521px) and (max-height: 620px) and (max-aspect-ratio: 1299/1000) {
+  .table.game.has-coach { --hand-zoom: 0.4; --trick-zoom: 0.32; }
+  .game.many-players.has-coach { --trick-zoom: 0.24; } /* six cards in one row */
+  .table.game.extreme.has-coach { --trick-zoom: 0.26; }
+  .has-coach .mod-badge { min-height: 32px; }
+  /* The names lie on the cards' lower edge, as on a phone on its side. */
+  .has-coach .arena.strip .trick { padding: 0; }
+  .has-coach .arena.strip .trick-cards:not(.placed) figure { position: relative; }
+  .has-coach .arena.strip .trick-cards:not(.placed) figcaption { position: absolute; translate: -50% 0; max-width: calc(100% + 6px); }
+}
+/* On low phones his words are as wide as the window, and he stands below them, beside the button. */
+@media (max-width: 699px) and (min-height: 521px) and (max-height: 700px) and (max-aspect-ratio: 1299/1000) {
+  .table.game.has-coach { --hand-boost: 1 !important; }
+  .table.game.has-coach, .table.game.has-coach.no-wheel { --line-h: 148px; }
+  .coach { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; min-height: 0; }
+  .coach-face { grid-area: 2 / 1; width: 40px; height: 40px; margin: 0; }
+  .coach-say { grid-area: 1 / 1 / 2 / 3; }
+  .prompt p.coach-say { font-size: 15px; line-height: 1.25; padding: 4px 10px; }
+  .coach-say::before { left: 14px; top: auto; bottom: -9px; rotate: -90deg; }
+  .coach-next { grid-area: 2 / 2; }
+  .extreme.has-coach.no-trick .coach:not(:has(.coach-next)) .coach-face { display: none; } /* the seals need all the room */
+  .has-coach .action-main > .follow-note { margin: -40px 0 10px 52px; } /* in the button's place: he asks nothing now */
+  /* The end of a lesson: he takes the room he needs, the results have all the rest. */
+  .table.game.coach-end { grid-template-rows: auto minmax(0, 1fr) auto; }
+  .coach-end .hand.dock { display: none; }
+  .table.game.coach-end > .arena { grid-row: 2; }
+  .table.game.coach-end > .actionbar { grid-row: 3; }
+  .coach-end .table-overlay { grid-row: 2 / 3; margin-bottom: 0; container-type: size; }
+  @container (max-height: 270px) { .coach-end .overlay-panel .ribbon { display: none; } } /* room for the results */
 }
 @media (prefers-reduced-motion: reduce) { .prompt p.coach-say, .coach.no .coach-say, .pointed::after, .hand.dock .cardbtn.pointed { animation: none; } }
 
@@ -2020,7 +2284,7 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   30% { transform: scale(0.97); } 45% { transform: none; }
   100% { box-shadow: 0 0 0 4px transparent, 0 0 26px 10px transparent; }
 }
-@media (max-width: 699px), (max-height: 520px) {
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) {
   .reveal-text { font-size: 15px; padding: 4px 14px 6px; border-width: 3px; }
   .reveal-text b { font-size: 24px; }
 }
@@ -2045,7 +2309,7 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
 .winning-tag.small .winning-in > span { display: none; }
 .winning-tag.small .winning-in { padding: 0 5px 1px; line-height: 18px; }
 .trick-cards.sweep .winning-tag { opacity: 0; transition: opacity 0.12s; }
-@media (max-width: 699px), (max-height: 520px) { .winning-in { font-size: 13px; line-height: 18px; padding: 0 6px 1px 4px; border-width: 2px; } .winning-in i { font-size: 12px; } }
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000), (max-height: 520px) and (max-aspect-ratio: 1299/1000) { .winning-in { font-size: 13px; line-height: 18px; padding: 0 6px 1px 4px; border-width: 2px; } .winning-in i { font-size: 12px; } }
 @media (prefers-reduced-motion: reduce) {
   .trump-reveal, .trump-reveal .reveal-card, .trump-spot .trump-chip, .winning-in, .trick figure.best .cardwrap { animation: none !important; }
   .trump-reveal.face::before { display: none; }
@@ -2053,7 +2317,7 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
 }
 
 /* ---- big windows: words, seats and bars grow with the table (D-082) ---- */
-@media (min-width: 1180px) and (min-height: 769px) and (orientation: landscape) {
+@media (min-width: 1180px) and (min-height: 769px) and (orientation: landscape), (min-aspect-ratio: 13/10) and (max-height: 760px) {
   .table.game { --t: var(--s-text, 1); --fs-s: calc(16px * var(--t)); --fs-m: calc(20px * var(--t)); --fs-l: calc(24px * var(--t)); gap: calc(8px * var(--t)); }
   /* On very wide screens the seats stay in sight of each other. */
   .table.game .arena { width: 100%; max-width: 215vh; justify-self: center; }
@@ -2065,12 +2329,14 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .bid-meter { min-height: calc(36px * var(--t)); }
   .bid-meter b { font-size: calc(20px * var(--t)); }
   .trump-chip-label { font-size: calc(11px * var(--t)); }
-  .game .mod-badge { font-size: calc(14px * var(--t)); }
-  .arena .seat { width: calc(212px * var(--t)); padding: calc(5px * var(--t)) calc(8px * var(--t)) calc(6px * var(--t)) calc(6px * var(--t)); }
+  .game .mod-badge, .game .mod-more { font-size: calc(14px * var(--t)); }
+  .topbar .team-score { font-size: calc(16px * var(--t)); }
+  .topbar .team-badge { font-size: calc(12px * var(--t)); }
+  .arena .seat { width: calc(var(--seat-w, 212px) * var(--t)); padding: calc(5px * var(--t)) calc(8px * var(--t)) calc(6px * var(--t)) calc(6px * var(--t)); }
   .arena .seat .shield-svg { width: calc(40px * var(--t)); height: calc(44px * var(--t)); }
   .arena .seat .seat-name { font-size: calc(18px * var(--t)); }
   .arena .seat .seat-stats { font-size: calc(14px * var(--t)); }
-  .arena .seat.active .turn-flag { font-size: calc(11px * var(--t)); line-height: calc(18px * var(--t)); }
+  .arena .seat.active .turn-flag { font-size: max(10px, calc(11px * var(--t))); line-height: max(15px, calc(18px * var(--t))); }
   .arena .seat .dealer { width: calc(20px * var(--t)); height: calc(20px * var(--t)); }
   .table.game .seat-tag svg { width: calc(18px * var(--t)); height: calc(18px * var(--t)); }
   .pip { width: calc(11px * var(--t)); height: calc(11px * var(--t)); }
@@ -2085,6 +2351,30 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .winning-tag.small .winning-in { line-height: calc(18px * var(--t)); }
   .table-note { font-size: calc(18px * var(--t)); }
   .follow-note { font-size: calc(18px * var(--t)); }
+  /* What the additional modes and Sealed Fate have to say. */
+  .actionbar .mod-hint, .de-help, .de-log, .action-aside, .side-bet .sb-title .muted { font-size: max(14px, calc(16px * var(--t))); }
+  .side-bet .sb-title, .de-title { font-size: max(15px, calc(19px * var(--t))); }
+  .sb-q { font-size: max(14px, calc(17px * var(--t))); }
+  .actionbar button.sb-btn { font-size: max(15px, calc(17px * var(--t))); min-height: calc(38px * var(--t)); padding: calc(4px * var(--t)) calc(11px * var(--t)); }
+  .actionbar button.sb-btn.num, .xpick-ctl .sb-btn { min-width: calc(40px * var(--t)); }
+  .side-bet, .de-panel { padding: calc(8px * var(--t)) calc(12px * var(--t)); gap: calc(6px * var(--t)); }
+  .side-bet { min-width: calc(560px * var(--t)); }
+  .actionbar .xpool { font-size: max(14px, calc(17px * var(--t))); }
+  .xpredict { gap: calc(8px * var(--t)); }
+  .xpredict .row button { font-size: max(15px, calc(20px * var(--t))); }
+  .xpick { gap: calc(6px * var(--t)) calc(16px * var(--t)); }
+  .xpick-name { font-size: max(14px, calc(18px * var(--t))); }
+  .xcount { font-size: calc(21px * var(--t)); }
+  .actionbar .xseal { min-width: calc(25px * var(--t)); height: calc(25px * var(--t)); border-radius: calc(13px * var(--t)); font-size: calc(14px * var(--t)); }
+  .actionbar .xseal svg { width: calc(13px * var(--t)); height: calc(13px * var(--t)); }
+  .arena .xseat .xpen, .arena .xseat .xwon { font-size: calc(15px * var(--t)); }
+  .arena .xseat .xseal { min-width: calc(23px * var(--t)); height: calc(23px * var(--t)); font-size: calc(13px * var(--t)); }
+  .arena .xseat .xseal svg { width: calc(12px * var(--t)); height: calc(12px * var(--t)); }
+  .arena .xseat .xmagician { font-size: calc(13px * var(--t)); }
+  .arena .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker, .team-badge) { font-size: max(11px, calc(12px * var(--t))); }
+  .arena .seat-hidden-label { font-size: max(10px, calc(10px * var(--t))); }
+  .arena .seat .mcard { width: calc(25px * var(--t)); height: calc(34px * var(--t)); font-size: calc(14px * var(--t)); }
+  .arena .seat .mcard svg { width: calc(12px * var(--t)); height: calc(12px * var(--t)); }
   .actionbar h2 { font-size: calc(26px * var(--t)); }
   .actionbar h2.trick-note { font-size: calc(26px * var(--t)); }
   .next-trick { font-size: calc(18px * var(--t)); }
@@ -2104,6 +2394,14 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   button.battle-face { width: calc(72px * var(--t)); height: calc(66px * var(--t)); margin: calc(-9px * var(--t)) 0; }
   .battle-say { font-size: calc(19px * var(--t)); left: calc(50% + 122px * var(--t)); max-width: calc(300px * var(--t)); }
   .battle-damage { font-size: calc(22px * var(--t)); }
+  .topbar .team-score { font-size: calc(16px * var(--t)); }
+  .topbar .team-badge { font-size: calc(11px * var(--t)); }
+  .topbar .team-members { max-width: calc(220px * var(--t)); }
+  .actionbar button.sb-btn { font-size: calc(16px * var(--t)); min-height: calc(36px * var(--t)); }
+  .side-bet .sb-title, .de-title { font-size: calc(18px * var(--t)); }
+  .sb-q, .bids-wait { font-size: calc(17px * var(--t)); }
+  .side-bet .sb-title .muted { font-size: calc(15px * var(--t)); }
+  .de-help, .de-log { font-size: calc(16px * var(--t)); }
   .coach { width: min(calc(900px * var(--t)), 100%); }
   .coach-face { width: calc(74px * var(--t)); height: calc(74px * var(--t)); }
   .prompt p.coach-say { font-size: calc(21px * var(--t)); }

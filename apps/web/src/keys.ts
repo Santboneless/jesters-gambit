@@ -3,6 +3,7 @@
 // Shortcuts are written on the buttons themselves (<KeyCap> in keycaps.tsx) and listed in the game's Menu.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
+import { rectOf } from './rect.ts';
 
 /**
  * What the keys do: letters in lower case, digits (also from the number pad), "Space", "Enter", "Escape", "ArrowLeft"…
@@ -126,10 +127,10 @@ export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).di
 
 /** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge of a phone belong below the whole page. */
 function spot(el: HTMLElement): DOMRect {
-  const r = (el.closest('.rule-toggle, .chip') ?? el).getBoundingClientRect();
+  const r = rectOf(el.closest('.rule-toggle, .chip') ?? el);
   const bar = el.closest('.setup-actions');
   if (!bar?.parentElement || getComputedStyle(bar).position !== 'sticky') return r;
-  return new DOMRect(r.x, r.y + bar.parentElement.getBoundingClientRect().bottom - bar.getBoundingClientRect().bottom, r.width, r.height);
+  return new DOMRect(r.x, r.y + rectOf(bar.parentElement).bottom - rectOf(bar).bottom, r.width, r.height);
 }
 /** The nearest of these in the direction of the arrow. */
 export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: Arrow): HTMLElement | undefined {
@@ -138,6 +139,7 @@ export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: A
   const sign = arrow === 'ArrowRight' || arrow === 'ArrowDown' ? 1 : -1;
   let best: HTMLElement | undefined;
   let least = Infinity;
+  let beside = false; // left and right stay in the row as long as there is anything in it
   for (const el of all) {
     if (el === from) continue;
     const b = spot(el);
@@ -146,7 +148,8 @@ export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: A
     if (ahead <= (flat ? a.width : a.height) / 2) continue; // its middle lies past our edge, or it isn't on that side
     const gap = flat ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right);
     const far = ahead + gap * 4 + Math.abs(flat ? dy : dx) * 0.3;
-    if (far < least) [best, least] = [el, far];
+    const row = flat && gap === 0;
+    if (row === beside ? far < least : row) [best, least, beside] = [el, far, row];
   }
   return best;
 }

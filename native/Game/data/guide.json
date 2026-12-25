@@ -10,7 +10,7 @@
  "parts": [
   {
    "title": "The rules",
-   "lead": "A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right and you score; miss and you lose points.",
+   "lead": "A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right and you score; miss and you lose points.",
    "chapters": [
     {
      "id": "goal",
@@ -330,7 +330,10 @@
       {
        "p": "With 12 players you can also compare three decks: {b Balanced} (1–27, 6 Wizards, 6 Jesters), {b More specials} (1–26, 8 and 8) and {b Fewer specials} (1–28, 4 and 4)."
       },
-      {"p":"Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as usual.","quiet":true}
+      {
+       "p": "Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as usual. With many players the name plates get narrower, so everybody still fits on the screen.",
+       "quiet": true
+      }
      ]
     },
     {

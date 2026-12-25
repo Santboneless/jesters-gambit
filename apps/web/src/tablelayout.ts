@@ -52,7 +52,7 @@ const AIMS = [1.15, 1.8, 0.7, 3];
  * can be with all of them on the table and none touching another card, a plate or the words (`words`: their size; null: they
  * are not on the table).
  */
-export function ringLayout(n: number, w: number, h: number, below: number, plate: Size, size: number, words: Size | null): Layout {
+export function ringLayout(n: number, w: number, h: number, below: number, plate: Size, size: number, words: Size | null): Layout & { /** Of the others' cards. 0: nothing fits, and something touches. */ zoom: number } {
   const table = tableEllipse(w, h, below, plate.h * 0.55 + 4, false);
   const best = (box: Size | null, from: number, to: number): { l: Layout; zoom: number } | null => {
     for (let zoom = from; zoom >= to; zoom -= 0.02) for (const aim of AIMS) for (const span of SPANS) for (const spread of SPREADS) {
@@ -67,7 +67,8 @@ export function ringLayout(n: number, w: number, h: number, below: number, plate
     const more = best({ w: words!.w * k, h: words!.h + 44 * size }, 0.72 * size, (found?.zoom ?? 0.12) * 1.12);
     if (more) found = more;
   }
-  return found?.l ?? ring(n, w, h, table, plate, size, words, 0.2, 100, 1, 1);
+  // The words always get their width, also where not even the smallest cards fit (D-127): a panel without one would be a strip.
+  return found ? { ...found.l, zoom: found.zoom } : { ...widths(ring(n, w, h, table, plate, size, words, 0.2, 100, 1, 1), plate, words, w, h), zoom: 0 };
 }
 
 function ring(n: number, w: number, h: number, t: Ellipse, plate: Size, size: number, words: Size | null, zoom: number, span: number, spread: number, aim: number): Layout {
@@ -114,7 +115,7 @@ function widths(l: Layout, plate: Size, words: Size | null, w: number, h: number
   const middle = { x: w / 2, y: h - l.words.bottom - words.h / 2, w, h: words.h };
   const free = (boxes: Rect[]) => Math.min(w, ...boxes.filter((b) => touch(b, middle, 0)).map((b) => 2 * (Math.abs(b.x - w / 2) - b.w / 2 - 10)));
   const plates = l.places.slice(1).map((p) => ({ x: p.x, y: p.y, ...plate }));
-  const wide = Math.max(words.w, free(plates));
+  const wide = Math.min(w, Math.max(words.w, free(plates)));
   return { ...l, words: { ...l.words, wide, w: clamp(free([...plates, ...l.places.slice(1).map(cardOf)]), words.w, wide) } };
 }
 
@@ -140,6 +141,87 @@ export function phoneLayout(n: number, w: number, h: number, below: number, plat
   };
 }
 
+/** Your row in low windows: how wide what lies left of the words is, with your card and without it (while bidding). */
+export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: number; me: number; meBidding: number };
+
+/**
+ * Low, wide windows (D-141): small laptops, where the browser's own bars leave 580 to 730 px, and
+ * phones on their side. Height is what is missing, so nothing stands above anything else that could stand beside it: the
+ * others sit side by side along the far edge, each with the card beside the plate, or below it where the columns are narrow;
+ * in front of your hand there is one row with the turn wheel, your plate, your card and the words.
+ * `talk`: somebody speaks in the words' place (lessons): your card moves to the left and leaves them the rest of the row.
+ */
+export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean): Layout & { row: LowRow; plate: Size; slim: boolean } {
+  const m = Math.max(1, n - 1);
+  const col = w / m;
+  const gap = 6 * t;
+  const rim = 10 * t; // the outer ones sit a little nearer: the edge of the table is round
+  const MINE = 1.08;
+  const near = 5;
+  const words = talk ? 88 : Math.max(56, 62 * t); // your row is at least as high as what is said there: his bubble, or two short lines
+  /** The biggest card zoom if `over` px of the height go to other things and a card can be `wide`. */
+  const zoomOf = (over: number, wide: number) => {
+    const free = h - 2 - rim - gap - near - over;
+    const both = free / (TILTED_H * (1 + MINE));
+    return Math.min(0.72, wide / TILTED_W, both * MINE * TILTED_H < words ? (free - words) / TILTED_H : both);
+  };
+  const least = 118 * Math.max(t, 0.9); // a plate narrower than this has no room for a shield and a name
+  const beside = zoomOf(0, col - Math.min(plate.w, 172 * t) - 6 - APART);
+  const narrow = col - 5 < least;
+  const above = zoomOf((narrow ? slim.h : plate.h) + 4, col - APART);
+  const stacked = beside < 0.2 || above >= beside * 0.94;
+  const z = Math.max(0.16, stacked ? above : beside);
+  const thin = stacked && narrow;
+  const size: Size = thin ? { w: Math.min(slim.w, col - 5), h: slim.h } : { w: Math.min(plate.w * (n > 6 ? 1 : 1.12), stacked ? col - 5 : col - TILTED_W * z - 6 - APART), h: plate.h };
+  const cardW = TILTED_W * z, cardH = TILTED_H * z;
+  const mine = Math.min(z * MINE, 0.78);
+  const rowH = Math.max(TILTED_H * mine, words);
+  const far = stacked ? size.h + 4 + cardH : Math.max(size.h, cardH);
+  const spare = Math.max(0, h - 2 - far - rim - gap - near - rowH);
+  const drop = rim + Math.min(spare * 0.6, 44 * t);
+  const others = Array.from({ length: m }, (_, i): Place => {
+    const u = m === 1 ? 0 : (2 * i) / (m - 1) - 1;
+    const x = col * (i + 0.5);
+    const top = 2 + spare * 0.2 + drop * u * u;
+    if (stacked) return { x, y: top + size.h / 2, z, cx: x, cy: top + size.h + 4 + cardH / 2 };
+    // The card towards the middle of the table.
+    const side = u > 0.01 ? 1 : -1;
+    const all = size.w + 6 + cardW;
+    return { x: x + side * (all - size.w) / 2, y: top + far / 2, z, cx: x - side * (all - cardW) / 2, cy: top + far / 2 };
+  });
+  const meW = Math.min(plate.w, 200 * t, thin ? slim.w * 1.25 : size.w); // you know your own name
+  const myW = TILTED_W * mine;
+  const cx = talk ? 4 + meW + gap + myW / 2 : w / 2;
+  const cy = h - near - rowH / 2;
+  const left = cx - myW / 2 - gap - meW;
+  const you: Place = { cx, cy, z: mine, x: left + meW / 2, y: cy };
+  const wheel = left - gap - 4;
+  const ROLL = 205; // the turn wheel needs this much
+  const at = Math.max(0, left - gap); // the first column ends here
+  const b = ((h + below) * 1.03 - size.h * 0.6) / 2;
+  return {
+    places: [you, ...others], table: { x: w / 2, y: size.h * 0.6 + b, a: w * 0.72, b }, words: { bottom: near, w, wide: w }, plate: { w: size.w, h: size.h }, slim: thin,
+    row: { h: rowH, plate: meW, wheel: !talk && wheel >= ROLL ? at : 0, me: cx + myW / 2 + gap - (!talk && wheel >= ROLL ? at : 0), meBidding: left + meW + gap + 2 - (!talk && wheel >= ROLL ? at : 0) },
+  };
+}
+
+/**
+ * Low phones, where a place of your own would leave cards too small to see (D-127): your card is the first of the row, the others
+ * follow in turn order, in one row or two, and the words go down to the end of the arena.
+ */
+function lowCards(n: number, w: number, h: number, wordsH: number, name: number): Omit<Layout, 'table'> {
+  const size = (rows: number) => Math.min(0.56, (w / Math.ceil(n / rows) - APART) / TILTED_W, ((h - wordsH - 24) / rows - name) / CARD_H);
+  const rows = size(2) > size(1) ? 2 : 1;
+  const z = Math.max(0.1, size(rows));
+  const inRow = Math.ceil(n / rows);
+  const places = Array.from({ length: n }, (_, i): Place => {
+    const row = Math.floor(i / inRow);
+    const cx = w / 2 + ((i % inRow) - (inRow - 1) / 2) * Math.min(w / inRow, TILTED_W * z + 16);
+    return { cx, cy: 12 + (CARD_H * z) / 2 + (CARD_H * z + name) * row, z, x: cx, y: -34 };
+  });
+  return { places, words: { bottom: 4, w, wide: w } };
+}
+
 /**
  * Phones with 5 to 11 opponents: the plates are a strip above the table; on it every card has its fixed place, in the same
  * order: up the left side, across the back, down the right side, yours in front. `w` x `h` is the table's part of the arena.
@@ -154,6 +236,7 @@ export function phoneCards(n: number, w: number, h: number, wordsH: number): Omi
     const z = Math.min(0.56, (w / Math.max(back, 2 * sides) - APART) / TILTED_W, (h - wordsH - 36 - (rows + 1) * NAME) / (CARD_H * (rows + 1 + 1.16)));
     if (z > best.z + 0.004) best = { z, sides, rows };
   }
+  if (best.z < 0.2) return lowCards(n, w, h, wordsH, NAME);
   const { z, sides, rows } = best;
   const step = CARD_H * z + NAME;
   const at = (x: number, row: number): Place => ({ cx: x, cy: 6 + (CARD_H * z) / 2 + step * row, z, x, y: -34 });

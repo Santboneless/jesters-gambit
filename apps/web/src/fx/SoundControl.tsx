@@ -54,7 +54,7 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
       >
         <Speaker waves={waves} />
       </button>
-      {!ready && !open && !inBar && <span className="sound-hint">Tap anywhere for sound</span>}
+      {!ready && !off && !open && !inBar && <span className="sound-hint">{matchMedia('(pointer: coarse)').matches ? 'Tap' : 'Click'} anywhere for sound</span>}
       {open && <SoundPanel />}
     </div>
   );

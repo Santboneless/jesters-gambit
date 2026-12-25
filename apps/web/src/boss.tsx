@@ -368,24 +368,23 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
       {...(over ? { verdict: won ? { won, title: 'Victory!', sub: `${boss.name} is beaten${by}` } : { won, title: 'Defeated', sub: `${boss.name} wins this time${by}` } } : {})}
-      roundOverExtra={
-        <>
-          <Damage battle={battle} boss={boss} />
-          <button className="primary next-round-btn" autoFocus onClick={nextRound}>
-            Next round: deal {game.round + 1} cards
-          </button>
-        </>
-      }
-      gameOverExtra={
+      resultNote={
         <div className="battle-end">
           <Damage battle={battle} boss={boss} />
-          {won && <Stars n={battleStars(battle)} />}
-          <div className="row center">
-            {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
-            <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
-            {!won && next && <button onClick={next.go}>{next.label}</button>}
-            <button onClick={onList}>All bosses</button>
-          </div>
+          {over && won && <Stars n={battleStars(battle)} />}
+        </div>
+      }
+      roundOverExtra={
+        <button className="primary next-round-btn" autoFocus onClick={nextRound}>
+          Next round: deal {game.round + 1} cards
+        </button>
+      }
+      gameOverExtra={
+        <div className="row center">
+          {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
+          <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
+          {!won && next && <button onClick={next.go}>{next.label}</button>}
+          <button onClick={onList}>All bosses</button>
         </div>
       }
     />
@@ -458,10 +457,10 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
   // The dice have decided: the last word.
   useEffect(() => { if (dice) setSay({ id: -1, text: pick(boss.lines[dice === YOU_ID ? 'lose' : 'win']) }); }, [dice]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!say || ended) return;
+    if (!say) return;
     const t = setTimeout(() => setSay(null), reducedMotion() ? 6000 : 4600);
     return () => clearTimeout(t);
-  }, [say?.id, ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [say?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fierce = !ended && (b.risen || (boss.fierceFrom !== undefined && shown + 1 >= boss.fierceFrom));
   return (

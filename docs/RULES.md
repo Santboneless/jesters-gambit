@@ -95,7 +95,7 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 
 ## 7. Absent players and bots (Q4, decided and built 2026-11-01)
 
-- A disconnected player keeps their seat. They get it back by refreshing, or by joining with the same name. The host can always end the game.
+- A disconnected player keeps their seat. They get it back by refreshing, or by joining with the same name. The host can always end the game; if the host leaves, or is away for a minute, somebody who is there becomes the host.
 - **Stand-in bot:** when it is a disconnected player's turn, the game waits **15 s** (counted from the start of their turn, or from when they dropped if later). Then a **medium bot** plays for them, at bot speed, until they reconnect; the seat shows "BOT PLAYING". Their points count as theirs. The moment they are back, the bot steps aside.
 - If every human is disconnected, nothing moves until someone returns.
 - **Bots in a room:** the host can add computer players (easy, medium or hard) in the lobby; they count as players.
