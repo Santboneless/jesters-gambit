@@ -64,7 +64,7 @@ button.twist:hover:not(:disabled) { background: #fff6dd; }
   .solo-menu button.watch { min-height: 30px; padding: 1px 9px 2px; font-size: 16px; }
   .twists { gap: 4px; }
   button.twist { flex-direction: row; justify-content: center; gap: 7px; padding: 4px 5px 5px; text-align: left; } .twist .mode-sign { width: 32px; height: 32px; }
-  .solo-menu .setup-actions { padding: 0; }
+  .solo-menu .setup-actions { padding: 0 0 4px; }
 }
 /* Phones on their side: no pictures above what you came for. */
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
