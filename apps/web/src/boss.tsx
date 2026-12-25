@@ -503,10 +503,10 @@ function BattleBar({ boss, yourName, history, dice, tips, onRise, onPin }: {
   // The dice have decided: the last word.
   useEffect(() => { if (dice) setSay({ id: -1, text: pick(boss.lines[dice === YOU_ID ? 'lose' : 'win']) }); }, [dice]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (!say || ended) return;
+    if (!say) return;
     const t = setTimeout(() => setSay(null), reducedMotion() ? 6000 : 4600);
     return () => clearTimeout(t);
-  }, [say?.id, ended]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [say?.id]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const fierce = !ended && (b.risen || (boss.fierceFrom !== undefined && shown + 1 >= boss.fierceFrom));
   return (

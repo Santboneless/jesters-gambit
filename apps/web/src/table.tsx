@@ -239,7 +239,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     ? ''
     : view.winnerTeam !== null && view.teamScores
       ? `${teamLabel(view, view.winnerTeam)} wins with ${view.teamScores[view.winnerTeam]} points`
-      : `${top.name} wins with ${top.score} points`;
+      : `${winsBy(top.name)} with ${top.score} points`;
 
   const dealing = usePulse(view.round, 1600, true);
 
@@ -564,6 +564,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
                   {b}
                 </button>
               ))}
+              {/* Lies over the grey numbers, so that nothing moves when it comes and goes (D-085). */}
+              {betIncomplete && !coach && <span className="bids-wait" role="status">Your side bet needs a number</span>}
             </div>
           )}
           {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.handSize && (
@@ -1049,6 +1051,9 @@ function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; i
     </>
   );
 }
+
+/** Whoever hasn't typed in a name is called "You". */
+const winsBy = (name: string): string => `${name} ${/^you$/i.test(name) ? 'win' : 'wins'}`;
 
 function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
   const last = view.history.at(-1);

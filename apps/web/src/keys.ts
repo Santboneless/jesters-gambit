@@ -140,6 +140,7 @@ export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: A
   const sign = arrow === 'ArrowRight' || arrow === 'ArrowDown' ? 1 : -1;
   let best: HTMLElement | undefined;
   let least = Infinity;
+  let beside = false; // left and right stay in the row as long as there is anything in it
   for (const el of all) {
     if (el === from) continue;
     const b = spot(el);
@@ -148,7 +149,8 @@ export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: A
     if (ahead <= (flat ? a.width : a.height) / 2) continue; // its middle lies past our edge, or it isn't on that side
     const gap = flat ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right);
     const far = ahead + gap * 4 + Math.abs(flat ? dy : dx) * 0.3;
-    if (far < least) [best, least] = [el, far];
+    const row = flat && gap === 0;
+    if (row === beside ? far < least : row) [best, least, beside] = [el, far, row];
   }
   return best;
 }

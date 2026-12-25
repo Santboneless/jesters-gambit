@@ -9,7 +9,7 @@ import { WINDOWS, unreachable } from './reach.ts';
 import type { Ask } from './reach.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { SKIP, installSpeed } from './speed.ts';
+import { SKIP, installSpeed, setSpeed } from './speed.ts';
 
 const FULL = process.env['REACH'] === 'all';
 test.skip(({ browserName }) => browserName !== 'chromium' && !FULL, 'in this browser only with REACH=all');
@@ -222,6 +222,8 @@ test('online: the host gets back to the lobby', async ({ browser }) => {
   // and each time the bot that is up starts to think anew: sometimes nobody ever bid.
   const page = await openPage(browser, 1);
   await page.goto(server.url);
+  // Online the server keeps real time. With a fast clock the page takes every pause for a dead line (75 s, D-129) and connects anew.
+  await setSpeed(page, 1);
   await page.getByPlaceholder('e.g. Sam').fill(NAME);
   await page.getByRole('button', { name: 'Create room' }).click();
   for (let i = 0; i < 5; i++) await page.getByRole('button', { name: 'Add medium bot' }).click();
