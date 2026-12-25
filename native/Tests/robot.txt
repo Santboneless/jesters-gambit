@@ -11,8 +11,10 @@ key enter
 wait 600
 # Your statistics: nothing yet, and back again.
 key up
+key right
 key enter
 wait 300
+on StatsPage
 shot 2-no-statistics
 key esc
 wait 300
@@ -146,6 +148,75 @@ key esc
 key q
 wait 100
 key q
+# The fullest table there is: twelve players, everything on. The robot watches that all of it has its place.
+click free
+click bots+
+click bots+
+click bots+
+click bots+
+click bots+
+click bots+
+click start
+play 2
+wait 1500
+shot 18b-twelve-results
+click next
+until bid:*
+wait 3000
+click side:0|side:1|side:2
+wait 300
+shot 18c-twelve-bids
+tie
+wait 5000
+until pick:*
+shot 18d-twelve-dice
+key q
+wait 100
+key q
+# The longest words there are: three players, nineteen cards, a side bet and every line that can come with it.
+click free
+click more
+click reset
+click mod:HalfBlind
+click mod:SideBets
+click mod:DoubleEdge
+click rule:sum
+click done
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click start
+play 18
+click next
+until bid:*
+wait 3000
+click side:0|side:1|side:2
+wait 300
+shot 18e-many-numbers
+key q
+wait 100
+key q
+# As the later visits expect it: everything on again, six players.
+click free
+click more
+click reset
+click mod:Wheel
+click mod:HalfBlind
+click mod:Teams
+click mod:SideBets
+click mod:DoubleEdge
+click mod:Chaos
+click done
+click bots+
+click bots+
+click bots+
+key esc
 # A whole battle.
 click story
 click at:Easy
@@ -261,7 +332,7 @@ shot 41-sound
 key esc
 key m
 key m
-# Your statistics after these games: the round with the keyboard, the battle and the day's deal once, not the one with teams and chaos.
+# Your statistics after these games: the round with the keyboard, the battle and the day's deal once, and the long one of three players, not those with teams and chaos.
 click stats
 wait 300
 shot 42-statistics
