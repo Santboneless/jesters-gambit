@@ -1,6 +1,6 @@
 // The title page (D-093): the first thing you see when you come to the game. Behind it the home page is there already and
 // connects, so a sleeping server wakes up meanwhile. Somebody who has never played meets the Jester before the home page:
-// he offers the tutorial, or lets them in at once. It lies over the page like the entrances of the bosses.
+// he offers the tutorial, or a short first game at once (D-143). It lies over the page like the entrances of the bosses.
 import { useCallback, useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
 import { createPortal } from 'react-dom';
@@ -9,9 +9,11 @@ import { LivingCard } from './art/LivingCard.tsx';
 import { reducedMotion } from './art/motion.ts';
 import { useLook } from './art/theme.ts';
 import { firstServer, loadSession } from './connection.ts';
+import { PARTS, fetchEarly } from './later.tsx';
 import { lessonsDone } from './lessons.ts';
 import { drawNight, paintNight } from './skyline.ts';
 import { play } from './fx/audio.ts';
+import { stopCardFx } from './fx/cardfx.ts';
 import { choose, nearest, onArrows, useKeys } from './keys.ts';
 import { storage } from './platform.ts';
 import { Spoken } from './spoken.tsx';
@@ -83,7 +85,10 @@ function Night() {
 
 const word = (text: string, from: number) => [...text].map((ch, i) => <span key={i} style={{ '--i': from + i } as CSSProperties}>{ch}</span>);
 
-export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDone: (learn: boolean) => void }) {
+/** Where somebody goes from here: to the tutorial, to a first game, or to the home page. */
+export type Way = 'learn' | 'play' | 'menu';
+
+export function Intro({ onDone }: { onDone: (way: Way) => void }) {
   const [stage, setStage] = useState<'title' | 'leaving' | 'jester' | 'gone'>('title');
   const [cue, setCue] = useState(-1);
   const still = reducedMotion();
@@ -93,23 +98,25 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
     return () => clearTimeout(t);
   }, [cue, stage, still]);
 
-  const leave = useCallback((learn: boolean) => {
+  const leave = useCallback((way: Way) => {
     setStage('gone');
-    setTimeout(() => onDone(learn), still ? 0 : 380);
+    stopCardFx(); // his confetti stays here
+    setTimeout(() => onDone(way), still ? 0 : 380);
   }, [onDone, still]);
   const enter = useCallback(() => {
     if (stage !== 'title') return;
     visit.set(ENTERED);
     play('shuffle');
     const fresh = isNewcomer();
-    if (!fresh) return leave(false);
+    if (!fresh) return leave('menu');
+    fetchEarly(PARTS.rules, PARTS.solo); // whatever they answer is there when they do
     setStage('leaving');
     setTimeout(() => setStage('jester'), still ? 0 : 420);
   }, [stage, leave, still]);
-  const answer = (learn: boolean) => {
+  const answer = (way: Way) => {
     metJester();
     play('page');
-    leave(learn);
+    leave(way);
   };
   // Any key opens the game (but not the ones that only move about).
   useEffect(() => {
@@ -154,12 +161,12 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
       <div className={`intro-meet ${stage}`} role="dialog" aria-labelledby="meet-text">
         <span className="intro-him" aria-hidden="true"><span className="cardwrap"><LivingCard card={JESTER} delay={520} fx /></span></span>
         <div className="intro-says">
-          <p id="meet-text"><Spoken wait={700} text={[{ b: 'A new face at my table!' }, ' I am the Jester: I deal, and I never win a trick. Shall I show you how to play? It takes about five minutes.']} /></p>
+          <p id="meet-text"><Spoken wait={700} text={[{ b: 'A new face at my table!' }, ' Each round you say how many tricks you will win. Be exactly right, and you score. Never heard of tricks? I will show you, in about five minutes.']} /></p>
           <div className="row">
-            <button className="primary" autoFocus onClick={() => answer(true)}>Show me how</button>
-            <button onClick={() => answer(false)}>I know the rules</button>
+            <button className="primary" autoFocus onClick={() => answer('learn')}>Show me how</button>
+            <button onClick={() => answer('play')}>Deal me in</button>
           </div>
-          <p className="small muted">You find my lessons under How to play whenever you like.</p>
+          <p className="small muted">Played before? <button className="link" onClick={() => answer('menu')}>I know the rules</button></p>
         </div>
       </div>,
       document.body,
@@ -168,19 +175,15 @@ export function Intro({ onDone }: { /** `learn`: they want the tutorial. */ onDo
   );
 }
 
-/** Somebody came with an invite link and has never played: the Jester's offer while the others get ready. Their seat stays. */
+/** Somebody came with an invite link and has never played: the Jester's offer while they wait. It asks for no answer. */
 export function LobbyTip({ onLearn }: { onLearn: () => void }) {
   const [on, setOn] = useState(isNewcomer);
   if (!on) return null;
-  const close = () => { metJester(); setOn(false); };
   return (
     <section className="panel jester-tip" aria-label="First time here?">
       <span className="jester-tip-card" aria-hidden="true"><span className="cardwrap"><LivingCard card={JESTER} delay={600} /></span></span>
-      <p><b>First time here?</b> The Jester can show you the game while the others get ready. Your seat is kept.</p>
-      <div className="row">
-        <button className="primary" onClick={() => { close(); onLearn(); }}>Show me how</button>
-        <button onClick={close}>I know the rules</button>
-      </div>
+      <p><b>First time here?</b> Learn it while you wait. When the game starts, you are at the table.</p>
+      <button onClick={() => { metJester(); setOn(false); onLearn(); }}>Show me how</button>
     </section>
   );
 }

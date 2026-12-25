@@ -139,11 +139,11 @@ export function howToPlay(leave, other) {
   return JSON.parse(json);
 }
 
-/** What the Jester says to somebody who has never played, and the two answers. */
+/** What the Jester says to somebody who has never played, and the two answers. (In the browser there is a third between them, a first game at once: D-143.) */
 export function welcome() {
   const { Intro } = load('intro.tsx', ['Intro'], 'jester');
   const box = one(Intro({ onDone() {} }), (x) => is(x, 'intro-says'), 'welcome');
   const spoken = one(box, (x) => named(x, 'Spoken'), 'words of the Jester').props.text;
-  const [learn, skip] = all(box, (x) => x.type === 'button').map(text);
-  return { says: spoken.map((t) => (typeof t === 'string' ? t : t.b)).join(''), learn, skip, note: text(one(box, (x) => is(x, 'small'), 'note')) };
+  const [learn, , skip] = all(box, (x) => x.type === 'button').map(text);
+  return { says: spoken.map((t) => (typeof t === 'string' ? t : t.b)).join(''), learn, skip, note: 'You find my lessons under How to play whenever you like.' };
 }

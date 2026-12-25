@@ -14,20 +14,20 @@ import { markDone } from './lessons.ts';
 const YOU = 'you';
 
 /** One lesson at the table, by its id: one of the seven (the next one follows), or the lesson of an additional mode. */
-export function TutorialGame({ id, onLesson, onClose }: { id: string; onLesson: (lesson: string) => void; onClose: () => void }) {
+export function TutorialGame({ id, onLesson, onClose, onPlay }: { id: string; onLesson: (lesson: string) => void; onClose: () => void; /** To a first game, where nothing else is waiting. */ onPlay?: () => void }) {
   const [again, setAgain] = useState(0);
   const at = LESSONS.findIndex((l) => l.id === id);
   const mode = MODE_LESSONS.findIndex((l) => l.id === id);
   const lesson = LESSONS[at] ?? MODE_LESSONS[mode]!;
-  const finish = () => {
+  const finish = (then = onClose) => {
     markDone(lesson.id);
     // A mode with two lessons has them one after the other.
     const more = MODE_LESSONS[mode + 1];
     const next = at >= 0 ? LESSONS[at + 1] : more?.mode === MODE_LESSONS[mode]!.mode ? more : undefined;
     if (next) onLesson(next.id);
-    else onClose();
+    else then();
   };
-  return <LessonTable key={`${lesson.id}-${again}`} lesson={lesson} label={at < 0 ? 'Lesson' : `Lesson ${at + 1} / ${LESSONS.length}`} onFinish={finish} onAgain={() => setAgain((n) => n + 1)} onClose={onClose} />;
+  return <LessonTable key={`${lesson.id}-${again}`} lesson={lesson} label={at < 0 ? 'Lesson' : `Lesson ${at + 1} / ${LESSONS.length}`} onFinish={() => finish()} {...(onPlay ? { onPlay: () => finish(onPlay) } : {})} onAgain={() => setAgain((n) => n + 1)} onClose={onClose} />;
 }
 
 /**
@@ -52,7 +52,7 @@ function think(g: LessonGame): number {
   return g.phase !== 'playing' ? BOT_DELAY.bid : g.currentTrick.length === 0 && g.lastTrick ? BOT_DELAY.play + BOT_DELAY.afterTrick : BOT_DELAY.play;
 }
 
-function LessonTable({ lesson, label, onFinish, onAgain, onClose }: { lesson: Lesson | ExtremeLesson; label: string; onFinish: () => void; onAgain: () => void; onClose: () => void }) {
+function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { lesson: Lesson | ExtremeLesson; label: string; onFinish: () => void; onPlay?: () => void; onAgain: () => void; onClose: () => void }) {
   const [game, setGame] = useState(() => startLesson(lesson));
   const [at, setAt] = useState(0);
   /** The step whose words are being said now. */
@@ -157,7 +157,8 @@ function LessonTable({ lesson, label, onFinish, onAgain, onClose }: { lesson: Le
       menu={menu}
       roundOverExtra={free && over ? (
         <div className="row center">
-          <button className="primary" autoFocus onClick={onFinish}>Finish the tutorial</button>
+          {onPlay && <button className="primary" autoFocus onClick={onPlay}>Play a short game</button>}
+          <button className={onPlay ? '' : 'primary'} autoFocus={!onPlay} onClick={onFinish}>Finish the tutorial</button>
           <button onClick={onAgain}>Try it again</button>
         </div>
       ) : <></>}
