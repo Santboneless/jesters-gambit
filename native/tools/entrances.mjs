@@ -28,7 +28,7 @@ const ALL = [
   { name: 'entrance/wizard', play: ['summonSound', 3300, false], duck: [0.12, 6.3] },
   { name: 'entrance/rise', play: ['summonSound', 750, true], duck: [0.12, 3.75] },
 ];
-// The names fall alike in every theme, and the Wizard comes the same way.
+// The names fall alike in every theme, and the Sorcerer comes the same way.
 const LIST = look ? ALL.filter((s) => ['entrance/boss', 'entrance/short', 'entrance/versus'].includes(s.name)) : ALL;
 
 const sounds = await inWebApp(async ({ LIST, RATE }) => {

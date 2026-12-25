@@ -12,7 +12,7 @@ When a game on the server ends, it appends **one JSON line** to `metrics.jsonl`,
 | `metrics.players`, `mode`, `preset`, `deckSize`, `rounds`, `modifiers` | The configuration |
 | `metrics.bids`, `metrics.bidsByHand` | Bid distribution: how many bids were 0, 1 and 2+, overall and per hand size |
 | `metrics.exact`, `bidCount`, `zeroExact`, `zeroBids` | Bid accuracy, overall and for zero bids (under chaos a bid counts as exact when its holder hit it) |
-| `metrics.trickWins` | Trick winners: Wizard, trump, lead colour, or Jester (only Jesters in the trick) |
+| `metrics.trickWins` | Trick winners: Sorcerer, trump, lead colour, or Jester (only Jesters in the trick) |
 | `metrics.finalScores`, `scoreSpread`, `scoreStdDev`, `leaderChanges`, `winnerSeat` | Fairness: final scores by seat, how far apart they are, how often the lead changed |
 | `pacing.durationMs`, `avgMoveMs`, `avgRoundMs` | Round pacing: the whole game, a move, a round |
 | `pacing.avgDowntimeMs` | Downtime: how long a human waits between two of their own moves in a round |
@@ -29,7 +29,7 @@ The survey part of §9 ("fun", "too long?") still needs people: use the playtest
 
 **Run of 4 Nov 2026: 20 games per configuration, medium bots.**
 
-| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Wizard / trump / lead | Avg score spread | Leader changes |
+| Configuration | Deck | Bids 0 / 1 / 2+ | Exact bids | Exact 0-bids | Tricks: Sorcerer / trump / lead | Avg score spread | Leader changes |
 |---|---|---|---|---|---|---|---|
 | 4 players, original 60 | 60 cards, 15 rounds | 21% / 33% / 46% | 57% | 75% | 26% / 30% / 45% | 256 | 3.3 |
 | 6 players, original 60 | 60 cards, 10 rounds | 69% / 12% / 20% | 69% | 69% | 36% / 25% / 39% | 176 | 2.9 |
@@ -39,7 +39,7 @@ The survey part of §9 ("fun", "too long?") still needs people: use the playtest
 | 12 players, fewer specials | 120 cards, 10 rounds | 83% / 15% / 2% | 78% | 78% | 34% / 31% / 36% | 144 | 2.7 |
 
 **What it suggests (to check with people):**
-- With many players, **Wizards decide a large share of tricks**: about half at 12 players with the balanced deck, two thirds with "more specials". "Fewer specials" brings the share back near the 6-player game, where ordinary trump and lead-colour play still matter.
+- With many players, **Sorcerers decide a large share of tricks**: about half at 12 players with the balanced deck, two thirds with "more specials". "Fewer specials" brings the share back near the 6-player game, where ordinary trump and lead-colour play still matter.
 - **Bids get small and safe** as the table grows: three quarters of all bids are 0 at 12 players, and bots hit them more often than in the 4-player game. That may feel less tense; a scoring or bidding tweak for big tables is one of the open questions in the design notes.
 - Scores stay closer together at 12 players (smaller spread), with about as many lead changes as in small games.
 
@@ -94,17 +94,17 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 | Grik | 94% / 100% | 83% / 96% | 76% / 84% | 47% / 64% |
 | Wanda | 85% / 99% | 75% / 91% | 74% / 73% | 38% / 45% |
 | Sir Cole | 84% / 100% | 74% / 93% | 63% / 61% | 41% / 48% |
-| Szeth | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
+| Vesper | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
 | The Hydra | 75% / 94% | 53% / 90% | 68% / 69% | 38% / 43% |
 | Neferu | 70% / 90% | 60% / 89% | 56% / 75% | 28% / 30% |
 | Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
 | Mortimer | 63% / 93% | 28% / 72% | 40% / 60% | 21% / 35% |
 | The Jester | 62% / 84% | 36% / 68% | 39% / 55% | 15% / 16% |
-| The Wizard (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
+| The Sorcerer (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
 
-Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Wizard is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
+Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Sorcerer is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
-Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
 
 ## 5. The daily deal: how many rounds, and which (24 Dec 2026)
 
@@ -161,7 +161,7 @@ Every step up is larger than its uncertainty, and one number per bot describes t
 | hard bot | 6.2 | 96 % | 93 % | 89 % | 76 % | 72 % | 65 % | 50 % | 40 % | 28 % | 16 % |
 
 - Most people play between the easy and the medium bot, so a first run usually beats two to five bosses.
-- The order needs no change. Only the Hydra and Neferu are a little out of step: the easy bot finds the Hydra harder than Neferu, and Szeth is about as hard as both for the medium bot.
+- The order needs no change. Only the Hydra and Neferu are a little out of step: the easy bot finds the Hydra harder than Neferu, and Vesper is about as hard as both for the medium bot.
 - Two runs with as many bosses have the same points in 1 to 4 % of the cases, so the points decide nearly always.
 - A win with 10 life or less (an achievement) comes in 15 to 26 % of the runs.
 

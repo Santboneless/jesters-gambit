@@ -1,5 +1,5 @@
 // The emotes (C01), acted by the characters of the cards: the Jester laughs, the Cyclops falls in love, the Lich's jaw
-// drops, the Wizard ponders, the Goblin loses his coin, the King rages, the Peasant drinks to you and the Queen nods;
+// drops, the Sorcerer ponders, the Goblin loses his coin, the King rages, the Peasant drinks to you and the Queen nods;
 // eight more are in emoteacts2.ts. They are the puppets of the played cards (LivingCard.tsx), with acts of their own
 // that last as long as a bubble. Always the old kingdom's cast, so everybody at the table sees the same.
 import type { Emote } from '@wizard/shared-types';
@@ -242,7 +242,7 @@ const lich: Act = {
   },
 };
 
-// ---- Hmm: the Wizard -----------------------------------------------------------------------------------
+// ---- Hmm: the Sorcerer -----------------------------------------------------------------------------------
 const ASK: Grid = ['..KKKKK..', '.KHHHHHK.', 'KHHKKKHHK', 'KHYK.KYHK', '.KK.KYYHK', '...KYYYK.', '...KYYK..', '...KKKK..', '...KYYK..', '...KyyK..', '....KK...'];
 const wizard: Act = {
   card: { id: 'emote-wizard', kind: 'wizard' }, still: 0.62, face: [1, -6],

@@ -194,7 +194,7 @@ public sealed partial class Game {
 
     void PlayCard(int seat, Card card) {
         if (!Hands[seat].Contains(card)) throw new RuleException("that card is not in your hand");
-        if (!LegalCards(seat).Contains(card)) throw new RuleException(Config.MayTrump && Trump.Suit is not null ? "follow the colour, play a trump, or play a Wizard or Jester" : "follow the colour, or play a Wizard or Jester");
+        if (!LegalCards(seat).Contains(card)) throw new RuleException(Config.MayTrump && Trump.Suit is not null ? "follow the colour, play a trump, or play a Sorcerer or Jester" : "follow the colour, or play a Sorcerer or Jester");
         Hands[seat].Remove(card);
         Table.Add(new(seat, card));
         if (Table.Count < N) { turn = (turn + 1) % N; return; }

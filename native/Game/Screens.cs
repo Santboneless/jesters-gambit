@@ -206,7 +206,7 @@ public sealed class FreePlay(App app) : Page(app) {
         var box = new Box(right, y, 408, 268);
         D.Sheet(box, Light, 3, 0);
         float at = box.Y + 14;
-        foreach (var rule in (string[])["{b Bid} how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.", "{b Follow} the colour that was led, or play trump. Wizards and Jesters are always allowed.", "{b No trump} turned up? Then the colour that was led is the one to beat, trick by trick."]) {
+        foreach (var rule in (string[])["{b Bid} how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.", "{b Follow} the colour that was led, or play trump. Sorcerers and Jesters are always allowed.", "{b No trump} turned up? Then the colour that was led is the one to beat, trick by trick."]) {
             D.Fill(right + 18, at + 8, 6, 6, Ink);
             at += D.Para(Theme.Say(rule), right + 34, at, 358, 18, Ink, 1.15f) + 7;
         }
@@ -271,7 +271,7 @@ public sealed class OptionSheet(App app, Options o) {
     public string Deck() {
         try {
             var c = o.Setup().Build();
-            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Wizards, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Sorcerers, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return o.Problem ?? e.Message; }
     }
 
@@ -327,16 +327,16 @@ public sealed class OptionSheet(App app, Options o) {
         int deck = Math.Max(0, Array.IndexOf(decks, o.Preset)); // a newer server may have others
         if (o.Players == 12) {
             var cards = "";
-            try { var c = (o.Setup() with { Rounds = null }).Build().Deck; cards = $": 1–{c.MaxRank}, {c.Wizards} Wizards, {c.Jesters} Jesters"; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
+            try { var c = (o.Setup() with { Rounds = null }).Build().Deck; cards = $": 1–{c.MaxRank}, {c.Wizards} Sorcerers, {c.Jesters} Jesters"; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
             Line("deck", "12-player deck", Theme.Say(about[deck] + cards), deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
         }
         y += 8;
         D.Text("Change a base rule", right, y + 10, 22, Ink);
         y += 28;
         void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, 80), Theme.Say(title), Theme.Say(text), on, size: 15.5f)) on = !on; y += 87; }
-        Rule("rule:dealer", "The dealer picks trump", "When a Wizard is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump.", ref o.DealerPicks);
-        Rule("rule:void", "Trump only when you can't follow", "If you have the colour that was led, you must play it (or a Wizard or Jester).", ref o.OnlyIfVoid);
-        Rule("rule:any", "Any card after a Wizard", "When a trick opens with a Wizard, everyone after it may play any card.", ref o.AnyAfterWizard);
+        Rule("rule:dealer", "The dealer picks trump", "When a Sorcerer is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump.", ref o.DealerPicks);
+        Rule("rule:void", "Trump only when you can't follow", "If you have the colour that was led, you must play it (or a Sorcerer or Jester).", ref o.OnlyIfVoid);
+        Rule("rule:any", "Any card after a Sorcerer", "When a trick opens with a Sorcerer, everyone after it may play any card.", ref o.AnyAfterWizard);
         Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
         if (o.Any && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) o.Reset();
@@ -389,7 +389,7 @@ public sealed class Story(App app) : Page(app) {
         Head("Story mode", Theme.Story(list.Length > 9) ?? (list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
             : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you."), $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
         App.Levels(X, Top + 102);
-        // The nine are beaten: the Wizard comes by himself, once. After that he waits here.
+        // The nine are beaten: the Sorcerer comes by himself, once. After that he waits here.
         if (App.Cover is null && All(s) && s[Summon.SeenKey] is null) Then = () => Entrance.Choose(App, list[^1]);
         const float w = 157, h = 184;
         for (int i = 0; i < list.Length; i++) {

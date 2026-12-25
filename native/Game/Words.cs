@@ -46,9 +46,9 @@ public static class Words {
             .. first, .. Badges(v).SelectMany(b => b.Tips), .. c.ForbidEvenBids && first.Length == 0 ? [noSum] : (Tip[])[],
             new("Points", "Bid how many tricks you will win.", "Exactly right: {g 20 + 10 per trick}. Wrong: {r −10 per trick} you were off."),
             new("Playing a card", [
-                "Follow the colour that was led if you can. Wizards and Jesters are always allowed.", .. c.MayTrump ? ["You may also play trump, even if you could follow."] : (string[])[], "If you have neither, play anything.",
-                c.ColourAfterWizard ? "If a Wizard or Jester opens the trick, the first coloured card after it is the one to follow." : "If a Wizard opens the trick, everyone may play any card."]),
-            new("Who wins the trick", "The first Wizard. Without a Wizard the highest trump, then the highest card of the colour that was led. Jesters lose.",
+                "Follow the colour that was led if you can. Sorcerers and Jesters are always allowed.", .. c.MayTrump ? ["You may also play trump, even if you could follow."] : (string[])[], "If you have neither, play anything.",
+                c.ColourAfterWizard ? "If a Sorcerer or Jester opens the trick, the first coloured card after it is the one to follow." : "If a Sorcerer opens the trick, everyone may play any card."]),
+            new("Who wins the trick", "The first Sorcerer. Without a Sorcerer the highest trump, then the highest card of the colour that was led. Jesters lose.",
                 v.Trump.LeadColour ? "No fixed trump this round: in every trick the colour that was led is the one to beat." : "The trump of this round is at the top of the screen."),
         ];
     }
@@ -61,10 +61,10 @@ public static class Words {
             .. b.Ganged && b.Heads.Length == 0 ? ["Challenge: the other two players help the boss and play against you."] : (string[])[]]),
         .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {Theme.Say(t.Title)}", t.Text))];
 
-    /// <summary>Why this trick is won, in a few words: most of all when two Wizards were played.</summary>
+    /// <summary>Why this trick is won, in a few words: most of all when two Sorcerers were played.</summary>
     public static string WhyWon(IReadOnlyList<Played> trick, Suit? trump) {
         var best = trick[Engine.Rules.Winner(trick, trump)].Card;
-        if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? Theme.Say("The first Wizard wins") : Theme.Say("A Wizard always wins");
+        if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? Theme.Say("The first Sorcerer wins") : Theme.Say("A Sorcerer always wins");
         if (best.Kind == Kind.Jester) return Theme.Say("Only Jesters: the first one wins");
         bool more = trick.Count(p => p.Card.Is(best.Suit)) > 1;
         if (best.Suit == trump) return more ? "The highest trump wins" : "The only trump wins";

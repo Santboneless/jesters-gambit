@@ -74,7 +74,7 @@ export type GameSettings = {
   trumpRule: TrumpRule;
   /** House rule: a player holding trump may play it instead of following the led colour. */
   mayTrumpInsteadOfFollowing: boolean;
-  /** House rule: after a Wizard (or Jester) lead, the first coloured card sets the colour to follow. */
+  /** House rule: after a Sorcerer (or Jester) lead, the first coloured card sets the colour to follow. */
   colourAfterWizardLead: boolean;
   /** Experimental modifier EX4: half your cards are face down for you while bidding; the others see them. */
   halfBlind: boolean;

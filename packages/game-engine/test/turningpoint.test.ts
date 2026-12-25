@@ -32,7 +32,7 @@ function game(earlier: number[], bids: number[], played: CompletedTrick[], more:
 const [H, S, C] = ['hearts', 'spades', 'clubs'] as const;
 
 describe('the trick that decided the game (D-136)', () => {
-  // p1 leads the last trick with the best card and needs it; p2 comes with a Wizard.
+  // p1 leads the last trick with the best card and needs it; p2 comes with a Sorcerer.
   const taken = () => tricks(3, 0, null, [num(H, 5), num(H, 9), num(H, 2)], [num(S, 13), wiz(), num(S, 2)]);
 
   it('a card that breaks the bid of the one who would have won', () => {
@@ -44,7 +44,7 @@ describe('the trick that decided the game (D-136)', () => {
 
   it('nothing where the same one wins anyway, and nothing where nobody would have won alone', () => {
     assert.equal(game([0, 0, 200], [0, 2, 1], taken()).tell(), null);
-    // Without the Wizard: p1 30 + 40, p2 80 - 10. A tie is no other winner.
+    // Without the Sorcerer: p1 30 + 40, p2 80 - 10. A tie is no other winner.
     assert.equal(game([0, 30, 80], [0, 2, 1], taken()).tell(), null);
   });
 
@@ -73,7 +73,7 @@ describe('the trick that decided the game (D-136)', () => {
 
   it('teams win together, and double points count twice', () => {
     const four = () => tricks(4, 0, null, [num(H, 9), num(H, 5), num(H, 2), num(H, 3)], [num(S, 3), num(S, 13), wiz(), num(S, 1)]);
-    // Team 0 (p0, p2) against team 1 (p1, p3): p2's Wizard brings its own bid home and breaks p1's.
+    // Team 0 (p0, p2) against team 1 (p1, p3): p2's Sorcerer brings its own bid home and breaks p1's.
     const t = game([0, 20, 0, 30], [1, 1, 1, 0], four(), { teams: true });
     assert.equal(t.view.players.find((p) => p.id === t.view.winner)?.team, 0);
     assert.deepEqual([t.tell()?.trick, t.tell()?.by], [1, 'p2']);

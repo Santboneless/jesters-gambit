@@ -1,4 +1,4 @@
-"""The 32 characters (D-064): ranks 1-30, Wizard and Jester, each a puppet of parts with joints (kit.py: Art.part).
+"""The 32 characters (D-064): ranks 1-30, Sorcerer and Jester, each a puppet of parts with joints (kit.py: Art.part).
 
 Units: 0..32 is the card's width; the card's top is at y = -10.7, the name ribbon starts at y = 31. Parts are
 drawn whole, also where another part or the card's edge hides them, because they show when the puppet moves
@@ -457,7 +457,7 @@ def _(a):  # throws the storm at the table
     a.part('armR',27,22); a.p(cv(6.8,(26,22),(33,20),(30.4,9.4),w2=5),'skin',b=.1); a.p(cv(3.4,(29.4,15),(35,15.6)),'gold',d=1); a.p(bl((26,7),(29,3.6),(33,5),(33.6,9.6),(30,11.8),(26.6,10.4)),'skin',b=.4); [a.dk(ln(.8,(x,5.4),(x+.4,8.4)),2) for x in (28,30,32)]; a.p(bl((21,24),(22,18),(27,15),(32,18),(31.6,24),(26,27)),'gold',d=4,b=-.1); a.f(el(27,20.6,2.1,2),'suit',2)
     a.part('cloud',16,33,on=''); a.p(bl((-8,37),(-8,31),(-2,28),(5,30),(11,28.6),(17,31),(23,28.6),(29,29.6),(35,27.6),(40,31),(40,37)),'white',d=3,b=.2)
 
-@fig('wizard', 'Wizard')
+@fig('wizard', 'Sorcerer')
 def _(a):  # opens his arms and the night comes out
     a.part('stars',16,12,on='',alt=True); 
     for i in range(16): t=np.radians(i*22.5); r=(15,19.6)[i%2]; x,y=16+r*np.cos(t),12+r*np.sin(t); [a.f(m,'fire' if i%2 else 'arc',4 if i%2 else 3,glow=True) for m in (ln(.9,(x-1.8,y),(x+1.8,y)),ln(.9,(x,y-1.8),(x,y+1.8)))]

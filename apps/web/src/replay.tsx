@@ -29,10 +29,10 @@ export function useDecidingTrick(view: PlayerView, on: boolean): Decided | null 
 }
 
 // ---- in words ---------------------------------------------------------------------------------------
-/** "Ana's Jester breaks Ben's bid", "a Wizard saves your bid". */
+/** "Ana's Jester breaks Ben's bid", "a Sorcerer saves your bid". */
 export function inWords({ point: { bidder, how, by, card }, kept: { view } }: Decided): string {
   const whose = (id: string) => (id === view.you ? 'your' : `${view.players.find((p) => p.id === id)?.name}'s`);
-  const name = card && (card.kind === 'number' ? `${SUIT_NAME[card.suit]} ${card.rank}` : card.kind === 'wizard' ? 'Wizard' : 'Jester');
+  const name = card && (card.kind === 'number' ? `${SUIT_NAME[card.suit]} ${card.rank}` : card.kind === 'wizard' ? 'Sorcerer' : 'Jester');
   const what = !name ? 'one trick too many' : by === bidder ? say(`${/^[AEIOU]/.test(name) ? 'an' : 'a'} ${name}`) : `${whose(by!)} ${say(name)}`;
   return `${what} ${how} ${whose(bidder)} bid`;
 }

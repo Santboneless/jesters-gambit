@@ -2149,7 +2149,7 @@ button.level.medium.on { background: #24549c; }
 button.level.hard.on { background: #b3281c; }
 button.level.challenge.on { background: #442b74; color: var(--gold); }
 
-/* ---- the Wizard: his tile, his page, his entrance (summon.tsx, D-075) ---- */
+/* ---- the Sorcerer: his tile, his page, his entrance (summon.tsx, D-075) ---- */
 button.boss-tile.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0, 0 0 22px 4px rgba(122, 76, 255, 0.55); }
 .boss-tile.secret .stars svg { fill: rgba(255, 255, 255, 0.22); }
 .boss-tile.secret .stars svg.on { fill: #ffd23f; }

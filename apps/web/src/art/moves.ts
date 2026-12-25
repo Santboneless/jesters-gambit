@@ -139,7 +139,7 @@ export const MOVES: Record<string, Move> = {
   30: { ms: 1600, pop: 1.44, hit: 0.5, smear: ['armR', 'bolt'], parts: {
     armR: { r: k('.34 24, .4 26, .5 -88!, .72 -82, .92 0'), y: k('.34 -3, .5 2!, .72 2') }, bolt: { off: [[0.5, 0.9]], r: k('.34 14, .5 -40!, .52 0'), s: k('.2 0, .4 .4, .5 .5, .52 0, .9 -.8, .98 0') }, roar: { on: [[0.28, 0.84]] }, head: { r: k('.36 9, .5 -9!, .72 -6'), y: shake(0.6, 0.28, 0.5) }, beard: { b: add(osc(3, 12), k('.36 12, .5 -16!')) }, crown: { y: k('.48 0, .54 -3^, .62 0') },
     armL: { r: k('.36 -12, .5 14!') }, cape: { sx: k('.36 .3, .5 .5!, .74 .3'), b: osc(2, 12) }, cloud: { x: osc(1.5, 3) }, all: { x: k('.36 2.4, .5 -3!, .72 -2'), r: k('.36 4, .5 -5!, .72 -3') } } },
-  // Wizard: opens his arms and the night comes out
+  // Sorcerer: opens his arms and the night comes out
   wizard: { ms: 1900, pop: 1.48, hit: 0.44, parts: {
     ...pair('armL', 'armR', { r: k('.2 6, .42 -78^, .76 -72, .94 0'), y: k('.42 -2, .76 -2') }), orb: { y: k('.2 2, .42 -9, .78 -10, .94 0'), s: k('.2 -.15, .44 1.1^, .6 .9, .78 1, .94 0'), r: (t) => 360 * ease(t) }, stars: { on: [[0.36, 0.92]], r: (t) => 220 * t, s: k('.36 -.9, .52 .2^, .78 .1, .92 -.9') }, eyes: { on: [[0.3, 0.92]] }, tip: { b: osc(2.5, 26) }, beard: { b: osc(2, 14) },
     hat: { y: k('.4 0, .48 -2.4^, .6 0') }, head: { r: osc(1, 4) }, cape: { sx: k('.42 .45^, .78 .35'), b: osc(3, 8) }, all: { y: add(k('.2 2.4, .48 -9, .78 -8, .95 0'), osc(4, 0.5)) } } },

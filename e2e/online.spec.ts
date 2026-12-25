@@ -209,10 +209,13 @@ test('an invite counts, also when the table you sat at before is gone', { tag: '
   expect(codeOf(guest)).toBe(code);
 
   // The room itself is gone: its code doesn't stay behind.
+  // (The page is away meanwhile: an open one could reconnect before a reload, and would have said it already.)
+  const seat = guest.url();
+  await guest.goto('about:blank');
   await server.crash();
   rmSync(server.roomsFile, { force: true });
   await server.restart();
-  await guest.reload();
+  await guest.goto(seat);
   await expect(guest.getByText('Your previous game is no longer available.')).toBeVisible();
   await expect(guest).not.toHaveURL(/room=/);
   await expect(guest.getByLabel('Room code')).toHaveValue('');

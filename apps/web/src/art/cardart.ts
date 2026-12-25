@@ -25,7 +25,7 @@ function suitTones({ main, dark, light, tint }: { main: string; dark: string; li
     mix(dark, '#0c0818', 0.72), mix(dark, '#120c20', 0.42), mix(dark, main, 0.3), mix(main, tint, 0.28), mix(main, tint, 0.58), mix(main, tint, 0.84),
   ];
 }
-/** The Wizard and the Jester have no suit: their few suit tones are the jester's purple. */
+/** The Sorcerer and the Jester have no suit: their few suit tones are the jester's purple. */
 const NO_SUIT = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6dcf2' };
 
 /**

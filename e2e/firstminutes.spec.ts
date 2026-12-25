@@ -36,7 +36,7 @@ async function newcomer(browser: Browser, opts: BrowserContextOptions = {}, spee
 const button = (page: Page, name: string | RegExp) => page.getByRole('button', { name, exact: true });
 const bid = (page: Page) => page.locator('.bids .bid:enabled');
 const card = (page: Page) => page.locator('.hand .cardbtn.legal');
-const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Sorcerer', N: 'Jester' };
 const makeMove = (page: Page, m: LessonMove) => ('bid' in m ? page.locator('.bids .bid').nth(m.bid).click()
   : 'play' in m ? page.locator(`.hand .cardbtn.legal[aria-label^="${/[ZN]/.test(m.play) ? COLOUR[m.play[0]!]! : `${COLOUR[m.play[0]!]} ${m.play.slice(1)},`}"]`).first().click()
   : Promise.reject(new Error('the first seven lessons only bid and play')));

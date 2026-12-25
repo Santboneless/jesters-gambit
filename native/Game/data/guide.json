@@ -56,11 +56,11 @@
       {"p":"There are also two kinds of special cards, 4 of each:"},
       {
        "shots": [
-        {"caption":"Wizard (Z): wins the trick. If several Wizards are played, the first one wins.","played":[{"card":"Z1","who":"Wizard"}]},
+        {"caption":"Sorcerer (Z): wins the trick. If several Sorcerers are played, the first one wins.","played":[{"card":"Z1","who":"Sorcerer"}]},
         {"caption":"Jester (N): always loses, unless every card in the trick is a Jester.","played":[{"card":"N1","who":"Jester"}]}
        ]
       },
-      {"p":"You may play a Wizard or a Jester at any time, even when you could follow the colour.","quiet":true}
+      {"p":"You may play a Sorcerer or a Jester at any time, even when you could follow the colour.","quiet":true}
      ]
     },
     {
@@ -89,13 +89,13 @@
        "shots": [
         {"caption":"A Gold card is turned up: Gold is trump this round.","trump":{"card":"D6","label":"Gold","suit":1}},
         {
-         "caption": "A Jester or a Wizard is turned up, or it is the last round: no fixed trump.",
+         "caption": "A Jester or a Sorcerer is turned up, or it is the last round: no fixed trump.",
          "trump": {"card":"N1","label":"Each trick's lead colour","why":"Jester turned up"}
         }
        ]
       },
       {
-       "note": "{b No fixed trump?} Then nobody chooses one. In each trick, the colour of the first coloured card is the one to beat, and only that colour (or a Wizard) can win."
+       "note": "{b No fixed trump?} Then nobody chooses one. In each trick, the colour of the first coloured card is the one to beat, and only that colour (or a Sorcerer) can win."
       }
      ]
     },
@@ -131,7 +131,7 @@
       {
        "list": [
         "If you have the lead colour, you must play it…",
-        "…or a Wizard or Jester (always allowed)…",
+        "…or a Sorcerer or Jester (always allowed)…",
         "…or a {b trump}, even if you could follow.",
         "If you have neither the lead colour nor trump, play anything."
        ]
@@ -156,7 +156,7 @@
      "blocks": [
       {
        "list": [
-        "The {b first Wizard} played wins.",
+        "The {b first Sorcerer} played wins.",
         "Otherwise the {b highest trump} wins.",
         "Otherwise the {b highest card of the lead colour} wins. Other colours never win.",
         "If everyone played a Jester, the {b first Jester} wins."
@@ -174,7 +174,7 @@
          "played": [{"card":"H5","who":"Cleo"},{"card":"C13","who":"Dan"},{"card":"H8","who":"Ana","note":"wins","won":true}]
         },
         {
-         "caption": "Two Wizards: the first one played wins.",
+         "caption": "Two Sorcerers: the first one played wins.",
          "played": [{"card":"D13","who":"Cleo"},{"card":"Z1","who":"Dan","note":"wins","won":true},{"card":"Z1","who":"Ana"}]
         },
         {
@@ -184,7 +184,7 @@
        ]
       },
       {
-       "p": "A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). The table always shows the colour to follow.",
+       "p": "A Sorcerer or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Sorcerer still wins). The table always shows the colour to follow.",
        "quiet": true
       }
      ]
@@ -308,13 +308,13 @@
      "lessons": ["big"],
      "blocks": [
       {
-       "p": "With more than 6 players the 60-card deck is too small, so the game switches to the {b expanded mode}: a bigger deck with higher numbers and more Wizards and Jesters, and always {b 10 rounds} (round 10 deals 10 cards to everyone). In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room."
+       "p": "With more than 6 players the 60-card deck is too small, so the game switches to the {b expanded mode}: a bigger deck with higher numbers and more Sorcerers and Jesters, and always {b 10 rounds} (round 10 deals 10 cards to everyone). In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room."
       },
       {
        "table": [
         ["Players","7","8","9","10","11","12"],
         ["Numbers","1–15","1–18","1–20","1–23","1–25","1–27"],
-        ["Wizards / Jesters","5","5","5","5","6","6"],
+        ["Sorcerers / Jesters","5","5","5","5","6","6"],
         ["Deck","70","82","90","102","112","120"]
        ],
        "head": true
@@ -328,7 +328,7 @@
        ]
       },
       {
-       "p": "With 12 players you can also compare three decks: {b Balanced} (1–27, 6 Wizards, 6 Jesters), {b More specials} (1–26, 8 and 8) and {b Fewer specials} (1–28, 4 and 4)."
+       "p": "With 12 players you can also compare three decks: {b Balanced} (1–27, 6 Sorcerers, 6 Jesters), {b More specials} (1–26, 8 and 8) and {b Fewer specials} (1–28, 4 and 4)."
       },
       {
        "p": "Example: 8 players, round 10. 80 cards are dealt and 2 stay in the deck; the next one is turned up for trump as usual. With many players the name plates get narrower, so everybody still fits on the screen.",
@@ -380,13 +380,13 @@
       {
        "shots": [
         {
-         "caption": "Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Wizard; you do.",
+         "caption": "Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Sorcerer; you do.",
          "unseen": ["H12","Z1"],
          "label": "Ben can't see"
         }
        ]
       },
-      {"p":"Tip: the others' hidden cards are known cards. A Wizard you can see under someone's seat can't be in your hand.","quiet":true}
+      {"p":"Tip: the others' hidden cards are known cards. A Sorcerer you can see under someone's seat can't be in your hand.","quiet":true}
      ]
     },
     {
@@ -487,11 +487,11 @@
         ["Option","Our game","With the option on"],
         [
          "The dealer picks trump",
-         "A Wizard is turned up: no fixed trump, the colour led is the one to beat",
+         "A Sorcerer is turned up: no fixed trump, the colour led is the one to beat",
          "The dealer chooses the trump colour. Jester or last round: no trump"
         ],
         ["Trump only when you can't follow","You may always play trump","Trump only without a card of the colour that was led"],
-        ["Any card after a Wizard","The first colour after a Wizard must be followed","After a Wizard opened the trick, everyone plays what they like"],
+        ["Any card after a Sorcerer","The first colour after a Sorcerer must be followed","After a Sorcerer opened the trick, everyone plays what they like"],
         ["Bids can't add up","Every bid is allowed","The last bidder may not make the bids add up to the number of cards, so someone always misses"]
        ],
        "head": true,

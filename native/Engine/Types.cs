@@ -8,18 +8,18 @@ public enum Suit { Hearts, Diamonds, Clubs, Spades, White, Black }
 
 public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
     public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
-    /// <summary>For Wizards and Jesters `n` only tells them apart.</summary>
+    /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
     public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
     public static Card Jester(int n) => new(Kind.Jester, 0, n);
     public bool IsNumber => Kind == Kind.Number;
     public bool Is(Suit? suit) => Kind == Kind.Number && Suit == suit;
-    /// <summary>"H13", "W5" (white 5), "Z2" (Wizard), "N4" (Jester).</summary>
+    /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).</summary>
     public string Id => (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
     public static Card Parse(string id) {
         int n = int.Parse(id.AsSpan(1));
         return id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) };
     }
-    /// <summary>In your hand: by colour and rank; Wizards first, Jesters last.</summary>
+    /// <summary>In your hand: by colour and rank; Sorcerers first, Jesters last.</summary>
     public int Order => Kind switch { Kind.Wizard => -100 + Rank, Kind.Jester => 100_000 + Rank, _ => (int)Suit * 1000 + Rank };
     public override string ToString() => Id;
 }
@@ -45,7 +45,7 @@ public sealed record Deck(int MaxRank, int Wizards, int Jesters, params Suit[] E
 /// <summary>What the Jester's wheel can land on, in the order of the web version (the dice depend on it).</summary>
 public enum Wild { HalfBlind, SideBets, DoubleEdge, Chaos, DoublePoints }
 
-/// <summary>What happens when a Wizard, a Jester or nothing is turned up: every trick's lead colour, or the usual way.</summary>
+/// <summary>What happens when a Sorcerer, a Jester or nothing is turned up: every trick's lead colour, or the usual way.</summary>
 public enum TrumpRule { LeadEachTrick, Standard }
 
 public sealed record Config {

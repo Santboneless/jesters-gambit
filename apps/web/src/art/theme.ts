@@ -81,11 +81,11 @@ export const inCostume = (boss: Boss, look: LookId = chosen): Boss => ({ ...boss
 
 /** The two special cards have other names in other looks. */
 export const specialName = (kind: 'wizard' | 'jester', look: LookId = activeLook()): string => (PACKS[look] ?? PACKS.medieval!).cards[kind]!.name;
-/** A sentence of the rules with the special cards' names of this look ("a Wizard" → "an Inventor"). "The Wizard" and "the Jester" are the bosses, and keep their names. */
+/** A sentence of the rules with the special cards' names of this look ("a Sorcerer" → "an Inventor"). "The Sorcerer" and "the Jester" are the bosses, and keep their names. */
 export function say(text: string): string {
   if (activeLook() === 'medieval') return text;
   let out = text;
-  for (const [word, kind] of [['Wizard', 'wizard'], ['Jester', 'jester']] as const) {
+  for (const [word, kind] of [['Sorcerer', 'wizard'], ['Jester', 'jester']] as const) {
     const name = specialName(kind);
     out = out.replace(new RegExp(`\\b([Aa]) ${word}\\b(?!'s wheel)`, 'g'), (_, a: string) => `${/^[AEIOU]/.test(name) ? `${a}n` : a} ${name}`).replace(new RegExp(`(?<![Tt]he )\\b${word}(s?)\\b(?!'s wheel)`, 'g'), `${name}$1`);
   }

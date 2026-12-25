@@ -14,9 +14,9 @@ const mode = (id: keyof Modifiers): Part => ({ modifiers: { [id]: true } });
 /** What a week can be made of. */
 export const PARTS = {
   WHEEL: mode('wild'), BLIND: mode('halfBlind'), BETS: mode('sideBets'), SWORD: mode('doubleEdge'), CHAOS: mode('chaos'),
-  SMALL: { cardsPerColour: 8, extra: { title: 'Small deck', points: ['Every colour ends at 8 instead of 13.', 'With 4 Wizards and 4 Jesters that makes 40 cards, so most of them are in play.'] } },
-  BIG: { cardsPerColour: 20, extra: { title: 'Big deck', points: ['Every colour goes up to 20 instead of 13.', 'With 4 Wizards and 4 Jesters that makes 88 cards, so most of them stay in the deck.'] } },
-  SIX: { extraSuits: ['white', 'black'], extra: { title: 'Six colours', points: ['White and black join in, 1 to 13 like the others.', 'With 4 Wizards and 4 Jesters that makes 86 cards, so most of them stay in the deck.'] } },
+  SMALL: { cardsPerColour: 8, extra: { title: 'Small deck', points: ['Every colour ends at 8 instead of 13.', 'With 4 Sorcerers and 4 Jesters that makes 40 cards, so most of them are in play.'] } },
+  BIG: { cardsPerColour: 20, extra: { title: 'Big deck', points: ['Every colour goes up to 20 instead of 13.', 'With 4 Sorcerers and 4 Jesters that makes 88 cards, so most of them stay in the deck.'] } },
+  SIX: { extraSuits: ['white', 'black'], extra: { title: 'Six colours', points: ['White and black join in, 1 to 13 like the others.', 'With 4 Sorcerers and 4 Jesters that makes 86 cards, so most of them stay in the deck.'] } },
   NO_SUM: { forbidBidSumEqualsHandSize: true, extra: { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of cards, so somebody always misses.'] } },
 } satisfies Record<string, Part>;
 const { WHEEL, BLIND, BETS, SWORD, CHAOS, SMALL, BIG, SIX, NO_SUM } = PARTS;

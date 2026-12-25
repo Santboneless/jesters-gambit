@@ -18,6 +18,7 @@ import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
 import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from './weekly.ts';
 import { Modal } from './dialog.tsx';
+import { SoloEmotes } from './soloemotes.tsx';
 import { GameTable } from './table.tsx';
 import './daily.css';
 
@@ -150,6 +151,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: counts ? 'Your game is kept. Next time it goes on right here.' : "This game doesn't count, and it can't be continued." }),
         onOpenChange: setPaused,
+        beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={() => show({ ...table, daily: nextStep(daily) ?? daily })}>

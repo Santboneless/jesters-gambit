@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **Torvikat** has new things to play for (`night/features`: a run against all bosses, a weekly challenge, achievements with rewards, a result to share, the trick that decided a game), repairs for Safari (`night/t-safari`) and cheaper tests on GitHub (`night/i-checks`), and works on more (`night/speed`, `night/rivals`, `night/calm-end`). **Martin's** chat, emotes and ranked play are joined with everything else (D-152) and repaired (D-153) on the branch `chat-and-ranked`; he works on bots that learn (NEW-6).
+**Taken, or waiting to be merged** (25 December): **Torvikat** has new things to play for (`night/features`, pull request 3: a run against all bosses, a weekly challenge, achievements with rewards, a result to share, the trick that decided a game) and works on more (`night/speed`, `night/rivals`, `night/calm-end`). **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -40,7 +40,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
 | **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos. Fun, or only complicated? Which would you miss? | 4 people | M |
-| **TEST-8** | **A big table with 7 to 12** | Too long? Too many bids of 0? Bots say Wizards win half of the tricks with 12 players: try the deck with fewer specials too | 7 or more people | M |
+| **TEST-8** | **A big table with 7 to 12** | Too long? Too many bids of 0? Bots say Sorcerers win half of the tricks with 12 players: try the deck with fewer specials too | 7 or more people | M |
 | **TEST-9** | **Sealed Fate** | Is the doomsayer worth 7 points a real choice? (ASK-2) | 3 to 5 people | S |
 | **TEST-10** | **A table on the same Wi-Fi** | *Open a table* in the Electron version, the others join with the link. Does Windows let them in? | 2 computers, Actions > *Desktop* | S |
 | **TEST-11** | **A real controller** | Only pretended ones have been tried so far. Can you play a whole round without mouse and keyboard, in the browser and in C#? Do the pictures of the buttons fit yours? | Any controller, or a Steam Deck | S |
@@ -78,7 +78,7 @@ All four steps of the C# version are done. Before it replaces the Electron progr
 
 | Code | What | Start here | Size |
 |---|---|---|---|
-| **NEW-6** | Bots that learn | *Martin.* They have to decide the same in TypeScript and in C#: `npm run test:native` compares every move | L |
+| **NEW-6** | Bots that learn | *Dropped* on 24 December: tried on the branch `Martin`, and its owner decided against them. Please don't start again without asking | L |
 | **NEW-8** | A third theme | After ASK-4. 15 characters with a scene, move, effect and sound each, a table and a room. Example: `themes/clockwork/`, `tools/pixel-art/` | L |
 
 Later, for a version on Steam: achievements, inviting friends through Steam, the rights to names and font. The list is in [DESKTOP.md](DESKTOP.md#what-steam-needs-on-top).

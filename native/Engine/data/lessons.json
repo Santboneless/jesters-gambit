@@ -17,12 +17,12 @@
     },
     {
      "you": {"bid":1},
-     "say": "Round 1: one card each, so one trick to win. You hold a Wizard, and nothing beats a Wizard. How many tricks will you win?",
-     "instead": "With a Wizard in your hand that trick is yours, like it or not. Bid 1."
+     "say": "Round 1: one card each, so one trick to win. You hold a Sorcerer, and nothing beats a Sorcerer. How many tricks will you win?",
+     "instead": "With a Sorcerer in your hand that trick is yours, like it or not. Bid 1."
     },
     {"by":"pip","move":{"bid":0}},
     {"by":"kay","move":{"bid":1}},
-    {"you":{"play":"Z1"},"say":"Sir Kay wants that trick too, and only one of you can be right. You begin: play your Wizard.","show":true},
+    {"you":{"play":"Z1"},"say":"Sir Kay wants that trick too, and only one of you can be right. You begin: play your Sorcerer.","show":true},
     {"by":"pip","move":{"play":"S9"}},
     {"by":"kay","move":{"play":"C12"}},
     {
@@ -92,7 +92,7 @@
      "say": "A Dragon! You could follow with your Crimson 2. But you may always play trump instead, even if you can follow. You bid 1: how do you beat him?",
      "instead": "Allowed, but the Dragon eats it. Your Azure Gnome is small, yet it is trump. Try that one."
     },
-    {"say":"The smallest trump beats the biggest Dragon. Only a higher trump or a Wizard could have stopped your Gnome.","next":"Go on"},
+    {"say":"The smallest trump beats the biggest Dragon. Only a higher trump or a Sorcerer could have stopped your Gnome.","next":"Go on"},
     {"you":{"play":"H2"},"say":"You have your trick, so get rid of the 2.","show":true},
     {"by":"pip","move":{"play":"C9"}},
     {"by":"kay","move":{"play":"S12"}},
@@ -101,7 +101,7 @@
   },
   {
    "id": "specials",
-   "title": "Wizards and Jesters",
+   "title": "Sorcerers and Jesters",
    "about": "The card that always wins, the card that never does",
    "scene": {
     "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
@@ -112,7 +112,7 @@
    },
    "steps": [
     {
-     "say": "Two cards have no colour. A Wizard (Z) wins the trick; if there are more, the first one wins. A Jester (N), that is me, always loses. You may play both whenever you like.",
+     "say": "Two cards have no colour. A Sorcerer (Z) wins the trick; if there are more, the first one wins. A Jester (N), that is me, always loses. You may play both whenever you like.",
      "next": "Go on"
     },
     {"by":"pip","move":{"play":"H13"}},
@@ -120,7 +120,7 @@
     {
      "you": {"play":"Z1"},
      "say": "A Dragon, and Sir Kay played trump on it. You bid 1. What beats them both?",
-     "instead": "That loses to the trump. Only the Wizard beats them both."
+     "instead": "That loses to the trump. Only the Sorcerer beats them both."
     },
     {
      "you": {"play":"N1"},
@@ -134,14 +134,14 @@
     {"you":{"play":"H11"},"say":"And your Queen may go now: wrong colour, no danger.","show":true},
     {"by":"pip","move":{"play":"C7"}},
     {
-     "say": "Wizards are for the tricks you need, Jesters for the ones you do not want. Only if everybody plays a Jester does the first one win.",
+     "say": "Sorcerers are for the tricks you need, Jesters for the ones you do not want. Only if everybody plays a Jester does the first one win.",
      "next": "Next lesson"
     }
    ]
   },
   {
    "id": "afterwizard",
-   "title": "After a Wizard",
+   "title": "After a Sorcerer",
    "about": "Following, and the art of winning nothing",
    "scene": {
     "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
@@ -155,8 +155,8 @@
     {"by":"kay","move":{"play":"C6"}},
     {
      "you": {"play":"C13"},
-     "say": "You bid 0 this time. Pip led a Wizard, so the trick is his. The first colour after it still has to be followed: Verdant. Which card do you throw in?",
-     "instead": "Safe for now. But then the Dragon stays in your hand, and next time it may win. Throw it away while a Wizard takes the trick."
+     "say": "You bid 0 this time. Pip led a Sorcerer, so the trick is his. The first colour after it still has to be followed: Verdant. Which card do you throw in?",
+     "instead": "Safe for now. But then the Dragon stays in your hand, and next time it may win. Throw it away while a Sorcerer takes the trick."
     },
     {"say":"Good riddance! A trick that is already lost is the best place for a dangerous card.","next":"Go on"},
     {"by":"pip","move":{"play":"C9"}},
@@ -168,7 +168,7 @@
   {
    "id": "notrump",
    "title": "No trump",
-   "about": "When a Wizard or a Jester is turned up",
+   "about": "When a Sorcerer or a Jester is turned up",
    "scene": {
     "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
     "dealer": 2,
@@ -178,7 +178,7 @@
    },
    "steps": [
     {
-     "say": "A Jester was turned up, so there is no trump. A Wizard does the same, and in the last round nothing is turned up at all. Then the colour that is led is the one to beat, trick by trick.",
+     "say": "A Jester was turned up, so there is no trump. A Sorcerer does the same, and in the last round no card is turned up. Then the colour that is led is the one to beat, trick by trick.",
      "next": "Go on",
      "at": "trump"
     },
@@ -209,7 +209,7 @@
    },
    "steps": [
     {
-     "say": "Five cards, and Azure is trump. Count what should win: the Wizard for sure, the King of trump very likely. The rest should lose. Then it is up to you.",
+     "say": "Five cards, and Azure is trump. Count what should win: the Sorcerer for sure, the King of trump very likely. The rest should lose. Then it is up to you.",
      "next": "Deal me in",
      "at": "trump"
     }
@@ -238,7 +238,7 @@
      "at": "face-down"
     },
     {
-     "say": "But you can see theirs! Look below their names: Pip doesn't know about his Gold 2. And Sir Kay has a Wizard, and no idea of it!",
+     "say": "But you can see theirs! Look below their names: Pip doesn't know about his Gold 2. And Sir Kay has a Sorcerer, and no idea of it!",
      "next": "I see",
      "at": ["pip","kay"]
     },
@@ -247,18 +247,18 @@
     {
      "you": {"bid":1},
      "say": "Your turn! There are two tricks this round. You have the Dragon of trump, and one card you don't know. How many tricks will you win?",
-     "instead": "Remember Sir Kay's Wizard! It beats everything, so one trick is his. That leaves one for your Dragon: bid 1."
+     "instead": "Remember Sir Kay's Sorcerer! It beats everything, so one trick is his. That leaves one for your Dragon: bid 1."
     },
     {
-     "say": "All bids are in, so every card turns over. Yours was only a Gnome. And Sir Kay has just found his Wizard, after bidding 0. Oh dear!",
+     "say": "All bids are in, so every card turns over. Yours was only a Gnome. And Sir Kay has just found his Sorcerer, after bidding 0. Oh dear!",
      "next": "Poor Sir Kay"
     },
     {"by":"pip","move":{"play":"H4"}},
     {"by":"kay","move":{"play":"H9"}},
     {
      "you": {"play":"S13"},
-     "say": "Sir Kay kept his Wizard, so it comes in the next trick. You need one trick: take this one, or wait?",
-     "instead": "Then the Wizard meets your Dragon in the next trick, and eats it. Take this trick now!"
+     "say": "Sir Kay kept his Sorcerer, so it comes in the next trick. You need one trick: take this one, or wait?",
+     "instead": "Then the Sorcerer meets your Dragon in the next trick, and eats it. Take this trick now!"
     },
     {"you":{"play":"C1"},"say":"That is your 1. The Gnome may lose.","show":true},
     {"by":"pip","move":{"play":"D2"}},
@@ -291,10 +291,10 @@
     {
      "you": {"bid":1,"bet":{"target":"kay","tricks":0}},
      "also": [{"bid":1,"bet":{"target":"pip","tricks":0}}],
-     "say": "One card each, so one trick. Sir Kay says it is his. But the Wizard is in YOUR hand! How many will Sir Kay win? Bet on it, then make your own bid.",
+     "say": "One card each, so one trick. Sir Kay says it is his. But the Sorcerer is in YOUR hand! How many will Sir Kay win? Bet on it, then make your own bid.",
      "answers": [
       {
-       "say": "Your Wizard wins the only trick, so your own bid is 1. And Sir Kay wins 0: that is your bet.",
+       "say": "Your Sorcerer wins the only trick, so your own bid is 1. And Sir Kay wins 0: that is your bet.",
        "to": [
         {"bid":0},
         {"bid":0,"bet":{"target":"pip","tricks":0}},
@@ -305,7 +305,7 @@
       },
       {"say":"Your bid is right, but you are giving 10 points away! Bet that Sir Kay wins 0, then bid 1.","to":[{"bid":1}]},
       {
-       "say": "Your Wizard beats everything, so this bet would be lost. Change it to 0, then bid 1.",
+       "say": "Your Sorcerer beats everything, so this bet would be lost. Change it to 0, then bid 1.",
        "to": [{"bid":1,"bet":{"target":"pip","tricks":1}},{"bid":1,"bet":{"target":"kay","tricks":1}}]
       }
      ]
@@ -347,7 +347,7 @@
     {"by":"pip","move":{"decline":true}},
     {
      "you": {"push":"kay","by":1},
-     "say": "Pip declines, as anyone may. Your turn! Your bid is 1, but a Wizard, a Dragon and a King of trump win all 3. Which cut brings you to 3?",
+     "say": "Pip declines, as anyone may. Your turn! Your bid is 1, but a Sorcerer, a Dragon and a King of trump win all 3. Which cut brings you to 3?",
      "answers": [
       {"say":"You may. But then you have to win just 1 trick with these cards, and that is hard. Give Sir Kay +1!","to":[{"decline":true}]},
       {"say":"That brings you to 3 as well. But poor Pip did nothing! Give it to the one who started.","to":[{"push":"pip","by":1}]}
@@ -392,11 +392,15 @@
     {
      "you": {"bid":1},
      "say": "Here are your two cards. Pip, on your left, will have to play them. How many tricks can he win with them?",
-     "instead": "The Wizard wins one for sure, the little 2 wins nothing. Say 1: Pip can manage that."
+     "instead": "The Sorcerer wins one for sure, the little 2 wins nothing. Say 1: Pip can manage that."
     },
     {"by":"pip","move":{"bid":0}},
     {"by":"kay","move":{"bid":0}},
-    {"say":"Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Wizard, and your bid of 1.","next":"Go on","at":["pip","you"]},
+    {
+     "say": "Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Sorcerer, and your bid of 1.",
+     "next": "Go on",
+     "at": ["pip","you"]
+    },
     {
      "you": {"play":"C3"},
      "say": "So now you must win 0 tricks, because Sir Kay said 0. If you manage it, BOTH of you get 20. You lead: which card?",
@@ -438,21 +442,21 @@
     },
     {
      "you": {"bid":1},
-     "say": "You can't show her your cards, but you can listen: Ada says 1. And what do you say, with a Wizard and a small Verdant?",
-     "instead": "One Wizard, one trick. Bid 1."
+     "say": "You can't show her your cards, but you can listen: Ada says 1. And what do you say, with a Sorcerer and a small Verdant?",
+     "instead": "One Sorcerer, one trick. Bid 1."
     },
     {"by":"pip","move":{"play":"H7"}},
     {"by":"ada","move":{"play":"H12"}},
     {"by":"kay","move":{"play":"H3"}},
     {
      "you": {"play":"C4"},
-     "say": "Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Wizard. What do you play?",
-     "instead": "That takes Ada's trick away: 30 for you, but −10 for her. Your Wizard wins the next one just as surely."
+     "say": "Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Sorcerer. What do you play?",
+     "instead": "That takes Ada's trick away: 30 for you, but −10 for her. Your Sorcerer wins the next one just as surely."
     },
-    {"say":"What a partner! Ada has her trick, and your Wizard is still there.","next":"Go on"},
+    {"say":"What a partner! Ada has her trick, and your Sorcerer is still there.","next":"Go on"},
     {"by":"ada","move":{"play":"D5"}},
     {"by":"kay","move":{"play":"D11"}},
-    {"you":{"play":"Z1"},"say":"Sir Kay wants this one, with his Queen. Time for your Wizard!","show":true},
+    {"you":{"play":"Z1"},"say":"Sir Kay wants this one, with his Queen. Time for your Sorcerer!","show":true},
     {"by":"pip","move":{"play":"D2"}},
     {
      "say": "30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10. Only the total of the team counts, so your partner's bid is worth as much as yours.",
@@ -482,12 +486,12 @@
     {"say":"The rule of the round stands up here. Forgotten what it does? Tap it, and it tells you.","next":"Go on","at":"mode"},
     {
      "you": {"bid":1},
-     "say": "Twice as much to win, and twice as much to lose! So better be sure. You hold a Wizard, who always wins, and a Jester, who never does. Your bid?",
-     "instead": "The Wizard wins one trick, the Jester none. That makes 1, and every trick you are off costs 20 today."
+     "say": "Twice as much to win, and twice as much to lose! So better be sure. You hold a Sorcerer, who always wins, and a Jester, who never does. Your bid?",
+     "instead": "The Sorcerer wins one trick, the Jester none. That makes 1, and every trick you are off costs 20 today."
     },
     {"by":"pip","move":{"bid":0}},
     {"by":"kay","move":{"bid":2}},
-    {"you":{"play":"Z1"},"say":"As sure as it gets! The Wizard first.","instead":"All in good time! First the Wizard.","show":true},
+    {"you":{"play":"Z1"},"say":"As sure as it gets! The Sorcerer first.","instead":"All in good time! First the Sorcerer.","show":true},
     {"by":"pip","move":{"play":"H5"}},
     {"by":"kay","move":{"play":"H12"}},
     {"you":{"play":"N1"},"say":"And then me. I promise to lose.","show":true},
@@ -523,7 +527,7 @@
    },
    "steps": [
     {
-     "say": "Seven players need a bigger deck: the numbers go up to 15 now, and there are five Wizards and five Jesters. Twelve players get numbers up to 27!",
+     "say": "Seven players need a bigger deck: the numbers go up to 15 now, and there are five Sorcerers and five Jesters. Twelve players get numbers up to 27!",
      "next": "Go on"
     },
     {
@@ -540,7 +544,7 @@
      "say": "Onyx was led, and Ada is proud of her Dragon. In a small game that would be the end of it. You said 1 trick: can you beat a 13?",
      "instead": "The 3 leaves the trick to the Dragon. Look at your other card: a Golem is a 15!"
     },
-    {"say":"15 beats 13! If the host wants even more cards, they go up to 30, the Titan. But trump and Wizards still beat them all.","next":"Go on"},
+    {"say":"15 beats 13! If the host wants even more cards, they go up to 30, the Titan. But trump and Sorcerers still beat them all.","next":"Go on"},
     {"you":{"play":"B3"},"say":"You have your trick, so away with the 3.","show":true},
     {"by":"pip","move":{"play":"H10"}},
     {"by":"kay","move":{"play":"D3"}},
@@ -564,8 +568,8 @@
   "enough": "You have your tricks. Now lose the rest: play low, and throw high cards away when another colour is led.",
   "none": "You said 0, so stay low and let the others win.",
   "tooFew": "You need {need} more, with {left} {left:card} left. Take what you can: every trick you miss costs 10.",
-  "wizard": "You need {need} more {need:trick}. Your Wizard always wins, so save it for a moment when nothing else will.",
+  "wizard": "You need {need} more {need:trick}. Your Sorcerer always wins, so save it for a moment when nothing else will.",
   "trump": "You need {need} more {need:trick}. Your trump is the best chance: it beats every other colour, and you may play it whenever you like.",
-  "luck": "You need {need} more {need:trick}. Without Wizard or trump it takes luck: a high card of the colour that is led."
+  "luck": "You need {need} more {need:trick}. Without Sorcerer or trump it takes luck: a high card of the colour that is led."
  }
 }

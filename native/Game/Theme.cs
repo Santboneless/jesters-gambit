@@ -45,7 +45,7 @@ public static class Theme {
     public static string? Story(bool after) => Worn == Old ? null : Costumes.Story(Worn, after);
     static readonly Dictionary<(string, string), string> said = [];
     /// <summary>
-    /// A sentence of the rules with the special cards' names of this theme ("a Wizard" → "an Inventor"). "The Wizard" and "the
+    /// A sentence of the rules with the special cards' names of this theme ("a Sorcerer" → "an Inventor"). "The Sorcerer" and "the
     /// Jester" are the bosses, and keep their names.
     /// </summary>
     public static string Say(string text) {
@@ -53,7 +53,7 @@ public static class Theme {
         if (cast == Old) return text;
         if (said.TryGetValue((cast, text), out var known)) return known;
         if (said.Count > 1000) said.Clear();
-        return said[(cast, text)] = Named(Named(text, "Wizard", Art.Name(Card.Wizard(1))), "Jester", Art.Name(Card.Jester(1)));
+        return said[(cast, text)] = Named(Named(text, "Sorcerer", Art.Name(Card.Wizard(1))), "Jester", Art.Name(Card.Jester(1)));
     }
     static string Named(string text, string word, string name) {
         bool Letter(int i) => i >= 0 && i < text.Length && (char.IsAsciiLetterOrDigit(text[i]) || text[i] == '_');

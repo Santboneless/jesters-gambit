@@ -16,7 +16,7 @@ export function figureName(rank: number): string {
   return artName({ id: '', kind: 'number', suit: 'hearts', rank }) || `Rank ${rank}`;
 }
 
-/** Accessible name, e.g. "Crimson 13, Dragon" or "Wizard". */
+/** Accessible name, e.g. "Crimson 13, Dragon" or "Sorcerer". */
 export function cardName(card: Card): string {
   if (card.kind !== 'number') return artName(card);
   return `${SUIT_NAME[card.suit]} ${card.rank}, ${figureName(card.rank)}`;

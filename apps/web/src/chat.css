@@ -179,7 +179,7 @@ body:has(.screen[hidden]) :is(.chat-panel, .bubbles, .chat-news) { display: none
   .topbar:has(.chat-btn) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; } /* the colour says it */
 }
 @media (max-width: 379px) {
-  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
+  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter:not(.other-size) > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
 }
 @media (max-width: 360px) and (max-height: 700px) and (max-aspect-ratio: 1299/1000) {
   /* Sealed Fate has a single line here. */

@@ -8,7 +8,7 @@ import type { Names } from '../src/aloud.ts';
 
 const NAMES: Names = {
   suit: { hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', white: 'Pearl', black: 'Onyx' },
-  special: { wizard: 'Wizard', jester: 'Jester' },
+  special: { wizard: 'Sorcerer', jester: 'Jester' },
   wild: Object.fromEntries(['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'doublePoints'].map((k) => [k, { name: k, short: '…' }])) as Names['wild'],
 };
 const PLAYERS = ['Ana', 'Ben', 'Cy', 'Di'].map((name, i) => ({ id: `p${i}`, name }));

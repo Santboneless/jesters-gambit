@@ -196,8 +196,8 @@ test('a whole game by ear: every card, bid and trick once, your turn with what y
     if (await page.locator('.hand .legal').count()) {
       // What lies on the table was said, and has a name with its suit.
       const cards = await page.locator('.trick figure').evaluateAll((all) => all.map((f) => [f.querySelector('figcaption')!.textContent!, f.querySelector('[role=img]')!.getAttribute('aria-label')!.split(',')[0]!] as const));
-      const played = [...heard.matchAll(/([\w ]+): ((?:Crimson|Azure|Verdant|Gold) \d+|Wizard|Jester)\./g)].map((m) => `${m[1]!.trim()}: ${m[2]}`);
-      const once = played.filter((p) => /\d$/.test(p)); // a Wizard and another Wizard sound the same
+      const played = [...heard.matchAll(/([\w ]+): ((?:Crimson|Azure|Verdant|Gold) \d+|Sorcerer|Jester)\./g)].map((m) => `${m[1]!.trim()}: ${m[2]}`);
+      const once = played.filter((p) => /\d$/.test(p)); // a Sorcerer and another Sorcerer sound the same
       expect(new Set(once).size, `said twice:\n${heard}`).toBe(once.length);
       for (const [who, card] of cards) expect(played).toContain(`${who}: ${card}`);
       played.forEach((p) => seen.add(p));
@@ -227,7 +227,7 @@ test('the trick that decided the game, by ear: its cards and who won it, once ea
   const heard = (await log.locator('p').allTextContents()).join('\n');
   const names = await page.locator('.replay .trick figure [role=img]').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')!.split(',')[0]!));
   expect(names.length).toBeGreaterThan(2);
-  expect(heard.match(/: (?:(?:Crimson|Azure|Verdant|Gold) \d+|Wizard|Jester)\./g), heard).toHaveLength(names.length);
+  expect(heard.match(/: (?:(?:Crimson|Azure|Verdant|Gold) \d+|Sorcerer|Jester)\./g), heard).toHaveLength(names.length);
   for (const name of names) expect(heard).toContain(`: ${name}.`);
   expect(heard.match(/wins? the trick/g)).toHaveLength(1);
   expect(heard).not.toMatch(/Waiting for|Your turn/);

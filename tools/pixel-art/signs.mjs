@@ -8,7 +8,7 @@ import { kit, svg } from './kit.mjs';
 const N = 18;
 const { each, el, re, po, ln, less, Art } = kit(N);
 
-const hat = (a, x, y, s, mat) => { // a Wizard's hat with its brim at (x, y)
+const hat = (a, x, y, s, mat) => { // a Sorcerer's hat with its brim at (x, y)
   a.p(po([x - 3.4 * s, y], [x - 1.2 * s, y - 6 * s], [x + 2.2 * s, y - 9 * s], [x + 1.6 * s, y - 5.5 * s], [x + 3.4 * s, y]), mat);
   a.p(el(x, y + 0.2 * s, 5.6 * s, 1.3 * s), mat, { dark: 1, light: 0 });
 };

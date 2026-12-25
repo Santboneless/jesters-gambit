@@ -1,6 +1,6 @@
 # Jester's Gambit
 
-A trick-taking card game in the browser, with friends in a room of your own or alone against bots: say how many tricks you will win, and win exactly that many. In the tradition of *Oh Hell*, with Wizards that always win and Jesters that never do. For **3–6 players**, as an option **7–12**.
+A trick-taking card game in the browser, with friends in a room of your own or alone against bots: say how many tricks you will win, and win exactly that many. In the tradition of *Oh Hell*, with Sorcerers that always win and Jesters that never do. For **3–6 players**, as an option **7–12**.
 
 > Status: **playable online (friends beta), playtested with friends.** **Want to help?** [docs/PLAN.md](docs/PLAN.md) says what needs testing, fixing, adding and deciding, also for people who don't code.
 
@@ -71,7 +71,7 @@ What there is to do: [docs/PLAN.md](docs/PLAN.md). How to work on the code: [CON
 
 ## Rights note
 
-A hobby project by friends, not connected with any publisher. The rules are those of a well-known family of card games; the name, the words, the art and the music are our own. *Wizard* and *Wizard Extreme* are names of card games that belong to their owners; here a Wizard is only a character on a card.
+A hobby project by friends, not connected with any publisher. The rules are those of a well-known family of card games; the name, the words, the art and the music are our own. *Wizard* and *Wizard Extreme* are names of card games that belong to their owners; here a Sorcerer is only a character on a card.
 
 Not ours: the sound effects are by Kenney (CC0, `apps/web/public/sounds/CREDITS.md`), the font Alagard is by Hewett Tsoi and Pixelify Sans by Stefie Justprince (`apps/web/public/fonts/CREDITS.md`).
 

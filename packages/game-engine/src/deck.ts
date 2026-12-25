@@ -9,8 +9,8 @@ export function deckSuits(spec: DeckSpec): Suit[] {
 }
 
 /**
- * Card ids are stable and human readable: "H13", "S1", "W5" (white 5), "Z2" (Wizard), "N4" (Jester).
- * Z and N are the group's letters for Wizard (Zauberer) and Jester (Narr); D-041.
+ * Card ids are stable and human readable: "H13", "S1", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).
+ * Z and N are the group's letters for Sorcerer (Zauberer) and Jester (Narr); D-041.
  */
 export function createDeck(spec: DeckSpec): Card[] {
   const cards: Card[] = [];
@@ -25,13 +25,13 @@ export function createDeck(spec: DeckSpec): Card[] {
 }
 
 export function cardLabel(card: Card): string {
-  if (card.kind === 'wizard') return 'Wizard';
+  if (card.kind === 'wizard') return 'Sorcerer';
   if (card.kind === 'jester') return 'Jester';
   const symbol: Record<Suit, string> = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠', white: '○', black: '●' };
   return `${card.rank}${symbol[card.suit]}`;
 }
 
-/** Sort for display: by suit, then rank; Wizards first, Jesters last. */
+/** Sort for display: by suit, then rank; Sorcerers first, Jesters last. */
 export function sortHand(cards: readonly Card[]): Card[] {
   const order = (c: Card): number => {
     if (c.kind === 'wizard') return -1;

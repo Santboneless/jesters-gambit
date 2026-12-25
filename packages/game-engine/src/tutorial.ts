@@ -13,7 +13,7 @@ type Table = {
   players: { id: PlayerId; name: string }[];
   /** Seat index of the dealer. The player after the dealer bids and leads first. */
   dealer: number;
-  /** Everyone's cards by id ("H13", "Z1" a Wizard, "N1" a Jester). */
+  /** Everyone's cards by id ("H13", "Z1" a Sorcerer, "N1" a Jester). */
   hands: Record<PlayerId, string[]>;
 };
 /** A round of the classic game: everyone has as many cards as the number of the round. */
@@ -178,10 +178,10 @@ export const LESSONS: readonly Lesson[] = [
     scene: { players: PLAYERS, dealer: 2, hands: { you: ['Z1'], pip: ['S9'], kay: ['C12'] }, turnUp: 'D6' },
     steps: [
       { say: 'Welcome to my table! Everyone plays one card, and the best card takes all of them: that is a trick. Before each round you say how many tricks you will win.', next: 'Go on' },
-      { you: { bid: 1 }, say: 'Round 1: one card each, so one trick to win. You hold a Wizard, and nothing beats a Wizard. How many tricks will you win?',
-        instead: 'With a Wizard in your hand that trick is yours, like it or not. Bid 1.' },
+      { you: { bid: 1 }, say: 'Round 1: one card each, so one trick to win. You hold a Sorcerer, and nothing beats a Sorcerer. How many tricks will you win?',
+        instead: 'With a Sorcerer in your hand that trick is yours, like it or not. Bid 1.' },
       pip({ bid: 0 }), kay({ bid: 1 }),
-      { you: { play: 'Z1' }, say: 'Sir Kay wants that trick too, and only one of you can be right. You begin: play your Wizard.', show: true },
+      { you: { play: 'Z1' }, say: 'Sir Kay wants that trick too, and only one of you can be right. You begin: play your Sorcerer.', show: true },
       pip({ play: 'S9' }), kay({ play: 'C12' }),
       { say: 'Exactly right pays 20, plus 10 for each trick: 30 for you. Pip said 0 and won 0, so he gets 20. Sir Kay was one off: −10. Too many tricks costs the same as too few!', next: 'Next lesson' },
     ],
@@ -210,20 +210,20 @@ export const LESSONS: readonly Lesson[] = [
       pip({ play: 'H13' }), kay({ play: 'H7' }),
       { you: { play: 'S1' }, say: 'A Dragon! You could follow with your Crimson 2. But you may always play trump instead, even if you can follow. You bid 1: how do you beat him?',
         instead: 'Allowed, but the Dragon eats it. Your Azure Gnome is small, yet it is trump. Try that one.' },
-      { say: 'The smallest trump beats the biggest Dragon. Only a higher trump or a Wizard could have stopped your Gnome.', next: 'Go on' },
+      { say: 'The smallest trump beats the biggest Dragon. Only a higher trump or a Sorcerer could have stopped your Gnome.', next: 'Go on' },
       { you: { play: 'H2' }, say: 'You have your trick, so get rid of the 2.', show: true },
       pip({ play: 'C9' }), kay({ play: 'S12' }),
       { say: 'Sir Kay had a trump as well and took the last one. Exactly right for both of you. Pip trusted his Dragon and got nothing.', next: 'Next lesson' },
     ],
   },
   {
-    id: 'specials', title: 'Wizards and Jesters', about: 'The card that always wins, the card that never does',
+    id: 'specials', title: 'Sorcerers and Jesters', about: 'The card that always wins, the card that never does',
     scene: { players: PLAYERS, dealer: 0, hands: { you: ['Z1', 'N1', 'H11'], pip: ['H13', 'C4', 'C7'], kay: ['D10', 'C9', 'C12'] }, turnUp: 'D6', bids: [0, 2, 1] },
     steps: [
-      { say: 'Two cards have no colour. A Wizard (Z) wins the trick; if there are more, the first one wins. A Jester (N), that is me, always loses. You may play both whenever you like.', next: 'Go on' },
+      { say: 'Two cards have no colour. A Sorcerer (Z) wins the trick; if there are more, the first one wins. A Jester (N), that is me, always loses. You may play both whenever you like.', next: 'Go on' },
       pip({ play: 'H13' }), kay({ play: 'D10' }),
       { you: { play: 'Z1' }, say: 'A Dragon, and Sir Kay played trump on it. You bid 1. What beats them both?',
-        instead: 'That loses to the trump. Only the Wizard beats them both.' },
+        instead: 'That loses to the trump. Only the Sorcerer beats them both.' },
       { you: { play: 'N1' }, say: 'You have your trick, and now you lead. Which card is sure to lose?',
         instead: 'A Queen could well win when you lead her. There is a card that never does.' },
       pip({ play: 'C4' }), kay({ play: 'C9' }),
@@ -231,16 +231,16 @@ export const LESSONS: readonly Lesson[] = [
       kay({ play: 'C12' }),
       { you: { play: 'H11' }, say: 'And your Queen may go now: wrong colour, no danger.', show: true },
       pip({ play: 'C7' }),
-      { say: 'Wizards are for the tricks you need, Jesters for the ones you do not want. Only if everybody plays a Jester does the first one win.', next: 'Next lesson' },
+      { say: 'Sorcerers are for the tricks you need, Jesters for the ones you do not want. Only if everybody plays a Jester does the first one win.', next: 'Next lesson' },
     ],
   },
   {
-    id: 'afterwizard', title: 'After a Wizard', about: 'Following, and the art of winning nothing',
+    id: 'afterwizard', title: 'After a Sorcerer', about: 'Following, and the art of winning nothing',
     scene: { players: PLAYERS, dealer: 0, hands: { you: ['C13', 'C3'], pip: ['Z2', 'C9'], kay: ['C6', 'C10'] }, turnUp: 'D9', bids: [1, 1, 0] },
     steps: [
       pip({ play: 'Z2' }), kay({ play: 'C6' }),
-      { you: { play: 'C13' }, say: 'You bid 0 this time. Pip led a Wizard, so the trick is his. The first colour after it still has to be followed: Verdant. Which card do you throw in?',
-        instead: 'Safe for now. But then the Dragon stays in your hand, and next time it may win. Throw it away while a Wizard takes the trick.' },
+      { you: { play: 'C13' }, say: 'You bid 0 this time. Pip led a Sorcerer, so the trick is his. The first colour after it still has to be followed: Verdant. Which card do you throw in?',
+        instead: 'Safe for now. But then the Dragon stays in your hand, and next time it may win. Throw it away while a Sorcerer takes the trick.' },
       { say: 'Good riddance! A trick that is already lost is the best place for a dangerous card.', next: 'Go on' },
       pip({ play: 'C9' }), kay({ play: 'C10' }),
       { you: { play: 'C3' }, say: 'And the 3 is no danger to anyone.', show: true },
@@ -248,10 +248,10 @@ export const LESSONS: readonly Lesson[] = [
     ],
   },
   {
-    id: 'notrump', title: 'No trump', about: 'When a Wizard or a Jester is turned up',
+    id: 'notrump', title: 'No trump', about: 'When a Sorcerer or a Jester is turned up',
     scene: { players: PLAYERS, dealer: 2, hands: { you: ['D5', 'C2'], pip: ['H13', 'C7'], kay: ['S12', 'C11'] }, turnUp: 'N2', bids: [1, 0, 1] },
     steps: [
-      { say: 'A Jester was turned up, so there is no trump. A Wizard does the same, and in the last round nothing is turned up at all. Then the colour that is led is the one to beat, trick by trick.', next: 'Go on', at: 'trump' },
+      { say: 'A Jester was turned up, so there is no trump. A Sorcerer does the same, and in the last round no card is turned up. Then the colour that is led is the one to beat, trick by trick.', next: 'Go on', at: 'trump' },
       { you: { play: 'D5' }, say: 'You lead, so you choose the colour. You bid 1. Try your Gold 5: with luck nobody else has Gold.',
         instead: 'A 2 is easy to beat. Lead the Gold 5 and see what happens.', show: true },
       pip({ play: 'H13' }), kay({ play: 'S12' }),
@@ -266,7 +266,7 @@ export const LESSONS: readonly Lesson[] = [
     scene: { players: PLAYERS, dealer: 1, hands: {
       you: ['Z3', 'S12', 'H3', 'C5', 'N3'], pip: ['C12', 'D13', 'H6', 'S8', 'D4'], kay: ['H9', 'H11', 'C10', 'D7', 'S2'] }, turnUp: 'S4' },
     steps: [
-      { say: 'Five cards, and Azure is trump. Count what should win: the Wizard for sure, the King of trump very likely. The rest should lose. Then it is up to you.', next: 'Deal me in', at: 'trump' },
+      { say: 'Five cards, and Azure is trump. Count what should win: the Sorcerer for sure, the King of trump very likely. The rest should lose. Then it is up to you.', next: 'Deal me in', at: 'trump' },
     ],
     free: true,
   },
@@ -290,14 +290,14 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       hands: { you: ['S13', 'C1'], pip: ['H4', 'D2'], kay: ['H9', 'Z1'] }, hidden: { you: ['C1'], pip: ['D2'], kay: ['Z1'] } },
     steps: [
       { say: "Half-blind! One of your cards stays face down until everybody has bid. The others can see it, only you can't. In longer rounds it is two cards, or even three.", next: 'How unfair!', at: 'face-down' },
-      { say: "But you can see theirs! Look below their names: Pip doesn't know about his Gold 2. And Sir Kay has a Wizard, and no idea of it!", next: 'I see', at: ['pip', 'kay'] },
+      { say: "But you can see theirs! Look below their names: Pip doesn't know about his Gold 2. And Sir Kay has a Sorcerer, and no idea of it!", next: 'I see', at: ['pip', 'kay'] },
       pip({ bid: 0 }), kay({ bid: 0 }),
       { you: { bid: 1 }, say: "Your turn! There are two tricks this round. You have the Dragon of trump, and one card you don't know. How many tricks will you win?",
-        instead: "Remember Sir Kay's Wizard! It beats everything, so one trick is his. That leaves one for your Dragon: bid 1." },
-      { say: 'All bids are in, so every card turns over. Yours was only a Gnome. And Sir Kay has just found his Wizard, after bidding 0. Oh dear!', next: 'Poor Sir Kay' },
+        instead: "Remember Sir Kay's Sorcerer! It beats everything, so one trick is his. That leaves one for your Dragon: bid 1." },
+      { say: 'All bids are in, so every card turns over. Yours was only a Gnome. And Sir Kay has just found his Sorcerer, after bidding 0. Oh dear!', next: 'Poor Sir Kay' },
       pip({ play: 'H4' }), kay({ play: 'H9' }),
-      { you: { play: 'S13' }, say: 'Sir Kay kept his Wizard, so it comes in the next trick. You need one trick: take this one, or wait?',
-        instead: 'Then the Wizard meets your Dragon in the next trick, and eats it. Take this trick now!' },
+      { you: { play: 'S13' }, say: 'Sir Kay kept his Sorcerer, so it comes in the next trick. You need one trick: take this one, or wait?',
+        instead: 'Then the Sorcerer meets your Dragon in the next trick, and eats it. Take this trick now!' },
       { you: { play: 'C1' }, say: 'That is your 1. The Gnome may lose.', show: true },
       pip({ play: 'D2' }), kay({ play: 'Z1' }),
       { say: "30 for you, and −10 for Sir Kay, who won a trick by surprise. Remember: before you bid, look below their names. What they can't see is your best clue.", next: 'Got it' },
@@ -310,9 +310,9 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       { say: 'Side bets! Together with your bid you may bet on how many tricks ONE other player wins. Right: 10 points more. Wrong: 10 less. All bets stay secret until the end.', next: 'Go on' },
       pip({ bid: 0, bet: { target: 'kay', tricks: 1 } }), kay({ bid: 1 }),
       { you: { bid: 1, bet: { target: 'kay', tricks: 0 } }, also: [{ bid: 1, bet: { target: 'pip', tricks: 0 } }],
-        say: 'One card each, so one trick. Sir Kay says it is his. But the Wizard is in YOUR hand! How many will Sir Kay win? Bet on it, then make your own bid.',
-        instead: (m) => ('bid' in m && m.bid !== 1 ? 'Your Wizard wins the only trick, so your own bid is 1. And Sir Kay wins 0: that is your bet.'
-          : 'bid' in m && m.bet ? 'Your Wizard beats everything, so this bet would be lost. Change it to 0, then bid 1.'
+        say: 'One card each, so one trick. Sir Kay says it is his. But the Sorcerer is in YOUR hand! How many will Sir Kay win? Bet on it, then make your own bid.',
+        instead: (m) => ('bid' in m && m.bid !== 1 ? 'Your Sorcerer wins the only trick, so your own bid is 1. And Sir Kay wins 0: that is your bet.'
+          : 'bid' in m && m.bet ? 'Your Sorcerer beats everything, so this bet would be lost. Change it to 0, then bid 1.'
           : 'Your bid is right, but you are giving 10 points away! Bet that Sir Kay wins 0, then bid 1.') },
       { say: 'There is your bet, and only you can see it. The others may have made one too: they will not tell you.', next: 'Go on', at: 'bet' },
       pip({ play: 'D4' }), kay({ play: 'H13' }),
@@ -329,7 +329,7 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       kay({ push: 'you', by: -1 }),
       { say: 'Ouch! Sir Kay cuts 1 off your bid: 2 is now 1. He pays with 2 off his own: 2 is now 0. And 0 is what he wanted all along.', next: 'The cheek!', at: ['you', 'kay'] },
       pip({ decline: true }),
-      { you: { push: 'kay', by: 1 }, say: 'Pip declines, as anyone may. Your turn! Your bid is 1, but a Wizard, a Dragon and a King of trump win all 3. Which cut brings you to 3?',
+      { you: { push: 'kay', by: 1 }, say: 'Pip declines, as anyone may. Your turn! Your bid is 1, but a Sorcerer, a Dragon and a King of trump win all 3. Which cut brings you to 3?',
         instead: (m) => ('decline' in m ? 'You may. But then you have to win just 1 trick with these cards, and that is hard. Give Sir Kay +1!' : 'That brings you to 3 as well. But poor Pip did nothing! Give it to the one who started.') },
       { you: { play: 'Z1' }, also: [{ play: 'S13' }, { play: 'S12' }], say: '+1 for him, +2 for you: you are at 3, and Sir Kay has to win a trick he never wanted. So take them all, in any order.' },
       pip({ play: 'C3' }), kay({ play: 'D4' }),
@@ -347,9 +347,9 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     steps: [
       { say: 'Absolute chaos! You look at your cards and bid, as always. But then every hand moves one seat to the left, and its bid goes with it. Somebody else plays your cards!', next: 'Oh no' },
       { you: { bid: 1 }, say: 'Here are your two cards. Pip, on your left, will have to play them. How many tricks can he win with them?',
-        instead: 'The Wizard wins one for sure, the little 2 wins nothing. Say 1: Pip can manage that.' },
+        instead: 'The Sorcerer wins one for sure, the little 2 wins nothing. Say 1: Pip can manage that.' },
       pip({ bid: 0 }), kay({ bid: 0 }),
-      { say: "Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Wizard, and your bid of 1.", next: 'Go on', at: ['pip', 'you'] },
+      { say: "Swapped! You have Sir Kay's cards now, and his bid of 0 came with them. Pip has your Sorcerer, and your bid of 1.", next: 'Go on', at: ['pip', 'you'] },
       { you: { play: 'C3' }, say: "So now you must win 0 tricks, because Sir Kay said 0. If you manage it, BOTH of you get 20. You lead: which card?",
         instead: 'The 8 could win. A trick too many costs 10, and YOU would pay for it, not Sir Kay. Lead the 3.' },
       pip({ play: 'C2' }), kay({ play: 'C9' }), kay({ play: 'H4' }),
@@ -365,13 +365,13 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       hands: { you: ['Z1', 'C4'], pip: ['H7', 'D2'], ada: ['H12', 'D5'], kay: ['H3', 'D11'] }, bids: [0, 1, 1] },
     steps: [
       { say: 'Teams! Your partner always sits opposite you: that is Ada. Everybody bids and plays alone, but in the end your points and hers are added up.', next: 'Hello, Ada', at: ['ada'] },
-      { you: { bid: 1 }, say: 'You can\'t show her your cards, but you can listen: Ada says 1. And what do you say, with a Wizard and a small Verdant?', instead: 'One Wizard, one trick. Bid 1.' },
+      { you: { bid: 1 }, say: 'You can\'t show her your cards, but you can listen: Ada says 1. And what do you say, with a Sorcerer and a small Verdant?', instead: 'One Sorcerer, one trick. Bid 1.' },
       by('pip', { play: 'H7' }), by('ada', { play: 'H12' }), kay({ play: 'H3' }),
-      { you: { play: 'C4' }, say: 'Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Wizard. What do you play?',
-        instead: "That takes Ada's trick away: 30 for you, but −10 for her. Your Wizard wins the next one just as surely." },
-      { say: 'What a partner! Ada has her trick, and your Wizard is still there.', next: 'Go on' },
+      { you: { play: 'C4' }, say: 'Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Sorcerer. What do you play?',
+        instead: "That takes Ada's trick away: 30 for you, but −10 for her. Your Sorcerer wins the next one just as surely." },
+      { say: 'What a partner! Ada has her trick, and your Sorcerer is still there.', next: 'Go on' },
       by('ada', { play: 'D5' }), kay({ play: 'D11' }),
-      { you: { play: 'Z1' }, say: 'Sir Kay wants this one, with his Queen. Time for your Wizard!', show: true },
+      { you: { play: 'Z1' }, say: 'Sir Kay wants this one, with his Queen. Time for your Sorcerer!', show: true },
       by('pip', { play: 'D2' }),
       { say: '30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10. Only the total of the team counts, so your partner\'s bid is worth as much as yours.', next: 'Got it', at: 'teams' },
     ],
@@ -383,10 +383,10 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     steps: [
       { say: 'My own wheel! Round 1 is a normal one. From round 2 I spin it, and every round gets ONE special rule. This time it is double points: everything counts twice.', next: 'Go on' },
       { say: 'The rule of the round stands up here. Forgotten what it does? Tap it, and it tells you.', next: 'Go on', at: 'mode' },
-      { you: { bid: 1 }, say: 'Twice as much to win, and twice as much to lose! So better be sure. You hold a Wizard, who always wins, and a Jester, who never does. Your bid?',
-        instead: 'The Wizard wins one trick, the Jester none. That makes 1, and every trick you are off costs 20 today.' },
+      { you: { bid: 1 }, say: 'Twice as much to win, and twice as much to lose! So better be sure. You hold a Sorcerer, who always wins, and a Jester, who never does. Your bid?',
+        instead: 'The Sorcerer wins one trick, the Jester none. That makes 1, and every trick you are off costs 20 today.' },
       pip({ bid: 0 }), kay({ bid: 2 }),
-      { you: { play: 'Z1' }, say: 'As sure as it gets! The Wizard first.', instead: 'All in good time! First the Wizard.', show: true },
+      { you: { play: 'Z1' }, say: 'As sure as it gets! The Sorcerer first.', instead: 'All in good time! First the Sorcerer.', show: true },
       pip({ play: 'H5' }), kay({ play: 'H12' }),
       { you: { play: 'N1' }, say: 'And then me. I promise to lose.', show: true },
       pip({ play: 'C3' }), kay({ play: 'C11' }),
@@ -399,12 +399,12 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       hands: { you: ['B15', 'B3'], pip: ['B6', 'H10'], kay: ['B9', 'D3'], ada: ['B13', 'C5'], gus: ['B2', 'H1'], wanda: ['H14', 'W4'], ivo: ['B11', 'S7'] },
       bids: [0, 0, 1, 0, 1, 0, 1], plays: ['B6', 'B9'] },
     steps: [
-      { say: 'Seven players need a bigger deck: the numbers go up to 15 now, and there are five Wizards and five Jesters. Twelve players get numbers up to 27!', next: 'Go on' },
+      { say: 'Seven players need a bigger deck: the numbers go up to 15 now, and there are five Sorcerers and five Jesters. Twelve players get numbers up to 27!', next: 'Go on' },
       { say: 'The host may also add two colours: white Pearl and black Onyx. They work like all the others. Today Pearl is even trump.', next: 'Go on', at: 'trump' },
       by('ada', { play: 'B13' }), by('gus', { play: 'B2' }), by('wanda', { play: 'H14' }), by('ivo', { play: 'B11' }),
       { you: { play: 'B15' }, say: 'Onyx was led, and Ada is proud of her Dragon. In a small game that would be the end of it. You said 1 trick: can you beat a 13?',
         instead: 'The 3 leaves the trick to the Dragon. Look at your other card: a Golem is a 15!' },
-      { say: '15 beats 13! If the host wants even more cards, they go up to 30, the Titan. But trump and Wizards still beat them all.', next: 'Go on' },
+      { say: '15 beats 13! If the host wants even more cards, they go up to 30, the Titan. But trump and Sorcerers still beat them all.', next: 'Go on' },
       { you: { play: 'B3' }, say: 'You have your trick, so away with the 3.', show: true },
       by('pip', { play: 'H10' }), kay({ play: 'D3' }), by('ada', { play: 'C5' }), by('gus', { play: 'H1' }), by('wanda', { play: 'W4' }), by('ivo', { play: 'S7' }),
       { say: '30 points for you. The rules stay the same at a big table, only the numbers grow: before you trust a Dragon, look how high the cards go!', next: 'Got it' },
@@ -415,7 +415,7 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     scene: { game: 'extreme', players: PLAYERS, dealer: 2,
       hands: { you: ['H9', 'D9', 'S7', 'S2'], pip: ['D4', 'H3', 'S5', 'C8'], kay: ['D6', 'H5', 'S8', 'C5'] } },
     steps: [
-      { say: 'Sealed Fate is a game of its own. There are no Wizards and no Jesters (I am only here to teach), and Crimson is always trump. Instead of a bid you take SEALS.', next: 'Seals?', at: 'pool' },
+      { say: 'Sealed Fate is a game of its own. There are no Sorcerers and no Jesters (I am only here to teach), and Crimson is always trump. Instead of a bid you take SEALS.', next: 'Seals?', at: 'pool' },
       { say: 'Take one seal for every trick you want to win, in the colour of that trick. Win it, and you give the seal back. Seals left at the end are penalty points!', next: 'Go on' },
       { you: { seals: { hearts: 1, diamonds: 1 } }, say: 'We start small, with 4 cards instead of 15. The numbers only go up to 9 here. Which of your cards will win? Take a seal of their colour, one for each.',
         instead: (m) => ('magician' in m ? 'The doomsayer takes no seals and hopes that the others fail. That is for part 2! Here: one Crimson seal, one Gold seal.'
@@ -473,9 +473,9 @@ export const ADVICE = {
   enough: 'You have your tricks. Now lose the rest: play low, and throw high cards away when another colour is led.',
   none: 'You said 0, so stay low and let the others win.',
   tooFew: 'You need {need} more, with {left} {left:card} left. Take what you can: every trick you miss costs 10.',
-  wizard: 'You need {need} more {need:trick}. Your Wizard always wins, so save it for a moment when nothing else will.',
+  wizard: 'You need {need} more {need:trick}. Your Sorcerer always wins, so save it for a moment when nothing else will.',
   trump: 'You need {need} more {need:trick}. Your trump is the best chance: it beats every other colour, and you may play it whenever you like.',
-  luck: 'You need {need} more {need:trick}. Without Wizard or trump it takes luck: a high card of the colour that is led.',
+  luck: 'You need {need} more {need:trick}. Without Sorcerer or trump it takes luck: a high card of the colour that is led.',
 };
 /** Which of them fits now (Advice in native/Engine/Lessons.cs decides the same; tools/parity.mjs compares). */
 export function freeAdvice(s: GameState): string {

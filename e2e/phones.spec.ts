@@ -175,7 +175,7 @@ for (const [w, h, look, name, setup] of [
   });
 }
 
-const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
+const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Sorcerer', N: 'Jester' };
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
 const makeMove = (page: Page, m: LessonMove) =>
   press('bid' in m ? page.locator('.bids .bid', { hasText: String(m.bid) }) : page.locator(`.hand .cardbtn.legal[aria-label^="${cardLabel((m as { play: string }).play)}"]`));
