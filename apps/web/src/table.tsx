@@ -40,6 +40,8 @@ type Props = {
   /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   gameOverExtra?: ReactNode;
+  /** Boss battles: what the round or the battle came to, below the table of the results. */
+  resultNote?: ReactNode;
   error?: string | null;
   /** Local time at which the next round is dealt automatically (round break), if known. */
   nextRoundAt?: number | null;
@@ -143,7 +145,7 @@ const TEAMS = [
 ];
 function TeamBadge({ team }: { team: number }) {
   const t = TEAMS[team] ?? { name: String(team + 1), colour: '#3b2a1c' };
-  return <span className="team-badge" style={{ '--team': t.colour } as CSSProperties}>Team {t.name}</span>;
+  return <span className="team-badge" style={{ '--team': t.colour } as CSSProperties}><span className="team-word">Team </span>{t.name}</span>;
 }
 /** "Team A (Ana & Cy)" */
 function teamLabel(view: PlayerView, team: number): string {
@@ -151,7 +153,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText, coach }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, turnTitle, banner, verdict, house, first, drawText, coach }: Props) {
   useGameScreen();
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
@@ -365,10 +367,10 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const marked = m?.sideBets || m?.doubleEdge || view.wild === 'sideBets' || view.wild === 'doubleEdge';
   const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
   // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
-  const more = chaos || marked || view.teamScores ? 22 : 0;
+  const more = chaos || marked || view.teamScores ? 17 : 0;
   const seating = useSeating(arenaRef, spots, compact, apart, { ...(n > 6 ? { w: 158, h: 54 + more } : { w: 212, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
       style={{ ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -473,19 +475,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         )}
       </section>
       {roundOver && last && !endHolding && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle}>
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle}
+          foot={view.phase === 'duel' ? null : view.phase === 'roundOver' ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />) : gameOverExtra}>
           {view.phase !== 'duel' && (
             <Ribbon key={`${view.round}-${view.phase}`} title={verdict ? verdict.title : bidWords ? bidWords.title : prompt}
               sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
               look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
-          <RoundSummary view={view} plain={!!verdict}>
-            {view.phase === 'duel'
-              ? null
-              : view.phase === 'roundOver'
-              ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
-              : gameOverExtra}
-          </RoundSummary>
+          <RoundSummary view={view} plain={!!verdict}>{view.phase !== 'duel' && resultNote}</RoundSummary>
           {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
           {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
         </TableOverlay>
@@ -567,7 +564,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             }} />
           )}
           {view.phase === 'playing' && me?.holdsHandOf && (
-            <p className="mod-hint">
+            <p className="mod-hint chaos-hint">
               Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
             </p>
           )}
@@ -913,7 +910,7 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, goal, onAction }: {
             <button className={`sb-btn ${goal && 'decline' in goal ? 'pointed' : ''}`} onClick={() => onAction({ type: 'skipAdjust' })}>Decline</button>
           </div>
           {target && (
-            <div className="sb-row">
+            <div className="sb-row" key={target} ref={intoView}>
               {deltas(target).map((d) => (
                 <button key={d} className={`sb-btn num ${push?.push === target && push.by === d ? 'pointed' : ''}`} onClick={() => onAction({ type: 'adjustBid', target, delta: d })}>
                   {fmt(d)} <span className="de-result">→ {nameOf(target)} {bidOf(target) + d}, you {mine + 2 * d}</span>
@@ -928,6 +925,9 @@ function DoubleEdgePanel({ view, actor, myTurn, nameOf, goal, onAction }: {
     </div>
   );
 }
+
+/** What a choice brings up comes into sight, also at the end of a panel that scrolls (D-127). */
+const intoView = (el: HTMLElement | null): void => el?.scrollIntoView({ block: 'nearest' });
 
 /** Side bets (EX5): optional, after "No bet" pick a player, then how many tricks they win. */
 function SideBetPicker({ view, actor, bet, setBet, goal }: {
@@ -953,7 +953,7 @@ function SideBetPicker({ view, actor, bet, setBet, goal }: {
         ))}
       </div>
       {target && (
-        <div className="sb-row">
+        <div className="sb-row" key={target.id} ref={intoView}>
           <span className="sb-q">{target.name} wins</span>
           {Array.from({ length: view.handSize + 1 }, (_, t) => (
             <button key={t} className={`sb-btn num ${bet?.tricks === t ? 'on' : goal?.target === target.id && goal.tricks === t ? 'pointed' : ''}`} aria-pressed={bet?.tricks === t}
@@ -999,19 +999,26 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
 }
 
 /** Chaos: everybody scores twice, so each half says what it is for: the own bid (somebody else played it) and the hand played (with somebody else's bid). */
-function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; id: string }) {
+function chaosNotes(view: PlayerView, last: RoundResult, id: string): [string, string] {
   const name = (p: string) => (p === view.you ? 'you' : (view.players.find((x) => x.id === p)?.name ?? ''));
   const from = last.handFrom?.[id] ?? id;
   const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
-  const { asBidder, asHolder } = last.chaos![id]!;
   const was = last.originalBids?.[id] ?? last.bids[id];
+  return [
+    `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`,
+    `${from === view.you ? 'your' : `${name(from)}'s`} bid ${last.bids[from]}, won ${last.tricksWon[id]}`,
+  ];
+}
+function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; id: string }) {
+  const { asBidder, asHolder } = last.chaos![id]!;
+  const [own, played] = chaosNotes(view, last, id);
   const half = (points: number, why: string) => (
     <td className="chaos-cell"><span className={points > 0 ? 'pos' : points < 0 ? 'neg' : ''}>{fmt(points)}</span><small>{why}</small></td>
   );
   return (
     <>
-      {half(asBidder, `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`)}
-      {half(asHolder, `${from === view.you ? 'your' : `${name(from)}'s`} bid ${last.bids[from]}, won ${last.tricksWon[id]}`)}
+      {half(asBidder, own)}
+      {half(asHolder, played)}
     </>
   );
 }
@@ -1026,12 +1033,21 @@ function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boo
     <div className="summary-wrap" key={last.round}>
       <table className="summary">
         <thead>
-          <tr><th>Player</th>{last.chaos ? <><th>Own bid</th><th>Hand played</th></> : <><th>Bid</th><th>Won</th></>}{bets && <th>Side bet</th>}<th>Δ</th><th>Total</th></tr>
+          <tr><th>Player</th>{last.chaos ? <><th>Own bid</th><th>Hand played</th></> : <><th>Bid</th><th>Won</th></>}{bets && <th className="sb-cell">Side bet</th>}<th>Δ</th><th>Total</th></tr>
         </thead>
         <tbody>
           {ranking.map((p, i) => (
             <tr key={p.id} style={{ '--i': i } as CSSProperties}>
-              <td>{p.name}</td>
+              <td>
+                {p.name}
+                {/* Phones have no room for these columns (styles.css). */}
+                {(last.chaos || bets?.[p.id]) && (
+                  <small className="row-notes">
+                    {last.chaos && chaosNotes(view, last, p.id).map((note) => <span key={note}>{note}</span>)}
+                    {bets?.[p.id] && <span>side bet: <SideBetCell bet={bets[p.id]!} view={view} /></span>}
+                  </small>
+                )}
+              </td>
               {last.chaos ? <ChaosCells view={view} last={last} id={p.id} /> : (
                 <>
                   <td>
