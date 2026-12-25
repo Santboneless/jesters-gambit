@@ -42,7 +42,7 @@ Run what your change can break, and everything before you open the pull request.
 | `node native/tools/share.mjs && git diff --exit-code native` | Are the shared texts up to date? | 5 s |
 | `native/Tests/robot.txt` | The C# game plays itself and takes 66 pictures ([NATIVE.md](docs/NATIVE.md)) | 5 min |
 
-- **Look at it.** After a change on the screen take pictures at 1366 × 768, 1366 × 625 (what a browser's bars leave of it) and 844 × 390 with touch (phones play on their side, D-127), in both themes, and look at them yourself before you say that it works.
+- **Look at it.** After a change on the screen take pictures at 1366 × 768, 1366 × 625 (what a browser's bars leave of it) and 844 × 390 with touch (phones play on their side, D-141), in both themes, and look at them yourself before you say that it works.
 - A new browser test skips the animations (`SKIP` in `e2e/speed.ts`), unless it is about one.
 - Something that fails now and then has a reason. Run it ten times (`--repeat-each=10`) and find it.
 - Bots and balance: `tools/balance` plays thousands of games. Decide with numbers, and write them into [BALANCE.md](docs/BALANCE.md).

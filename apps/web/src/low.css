@@ -1,4 +1,4 @@
-/* Low, wide windows (D-127): a small laptop has 580 to 730 px under the browser's own bars, a phone on its side 300 to 400.
+/* Low, wide windows (D-141): a small laptop has 580 to 730 px under the browser's own bars, a phone on its side 300 to 400.
    The parts are the same as on a big screen (their sizes: "big windows" in styles.css, with --t below 1), but nothing stands
    above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
 @media (min-aspect-ratio: 13/10) and (max-height: 760px) {
@@ -52,7 +52,7 @@
   /* ---- your row: turn wheel, plate, card, words ---- */
   .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar {
     min-height: var(--row-h); margin-bottom: 5px; padding: 0; align-content: end; pointer-events: none;
-    grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), auto); gap: 0;
+    grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), 1fr); gap: 0;
   }
   .actionbar.actionbar > .wheel-slot { grid-column: 1; grid-row: 1; align-self: center; height: calc(74px * var(--t)); overflow: hidden; }
   .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main {
@@ -111,12 +111,16 @@
 
   body.game-screen .parchment { border-width: 8px; padding: 6px 8px 2px; }
   .hand.dock .cardbtn.legal { transform: translateY(-6px); }
-  /* The results beside the headline and the button, or twelve players wouldn't fit. */
-  .table-overlay .overlay-panel:has(> .summary-wrap) { display: grid; grid-template-columns: auto auto; justify-content: center; align-content: safe center; align-items: center; justify-items: center; gap: 6px 22px; width: auto; max-width: 100%; }
-  .overlay-panel > .summary-wrap { display: contents; }
-  .overlay-panel > .summary-wrap > .summary { grid-column: 2; grid-row: 1 / span 9; }
-  .overlay-panel > .summary-wrap > .summary-wrap { grid-column: 1 / -1; }
-  .overlay-panel .summary thead th { top: calc(-12px * var(--t)); }
+  /* The buttons beside the results, or twelve players wouldn't fit. */
+  .overlay-panel { flex-direction: row; justify-content: center; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 12px; }
+  .overlay-body { flex: 0 1 auto; align-self: stretch; width: auto; gap: 5px; }
+  .overlay-foot { max-height: 100%; }
+  .overlay-foot .row { flex-direction: column; align-items: stretch; }
+  .overlay-panel:has(.chaos-cell, td.sb-cell) { flex-direction: column; gap: 5px; } /* wide tables: the buttons below, side by side */
+  .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-body { align-self: auto; width: 100%; }
+  .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-foot .row { flex-direction: row; }
+  .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; }
+  .overlay-panel .ribbon-sub { font-size: 15px; }
   /* Life bars: name, bar and number on one line. */
   .battle-bar { gap: 4px 8px; }
   .life { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
@@ -130,6 +134,15 @@
   .follow-note { font-size: 14px; padding-block: 1px; }
   .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
   .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
+  /* The bids stand beside the question, and the panel has the rest. */
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
+  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
+  .table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
+  .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
+  .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
+  .side-bet .sb-row { grid-column: 2; }
   /* The seals to choose: five in a row. */
   .xpredict, .side-bet, .de-panel { gap: 4px; }
   .side-bet, .de-panel { padding: 3px 8px 5px; border-width: 1px; }

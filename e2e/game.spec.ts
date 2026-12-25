@@ -148,7 +148,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
   await stopAutoplay(ben);
 });
 
-test('solo against bots on a phone: menus upright, the table sideways; round 1, then "Next round" (D-127)', async ({ browser }) => {
+test('solo against bots on a phone: menus upright, the table sideways; round 1, then "Next round" (D-141)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' }, SKIP);
   const turn = page.getByRole('heading', { name: 'Turn your phone sideways' });
   await page.goto(server.url);
@@ -950,7 +950,7 @@ for (const [w, h] of [[1366, 768], [1920, 950], [1366, 625], [1280, 585], [844, 
   });
 }
 
-// ---- every window that people play in (D-127) ------------------------------------------------------------------
+// ---- every window that people play in (D-141) ------------------------------------------------------------------
 /** What of this is not wholly inside the window, or lies under something else (looked up at its middle). */
 const hiddenParts = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').flatMap((e) => {
   const r = e.getBoundingClientRect();
@@ -961,7 +961,7 @@ const hiddenParts = (page: Page, sel: string) => page.locator(sel).evaluateAll((
 }));
 
 for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 390], [667, 331]] as const) {
-  test(`all modes at once at ${w}x${h}: what you need is in the window and nothing lies over it (D-127)`, async ({ browser }) => {
+  test(`all modes at once at ${w}x${h}: what you need is in the window and nothing lies over it (D-141)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -996,7 +996,7 @@ for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 
     }).toPass({ timeout: 90_000, intervals: [50] });
   });
 
-  test(`Sealed Fate at ${w}x${h}: the whole prediction is in the window, below the top bar (D-127)`, async ({ browser }) => {
+  test(`Sealed Fate at ${w}x${h}: the whole prediction is in the window, below the top bar (D-141)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await startExtreme(page, 4);
     await expect(page.getByRole('button', { name: /^Take no seals/ })).toBeVisible();
@@ -1008,7 +1008,7 @@ for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 
 }
 
 for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const) {
-  test(`12 players at ${w}x${h}: the results show every player, the headings and the button without scrolling (D-127)`, async ({ browser }) => {
+  test(`12 players at ${w}x${h}: the results show every player, the headings and the button without scrolling (D-141)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -1023,7 +1023,7 @@ for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const
   });
 }
 
-test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-127)', async ({ browser }) => {
+test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 950 } });
   await page.goto(server.url);
   const solo = page.getByRole('button', { name: 'Play solo' });

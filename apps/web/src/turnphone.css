@@ -1,4 +1,4 @@
-/* "Turn your phone sideways" (turnphone.tsx, D-127): only at a table, only on a phone, only upright. */
+/* "Turn your phone sideways" (turnphone.tsx, D-141): only at a table, only on a phone, only upright. */
 .turn-phone { display: none; }
 @media (pointer: coarse) and (orientation: portrait) and (max-width: 699px) {
   body.game-screen .turn-phone {

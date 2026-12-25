@@ -1,7 +1,7 @@
 // How big everything is drawn, by the window: the numbers behind the CSS variables --s… (the table), --low-hand (your cards
 // in low windows) and --page (menus, dialogs, How to play). Set once for the whole page, also for its first picture.
 
-/** Low, wide windows: small laptops and phones on their side (D-127; keep in step with low.css and styles.css). */
+/** Low, wide windows: small laptops and phones on their side (D-141; keep in step with low.css and styles.css). */
 export const LOW_QUERY = '(min-aspect-ratio: 13/10) and (max-height: 760px)';
 
 /**

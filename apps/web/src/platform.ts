@@ -46,6 +46,13 @@ export const storage = {
   },
 };
 
+/** The same for this tab alone: it is gone when the tab is closed, and a second tab has its own. */
+export const tabStorage = {
+  get(key: string): string | null { try { return sessionStorage.getItem(key); } catch { return null; } },
+  set(key: string, value: string): void { try { sessionStorage.setItem(key, value); } catch { /* until the page is loaded again */ } },
+  remove(key: string): void { try { sessionStorage.removeItem(key); } catch { /* nothing was saved */ } },
+};
+
 /** Full screen, asked of the program or of the browser. */
 export const fullScreen = {
   possible: (): boolean => !!desktop || document.fullscreenEnabled,

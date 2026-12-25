@@ -210,8 +210,11 @@ export type ClientMessage =
    * activity, so an open game must send something back to keep the service awake. Ignored by the server.
    */
   | { t: 'pong' }
-  /** `actionId` is unique per action so the server can drop duplicates. */
-  | { t: 'action'; actionId: string; action: ClientAction };
+  /**
+   * `actionId` is unique per action so the server can drop duplicates. `step`: the one of the `game` message that was on
+   * the screen; a move meant for an earlier table is ignored (D-129). Optional: older programs don't send it.
+   */
+  | { t: 'action'; actionId: string; action: ClientAction; step?: string };
 
 export type ErrorReason =
   | 'BAD_MESSAGE'
@@ -225,6 +228,7 @@ export type ErrorReason =
   | 'NOT_READY'
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
+  | 'LEFT_ELSEWHERE'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 
@@ -236,8 +240,11 @@ export type ServerMessage =
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
    * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
    * which a bot played for you. Both are for your own statistics (D-110).
+   * `step`: names this moment of the game; it goes back with your move.
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[] }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[]; step?: string }
+  /** After coming back to the lobby: the end of the game that went on without you, for your statistics (D-129). */
+  | { t: 'missed'; view: AnyView; gameId: string; botRounds: number[] }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }

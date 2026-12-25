@@ -1,4 +1,4 @@
-// Small and low windows (D-127, D-128): the dice duel can be played, and nothing lies over the cards on the table, neither in
+// Small and low windows (D-141, D-128): the dice duel can be played, and nothing lies over the cards on the table, neither in
 // the additional modes nor in the lessons. Phones lie on their side and are played with a finger; what is higher than wide is a
 // narrow window on a computer, with a mouse.
 import { expect, test } from '@playwright/test';

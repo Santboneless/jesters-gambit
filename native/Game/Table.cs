@@ -215,6 +215,7 @@ public sealed partial class Table : IScreen {
         counter?.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
         moves.Clear();
+        Parts.Clear();
         bool many = g.Seats > 6;
         // Plates that will need a line more have the room for it from the start.
         bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
@@ -426,7 +427,10 @@ public sealed partial class Table : IScreen {
     void Notes() {
         if (g.Phase != Phase.Playing || trick.Count > 0 || Holding || Announcing) return;
         var text = g.Tricks.Count > 0 ? $"Last trick won by {(g.Tricks[^1].Winner == me ? "you" : NameOf(g.Tricks[^1].Winner))}" : $"{(g.Turn == me ? "You lead" : $"{NameOf(g.Turn!.Value)} leads")} the first trick";
-        d.Text(text, d.W / 2, l.Arena.Y + 128, 18, new Color(236, 220, 179, 170), .5f);
+        // Above the turn wheel, wherever that has its place.
+        float wheelY = l.WordsY - Desktop.Wheel.H - (tutor is not null ? 0 : g.HandFrom is null ? 62 : 90), y = Math.Min(l.Arena.Y + 128, wheelY - 11), w = d.Width(text, 18);
+        Parts.Add(("note", new(d.W / 2 - w / 2, y - 8, w, 16)));
+        d.Text(text, d.W / 2, y, 18, new Color(236, 220, 179, 170), .5f);
     }
 
     // ---- the cards on the table -----------------------------------------------------------------------

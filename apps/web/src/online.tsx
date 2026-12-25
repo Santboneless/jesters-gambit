@@ -16,7 +16,7 @@ import { Later, PARTS, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
-import { STATS_ICON, useStats } from './stats.ts';
+import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
@@ -69,11 +69,15 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [view, setView] = useState<AnyView | null>(null);
   /** For your statistics (D-110): which game this is, and the rounds a bot played for you. */
   const [game, setGame] = useState<{ id: string; botRounds: number[] } | null>(null);
+  /** The moment of the game that `view` shows. A move says for which one it was meant. */
+  const [step, setStep] = useState<string | undefined>();
   /** Local time at which the server will deal the next round (during a round break). */
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(() => loadSession() !== null);
+  /** Other people are in the room. */
+  const people = useRef(false);
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
@@ -95,9 +99,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           break;
         case 'room':
           setRoom(msg.room);
+          people.current = msg.room.players.filter((p) => !p.bot).length > 1;
           break;
         case 'game':
           setView(msg.view);
+          setStep(msg.step);
           setGame(msg.gameId ? { id: msg.gameId, botRounds: msg.botRounds ?? [] } : null);
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
@@ -113,6 +119,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
           else showError(msg.message);
+          break;
+        case 'missed':
+          if (msg.view.kind === 'classic' && msg.view.you) {
+            countNow({ id: msg.gameId, botRounds: msg.botRounds, you: msg.view.you, config: msg.view.config, history: msg.view.history,
+              against: people.current ? 'people' : 'bots', won: msg.view.phase === 'gameOver' ? msg.view.winner === msg.view.you : null });
+          }
           break;
         case 'ping':
           break;
@@ -136,6 +148,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const moveTo = (next: GameServer | null, first: ClientMessage | null = null) => {
     if (server?.own && !next?.own) void desktop?.closeTable();
     saveSession(null);
+    conn.current?.forget();
     rememberServer(next);
     setResuming(false);
     setEverOpen(false);
@@ -166,9 +179,9 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
 
   const send = (msg: ClientMessage) => {
-    if (!conn.current?.send(msg)) setError('Not connected, retrying…');
+    if (!conn.current?.send(msg)) showError('Not connected, retrying…');
   };
-  const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action });
+  const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action, ...(step ? { step } : {}) });
 
   // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
   // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps
@@ -243,6 +256,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               error={error}
               seatTags={seatTags}
               turnTitle
+              disabled={status !== 'open'}
               menu={menu}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}

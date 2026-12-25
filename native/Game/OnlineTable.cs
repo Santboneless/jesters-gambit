@@ -54,7 +54,7 @@ public sealed partial class Table {
         if (Asking) return;
         if (!net!.Live) { Refused("Not connected, retrying…"); return; }
         askedAt = now;
-        net.Move(m, g.Players);
+        net.Move(m, g.Players, got?.Step);
     }
     /// <summary>The server says no.</summary>
     public void Refused(string why) { (error, askedAt) = (why, -1e9); app.Sound.Play("error"); }

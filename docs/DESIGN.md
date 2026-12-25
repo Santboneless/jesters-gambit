@@ -18,7 +18,7 @@ The table is a CSS grid with one column and four rows:
 ```
 In lessons (and in small windows that aren't wide) the action bar has a row of its own between arena and hand (`.apart`).
 
-**Low, wide windows** (up to 760 px high, at least 1.3 times as wide: small laptops, phones on their side; D-127) have the same four parts, but
+**Low, wide windows** (up to 760 px high, at least 1.3 times as wide: small laptops, phones on their side; D-141) have the same four parts, but
 nothing stands above what it could stand beside (`lowLayout()` in `tablelayout.ts`, `low.css`, `LOW_QUERY` in `scale.ts`):
 
 ```
@@ -31,6 +31,10 @@ The wheel is there if it has 205 px. In lessons your card moves to the left and 
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
   Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
+  What there is to read goes into it as children and scrolls; buttons go into `foot` and are always in sight (D-127).
+- **A panel in the action bar** (side bets, sword, seals) may grow as far as the top bar. When it needs more, `useBarOverflow()` sets
+  `tight` (it takes the turn wheel's room and your card's), and then only the panel scrolls (D-127). After changes to any of this:
+  `REACH=all npx playwright test -c e2e --project=chromium reach`; it plays every mode with 3 to 12 players in five windows.
 - **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
   kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
   trump or adjust bids, so it never shows over a summary or the duel. See "Turn wheel" below.
@@ -137,7 +141,7 @@ the middle of the card, and the card's zoom.
   words may take two shorter lines if that makes the cards clearly bigger.
 - Low windows and phones: `lowLayout()`, see above.
 - Narrow windows with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
-  a fixed place with a name for every card. (Made for upright phones, which now ask to be turned; it stays for narrow windows on a computer.)
+  a fixed place with a name for every card. Where that leaves cards too small to see (low windows), your card is the first in the row (`lowCards()`). (Made for upright phones, which now ask to be turned; it stays for narrow windows on a computer.)
 - The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
   and no face. During a trick it slides from card to card; "Wins!" appears on the winner's card at once.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your

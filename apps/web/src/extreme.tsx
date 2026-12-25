@@ -298,7 +298,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const boost = !compact ? 1 : twoRows ? (window.innerHeight >= 720 ? 1.2 : 1) : phoneHandBoost(dealt);
   const wheel = turnPhase && !coach ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={dealing || holding} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${coachClass(coach, roundOver)}`} ref={root}
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${seating.wheelAway ? 'wheel-away' : ''} ${coachClass(coach, roundOver)}`} ref={root}
       style={{ ...seating.vars, ...(boost !== 1 ? { '--hand-boost': boost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -338,7 +338,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </section>
       </section>
       {roundOver && last && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach}>
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach} foot={view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}>
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {view.phase === 'gameOver' ? 'Game over' : prompt}
             <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
@@ -350,7 +350,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
                     <td>{p.id === me ? 'You' : p.name}</td>
-                    <td>{last.magician === p.id ? 'Doomsayer' : <Seals seals={last.predicted[p.id]!} />}</td>
+                    <td>{last.magician === p.id ? <span className="took-none">Doomsayer</span> : <Seals seals={last.predicted[p.id]!} />}</td>
                     <td>{last.tricksWon[p.id]}</td>
                     <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
                     <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
@@ -359,7 +359,6 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 ))}
               </tbody>
             </table>
-            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
           </div>
         </TableOverlay>
       )}

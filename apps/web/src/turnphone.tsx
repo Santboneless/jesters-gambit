@@ -1,4 +1,4 @@
-// The table is wide, so phones play on their side (D-127). Held upright at a table, a phone shows only this page, over
+// The table is wide, so phones play on their side (D-141). Held upright at a table, a phone shows only this page, over
 // everything; the menus work both ways. Whether it is there is decided in turnphone.css, so turning the phone is enough.
 import { useState } from 'react';
 import './turnphone.css';

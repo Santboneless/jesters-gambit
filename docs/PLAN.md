@@ -11,7 +11,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**What comes first (25 December):** every feature has to work **on a computer**, in the browser and in C#, before anything new is added. Phones play **on their side** (D-127).
+**What comes first (25 December):** every feature has to work **on a computer**, in the browser and in C#, before anything new is added. Phones play **on their side** (D-141).
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
@@ -64,7 +64,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | | **Chat, emotes and ranked play** (branch `Martin`; ask Martin first, he may want his agent to do them) | | |
 | **JOIN-1** | Join the branch `Martin` with `main` | First of all. About 20 files collide, D-101 to D-104 exist twice (Martin's get new numbers), and `main` knows hand sizes that aren't the round's number (D-122). Done when all tests of both are green | M |
 | **CHAT-1** | While you write, the keys belong to you | Arrow keys in the text box play cards. [The report](planning/chat-and-emotes-test.md) has steps, causes and ideas for all six; done when a test presses these keys | S |
-| **CHAT-2** | The chat on a phone held sideways | 12 to 45 px are left for the messages. That is now the only way a phone plays (D-127), so this comes right after CHAT-1. Tests with `hasTouch` at 844 × 390 and 667 × 331 | S |
+| **CHAT-2** | The chat on a phone held sideways | 12 to 45 px are left for the messages. That is now the only way a phone plays (D-141), so this comes right after CHAT-1. Tests with `hasTouch` at 844 × 390 and 667 × 331 | S |
 | **CHAT-3** | Whose bubble is it, and what does it cover? | With 6 or more players on a phone it can point at the wrong one | S |
 | **CHAT-4** | No message gets lost, and you notice new ones | Dead line, lobby, an open chat in the next game | S |
 | **CHAT-5** | Muted stays muted | After leaving and coming back, and with two tabs | S |

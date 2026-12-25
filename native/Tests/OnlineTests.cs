@@ -145,6 +145,7 @@ static class OnlineTests {
                 (Wire.Act("1", new Move.Bid(2), p), """{"t":"action","actionId":"1","action":{"type":"bid","bid":2}}"""), (Wire.Act("2", new Move.Bid(0, new(1, 3)), p), """{"t":"action","actionId":"2","action":{"type":"bid","bid":0,"sideBet":{"target":"y2","tricks":3}}}"""),
                 (Wire.Act("3", new Move.Play(Card.Parse("H13")), p), """{"t":"action","actionId":"3","action":{"type":"play","cardId":"H13"}}"""), (Wire.Act("4", new Move.ChooseTrump(Suit.White), p), """{"t":"action","actionId":"4","action":{"type":"chooseTrump","suit":"white"}}"""),
                 (Wire.Act("5", new Move.Adjust(0, -1), p), """{"t":"action","actionId":"5","action":{"type":"adjustBid","target":"x1","delta":-1}}"""), (Wire.Act("6", new Move.SkipAdjust(), p), """{"t":"action","actionId":"6","action":{"type":"skipAdjust"}}"""), (Wire.Act("7", new Move.Guess(20), p), """{"t":"action","actionId":"7","action":{"type":"duelGuess","guess":20}}"""),
+                (Wire.Act("8", new Move.Bid(2), p, "3|bidding"), """{"t":"action","actionId":"8","action":{"type":"bid","bid":2},"step":"3|bidding"}"""),
             ]) That(Text(made) == asked, $"{Text(made)} instead of {asked}");
         }),
         ("a room is read, and its rules go back as they came, also those that C# doesn't know", () => {
@@ -265,6 +266,7 @@ static class OnlineTests {
         public RoomView? Room;
         public Said.GameIs? Now;
         public Said.Joined? Seat;
+        public Said.GameIs? Missed;
         public int Lost, Left, Returned;
         public readonly List<Said.Refused> Refused = [];
         public bool Plays = true;
@@ -277,18 +279,19 @@ static class OnlineTests {
                     case Said.Joined j: That(Seat is null || Seat.You == j.You, "another seat after coming back"); if (Seat is not null) Returned++; Seat = j; break;
                     case Said.RoomIs r: Room = r.Room; break;
                     case Said.GameIs g: Now = g; break;
+                    case Said.Missed m: Missed = m.End; break;
                     case Said.Left: Left++; Seat = null; Room = null; Now = null; break;
                     case Said.Refused r: Refused.Add(r); break;
                     case Said.Unreadable u: throw new InvalidOperationException($"{Name} can't read: {u.Why}");
                 }
             }
-            if (!Plays || Line.Line != Engine.Line.Open || Now is not { Game: { } game, You: var you } || game.Turn != you) return;
+            if (!Plays || Line.Line != Engine.Line.Open || Now is not { Game: { } game, You: var you, Step: { } step } || game.Turn != you) return;
             var v = new View(game, you);
             var at = $"{v.Round} {v.Phase} {Join(v.Bids)} {Join(v.Won)} {v.Table.Count} {v.Changes.Count} {v.Duel?.Rolls.Length} {Join(v.Duel?.Guesses)}";
             if (at == moved) return;
             moved = at;
             int n = Interlocked.Increment(ref moves);
-            Line.Send(Wire.Act($"c#{n}", Bot.Choose(v, (Level)(n % 3), Random.Shared.NextDouble)!, game.Players));
+            Line.Send(Wire.Act($"c#{n}", Bot.Choose(v, (Level)(n % 3), Random.Shared.NextDouble)!, game.Players, step));
         }
         public void Dispose() => Line.Dispose();
     }
@@ -327,8 +330,16 @@ static class OnlineTests {
         That(a.Scores.SequenceEqual(b.Scores) && a.Winner == b.Winner && a.WinningTeam == b.WinningTeam && a.History.Count == rules.Rounds && ana.Now.Id is { Length: > 5 } id && id == bob.Now.Id, "another end at the same table");
         That(us.All(g => g is { Lost: 1, Returned: 1, Left: 0 }), $"lost {ana.Lost} and {bob.Lost} times, back {ana.Returned} and {bob.Returned} times");
         That(us.All(g => g.Refused.Count == 0), $"refused: {string.Join(", ", us.SelectMany(g => g.Refused.Select(r => r.Why)))}");
+        // Bob is away when Ana goes back to the lobby: he gets the end of the game when he is back.
+        var (token, played) = (bob.Seat!.Token, ana.Now.Id);
+        bob.Dispose();
+        await Until([ana], () => ana.Room!.Players.Any(p => p.Name == "Bob" && !p.Connected), "Bob to be away");
         ana.Line.Send(Wire.BackToLobby());
-        await Until(us, () => us.All(g => g.Now is { Game: null } && g.Room is { InGame: false }), "the lobby");
+        using Guest again = new(origin, "Bob");
+        again.Line.Token = token;
+        await Until([ana, again], () => ana.Now is { Game: null } && again is { Now.Game: null, Room.InGame: false, Missed: not null }, "the lobby");
+        var end = again.Missed!;
+        That(end.Id == played && end.Game is { Phase: Phase.GameOver } over && over.Scores.SequenceEqual(a.Scores) && over.Players[end.You].Name == "Bob", "Bob has missed another game");
     }
     /// <summary>What people do before a game, and what the server says no to.</summary>
     static async Task Lobby(string origin) {
