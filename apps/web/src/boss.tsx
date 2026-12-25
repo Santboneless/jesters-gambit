@@ -368,24 +368,23 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
       {...(over ? { verdict: won ? { won, title: 'Victory!', sub: `${boss.name} is beaten${by}` } : { won, title: 'Defeated', sub: `${boss.name} wins this time${by}` } } : {})}
-      roundOverExtra={
-        <>
-          <Damage battle={battle} boss={boss} />
-          <button className="primary next-round-btn" autoFocus onClick={nextRound}>
-            Next round: deal {game.round + 1} cards
-          </button>
-        </>
-      }
-      gameOverExtra={
+      resultNote={
         <div className="battle-end">
           <Damage battle={battle} boss={boss} />
-          {won && <Stars n={battleStars(battle)} />}
-          <div className="row center">
-            {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
-            <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
-            {!won && next && <button onClick={next.go}>{next.label}</button>}
-            <button onClick={onList}>All bosses</button>
-          </div>
+          {over && won && <Stars n={battleStars(battle)} />}
+        </div>
+      }
+      roundOverExtra={
+        <button className="primary next-round-btn" autoFocus onClick={nextRound}>
+          Next round: deal {game.round + 1} cards
+        </button>
+      }
+      gameOverExtra={
+        <div className="row center">
+          {won && next && <button className="primary" autoFocus onClick={next.go}>{next.label}</button>}
+          <button className={won && next ? '' : 'primary'} onClick={onAgain}>{won ? 'Fight again' : 'Try again'}</button>
+          {!won && next && <button onClick={next.go}>{next.label}</button>}
+          <button onClick={onList}>All bosses</button>
         </div>
       }
     />

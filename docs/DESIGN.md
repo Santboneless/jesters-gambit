@@ -20,6 +20,10 @@ In lessons and on screens with hardly any height (`.apart`) the action bar has a
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
   Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
+  What there is to read goes into it as children and scrolls; buttons go into `foot` and are always in sight (D-127).
+- **A panel in the action bar** (side bets, sword, seals) may grow as far as the top bar. When it needs more, `useBarOverflow()` sets
+  `tight` (it takes the turn wheel's room and your card's), and then only the panel scrolls (D-127). After changes to any of this:
+  `REACH=all npx playwright test -c e2e --project=chromium reach`; it plays every mode with 3 to 12 players in five windows.
 - **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
   kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
   trump or adjust bids, so it never shows over a summary or the duel. See "Turn wheel" below.
@@ -125,7 +129,7 @@ the middle of the card, and the card's zoom.
 - `ringLayout()` tries ways to sit round the table, from big cards to small ones, and takes the first that fits the rule. The
   words may take two shorter lines if that makes the cards clearly bigger.
 - Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
-  a fixed place with a name for every card. A phone on its side: the chips and one row of cards with names.
+  a fixed place with a name for every card. Where that leaves cards too small to see (low phones), your card is the first in the row (`lowCards()`). A phone on its side: the chips and one row of cards with names.
 - The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
   and no face. During a trick it slides from card to card; "Wins!" appears on the winner's card at once.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your

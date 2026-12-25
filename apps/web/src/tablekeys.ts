@@ -32,7 +32,12 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
     const at = chosen();
     if (!moves.length) return false;
     if (!at || !moves.includes(at)) return choose(a === 'ArrowLeft' ? main().at(-1) : main()[0]);
-    if (a === 'ArrowUp' || a === 'ArrowDown') return choose(nearest(at, moves, a));
+    if (a === 'ArrowUp' || a === 'ArrowDown') {
+      const to = nearest(at, moves, a);
+      // The results may be higher than the window (D-127): up and down move them, as no button lies there.
+      if (!to) root.current?.querySelector('.overlay-body')?.scrollBy({ top: a === 'ArrowUp' ? -120 : 120 });
+      return choose(to);
+    }
     const box = at.closest(ROW);
     const row = moves.filter((m) => m.closest(ROW) === box);
     choose(row[(row.indexOf(at) + (a === 'ArrowRight' ? 1 : row.length - 1)) % row.length]);

@@ -120,6 +120,8 @@ export type Seating = {
   table: Ellipse | null;
   /** For the table's element: where the words go, and the plates' size on phones. */
   vars?: CSSProperties;
+  /** Low windows: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
+  wheelAway?: boolean;
 };
 /**
  * Who sits where, measured from the arena; it changes only with the window and the number of players.
@@ -134,9 +136,11 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     const bar = game.querySelector<HTMLElement>('.actionbar');
     const measure = () => {
       const chips = el.querySelector<HTMLElement>('.seats');
+      const bars = apart || !bar ? null : getComputedStyle(bar);
       const next = {
         w: el.clientWidth, h: el.clientHeight, below: game.offsetHeight - el.offsetTop - el.offsetHeight + 12,
-        words: apart || !bar ? 0 : parseFloat(getComputedStyle(bar).minHeight) || 0,
+        words: bars ? parseFloat(bars.minHeight) || 0 : 0,
+        wheel: bars ? parseFloat(bars.gridTemplateRows) || 0 : 0,
         chips: el.classList.contains('strip') && chips ? chips.offsetHeight + 6 : 0,
         s: tableScale(window.innerWidth, window.innerHeight),
       };
@@ -156,13 +160,18 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
   const of = (places: Place[] | null) => places && new Map(ids.map((id, i) => [id, places[i]!]));
   return { ...l, places: of(l.places), cards: of(l.cards) };
 }
-type Box = { w: number; h: number; below: number; /** The height kept for the words. */ words: number; /** The strip of chips. */ chips: number; s: number };
-function layOut(n: number, { w, h, below, words, chips, s }: Box, compact: boolean, plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties } {
+/** Cards smaller than this are hard to read: then the turn wheel goes. */
+const SMALLEST = 0.24;
+type Box = { w: number; h: number; below: number; /** The height kept for the words, with the turn wheel. */ words: number; /** The turn wheel's part of it. */ wheel: number; /** The strip of chips. */ chips: number; s: number };
+function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean } {
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (!compact) {
     const t = textScale(s);
-    const l = ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, words ? { w: (w < NARROW ? 520 : 640) * t, h: words } : null);
-    return { places: l.places, cards: l.places, table: l.table, vars: vars(l.words) };
+    const lay = (high: number) => ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, high ? { w: (w < NARROW ? 520 : 640) * t, h: high } : null);
+    let l = lay(words);
+    const wheelAway = words > 0 && l.zoom < SMALLEST * s;
+    if (wheelAway) l = lay(words - wheel);
+    return { places: l.places, cards: l.places, table: l.table, vars: vars(l.words), wheelAway };
   }
   if (n <= 5 && w < 700 && h - words >= (words ? 200 : 280)) {
     const l = phoneLayout(n, w, h, below, plate.phone, words);
@@ -199,13 +208,31 @@ export function useShortScreen(): boolean {
 
 /**
  * The action bar has a fixed place (D-085): the table never moves for it. What needs more room than that grows upwards
- * over the table (class "over").
+ * over the table (class "over"), as far as the top bar and no further (`max-height` in styles.css, D-127). A panel that
+ * is higher than that gets the turn wheel's room and lies down on your hand ("tight"); if that isn't enough either, it scrolls.
  */
 export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
+  const again = useRef<() => void>(null);
   useLayoutEffect(() => {
     const el = bar.current;
     if (!el) return;
     const check = () => {
+      const game = el.parentElement!;
+      const main = el.querySelector<HTMLElement>('.action-main');
+      const panel = el.querySelector<HTMLElement>(PANELS);
+      const arena = game.querySelector<HTMLElement>('.arena');
+      if (main && arena) {
+        const css = getComputedStyle(el);
+        const least = parseFloat(css.minHeight) || 0;
+        // Phones on their side: a boss battle's lives lie at the top of the arena.
+        const lives = game.querySelector('.battle-bar')?.getBoundingClientRect().bottom ?? 0;
+        const has = arena.offsetHeight - Math.max(0, lives - arena.getBoundingClientRect().top) + (game.classList.contains('apart') ? least : -(parseFloat(game.style.getPropertyValue('--words-b')) || 0));
+        // Its height if nothing had to scroll: the same whether it is tight or not.
+        const needs = main.scrollHeight + main.offsetHeight - main.clientHeight + (panel ? panel.scrollHeight - panel.clientHeight : 0);
+        const slot = el.querySelector<HTMLElement>('.wheel-slot');
+        el.classList.toggle('tight', needs + (slot ? parseFloat(getComputedStyle(slot).height) || 0 : 0) > has);
+      }
+      for (const box of [main, panel]) if (box) moreHints(box);
       el.classList.toggle('over', el.offsetHeight > parseFloat(getComputedStyle(el).minHeight) + 2);
       // A tall panel (side bets, many bids) can push the turn wheel up to the plates: then it stays away.
       const turn = el.querySelector('.wheel-slot .turn-wheel');
@@ -214,10 +241,25 @@ export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
       el.classList.toggle('high', !!wheel && plates.some((p) => p.left < wheel.right && p.right > wheel.left && p.top < wheel.bottom && p.bottom > wheel.top));
     };
     check();
+    again.current = check;
     const ro = new ResizeObserver(check);
     ro.observe(el);
-    return () => ro.disconnect();
+    // What scrolls in it changes from move to move; `scroll` doesn't bubble, but it can be caught on its way down.
+    const scrolled = (e: Event) => moreHints(e.target as HTMLElement);
+    el.addEventListener('scroll', scrolled, { passive: true, capture: true });
+    return () => { ro.disconnect(); el.removeEventListener('scroll', scrolled, true); };
   }, [bar]);
+  // A panel that is as high as it can be doesn't change its size when something is added to it.
+  useLayoutEffect(() => again.current?.());
+}
+/** What gives way in a panel that is too high: this part scrolls, while the question above and the bids below it stay. */
+const PANELS = '.side-bet, .de-panel, .xpredict';
+
+/** Marks where a box that scrolls has more to show: it fades at that edge (styles.css). */
+function moreHints(box: HTMLElement): void {
+  const more = box.scrollHeight > box.clientHeight + 1;
+  box.classList.toggle('more-up', more && box.scrollTop > 2);
+  box.classList.toggle('more-down', more && box.scrollTop + box.clientHeight < box.scrollHeight - 2);
 }
 
 /**
@@ -511,12 +553,29 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
 
 // ---- overlay -----------------------------------------------------------------------------------
 
-/** A panel over the table area (round summary, game over). The top bar and its Menu stay usable. */
-/** `whole`: over the action bar and the empty hand as well (nothing to do there at the end of a round). A child of the table, not of the arena. */
-export function TableOverlay({ children, label, whole }: { children: ReactNode; label: string; whole: boolean }) {
+/**
+ * A panel over the table area (round summary, game over). The top bar and its Menu stay usable. A child of the table, not of
+ * the arena. What there is to read scrolls when the window is too low for it; the buttons (`foot`) stay in sight (D-127).
+ * `whole`: over the action bar and the empty hand as well (nothing to do there at the end of a round).
+ */
+export function TableOverlay({ children, foot, label, whole }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean }) {
+  const body = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = body.current;
+    if (!el) return;
+    const look = () => moreHints(el);
+    look();
+    const ro = new ResizeObserver(look);
+    ro.observe(el);
+    for (const child of el.children) ro.observe(child);
+    return () => ro.disconnect();
+  }, []);
   return (
     <div className={`table-overlay ${whole ? 'whole' : ''}`}>
-      <section className="overlay-panel" aria-label={label}>{children}</section>
+      <section className="overlay-panel" aria-label={label}>
+        <div className="overlay-body" ref={body} onScroll={(e) => moreHints(e.currentTarget)}>{children}</div>
+        {foot && <div className="overlay-foot">{foot}</div>}
+      </section>
     </div>
   );
 }
