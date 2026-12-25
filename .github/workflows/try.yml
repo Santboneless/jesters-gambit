@@ -5,34 +5,28 @@ on:
 permissions:
   contents: read
 jobs:
-  wk:
-    strategy:
-      fail-fast: false
-      matrix:
-        ref: [main]
-        pw: [latest, latest2]
+  browser:
+    # Not ubuntu-latest: Playwright has browser builds for a new Ubuntu only some time later (1.56 had none for 26.04).
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
-        with:
-          ref: ${{ matrix.ref }}
       - uses: actions/setup-node@v4
         with:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npm i --no-save @playwright/test@latest && npx playwright --version
-      - run: npx playwright install --with-deps --only-shell webkit
-      - run: npm run build:web
-      - name: Watch the memory
-        run: |
-          (while sleep 5; do echo "MEM $(date +%T) $(ps -eo rss=,comm= | grep -iE 'webkit|WPE|MiniBrowser' | sort -rn | head -4 | tr -s ' ' | tr '\n' ';') free $(free -m | awk 'NR==2{print $7}')"; done) > mem.log 2>&1 &
-          sed -i "s/^test('Sealed Fate: every trick/test('x', async () => {}); &/" e2e/game.spec.ts
-          sed -i "s/  const page = await ctx.newPage();/&\n  page.on('crash', () => console.log('CRASHED', new Date().toISOString(), page.url()));\n  page.on('pageerror', (e) => console.log('PAGEERROR', e.message));/" e2e/game.spec.ts
-          grep -n "CRASHED" e2e/game.spec.ts
-      - run: DEBUG=pw:browser npx playwright test -c e2e --project=webkit --retries=0 --reporter=list --repeat-each=6 -g "Sealed Fate. every trick|a played card comes to life" > out.log 2>&1 || true
-      - if: always()
-        run: |
-          grep -vE "pid=[0-9]+\]\[(out|err)\]\s*$" out.log | grep -nE "CRASHED|PAGEERROR|✓|✘|\[err\]|exit|signal|SIG" | cut -c1-300 | tail -150
-          awk 'NR%4==0' mem.log | tail -120
-          sudo dmesg | tail -20
+      # Without --with-deps: GitHub's computer has Chrome, and with it all that Chromium needs.
+      - run: npx playwright install --only-shell chromium
+      - run: npm run test:quick
+        env:
+          E2E_WORKERS: 4
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-quick
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
