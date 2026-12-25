@@ -41,10 +41,10 @@ import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './tri
 import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
-import { SoloEmotes } from './soloemotes.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
 import { newGameId } from './stats.ts';
+import { SoloEmotes } from './soloemotes.tsx';
 
 const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 

@@ -170,7 +170,7 @@ test('an invitation to another room leads there, and the seat you have stays you
   }
 });
 
-test('an invitation stays when the room before it is gone', { tag: '@quick' }, async ({ browser }) => {
+test('an invitation stays when the room before it is gone', async ({ browser }) => {
   const [ctx, other] = [await profile(browser), await profile(browser)];
   const [ana, ben] = [await ctx.newPage(), await other.newPage()];
   for (const p of [ana, ben]) await p.goto(server.url);
@@ -187,14 +187,28 @@ test('an invitation stays when the room before it is gone', { tag: '@quick' }, a
   await expect(ana.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
 });
 
-test('a room that is gone does not leave its code behind', async ({ browser }) => {
-  const [host, guest] = [await (await profile(browser)).newPage(), await (await profile(browser)).newPage()];
+test('an invite counts, also when the table you sat at before is gone', { tag: '@quick' }, async ({ browser }) => {
+  const host = await (await profile(browser)).newPage();
   await host.goto(server.url);
   const code = await create(host, 'Ana');
+  const ctx = await profile(browser);
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('was-here')) localStorage.setItem('wizard.session', JSON.stringify({ token: 'long-gone', code: 'OLD1' }));
+    sessionStorage.setItem('was-here', '1');
+  });
+  const guest = await ctx.newPage();
   await guest.goto(`${server.url}/?room=${code}`);
+  // The invite comes first (D-142), and the old table is one click away; that click finds out that it is gone.
+  await expect(guest.getByRole('heading', { name: `You are invited to room ${code}` })).toBeVisible();
+  await guest.getByRole('button', { name: 'Back to room OLD1' }).click();
+  await expect(guest.getByText('Your previous game is no longer available.')).toBeVisible();
   await guest.getByPlaceholder('e.g. Sam').fill('Ben');
   await guest.getByRole('button', { name: 'Join', exact: true }).click();
   await expect(host.getByText('Ben').first()).toBeVisible();
+  await expect(guest.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  expect(codeOf(guest)).toBe(code);
+
+  // The room itself is gone: its code doesn't stay behind.
   // (The page is away meanwhile: an open one could reconnect before a reload, and would have said it already.)
   const seat = guest.url();
   await guest.goto('about:blank');

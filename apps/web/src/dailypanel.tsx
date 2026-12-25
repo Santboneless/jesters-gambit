@@ -27,14 +27,14 @@ export function DailyPanel({ onPlay, onWeekly }: { onPlay: () => void; onWeekly:
           : day !== now ? "Yesterday's game isn't finished yet. Today's deal comes after it."
           : `The same cards and bots for everybody, about 6 minutes: ${roundsText(day)}.`}
         {streak && <span className="daily-streak">{streak}</span>}
-        <span>{week === mondayOf(now) ? 'This week' : 'Last week, still open'}: {odd}.</span>
+        <span>{week === mondayOf(now) ? 'Weekly challenge' : 'Last week, still open'}: {odd}.</span>
       </p>
       <div className="daily-buttons">
         <button className={result ? '' : 'primary'} onClick={onPlay} aria-label={result && `Today: ${resultText(result)}`}>
           {result ? `Today: ${pointsText(result)}` : saved?.moves.length ? 'Go on playing' : "Play today's deal"}
         </button>
-        <button className={result && !open?.result ? 'primary' : ''} onClick={onWeekly} aria-label={open?.result ? `This week: ${resultText(open.result)}` : open?.moves.length ? undefined : `Weekly challenge: ${odd}`}>
-          {open?.result ? `Week: ${pointsText(open.result)}` : open?.moves.length ? 'Weekly: go on' : 'Weekly challenge'}
+        <button className={result && !open?.result ? 'primary' : ''} onClick={onWeekly} aria-label={open?.result ? `This week: ${resultText(open.result)}` : open?.moves.length ? undefined : `This week's challenge: ${odd}`}>
+          {open?.result ? `Week: ${pointsText(open.result)}` : open?.moves.length ? 'Weekly: go on' : "This week's"}
         </button>
       </div>
     </section>

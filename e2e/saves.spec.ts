@@ -68,7 +68,7 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     // All four ways to play as well, with everything that can stand in their panels.
     await page.goto(`${server.url}/#solo`);
     await expect(page.getByText('Last: 2 bosses, 180 points')).toBeVisible();
-    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "Weekly challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }
 

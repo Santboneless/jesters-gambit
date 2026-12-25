@@ -106,7 +106,7 @@ test('the last card of a won game: the notice comes with the results, once, and 
   expect(await kept(page)).toEqual(before);
 });
 
-test('free play on the smallest phone, by touch: the notice fits; the statistics start from zero and the achievements stay', async ({ browser }) => {
+test('free play on the smallest phone, by touch: the notice fits; the statistics start from zero and the achievements stay', { tag: '@quick' }, async ({ browser }) => {
   const ctx = await profile(browser, {}, { viewport: { width: 320, height: 568 }, hasTouch: true });
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#stats`);

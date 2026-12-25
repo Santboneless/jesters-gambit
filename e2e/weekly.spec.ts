@@ -68,9 +68,9 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   const monday = weekWith('side bets and sword');
   const page = await openPage(browser, evening(monday, 3));
   await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('This week: side bets and sword.');
+  await expect(panel(page)).toContainText('Weekly challenge: side bets and sword.');
   const weekly = panel(page).getByRole('button').nth(1);
-  await expect(weekly).toHaveText('Weekly challenge');
+  await expect(weekly).toHaveText("This week's");
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
   await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
   await page.keyboard.press('ArrowRight');
@@ -130,8 +130,8 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   await page.clock.setFixedTime(evening(monday, 14));
   await page.goto(`${server.url}/#solo`);
   await page.reload();
-  await expect(panel(page)).toContainText(`This week: ${mixOf(daysBefore(monday, -14)).name}.`);
-  await expect(weekly).toHaveText('Weekly challenge');
+  await expect(panel(page)).toContainText(`Weekly challenge: ${mixOf(daysBefore(monday, -14)).name}.`);
+  await expect(weekly).toHaveText("This week's");
   await expect(panel(page)).not.toContainText(/last|miss|row/i);
 });
 
@@ -149,7 +149,7 @@ test('Sunday midnight in the middle of a game: it is finished first, then the ne
   await panel(page).getByRole('button', { name: 'Weekly: go on' }).click();
   await autoplay(page);
   await expect(text(page)).toContainText('Chaos', { timeout: 60_000 });
-  await page.getByRole('button', { name: "Weekly challenge" }).click();
+  await page.getByRole('button', { name: "This week's challenge" }).click();
   await expect(rules(page)).toContainText('Big deck');
   await rules(page).getByRole('button').click();
   await expect(page.locator('.round')).toContainText('Round 1');
@@ -173,7 +173,7 @@ function oneCardLeft(): { monday: string; saved: string } {
   throw new Error('no such week');
 }
 
-test('a week that was won brings its achievement, once', { tag: '@quick' }, async ({ browser }) => {
+test('a week that was won brings its achievement, once', async ({ browser }) => {
   const { monday, saved } = oneCardLeft();
   const page = await openPage(browser, evening(monday, 2));
   await page.addInitScript((game) => { if (!localStorage.getItem('jg-weekly')) localStorage.setItem('jg-weekly', game); }, saved);
@@ -185,12 +185,12 @@ test('a week that was won brings its achievement, once', { tag: '@quick' }, asyn
 });
 
 for (const look of ['medieval', 'clockwork']) {
-  test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, async ({ browser }) => {
+  test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, look === 'medieval' ? { tag: '@quick' } : {}, async ({ browser }) => {
     const longest = weekWith('six colours and sword');
     for (const [width, height] of [[320, 568], [390, 844], [667, 331], [844, 390]] as const) {
       const page = await openPage(browser, evening(longest, 0), { viewport: { width, height }, hasTouch: true }, look);
       await page.goto(`${server.url}/#solo`);
-      const weekly = page.getByRole('button', { name: /^Weekly challenge/ });
+      const weekly = page.getByRole('button', { name: /^This week's challenge/ });
       await weekly.scrollIntoViewIfNeeded();
       const box = (await weekly.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);

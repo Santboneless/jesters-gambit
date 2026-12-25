@@ -383,7 +383,7 @@ test('controller: the weekly challenge, from the solo page over its rules to the
   await press(page, 'down');
   await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await press(page, 'dright');
-  await expect(page.getByRole('button', { name: /^Weekly challenge/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^This week's challenge/ })).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
   await press(page, 'bottom');

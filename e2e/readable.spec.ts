@@ -127,7 +127,7 @@ for (const look of LOOKS) test(`without colours (${look}): every suit has a sign
   }
 });
 
-test('without colours: cards you may play stand higher, teams have letters, tricks won are full squares, also with Windows\' high contrast', async ({ browser }) => {
+test('without colours: cards you may play stand higher, teams have letters, tricks won are full squares, also with Windows\' high contrast', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   await freeGame(page, { modes: ['Teams'] });
   await playUntil(page, '.hand .legal', '.hand .illegal', '.pip.won', '.pip.need');
