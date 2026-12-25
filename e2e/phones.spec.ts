@@ -188,7 +188,7 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
     await press(page.getByRole('button', { name: 'How to play' }).first());
     await press(page.getByRole('button', { name: 'Start the tutorial' }));
     const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
-    const said = page.locator('.coach-say');
+    const said = page.locator('.coach-say .spoken');
     let looked = 0;
     for (const [i, lesson] of LESSONS.entries()) {
       await expect(page.getByText(`Lesson ${i + 1} / ${LESSONS.length}`)).toBeVisible();

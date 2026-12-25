@@ -18,7 +18,17 @@ export const textScale = (s: number) => 1 + (s - 1) * 0.72;
 /** Low windows: plates, words and buttons get smaller with the height, but never too small to read. */
 export const lowText = (height: number) => Math.min(1, Math.max(0.74, height / 640));
 
+/** Whoever has set larger text in the browser gets larger menus and dialogs, as far as five bosses still fit side by side (D-144). The table follows only the browser's zoom. */
+function largerText(): number {
+  const probe = document.body.appendChild(document.createElement('span'));
+  probe.style.cssText = 'position: absolute; font-size: medium';
+  const size = parseFloat(getComputedStyle(probe).fontSize) / 16;
+  probe.remove();
+  return Math.min(2, Math.max(1, size));
+}
+
 export function installScale(): void {
+  const larger = largerText();
   const fit = () => {
     const [w, h] = [window.innerWidth, window.innerHeight];
     const s = tableScale(w, h);
@@ -28,7 +38,8 @@ export function installScale(): void {
     css.setProperty('--s-text', (matchMedia(LOW_QUERY).matches ? lowText(h) : textScale(s)).toFixed(3));
     css.setProperty('--low-hand', Math.min(0.62, Math.max(0.3, h / 1100)).toFixed(3));
     // On small laptops and on phones on their side the menus get smaller, so that their main button is in sight without scrolling.
-    css.setProperty('--page', (w >= 1100 && h < 700 ? Math.max(0.82, h / 735) : h <= 520 && w > h * 1.3 ? 0.85 : textScale(s)).toFixed(3));
+    const page = w >= 1100 && h < 700 ? Math.max(0.82, h / 735) : h <= 520 && w > h * 1.3 ? 0.85 : textScale(s);
+    css.setProperty('--page', (larger > 1 && w >= 1100 ? Math.max(page, Math.min(page * larger, w / 1050)) : page).toFixed(3));
   };
   fit();
   window.addEventListener('resize', fit);

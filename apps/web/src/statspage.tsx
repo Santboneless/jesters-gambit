@@ -2,6 +2,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { OPPONENTS, sumTallies } from '@wizard/game-engine';
 import type { Opponents, Tally } from '@wizard/game-engine';
+import { AchievementList } from './achievements.tsx';
 import { ConfirmDialog } from './dialog.tsx';
 import { useKeys } from './keys.ts';
 import { clearStats, loadStats } from './stats.ts';
@@ -90,14 +91,16 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
         Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos,
         and online rounds that a bot played for you while you were away.
       </p>
+      {/* Here and not beside Back: it is about the numbers above, not about the achievements below. */}
+      {!empty && <div className="row"><button className="danger" onClick={() => setAsking(true)}>Start from zero</button></div>}
+      <AchievementList />
       <div className="row setup-actions">
         <button ref={back} onClick={onBack}>Back</button>
-        {!empty && <button className="danger" onClick={() => setAsking(true)}>Start from zero</button>}
       </div>
       {asking && (
         <ConfirmDialog
           title="Start from zero?"
-          message="All your statistics on this device are deleted. This can't be undone. Your progress in story mode stays."
+          message="All your statistics on this device are deleted. This can't be undone. Your achievements and your progress in story mode stay."
           confirmLabel="Delete my statistics"
           onCancel={() => setAsking(false)}
           onConfirm={() => { setStats(clearStats()); setAsking(false); back.current?.focus(); }}

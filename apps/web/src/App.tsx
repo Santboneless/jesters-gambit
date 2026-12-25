@@ -15,7 +15,7 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#daily" is the daily deal; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#run" is the boss run; "#daily" is the daily deal, "#weekly" the weekly challenge; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  * Every page but the home page is loaded when it is first opened (later.tsx).
@@ -26,7 +26,7 @@ const go = (page: string) => {
   window.dispatchEvent(new HashChangeEvent('hashchange'));
 };
 /** Solo games live only in this page. */
-const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#extreme': PARTS.extreme };
+const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.run | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#weekly': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#run': PARTS.run, '#extreme': PARTS.extreme };
 /** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */
 const opened = (): { rules?: boolean; page?: RulesPage; at?: string } => history.state ?? {};
 
@@ -38,10 +38,15 @@ export function App() {
   /** Straight to a lesson, not to the page (a newcomer follows the Jester). */
   const [lesson, setLesson] = useState(() => opened().at);
   const [intro, setIntro] = useState(introWanted);
+  /** Free play begins with a first game, already set up (D-143), instead of its settings. */
+  const [first, setFirst] = useState(false);
+  useEffect(() => { if (mode !== '#free') setFirst(false); }, [mode]);
+  /** The online room you are in, if any. */
+  const [room, setRoom] = useState<'lobby' | 'inGame' | null>(null);
   useEffect(() => {
     const onHash = () => setMode(location.hash);
     window.addEventListener('hashchange', onHash);
-    onHash(); // it may have changed since the page was drawn, before anybody listened
+    onHash(); // it may have changed between the first drawing and now
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
@@ -53,6 +58,7 @@ export function App() {
   }, []);
   // "How to play" comes along with a solo game: if it failed later, the page couldn't be loaded again without losing the game.
   const alone = ALONE[mode];
+  const home = !mode || mode === '#';
   useEffect(() => { if (alone) fetchEarly(alone, PARTS.rules); }, [alone]);
   // Interface sounds for every button and tick box (cards, bids and suits have their own sounds).
   useEffect(() => {
@@ -111,25 +117,43 @@ export function App() {
     if (history.state?.rules) history.back();
     else setRules(false);
   }, []);
+  // The cards are dealt while you read in the lobby: to the table. (What you open during a game stays open.)
+  const roomWas = useRef(room);
+  useEffect(() => {
+    if (roomWas.current === 'lobby' && room === 'inGame' && rules) closeRules();
+    roomWas.current = room;
+  }, [room]); // eslint-disable-line react-hooks/exhaustive-deps
+  const firstGame = () => {
+    setFirst(true);
+    // From the tutorial its page in the history becomes the game, so that "back" leads home.
+    if (rules) history.replaceState(null, '', '#free');
+    else history.pushState(null, '', '#free');
+    setRules(false);
+    setMode('#free');
+  };
 
   return (
     <Castle>
       <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
           <Later part={PARTS.soloMenu} onBack={() => go('')}>
-            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onDaily={() => go('daily')} onBack={() => go('')} />}
+            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onRun={() => go('run')} onDaily={() => go('daily')} onWeekly={() => go('weekly')} onBack={() => go('')} />}
           </Later>
         ) : mode === '#free' ? (
           <Later part={PARTS.solo} onBack={() => go('solo')}>
-            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+            {({ SoloMode }) => <SoloMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} first={first} />}
           </Later>
-        ) : mode === '#daily' ? (
+        ) : mode === '#daily' || mode === '#weekly' ? (
           <Later part={PARTS.daily} onBack={() => go('solo')}>
-            {({ DailyMode }) => <DailyMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+            {({ DailyMode }) => <DailyMode key={mode} kind={mode === '#weekly' ? 'weekly' : 'daily'} onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
           </Later>
         ) : mode === '#story' || mode === '#bosses' ? (
           <Later part={PARTS.story} onBack={() => go('solo')}>
             {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
+        ) : mode === '#run' ? (
+          <Later part={PARTS.run} onBack={() => go('solo')}>
+            {({ BossRun }) => <BossRun onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
           </Later>
         ) : mode === '#extreme' ? (
           <Later part={PARTS.extreme} onBack={() => go('free')}>
@@ -140,15 +164,15 @@ export function App() {
             {({ StatsPage }) => <StatsPage onBack={() => go('')} />}
           </Later>
         ) : (
-          <Online onSolo={() => go('solo')} onRules={openRules} />
+          <Online onSolo={() => go('solo')} onRules={openRules} onRoom={setRoom} />
         )}
       </div>
       {rules && (
         <Later part={PARTS.rules} onBack={closeRules} cover keepPage={!!alone}>
-          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} />}
+          {({ Rules }) => <Rules onClose={closeRules} page={rulesPage} lesson={lesson} {...(home && !room ? { onPlay: firstGame } : {})} />}
         </Later>
       )}
-      {intro && <Intro onDone={(learn) => { setIntro(false); if (learn) openRules('tutorial', 'goal'); }} />}
+      {intro && <Intro onDone={(way) => { setIntro(false); if (way === 'learn') openRules('tutorial', 'goal'); if (way === 'play') firstGame(); }} />}
       <SoundControl />
       <Controller />
       <TurnPhone />

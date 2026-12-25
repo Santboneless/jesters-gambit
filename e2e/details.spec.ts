@@ -112,8 +112,8 @@ test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated
     await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
     await page.getByRole('button', { name: 'Fight' }).click();
     // His last words come a moment after the sign and stay for a few seconds: real time from when the sign is there.
-    await stopAt(page, '.table:has(.battle-end):not(:has(.next-round-btn)) h2.ribbon', 1);
-    await playUntil(page, '.table:has(.battle-end):not(:has(.next-round-btn)) .battle-say');
+    await stopAt(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon', 1);
+    await playUntil(page, '.table:has(.overlay-panel h2.ribbon):not(:has(.next-round-btn)) .battle-say');
     await page.waitForTimeout(200);
     await shot(page, `battle-over-${look}-${size[0]}`);
     const covered = await page.evaluate(() => {
@@ -180,7 +180,8 @@ test('the Theme dialog: it opens at its top, and the arrows go to the other them
     await page.keyboard.press(look === 'medieval' ? 'ArrowRight' : 'ArrowLeft');
     await expect(dialog.locator('.look:not(.on)')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused();
+    // Down from the themes come the card backs (D-133); "Done" is in sight all the time.
+    await expect(dialog.locator('.cover:focus')).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -193,7 +194,7 @@ test('a player called "You" wins, they don\'t "wins"', async ({ browser }) => {
     await page.getByRole('textbox', { name: /^Rounds/ }).fill('1');
     await page.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
     await startGame(page);
-    await playUntil(page, '.winner');
+    await playUntil(page, '.overlay-panel h2.ribbon');
     const words = `${await page.locator('.overlay-panel').innerText()}`;
     expect(words).not.toMatch(/\bYou wins/i);
     if (/\bYou win\b/i.test(words)) return;

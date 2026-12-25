@@ -150,6 +150,8 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** When somebody came back to a table where nobody was: bots begin their pause then, so that there is something to see. */
+  seenSince?: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
   pace: Pace | null;
   /** The latest messages and emotes, oldest first. */
@@ -750,6 +752,7 @@ export class RoomManager {
     }
     room.status = 'inGame';
     room.gameId = randomBytes(9).toString('base64url');
+    room.turnKey = ''; // the last game may have been ended in the very same turn
     for (const s of room.seats) s.botRounds = [];
     room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
   }
@@ -842,7 +845,9 @@ export class RoomManager {
     if (!seat.bot && !away && !room.ranked) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back. Not in a ranked match with bots.
     if (!room.seats.some((s) => s.clients.size > 0) && (room.restored || !room.ranked?.bots)) return;
-    let delay = isExtreme(g) ? extremeDelay(g) : botDelay(g);
+    // From the start of the turn, not from now: somebody whose line comes and goes would hold the bots up (D-142).
+    const began = Math.max(room.turnSince, room.seenSince ?? 0);
+    let delay = Math.max(0, began + (isExtreme(g) ? extremeDelay(g) : botDelay(g)) - this.now());
     // Ranked: someone who is there, but has only so long to move.
     if (!seat.bot && !away) delay = Math.max(0, room.turnSince + RANKED_TURN_MS - this.now());
     if (away && !seat.standIn) {
@@ -1101,6 +1106,7 @@ export class RoomManager {
     seat.standIn = false;
     seat.misses = 0;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
+    if (room.emptySince !== null) room.seenSince = this.now();
     room.emptySince = null;
     room.restored = false;
     this.dequeue(client);

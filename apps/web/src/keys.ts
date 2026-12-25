@@ -89,6 +89,9 @@ function isTheirs(target: EventTarget | null, name: string): boolean {
 
 if (typeof window !== 'undefined') {
   window.addEventListener('pointerdown', () => setMode('mouse'), true);
+  // A screen reader or voice control presses a button without a mouse and without a key (D-144). The button goes away with the
+  // move, and whoever can't see where the next one is needs the focus there.
+  window.addEventListener('click', (e) => { if (e.isTrusted && e.detail === 0 && mode === 'mouse' && !(e as PointerEvent).pointerType) setMode('keys'); }, true);
   window.addEventListener('keydown', (e) => {
     if (e.isComposing || e.ctrlKey || e.metaKey || e.altKey) return;
     const name = nameOf(e);
@@ -125,12 +128,14 @@ export const choose = (el: HTMLElement | null | undefined): void => el?.focus({ 
 /** Can be pressed now, and is on the screen. */
 export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).disabled && el.getClientRects().length > 0;
 
-/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge of a phone belong below the whole page. */
+/** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge (of a phone, of the theme page) belong below everything. */
 function spot(el: HTMLElement): DOMRect {
   const r = rectOf(el.closest('.rule-toggle, .chip') ?? el);
-  const bar = el.closest('.setup-actions');
-  if (!bar?.parentElement || getComputedStyle(bar).position !== 'sticky') return r;
-  return new DOMRect(r.x, r.y + rectOf(bar.parentElement).bottom - rectOf(bar).bottom, r.width, r.height);
+  const bar = el.closest('.setup-actions, .look-picker > .modal-actions');
+  const box = bar?.parentElement;
+  if (!box || getComputedStyle(bar).position !== 'sticky') return r;
+  const below = bar.matches('.modal-actions') ? box.scrollHeight - box.scrollTop - box.clientHeight : 0; // the dialog scrolls inside
+  return new DOMRect(r.x, r.y + rectOf(box).bottom + below - rectOf(bar).bottom, r.width, r.height);
 }
 /** The nearest of these in the direction of the arrow. */
 export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: Arrow): HTMLElement | undefined {

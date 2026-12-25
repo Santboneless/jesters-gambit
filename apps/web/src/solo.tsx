@@ -32,9 +32,21 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-/** `onExit`: to the home page. `onBack`: to the solo page. */
-export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
-  const [solo, setSolo] = useState<Solo | null>(null);
+/**
+ * The first game of somebody who has just arrived (D-143): two easy bots as in the tutorial, and rounds of one to five cards,
+ * about five minutes. You bid and lead first, so nobody has to be waited for.
+ */
+const FIRST = { bots: 2, rounds: 5, level: 'easy' } as const;
+function firstGame(): Solo {
+  const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
+  const players = [{ id: YOU, name: loadName() || 'You' }, ...names.slice(0, FIRST.bots).map((name, i) => ({ id: `bot${i + 1}`, name }))];
+  const config = createConfig({ playerCount: players.length, ...deckOptions({ ...DEFAULT_SETTINGS, rounds: FIRST.rounds }), firstDealer: FIRST.bots });
+  return { id: newGameId(), players, config, game: createGame({ players, config, seed: randomSeed() }), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
+}
+
+/** `onExit`: to the home page. `onBack`: to the solo page. `first`: starts with the first game instead of the settings. */
+export function SoloMode({ onExit, onBack, onRules, first = false }: { onExit: () => void; onBack: () => void; onRules: OpenRules; first?: boolean }) {
+  const [solo, setSolo] = useState<Solo | null>(() => (first ? firstGame() : null));
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
   const [paused, setPaused] = useState(false);
@@ -86,6 +98,7 @@ export function SoloMode({ onExit, onBack, onRules }: { onExit: () => void; onBa
       onAction={act}
       error={error}
       seatTags={tags}
+      record={{ id: solo.id, against: 'bots', bots: Object.values(solo.levels) }}
       menu={{
         title: `Free play vs ${solo.players.length - 1} bots`,
         onNewGame: restart,

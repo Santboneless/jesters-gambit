@@ -349,3 +349,48 @@ test('controller: options, numbers, sound and the long page of rules', async ({ 
   await press(page, 'right');
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
 });
+
+test('controller: a boss run, from the solo page to the first bid (D-134)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: 'Start a run' })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await press(page, 'right');
+  await expect(page.getByRole('region', { name: 'Boss run' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start a run' }).focus();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await press(page, 'bottom');
+  await setSpeed(page, FAST);
+  await expect(page.locator('button.bid').first()).toBeFocused({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
+});
+
+test('controller: the weekly challenge, from the solo page over its rules to the first bid (D-137)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: /^This week's challenge/ })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await setSpeed(page, FAST);
+  await expect(page.locator('.actionbar button:focus')).toBeVisible({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
+});

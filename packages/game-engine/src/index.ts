@@ -9,6 +9,8 @@ export * from './sim.ts';
 export * from './bot.ts';
 export * from './metrics.ts';
 export * from './stats.ts';
+export * from './achievements.ts';
+export * from './turningpoint.ts';
 export * from './extreme.ts';
 export * from './boss.ts';
 export * from './tutorial.ts';

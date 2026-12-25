@@ -1,0 +1,26 @@
+// The achievements on this device (D-131). Which there are, and what proves one, is decided in the engine (achievements.ts);
+// here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
+import { achieved, catchUp, readAchieved } from '@wizard/game-engine';
+import type { Achieved, AchievementId, Past } from '@wizard/game-engine';
+import { mostInARun } from './bossrun.ts';
+import { dailyStreak, load as loadDays } from './dailysaves.ts';
+import { storage } from './platform.ts';
+import { loadStats } from './stats.ts';
+import { loadProgress } from './story.ts';
+
+const KEY = 'jg-achievements';
+
+export const past = (): Past => ({ stats: loadStats(), story: loadProgress(), streak: dailyStreak(), days: Object.values(loadDays()).flatMap((d) => d.result ?? []), run: mostInARun() });
+
+/** Read again before every change, because another tab may have added something. It is a set, so nothing can count twice. */
+export function update(change: (a: Achieved) => Achieved): Achieved {
+  const before = readAchieved(storage.get(KEY));
+  const after = change(before);
+  if (after !== before) storage.set(KEY, JSON.stringify(after));
+  return after;
+}
+/** With what older saves prove. */
+export const loadAchieved = (p: Past = past()): Achieved => update((a) => catchUp(a, p));
+
+/** Which achievements this player has, for whatever they may open ("nine", "week" …; the list: ACHIEVEMENTS in the engine). */
+export const yourAchievements = (): AchievementId[] => achieved(loadAchieved());

@@ -2029,7 +2029,7 @@ const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR
 /** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
 async function jesterSays(page: Page, text: string) {
   const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
-  await expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+  await expect.poll(async () => flat(await page.locator('.coach-say .spoken').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
 }
 /** A move in a lesson, with the buttons of the table. */
 async function makeMove(page: Page, m: LessonMove) {
