@@ -5,6 +5,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { daysBefore } from '../apps/web/src/daily.ts';
+import { MIXES, mixOf } from '../apps/web/src/weekly.ts';
 import { WINDOWS, unreachable } from './reach.ts';
 import type { Ask } from './reach.ts';
 import { startServer } from './server.ts';
@@ -203,6 +205,23 @@ test('Sealed Fate with 3 to 5 players: the prediction, the trick, the results an
   }
   expect(wrong).toEqual([]);
 });
+
+// Nobody would see the last of them for months: each is played to its end now.
+for (let i = 0; i < MIXES.length; i++) {
+  const monday = daysBefore('2026-12-21', -7 * i);
+  test(`the weekly challenge from ${monday}, ${mixOf(monday).name}: the first round, the end, and nothing goes wrong between them`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const page = await openPage(browser);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const [y, m, d] = monday.split('-').map(Number) as [number, number, number];
+    await page.clock.setFixedTime(new Date(y, m - 1, d + 2, 21, 0)); // only the date: timers go on
+    await page.goto(`${server.url}/#weekly`);
+    await page.getByRole('button', { name: "Let's play" }).click();
+    expect(await look(page, mixOf(monday).name, 0, 1)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
 
 test('a boss battle: the bid panel, the damage and the verdict', async ({ browser }) => {
   test.setTimeout(120_000);

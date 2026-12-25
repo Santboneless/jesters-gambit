@@ -12,7 +12,8 @@ import type { Daily } from './daily.ts';
 import { load, loadPlayed, loadWeeks, save, saveWeeks, today } from './dailysaves.ts';
 import { TipList, ruleBadges } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
-import { shareText } from './sharetext.ts';
+import { desktop } from './platform.ts';
+import { linkFrom, shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
 import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
@@ -129,7 +130,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
   const first = useMemo(() => (over && !counts ? deal.resume(date, yourName(), deal.load()[date]).game : null), [over, counts, date]); // eslint-disable-line react-hooks/exhaustive-deps
   // With this day in it, which is written down only after this has been drawn.
   const streak = kind === 'daily' && result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
-  const text = over && result ? shareText(date, result, counts ? game : first, streak ? inARow(streak) : '', undefined, odd ? `${deal.label(date)}\n${mixTitle(odd)}` : undefined) : null;
+  const text = over && result ? shareText(date, result, counts ? game : first, streak ? inARow(streak) : '', desktop ? null : linkFrom(location), odd ? `${deal.label(date)}\n${mixTitle(odd)}` : undefined) : null;
   return (
     <>
     <GameTable

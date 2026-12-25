@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **Torvikat** has new things to play for (`night/features`, pull request 3: a run against all bosses, a weekly challenge, achievements with rewards, a result to share, the trick that decided a game) and works on more (`night/speed`, `night/rivals`, `night/calm-end`). **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (25 December): **Torvikat's** new things to play for (pull request 3: a run against all bosses, a weekly challenge, achievements with card backs and tablecloths, a result to share, the trick that decided a game, the first minutes, D-130 to D-144) are joined with chat and ranked play on `reasons-to-play`; he works on more (`night/speed`, `night/rivals`, `night/calm-end`). **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -33,6 +33,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 |---|---|---|---|---|
 | **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *CI* > newest run on `main` > Artifacts > `Jesters-Gambit-Windows` | S |
 | **TEST-15** | **Chat, emotes and ranked play** | An evening online: do you notice a message, is a bubble ever in the way, are the voices that read messages aloud nice or a nuisance? A ranked match from the search to the new rating, with friends and against bots | 2 to 4 people, some with sound | S |
+| **TEST-16** | **The new reasons to play** | A boss run until you lose, and this week's challenge: did you want another go? How long did they take? Do the achievements please you or get in the way at the end of a game? Watch the trick that decided a game: does it tell you something? | One person, an evening | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
@@ -69,6 +70,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
+| **NEW-15** | The new reasons to play in C# | Boss run, weekly challenge, achievements, card backs, streak and shared text, the deciding trick. Rules and saves are pure functions with tests (`bossrun.ts`, `weekly.ts`, `achievements.ts`, `streak.ts`); the save file is shared already. After ASK-8 | L |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 
@@ -95,6 +97,8 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 | **ASK-4** | The next theme: **Neon City** (night, rain, holograms), **Midnight Ball** (haunted, funny), **Sunken Kingdom** (under water) or **Royal Kitchen** (food at war)? |
 | **ASK-7** | Ranked play keeps its ratings in a file beside the rooms. The free server has no disk, so they are gone whenever it falls asleep. Is that fine for now, or shall they live somewhere else (Fly.io for a few cents a month, or a small free database)? |
 | **ASK-6** | Should your own chat messages be read aloud to you as well? And should the emotes be played by the Clockwork Court's own characters in its theme? |
+| **ASK-8** | Which of the new things to play for stay (TEST-16), and should the C# version get them too? |
+| **ASK-9** | Somebody who follows an invitation presses *Join* and then *I'm ready*. One button for both? (It would change D-026) |
 
 ## Only the owner (Santboneless)
 

@@ -33,8 +33,8 @@ export function DailyPanel({ onPlay, onWeekly }: { onPlay: () => void; onWeekly:
         <button className={result ? '' : 'primary'} onClick={onPlay} aria-label={result && `Today: ${resultText(result)}`}>
           {result ? `Today: ${pointsText(result)}` : saved?.moves.length ? 'Go on playing' : "Play today's deal"}
         </button>
-        <button className={result && !open?.result ? 'primary' : ''} onClick={onWeekly} aria-label={open?.result ? `This week: ${resultText(open.result)}` : open?.moves.length ? undefined : `This week's challenge: ${odd}`}>
-          {open?.result ? `Week: ${pointsText(open.result)}` : open?.moves.length ? 'Weekly: go on' : "This week's"}
+        <button className={result && !open?.result ? 'primary' : ''} onClick={onWeekly} aria-label={open?.result ? `This week: ${resultText(open.result)}` : open?.moves.length ? undefined : `Weekly challenge: ${odd}`}>
+          {open?.result ? `Week: ${pointsText(open.result)}` : open?.moves.length ? 'Weekly: go on' : 'Weekly challenge'}
         </button>
       </div>
     </section>

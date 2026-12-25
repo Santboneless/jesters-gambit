@@ -126,7 +126,7 @@ test('a won game earns a card back: chosen under Theme, it lies on the table, al
   expect(await saved(page, 'jg-back')).toBeNull();
 });
 
-test('without a choice nothing more is loaded; a choice that was not earned gives the theme\'s own', async ({ browser }) => {
+test('without a choice nothing more is loaded; a choice that was not earned gives the theme\'s own', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   const files: string[] = [];
   page.on('request', (r) => files.push(r.url()));

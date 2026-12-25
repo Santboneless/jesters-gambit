@@ -139,7 +139,7 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   await expect(plate(page, 'start').getByRole('img', { name: 'yours' })).toBeVisible();
 });
 
-test('older saves: what they prove is there at once, with how far you are, and no game takes it for its own', async ({ browser }) => {
+test('older saves: what they prove is there at once, with how far you are, and no game takes it for its own', { tag: '@quick' }, async ({ browser }) => {
   const stats = { bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] };
   const ctx = await profile(browser, { 'jg-stats': stats, 'jg-bosses': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
   const page = await newPage(ctx);

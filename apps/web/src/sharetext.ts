@@ -5,8 +5,12 @@ import type { GameState } from '@wizard/game-engine';
 import { YOU, bidMet, dayLabel, resultOf, resultText } from './daily.ts';
 import type { DailyResult } from './daily.ts';
 
-/** Where the game can be found. The game has no public address yet; once it does, put it here and it ends every text. */
-const LINK: string | null = null;
+/**
+ * Where friends find the game: the address this page came from, if everybody can open it. Not a table on somebody's own
+ * computer (no https there), and not the program's window, which has no address. So it needn't be written down here.
+ */
+export const linkFrom = (page: { protocol: string; hostname: string; origin: string }): string | null =>
+  page.protocol === 'https:' && page.hostname !== 'localhost' ? page.origin : null;
 
 /** 1 to 4. With as many points as somebody else you share the place, unless a dice duel decided the game. */
 export function placeOf(game: GameState): number {
@@ -20,7 +24,7 @@ const PLACES = ['1st', '2nd', '3rd', '4th'];
  * `game`: the finished game. Without it (its moves can't be read any more), or if it isn't the one that counted, the text
  * has only what was written down as the result. `streak`: "3 days in a row", or nothing. `of`: another name for the deal than its day.
  */
-export function shareText(date: string, result: DailyResult, game: GameState | null, streak = '', link = LINK, of = dayLabel(date)): string {
+export function shareText(date: string, result: DailyResult, game: GameState | null, streak = '', link: string | null = null, of = dayLabel(date)): string {
   const own = game?.phase === 'gameOver' ? resultOf(game) : null;
   const known = own && own.points === result.points && own.hits === result.hits ? game : null;
   const [points, bids] = resultText(result).split(', ') as [string, string];

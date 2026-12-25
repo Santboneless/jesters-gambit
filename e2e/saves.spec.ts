@@ -58,7 +58,7 @@ const OLD = {
   'jg-bossrun': { run: null, best: { bosses: 4, points: 512 }, last: { bosses: 2, points: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
-  test(`Solo and the statistics at ${width} x ${height}: Back is in sight without scrolling`, async ({ browser }) => {
+  test(`Solo and the statistics at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
     const page = await openPage(browser, OLD, width, height);
     for (const hash of ['#solo', '#stats']) {
       await page.goto(`${server.url}/${hash}`);
@@ -68,7 +68,7 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     // All four ways to play as well, with everything that can stand in their panels.
     await page.goto(`${server.url}/#solo`);
     await expect(page.getByText('Last: 2 bosses, 180 points')).toBeVisible();
-    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "Weekly challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }
 

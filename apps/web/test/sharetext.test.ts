@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { getPlayerView } from '@wizard/game-engine';
 import type { GameState } from '@wizard/game-engine';
 import { YOU, newDaily, nextStep, resultOf, yourMove } from '../src/daily.ts';
-import { placeOf, shareText } from '../src/sharetext.ts';
+import { linkFrom, placeOf, shareText } from '../src/sharetext.ts';
 
 const DAY = '2026-12-24';
 function finished(date: string): GameState {
@@ -51,7 +51,13 @@ describe('the text', () => {
     }
   });
 
-  test('no line for a streak of one day, and one for a link as soon as there is an address', () => {
+  test('the link is where the page came from, if friends can open it', () => {
+    const from = (url: string) => linkFrom(new URL(url));
+    assert.equal(from('https://game.example/#daily'), 'https://game.example');
+    for (const mine of ['http://127.0.0.1:3001/', 'http://192.168.1.20:3001/?room=ABCD', 'https://localhost:5173/', 'file:///index.html']) assert.equal(from(mine), null, mine);
+  });
+
+  test('no line for a streak of one day, and one for a link if there is an address', () => {
     assert.equal(shareText(DAY, result, game).split('\n').length, 3);
     assert.equal(shareText(DAY, result, game, '', 'https://example.com').split('\n').at(-1), 'https://example.com');
   });
