@@ -2,7 +2,7 @@
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
 import { applyAction, applyExtremeAction, chooseBotMove, chooseExtremeBotMove, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, extremeCurrentPlayer, getExtremeView, getPlayerView } from '@wizard/game-engine';
-import type { ExtremeAction, GameConfig, PlayerView } from '@wizard/game-engine';
+import type { ExtremeAction, Modifiers, PlayerView } from '@wizard/game-engine';
 import { cardWord, handWords, happened, result, sealsHappened, yourTurn, yourTurnWithSeals } from '../src/aloud.ts';
 import type { Names } from '../src/aloud.ts';
 
@@ -15,7 +15,8 @@ const PLAYERS = ['Ana', 'Ben', 'Cy', 'Di'].map((name, i) => ({ id: `p${i}`, name
 const YOU = 'p0';
 
 /** A whole game by bots: what Ana sees before and after every move. */
-function views(modifiers: GameConfig['modifiers'] = {}, seed = 5): PlayerView[] {
+function views(on: Partial<Modifiers> = {}, seed = 5): PlayerView[] {
+  const modifiers: Modifiers = { halfBlind: false, teams: false, sideBets: false, doubleEdge: false, doubleEdgeOnce: false, chaos: false, wild: false, ...on };
   let g = createGame({ players: PLAYERS, config: createConfig({ playerCount: 4, rounds: 6, modifiers, firstDealer: 0 }), seed });
   const rng = createRng(9);
   const all = [getPlayerView(g, YOU)];

@@ -224,7 +224,7 @@ export function TurnWheel({ players, actor, you, wait }: {
           width: `${slotW.toFixed(2)}px`,
           fontSize: `${lerp(label.now, label.side, t).toFixed(2)}px`,
           transform: `translate(-50%, ${(DROP_PX * Math.min(1, d * d)).toFixed(2)}px) rotate(${(MAX_TILT_DEG * Math.max(-1, Math.min(1, d))).toFixed(2)}deg) scale(${scale.toFixed(3)})`,
-          opacity: (1 - leave) * (0.7 + 0.3 * (1 - t)),
+          opacity: (1 - leave) * (0.88 + 0.12 * (1 - t)),
         } as CSSProperties;
         return (
           <span key={p.id} className={`tw-name ${isNow ? 'now' : ''} ${p.id === you ? 'me' : ''}`} style={style} title={p.name}>

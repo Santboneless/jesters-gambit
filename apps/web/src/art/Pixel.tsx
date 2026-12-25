@@ -35,10 +35,12 @@ export function mix(a: string, b: string, t: number): string {
   return `#${[1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint, --s0 deep). */
+/** So much ink for a word in these two colours: their dark tone alone is too light to be read on parchment (D-144). */
+const WORD_INK: Record<string, number> = { gold: 0.35, pearl: 0.25 };
+/** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint, --s0 deep, --sw words on parchment). */
 export function suitVars(suit: Suit): CSSProperties {
   const c = suitColours(suit);
-  return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint, '--s0': mix(c.dark, '#140c22', 0.5) } as CSSProperties;
+  return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint, '--s0': mix(c.dark, '#140c22', 0.5), '--sw': mix(c.dark, '#1d1622', WORD_INK[ART_SUIT[suit]] ?? 0) } as CSSProperties;
 }
 
 const SUIT_FILL: Record<string, string> = { S: 'var(--s)', s: 'var(--sd)', L: 'var(--sl)' };
