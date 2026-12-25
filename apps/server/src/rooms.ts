@@ -5,8 +5,7 @@
 // - Rooms live in memory. Restarting the server ends all games.
 // - Joining is only possible in the lobby; during a game, a player can come back with
 //   their session token (automatic after a refresh) or by joining with the same name
-//   while their seat is disconnected (e.g. switched device). After a lost line that takes SEAT_HELD_MS, so that
-//   nobody gets the seat while its player is on the way back; whoever left by the menu can come back at once (D-129).
+//   while their seat is disconnected (e.g. switched device).
 // - A disconnected player keeps their seat. When it is their turn, the game waits
 //   STAND_IN_AFTER_MS, then a medium bot plays for them until they come back (D-020).
 //   The host can always end the game (back to lobby). A host who leaves during a game, or is away for LOBBY_GRACE_MS,
@@ -16,7 +15,8 @@
 //   and must rename before they can get ready. The host can only start when every human is
 //   ready. Renaming is only possible in the lobby (names are fixed during a game, which also
 //   keeps "rejoin with the same name" unambiguous).
-// - Lobby players who stay disconnected for LOBBY_GRACE_MS while somebody else is there are removed.
+// - Lobby players who stay disconnected for LOBBY_GRACE_MS are removed. The room stays, also without any seat, so that
+//   the invitation goes on working (D-129); whoever comes first is its host.
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
@@ -66,8 +66,6 @@ import type {
 } from '@wizard/shared-types';
 
 export const LOBBY_GRACE_MS = 60_000;
-/** So long nobody gets a seat by its name after a lost line: a page has tried four times by then, and no bot has played yet. */
-export const SEAT_HELD_MS = 10_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
 /** Error reports logged per connection; more are ignored. */
@@ -93,8 +91,6 @@ type Seat = {
   ready: boolean;
   /** Rounds of this game in which a bot stood in for them (D-110). */
   botRounds: number[];
-  /** They left the running game by the menu, and didn't only lose the line. */
-  left?: boolean;
   /** The end of a game that they were away for, until they are back (D-129). */
   missed?: ServerMessage;
 };
@@ -402,10 +398,9 @@ export class RoomManager {
   sweep(): void {
     const t = this.now();
     for (const room of [...this.rooms.values()]) {
-      // Nobody waits for anybody in an empty lobby: the seats and the invitation stay as long as the room.
-      if (room.status === 'lobby' && room.emptySince === null) {
+      if (room.status === 'lobby') {
         const stale = room.seats.filter((s) => s.disconnectedAt !== null && t - s.disconnectedAt > LOBBY_GRACE_MS);
-        for (const seat of stale) this.removeSeat(room, seat);
+        for (const seat of stale) this.removeSeat(room, seat, true);
       }
       const host = room.seats.find((s) => s.id === room.hostId);
       if (room.status === 'inGame' && host && host.disconnectedAt !== null && t - host.disconnectedAt > LOBBY_GRACE_MS && this.passHost(room)) this.broadcastRoom(room);
@@ -420,7 +415,6 @@ export class RoomManager {
   private create(client: Client, rawName: string): void {
     const name = cleanName(rawName);
     if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
-    if (this.rooms.size >= MAX_ROOMS) this.dropEmptiest();
     if (this.rooms.size >= MAX_ROOMS) return sendError(client, 'SERVER_FULL', 'too many rooms, try later');
     this.detach(client);
     const code = this.newCode();
@@ -463,8 +457,6 @@ export class RoomManager {
       // Reclaim a disconnected seat by name (e.g. after switching device).
       const seat = room.seats.find((s) => !s.bot && s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
       if (!seat) return sendError(client, 'GAME_IN_PROGRESS', 'a game is in progress in this room');
-      const wait = seat.left ? 0 : (seat.disconnectedAt ?? 0) + SEAT_HELD_MS - this.now();
-      if (wait > 0) return sendError(client, 'GAME_IN_PROGRESS', `${seat.name} has only just lost the connection. If that is you, try again in ${Math.ceil(wait / 1000)} seconds`);
       this.byToken.delete(seat.token);
       seat.token = newToken();
       this.log(`[${room.code}] ${name} reclaimed their seat`);
@@ -474,6 +466,7 @@ export class RoomManager {
     if (room.seats.length >= MAX_PLAYERS) return sendError(client, 'ROOM_FULL', `rooms hold up to ${MAX_PLAYERS} players`);
     // Same name as someone already here? They still join; the clash is shown and must be resolved.
     const seat = this.newSeat(name);
+    if (!room.seats.some((s) => !s.bot)) room.hostId = seat.id;
     room.seats.push(seat);
     this.log(`[${room.code}] ${seat.name} joined (${room.seats.length})`);
     this.attach(client, room, seat);
@@ -510,7 +503,6 @@ export class RoomManager {
     } else {
       // Mid-game the seat stays (the game cannot continue without it); it shows as disconnected.
       ctx.seat.disconnectedAt = this.now();
-      ctx.seat.left = true;
       // Nor does a tab whose line is down just now sit down again by itself.
       this.byToken.delete(ctx.seat.token);
       ctx.seat.token = newToken();
@@ -791,11 +783,8 @@ export class RoomManager {
 
   private attach(client: Client, room: Room, seat: Seat): void {
     this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
-    // The first one back in an empty lobby: from now on somebody waits for the others.
-    if (room.status === 'lobby' && room.emptySince !== null) for (const s of room.seats) if (s.disconnectedAt !== null) s.disconnectedAt = this.now();
     seat.clients.add(client);
     seat.disconnectedAt = null;
-    seat.left = false;
     const wasStoodIn = seat.standIn;
     seat.standIn = false;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
@@ -834,7 +823,8 @@ export class RoomManager {
     return ctx;
   }
 
-  private removeSeat(room: Room, seat: Seat): void {
+  /** `keep`: the room stays when nobody is left in it. */
+  private removeSeat(room: Room, seat: Seat, keep = false): void {
     room.seats = room.seats.filter((s) => s !== seat);
     this.byToken.delete(seat.token);
     for (const c of seat.clients) {
@@ -842,8 +832,9 @@ export class RoomManager {
       c.send({ t: 'left' });
     }
     this.log(`[${room.code}] ${seat.name} left`);
-    if (!room.seats.some((s) => !s.bot)) return this.deleteRoom(room);
-    if (room.hostId === seat.id) {
+    const people = room.seats.some((s) => !s.bot);
+    if (!people && !keep) return this.deleteRoom(room);
+    if (people && room.hostId === seat.id) {
       const next = room.seats.find((s) => !s.bot && s.clients.size > 0) ?? room.seats.find((s) => !s.bot)!;
       room.hostId = next.id;
     }
@@ -856,13 +847,6 @@ export class RoomManager {
     const next = room.seats.find((s) => !s.bot && s.clients.size > 0);
     if (next) room.hostId = next.id;
     return next !== undefined;
-  }
-
-  /** The server is full: the room that nobody has been in for longest goes, unless its people may be back in a moment. */
-  private dropEmptiest(): void {
-    let oldest: Room | null = null;
-    for (const r of this.rooms.values()) if (r.emptySince !== null && (!oldest || r.emptySince < oldest.emptySince!)) oldest = r;
-    if (oldest && this.now() - oldest.emptySince! > LOBBY_GRACE_MS) this.deleteRoom(oldest);
   }
 
   private deleteRoom(room: Room): void {

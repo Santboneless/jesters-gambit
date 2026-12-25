@@ -60,7 +60,12 @@ export class FileStore {
   changed(): void {
     if (this.timer) return;
     const pause = Math.min(this.opts.delayMs ?? 300, 20 * this.wrote.ms);
-    this.timer = setTimeout(() => this.flush(), Math.max(0, this.wrote.at + pause - performance.now()));
+    this.timer = setTimeout(() => {
+      const from = performance.now();
+      this.flush();
+      const at = performance.now();
+      this.wrote = { at, ms: at - from };
+    }, Math.max(0, this.wrote.at + pause - performance.now()));
     this.timer.unref?.();
   }
 
@@ -68,7 +73,6 @@ export class FileStore {
   flush(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
-    const from = performance.now();
     const data: StoreFile = { version: VERSION, savedAt: new Date().toISOString(), rooms: this.snapshot() };
     try {
       mkdirSync(dirname(this.path), { recursive: true });
@@ -77,7 +81,5 @@ export class FileStore {
     } catch (e) {
       this.opts.log?.(`could not save rooms: ${(e as Error).message}`);
     }
-    const at = performance.now();
-    this.wrote = { at, ms: at - from };
   }
 }

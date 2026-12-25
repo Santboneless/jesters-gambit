@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PlayerView } from '@wizard/game-engine';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
-import { EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, MAX_ROOMS, RoomManager, SEAT_HELD_MS, parseMessage } from '../src/rooms.ts';
+import { EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, RoomManager, parseMessage } from '../src/rooms.ts';
 import type { Client } from '../src/rooms.ts';
 import { startServer } from '../src/server.ts';
 import { FileStore } from '../src/store.ts';
@@ -172,22 +172,6 @@ describe('leaving and coming back', () => {
     assert.deepEqual([second.count('left'), second.last('error')?.code], [1, 'LEFT_ELSEWHERE']);
     assert.deepEqual(lobby.people[0]!.names, ['Ana']);
   });
-
-  test('a line that drops for a moment does not give the seat to somebody who types the name', () => {
-    const { mgr, people, code } = table(3, 3);
-    const ben = people[1]!;
-    mgr.disconnect(ben);
-    clock += 500;
-    const other = joins(mgr, code, 'Ben');
-    assert.equal(other.last('error')!.code, 'GAME_IN_PROGRESS');
-    assert.match(other.last('error')!.message, /10 seconds/);
-    assert.ok(back(mgr, ben.token).view, 'Ben is back in the seat');
-    // On another device, when the first one stays away.
-    const again = people[2]!;
-    mgr.disconnect(again);
-    clock += SEAT_HELD_MS;
-    assert.ok(joins(mgr, code, 'Cem').view);
-  });
 });
 
 describe('the host', () => {
@@ -224,23 +208,30 @@ describe('the host', () => {
 });
 
 describe('rooms without anybody', () => {
-  test('a new room stays while its host is away to send the link, and so does the seat', () => {
+  test('the invitation to a new room works although its host was away for a minute; the seat itself is gone (D-012)', () => {
     const { mgr, people, code } = table(1);
-    mgr.disconnect(people[0]!);
-    clock += 10 * 60_000;
+    const ana = people[0]!;
+    mgr.handle(ana, { t: 'settings', settings: { ...ana.room.settings, rounds: 7 } });
+    mgr.handle(ana, { t: 'addBot', level: 'easy' });
+    mgr.disconnect(ana);
+    clock += LOBBY_GRACE_MS + 1;
     mgr.sweep();
     assert.equal(mgr.roomCount, 1);
-    // A friend is there first: from now on somebody waits, and the host has the usual minute.
-    const ben = joins(mgr, code, 'Ben');
-    clock += LOBBY_GRACE_MS - 1;
-    mgr.sweep();
-    assert.deepEqual(ben.names, ['Ana', 'Ben']);
-    assert.equal(back(mgr, people[0]!.token).host, 'Ana');
+    // Also after a restart.
+    const next = manager();
+    assert.deepEqual(next.restore(JSON.parse(JSON.stringify(mgr.snapshot()))), []);
+    const ben = joins(next, code, 'Ben');
+    assert.deepEqual([ben.host, ben.names.length, ben.room.settings.rounds], ['Ben', 2, 7]);
+    assert.equal(back(next, ana.token).last('error')!.code, 'SESSION_EXPIRED');
+    const again = joins(next, code, 'Ana');
+    assert.deepEqual([again.host, again.names.length], ['Ben', 3]);
     // Nobody ever comes: it goes after the time for empty rooms.
+    clock += EMPTY_ROOM_TTL_MS;
+    mgr.sweep();
+    assert.equal(mgr.roomCount, 0);
+    // Whoever closes it by leaving closes it at once.
     const alone = table(1);
-    alone.mgr.disconnect(alone.people[0]!);
-    clock += EMPTY_ROOM_TTL_MS + 1;
-    alone.mgr.sweep();
+    alone.mgr.handle(alone.people[0]!, { t: 'leave' });
     assert.equal(alone.mgr.roomCount, 0);
   });
 
@@ -264,24 +255,6 @@ describe('rooms without anybody', () => {
     clock += EMPTY_ROOM_TTL_MS;
     third.sweep();
     assert.equal(third.roomCount, 1);
-  });
-
-  test('when there are too many rooms, the one that has been empty longest makes room', () => {
-    timers = [];
-    const mgr = manager();
-    const hosts = Array.from({ length: MAX_ROOMS }, () => new Page());
-    for (const h of hosts) mgr.handle(h, { t: 'create', name: 'Ana' });
-    const late = () => { const p = new Page(); mgr.handle(p, { t: 'create', name: 'Late' }); return p; };
-    assert.equal(late().last('error')!.code, 'SERVER_FULL', 'somebody sits in every one of them');
-    mgr.disconnect(hosts[7]!);
-    clock += 1000;
-    mgr.disconnect(hosts[8]!);
-    assert.equal(late().last('error')!.code, 'SERVER_FULL', 'they may be back in a moment');
-    clock += LOBBY_GRACE_MS;
-    assert.ok(late().last('joined'));
-    assert.equal(back(mgr, hosts[7]!.token).last('error')!.code, 'SESSION_EXPIRED');
-    assert.ok(back(mgr, hosts[8]!.token).last('joined'));
-    assert.equal(mgr.roomCount, MAX_ROOMS);
   });
 });
 
