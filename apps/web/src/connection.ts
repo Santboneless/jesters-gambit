@@ -1,7 +1,7 @@
 // WebSocket connection with automatic reconnect + session resume.
 import { WS_PATH } from '@wizard/shared-types';
 import type { ClientMessage, ServerMessage } from '@wizard/shared-types';
-import { desktop, storage } from './platform.ts';
+import { desktop, storage, tabStorage } from './platform.ts';
 
 export type ConnectionStatus = 'connecting' | 'open' | 'reconnecting';
 
@@ -10,17 +10,27 @@ const NAME_KEY = 'wizard.name';
 
 export type StoredSession = { token: string; code: string };
 
-export function loadSession(): StoredSession | null {
+// Every tab keeps its own seat (D-129). The browser remembers the last one of all tabs, for a tab that is new.
+const read = (from: { get(key: string): string | null }): StoredSession | null => {
   try {
-    const raw = storage.get(SESSION_KEY);
+    const raw = from.get(SESSION_KEY);
     return raw ? (JSON.parse(raw) as StoredSession) : null;
   } catch {
     return null;
   }
-}
+};
+export const loadSession = (): StoredSession | null => read(tabStorage) ?? read(storage);
 export function saveSession(s: StoredSession | null): void {
-  if (s) storage.set(SESSION_KEY, JSON.stringify(s));
-  else storage.remove(SESSION_KEY);
+  if (s) {
+    // Coming back to it after a lost line or a reload doesn't make it the last one again.
+    if (read(tabStorage)?.token !== s.token || !read(storage)) storage.set(SESSION_KEY, JSON.stringify(s));
+    tabStorage.set(SESSION_KEY, JSON.stringify(s));
+    return;
+  }
+  // The seat of another tab stays.
+  const mine = loadSession();
+  tabStorage.remove(SESSION_KEY);
+  if (read(storage)?.token === mine?.token) storage.remove(SESSION_KEY);
 }
 export const loadName = (): string => storage.get(NAME_KEY) ?? '';
 export const saveName = (name: string): void => storage.set(NAME_KEY, name);
@@ -63,8 +73,17 @@ export function readLink(text: string): { server: GameServer; code: string } | n
   }
 }
 
+/** The server says something every 25 seconds. After this long without a word the line is dead, even if nobody has said so (as in Connection.cs). */
+const SILENCE_MS = 75_000;
+/** A free server that sleeps takes up to a minute to wake up. */
+const PATIENCE_MS = 90_000;
+
 export class GameConnection {
   private ws: WebSocket | null = null;
+  /** What leads back to the seat of this tab. */
+  private token: string | null = loadSession()?.token ?? null;
+  /** When something came last, or the try began. */
+  private heardAt = 0;
   private retry = 0;
   private stopped = false;
   private timer: ReturnType<typeof setTimeout> | null = null;
@@ -78,9 +97,16 @@ export class GameConnection {
     this.onMessage = onMessage;
     this.onStatus = onStatus;
     this.connect();
+    // Asked by the clock on the wall, not by a timer of 75 seconds: that one stands still while a laptop sleeps.
+    this.watch = setInterval(() => {
+      const quiet = Date.now() - this.heardAt;
+      if (this.ws?.readyState === WebSocket.OPEN ? quiet > SILENCE_MS : this.ws?.readyState === WebSocket.CONNECTING && quiet > PATIENCE_MS) this.lost();
+    }, 5000);
     window.addEventListener('error', this.onError);
     window.addEventListener('unhandledrejection', this.onRejection);
   }
+
+  private readonly watch: ReturnType<typeof setInterval>;
 
   // Error reporting (O02): uncaught errors go to the server log (the message only, no page data).
   private reported = 0;
@@ -96,8 +122,14 @@ export class GameConnection {
     return true;
   }
 
+  /** The seat is given up: the next line doesn't lead back to it. */
+  forget(): void {
+    this.token = null;
+  }
+
   close(): void {
     this.stopped = true;
+    clearInterval(this.watch);
     window.removeEventListener('error', this.onError);
     window.removeEventListener('unhandledrejection', this.onRejection);
     if (this.timer) clearTimeout(this.timer);
@@ -107,15 +139,17 @@ export class GameConnection {
   private connect(): void {
     const ws = new WebSocket(this.url);
     this.ws = ws;
+    this.heardAt = Date.now();
     this.onStatus(this.retry === 0 ? 'connecting' : 'reconnecting');
 
     ws.onopen = () => {
       this.retry = 0;
+      this.heardAt = Date.now();
       this.onStatus('open');
-      const session = loadSession();
-      if (session) this.send({ t: 'resume', token: session.token });
+      if (this.token) this.send({ t: 'resume', token: this.token });
     };
     ws.onmessage = (ev) => {
+      this.heardAt = Date.now();
       let msg: ServerMessage;
       try {
         msg = JSON.parse(String(ev.data)) as ServerMessage;
@@ -125,13 +159,24 @@ export class GameConnection {
       // Keep-alive (B1): answer the server's ping, so free hosts that only count inbound
       // messages (Render) see an open game as activity and don't put the server to sleep.
       if (msg.t === 'ping') this.send({ t: 'pong' });
+      if (msg.t === 'joined') this.token = msg.token;
+      if (msg.t === 'left') this.token = null;
       this.onMessage(msg);
     };
-    ws.onclose = () => {
-      if (this.stopped) return;
-      this.onStatus('reconnecting');
-      const delay = Math.min(5000, 500 * 2 ** this.retry++);
-      this.timer = setTimeout(() => this.connect(), delay);
-    };
+    ws.onclose = () => this.lost();
+  }
+
+  private lost(): void {
+    if (this.stopped) return;
+    const ws = this.ws;
+    if (ws) {
+      // A dead line may take minutes to close: nobody waits for that, and nothing it still says counts.
+      ws.onopen = ws.onmessage = ws.onclose = null;
+      ws.close();
+    }
+    this.ws = null;
+    this.onStatus('reconnecting');
+    const delay = Math.min(5000, 500 * 2 ** this.retry++);
+    this.timer = setTimeout(() => this.connect(), delay);
   }
 }

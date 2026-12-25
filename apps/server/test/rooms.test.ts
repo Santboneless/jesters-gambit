@@ -6,7 +6,7 @@ import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { LOBBY_GRACE_MS, RoomManager, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
-import { DEFAULT_SETTINGS } from '@wizard/shared-types';
+import { DEFAULT_SETTINGS, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import { FileStore } from '../src/store.ts';
 import type { Client, GameRecord } from '../src/rooms.ts';
 
@@ -397,6 +397,7 @@ describe('game over the wire', () => {
     startGame(mgr, clients);
     const hand = clients[2]!.view!.hand;
     mgr.disconnect(clients[2]!);
+    clock += STAND_IN_AFTER_MS; // before that the seat waits for whoever lost it (D-129, badlines.test.ts)
     const phone = new FakeClient();
     mgr.handle(phone, { t: 'join', code, name: 'p3' });
     assert.deepEqual(phone.view!.hand, hand);

@@ -84,8 +84,8 @@ public sealed class Net(App app) {
         Hang();
         Connect(origin, null);
     }
-    /// <summary>Every move has a name of its own, so that the server takes none twice.</summary>
-    public void Move(Move m, Player[] players) => Send(Wire.Act($"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{moves++:x}-{Random.Shared.Next(0x10000):x}", m, players));
+    /// <summary>Every move has a name of its own, so that the server takes none twice. `step`: of the table that you see.</summary>
+    public void Move(Move m, Player[] players, string? step) => Send(Wire.Act($"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{moves++:x}-{Random.Shared.Next(0x10000):x}", m, players, step));
     /// <summary>The program ends; the seat stays.</summary>
     public void Close() => line?.Finish();
     /// <summary>Whether it is on its way.</summary>
@@ -111,6 +111,7 @@ public sealed class Net(App app) {
             case Said.RoomIs r: Room = r.Room; break;
             case Said.Lost: stale = true; Upsets++; break;
             case Said.GameIs g: Shown(g); break;
+            case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); break;
             case Said.Left: app.Save[SessionKey] = null; Forget(); break;
             case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
             case Said.Refused r: Upsets++; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
@@ -121,6 +122,7 @@ public sealed class Net(App app) {
         }
     }
     static string Whole(string why) => why.Length > 0 ? $"{char.ToUpperInvariant(why[0])}{why[1..]}" : "The server says no.";
+    Opponents Against => Room?.Players.Any(p => p.Bot is null && p.Id != Me) == true ? Opponents.People : Opponents.Bots;
     void Shown(Said.GameIs next) {
         (Game, HeardAt, stale) = (next.Game is null && !next.Extreme ? null : next, app.Ui.Now, false);
         if (next.Game is not { } g) { (table, counter) = (null, null); app.Call(false); return; }
@@ -128,7 +130,7 @@ public sealed class Net(App app) {
         // Your statistics (D-110): here, not at the table, which rests while the window is minimised.
         if (next.Id is null) return;
         if (counter?.Id != next.Id) counter = new(app, Opponents.People, next.Id);
-        counter.Against = Room?.Players.Any(p => p.Bot is null && p.Id != Me) == true ? Opponents.People : Opponents.Bots;
+        counter.Against = Against;
         counter.BotRounds = next.BotRounds;
         counter.Look(g, next.You, g.Phase == Phase.GameOver ? g.Winner == next.You : null);
     }

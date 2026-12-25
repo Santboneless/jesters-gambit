@@ -5,16 +5,18 @@
 // - Rooms live in memory. Restarting the server ends all games.
 // - Joining is only possible in the lobby; during a game, a player can come back with
 //   their session token (automatic after a refresh) or by joining with the same name
-//   while their seat is disconnected (e.g. switched device).
+//   while their seat is disconnected (e.g. switched device). After a lost line that takes STAND_IN_AFTER_MS, so that
+//   nobody gets the seat while its player is on the way back; whoever left by the menu can come back at once (D-129).
 // - A disconnected player keeps their seat. When it is their turn, the game waits
 //   STAND_IN_AFTER_MS, then a medium bot plays for them until they come back (D-020).
-//   The host can always end the game (back to lobby).
+//   The host can always end the game (back to lobby). A host who leaves during a game, or is away for LOBBY_GRACE_MS,
+//   hands the role to somebody who is there.
 // - The host can add computer players ("bots", easy/medium/hard) in the lobby.
 // - Names: two players may join with the same name, but the later one is flagged (nameTaken)
 //   and must rename before they can get ready. The host can only start when every human is
 //   ready. Renaming is only possible in the lobby (names are fixed during a game, which also
 //   keeps "rejoin with the same name" unambiguous).
-// - Lobby players who stay disconnected for LOBBY_GRACE_MS are removed.
+// - Lobby players who stay disconnected for LOBBY_GRACE_MS while somebody else is there are removed.
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
 
 import { randomBytes, randomInt } from 'node:crypto';
@@ -89,6 +91,10 @@ type Seat = {
   ready: boolean;
   /** Rounds of this game in which a bot stood in for them (D-110). */
   botRounds: number[];
+  /** They left the running game by the menu, and didn't only lose the line. */
+  left?: boolean;
+  /** The end of a game that they were away for, until they are back (D-129). */
+  missed?: ServerMessage;
 };
 
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
@@ -176,6 +182,8 @@ export type RoomSnapshot = {
   gameId?: string | null;
   /** The round break was running: the next round is dealt again after a fresh break. */
   roundBreak: boolean;
+  /** For how long nobody has been there. Not the time of day: the hours in which the server is off don't count. */
+  emptyMs?: number;
   seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[] }[];
 };
 
@@ -217,6 +225,9 @@ function damageOf(snap: RoomSnapshot): string | null {
     return (e as Error).message;
   }
 }
+
+/** Names a moment of the game: another one as soon as somebody has moved. */
+const stepOf = (g: AnyGame): string => (isExtreme(g) ? extremeKey(g, actorOf(g)) : turnKey(g, actorOf(g)));
 
 /** Runs `fn` after `ms`; returns a cancel function. Replaceable in tests. */
 export type Scheduler = (fn: () => void, ms: number) => () => void;
@@ -269,6 +280,7 @@ export class RoomManager {
       game: r.game,
       gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
+      emptyMs: r.emptySince === null ? 0 : this.now() - r.emptySince,
       seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds })),
     }));
   }
@@ -304,7 +316,7 @@ export class RoomManager {
           disconnectedAt: s.bot ? null : t,
           standIn: false,
         })),
-        emptySince: t,
+        emptySince: t - (snap.emptyMs ?? 0),
         nextRoundAt: null,
         cancelNextRound: null,
         cancelBot: null,
@@ -344,7 +356,7 @@ export class RoomManager {
       case 'backToLobby':
         return this.backToLobby(client);
       case 'action':
-        return this.action(client, msg.actionId, msg.action);
+        return this.action(client, msg.actionId, msg.action, msg.step);
       case 'rename':
         return this.rename(client, msg.name);
       case 'ready':
@@ -388,10 +400,13 @@ export class RoomManager {
   sweep(): void {
     const t = this.now();
     for (const room of [...this.rooms.values()]) {
-      if (room.status === 'lobby') {
+      // Nobody waits for anybody in an empty lobby: the seats and the invitation stay as long as the room.
+      if (room.status === 'lobby' && room.emptySince === null) {
         const stale = room.seats.filter((s) => s.disconnectedAt !== null && t - s.disconnectedAt > LOBBY_GRACE_MS);
         for (const seat of stale) this.removeSeat(room, seat);
       }
+      const host = room.seats.find((s) => s.id === room.hostId);
+      if (room.status === 'inGame' && host && host.disconnectedAt !== null && t - host.disconnectedAt > LOBBY_GRACE_MS && this.passHost(room)) this.broadcastRoom(room);
       if (this.rooms.has(room.code) && room.emptySince !== null && t - room.emptySince > EMPTY_ROOM_TTL_MS) {
         this.deleteRoom(room);
       }
@@ -403,6 +418,7 @@ export class RoomManager {
   private create(client: Client, rawName: string): void {
     const name = cleanName(rawName);
     if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
+    if (this.rooms.size >= MAX_ROOMS) this.dropEmptiest();
     if (this.rooms.size >= MAX_ROOMS) return sendError(client, 'SERVER_FULL', 'too many rooms, try later');
     this.detach(client);
     const code = this.newCode();
@@ -445,6 +461,8 @@ export class RoomManager {
       // Reclaim a disconnected seat by name (e.g. after switching device).
       const seat = room.seats.find((s) => !s.bot && s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
       if (!seat) return sendError(client, 'GAME_IN_PROGRESS', 'a game is in progress in this room');
+      const wait = seat.left ? 0 : (seat.disconnectedAt ?? 0) + STAND_IN_AFTER_MS - this.now();
+      if (wait > 0) return sendError(client, 'GAME_IN_PROGRESS', `${seat.name} has only just lost the connection. If that is you, try again in ${Math.ceil(wait / 1000)} seconds`);
       this.byToken.delete(seat.token);
       seat.token = newToken();
       this.log(`[${room.code}] ${name} reclaimed their seat`);
@@ -478,11 +496,23 @@ export class RoomManager {
     client.send({ t: 'left' });
     if (!ctx) return;
     ctx.seat.clients.delete(client);
+    // Leaving counts for all of their tabs and devices: one left open would hold the seat, and the table would wait for it.
+    for (const c of ctx.seat.clients) {
+      this.byClient.delete(c);
+      c.send({ t: 'left' });
+      sendError(c, 'LEFT_ELSEWHERE', 'you left this room in another window');
+    }
+    ctx.seat.clients.clear();
     if (ctx.room.status === 'lobby') {
       this.removeSeat(ctx.room, ctx.seat);
     } else {
       // Mid-game the seat stays (the game cannot continue without it); it shows as disconnected.
-      if (ctx.seat.clients.size === 0) ctx.seat.disconnectedAt = this.now();
+      ctx.seat.disconnectedAt = this.now();
+      ctx.seat.left = true;
+      // Nor does a tab whose line is down just now sit down again by itself.
+      this.byToken.delete(ctx.seat.token);
+      ctx.seat.token = newToken();
+      if (ctx.room.hostId === ctx.seat.id) this.passHost(ctx.room);
       this.touchEmpty(ctx.room);
       this.broadcastRoom(ctx.room);
       this.scheduleBot(ctx.room);
@@ -613,6 +643,9 @@ export class RoomManager {
     if (!ctx) return;
     this.clearRoundBreak(ctx.room);
     for (const s of ctx.room.seats) {
+      if (ctx.room.game && ctx.room.gameId && !s.bot && s.clients.size === 0) {
+        s.missed = { t: 'missed', view: viewOf(ctx.room.game, s.id), gameId: ctx.room.gameId, botRounds: s.botRounds };
+      }
       s.standIn = false;
       s.ready = s.bot !== null;
     }
@@ -623,7 +656,7 @@ export class RoomManager {
     this.broadcastGame(ctx.room);
   }
 
-  private action(client: Client, actionId: string, action: ClientAction): void {
+  private action(client: Client, actionId: string, action: ClientAction, step?: string): void {
     const ctx = this.context(client);
     if (!ctx) return sendError(client, 'NOT_IN_ROOM', 'join a room first', actionId);
     const { room, seat } = ctx;
@@ -632,6 +665,9 @@ export class RoomManager {
     if (seat.recentActionIds.includes(actionId)) return; // duplicate (e.g. resent after reconnect)
     seat.recentActionIds.push(actionId);
     if (seat.recentActionIds.length > 50) seat.recentActionIds.shift();
+
+    // Meant for an earlier table (a second click before the answer to the first): the picture of this one is on its way.
+    if (step !== undefined && step !== stepOf(room.game)) return this.log(`[${room.code}] ignored ${action.type} from ${seat.name}: too late`);
 
     const result = applyAny(room.game, { ...action, playerId: seat.id } as Action | ExtremeAction);
     if (!result.ok) {
@@ -753,8 +789,11 @@ export class RoomManager {
 
   private attach(client: Client, room: Room, seat: Seat): void {
     this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
+    // The first one back in an empty lobby: from now on somebody waits for the others.
+    if (room.status === 'lobby' && room.emptySince !== null) for (const s of room.seats) if (s.disconnectedAt !== null) s.disconnectedAt = this.now();
     seat.clients.add(client);
     seat.disconnectedAt = null;
+    seat.left = false;
     const wasStoodIn = seat.standIn;
     seat.standIn = false;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
@@ -763,6 +802,8 @@ export class RoomManager {
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
     this.broadcastRoom(room);
     client.send(this.gameMessage(room, seat));
+    if (seat.missed) client.send(seat.missed);
+    delete seat.missed;
     this.scheduleBot(room); // cancels a pending stand-in move for this player
   }
 
@@ -806,6 +847,20 @@ export class RoomManager {
     }
     this.touchEmpty(room);
     this.broadcastRoom(room);
+  }
+
+  /** The host is gone during a game: somebody who is here takes over, or nobody could start another one (D-129). */
+  private passHost(room: Room): boolean {
+    const next = room.seats.find((s) => !s.bot && s.clients.size > 0);
+    if (next) room.hostId = next.id;
+    return next !== undefined;
+  }
+
+  /** The server is full: the room that nobody has been in for longest goes, unless its people may be back in a moment. */
+  private dropEmptiest(): void {
+    let oldest: Room | null = null;
+    for (const r of this.rooms.values()) if (r.emptySince !== null && (!oldest || r.emptySince < oldest.emptySince!)) oldest = r;
+    if (oldest && this.now() - oldest.emptySince! > LOBBY_GRACE_MS) this.deleteRoom(oldest);
   }
 
   private deleteRoom(room: Room): void {
@@ -869,6 +924,7 @@ export class RoomManager {
       view: room.game ? viewOf(room.game, seat.id) : null,
       ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
       ...(room.game && room.gameId ? { gameId: room.gameId, botRounds: seat.botRounds } : {}),
+      ...(room.game ? { step: stepOf(room.game) } : {}),
     };
   }
 
@@ -1020,6 +1076,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     }
     case 'action': {
       if (!isStr(o.actionId, 64) || o.actionId.length === 0) return null;
+      if (o.step !== undefined && !isStr(o.step)) return null;
       const a = o.action as Record<string, unknown> | undefined;
       if (!a || typeof a !== 'object') return null;
       let action: ClientAction | null = null;
@@ -1044,7 +1101,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
         }
       }
       else if (a.type === 'chooseTrump' && ALL_SUITS.includes(a.suit as Suit)) action = { type: 'chooseTrump', suit: a.suit as Suit };
-      return action ? { t: 'action', actionId: o.actionId, action } : null;
+      return action ? { t: 'action', actionId: o.actionId, action, ...(o.step !== undefined ? { step: o.step } : {}) } : null;
     }
     default:
       return null;

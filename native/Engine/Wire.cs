@@ -37,7 +37,12 @@ public abstract record Said {
     public sealed record Joined(string Code, string You, string Token) : Said;
     public sealed record RoomIs(RoomView Room) : Said;
     /// <summary>`Game`: null in the lobby, and in Sealed Fate. `NextRound`: ms until the next round is dealt. `Id` and `BotRounds` are for your statistics (D-110).</summary>
-    public sealed record GameIs(Game? Game, int You, bool Extreme, double? NextRound, string? Id, int[] BotRounds) : Said;
+    public sealed record GameIs(Game? Game, int You, bool Extreme, double? NextRound, string? Id, int[] BotRounds) : Said {
+        /// <summary>Names this moment of the game for the server; it goes back with your move (D-129). An older server has none.</summary>
+        public string? Step { get; init; }
+    }
+    /// <summary>The end of a game that went on without you, for your statistics (D-129). You are in the lobby.</summary>
+    public sealed record Missed(GameIs End) : Said;
     /// <summary>`Code`: for the program, `Why`: for the player. `Action`: the move that was refused.</summary>
     public sealed record Refused(string Code, string Why, string? Action) : Said;
     /// <summary>Your seat is gone: you left, or the room was closed.</summary>
@@ -92,7 +97,7 @@ public static class Wire {
             static string CodeOf(string code) => code.Length <= 8 && code.All(char.IsAsciiLetterOrDigit) ? code : throw new FormatException("no code of a room");
             static string Words(JsonElement e) => Loose(e) is { } s ? Clean(s, 300) : throw new FormatException("an error without words");
             return Text("t") switch {
-                "joined" => new Said.Joined(CodeOf(Text("code")), Text("playerId"), Text("token")), "room" => ReadRoom(m.GetProperty("room")) is var r && CodeOf(r.Code) == r.Code ? new Said.RoomIs(r) : null, "game" => ReadGame(m),
+                "joined" => new Said.Joined(CodeOf(Text("code")), Text("playerId"), Text("token")), "room" => ReadRoom(m.GetProperty("room")) is var r && CodeOf(r.Code) == r.Code ? new Said.RoomIs(r) : null, "game" => ReadGame(m), "missed" => new Said.Missed(ReadGame(m)),
                 "error" => new Said.Refused(Text("code"), Words(m.GetProperty("message")), m.TryGetProperty("actionId", out var a) ? a.GetString() : null), "left" => new Said.Left(), "ping" => new Said.Ping(), _ => null,
             };
         } catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or IndexOutOfRangeException or OverflowException) { throw new FormatException(e.Message, e); }
@@ -106,7 +111,7 @@ public static class Wire {
         if (view.ValueKind == JsonValueKind.Null) return new(null, -1, false, next, id, away);
         if (view.GetProperty("kind").GetString() == "extreme") return new(null, -1, true, next, id, away);
         var (game, you) = Game.Seen(view);
-        return new(game, you, false, next, id, away);
+        return new(game, you, false, next, id, away) { Step = m.TryGetProperty("step", out var step) && step.ValueKind != JsonValueKind.Null ? Key(step) : null };
     }
     static RoomView ReadRoom(JsonElement r) {
         static bool Is(JsonElement of, string name) => of.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
@@ -173,8 +178,8 @@ public static class Wire {
     public static byte[] Pong() => Write("pong");
     /// <summary>Something went wrong in this program: a line for the server's log. Nothing about the player.</summary>
     public static byte[] Report(string what) => Write("report", j => j.WriteString("message", what.Length > 300 ? what[..300] : what));
-    /// <summary>A move. `id`: another one for every move, so that the server takes none twice.</summary>
-    public static byte[] Act(string id, Move move, Player[] players) => Write("action", j => {
+    /// <summary>A move. `id`: another one for every move, so that the server takes none twice. `step`: the one of the table that you saw; the server leaves a move for an earlier one alone.</summary>
+    public static byte[] Act(string id, Move move, Player[] players, string? step = null) => Write("action", j => {
         j.WriteString("actionId", id);
         j.WriteStartObject("action");
         switch (move) {
@@ -195,6 +200,7 @@ public static class Wire {
             default: throw new ArgumentException("the server does this by itself");
         }
         j.WriteEndObject();
+        if (step is not null) j.WriteString("step", step);
     });
 
     // ---- which server ---------------------------------------------------------------------------------

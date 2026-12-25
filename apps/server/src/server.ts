@@ -30,6 +30,15 @@ const TYPES: Record<string, string> = {
   '.map': 'application/json',
 };
 
+/** Null: an address that can't be read ("//"). Whoever sends one must not end the server for everybody (D-129). */
+function pathOf(req: IncomingMessage): string | null {
+  try {
+    return new URL(req.url ?? '/', 'http://x').pathname;
+  } catch {
+    return null;
+  }
+}
+
 export type ServerOptions = {
   port: number;
   /** 127.0.0.1: only this computer (and a tunnel on it). 0.0.0.0: every device in the network. */
@@ -57,6 +66,8 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
     log,
     onChange: () => store.changed(),
     onGameOver: (record) => {
+      // Before anybody sees the end: a game that ends twice can have two winners.
+      store.flush();
       if (!options.metricsFile) return;
       try {
         mkdirSync(dirname(options.metricsFile), { recursive: true });
@@ -72,8 +83,12 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   // ---- static files -------------------------------------------------------------
 
   function serveStatic(req: IncomingMessage, res: ServerResponse): void {
-    const url = new URL(req.url ?? '/', 'http://x');
-    if (url.pathname === '/health') {
+    const asked = pathOf(req);
+    if (asked === null) {
+      res.writeHead(400).end();
+      return;
+    }
+    if (asked === '/health') {
       res.writeHead(200, { 'content-type': 'application/json' });
       res.end(JSON.stringify({ ok: true, rooms: rooms.roomCount }));
       return;
@@ -84,7 +99,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
     }
     let decoded: string;
     try {
-      decoded = decodeURIComponent(url.pathname);
+      decoded = decodeURIComponent(asked);
     } catch {
       res.writeHead(400).end();
       return;
@@ -116,7 +131,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
       'x-content-type-options': 'nosniff',
     });
     if (req.method === 'HEAD') res.end();
-    else createReadStream(path).pipe(res);
+    else createReadStream(path).on('error', () => res.destroy()).pipe(res);
   }
 
   // ---- WebSocket ----------------------------------------------------------------
@@ -126,7 +141,7 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   const alive = new WeakMap<WebSocket, boolean>();
 
   http.on('upgrade', (req, socket, head) => {
-    if (new URL(req.url ?? '/', 'http://x').pathname !== WS_PATH) {
+    if (pathOf(req) !== WS_PATH) {
       socket.destroy();
       return;
     }

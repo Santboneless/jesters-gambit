@@ -50,10 +50,17 @@ export class FileStore {
     }
   }
 
-  /** Something changed: save soon. Many changes in a row are written once. */
+  /** When the last write ended, and how long it took. */
+  private wrote = { at: -Infinity, ms: 0 };
+
+  /**
+   * Something changed: save it at once, so that a server that is killed loses nothing that people have seen (D-129). Many
+   * changes in a row are written once: after a write comes a pause of 20 times as long as it took, at most `delayMs`.
+   */
   changed(): void {
     if (this.timer) return;
-    this.timer = setTimeout(() => this.flush(), this.opts.delayMs ?? 300);
+    const pause = Math.min(this.opts.delayMs ?? 300, 20 * this.wrote.ms);
+    this.timer = setTimeout(() => this.flush(), Math.max(0, this.wrote.at + pause - performance.now()));
     this.timer.unref?.();
   }
 
@@ -61,6 +68,7 @@ export class FileStore {
   flush(): void {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    const from = performance.now();
     const data: StoreFile = { version: VERSION, savedAt: new Date().toISOString(), rooms: this.snapshot() };
     try {
       mkdirSync(dirname(this.path), { recursive: true });
@@ -69,5 +77,7 @@ export class FileStore {
     } catch (e) {
       this.opts.log?.(`could not save rooms: ${(e as Error).message}`);
     }
+    const at = performance.now();
+    this.wrote = { at, ms: at - from };
   }
 }
