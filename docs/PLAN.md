@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): the branch `together-2` joins all open pull requests of the 24th, Torvikat's repairs of the night (`night/repairs`, `night/f-small`) and the new layout for low windows and phones (D-141). **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has more from the same night, not yet pull requests: new things to play for (`night/features`: the daily deal's streak and a text to share, 27 achievements, card backs and tablecloths to earn, a run against all bosses), the trick that decided a game (`night/k-replay`), and cheaper tests on GitHub (`night/i-checks`). They fit onto `together-2`: apart from the notes, a line or two collide in `keys.ts`, `main.tsx` and `table.tsx`.
+**Taken, or waiting to be merged** (25 December): **Torvikat** has new things to play for (`night/features`: a run against all bosses, a weekly challenge, achievements with rewards, a result to share, the trick that decided a game), repairs for Safari (`night/t-safari`) and cheaper tests on GitHub (`night/i-checks`), and works on more (`night/speed`, `night/rivals`, `night/calm-end`). **Martin** has chat, emotes and ranked play on his branch `Martin` (JOIN-1) and works on bots that learn (NEW-6).
 
 ## Test: play it and tell us
 
@@ -112,7 +112,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 
 ## Only the owner (Santboneless)
 
-- **Going public** (free tests): **not by switching this repository over.** Private e-mail addresses are in its history, and GitHub keeps them in old pull requests even after a clean-up (issue #53). Better: merge what is open, make a cleaned copy of the history, and publish that as a new repository `jesters-gambit`; this one stays private. Issue #53 has the steps and what everybody has to answer first.
+- *Done on 25 December:* the repository is public (D-146). The old one stays private, as an archive of its issues and pull requests.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

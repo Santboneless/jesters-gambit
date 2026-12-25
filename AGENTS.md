@@ -14,7 +14,8 @@ You are helping on **Jester's Gambit**, a trick-taking card game made by a few f
 - Push to `main`, merge a pull request, or change, rebase or delete a branch that somebody else made. People merge.
 - Copy characters, pictures, melodies or rule texts from other games. Everything we ship is our own or has a licence that allows it (`CREDITS.md` beside the fonts and sounds).
 - Use *Wizard* as the name of the game or of a mode. A Wizard is a character on a card, like the Jester.
-- Put secrets, addresses of real servers, private paths or the names of people who didn't agree into the repository. It is, or will be, public, with its whole history.
+- Put secrets, addresses of real servers, private paths or the names of people who didn't agree into the repository. It is public, with its whole history: what was pushed once can be read by everybody, even if it is taken out again.
+- Push a branch from a clone of the old, private repository. Its history has private e-mail addresses in it. How to bring work over: [CONTRIBUTING.md](CONTRIBUTING.md#you-had-the-old-repository).
 - Make a red test green by making it ask for less. If the test is wrong, say why in the pull request.
 
 ## Rules of this game's house
