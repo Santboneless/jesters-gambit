@@ -184,6 +184,7 @@ for (const look of ['medieval', 'clockwork']) {
     expect(await sideways(page)).toBeLessThanOrEqual(0);
     await page.evaluate((run) => localStorage.setItem('jg-bossrun', JSON.stringify({ run, best: null, last: null })), before.run);
     await button(page, 'Fight').tap();
+    await page.setViewportSize({ width: 568, height: 320 }); // at the table a phone lies on its side (D-141)
     await page.locator('.hand .cardbtn.legal').nth(0).waitFor();
     await play(page, true);
     await expect(page.locator('.run-result')).toContainText('Your run: 3 bosses');
@@ -191,6 +192,7 @@ for (const look of ['medieval', 'clockwork']) {
     expect(await page.evaluate(() => Object.keys(JSON.parse(localStorage.getItem('jg-achievements') ?? '{}').have))).toContain('run');
     expect(await page.locator('.overlay-panel').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
     await button(page, 'Next boss').tap();
+    await page.setViewportSize({ width: 320, height: 568 });
     await expect(page.getByRole('list', { name: 'Beaten' }).getByRole('listitem')).toHaveCount(3);
   });
 }

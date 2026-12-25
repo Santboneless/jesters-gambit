@@ -115,7 +115,7 @@ test('invited on a phone (D-143): a name and one button, the rules while waiting
   const { page } = guest;
   await page.goto(host.page.url());
   // Nothing to choose, and nothing that belongs to somebody without an invitation.
-  await expect(page.getByRole('heading', { name: 'You are invited!' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^You are invited to room [A-Z0-9]{4}$/ })).toBeVisible();
   await expect(page.getByRole('textbox')).toHaveCount(1);
   for (const name of ['Create room', 'Play solo']) await expect(button(page, name)).toHaveCount(0);
   await expect(button(page, 'Join')).toBeInViewport({ ratio: 1 });

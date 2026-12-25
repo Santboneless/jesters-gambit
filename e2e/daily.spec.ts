@@ -221,8 +221,8 @@ test('it counts once: the text to copy with the days in a row, and a second game
 });
 
 test("a phone's own window for sharing, and what happens when it is closed or fails", async ({ browser }) => {
-  const page = await openPage(browser, CHRISTMAS_EVE, { viewport: { width: 390, height: 844 }, hasTouch: true });
-  // A phone with a pretended window: neither Playwright's browsers nor a test can press anything in a real one.
+  const page = await openPage(browser, CHRISTMAS_EVE, { viewport: { width: 844, height: 390 }, hasTouch: true });
+  // A phone (on its side, as at every table: D-141) with a pretended window: neither Playwright's browsers nor a test can press anything in a real one.
   await page.addInitScript((game) => {
     localStorage.setItem('jg-daily-4', game);
     const w = window as unknown as { shared: ShareData[]; copied: string[]; answer: string };
