@@ -3,6 +3,7 @@
 // Shortcuts are written on the buttons themselves (<KeyCap> in keycaps.tsx) and listed in the game's Menu.
 import { useEffect, useRef, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
+import { rectOf } from './rect.ts';
 
 /**
  * What the keys do: letters in lower case, digits (also from the number pad), "Space", "Enter", "Escape", "ArrowLeft"…
@@ -126,12 +127,12 @@ export const ready = (el: HTMLElement): boolean => !(el as HTMLButtonElement).di
 
 /** Where it is. A box to tick is as big as the line it stands in, and buttons that stay at the lower edge (of a phone, of the theme page) belong below everything. */
 function spot(el: HTMLElement): DOMRect {
-  const r = (el.closest('.rule-toggle, .chip') ?? el).getBoundingClientRect();
+  const r = rectOf(el.closest('.rule-toggle, .chip') ?? el);
   const bar = el.closest('.setup-actions, .look-picker > .modal-actions');
   const box = bar?.parentElement;
   if (!box || getComputedStyle(bar).position !== 'sticky') return r;
   const below = bar.matches('.modal-actions') ? box.scrollHeight - box.scrollTop - box.clientHeight : 0; // the dialog scrolls inside
-  return new DOMRect(r.x, r.y + box.getBoundingClientRect().bottom + below - bar.getBoundingClientRect().bottom, r.width, r.height);
+  return new DOMRect(r.x, r.y + rectOf(box).bottom + below - rectOf(bar).bottom, r.width, r.height);
 }
 /** The nearest of these in the direction of the arrow. */
 export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: Arrow): HTMLElement | undefined {

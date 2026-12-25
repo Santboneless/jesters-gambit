@@ -48,7 +48,9 @@ function browser(code, name) {
       say({ t: 'action', actionId: `${Math.random()}`, action: chooseBotMove(v, 'medium', { rng: Math.random }) });
     };
     rename.set(called, (to) => { name = to; say({ t: 'rename', name }); });
-    ws.onclose = () => { if (!ended) setTimeout(open, 200); };
+    // Node 22 says only "error" when a try to connect fails, newer ones say "close" as well.
+    let gone = false;
+    ws.onclose = ws.onerror = () => { if (!gone && !ended) setTimeout(open, 200); gone = true; };
   };
   open();
 }

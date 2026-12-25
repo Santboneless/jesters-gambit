@@ -1,6 +1,6 @@
 # The plan: what is open, and how you can help
 
-*Last updated: 24 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
+*Last updated: 25 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
 
 You don't have to write code to help. The biggest gap right now is **people playing**: computers have tested nearly everything, humans have not.
 
@@ -10,6 +10,8 @@ You don't have to write code to help. The biggest gap right now is **people play
 2. Say that you have it, so nobody does it twice: open an [issue](https://github.com/Santboneless/jesters-gambit/issues) with the code in its title, for example `TEST-4: new player`, and assign yourself.
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
+
+**What comes first (25 December):** every feature has to work **on a computer**, in the browser and in C#, before anything new is added. Phones play **on their side** (D-141).
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
@@ -21,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (24 December, late): **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has the bosses' entrances in the Clockwork Court (NEW-13: #46) and Safari's engine (#39).
+**Taken, or waiting to be merged** (25 December): the branch `together-2` joins all open pull requests of the 24th, Torvikat's repairs of the night (`night/repairs`, `night/f-small`) and the new layout for low windows and phones (D-141). **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has more from the same night, not yet pull requests: new things to play for (`night/features`: the daily deal's streak and a text to share, 27 achievements, card backs and tablecloths to earn, a run against all bosses), the trick that decided a game (`night/k-replay`), and cheaper tests on GitHub (`night/i-checks`). They fit onto `together-2`: apart from the notes, a line or two collide in `keys.ts`, `main.tsx` and `table.tsx`.
 
 ## Test: play it and tell us
 
@@ -31,7 +33,8 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 |---|---|---|---|---|
 | **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
-| **TEST-3** | **A phone** | Anything cut off, too small or hard to hit, upright and sideways. Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
+| **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
+| **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
 | **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? | A patient friend, 30 min | S |
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
@@ -59,19 +62,18 @@ A coding agent can do these from the beginning to the end; you read the result a
 | Code | What | Start here, and when it is done | Size |
 |---|---|---|---|
 | | **Chat, emotes and ranked play** (branch `Martin`; ask Martin first, he may want his agent to do them) | | |
-| **JOIN-1** | Join the branch `Martin` with `main` | First of all. 8 files collide, D-101 to D-104 exist twice (Martin's get new numbers), and `main` knows hand sizes that aren't the round's number (D-122). Done when all tests of both are green | M |
+| **JOIN-1** | Join the branch `Martin` with `main` | First of all. About 20 files collide, D-101 to D-104 exist twice (Martin's get new numbers), and `main` knows hand sizes that aren't the round's number (D-122). Done when all tests of both are green | M |
 | **CHAT-1** | While you write, the keys belong to you | Arrow keys in the text box play cards. [The report](planning/chat-and-emotes-test.md) has steps, causes and ideas for all six; done when a test presses these keys | S |
-| **CHAT-2** | The chat on a phone held sideways | 12 to 45 px are left for the messages. Tests with `hasTouch` | S |
+| **CHAT-2** | The chat on a phone held sideways | 12 to 45 px are left for the messages. That is now the only way a phone plays (D-141), so this comes right after CHAT-1. Tests with `hasTouch` at 844 × 390 and 667 × 331 | S |
 | **CHAT-3** | Whose bubble is it, and what does it cover? | With 6 or more players on a phone it can point at the wrong one | S |
 | **CHAT-4** | No message gets lost, and you notice new ones | Dead line, lobby, an open chat in the next game | S |
 | **CHAT-5** | Muted stays muted | After leaving and coming back, and with two tabs | S |
 | **CHAT-6** | The chat on the server | Speed limit, invisible messages, names that look the same | S |
-| | **The server** | | |
-| **FIX-12** | Two quick joins make a ghost of yourself | `join` in `apps/server/src/rooms.ts`; a server test sends two at once | S |
-| **FIX-13** | One damaged room keeps the server from starting | `restore`, same file; the others have to come back, the damaged one is put aside | S |
 | | **Looking for trouble** (report only, one issue for each bug) | | |
-| **TEST-12** | Every page like a curious person | All pages and modes, 320 × 568, 390 × 844, 844 × 390 with touch, 1366 × 768, 2560 × 1440, both themes, keyboard alone, less motion. Pictures, and look at them | M |
-| **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? | M |
+| **TEST-12** | Every page like a curious person | *Done once in the night to the 25th (D-127, D-128, D-132, D-141); again after every big change.* All pages and modes at what browsers really leave: 1366 × 625, 1280 × 585, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch; both themes, keyboard alone, less motion. Pictures, and look at them | M |
+| **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Much of it is done (D-129); what is left is real people and real lines* | M |
+| | **Tidy up** | | |
+| **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code | M |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat and emotes in C# | After JOIN-1. The messages are read in `Wire.cs` | L |
@@ -110,7 +112,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 
 ## Only the owner (Santboneless)
 
-- **Make the repository public** (free tests), in this order: (1) ask everybody who has written code, because names and e-mail addresses in the history become public too; (2) *Settings > General > Repository name*: `jesters-gambit` (old links keep working); (3) at the bottom of the same page *Change visibility*. Afterwards *Settings > Actions > General*: ask for approval before the tests of strangers' pull requests run.
+- **Going public** (free tests): **not by switching this repository over.** Private e-mail addresses are in its history, and GitHub keeps them in old pull requests even after a clean-up (issue #53). Better: merge what is open, make a cleaned copy of the history, and publish that as a new repository `jesters-gambit`; this one stays private. Issue #53 has the steps and what everybody has to answer first.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

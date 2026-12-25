@@ -9,7 +9,7 @@ shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
-# Your statistics: nothing yet, and back again.
+# Your statistics: nothing yet, and back again. (Beside "Play online".)
 key up
 key right
 key enter

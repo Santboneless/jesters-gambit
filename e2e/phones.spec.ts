@@ -1,7 +1,8 @@
-// Small and low windows, played with a finger (D-128): the dice duel can be played, and nothing lies over the cards on the
-// table, neither in the additional modes nor in the lessons.
+// Small and low windows (D-141, D-128): the dice duel can be played, and nothing lies over the cards on the table, neither in
+// the additional modes nor in the lessons. Phones lie on their side and are played with a finger; what is higher than wide is a
+// narrow window on a computer, with a mouse.
 import { expect, test } from '@playwright/test';
-import type { Browser, BrowserContext, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { LESSONS } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
@@ -19,9 +20,10 @@ test.afterEach(async () => {
 });
 
 type Look = 'medieval' | 'clockwork';
-/** A phone past the title page: touch, no sound, no animations. */
+const press = (what: Locator, opts?: { timeout?: number }) => { const at = what.page().viewportSize()!; return at.width > at.height && at.height < 500 ? what.tap(opts) : what.click(opts); };
+/** A small window past the title page: no sound, no animations. */
 async function phone(browser: Browser, width: number, height: number, look: Look): Promise<Page> {
-  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: true, reducedMotion: 'reduce' });
+  const ctx = await browser.newContext({ viewport: { width, height }, hasTouch: width > height && height < 500, reducedMotion: 'reduce' });
   open.push(ctx);
   await ctx.addInitScript((look) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
@@ -37,7 +39,7 @@ async function phone(browser: Browser, width: number, height: number, look: Look
 type Setup = { modes?: RegExp[]; players?: number; rounds?: number };
 async function startGame(page: Page, { modes = [], players = 4, rounds }: Setup) {
   await page.goto(`${server.url}/#free`);
-  await page.getByRole('button', { name: /Additional game modes and options/ }).tap();
+  await press(page.getByRole('button', { name: /Additional game modes and options/ }));
   if (players > 6) await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
   else await page.getByLabel('Opponents').selectOption(String(players - 1));
   for (const name of modes) await page.getByRole('checkbox', { name }).check();
@@ -46,7 +48,7 @@ async function startGame(page: Page, { modes = [], players = 4, rounds }: Setup)
     await field.fill(String(rounds));
     await field.blur();
   }
-  await page.getByRole('button', { name: /^Start: you vs/ }).tap();
+  await press(page.getByRole('button', { name: /^Start: you vs/ }));
   await expect(page.locator('.round')).toContainText('Round 1');
 }
 
@@ -62,7 +64,8 @@ const unreachable = (page: Page, selector: string) => page.locator(selector).eva
 /** The cards on the table that aren't in full view: something lies over them, or they are cut off. Their names and the tag of the best one may. */
 const coveredCards = (page: Page) => page.evaluate(() => {
   const style = document.head.appendChild(document.createElement('style'));
-  style.textContent = '.table.game, .table.game * { pointer-events: auto !important } .table-scene, .table-scene * { pointer-events: none !important }';
+  // The room behind the table and the frame round the words can't be seen: the words themselves lie on a sheet of their own.
+  style.textContent = '.table.game, .table.game * { pointer-events: auto !important } .table.game > .table-scene, .table.game > .table-scene *, .table.game > .actionbar.actionbar { pointer-events: none !important }';
   // Cards are drawn with `zoom`. WebKit measures such an element in its own units, the others in those of the window.
   const probe = document.body.appendChild(document.createElement('div'));
   probe.style.cssText = 'position: fixed; width: 100px; zoom: 0.5';
@@ -84,13 +87,13 @@ const coveredCards = (page: Page) => page.evaluate(() => {
   return out;
 });
 
-/** Makes the next move, or begins the next round (`again`: also the next game). Runs in the page, so that it takes no time. */
-const step = (page: Page, again = false) => page.evaluate((again) => {
+/** Makes the next move, or begins the next round (`again`: also the next game). Runs in the page, so that it takes no time. Without `card` it leaves your cards alone. */
+const step = (page: Page, again = false, card = true) => page.evaluate(([again, card]) => {
   const all = [...document.querySelectorAll<HTMLButtonElement>('button:enabled')];
   const named = (name: RegExp) => all.find((b) => name.test(b.textContent ?? ''));
   if (document.querySelector('.duel')?.checkVisibility({ visibilityProperty: true })) return;
-  (named(/^Next round/) ?? (again ? named(/^Play again$/) : undefined) ?? named(/^Decline$/) ?? all.find((b) => b.matches('.prompt .bids .bid, .hand .cardbtn.legal, .suit-btn')))?.click();
-}, again);
+  (named(/^Next round/) ?? (again ? named(/^Play again$/) : undefined) ?? named(/^Decline$/) ?? all.find((b) => b.matches(`.prompt .bids .bid, .suit-btn${card ? ', .hand .cardbtn.legal' : ''}`)))?.click();
+}, [again, card] as const);
 
 for (const [w, h, look, setup] of [
   [320, 568, 'medieval', {}],
@@ -98,8 +101,12 @@ for (const [w, h, look, setup] of [
   [390, 844, 'medieval', {}],
   [320, 568, 'clockwork', { players: 12, modes: [/^Teams/] }],
   [844, 390, 'medieval', { players: 12, modes: [/^Teams/] }],
+  [667, 331, 'medieval', {}],
+  [667, 331, 'clockwork', { players: 12, modes: [/^Teams/] }],
+  [1280, 585, 'medieval', {}],
+  [1280, 585, 'clockwork', { players: 12, modes: [/^Teams/] }],
 ] as [number, number, Look, Setup][]) {
-  test(`dice duel with a finger at ${w}x${h}${setup.players ? `, ${setup.players} players in teams` : ''}: all 20 numbers in reach, played to its end (D-128)`, async ({ browser }) => {
+  test(`dice duel in a small window at ${w}x${h}${setup.players ? `, ${setup.players} players in teams` : ''}: all 20 numbers in reach, played to its end (D-128)`, async ({ browser }) => {
     const page = await phone(browser, w, h, look);
     await startGame(page, { ...setup, rounds: 1 });
     // Games of one round, until one ends in a tie that you are part of.
@@ -111,6 +118,7 @@ for (const [w, h, look, setup] of [
     await expect(page.locator('.duel-picks button')).toHaveCount(20);
     expect(await unreachable(page, '.duel-picks button')).toEqual([]);
     expect(await unreachable(page, '.actionbar h2')).toEqual([]);
+    if (w > h) expect(await unreachable(page, '.topbar .menu-btn')).toEqual([]);
     // A long name gets shorter; it doesn't push the die or the guesses out of the panel.
     expect(await page.evaluate(() => {
       for (const n of document.querySelectorAll('.duel-name')) n.textContent = 'Nell the Necromancer';
@@ -121,7 +129,7 @@ for (const [w, h, look, setup] of [
     // Guess until somebody has the number.
     const over = page.locator('.ribbon', { hasText: 'Game over' });
     await expect(async () => {
-      if (await number.count()) await number.tap({ timeout: 1_000 }).catch(() => {}); // the turn may just have passed
+      if (await number.count()) await press(number, { timeout: 1_000 }).catch(() => {}); // the turn may just have passed
       await expect(over).toBeVisible({ timeout: 50 });
     }).toPass({ timeout: 60_000, intervals: [20] });
     await expect(over).toContainText('after a dice duel');
@@ -136,6 +144,9 @@ for (const [w, h, look, name, setup] of [
   [320, 568, 'clockwork', 'chaos', { modes: [/^Absolute chaos/] }],
   [320, 568, 'medieval', 'all modes, 6 players', { players: 6, modes: [/^Teams/, /^Half-blind/, /^Side bets/, /^Double-edged/, /^Absolute chaos/] }],
   [390, 844, 'clockwork', 'chaos', { modes: [/^Absolute chaos/] }],
+  [667, 331, 'medieval', 'chaos', { modes: [/^Absolute chaos/] }],
+  [667, 331, 'clockwork', '12 players', { players: 12 }],
+  [1280, 585, 'medieval', 'all modes, 6 players', { players: 6, modes: [/^Teams/, /^Half-blind/, /^Side bets/, /^Double-edged/, /^Absolute chaos/] }],
 ] as [number, number, Look, string, Setup][]) {
   test(`on your turn you see every card on the table at ${w}x${h}, ${name} (D-128)`, async ({ browser }) => {
     const page = await phone(browser, w, h, look);
@@ -145,7 +156,8 @@ for (const [w, h, look, name, setup] of [
     await expect(async () => {
       const round = Number((await page.locator('.round').textContent())!.match(/\d+/)![0]);
       if (round > 3) return;
-      if (await page.locator('.hand .cardbtn.legal').count() && await page.locator('.trick-cards figure').count()) {
+      const mine = await page.locator('.hand .cardbtn.legal').count() > 0;
+      if (mine && await page.locator('.trick-cards figure').count()) {
         turns++;
         // A banner ("Chaos!") may still be passing over the table; what lies there while you think, stays.
         let now = await coveredCards(page);
@@ -155,7 +167,7 @@ for (const [w, h, look, name, setup] of [
         }
         for (const p of now) problems.add(`round ${round}: ${p}`);
       }
-      await step(page);
+      await step(page, false, mine); // a turn that begins just now is looked at first
       expect(round).toBeGreaterThan(3);
     }).toPass({ timeout: 90_000, intervals: [40] });
     expect(turns).toBeGreaterThan(0);
@@ -166,15 +178,15 @@ for (const [w, h, look, name, setup] of [
 const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester' };
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
 const makeMove = (page: Page, m: LessonMove) =>
-  'bid' in m ? page.locator('.bids .bid', { hasText: String(m.bid) }).tap() : page.locator(`.hand .cardbtn.legal[aria-label^="${cardLabel((m as { play: string }).play)}"]`).tap();
+  press('bid' in m ? page.locator('.bids .bid', { hasText: String(m.bid) }) : page.locator(`.hand .cardbtn.legal[aria-label^="${cardLabel((m as { play: string }).play)}"]`));
 
-for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [390, 844, 'clockwork']] as const) {
+for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [390, 844, 'clockwork'], [667, 331, 'medieval'], [1280, 585, 'medieval']] as const) {
   test(`the Jester never covers the cards or the results he explains, at ${w}x${h} (D-128)`, async ({ browser }) => {
     test.setTimeout(240_000);
     const page = await phone(browser, w, h, look);
     await page.goto(server.url);
-    await page.getByRole('button', { name: 'How to play' }).first().tap();
-    await page.getByRole('button', { name: 'Start the tutorial' }).tap();
+    await press(page.getByRole('button', { name: 'How to play' }).first());
+    await press(page.getByRole('button', { name: 'Start the tutorial' }));
     const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
     const said = page.locator('.coach-say');
     let looked = 0;
@@ -193,7 +205,7 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
           looked += await page.locator('.trick-cards figure').count();
           expect(await coveredCards(page), where).toEqual([]);
         }
-        if ('next' in step) await page.locator('.coach-next').tap();
+        if ('next' in step) await press(page.locator('.coach-next'));
         else await makeMove(page, step.you);
       }
     }
@@ -201,10 +213,10 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
     // Your own round, and the way out.
     const done = page.getByRole('button', { name: 'Finish the tutorial' });
     await expect(async () => {
-      await page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first().tap({ timeout: 300 }).catch(() => {});
+      await press(page.locator('.bids .bid:enabled, .hand .cardbtn.legal:enabled').first(), { timeout: 300 }).catch(() => {});
       await expect(done).toBeVisible({ timeout: 100 });
     }).toPass({ timeout: 60_000, intervals: [50] });
-    await done.tap();
+    await press(done);
     await expect(page.getByText('You know the game!')).toBeVisible();
   });
 }
