@@ -114,11 +114,11 @@ export function coachClass(coach: Coach | undefined, atEnd: boolean): string {
 /** Is this player's plate one of those he explains? */
 export const coachShows = (coach: Coach | undefined, id: string): boolean => Array.isArray(coach?.look) && coach.look.includes(id);
 
-/** Why this trick is won, in a few words (D-096): most of all when two Wizards were played, or the bid was reached already. */
+/** Why this trick is won, in a few words (D-096): most of all when two Sorcerers were played, or the bid was reached already. */
 function whyWon(trick: readonly PlayedCard[], trump: Suit | null): string {
   const best = trick[trickWinnerIndex(trick, trump)]!.card;
   const same = trick.filter((p) => p.card.kind === best.kind).length;
-  if (best.kind === 'wizard') return say(same > 1 ? 'The first Wizard wins' : 'A Wizard always wins');
+  if (best.kind === 'wizard') return say(same > 1 ? 'The first Sorcerer wins' : 'A Sorcerer always wins');
   if (best.kind === 'jester') return say('Only Jesters: the first one wins');
   const colour = trick.filter((p) => p.card.kind === 'number' && p.card.suit === best.suit).length;
   if (best.suit === trump) return colour > 1 ? 'The highest trump wins' : `The only trump wins`;
@@ -172,7 +172,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       : view.phase === 'adjustBids' ? 'decide on the double-edged sword' : 'play';
     prompt = `Waiting for ${nameOf(actor)} to ${verb}…`;
     if (actor && offline?.has(actor)) hint = `They are offline. If they don't come back within ${STAND_IN_AFTER_MS / 1000} s, a bot plays for them.`;
-  } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Wizard')} was turned up, choose trump`;
+  } else if (view.phase === 'chooseTrump') prompt = `${who}: ${say('a Sorcerer')} was turned up, choose trump`;
   else if (view.phase === 'bidding') prompt = `${who}: how many tricks?`;
   else if (view.phase === 'duel') prompt = `${who}: pick a number for the die`;
   else if (view.phase === 'adjustBids') prompt = `${who}: change another player's bid?`;
@@ -701,7 +701,7 @@ function FollowNote({ trick, afterWizard }: { trick: PlayerView['currentTrick'];
           Follow <SuitIcon suit={suit} size={16} /> <b>{SUIT_NAME[suit]}</b>
         </>
       ) : free ? (
-        say('Wizard led: play any card')
+        say('Sorcerer led: play any card')
       ) : (
         'No colour yet: the first coloured card sets it'
       )}
@@ -737,7 +737,7 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
 function ClassicTrump({ view }: { view: PlayerView }) {
   const t = view.trump;
   const why =
-    t.card?.kind === 'wizard' ? say(t.suit ? 'Wizard turned up · dealer chose' : 'Wizard turned up')
+    t.card?.kind === 'wizard' ? say(t.suit ? 'Sorcerer turned up · dealer chose' : 'Sorcerer turned up')
     : t.card?.kind === 'jester' ? say('Jester turned up')
     : !t.card ? 'Last round · no card turned up'
     : null;
@@ -748,7 +748,7 @@ function ClassicTrump({ view }: { view: PlayerView }) {
 }
 
 /**
- * "Bids 3 · Cards 4 · 1 under": the sum of the bids against the cards in hand (a standard Wizard
+ * "Bids 3 · Cards 4 · 1 under": the sum of the bids against the cards in hand (a standard Sorcerer
  * aid). Under: tricks nobody wants; over: a fight for tricks; even: everyone can make it.
  */
 function BidMeter({ view }: { view: PlayerView }) {
@@ -761,7 +761,7 @@ function BidMeter({ view }: { view: PlayerView }) {
   const title = `${sum} tricks bid for ${view.handSize} ${view.handSize === 1 ? 'card' : 'cards'} each` +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
-    <span className={`bid-meter ${kind} ${all ? '' : 'partial'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.handSize}, ${verdict}${all ? '' : ' so far'}`}>
+    <span className={`bid-meter ${kind} ${all ? '' : 'partial'} ${view.handSize === view.round ? '' : 'other-size'}`} title={title} role="status" aria-label={`Bids ${sum}, cards ${view.handSize}, ${verdict}${all ? '' : ' so far'}`}>
       <span>Bids <b>{sum}</b></span>
       <span className="sep" aria-hidden="true">·</span>
       <span>Cards <b>{view.handSize}</b></span>

@@ -263,7 +263,7 @@ shot 28-versus-skipped
 key q
 wait 100
 key q
-# All nine are beaten: the Wizard comes by himself, once.
+# All nine are beaten: the Sorcerer comes by himself, once.
 beaten
 click story
 wait 1900

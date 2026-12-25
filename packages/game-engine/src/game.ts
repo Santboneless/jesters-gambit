@@ -145,10 +145,10 @@ function hideCards(s: GameState): Record<PlayerId, string[]> {
 /**
  * Final round: no card is turned up (original: every card is dealt; expanded: house rule
  * even if a few cards remain). Otherwise turn up the top stock card.
- * A number card sets trump. Otherwise (Wizard, Jester, or no card):
+ * A number card sets trump. Otherwise (Sorcerer, Jester, or no card):
  *   "leadEachTrick" → no fixed trump; each trick is decided by the colour its leader opens with
  *                     (handled by the normal led-suit logic in trickWinnerIndex);
- *   "standard"      → Wizard: dealer chooses (phase chooseTrump); Jester / none: no trump.
+ *   "standard"      → Sorcerer: dealer chooses (phase chooseTrump); Jester / none: no trump.
  */
 export function determineTrump(s: GameState): TrumpState {
   const top = s.round === s.config.rounds ? undefined : s.stock[0];
@@ -263,8 +263,8 @@ function playCard(state: GameState, playerId: PlayerId, cardId: unknown): Action
   if (!card) return fail('CARD_NOT_IN_HAND', 'that card is not in your hand');
   if (!legalPlaysInState(state, playerId).some((c) => c.id === card.id)) {
     const msg = state.config.mayTrumpInsteadOfFollowing && state.trump.suit
-      ? 'you must follow the led suit, play a trump, or play a Wizard/Jester'
-      : 'you must follow the led suit (or play a Wizard/Jester)';
+      ? 'you must follow the led suit, play a trump, or play a Sorcerer/Jester'
+      : 'you must follow the led suit (or play a Sorcerer/Jester)';
     return fail('MUST_FOLLOW_SUIT', msg);
   }
 

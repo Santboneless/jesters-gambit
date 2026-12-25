@@ -18,7 +18,7 @@ public static class Rules {
         return null;
     }
 
-    /// <summary>Wizards and Jesters always; otherwise follow if you can, or play trump where that is allowed.</summary>
+    /// <summary>Sorcerers and Jesters always; otherwise follow if you can, or play trump where that is allowed.</summary>
     public static List<Card> Legal(IReadOnlyList<Card> hand, IReadOnlyList<Played> trick, Suit? trump, bool mayTrump, bool colourAfterWizard) {
         var led = Led(trick, colourAfterWizard);
         if (led is null || !hand.Any(c => c.Is(led))) return [.. hand];
@@ -26,7 +26,7 @@ public static class Rules {
     }
 
     /// <summary>
-    /// Which card of the trick wins: the first Wizard; the first Jester if there are only Jesters; else the highest trump, or
+    /// Which card of the trick wins: the first Sorcerer; the first Jester if there are only Jesters; else the highest trump, or
     /// the highest card of the led colour.
     /// </summary>
     public static int Winner(IReadOnlyList<Played> trick, Suit? trump) {

@@ -14,6 +14,8 @@ The base is good: all 16 emotes are drawn and move, 100 messages scroll without 
 
 ## CHAT-2: a phone held sideways
 
+*Repaired on 25 December on the branch `Martin` (the layout; tests in `e2e/phones.spec.ts`).*
+
 4. **The chat can't be read and some emotes can't be tapped.** *Serious.* On a touch screen of 844 × 390 there are 45 px left for the messages, at 667 × 375 30 px, at 568 × 320 12 px; the Deck button covers emotes 6 and 7, and the eighth is outside. `styles.css:164` makes every button at least 44 × 44 px on touch screens, which beats the small sizes in `chat.css:119`. The tests don't notice, because they don't use `hasTouch`. *Idea:* no smallest size for the emotes in that block, the panel from the top edge and wider, the phrases beside the emotes.
 
 ## CHAT-3: whose bubble, and what it covers

@@ -116,7 +116,7 @@ export const BOSSES: readonly Boss[] = [
     },
   },
   {
-    id: 'basilisk', name: 'Szeth', title: 'the Basilisk', card: 18,
+    id: 'basilisk', name: 'Vesper', title: 'the Basilisk', card: 18,
     strategy: 'Reads the cards you cannot see. Bid on what you know and look at what the others are missing.',
     twists: [{ modifier: true, title: 'Stone gaze', text: 'While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you.' }],
     heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 },
@@ -218,10 +218,10 @@ export const BOSSES: readonly Boss[] = [
     },
   },
   {
-    id: 'wizard', name: 'The Wizard', title: 'who dealt the first card', card: 'wizard', secret: true,
-    strategy: 'He thinks every card through and remembers them all. Expect Wizards everywhere, and do not celebrate when he falls: the worst comes after that.',
+    id: 'wizard', name: 'The Sorcerer', title: 'who dealt the first card', card: 'wizard', secret: true,
+    strategy: 'He thinks every card through and remembers them all. Expect Sorcerers everywhere, and do not celebrate when he falls: the worst comes after that.',
     twists: [
-      { title: 'Eight Wizards', text: 'The deck holds eight Wizards instead of four. Even your best card may not be safe.' },
+      { title: 'Eight Sorcerers', text: 'The deck holds eight Sorcerers instead of four. Even your best card may not be safe.' },
       { title: 'Second life', text: 'When his life runs out for the first time he rises again with more than half of it, and brings chaos: from then on every hand passes to the left after the bids, and every blow counts one and a half times, for both of you.' },
     ],
     heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 245, boss: 125 },

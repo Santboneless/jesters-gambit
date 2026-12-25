@@ -242,7 +242,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
           </p>
           {chosenLook() !== 'medieval' && (
             <p className="look-note">
-              The rules are explained with the cards of The Old Kingdom. In your theme the Wizard ({SPECIAL_LETTERS.wizard}) is
+              The rules are explained with the cards of The Old Kingdom. In your theme the Sorcerer ({SPECIAL_LETTERS.wizard}) is
               the <b>{specialName('wizard', chosenLook())}</b> and the Jester ({SPECIAL_LETTERS.jester}) is the <b>{specialName('jester', chosenLook())}</b>.
             </p>
           )}
@@ -354,14 +354,14 @@ function BaseRules() {
         </Shot>
         <p>There are also two kinds of special cards, 4 of each:</p>
         <div className="specials">
-          <Shot caption={`Wizard (${SPECIAL_LETTERS.wizard}): wins the trick. If several Wizards are played, the first one wins.`}>
-            <Played who="Wizard" card={W()} />
+          <Shot caption={`Sorcerer (${SPECIAL_LETTERS.wizard}): wins the trick. If several Sorcerers are played, the first one wins.`}>
+            <Played who="Sorcerer" card={W()} />
           </Shot>
           <Shot caption={`Jester (${SPECIAL_LETTERS.jester}): always loses, unless every card in the trick is a Jester.`}>
             <Played who="Jester" card={J()} />
           </Shot>
         </div>
-        <p className="muted">You may play a Wizard or a Jester at any time, even when you could follow the colour.</p>
+        <p className="muted">You may play a Sorcerer or a Jester at any time, even when you could follow the colour.</p>
       </Section>
 
       <Section id="rounds" n={3} title="Rounds">
@@ -390,13 +390,13 @@ function BaseRules() {
           <Shot caption="A Gold card is turned up: Gold is trump this round.">
             <TrumpBox card={n('diamonds', 6)} label="Gold" suit="diamonds" />
           </Shot>
-          <Shot caption="A Jester or a Wizard is turned up, or it is the last round: no fixed trump.">
+          <Shot caption="A Jester or a Sorcerer is turned up, or it is the last round: no fixed trump.">
             <TrumpBox card={J()} label="Each trick's lead colour" why="Jester turned up" />
           </Shot>
         </div>
         <div className="house">
           <b>No fixed trump?</b> Then nobody chooses one. In each trick, the colour of the first coloured card is the one to
-          beat, and only that colour (or a Wizard) can win.
+          beat, and only that colour (or a Sorcerer) can win.
         </div>
       </Section>
 
@@ -424,7 +424,7 @@ function BaseRules() {
         </p>
         <ul className="rules-list">
           <li>If you have the lead colour, you must play it…</li>
-          <li>…or a Wizard or Jester (always allowed)…</li>
+          <li>…or a Sorcerer or Jester (always allowed)…</li>
           <li>…or a <b>trump</b>, even if you could follow.</li>
           <li>If you have neither the lead colour nor trump, play anything.</li>
         </ul>
@@ -453,7 +453,7 @@ function BaseRules() {
 
       <Section id="winning" n={7} title="Who wins a trick">
         <ol className="rules-list">
-          <li>The <b>first Wizard</b> played wins.</li>
+          <li>The <b>first Sorcerer</b> played wins.</li>
           <li>Otherwise the <b>highest trump</b> wins.</li>
           <li>Otherwise the <b>highest card of the lead colour</b> wins. Other colours never win.</li>
           <li>If everyone played a Jester, the <b>first Jester</b> wins.</li>
@@ -473,7 +473,7 @@ function BaseRules() {
               <Played who="Ana" card={n('hearts', 8)} won note="wins" />
             </div>
           </Shot>
-          <Shot caption="Two Wizards: the first one played wins.">
+          <Shot caption="Two Sorcerers: the first one played wins.">
             <div className="trick-cards">
               <Played who="Cleo" card={n('diamonds', 13)} />
               <Played who="Dan" card={W()} won note="wins" />
@@ -488,7 +488,7 @@ function BaseRules() {
             </div>
           </Shot>
         </div>
-        <p className="muted">A Wizard or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Wizard still wins). The table always shows the colour to follow.</p>
+        <p className="muted">A Sorcerer or Jester led doesn't set the colour: the first coloured card after it does, and everyone after that must follow it (the Sorcerer still wins). The table always shows the colour to follow.</p>
       </Section>
 
       <Section id="scoring" n={8} title="Scoring">
@@ -620,14 +620,14 @@ function OptionRules() {
       <Section id="big" n={3} title="Big tables: 7 to 12 players">
         <p>
           With more than 6 players the 60-card deck is too small, so the game switches to the <b>expanded mode</b>: a bigger
-          deck with higher numbers and more Wizards and Jesters, and always <b>10 rounds</b> (round 10 deals 10 cards to
+          deck with higher numbers and more Sorcerers and Jesters, and always <b>10 rounds</b> (round 10 deals 10 cards to
           everyone). In solo, pick the size under <b>Big table</b>; online, just have 7 to 12 players (or bots) in the room.
         </p>
         <table className="rules-table">
           <thead><tr><th>Players</th><th>7</th><th>8</th><th>9</th><th>10</th><th>11</th><th>12</th></tr></thead>
           <tbody>
             <tr><th>Numbers</th><td>1–15</td><td>1–18</td><td>1–20</td><td>1–23</td><td>1–25</td><td>1–27</td></tr>
-            <tr><th>Wizards / Jesters</th><td>5</td><td>5</td><td>5</td><td>5</td><td>6</td><td>6</td></tr>
+            <tr><th>Sorcerers / Jesters</th><td>5</td><td>5</td><td>5</td><td>5</td><td>6</td><td>6</td></tr>
             <tr><th>Deck</th><td>70</td><td>82</td><td>90</td><td>102</td><td>112</td><td>120</td></tr>
           </tbody>
         </table>
@@ -641,7 +641,7 @@ function OptionRules() {
           </div>
         </Shot>
         <p>
-          With 12 players you can also compare three decks: <b>Balanced</b> (1–27, 6 Wizards, 6 Jesters), <b>More
+          With 12 players you can also compare three decks: <b>Balanced</b> (1–27, 6 Sorcerers, 6 Jesters), <b>More
           specials</b> (1–26, 8 and 8) and <b>Fewer specials</b> (1–28, 4 and 4).
         </p>
         <p className="muted">
@@ -693,14 +693,14 @@ function OptionRules() {
           <thead><tr><th>Round</th><th>1</th><th>2–3</th><th>4–5</th><th>6 and later</th></tr></thead>
           <tbody><tr><th>Hidden from you</th><td>0</td><td>1</td><td>2</td><td>3</td></tr></tbody>
         </table>
-        <Shot caption="Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Wizard; you do.">
+        <Shot caption="Round 4: under Ben's seat you see the two cards he can't see. He doesn't know he holds a Sorcerer; you do.">
           <div className="seat-hidden">
             <span className="seat-hidden-label">Ben can't see</span>
             <MiniCard card={{ id: 'x1', kind: 'number', suit: 'hearts', rank: 12 }} />
             <MiniCard card={{ id: 'x2', kind: 'wizard' }} />
           </div>
         </Shot>
-        <p className="muted">Tip: the others' hidden cards are known cards. A Wizard you can see under someone's seat can't be in your hand.</p>
+        <p className="muted">Tip: the others' hidden cards are known cards. A Sorcerer you can see under someone's seat can't be in your hand.</p>
       </Section>
 
       <Section id="teams" n={6} title="Teams">
@@ -782,9 +782,9 @@ function OptionRules() {
         <table className="rules-table left">
           <thead><tr><th>Option</th><th>Our game</th><th>With the option on</th></tr></thead>
           <tbody>
-            <tr><td>The dealer picks trump</td><td>A Wizard is turned up: no fixed trump, the colour led is the one to beat</td><td>The dealer chooses the trump colour. Jester or last round: no trump</td></tr>
+            <tr><td>The dealer picks trump</td><td>A Sorcerer is turned up: no fixed trump, the colour led is the one to beat</td><td>The dealer chooses the trump colour. Jester or last round: no trump</td></tr>
             <tr><td>Trump only when you can't follow</td><td>You may always play trump</td><td>Trump only without a card of the colour that was led</td></tr>
-            <tr><td>Any card after a Wizard</td><td>The first colour after a Wizard must be followed</td><td>After a Wizard opened the trick, everyone plays what they like</td></tr>
+            <tr><td>Any card after a Sorcerer</td><td>The first colour after a Sorcerer must be followed</td><td>After a Sorcerer opened the trick, everyone plays what they like</td></tr>
             <tr><td>Bids can't add up</td><td>Every bid is allowed</td><td>The last bidder may not make the bids add up to the number of cards, so someone always misses</td></tr>
           </tbody>
         </table>
@@ -810,7 +810,7 @@ function OptionRules() {
         </p>
         <ul className="rules-list">
           <li>
-            <b>Cards:</b> five colours of 1–9 (3 players), 1–12 (4) or 1–15 (5), no Wizards or Jesters; everyone gets 15 cards.{' '}
+            <b>Cards:</b> five colours of 1–9 (3 players), 1–12 (4) or 1–15 (5), no Sorcerers or Jesters; everyone gets 15 cards.{' '}
             <b style={suitVars('hearts')} className="suit-word">Crimson</b> is always trump.
           </li>
           <li><b>Rounds:</b> as many as players (6 with 3 players).</li>

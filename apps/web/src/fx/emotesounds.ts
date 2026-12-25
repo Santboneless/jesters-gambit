@@ -56,7 +56,7 @@ const SCORES: Record<Emote, (s: Snd) => void> = {
     s.knock(s.f(0.87) + 14, 900, 0.4);
     s.metal(s.f(0.92), 2350, 260, 0.07);
   },
-  // Wizard: hmmm … hmm? … hm, while the clock ticks
+  // Sorcerer: hmmm … hmm? … hm, while the clock ticks
   think: (s) => {
     for (const [i, t] of beats(s, 0.04, 0.96, 10).entries()) s.knock(t, i % 2 ? 640 : 860, 0.1, i % 2 ? 0.3 : -0.3);
     const hum = { mouth: ['u', 'u'], size: 1.08, breath: 0.03, vib: [5, 12] } as const;

@@ -656,7 +656,7 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
       f.glow(16, 14, 90, '#cfe6ff', { a: 1, life: 0.9 }); f.behind(() => f.puffs(16, 16, 40, { v: [140, 300], r: [3, 7], ramp: ['#ffffff', '#c9f4ff', '#6fd0ff', '#8a5fd0', '#442b74'], drag: 2.4, life: [0.5, 0.95] })); f.ring(16, 16, 60, { ramp: ['#ffffff', '#6fd0ff', '#8a5fd0'], w: 6, life: 0.6 });
       f.throw('star', 16, 14, 22, { v: [100, 280], g: 60, drag: 1.4, size: 1.6, life: [1, 1.8] }); f.throw('rune', 16, 14, 12, { v: [80, 190], g: 0, drag: 1.7, spin: 6, size: 1.6, life: [1, 1.6] });
     });
-    f.at(f.hit + 60, () => f.shout('WIZARD!', 16, -26, { ramp: ['#fff6c8', '#f2b632'] }));
+    f.at(f.hit + 60, () => f.shout('SORCERER!', 16, -26, { ramp: ['#fff6c8', '#f2b632'] }));
     f.at(f.hit + 130, () => f.ring(16, 16, 80, { ramp: ['#ffe27a', '#f2b632', '#8a5fd0'], w: 4, life: 0.7 }));
     f.during(f.hit, f.ms * 0.8, 85, () => { const a = rnd(0, TAU); f.behind(() => f.bolt(16, 16, 16 + Math.cos(a) * 56, 16 + Math.sin(a) * 44, { ramp: ['#ffffff', '#cfb3f3', '#7a4cff'], life: 0.24, wild: 9, w: 2 })); });
   },

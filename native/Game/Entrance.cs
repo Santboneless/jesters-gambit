@@ -344,7 +344,7 @@ abstract class Scenery {
     public static Scenery Worn => Theme.Worn == "clockwork" ? new Works() : new Castle();
     public static readonly Color[] Fire = ["#fff3a6", "#fcb935", "#f1701f", "#c5301f", "#7a1522"], Steam = ["#ffffff", "#e8edf2", "#c3cedc", "#8d9ab0", "#55617a"], Ember = ["#fffbe0", "#ffd98a", "#f39a2b", "#d9762e"];
     protected static readonly Color night = "#0d0914";
-    /// <summary>A boss without a colour of its own (the Jester, the Wizard).</summary>
+    /// <summary>A boss without a colour of its own (the Jester, the Sorcerer).</summary>
     static readonly Tint noSuit = new("", "#7a55b0", "#3a2566", "#cfb3f3", "#e6dcf2");
     public static Tint Of(Card c) => c.IsNumber ? Art.Of(c.Suit) : noSuit;
     public static Color At(int px) => new((byte)px, (byte)(px >> 8), (byte)(px >> 16));

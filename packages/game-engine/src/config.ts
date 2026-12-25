@@ -1,5 +1,5 @@
 // Game configuration and deck presets.
-// Original: 3–6 players, 60 cards (4 × 13 + 4 Wizards + 4 Jesters), 60 / P rounds.
+// Original: 3–6 players, 60 cards (4 × 13 + 4 Sorcerers + 4 Jesters), 60 / P rounds.
 // Expanded (experimental, see docs/RULES.md): 7–12 players, 10 rounds, deck from
 // the formula in the design notes, or one of the named 12-player presets.
 
@@ -27,7 +27,7 @@ export const MAX_CARDS_PER_COLOUR = 30;
 
 /**
  * "Balanced" expanded deck from the design notes (validated only for P = 7..12, H = 10):
- *   S = 4 + ceil((P − 6) / 4)    Wizards = Jesters = S
+ *   S = 4 + ceil((P − 6) / 4)    Sorcerers = Jesters = S
  *   R = ceil((10P − 2S) / C)     highest ordinary rank, C = number of colours (4, or more with EX2)
  */
 export function balancedExpandedDeck(playerCount: number, colours = 4): DeckSpec {
@@ -65,7 +65,7 @@ export type ConfigOptions = {
   extraSuits?: ExtraSuit[];
   /** Cards per colour (EX3): ranks 1 … n in every colour instead of the mode's default. */
   cardsPerColour?: number;
-  /** Original mode: this many Wizards in the deck instead of 4 (a boss's house rule, D-075). */
+  /** Original mode: this many Sorcerers in the deck instead of 4 (a boss's house rule, D-075). */
   wizards?: number;
   /** Fewer rounds than the deck allows (default: all of them). */
   rounds?: number;

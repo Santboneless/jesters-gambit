@@ -41,7 +41,7 @@ public sealed partial class Table {
         } else if (g.Turn is { } turn) {
             string who = mine ? "Your turn: " : $"Waiting for {NameOf(turn)} to ";
             Say(f, g.Phase switch {
-                Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Wizard was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
+                Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Sorcerer was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
                 Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (mine ? "play a card" : "play…"),
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);
@@ -85,7 +85,7 @@ public sealed partial class Table {
                 d.Icon(s, at + 8, y + 18, 16);
                 d.Text(tint.Name, at + 21, y + 18, 18, tint.Dark);
             });
-        } else Say(f, free ? Theme.Say("Wizard led: play any card") : "No colour yet: the first coloured card sets it", 17, Muted, 46);
+        } else Say(f, free ? Theme.Say("Sorcerer led: play any card") : "No colour yet: the first coloured card sets it", 17, Muted, 46);
     }
 
     /// <summary>The bids are grey until the side bet has its number. The reason lies over them, so that nothing moves.</summary>
@@ -215,7 +215,7 @@ public sealed partial class Table {
         if (t.Suit is { } q) { d.Icon(q, at + 9, b.Cy, 18); at += 24; }
         d.Text(name, at, b.Cy, 18, t.Suit is { } z ? Art.Of(z).Dark : Ink);
         Point(tutor?.Shows("trump") == true, b);
-        var why = t.Card?.Kind == Kind.Wizard ? t.Suit is null ? "A Wizard was turned up." : "A Wizard was turned up, and the dealer chose." : t.Card?.Kind == Kind.Jester ? "A Jester was turned up." : t.Card is null ? "The last round: no card was turned up." : $"{Art.FullName(t.Card.Value)}, was turned up.";
+        var why = t.Card?.Kind == Kind.Wizard ? t.Suit is null ? "A Sorcerer was turned up." : "A Sorcerer was turned up, and the dealer chose." : t.Card?.Kind == Kind.Jester ? "A Jester was turned up." : t.Card is null ? "The last round: no card was turned up." : $"{Art.FullName(t.Card.Value)}, was turned up.";
         Opens("trump", b, [new($"Trump: {name}", why, t.Suit is not null ? $"{name} beats every other colour." : t.LeadColour ? "In every trick the colour that is led is the one to beat." : "The highest card of the colour that is led wins.")]);
         return b.R;
     }

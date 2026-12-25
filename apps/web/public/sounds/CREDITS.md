@@ -36,5 +36,5 @@ arrangements, all synthesised without samples:
 - `music-loop-clockwork.mp3`, `music-game-clockwork.mp3`: the same two for the Clockwork Court (`tools/music/clockwork.py`)
 - `music-loop-airship.mp3`, `music-game-airship.mp3`: and once more, played by the airship's band (`tools/music/airship.py`)
 
-The cards' own sounds (one per character, plus the Wizard and the Jester) are not files.
+The cards' own sounds (one per character, plus the Sorcerer and the Jester) are not files.
 They are generated live by `apps/web/src/fx/cardsounds.ts`.

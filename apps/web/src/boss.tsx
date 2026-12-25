@@ -230,7 +230,7 @@ function Meet({ boss, arriving, said, level, onLevel, stars, onFight, onBack, on
   /** The greeting it came with. */
   said?: string;
   boss: Boss; level: Difficulty; onLevel: (d: Difficulty) => void; stars: number; onFight: () => void; onBack: () => void;
-  /** The Wizard: his entrance again. */
+  /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
   const [line] = useState(() => said ?? pick(boss.lines.greet));

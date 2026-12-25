@@ -4,7 +4,7 @@
 //
 // Colours: five, 1–9 / 1–12 / 1–15 each for 3 / 4 / 5 players, so all 15 cards per player are dealt.
 // Crimson (our red, "hearts") is always trump; the others are Gold, Azure, Verdant and Onyx.
-// No Wizards or Jesters, so `legalPlays` (no trumping while you can follow) and `trickWinnerIndex`
+// No Sorcerers or Jesters, so `legalPlays` (no trumping while you can follow) and `trickWinnerIndex`
 // from rules.ts apply unchanged. Pure and deterministic like the main engine.
 
 import { clone } from './clone.ts';
@@ -139,7 +139,7 @@ function startRound(prev: ExtremeState): ExtremeState {
   const n = s.players.length;
   s.round += 1;
   s.dealerIndex = (s.dealerIndex + 1) % n;
-  // The four colours plus Onyx, no Wizards or Jesters: 5 × maxRank = 15 cards per player.
+  // The four colours plus Onyx, no Sorcerers or Jesters: 5 × maxRank = 15 cards per player.
   const deck = shuffle(createDeck({ maxRank: s.config.maxRank, wizards: 0, jesters: 0, extraSuits: ['black'] }), createRng(roundSeed(s.seed, s.round)));
   s.hands = Object.fromEntries(s.players.map((p, i) => [p.id, deck.slice(i * EXTREME_CARDS_PER_PLAYER, (i + 1) * EXTREME_CARDS_PER_PLAYER)]));
   s.pool = { ...EXTREME_POOL };

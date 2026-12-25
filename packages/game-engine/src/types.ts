@@ -96,9 +96,9 @@ export type GameConfig = {
    */
   mayTrumpInsteadOfFollowing: boolean;
   /**
-   * House rule (default true): when a trick opens with Wizards and/or Jesters, the first
+   * House rule (default true): when a trick opens with Sorcerers and/or Jesters, the first
    * coloured card played sets the colour everyone after it must follow. false = official
-   * rules (after a Wizard lead anything may be played; after Jesters the first colour counts).
+   * rules (after a Sorcerer lead anything may be played; after Jesters the first colour counts).
    */
   colourAfterWizardLead: boolean;
   /** Seat index of the dealer in round 1. */
@@ -109,12 +109,12 @@ export type GameConfig = {
 
 /**
  * What happens when the turned-up card gives no trump suit
- * (a Wizard or Jester is turned up, or no card is turned up in the final round):
+ * (a Sorcerer or Jester is turned up, or no card is turned up in the final round):
  * - "leadEachTrick" (default, house rule): nobody picks a trump suit. In every trick the
  *   colour the leader opens with is the main colour for that trick only; the trick's winner
  *   leads (and so decides) the next one. Since only the led colour can win, this plays
- *   exactly like "no trump" — but nobody chooses, not even the dealer on a Wizard.
- * - "standard": Wizard → the dealer picks a suit before bidding; Jester / no card → no trump.
+ *   exactly like "no trump" — but nobody chooses, not even the dealer on a Sorcerer.
+ * - "standard": Sorcerer → the dealer picks a suit before bidding; Jester / no card → no trump.
  */
 export type TrumpRule = 'leadEachTrick' | 'standard';
 

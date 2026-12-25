@@ -54,7 +54,7 @@ public sealed class Guide : Page {
     }
     const string Tutorial = "tutorial";
     /// <summary>In another theme: whom the two special cards show there (.look-note in rules.tsx).</summary>
-    static string Other() => $"The rules are explained with the cards of {Theme.All[0].Name}. In your theme the Wizard (Z) is the {{b {Art.Worn.Figures["wizard"].Name}}} and the Jester (N) is the {{b {Art.Worn.Figures["jester"].Name}}}.";
+    static string Other() => $"The rules are explained with the cards of {Theme.All[0].Name}. In your theme the Sorcerer (Z) is the {{b {Art.Worn.Figures["wizard"].Name}}} and the Jester (N) is the {{b {Art.Worn.Figures["jester"].Name}}}.";
     static readonly Lazy<JsonDocument> text = new(() => JsonDocument.Parse(Art.Resource("guide.json")));
     static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
     static string? Maybe(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetString() : null;

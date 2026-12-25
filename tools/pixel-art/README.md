@@ -6,7 +6,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | File | What |
 |---|---|
 | `kit.py` | Drawing kit of the cards: shapes painted as volumes in five tones per material, light from the top left, coloured contours, one ink outline |
-| `characters.py` | The characters: ranks 1–30, Wizard, Jester, each a puppet of parts. `a.part(name, x, y)` starts a part with its joint; `on` is the part it hangs from, `tip` makes it bend (tails, hair, necks), `alt` draws something only a move shows (an open mouth, an opened fan) |
+| `characters.py` | The characters: ranks 1–30, Sorcerer, Jester, each a puppet of parts. `a.part(name, x, y)` starts a part with its joint; `on` is the part it hangs from, `tip` makes it bend (tails, hair, necks), `alt` draws something only a move shows (an open mouth, an opened fan) |
 | `scenes.py` | The place behind each character: full-card backgrounds, 48×70 |
 | `clockwork.py`, `clockwork_scenes.py` | The Clockwork Court (D-084): characters and scenes of the steampunk theme, same kit |
 | `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |

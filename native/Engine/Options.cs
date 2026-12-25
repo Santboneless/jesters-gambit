@@ -48,6 +48,6 @@ public sealed class Options {
     public string[] On => [.. new (bool, string)[] {
         (Players > 6, $"{Players} players"), (Mods.HasFlag(Mods.Wheel), "Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind"), (Mods.HasFlag(Mods.Teams) && (Online || Players % 2 == 0), "Teams"), (Mods.HasFlag(Mods.SideBets), "Side bets"),
         (Mods.HasFlag(Mods.DoubleEdge), "Double-edged sword"), (Mods.HasFlag(Mods.Chaos), "Chaos"), (Extra > 0, Extra == 1 ? "Pearl" : "Pearl & Onyx"), (PerColour is not null, $"{PerColour} per colour"), (Rounds is not null, $"{Rounds} rounds"),
-        (DealerPicks, "Dealer picks trump"), (OnlyIfVoid, "Trump only when you can't follow"), (AnyAfterWizard, "Any card after a Wizard"), (NoSum, "Bids can't add up"),
+        (DealerPicks, "Dealer picks trump"), (OnlyIfVoid, "Trump only when you can't follow"), (AnyAfterWizard, "Any card after a Sorcerer"), (NoSum, "Bids can't add up"),
     }.Where(x => x.Item1).Select(x => x.Item2)];
 }

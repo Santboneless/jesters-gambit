@@ -8,18 +8,18 @@ Status: **v0.3**. Since D-077 the group's own way of playing *is* the base game:
 
 | Mode | Players | Deck | Rounds |
 |---|---|---|---|
-| Original | 3–6 | 60 cards: 4 suits × ranks 1–13, 4 Wizards, 4 Jesters | 60 ÷ P → 20 / 15 / 12 / 10 |
+| Original | 3–6 | 60 cards: 4 suits × ranks 1–13, 4 Sorcerers, 4 Jesters | 60 ÷ P → 20 / 15 / 12 / 10 |
 | Expanded (big tables) | 7–12 | Preset (below) | Always 10 |
 
 Expanded "balanced" deck (design notes §3). This preset is a starting hypothesis, not a balanced game yet.
 
 ```
-S = 4 + ceil((P − 6) / 4)        Wizards = Jesters = S
+S = 4 + ceil((P − 6) / 4)        Sorcerers = Jesters = S
 R = ceil((10P − 2S) / 4)         ranks 1..R in each of the 4 suits
 D = 4R + 2S
 ```
 
-| P | Top rank | Wizards | Jesters | Deck | Undealt in round 10 |
+| P | Top rank | Sorcerers | Jesters | Deck | Undealt in round 10 |
 |---|---|---|---|---|---|
 | 7 | 15 | 5 | 5 | 70 | 0 |
 | 8 | 18 | 5 | 5 | 82 | 2 |
@@ -38,9 +38,9 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 2. **Trump.**
    - Turn up the top undealt card, except in the **final round**, when no card is turned up. (In original mode every card is dealt. In expanded mode this applies even when 2 cards stay undealt.)
    - A **number card** turned up → its suit is trump.
-   - A **Wizard or Jester** turned up, or **no card** (final round) → there is no trump suit yet. Setting `trumpRule`:
-     - **`leadEachTrick` (the rule):** nobody chooses a trump colour, not even the dealer on a Wizard. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Wizard) can win the trick. If the trick opens with Wizards and/or Jesters, the first number card after them sets the colour (see §3 and `colourAfterWizardLead`).
-     - *Option* "The dealer picks trump" (`standard`): Wizard → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
+   - A **Sorcerer or Jester** turned up, or **no card** (final round) → there is no trump suit yet. Setting `trumpRule`:
+     - **`leadEachTrick` (the rule):** nobody chooses a trump colour, not even the dealer on a Sorcerer. In **each trick**, the first number card played sets the colour everyone must follow for that trick. The winner leads the next trick and so sets the next colour. Only that colour (or a Sorcerer) can win the trick. If the trick opens with Sorcerers and/or Jesters, the first number card after them sets the colour (see §3 and `colourAfterWizardLead`).
+     - *Option* "The dealer picks trump" (`standard`): Sorcerer → the dealer chooses a suit after seeing their own hand, and bidding waits until they choose. Jester or no card → no trump.
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Option* "Bids can't add up" (`forbidBidSumEqualsHandSize`): the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
@@ -50,16 +50,16 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 
 - **Led suit** = the suit of the first *number* card in the trick.
   - Jesters played before it do not set a suit.
-  - If a **Wizard** is played before any number card:
-    - Wizards are skipped like Jesters, so the first coloured card played after any chain of Wizards and Jesters sets the colour everyone after it must follow. The first Wizard still wins the trick.
-    - *Option* "Any card after a Wizard" (`colourAfterWizardLead` off): nobody has to follow suit for the rest of that trick.
-- When a suit is led and you hold a card of that suit, you must play that suit **or** a Wizard or Jester. Wizards and Jesters are always allowed.
+  - If a **Sorcerer** is played before any number card:
+    - Sorcerers are skipped like Jesters, so the first coloured card played after any chain of Sorcerers and Jesters sets the colour everyone after it must follow. The first Sorcerer still wins the trick.
+    - *Option* "Any card after a Sorcerer" (`colourAfterWizardLead` off): nobody has to follow suit for the rest of that trick.
+- When a suit is led and you hold a card of that suit, you must play that suit **or** a Sorcerer or Jester. Sorcerers and Jesters are always allowed.
   - If the round has a trump colour, you may also play a **trump** instead of following, even though you hold the led colour. Other colours are still not allowed. *Option* "Trump only when you can't follow" (`mayTrumpInsteadOfFollowing` off): you may trump only when you have no card of the led colour.
 - When you have no card of the led suit, you may play anything.
 
 ## 4. Who wins a trick
 
-1. The **first Wizard** played wins.
+1. The **first Sorcerer** played wins.
 2. If **every** card is a Jester, the **first Jester** wins.
 3. Otherwise the **highest trump** wins. If no trump was played, the **highest card of the led suit** wins. Off-suit, non-trump cards never win.
 
@@ -74,21 +74,21 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 
 | # | Situation | Expected |
 |---|---|---|
-| R1 | 13♥, Wizard, Wizard, 13♠ (trump ♠) | 1st Wizard wins |
+| R1 | 13♥, Sorcerer, Sorcerer, 13♠ (trump ♠) | 1st Sorcerer wins |
 | R2 | Jester, Jester, Jester | 1st Jester wins |
 | R3 | Jester, Jester, 1♣ | 1♣ wins |
 | R4 | Jester, 4♣, 13♥, 9♣ (no trump) | Led suit ♣; 9♣ wins |
-| R5 | Wizard lead, then 3♣ | The next players must follow ♣ (the Wizard still wins). With "Any card after a Wizard": no suit to follow for anyone |
+| R5 | Sorcerer lead, then 3♣ | The next players must follow ♣ (the Sorcerer still wins). With "Any card after a Sorcerer": no suit to follow for anyone |
 | R6 | 13♥, 2♠, 5♠ (trump ♠) | 5♠ wins |
 | R7 | 3♥, 13♣ (trump ♦) | 3♥ wins; off-suit never wins |
-| R8 | ♥ led, you hold ♥, ♠, Wizard, Jester | You may play ♥, Wizard or Jester, but not ♠ |
+| R8 | ♥ led, you hold ♥, ♠, Sorcerer, Jester | You may play ♥, Sorcerer or Jester, but not ♠ |
 | R9 | `standard`: Jester turned up | No trump |
-| R10 | `standard`: Wizard turned up | Dealer chooses; nobody else may |
+| R10 | `standard`: Sorcerer turned up | Dealer chooses; nobody else may |
 | R11 | `standard`: final round (original, and expanded with 8 players) | No trump |
-| R9b | `leadEachTrick`: Wizard or Jester turned up | Nobody chooses trump; bidding starts at once; no fixed trump |
-| R10b | `leadEachTrick`: a trick opens with 7♣, you have no ♣ and play 13♥ | You can't win it: only ♣ (or a Wizard) can |
+| R9b | `leadEachTrick`: Sorcerer or Jester turned up | Nobody chooses trump; bidding starts at once; no fixed trump |
+| R10b | `leadEachTrick`: a trick opens with 7♣, you have no ♣ and play 13♥ | You can't win it: only ♣ (or a Sorcerer) can |
 | R11b | `leadEachTrick`: the next trick's winner leads 4♦ | ♦ is the colour for that trick only |
-| R8b | ♥ led, trump ♠, you hold ♥, ♠, ♣ | You may play ♥ or ♠ (or a Wizard/Jester), but not ♣. With "Trump only when you can't follow", only ♥ |
+| R8b | ♥ led, trump ♠, you hold ♥, ♠, ♣ | You may play ♥ or ♠ (or a Sorcerer/Jester), but not ♣. With "Trump only when you can't follow", only ♥ |
 | R11c | `leadEachTrick`: final round | No card turned up; each trick follows its lead colour |
 | R12 | Bid 0 / made 0 → 20; bid 3 / made 3 → 50; bid 3 / made 1 → −20; bid 0 / made 2 → −20 | as stated |
 | R13 | Out-of-turn bid or play, bid > hand size, card not in hand, failing to follow suit | Rejected with an error code; game state unchanged |
@@ -172,7 +172,7 @@ Optional rules ticked under **Additional game modes and options** (free play and
 
 A separate game. Its rules follow a published card game by Stefan Dorra; its name, its words and the pictures are ours (D-124). **You predict how many tricks you win and in which colours**, and the fewest penalty points win.
 
-1. **Cards:** five colours, no Wizards or Jesters. **Crimson is always trump**; the others are Gold, Azure, Verdant and Onyx (purple in the published game). 3 players use 1–9 of each colour, 4 players 1–12, 5 players 1–15, so everyone gets **15 cards**.
+1. **Cards:** five colours, no Sorcerers or Jesters. **Crimson is always trump**; the others are Gold, Azure, Verdant and Onyx (purple in the published game). 3 players use 1–9 of each colour, 4 players 1–12, 5 players 1–15, so everyone gets **15 cards**.
 2. **Rounds:** as many as players, except 6 with 3 players. The dealer moves on each round.
 3. **Prediction**, clockwise from the dealer's left: take seals in the colours of the tricks you expect to win (pool: 5 Crimson, 3 of each other colour), or become the **doomsayer** (one player per round, takes no seals). Taking nothing means you expect no tricks.
 4. **Empty pool:** if a colour runs out, the seal comes from the other player holding the most of it (the nearest to your left on a tie), who gets a **white joker seal** instead.
@@ -198,14 +198,14 @@ Short games against one opponent with a character of its own, at a normal table 
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
 | 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
 | 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
-| 4 | Szeth, the Basilisk | reads your hidden cards | half-blind bidding |
+| 4 | Vesper, the Basilisk | reads your hidden cards | half-blind bidding |
 | 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
 | 6 | Neferu, the Sphinx | bets on what the others will do | side bets |
 | 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
 | 8 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
 | 9 | The Jester | the strongest bidder | the Jester's wheel |
 
-**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Wizard**, the hardest of all. Two rules of his own: the deck holds **eight Wizards** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
+**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 
 ## Decided questions
 

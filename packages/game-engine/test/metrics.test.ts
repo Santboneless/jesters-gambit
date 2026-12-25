@@ -47,7 +47,7 @@ function play(n: number, seed: number, opts = {}): GameState {
 }
 
 describe('metrics (X03)', () => {
-  test('how a trick was won: Wizard, trump, lead colour, or only Jesters', () => {
+  test('how a trick was won: Sorcerer, trump, lead colour, or only Jesters', () => {
     const w = (cards: ReturnType<typeof trick>, winner: number) => ({ cards, winner: `p${winner}` });
     assert.equal(classifyTrick(w(trick(num('hearts', 3), wiz(), num('hearts', 13)), 1), 'hearts'), 'wizard');
     assert.equal(classifyTrick(w(trick(num('hearts', 3), num('spades', 2)), 1), 'spades'), 'trump');
