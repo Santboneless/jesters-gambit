@@ -69,7 +69,14 @@ const boxes = (page: Page, selector: string): Promise<(Box & { text: string })[]
   const r = e.getBoundingClientRect();
   return { x: r.left, y: r.top, right: r.right, bottom: r.bottom, text: e.textContent ?? '' };
 }).filter((r) => r.right > r.x));
-const cut = (page: Page, selector: string) => page.locator(selector).evaluateAll((all) => all.filter((e) => e.scrollWidth > e.clientWidth + 1).map((e) => e.textContent));
+/** What is cut off: wider than itself, or, for a word in a line (which has no width of its own), out of the box around it. */
+const cut = (page: Page, selector: string) => page.locator(selector).evaluateAll((all) => all.filter((e) => {
+  if (getComputedStyle(e).display !== 'inline') return e.scrollWidth > e.clientWidth + 1;
+  let box = e.parentElement!;
+  while (getComputedStyle(box).display === 'inline') box = box.parentElement!;
+  const [word, room] = [e.getBoundingClientRect(), box.getBoundingClientRect()];
+  return word.left < room.left - 1 || word.right > room.right + 1 || box.scrollWidth > box.clientWidth + 1;
+}).map((e) => e.textContent));
 
 for (const [w, h] of [[1366, 768], [1366, 625], [1280, 585]] as const) {
   test(`chaos, the sword and a side bet at ${w} x ${h}: every note under the four names can be read`, async ({ browser }) => {
