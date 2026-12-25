@@ -20,7 +20,11 @@ import { play } from './fx/audio.ts';
  * underneath, so reading the rules in a lobby never drops your seat.
  * Every page but the home page is loaded when it is first opened (later.tsx).
  */
-const go = (page: string) => { location.hash = page; };
+const go = (page: string) => {
+  location.hash = page;
+  // The browser reports the change a moment later. Until then a quick next key would still go to the page that closes.
+  window.dispatchEvent(new HashChangeEvent('hashchange'));
+};
 /** Solo games live only in this page. */
 const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#extreme': PARTS.extreme };
 /** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */

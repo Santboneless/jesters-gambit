@@ -39,6 +39,7 @@ import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { Summon } from './summon.tsx';
 import { GameTable } from './table.tsx';
+import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
@@ -362,6 +363,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: "This battle ends and can't be continued." }),
         onOpenChange: setPaused,
+        beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> },
       }}
       banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={setPaused} />}
       house={house}

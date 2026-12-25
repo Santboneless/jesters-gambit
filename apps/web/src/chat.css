@@ -1,0 +1,140 @@
+/* ---- chat and emotes (chat.tsx, C01) ------------------------------------------------------------------ */
+.chat-log {
+  list-style: none; margin: 0; padding: 6px 8px; overflow-y: auto; overscroll-behavior: contain; min-height: 0;
+  background: var(--paper-light); border: 2px solid var(--edge); font-size: 18px; line-height: 1.25;
+}
+.chat-log li { padding: 2px 0; overflow-wrap: anywhere; }
+.chat-log li b { color: #1b3f80; }
+.chat-log li.mine b { color: #7e1d18; }
+/* What people type has letters and signs the pixel fonts lack. */
+.chat-text, .bubble-text, .chat-form input { font-family: 'Pixelify Sans', system-ui, sans-serif; font-synthesis: weight; }
+.chat-log .emote { vertical-align: middle; }
+.chat-emote-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 6px; }
+.deck-btn { min-width: 48px; min-height: 0; padding: 0 4px; display: grid; align-content: center; justify-items: center; gap: 4px; font-size: 16px; line-height: 1; }
+.chat-emotes { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.chat-emotes button { min-width: 0; height: 54px; min-height: 0; padding: 0; display: grid; place-items: center; background: var(--paper-light); }
+.chat-phrases { display: flex; flex-wrap: wrap; gap: 4px; }
+.chat-phrases button { flex: 1 1 auto; min-height: 0; padding: 3px 8px 4px; font-size: 16px; }
+.chat-form { display: flex; gap: 6px; }
+.chat-form input { flex: 1; min-width: 0; font-size: 17px; }
+.chat-form button { min-height: 0; padding: 6px 14px; }
+.chat-notice { margin: 0; font-size: 16px; }
+.chat-lobby { display: grid; gap: 8px; }
+.chat-lobby .chat-log { height: 150px; }
+
+.bar-tools .chat-btn { position: relative; }
+.game .bar-tools .chat-btn:has(.chat-label) { display: inline-flex; align-items: center; width: auto; padding: 0 calc(12px * var(--t, 1)); gap: 8px; font-size: calc(18px * var(--t, 1)); }
+.chat-unread {
+  position: absolute; right: -8px; top: -8px; min-width: 22px; height: 22px; padding: 0 5px; line-height: 18px; text-align: center;
+  background: #c8352a; color: #fff; border: 2px solid var(--ink); font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 14px; font-weight: 700;
+}
+.chat-panel {
+  position: fixed; right: max(14px, calc(var(--tower-w) + 6px)); top: 76px; z-index: 58; width: 340px; height: min(460px, calc(100dvh - 96px));
+  display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto auto auto; gap: 8px; padding: 8px 12px 12px;
+  background: var(--paper); border: 4px solid var(--ink); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.45);
+}
+.chat-head { display: flex; align-items: center; gap: 8px; }
+.chat-head h2 { margin: 0; flex: 1; }
+.chat-panel .chat-head h2 { font-size: 24px; }
+.chat-close { min-width: 36px; min-height: 36px; padding: 0; font-size: 24px; line-height: 1; }
+.chat-opt-btn { min-height: 36px; padding: 4px 10px; font-size: 17px; }
+.chat-options { display: grid; grid-template-columns: minmax(0, 1fr); align-content: start; gap: 8px; min-height: 0; overflow-y: auto; font-size: 18px; }
+.chat-options :is(h3, p, ul) { margin: 0; }
+.voice-volume { display: flex; align-items: center; gap: 8px; padding-left: 32px; }
+.voice-volume input { flex: 1; width: 0; min-width: 0; min-height: 32px; accent-color: #b8862b; }
+.voice-volume input:disabled { opacity: 0.4; }
+.chat-options ul { list-style: none; padding: 0; display: grid; gap: 4px; }
+.chat-options li { display: flex; align-items: center; gap: 8px; }
+.chat-options li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.chat-options li.off span { text-decoration: line-through; opacity: 0.65; }
+.chat-options li button { min-height: 36px; min-width: 88px; padding: 4px 10px; font-size: 16px; }
+
+.bubbles { position: fixed; inset: 0; z-index: 57; pointer-events: none; }
+.bubble {
+  position: absolute; width: max-content; max-width: min(260px, calc(100vw - 12px)); padding: 6px 10px 7px;
+  background: #fff8e4; color: var(--ink); border: 3px solid var(--ink); box-shadow: 0 3px 0 rgba(0, 0, 0, 0.35);
+  font-size: 18px; line-height: 1.2;
+}
+.bubble.is-emote { padding: 6px; }
+.bubble .emote { display: block; }
+.bubble .emote.acted { width: 124px; height: auto; }
+/* You know what you sent: yours is smaller, clear of the question in the middle of the table. */
+.bubble.mine .emote.acted { width: 87px; }
+.bubble-text { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 4; overflow: hidden; overflow-wrap: anywhere; }
+.bubble::after {
+  content: ''; position: absolute; left: var(--tail); width: 12px; height: 12px; margin-left: -6px; background: inherit;
+  border: solid var(--ink); border-width: 0 3px 3px 0; transform: rotate(45deg);
+}
+.bubble.above::after { bottom: -9px; }
+.bubble.below::after { top: -9px; transform: rotate(225deg); }
+@media (prefers-reduced-motion: no-preference) {
+  @keyframes bubble-in { 0% { scale: 0.4; opacity: 0; } 70% { scale: 1.08; opacity: 1; } 100% { scale: 1; } }
+  .bubble { animation: bubble-in 0.22s steps(5); transform-origin: var(--tail) 100%; }
+  .bubble.below { transform-origin: var(--tail) 0; }
+}
+/* The emote deck (emotedeck.tsx): what you picked in large, your eight places, and all emotes. Two columns where it is wide. */
+.deck-box { container-type: inline-size; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.emote-deck { display: grid; grid-template-columns: minmax(0, 1fr); gap: 6px 14px; font-size: 17px; line-height: 1.2; }
+.emote-deck:focus { outline: none; }
+.emote-deck :is(h3, p) { margin: 0; }
+.emote-deck h3 { font-size: 18px; margin-bottom: 4px; }
+.deck-stage { display: grid; grid-template-columns: 93px minmax(0, 1fr); gap: 4px 10px; align-items: center; }
+.deck-stage .stage { grid-row: span 2; width: 93px; height: 93px; padding: 0; min-height: 0; background: #fff8e4; overflow: hidden; display: grid; place-items: center; }
+.deck-stage .emote.acted { display: block; width: 100%; height: auto; }
+.deck-stage b { font-size: 20px; }
+.deck-stage .put { width: 100%; min-height: 44px; padding: 4px 8px; font-size: 16px; line-height: 1.1; }
+.emote-deck button[aria-disabled='true'] { opacity: 0.55; cursor: default; }
+.deck-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; }
+.deck-grid button { position: relative; min-width: 0; height: 52px; min-height: 0; padding: 0; display: grid; place-items: center; background: var(--paper-light); }
+.deck-grid .emote { width: auto; height: 38px; }
+.deck-grid button[aria-pressed='true'], .deck-grid button[aria-pressed='true']:hover { background: #f4c542; box-shadow: inset 0 0 0 3px #1b3f80; }
+/* In your deck already: a green corner. */
+.deck-grid button.in::after { content: ''; position: absolute; right: 0; top: 0; border: 8px solid; border-color: #3f8f3a #3f8f3a transparent transparent; }
+.deck-foot { display: flex; align-items: center; gap: 8px; justify-content: space-between; }
+.deck-foot button { min-height: 40px; padding: 4px 10px; font-size: 16px; }
+/* The games against bots: emotes only, as high as it needs. */
+.chat-panel.emotes-only { height: auto; max-height: calc(100dvh - 96px); grid-template-rows: auto auto auto; }
+.chat-panel.choosing { grid-template-rows: auto minmax(0, 1fr); width: 360px; height: min(620px, calc(100dvh - 96px)); }
+@container (min-width: 520px) {
+  .emote-deck { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .deck-all { grid-column: 2; grid-row: 1 / span 3; }
+}
+/* Phones: the chat covers the table, not your hand; the emotes in two rows are easy to hit. */
+@media (max-width: 640px) {
+  .chat-panel { left: 6px; right: 6px; top: 54px; width: auto; height: min(400px, 62dvh); padding: 6px 8px 8px; gap: 6px; }
+  .chat-panel.emotes-only { height: auto; }
+  .chat-panel.choosing { width: auto; height: min(600px, calc(100dvh - 60px)); }
+  .chat-phrases { flex-wrap: nowrap; overflow-x: auto; }
+  .chat-phrases button { flex: none; white-space: nowrap; }
+  .bubble { font-size: 16px; max-width: min(200px, calc(100vw - 12px)); }
+  .bubble.is-emote .emote.acted { width: 93px; }
+  .bubble.is-emote.mine .emote.acted { width: 62px; }
+}
+/* A phone held sideways: one row of small emotes and one of phrases, so the messages keep some room. */
+@media (max-height: 480px) {
+  .bubble.is-emote.mine .emote.acted { width: 62px; }
+  .chat-panel.choosing { width: min(640px, calc(100vw - 28px)); top: 6px; height: calc(100dvh - 12px); }
+  .chat-panel .deck-btn { display: flex; align-items: center; }
+  .chat-panel .deck-btn span { display: none; }
+  .chat-panel .chat-emotes { grid-template-columns: repeat(8, 1fr); }
+  .chat-panel .chat-emotes button { height: 38px; }
+  .chat-panel .chat-emotes .emote { width: 28px; height: auto; }
+  .chat-panel .chat-phrases { flex-wrap: nowrap; overflow-x: auto; }
+  .chat-panel .chat-phrases button { flex: none; white-space: nowrap; }
+}
+/* One button more than before. Wide windows find room by themselves (useOneLine in shell.tsx); narrow ones have two lines: modes, bids
+   and three buttons in the second, with room to spare. If it were full, a wider number would start a third line in the middle of
+   a round, and the table would jump (D-085). */
+@media (max-width: 699px) and (max-aspect-ratio: 1299/1000) {
+  .game .topbar:has(.chat-btn) .bar-tools { gap: 4px; }
+  .game .topbar:has(.mod-badges) .bar-tools:has(.chat-btn) button.tool { width: 36px; min-width: 36px; }
+  .table.game:not(.extreme) .topbar:has(.chat-btn) .mod-badges:not(.open) { min-width: 64px; }
+  .chat-label { display: none; }
+}
+@media (max-width: 374px) {
+  .topbar:has(.chat-btn) .bid-meter { min-width: 0; }
+  .topbar:has(.chat-btn) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; } /* the colour says it */
+}
+@media (max-width: 379px) {
+  .topbar:has(.chat-btn):has(.mod-badges) .bid-meter > :nth-child(n + 2) { display: none; } /* the cards are the number of the round */
+}

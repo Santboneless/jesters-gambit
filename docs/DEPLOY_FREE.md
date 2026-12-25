@@ -48,7 +48,7 @@ Koyeb's free instance sleeps after an hour without traffic and wakes within seco
 7. **Environment variables:** add `ROOMS_FILE` = `/tmp/rooms.json` (the free instance has no volume).
 8. Give the service a name and click **Deploy**. When the status is **Healthy**, open the `https://<name>-<org>.koyeb.app` address shown on the service page.
 
-Limits (checked December 2026; see koyeb.com/pricing): one free instance per account with 512 MB of memory; it sleeps after 1 hour without traffic or open connections and wakes within seconds on the next visit; saved rooms are lost on sleep or redeploy, as on Render.
+Limits (checked December 2026; see koyeb.com/pricing): one free instance per account with 512 MB of memory; it sleeps after 1 hour without traffic or open connections and wakes within seconds on the next visit; saved rooms and the ratings of ranked play are lost on sleep or redeploy, as on Render.
 
 ## Always on?
 

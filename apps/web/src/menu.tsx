@@ -33,6 +33,8 @@ export type MenuOptions = {
   leaveMessage?: ReactNode;
   /** Online host: end the game for everyone and go back to the lobby. */
   onEndForAll?: () => void;
+  /** One more button after the scoreboard and the sound, for the C key: the chat online, the emotes against bots. */
+  beside?: { label: 'Chat' | 'Emotes'; button: ReactNode };
   /** Called when the menu opens or closes (solo pauses the bots while it is open). */
   onOpenChange?: (open: boolean) => void;
 };
@@ -146,6 +148,7 @@ export function GameMenu({ options, scoreboard, rules }: {
           </button>
         )}
         <SoundControl inBar />
+        {options.beside?.button}
       </div>
       <div className="bar-extra" ref={bar}>
         {rules && (
@@ -187,7 +190,7 @@ export function GameMenu({ options, scoreboard, rules }: {
 
       {view === 'keys' && (
         <Modal title={pad ? 'Controller' : 'Keyboard'} onClose={close} className="game-menu keys-help" keys={{ k: close }}>
-          {pad ? <ControllerList /> : <KeyList again={options.onNewGame ? (options.again?.label ?? 'New game') : null} />}
+          {pad ? <ControllerList /> : <KeyList again={options.onNewGame ? (options.again?.label ?? 'New game') : null} {...(options.beside ? { chat: options.beside.label } : {})} />}
           <div className="modal-actions">
             <button onClick={back}>Menu</button>
             <button className="primary" data-autofocus onClick={close}>Resume game</button>

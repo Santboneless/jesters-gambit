@@ -422,6 +422,7 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
 /** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
 export function BotBadge({ tag }: { tag: string }) {
   const standIn = /PLAYING/i.test(tag);
+  if (/^\d+$/.test(tag)) return <span className="seat-tag rating" title="Rating" aria-label={`Rating ${tag}`} role="img">{tag}</span>;
   if (tag === 'BOSS' || tag === 'HEAD') return <span className="seat-tag boss">{tag.toLowerCase()}</span>;
   return (
     <span className={`seat-tag ${standIn ? 'stand-in' : ''}`} role="img" aria-label={tag} title={tag}>

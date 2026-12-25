@@ -18,6 +18,11 @@
 // - Lobby players who stay disconnected for LOBBY_GRACE_MS are removed. The room stays, also without any seat, so that
 //   the invitation goes on working (D-129); whoever comes first is its host.
 // - Rooms with nobody connected for EMPTY_ROOM_TTL_MS are deleted.
+// - Chat and emotes (C01) go to everyone in the room. The room keeps the last CHAT_HISTORY messages
+//   until it closes; what people write is never put in the server log.
+// - Ranked play (R01): people wait in a queue, and three or four with similar ratings get a room of their own that is in
+//   the game at once. Nobody is its host, there are no bots, the rules are fixed, and nobody can join by code. Only the
+//   same browser gets a seat back. A turn has a time limit; whoever is played by a bot at the end is placed last.
 
 import { randomBytes, randomInt } from 'node:crypto';
 import {
@@ -36,13 +41,20 @@ import {
   createGame,
   currentPlayerId,
   extremeCurrentPlayer,
+  gameWinner,
   gameMetrics,
   getExtremeView,
   getPlayerView,
 } from '@wizard/game-engine';
 import type { Action, BotLevel, EngineError, ExtremeAction, ExtremeState, GameMetrics, GameState, Suit } from '@wizard/game-engine';
 import {
+  CHAT_BURST,
+  CHAT_HISTORY,
+  CHAT_WINDOW_MS,
   DEFAULT_SETTINGS,
+  EMOTES,
+  LADDER_SIZE,
+  MAX_CHAT_LENGTH,
   MAX_NAME_LENGTH,
   MAX_PLAYERS,
   MIN_PLAYERS,
@@ -52,18 +64,27 @@ import {
   chosenRounds,
   deckOptions,
   turnKey,
+  RANKED_MISSES,
+  RANKED_ROUNDS,
+  RANKED_TURN_MS,
+  RANKED_WARN_MS,
   ROUND_BREAK_MS,
   STAND_IN_AFTER_MS,
   STAND_IN_LEVEL,
 } from '@wizard/shared-types';
 import type {
+  ChatEntry,
   ClientAction,
   ClientMessage,
+  Emote,
   ErrorReason,
   GameSettings,
+  RankedResult,
   RoomView,
   ServerMessage,
 } from '@wizard/shared-types';
+import { RatingBook, isRankKey, pickTable, places, rankId } from './ratings.ts';
+import type { Waiting } from './ratings.ts';
 
 export const LOBBY_GRACE_MS = 60_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
@@ -93,6 +114,12 @@ type Seat = {
   botRounds: number[];
   /** The end of a game that they were away for, until they are back (D-129). */
   missed?: ServerMessage;
+  /** When this player's latest chat messages were sent (for the rate limit). */
+  chatTimes: number[];
+  /** Ranked: who this is in the rating book. */
+  rankId: string | null;
+  /** Ranked: turns in a row that ran out of time. */
+  misses: number;
 };
 
 const BOT_NAMES = ['Gnome Gus', 'Grik the Goblin', 'Peasant Pip', 'Archer Ash', 'Brother Ambrose', 'Witch Wanda', 'Sir Kay', 'Crusader Cole', 'Troll Tor', 'Necro Nell', 'Queen Maud', 'King Ralf'];
@@ -117,7 +144,15 @@ type Room = {
   turnSince: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
   pace: Pace | null;
+  /** The latest messages and emotes, oldest first. */
+  chat: ChatEntry[];
+  ranked: Ranked | null;
 };
+/**
+ * A ranked match: its own id (a match is rated once), the names (at the table two Sams are Sam and Sam 2) and
+ * ratings at the start by seat, and the outcome.
+ */
+type Ranked = { match: string; names: Record<string, string>; ratings: Record<string, number>; results: RankedResult[] | null };
 
 type PaceEvent = { t: number; seat: number; round: number; by: 'human' | 'bot' | 'standIn' };
 type Pace = { startedAt: number; events: PaceEvent[]; disconnects: number; restored: boolean; recorded: boolean };
@@ -182,7 +217,10 @@ export type RoomSnapshot = {
   roundBreak: boolean;
   /** For how long nobody has been there. Not the time of day: the hours in which the server is off don't count. */
   emptyMs?: number;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[] }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null }[];
+  /** Missing in rooms saved before there was a chat. */
+  chat?: ChatEntry[];
+  ranked?: Ranked | null;
 };
 
 // ---- either game: the classic one or Sealed Fate (EX1) --------------------------------------
@@ -247,6 +285,10 @@ export class RoomManager {
   private roundBreakMs: number;
   private onChange: () => void;
   private onGameOver: (record: GameRecord) => void;
+  readonly ratings: RatingBook;
+  /** Looking for a ranked match, by player in the rating book. */
+  private queue = new Map<string, Waiting & { client: Client; name: string }>();
+  private cancelMatching: (() => void) | null = null;
 
   constructor(
     opts: {
@@ -258,6 +300,7 @@ export class RoomManager {
       onChange?: () => void;
       /** Metrics (X03): called once when a game ends, with its anonymous record. */
       onGameOver?: (record: GameRecord) => void;
+      ratings?: RatingBook;
     } = {},
   ) {
     this.now = opts.now ?? Date.now;
@@ -266,6 +309,7 @@ export class RoomManager {
     this.roundBreakMs = opts.roundBreakMs ?? ROUND_BREAK_MS;
     this.onChange = opts.onChange ?? (() => {});
     this.onGameOver = opts.onGameOver ?? (() => {});
+    this.ratings = opts.ratings ?? new RatingBook();
   }
 
   /** Every room, ready to be saved. */
@@ -279,7 +323,9 @@ export class RoomManager {
       gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
       emptyMs: r.emptySince === null ? 0 : this.now() - r.emptySince,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId })),
+      chat: r.chat,
+      ranked: r.ranked,
     }));
   }
 
@@ -313,6 +359,9 @@ export class RoomManager {
           clients: new Set<Client>(),
           disconnectedAt: s.bot ? null : t,
           standIn: false,
+          chatTimes: [],
+          rankId: s.rankId ?? null,
+          misses: 0,
         })),
         emptySince: t - (snap.emptyMs ?? 0),
         nextRoundAt: null,
@@ -321,10 +370,13 @@ export class RoomManager {
         turnKey: '',
         turnSince: t,
         pace: snap.status === 'inGame' ? { startedAt: t, events: [], disconnects: 0, restored: true, recorded: false } : null,
+        chat: snap.chat ?? [],
+        ranked: snap.ranked ?? null,
       };
       this.rooms.set(room.code, room);
       for (const seat of room.seats) if (!seat.bot) this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
       if (snap.roundBreak && room.game?.phase === 'roundOver') this.startRoundBreak(room);
+      this.settle(room);
     }
     if (snapshots.length) this.log(`restored ${snapshots.length - damaged.length} room(s)`);
     return damaged;
@@ -363,11 +415,40 @@ export class RoomManager {
         return this.addBot(client, msg.level);
       case 'removeBot':
         return this.removeBot(client, msg.playerId);
+      case 'chat':
+        return this.chat(client, { text: cleanChat(msg.text) });
+      case 'emote':
+        return this.chat(client, { emote: msg.emote });
+      case 'ranking':
+        return this.ranking(client, msg.key);
+      case 'queue':
+        return this.enqueue(client, msg.key, msg.name);
+      case 'unqueue':
+        return this.dequeue(client);
+      case 'back':
+        return this.back(client);
       case 'report':
         return this.report(client, msg.message);
       case 'pong':
         return; // keep-alive (B1): the message itself is the point, nothing to do
     }
+  }
+
+  /** Chat (C01): a message or an emote, to everyone in the room including the sender's other tabs. */
+  private chat(client: Client, what: { text: string } | { emote: Emote }): void {
+    const ctx = this.context(client);
+    if (!ctx) return sendError(client, 'NOT_IN_ROOM', 'join a room first');
+    if ('text' in what && !what.text) return;
+    const { room, seat } = ctx;
+    const t = this.now();
+    seat.chatTimes = seat.chatTimes.filter((x) => t - x < CHAT_WINDOW_MS);
+    if (seat.chatTimes.length >= CHAT_BURST) return sendError(client, 'CHAT_TOO_FAST', 'slow down a little: that message was not sent');
+    seat.chatTimes.push(t);
+    const entry: ChatEntry = { id: (room.chat.at(-1)?.id ?? 0) + 1, playerId: seat.id, name: seat.name, ...what };
+    room.chat.push(entry);
+    if (room.chat.length > CHAT_HISTORY) room.chat.shift();
+    for (const s of room.seats) for (const c of s.clients) c.send({ t: 'chat', entry });
+    this.onChange();
   }
 
   /** Error reporting (O02): log a client's uncaught error, at most a few per connection. */
@@ -380,6 +461,7 @@ export class RoomManager {
   }
 
   disconnect(client: Client): void {
+    this.dequeue(client);
     const ctx = this.context(client);
     this.byClient.delete(client);
     if (!ctx) return;
@@ -434,6 +516,8 @@ export class RoomManager {
       turnKey: '',
       turnSince: 0,
       pace: null,
+      chat: [],
+      ranked: null,
     };
     this.rooms.set(code, room);
     this.log(`[${code}] created by ${name}`);
@@ -451,6 +535,7 @@ export class RoomManager {
       if (room.status === 'lobby') this.rename(client, name);
       return this.attach(client, room, here.seat);
     }
+    if (room.ranked) return sendError(client, 'RANKED_ROOM', 'that is a ranked match: only its players can come back, with Play ranked');
     this.detach(client);
 
     if (room.status === 'inGame') {
@@ -580,56 +665,57 @@ export class RoomManager {
     const { room } = ctx;
     if (room.status !== 'lobby') return sendError(client, 'GAME_IN_PROGRESS', 'the game already started');
     const n = room.seats.length;
+    if (room.ranked) return;
     if (n < MIN_PLAYERS) return sendError(client, 'NOT_ENOUGH_PLAYERS', `need at least ${MIN_PLAYERS} players`);
     const taken = nameClashes(room.seats);
     if (taken.size > 0) return sendError(client, 'NAME_TAKEN', 'two players have the same name; one of them must change it');
     const waiting = room.seats.filter((s) => !s.bot && !s.ready);
     if (waiting.length > 0) return sendError(client, 'NOT_READY', `waiting for ${waiting.map((s) => s.name).join(', ')} to be ready`);
     try {
-      if (room.settings.game === 'extreme') {
-        room.game = createExtremeGame({
-          players: room.seats.map((s) => ({ id: s.id, name: s.name })),
-          config: createExtremeConfig(n, room.settings.magicianStart5 ? MAGICIAN_START_LOW : MAGICIAN_START),
-          seed: randomInt(2 ** 32),
-        });
-      } else {
-      // Rooms saved by an older server may miss newer settings.
-      const s = { ...DEFAULT_SETTINGS, ...room.settings };
+      this.deal(room);
+    } catch (e) {
+      return sendError(client, 'BAD_MESSAGE', (e as Error).message);
+    }
+    this.log(`[${room.code}] game started with ${n} players`);
+    this.broadcastRoom(room);
+    this.broadcastGame(room);
+  }
+
+  /** Creates the room's game and puts the room into it. Throws if the settings don't fit the number of players. */
+  private deal(room: Room): void {
+    const n = room.seats.length;
+    const players = room.seats.map((s) => ({ id: s.id, name: s.name }));
+    const seed = randomInt(2 ** 32);
+    // Rooms saved by an older server may miss newer settings.
+    const o = { ...DEFAULT_SETTINGS, ...room.settings };
+    if (o.game === 'extreme') {
+      room.game = createExtremeGame({ players, config: createExtremeConfig(n, o.magicianStart5 ? MAGICIAN_START_LOW : MAGICIAN_START), seed });
+    } else {
       const config = createConfig({
         playerCount: n,
-        ...(n === 12 ? { preset: room.settings.preset } : {}),
-        forbidBidSumEqualsHandSize: room.settings.forbidBidSumEqualsHandSize,
-        mayTrumpInsteadOfFollowing: room.settings.mayTrumpInsteadOfFollowing,
-        colourAfterWizardLead: room.settings.colourAfterWizardLead,
-        trumpRule: room.settings.trumpRule,
-        ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, n) }),
+        ...(n === 12 ? { preset: o.preset } : {}),
+        forbidBidSumEqualsHandSize: o.forbidBidSumEqualsHandSize,
+        mayTrumpInsteadOfFollowing: o.mayTrumpInsteadOfFollowing,
+        colourAfterWizardLead: o.colourAfterWizardLead,
+        trumpRule: o.trumpRule,
+        ...deckOptions({ extraColours: o.extraColours, cardsPerColour: o.cardsPerColour, rounds: chosenRounds(o, n) }),
         modifiers: {
-          halfBlind: room.settings.halfBlind,
-          teams: room.settings.teams,
-          sideBets: room.settings.sideBets,
-          doubleEdge: room.settings.doubleEdge,
-          doubleEdgeOnce: room.settings.doubleEdgeOnce,
-          chaos: room.settings.chaos,
-          wild: room.settings.wild ?? false,
+          halfBlind: o.halfBlind,
+          teams: o.teams,
+          sideBets: o.sideBets,
+          doubleEdge: o.doubleEdge,
+          doubleEdgeOnce: o.doubleEdgeOnce,
+          chaos: o.chaos,
+          wild: o.wild,
         },
         firstDealer: randomInt(n),
       });
-      room.game = createGame({
-        players: room.seats.map((s) => ({ id: s.id, name: s.name })),
-        config,
-        seed: randomInt(2 ** 32),
-      });
-      }
-    } catch (e) {
-      return sendError(client, 'BAD_MESSAGE', (e as Error).message);
+      room.game = createGame({ players, config, seed });
     }
     room.status = 'inGame';
     room.gameId = randomBytes(9).toString('base64url');
     for (const s of room.seats) s.botRounds = [];
     room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
-    this.log(`[${room.code}] game started with ${n} players`);
-    this.broadcastRoom(room);
-    this.broadcastGame(room);
   }
 
   private backToLobby(client: Client): void {
@@ -658,6 +744,7 @@ export class RoomManager {
 
     if (seat.recentActionIds.includes(actionId)) return; // duplicate (e.g. resent after reconnect)
     seat.recentActionIds.push(actionId);
+    this.isBack(room, seat);
     if (seat.recentActionIds.length > 50) seat.recentActionIds.shift();
 
     // Meant for an earlier table (a second click before the answer to the first): the picture of this one is on its way.
@@ -680,6 +767,7 @@ export class RoomManager {
     if (next.phase === 'roundOver') this.startRoundBreak(room);
     if (next.phase === 'gameOver') this.recordGame(room);
     this.broadcastGame(room);
+    if (this.settle(room)) this.broadcastRoom(room);
   }
 
   /** Metrics (X03): one anonymous record per finished game. */
@@ -713,16 +801,14 @@ export class RoomManager {
     const id = actorOf(g);
     const seat = room.seats.find((s) => s.id === id);
     if (!id || !seat) return;
-    const key = isExtreme(g) ? extremeKey(g, id) : turnKey(g, id);
-    if (key !== room.turnKey) {
-      room.turnKey = key;
-      room.turnSince = this.now();
-    }
-    const away = !seat.bot && seat.clients.size === 0;
-    if (!seat.bot && !away) return;
+    this.watchTurn(room);
+    const away = isAway(seat);
+    if (!seat.bot && !away && !room.ranked) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back.
     if (!room.seats.some((s) => s.clients.size > 0)) return;
     let delay = isExtreme(g) ? extremeDelay(g) : botDelay(g);
+    // Ranked: someone who is there, but has only so long to move.
+    if (!seat.bot && !away) delay = Math.max(0, room.turnSince + RANKED_TURN_MS - this.now());
     if (away && !seat.standIn) {
       const since = Math.max(room.turnSince, seat.disconnectedAt ?? 0);
       delay = Math.max(delay, since + STAND_IN_AFTER_MS - this.now());
@@ -738,8 +824,9 @@ export class RoomManager {
     if (!g || actorOf(g) !== playerId || !this.rooms.has(room.code)) return;
     const seat = room.seats.find((s) => s.id === playerId);
     if (!seat) return;
-    const away = !seat.bot && seat.clients.size === 0;
-    if (!seat.bot && !away) return;
+    const away = isAway(seat);
+    const late = !seat.bot && !away;
+    if (late && !room.ranked) return;
     const move = isExtreme(g)
       ? chooseExtremeBotMove(getExtremeView(g, playerId))
       : chooseBotMove(getPlayerView(g, playerId), seat.bot ?? STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
@@ -748,14 +835,169 @@ export class RoomManager {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
     }
-    // The dice after the last round are luck, not play.
-    if (away && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
-    if (away && !seat.standIn) {
+    // A bot plays for them, or moved for them because their time was up. The dice after the last round are luck, not play.
+    if (!seat.bot && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
+    if (late) {
+      seat.misses += 1;
+      this.log(`[${room.code}] ${seat.name} ran out of time`);
+    }
+    if ((away && !seat.standIn) || seat.misses >= RANKED_MISSES) {
       seat.standIn = true;
+      seat.misses = 0;
       this.log(`[${room.code}] a bot is playing for ${seat.name}`);
       this.broadcastRoom(room);
     }
     this.moved(room, seat, seat.bot ? 'bot' : 'standIn', result.state);
+  }
+
+  /** Notes when a new turn begins. */
+  private watchTurn(room: Room): void {
+    const g = room.game;
+    if (!g) return;
+    const id = actorOf(g);
+    const key = isExtreme(g) ? extremeKey(g, id) : turnKey(g, id);
+    if (key === room.turnKey) return;
+    room.turnKey = key;
+    room.turnSince = this.now();
+  }
+
+  /** What a page needs to count down: to the next round, and in a ranked match to the end of the turn. */
+  private clocks(room: Room): { nextRoundInMs?: number; turnEndsInMs?: number } {
+    const g = room.game;
+    const actor = g && !isExtreme(g) && awaitsMove(g) && room.seats.find((s) => s.id === actorOf(g));
+    return {
+      ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
+      ...(room.ranked && actor && !isAway(actor) ? { turnEndsInMs: Math.max(0, room.turnSince + RANKED_TURN_MS - this.now()) } : {}),
+    };
+  }
+
+  // ---- ranked play (R01) ------------------------------------------------------
+
+  private ranking(client: Client, key: string): void {
+    const id = rankId(key);
+    const { rows, players } = this.ratings.top(LADDER_SIZE, id);
+    client.send({ t: 'ranking', me: this.ratings.profile(id), ladder: rows, players, inMatch: this.runningMatch(id) !== null });
+  }
+
+  /** The seat of a player in a ranked match that isn't over. */
+  private runningMatch(id: string): { room: Room; seat: Seat } | null {
+    for (const room of this.rooms.values()) {
+      if (!room.ranked || room.game?.phase === 'gameOver') continue;
+      const seat = room.seats.find((s) => s.rankId === id);
+      if (seat) return { room, seat };
+    }
+    return null;
+  }
+
+  private enqueue(client: Client, key: string, rawName: string): void {
+    const name = cleanName(rawName);
+    if (!name) return sendError(client, 'BAD_MESSAGE', 'please enter a name');
+    if (this.byClient.has(client)) this.leave(client);
+    const id = rankId(key);
+    const running = this.runningMatch(id);
+    if (running) return this.attach(client, running.room, running.seat);
+    // The same browser in a second window: the newer one waits.
+    const before = this.queue.get(id);
+    if (before && before.client !== client) before.client.send({ t: 'queue', others: null });
+    for (const [other, w] of this.queue) if (w.client === client) this.queue.delete(other);
+    this.queue.set(id, { id, client, name, rating: this.ratings.ratingOf(id), since: before?.since ?? this.now() });
+    this.queueChanged();
+  }
+
+  private dequeue(client: Client): void {
+    for (const [id, w] of this.queue) {
+      if (w.client !== client) continue;
+      this.queue.delete(id);
+      client.send({ t: 'queue', others: null });
+      this.queueChanged();
+    }
+  }
+
+  /** Makes every table that is possible now, tells the others how many are waiting, and looks again in a second. */
+  private queueChanged(): void {
+    this.cancelMatching?.();
+    this.cancelMatching = null;
+    for (let ids; this.rooms.size < MAX_ROOMS && (ids = pickTable([...this.queue.values()], this.now())); ) this.openRanked(ids);
+    for (const w of this.queue.values()) w.client.send({ t: 'queue', others: this.queue.size - 1 });
+    if (this.queue.size >= MIN_PLAYERS) this.scheduleMatching();
+  }
+
+  private scheduleMatching(): void {
+    this.cancelMatching = this.schedule(() => {
+      this.cancelMatching = null;
+      if (this.rooms.size < MAX_ROOMS && pickTable([...this.queue.values()], this.now())) this.queueChanged();
+      else if (this.queue.size >= MIN_PLAYERS) this.scheduleMatching();
+    }, 1000);
+  }
+
+  private openRanked(ids: readonly string[]): void {
+    const people = ids.map((id) => this.queue.get(id)!);
+    for (const id of ids) this.queue.delete(id);
+    // Seats in a random order: who sits before whom matters.
+    for (let i = people.length - 1; i > 0; i--) {
+      const j = randomInt(i + 1);
+      [people[i], people[j]] = [people[j]!, people[i]!];
+    }
+    const seats: Seat[] = [];
+    for (const p of people) seats.push({ ...this.newSeat(uniqueName(p.name, seats.map((s) => s.name))), rankId: p.id, ready: true });
+    const room: Room = {
+      code: this.newCode(),
+      seats,
+      hostId: '',
+      status: 'lobby',
+      settings: { ...DEFAULT_SETTINGS, rounds: RANKED_ROUNDS },
+      game: null,
+      gameId: null,
+      emptySince: null,
+      nextRoundAt: null,
+      cancelNextRound: null,
+      cancelBot: null,
+      turnKey: '',
+      turnSince: 0,
+      pace: null,
+      chat: [],
+      ranked: { match: randomBytes(9).toString('base64url'), names: Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.name])), ratings: Object.fromEntries(seats.map((s, i) => [s.id, people[i]!.rating])), results: null },
+    };
+    this.deal(room);
+    this.rooms.set(room.code, room);
+    this.log(`[${room.code}] ranked match with ${seats.length} players`);
+    people.forEach((p, i) => this.attach(p.client, room, seats[i]!));
+  }
+
+  /** The match is over: places and new ratings, once. */
+  private settle(room: Room): boolean {
+    const g = room.game;
+    if (!room.ranked || room.ranked.results || !g || isExtreme(g) || g.phase !== 'gameOver') return false;
+    const place = places(room.seats.map((s) => ({ id: s.id, score: g.scores[s.id] ?? 0, absent: s.standIn })), gameWinner(g));
+    const changes = this.ratings.record(room.ranked.match, this.now(), room.seats.map((s) => ({ id: s.rankId!, name: room.ranked!.names[s.id]!, place: place.get(s.id)! })));
+    room.ranked.results = room.seats
+      .map((s, i) => ({ playerId: s.id, place: place.get(s.id)!, absent: s.standIn, ...changes[i]! }))
+      .sort((a, b) => a.place - b.place);
+    this.log(`[${room.code}] ranked match rated`);
+    return true;
+  }
+
+  private back(client: Client): void {
+    const ctx = this.context(client);
+    if (!ctx || !this.isBack(ctx.room, ctx.seat)) return;
+    this.broadcastGame(ctx.room); // with the time that is left
+  }
+
+  /** Someone who had run out of time shows that they are there. */
+  private isBack(room: Room, seat: Seat): boolean {
+    seat.misses = 0;
+    if (!seat.standIn) return false;
+    seat.standIn = false;
+    this.giveTime(room, seat);
+    this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
+    this.broadcastRoom(room);
+    this.scheduleBot(room); // the bot's pending move is off
+    return true;
+  }
+
+  /** Whoever comes back in the middle of their turn has a moment to look at it. */
+  private giveTime(room: Room, seat: Seat): void {
+    if (room.ranked && room.game && actorOf(room.game) === seat.id) room.turnSince = Math.max(room.turnSince, this.now() - RANKED_TURN_MS + RANKED_WARN_MS);
   }
 
   /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */
@@ -783,14 +1025,20 @@ export class RoomManager {
 
   private attach(client: Client, room: Room, seat: Seat): void {
     this.byToken.set(seat.token, { code: room.code, playerId: seat.id });
+    const wasHere = seat.clients.size > 0;
     seat.clients.add(client);
     seat.disconnectedAt = null;
     const wasStoodIn = seat.standIn;
+    this.watchTurn(room);
+    if (!wasHere) this.giveTime(room, seat);
     seat.standIn = false;
+    seat.misses = 0;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
     room.emptySince = null;
+    this.dequeue(client);
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
+    client.send({ t: 'chatLog', entries: room.chat });
     this.broadcastRoom(room);
     client.send(this.gameMessage(room, seat));
     if (seat.missed) client.send(seat.missed);
@@ -878,6 +1126,7 @@ export class RoomManager {
       code: room.code,
       status: room.status,
       settings: room.settings,
+      ...(room.ranked ? { ranked: { ratings: room.ranked.ratings, results: room.ranked.results } } : {}),
       players: room.seats.map((s) => ({
         id: s.id,
         name: s.name,
@@ -894,6 +1143,7 @@ export class RoomManager {
   }
 
   private broadcastGame(room: Room): void {
+    this.watchTurn(room);
     for (const seat of room.seats) {
       if (seat.clients.size === 0) continue;
       const msg = this.gameMessage(room, seat);
@@ -908,7 +1158,7 @@ export class RoomManager {
     return {
       t: 'game',
       view: room.game ? viewOf(room.game, seat.id) : null,
-      ...(room.nextRoundAt !== null ? { nextRoundInMs: Math.max(0, room.nextRoundAt - this.now()) } : {}),
+      ...this.clocks(room),
       ...(room.game && room.gameId ? { gameId: room.gameId, botRounds: seat.botRounds } : {}),
       ...(room.game ? { step: stepOf(room.game) } : {}),
     };
@@ -926,6 +1176,9 @@ export class RoomManager {
       standIn: false,
       ready: false,
       botRounds: [],
+      chatTimes: [],
+      rankId: null,
+      misses: 0,
     };
     return seat;
   }
@@ -938,6 +1191,9 @@ export class RoomManager {
     }
   }
 }
+
+/** Nobody at the seat, or somebody who has stopped moving (ranked). */
+const isAway = (s: Seat): boolean => !s.bot && (s.clients.size === 0 || s.standIn);
 
 function newToken(): string {
   return randomBytes(18).toString('base64url');
@@ -954,6 +1210,20 @@ export function cleanName(raw: unknown): string {
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, MAX_NAME_LENGTH);
+}
+
+/**
+ * A chat message on one line. Besides control characters it loses the invisible marks that turn the
+ * reading direction around, which could make a message garble the text next to it.
+ */
+export function cleanChat(raw: string): string {
+  const text = raw
+    .replace(/[\u0000-\u001f\u007f-\u009f\u2028\u2029]/g, ' ')
+    .replace(/[\u200e\u200f\u202a-\u202e\u2066-\u2069]/g, '')
+    .replace(/\s+/g, ' ')
+    .trim();
+  // By character, not by UTF-16 unit, so an emoji at the limit isn't cut in half.
+  return [...text].slice(0, MAX_CHAT_LENGTH).join('').trim();
 }
 
 /**
@@ -1006,11 +1276,21 @@ export function parseMessage(raw: unknown): ClientMessage | null {
     case 'start':
     case 'backToLobby':
     case 'pong':
+    case 'unqueue':
+    case 'back':
       return { t: o.t };
+    case 'ranking':
+      return isRankKey(o.key) ? { t: 'ranking', key: o.key } : null;
+    case 'queue':
+      return isRankKey(o.key) && isStr(o.name) ? { t: 'queue', key: o.key, name: o.name } : null;
     case 'addBot':
       return BOT_LEVELS.includes(o.level as BotLevel) ? { t: 'addBot', level: o.level as BotLevel } : null;
     case 'removeBot':
       return isStr(o.playerId, 40) ? { t: 'removeBot', playerId: o.playerId } : null;
+    case 'chat':
+      return isStr(o.text, 4 * MAX_CHAT_LENGTH) ? { t: 'chat', text: o.text } : null;
+    case 'emote':
+      return EMOTES.includes(o.emote as Emote) ? { t: 'emote', emote: o.emote as Emote } : null;
     case 'report':
       return typeof o.message === 'string' ? { t: 'report', message: o.message.slice(0, 300) } : null;
     case 'rename':

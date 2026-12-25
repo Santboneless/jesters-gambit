@@ -5,8 +5,8 @@ import type { GameSettings, RoomView, ServerMessage } from '@wizard/shared-types
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { LOBBY_GRACE_MS, RoomManager, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
-import { DEFAULT_SETTINGS } from '@wizard/shared-types';
+import { LOBBY_GRACE_MS, RoomManager, cleanChat, cleanName, pacingSummary, parseMessage } from '../src/rooms.ts';
+import { CHAT_BURST, CHAT_HISTORY, CHAT_WINDOW_MS, DEFAULT_SETTINGS, MAX_CHAT_LENGTH } from '@wizard/shared-types';
 import { FileStore } from '../src/store.ts';
 import type { Client, GameRecord } from '../src/rooms.ts';
 
@@ -890,5 +890,90 @@ describe('keep-alive (B1)', () => {
     const view = clients.find((c) => c.view!.currentPlayer === c.me)!;
     mgr.handle(view, { t: 'action', actionId: 'a1', action: { type: 'bid', bid: 0 } });
     assert.equal(view.last('error'), undefined);
+  });
+});
+
+describe('chat and emotes (C01)', () => {
+  const heard = (c: FakeClient) => c.inbox.filter((m) => m.t === 'chat').map((m) => (m as Extract<ServerMessage, { t: 'chat' }>).entry);
+
+  test('messages and emotes reach everyone in the room, in the lobby and in a game, and nobody else', () => {
+    const { mgr, clients } = setup(3);
+    const stranger = new FakeClient();
+    mgr.handle(stranger, { t: 'create', name: 'Zed' });
+    mgr.handle(clients[1]!, { t: 'chat', text: '  hello\n  there ' });
+    startGame(mgr, clients);
+    mgr.handle(clients[2]!, { t: 'emote', emote: 'laugh' });
+    for (const c of clients) {
+      assert.deepEqual(heard(c), [
+        { id: 1, playerId: clients[1]!.me, name: 'P2', text: 'hello there' },
+        { id: 2, playerId: clients[2]!.me, name: 'P3', emote: 'laugh' },
+      ]);
+    }
+    assert.equal(heard(stranger).length, 0);
+  });
+
+  test('you must be in a room; empty messages are dropped; unknown emotes and huge texts are malformed', () => {
+    const { mgr, clients } = setup(1);
+    const outside = new FakeClient();
+    mgr.handle(outside, { t: 'chat', text: 'hi' });
+    assert.equal(outside.last('error')!.code, 'NOT_IN_ROOM');
+    mgr.handle(clients[0]!, { t: 'chat', text: ' \n ' });
+    assert.equal(heard(clients[0]!).length, 0);
+    assert.equal(parseMessage({ t: 'emote', emote: '<img>' }), null);
+    assert.equal(parseMessage({ t: 'chat', text: 5 }), null);
+    assert.equal(parseMessage({ t: 'chat', text: 'x'.repeat(5000) }), null);
+  });
+
+  test('messages are cleaned: one line, no direction marks, at most 200 characters, emoji kept whole', () => {
+    assert.equal(cleanChat('a\u0000b\u202Ec\u2066d'), 'a bcd');
+    assert.equal(cleanChat('x'.repeat(300)).length, MAX_CHAT_LENGTH);
+    const emoji = cleanChat('\u{1F600}'.repeat(300));
+    assert.equal([...emoji].length, MAX_CHAT_LENGTH);
+    assert.equal(emoji, '\u{1F600}'.repeat(MAX_CHAT_LENGTH));
+  });
+
+  test('a flood is stopped for the sender only, and lifts after a moment', () => {
+    clock = 1_000_000;
+    const { mgr, clients } = setup(2);
+    for (let i = 0; i < CHAT_BURST + 3; i++) mgr.handle(clients[0]!, { t: 'emote', emote: 'wow' });
+    assert.equal(heard(clients[1]!).length, CHAT_BURST);
+    assert.equal(clients[0]!.last('error')!.code, 'CHAT_TOO_FAST');
+    mgr.handle(clients[1]!, { t: 'chat', text: 'calm down' });
+    assert.equal(heard(clients[0]!).length, CHAT_BURST + 1);
+    clock += CHAT_WINDOW_MS;
+    mgr.handle(clients[0]!, { t: 'chat', text: 'sorry' });
+    assert.equal(heard(clients[1]!).at(-1)!.text, 'sorry');
+  });
+
+  test('the latest messages come back after a refresh and a server restart, and are never logged', () => {
+    const logs: string[] = [];
+    const { mgr, clients } = setup(2, { log: (m) => logs.push(m) });
+    for (let i = 1; i <= CHAT_HISTORY + 5; i++) {
+      clock += CHAT_WINDOW_MS;
+      mgr.handle(clients[0]!, { t: 'chat', text: `secret ${i}` });
+    }
+    const token = clients[1]!.last('joined')!.token;
+    mgr.disconnect(clients[1]!);
+    const back = new FakeClient();
+    mgr.handle(back, { t: 'resume', token });
+    const log = back.last('chatLog')!.entries;
+    assert.equal(log.length, CHAT_HISTORY);
+    assert.equal(log.at(-1)!.text, `secret ${CHAT_HISTORY + 5}`);
+
+    const next = newManager();
+    next.restore(JSON.parse(JSON.stringify(mgr.snapshot())));
+    const again = new FakeClient();
+    next.handle(again, { t: 'resume', token });
+    assert.deepEqual(again.last('chatLog')!.entries, log);
+    next.handle(again, { t: 'emote', emote: 'cheers' });
+    assert.equal(heard(again)[0]!.id, log.at(-1)!.id + 1);
+    assert.ok(!logs.some((l) => l.includes('secret')));
+
+    // Rooms saved before there was a chat.
+    const old = newManager();
+    old.restore(mgr.snapshot().map(({ chat: _, ...r }) => r));
+    const third = new FakeClient();
+    old.handle(third, { t: 'resume', token });
+    assert.deepEqual(third.last('chatLog')!.entries, []);
   });
 });

@@ -10,7 +10,8 @@ import { WS_PATH } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { RoomManager } from './rooms.ts';
 import type { Client } from './rooms.ts';
-import { FileStore } from './store.ts';
+import { RatingBook } from './ratings.ts';
+import { FileStore, loadRatings, saveRatings } from './store.ts';
 
 const HEARTBEAT_MS = 25_000;
 
@@ -47,6 +48,8 @@ export type ServerOptions = {
   webDist: string;
   /** Rooms are saved here and reloaded on start (H01). */
   roomsFile: string;
+  /** Ranked play (R01): everyone's rating. Default: ratings.json next to the rooms. */
+  ratingsFile?: string;
   /** One JSON line per finished game, no names (X03); null: don't write any. */
   metricsFile: string | null;
   log?: (m: string) => void;
@@ -62,8 +65,11 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   const log = options.log ?? (() => {});
   const webDist = resolve(options.webDist);
   const store = new FileStore(options.roomsFile, { log });
+  const ratingsFile = options.ratingsFile ?? join(dirname(options.roomsFile), 'ratings.json');
+  const ratings = new RatingBook({ players: loadRatings(ratingsFile, log), save: () => saveRatings(ratingsFile, ratings.all(), log) });
   const rooms = new RoomManager({
     log,
+    ratings,
     onChange: () => store.changed(),
     onGameOver: (record) => {
       // Before anybody sees the end: a game that ends twice can have two winners.

@@ -1307,7 +1307,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 /* One line (useOneLine in shell.tsx): what doesn't fit is said more shortly, step by step. */
 .game .topbar { flex-wrap: nowrap; }
 .topbar > * { flex: none; }
-.topbar[data-short~='1'] .team-members { display: none; }
+.topbar[data-short~='1'] :is(.team-members, .chat-label) { display: none; }
 .topbar[data-short~='2'] .mod-badges { position: relative; }
 .topbar[data-short~='2'] button.mod-more { display: inline-flex; align-items: center; }
 .topbar[data-short~='2'] .mod-rest { display: none; }
@@ -1699,7 +1699,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .topbar:has(.mod-badges) .bid-meter { min-width: 0; }
   .topbar:has(.mod-badges) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
   .game .topbar .mod-badges:not(.open) { flex: 1 1 0; min-width: 88px; flex-wrap: nowrap; }
-  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 100px); } /* always on the second line */
+  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 146px); } /* always on the second line, with the three buttons */
   .mod-badges:not(.open) .mod-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game button.tool { width: 40px; min-height: 34px; min-width: 40px; }
   .arena.strip .trick {
@@ -1768,7 +1768,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .table.game { --wheel-h: 0px; }
   .wheel-slot { display: none; }
 }
-@media (max-width: 400px) and (max-aspect-ratio: 1299/1000) {
+@media (max-width: 440px) and (max-aspect-ratio: 1299/1000) { /* next to a trump with a long name */
   .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }
