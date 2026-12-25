@@ -359,13 +359,17 @@ for (const look of LOOKS) test(`the focus frame (${look}) can be seen on parchme
 
 // ---- large ------------------------------------------------------------------------------------------------
 
-/** What sticks out at the side, where nobody can scroll. */
-const tooWide = (page: Page) => page.evaluate(() => [...document.querySelectorAll<HTMLElement>('main button, main input, main select, main h1, main h2, main p, main .cardwrap')].flatMap((e) => {
-  const r = e.getBoundingClientRect();
-  if (!r.width || getComputedStyle(e).visibility === 'hidden' || e.closest('.sr-only')) return [];
-  for (let x = e.parentElement; x; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return [];
-  return r.left < -1 || r.right > innerWidth + 1 ? [`${e.className || e.tagName} "${e.textContent!.trim().slice(0, 24)}" ${Math.round(r.left)} to ${Math.round(r.right)}`] : [];
-}));
+/** What sticks out at the side. That the page itself could be pushed sideways is no excuse, and a phone's window grows with what is in it: the screen counts. */
+const tooWide = (page: Page) => page.evaluate(() => {
+  const root = document.documentElement;
+  const all = [...document.querySelectorAll<HTMLElement>('main button, main input, main select, main h1, main h2, main p, main .cardwrap')].filter((e) => e.getBoundingClientRect().width && getComputedStyle(e).visibility !== 'hidden' && !e.closest('.sr-only'));
+  if (all.length < 5) return ['nothing to measure'];
+  return all.flatMap((e) => {
+    const r = e.getBoundingClientRect();
+    for (let x = e.parentElement; x && x !== document.body; x = x.parentElement) if (/auto|scroll/.test(getComputedStyle(x).overflowX) && x.scrollWidth > x.clientWidth) return [];
+    return r.left < -1 || r.right > root.clientWidth + 1 ? [`${e.className || e.tagName} "${e.textContent!.trim().slice(0, 24)}" ${Math.round(r.left)} to ${Math.round(r.right)}`] : [];
+  }).concat(root.scrollWidth > root.clientWidth + 1 ? [`the page is ${root.scrollWidth} wide`] : []);
+});
 
 for (const height of [384, 325]) test(`the browser's zoom at 200 % on a laptop (683 x ${height}): everything is in reach, from the home page to the results`, async ({ browser }) => {
   const page = await openPage(browser, { width: 683, height });
