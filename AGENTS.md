@@ -49,7 +49,7 @@ Run what your change can break, and everything before you push to a pull request
 
 ## The pull request
 
-- **Every push costs up to 10 of GitHub's minutes.** Push when it is finished, not after every commit. Still working on it? Open it as a draft (`gh pr create --draft`): nothing runs until it is ready. Several small repairs, or notes for the documents, go into one pull request. Never start everything (the label `full-test`, *Run workflow*) without asking your person.
+- **Every push costs up to 11 of GitHub's minutes.** Push when it is finished, not after every commit. Still working on it? Open it as a draft (`gh pr create --draft`): nothing runs until it is ready. Several small repairs, or notes for the documents, go into one pull request. Never start everything (the label `full-test`, *Run workflow*) without asking your person.
 - One subject, with a title that says what players notice. In the text: what changed, how you tested it, and **what you could not test**. "Measured, not listened to" is a good sentence.
 - **Notes belong to it:** a line in the progress log ([ROADMAP.md](docs/ROADMAP.md#progress-log)); your line leaves [the plan](docs/PLAN.md); a decision that somebody might ask about later gets a row in [DECISIONS.md](docs/DECISIONS.md), with the reason and what was rejected.
 - **The next free D-number** is one more than the highest in `main`, `staging` *and* in all open pull requests: `git grep -ho '^| D-[0-9]*' $(git branch -r | grep -v HEAD) -- docs/DECISIONS.md | sort -u | tail -1`
