@@ -1,6 +1,7 @@
 // Under the themes: the card backs and tablecloths (D-133), yours to put on and the others with what earns them. Loaded
 // when the theme page opens (lookpicker.tsx).
 import { useLayoutEffect, useRef, useState } from 'react';
+import type { FocusEvent } from 'react';
 import { ACHIEVEMENTS, BOSSES } from '@wizard/game-engine';
 import { CardBack } from './art/PixelCard.tsx';
 import { EMBLEM } from './art/data.ts';
@@ -39,6 +40,9 @@ const GROUPS = [
   { kind: 'cloth', title: 'Tablecloth', list: CLOTHS.map((c) => ({ ...c, picture: <ClothSample art={c.art} /> })), own: <ClothSample art={null} /> },
 ] as const;
 
+/** Firefox leaves what gets the focus half under the buttons at the lower edge. Not with a mouse: the tile would move away under it. */
+const intoSight = (e: FocusEvent<HTMLElement>) => { if (e.currentTarget.matches(':focus-visible')) e.currentTarget.scrollIntoView({ block: 'nearest' }); };
+
 export function CoverPicker() {
   const [mine] = useState(earned);
   const [chosen, setChosen] = useState(() => ({ back: chosenCover('back', mine), cloth: chosenCover('cloth', mine) }));
@@ -58,7 +62,7 @@ export function CoverPicker() {
               const on = chosen[kind] === c.id;
               return (
                 <button key={c.id ?? 'own'} type="button" role="radio" aria-checked={on} {...(yours ? {} : { 'aria-disabled': true })} data-id={c.id ?? 'own'}
-                  className={`cover ${on ? 'on' : ''}`} onClick={() => { if (yours && !on) choose(kind, c.id); }}>
+                  className={`cover ${on ? 'on' : ''}`} onFocus={intoSight} onClick={() => { if (yours && !on) choose(kind, c.id); }}>
                   <span className="cover-picture" aria-hidden="true">{c.picture}</span>
                   <span><b>{c.name}</b>{!yours && <><span className="sr-only">, not yours yet. </span><small>{howTo(c.by!)}</small></>}</span>
                 </button>
