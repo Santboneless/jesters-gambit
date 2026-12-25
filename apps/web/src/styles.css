@@ -2053,6 +2053,9 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   content: ''; position: absolute; left: -10px; top: 10px; width: 14px; height: 14px; background: #fffaf0;
   border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
+/* While the results are open he speaks from his life bar, beside the panel: its sign can be wide ("Victory!" and who won how). */
+.table:has(> .table-overlay) .battle-say { left: auto; right: 0; top: calc(100% + 12px); }
+.table:has(> .table-overlay) .battle-say::before { left: auto; right: 40px; top: -10px; transform: rotate(135deg); }
 .battle-damage { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 22px; }
 .battle-end { display: grid; justify-items: center; gap: var(--sp-3); }
 .battle-end .stars svg { width: 44px; height: 44px; }
@@ -2084,8 +2087,8 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   .life-hit { font-size: 24px; }
   .battle-say.greet { display: none; }
   /* The results lie right below the bars: there he speaks upwards, or his words would cover "Victory!". */
-  .table:has(> .table-overlay) .battle-say { top: auto; bottom: calc(100% + 10px); }
-  .table:has(> .table-overlay) .battle-say::before { top: auto; bottom: -10px; rotate: 180deg; }
+  .table:has(> .table-overlay) .battle-say { left: 0; right: 0; top: auto; bottom: calc(100% + 10px); }
+  .table:has(> .table-overlay) .battle-say::before { left: calc(50% - 7px); right: auto; top: auto; bottom: -10px; transform: rotate(45deg); rotate: 180deg; }
   .has-banner .arena { margin-top: 0; }
   .has-banner .arena.strip .seat:not(.me) { translate: none; }
   .has-banner .arena.ring .seat:not(.me) { translate: -50% calc(var(--plate-h) / -2); }
