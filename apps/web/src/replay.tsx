@@ -66,7 +66,7 @@ function Replay({ what, onClose }: { what: Decided; onClose: () => void }) {
     <Modal className="replay parchment" labelledBy="replay-title" onClose={onClose}>
       <Trick key={run} what={what} foot={
         <div className="row center">
-          <button className="primary" ref={again} onClick={() => setRun(run + 1)}>Again</button>
+          <button className="primary" data-autofocus ref={again} onClick={() => setRun(run + 1)}>Again</button>
           <button onClick={onClose}>Close</button>
         </div>
       } />

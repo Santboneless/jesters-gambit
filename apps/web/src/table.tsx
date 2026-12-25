@@ -355,7 +355,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   });
   const compact = useCompactLayout();
   const arenaRef = useRef<HTMLElement>(null);
-  const wheel = !hotseat && turnPhase && (!coach || coach.loose) ? (
+  const wheel = !hotseat && !replay && turnPhase && (!coach || coach.loose) ? (
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
   ) : null;
   // The size of your cards goes by how many you were dealt, so that they (and the table) don't grow with every card you play.
