@@ -93,7 +93,10 @@ async function mendLater(): Promise<void> {
   mending = false;
 }
 
-/** A part beside others that can do without it: nothing until it is there, and if it doesn't come, another try a little later. */
+/**
+ * A part beside others that can do without it: nothing until it is there, and if it doesn't come, another try a little later.
+ * In Chromium that is no use (see above): there it comes when the page is loaded again, and in an online game nothing is lost by that.
+ */
 export function Soon<M>({ part, children }: { part: Part<M>; children: (loaded: M) => ReactNode }) {
   const [there, setThere] = useState(part.now !== null);
   useEffect(() => {

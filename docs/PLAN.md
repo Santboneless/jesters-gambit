@@ -31,7 +31,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Look for | You need | Size |
 |---|---|---|---|---|
-| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts | S |
+| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *CI* > newest run on `main` > Artifacts > `Jesters-Gambit-Windows` | S |
 | **TEST-15** | **Chat, emotes and ranked play** | An evening online: do you notice a message, is a bubble ever in the way, are the voices that read messages aloud nice or a nuisance? A ranked match from the search to the new rating, with friends and against bots | 2 to 4 people, some with sound | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
@@ -50,7 +50,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | Code | What | Why, and where | Size |
 |---|---|---|---|
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
-| **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |
 
 ## For your agent
 
@@ -100,6 +99,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 ## Only the owner (Santboneless)
 
 - *Done on 25 December:* the repository is public (D-148). The old one stays private, as an archive of its issues and pull requests.
+- **Render waits for green tests** (D-154): on Render, *Settings > Auto-Deploy > After CI Checks Pass*. Then a merge that breaks something never reaches the players.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

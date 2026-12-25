@@ -1,22 +1,47 @@
 name: CI
 
+# What runs when (D-154; the table is in CONTRIBUTING.md):
+#   Every push to a pull request: the short tests, about two minutes. .github/checks/choose.mjs picks what the change can break.
+#   After a merge into `main`, or by hand (Actions > CI > Run workflow > choose the branch): everything, about seven minutes.
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
-# The tests only read the code. (The repository is meant to be public, so nothing here may do more.)
+# The tests only read the code. (The repository is public, so nothing here may do more.)
 permissions:
   contents: read
 
-# A new push to a pull request stops the run before it: only the newest counts.
+# Only the newest counts: a new push stops the run before it. On `main` that one is part of the new one.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
 jobs:
-  check:
+  choose:
     runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      quick: ${{ steps.choose.outputs.quick }}
+      browser: ${{ steps.choose.outputs.browser }}
+      compare: ${{ steps.choose.outputs.compare }}
+      everything: ${{ steps.choose.outputs.everything }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # with the commit before, to see which files changed
+      - name: What can this change break?
+        id: choose
+        run: node .github/checks/choose.mjs
+
+  # ---- the short tests: side by side, because waiting is what costs --------------------------------------------------
+
+  check:
+    needs: choose
+    if: needs.choose.outputs.quick == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -28,15 +53,13 @@ jobs:
       - run: npm test
       - run: npm run build:web
 
-  # Browser tests (Q02): real browsers against the real server; see e2e/. One job for each engine (D-113), side by side,
-  # and one that fails doesn't stop the others.
-  e2e:
-    strategy:
-      fail-fast: false
-      matrix:
-        browser: [chromium, firefox, webkit]
-    # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
+  # The browser tests with the tag @quick: once through every part of the game, in Chromium.
+  browser:
+    needs: choose
+    if: needs.choose.outputs.browser == 'true' && needs.choose.outputs.everything != 'true'
+    # Not ubuntu-latest: Playwright has browser builds for a new Ubuntu only some time later (1.56 had none for 26.04).
     runs-on: ubuntu-24.04
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,21 +67,26 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
-      - run: npm run build:web
-      - run: npx playwright test -c e2e --project=${{ matrix.browser }}
+      # Without --with-deps: GitHub's computer has Chrome, and with it all that Chromium needs.
+      - run: npx playwright install --only-shell chromium
+      - run: npm run test:quick
+        env:
+          E2E_WORKERS: 4
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: playwright-report-${{ matrix.browser }}
+          name: playwright-report-quick
           path: |
             playwright-report/
             test-results/
           retention-days: 7
 
   # The C# version (D-100) plays hundreds of games of the web version again: same bots, same tricks, same points.
-  native:
+  compare:
+    needs: choose
+    if: needs.choose.outputs.compare == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -75,9 +103,65 @@ jobs:
         run: node native/tools/share.mjs && git diff --exit-code native
       - run: npm run test:native
 
+  # ---- everything ----------------------------------------------------------------------------------------------------
+
+  # Browser tests (Q02): real browsers against the real server; see e2e/. All three engines (D-113), each in three parts side by
+  # side, and one that fails doesn't stop the others.
+  e2e:
+    needs: choose
+    if: needs.choose.outputs.everything == 'true'
+    name: e2e (${{ matrix.browser }}, ${{ matrix.part }} of 3)
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+        part: [1, 2, 3]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      # Ubuntu's packages once took 46 minutes here.
+      - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+        timeout-minutes: 5
+      - run: npm run build:web
+      # Firefox plays nothing, not even silently, on a machine without a sound output: this is one that nobody hears.
+      - if: matrix.browser == 'firefox'
+        run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
+      - run: npx playwright test -c e2e --project=${{ matrix.browser }} --shard=${{ matrix.part }}/3
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-${{ matrix.browser }}-${{ matrix.part }}
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # The finished C# programs for Windows and Linux.
+  native:
+    needs: choose
+    if: needs.choose.outputs.everything == 'true'
+    uses: ./.github/workflows/native.yml
+
+  # The program for Windows and Linux around the web app (Electron).
+  desktop:
+    needs: choose
+    if: needs.choose.outputs.everything == 'true'
+    uses: ./.github/workflows/desktop.yml
+
   # The production image (H02): builds the Dockerfile and checks that the server answers.
   docker:
+    needs: choose
+    if: needs.choose.outputs.everything == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t jesters-gambit .

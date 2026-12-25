@@ -46,7 +46,7 @@ Until 25 December 2026 we worked in a private repository with another name. This
 
 ### Browser tests in Firefox and Safari
 
-`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. CI runs every test in three engines, one job each (`e2e (chromium)`, `e2e (firefox)`, `e2e (webkit)`), so a pull request always tells you about the other two (D-113). To run them yourself:
+`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. GitHub runs them in Firefox and WebKit too, but only after the merge into `main`, or when you start it by hand (D-113, D-154). So if your change could look or behave differently in another browser, run them yourself:
 
 ```sh
 npx playwright install firefox webkit   # first time only
@@ -89,9 +89,32 @@ Ownership means you're responsible for getting it done, not that you have to wri
 
 1. Pick something from [the plan](docs/PLAN.md), open an issue with its code (`FIX-2: …`) and assign yourself. Take at most 1–2 at a time.
 2. Branch from `main`: `fix-2-control-characters`, `new-3-boss-entrances`, `docs/rules-q4`.
-3. Keep PRs **small**: one work package, or one slice of one. Fill in the PR checklist.
+3. One work package for each PR, or one slice of a large one; bundle small things. Try what your change can break on your own computer, open the PR, and fill in the checklist.
 4. CI must be green. Another person reviews. When working solo, CI is the reviewer and you re-read your own diff the next day.
-5. Merge into `main`, close the issue, and take the line out of the plan.
+5. Merge into `main`, close the issue, and take the line out of the plan. Look back seven minutes later: is `main` still green?
+
+### What GitHub tests, and when
+
+Short tests on the way, everything on `main` (D-154). The tests are free since the repository is public, so what counts is how long somebody waits:
+
+| | What runs | Takes about |
+|---|---|---|
+| Every push to a pull request | Types, unit tests, build | 1 min |
+| … if the browser version changed (`apps`, `packages`, `e2e`) | also the short browser tests: 35 with the tag `@quick`, at least one for every part of the game, in Chromium | 2 min |
+| … if rules, server, shared texts or C# changed | also C# against TypeScript | 2 min |
+| … if only documents changed | Nothing but the look at what changed | 15 s |
+| **After a merge into `main`** | **Everything:** all browser tests in Chromium, Firefox and Safari's engine, the finished programs for Windows and Linux (C# and Electron), the server's image | 7 min |
+| By hand: *Actions > CI > Run workflow*, choose the branch | Everything | 7 min |
+| A pull request that changes the tests' own rules (`.github/workflows`, `.github/checks`) | Everything | 7 min |
+
+They run side by side, so the times don't add up.
+
+- **The price:** a fault that only Firefox, Safari or a slow animation shows may be in `main` for a while before somebody knows. So start everything by hand before you merge something big, and repair a red `main` before anything else.
+- **Players needn't notice:** Render can wait for green tests before it puts a new `main` online ([DEPLOY_FREE.md](docs/DEPLOY_FREE.md)).
+- **A new test** gets the tag `@quick` only if nothing else touches that part of the game and it takes less than 6 seconds.
+- A commit with `[skip ci]` in its message starts nothing at all.
+
+What runs when is decided in `.github/checks/choose.mjs`; the table beside it (`choose.test.mjs`) is part of `npm test`.
 
 **Changing a game rule:** update `docs/RULES.md`, add a row to `docs/DECISIONS.md`, write or adjust the test, *then* change the engine, in `packages/game-engine` and in `native/Engine`. `npm run test:native` (needs the .NET 8 SDK) checks that both still play the same.
 

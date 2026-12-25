@@ -128,7 +128,7 @@ test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated
   }
 });
 
-test('a wrong room code: the message stands under the field, in sight', async ({ browser }) => {
+test('a wrong room code: the message stands under the field, in sight', { tag: '@quick' }, async ({ browser }) => {
   for (const size of [[1366, 768], [1366, 650], [390, 844], [844, 390], [320, 568]] as const) {
     const page = await openPage(browser, size, { speed: 1 });
     await page.goto(server.url);
@@ -145,7 +145,7 @@ test('a wrong room code: the message stands under the field, in sight', async ({
   }
 });
 
-test('the lobby: "I\'m ready" can be read, and the host is told when it is up to them', async ({ browser }) => {
+test('the lobby: "I\'m ready" can be read, and the host is told when it is up to them', { tag: '@quick' }, async ({ browser }) => {
   for (const look of LOOKS) {
     const page = await openPage(browser, [1366, 768], { look, speed: 1 });
     await page.goto(server.url);

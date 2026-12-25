@@ -141,7 +141,7 @@ test('statistics on a phone: a game against bots left early, start from zero ask
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
 });
 
-test('statistics with the keyboard, after a boss battle and with damaged data', async ({ browser }) => {
+test('statistics with the keyboard, after a boss battle and with damaged data', { tag: '@quick' }, async ({ browser }) => {
   const ctx = await profile(browser);
   const page = await ctx.newPage();
   await installSpeed(page, 6);

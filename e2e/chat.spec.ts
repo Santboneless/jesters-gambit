@@ -2,6 +2,7 @@
 // it belongs, muted stays muted. What the chat can do at all is in game.spec.ts ("chat and emotes (C01)").
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import { installRectOf } from './rect.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 
@@ -20,6 +21,7 @@ const LAPTOP: Size = [1366, 768];
 async function openPage(browser: Browser, [width, height]: Size = LAPTOP, more: BrowserContextOptions = {}): Promise<Page> {
   const ctx = await browser.newContext({ viewport: { width, height }, reducedMotion: 'reduce', ...more });
   open.push(ctx);
+  await installRectOf(ctx);
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     sessionStorage.setItem('jg-entered', '1');
@@ -66,7 +68,7 @@ async function asked(pages: readonly Page[]): Promise<Page> {
   return who!;
 }
 
-test('while you write, the keys belong to you: no bid by arrow, Send or a held C (CHAT-1)', async ({ browser }) => {
+test('while you write, the keys belong to you: no bid by arrow, Send or a held C (CHAT-1)', { tag: '@quick' }, async ({ browser }) => {
   const pages = [await openPage(browser), await openPage(browser)];
   await lobby(pages);
   // In the lobby the arrows don't lead from the text to "Your turn!", which Space would then call out to everybody.
@@ -128,7 +130,7 @@ test('while you write, the keys belong to you: no bid by arrow, Send or a held C
   await expect(p.locator('.prompt button.bid:focus')).toHaveCount(1);
 });
 
-test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', async ({ browser }) => {
+test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', { tag: '@quick' }, async ({ browser }) => {
   const p = await openPage(browser);
   await p.goto(`${server.url}/#free`);
   await p.getByRole('button', { name: /^Start/ }).click();
@@ -143,9 +145,9 @@ test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', 
     await p.setViewportSize({ width, height });
     await chatButton(p).click();
     const bad = await p.locator('.chat-panel').evaluate((panel) => {
-      const [box, all] = [panel.getBoundingClientRect(), [...panel.querySelectorAll<HTMLElement>('button, input')]];
+      const [box, all] = [window.rectOf(panel), [...panel.querySelectorAll<HTMLElement>('button, input')]];
       return all.filter((b) => {
-        const r = b.getBoundingClientRect();
+        const r = window.rectOf(b);
         const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
         return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom || !(b === top || b.contains(top));
       }).map((b) => b.getAttribute('aria-label') ?? b.parentElement!.textContent);
@@ -171,7 +173,7 @@ test('a phone on its side: the messages can be read and every emote can be hit (
     expect(panel.x >= 0 && panel.y >= 0 && panel.x + panel.width <= width && panel.y + panel.height <= height, at).toBe(true);
     // Nothing lies over a button, and none is too small for a finger.
     const bad = await ana.locator('.chat-panel :is(.chat-head, .chat-emote-row, .chat-form) :is(button, input)').evaluateAll((all) => all.filter((b) => {
-      const r = b.getBoundingClientRect();
+      const r = window.rectOf(b);
       const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
       return r.width < 40 || r.height < 38 || !top || !(b === top || b.contains(top));
     }).map((b) => b.getAttribute('aria-label') ?? b.textContent));
@@ -200,7 +202,7 @@ test('whose bubble is it: no question and no bid button is covered, and out of s
     await ana.waitForTimeout(250);
     await shot(ana, `bubbles-${width}`);
     const seen = await ana.evaluate(() => {
-      const r = (e: Element) => e.getBoundingClientRect();
+      const r = window.rectOf;
       const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
       const busy = [...document.querySelectorAll('.actionbar .action-main, .prompt button')];
       return [...document.querySelectorAll<HTMLElement>('.bubble')].filter((b) => b.style.visibility !== 'hidden').map((b) => {
@@ -320,7 +322,7 @@ test('in the lobby you notice a new message that lies below the window (CHAT-4)'
   await expect(ana.locator('.chat-news')).toHaveCount(0);
 });
 
-test('muted stays muted: after leaving and coming back, under another name, and in a second window (CHAT-5)', async ({ browser }) => {
+test('muted stays muted: after leaving and coming back, under another name, and in a second window (CHAT-5)', { tag: '@quick' }, async ({ browser }) => {
   const [ana, ben] = [await openPage(browser), await openPage(browser)];
   await lobby([ana, ben], 2);
   const link = ana.url();

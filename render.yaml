@@ -17,9 +17,9 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    # Deploy automatically on every push to the branch above ("off": only when you click Deploy).
-    # (Render's newer name for the old `autoDeploy: true`.)
-    autoDeployTrigger: commit
+    # Deploy by itself what was merged into the branch above, once GitHub's tests for it are green (D-154). "commit": at once;
+    # "off": only when you click Deploy.
+    autoDeployTrigger: checksPass
     envVars:
       # Render sets PORT (10000) itself; the server reads it and listens on all interfaces.
       - key: HOST
