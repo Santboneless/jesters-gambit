@@ -138,10 +138,26 @@ test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', 
   await p.keyboard.press('Space');
   await expect(p.locator('.bubble.mine')).toBeVisible();
   await expect(p.locator('.prompt button.bid').first()).toBeVisible();
+  // In every window all eight lie in the panel, one beside the other, under nothing else.
+  for (const [width, height] of [[1920, 970], [1366, 625], [844, 390], [667, 331], [560, 760]] as const) {
+    await p.setViewportSize({ width, height });
+    await chatButton(p).click();
+    const bad = await p.locator('.chat-panel').evaluate((panel) => {
+      const [box, all] = [panel.getBoundingClientRect(), [...panel.querySelectorAll<HTMLElement>('button, input')]];
+      return all.filter((b) => {
+        const r = b.getBoundingClientRect();
+        const top = document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2);
+        return r.left < box.left || r.right > box.right || r.top < box.top || r.bottom > box.bottom || !(b === top || b.contains(top));
+      }).map((b) => b.getAttribute('aria-label') ?? b.parentElement!.textContent);
+    });
+    await shot(p, `emotes-${width}`);
+    expect(bad, `${width}x${height}`).toEqual([]);
+    await p.keyboard.press('Escape');
+  }
 });
 
 test('a phone on its side: the messages can be read and every emote can be hit (CHAT-2)', async ({ browser }) => {
-  const ana = await openPage(browser, [844, 390], { hasTouch: true, isMobile: true });
+  const ana = await openPage(browser, [844, 390], { hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' });
   const ben = await openPage(browser);
   await lobby([ana, ben]);
   await start([ana, ben]);
@@ -332,6 +348,7 @@ test('muted stays muted: after leaving and coming back, under another name, and 
 
   // Ben leaves, comes back and calls himself something else.
   await ben.getByRole('button', { name: /^Leave/ }).click();
+  await expect(ben).not.toHaveURL(/room=/);
   await sitDown(ben, 'Ben', link);
   await say(ben, 'spam two');
   await ben.waitForTimeout(400);

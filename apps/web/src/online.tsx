@@ -137,14 +137,17 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setOthers(msg.others);
           setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
-        case 'left':
+        case 'left': {
+          // The seat of an old game is gone, but you came with an invite to another room: that one still counts.
+          const old = loadSession()?.code;
+          if (!old || old === roomFromUrl()) setUrlRoom(null);
           saveSession(null);
-          setUrlRoom(null);
           setRoom(null);
           setView(null);
           setMe(null);
           setResuming(false);
           break;
+        }
         case 'error':
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);

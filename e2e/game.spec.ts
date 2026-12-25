@@ -1474,7 +1474,7 @@ test('ranked play (R01): four people find each other, play, and see their new ra
   await ana.keyboard.press('Escape');
 
   // Leaving is not the end: the same browser finds its way back to the seat.
-  await ben.evaluate(() => localStorage.removeItem('wizard.session'));
+  await ben.evaluate(() => { localStorage.removeItem('wizard.session'); sessionStorage.removeItem('wizard.session'); });
   await ben.goto(server.url);
   await ben.getByRole('button', { name: 'Ranked play' }).click();
   await ben.getByRole('button', { name: 'Back to your match' }).click();
@@ -1828,7 +1828,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little'))).toBeVisible();
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
-  await expect(ben.getByLabel('Message', { exact: true })).toHaveValue(/^spam \d$/); // not lost: it is back in the box
+  await expect(ben.locator('.chat-log li.failed')).toContainText(/spam \d Not sent. Send again/); // not lost
 
   // A refresh keeps the conversation.
   await ana.reload();
