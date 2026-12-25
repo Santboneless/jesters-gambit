@@ -130,3 +130,18 @@ Question: how short can the daily deal be, and may the rounds come in any order 
 - The order and the mix change next to nothing; the number of cards does.
 - Against one bot, the last round still turns the result round in about 25 % of the days if it is the biggest, in 18 % if it is the smallest.
 - A whole game took 149 seconds with a player who never thinks (21 cards, 28 clicks). With 6 to 10 seconds for each of about 25 decisions that makes 5 to 7 minutes.
+
+## 6. The boss run: how far does one come? (25 Dec 2026)
+
+`node tools/balance/bossrun.ts [runs]` plays the bosses in the order of the story on Medium until the first loss (D-134), 600 runs for each bot in your seat:
+
+| You | Bosses on average | at least 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | all 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy bot | 2.4 | 80 % | 58 % | 44 % | 28 % | 14 % | 8 % | 3 % | 1 % | 1 % | 0 % |
+| medium bot | 5.4 | 96 % | 90 % | 85 % | 69 % | 60 % | 52 % | 37 % | 26 % | 16 % | 7 % |
+| hard bot | 6.2 | 96 % | 93 % | 89 % | 76 % | 72 % | 65 % | 50 % | 40 % | 28 % | 16 % |
+
+- Most people play between the easy and the medium bot, so a first run usually beats two to five bosses.
+- The order needs no change. Only the Hydra and Neferu are a little out of step: the easy bot finds the Hydra harder than Neferu, and Szeth is about as hard as both for the medium bot.
+- Two runs with as many bosses have the same points in 1 to 4 % of the cases, so the points decide nearly always.
+- A win with 10 life or less (an achievement) comes in 15 to 26 % of the runs.
