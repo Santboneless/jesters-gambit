@@ -125,8 +125,16 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
-      # Ubuntu's packages once took 46 minutes here, and once the browser didn't come: then once more, from the start.
-      - run: timeout -k 10 240 npx playwright install --with-deps --only-shell ${{ matrix.browser }} || npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+      # Ubuntu's packages once took 46 minutes here, and now and then they stand still: then once more, from the start. (What
+      # hangs has to go first, or it keeps the packages locked.)
+      - run: |
+          get() { npx playwright install --with-deps --only-shell ${{ matrix.browser }}; }
+          export -f get
+          timeout -k 10 200 bash -c get && exit 0
+          sudo pkill -9 'apt|dpkg' || true
+          sleep 2
+          sudo dpkg --configure -a
+          get
         timeout-minutes: 9
       - run: npm run build:web
       # Firefox plays nothing, not even silently, on a machine without a sound output: this is one that nobody hears.
