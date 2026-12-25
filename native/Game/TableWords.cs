@@ -30,6 +30,7 @@ public sealed partial class Table {
     /// <summary>What there is to say now and to press, and how much room it needs; the answer draws it.</summary>
     Action? Say() {
         var f = new Flow();
+        bidsY = null;
         bool mine = g.Turn == me && !Over;
         Color ink = Ink;
         if (Holding) {
@@ -68,7 +69,7 @@ public sealed partial class Table {
         var b = new Box(left, Math.Max(top, l.WordsY - fh - 14), fw + 40, fh + 8);
         wordsTop = b.Y;
         Parts.Add(("words", b));
-        return () => { d.Sheet(b, mine && !Holding ? Paper : "#e4d3a8", 3, 4); f.Draw(cx, b.Y + 4, most); };
+        return () => { d.Sheet(b, mine && !Holding ? Paper : "#e4d3a8", 3, 4); f.Draw(cx, b.Y + 4, most); if (bidsY is { } y) Hint(cx, y); };
     }
 
     /// <summary>Which colour this trick must follow, or that anything goes.</summary>
@@ -85,6 +86,15 @@ public sealed partial class Table {
                 d.Text(tint.Name, at + 21, y + 18, 18, tint.Dark);
             });
         } else Say(f, free ? Theme.Say("Wizard led: play any card") : "No colour yet: the first coloured card sets it", 17, Muted, 46);
+    }
+
+    /// <summary>The bids are grey until the side bet has its number. The reason lies over them, so that nothing moves.</summary>
+    float? bidsY;
+    void Hint(float cx, float y) {
+        const string why = "Your side bet needs a number";
+        float w = d.Width(why, 18) + 28;
+        d.Sheet(new(cx - w / 2, y - 17, w, 34), Light, 2, 0, Plum);
+        d.Text(why, cx, y, 18, Plum, .5f);
     }
 
     void Bidding(Flow f) {
@@ -106,7 +116,7 @@ public sealed partial class Table {
             f.Break();
         }
         f.Together();
-        if (sides) Say(f, "Your bid", 18, Ink, 46);
+        if (sides) f.Add(d.Width("Your bid", 18), 46, (x, y) => { d.Text("Your bid", x, y + 23, 18, Ink); if (betOn is not null && bet is null && tutor is null) bidsY = y + 23; });
         int? never = Bot.Forbidden(v);
         for (int b = 0; b <= g.Cards; b++) {
             int n = b;
