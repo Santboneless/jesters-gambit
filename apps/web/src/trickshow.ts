@@ -171,12 +171,9 @@ export function useCardLanding(cards: PlayedCard[], table: RefObject<HTMLElement
 export function dealSounds(round: number, deal: Parameters<typeof landings>[0]): void {
   if (round === 1) play('round-start', { delay: 1200 });
   play('shuffle');
-  let heard = -Infinity;
-  for (const at of landings(deal)) {
-    if (at - heard < 90) continue;
-    heard = at;
-    play('deal', { delay: Math.max(0, at - 60), rate: 0.95 + Math.random() * 0.1 });
-  }
+  const lands = landings(deal);
+  const taps = Math.min(lands.length, 6); // of many cards six, from the first to the last
+  for (let i = 0; i < taps; i++) play('deal', { delay: Math.max(0, lands[Math.round((i * (lands.length - 1)) / Math.max(1, taps - 1))]! - 60), rate: 0.95 + Math.random() * 0.1 });
 }
 
 /**

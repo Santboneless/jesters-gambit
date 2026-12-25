@@ -60,6 +60,9 @@ export function useDeal({ on, round, table, back, order, you }: Omit<Deal, 'card
     const dealer = seat(order.at(-1));
     if (!cards.length || !dealer) return;
     const from = middle(rectOf(dealer));
+    /** The others' are as much smaller than yours as they sit further away. */
+    const own = slotOf(cards[0]!).width / 150;
+    const far = own * 0.34;
     const air = document.createElement('div');
     air.className = 'deal-air';
     air.setAttribute('aria-hidden', 'true');
@@ -72,13 +75,13 @@ export function useDeal({ on, round, table, back, order, you }: Omit<Deal, 'card
       air.append(card);
       const box = mine ? slotOf(mine) : rectOf(plate);
       const goal = middle(box);
-      const size = mine ? box.width / 150 : 0.2;
+      const size = mine ? own : far;
       const lean = mine ? -12 + ((n * 47) % 24) : ((n * 71) % 60) - 30;
       const place = (x: number, y: number, s: number, r: number, turn = 0) => `translate(${x}px, ${y}px) translate(-50%, -50%) perspective(700px) rotate(${r}deg) rotateY(${turn}deg) scale(${s})`;
       const flight = [
-        { transform: place(from.x, from.y, 0.22, lean * 2), opacity: 0 },
+        { transform: place(from.x, from.y, far, lean * 2), opacity: 0 },
         { opacity: 1, offset: 0.12 },
-        { transform: place((from.x + goal.x) / 2, (from.y + goal.y) / 2 - 22, (0.22 + size) / 2 + 0.06, lean), offset: 0.5, easing: 'ease-out' },
+        { transform: place((from.x + goal.x) / 2, (from.y + goal.y) / 2 - 22, (far + size) / 2 * 1.12, lean), offset: 0.5, easing: 'ease-out' },
         { transform: place(goal.x, goal.y, size, 0), opacity: 1, offset: mine ? 0.99 : 0.84 },
       ];
       // A card that stays face down (half-blind) lies there now; the others stand up on their edge, and the real one opens.

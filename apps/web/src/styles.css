@@ -491,6 +491,9 @@ button.bid { min-width: 48px; font-size: 24px; }
 .summary { border-collapse: collapse; min-width: 280px; margin-inline: auto; }
 .summary th, .summary td { padding: 5px 12px; text-align: right; border-bottom: 2px solid var(--edge); }
 .summary th:first-child, .summary td:first-child { text-align: left; }
+.summary td:first-child { overflow-wrap: anywhere; min-width: 5.5em; } /* a name of one long word breaks, and doesn't push the totals out */
+@media (min-width: 1000px) { .summary td:first-child { min-width: 7.6em; } }
+.sb-name { display: inline-block; max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red); font-weight: 700; }
 

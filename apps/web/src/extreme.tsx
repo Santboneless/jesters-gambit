@@ -250,7 +250,11 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   /** Nobody can play into a trick that is still shown. */
   const holding = show.mode === 'held' && !choosing;
   const roundOver = ended && !show.endHolding;
-  const dealing = usePulse(view.round, 1600, true) && view.phase === 'predict';
+  // Not when somebody comes back in the middle of a round.
+  const began = useRef({ round: -1, fresh: false });
+  if (began.current.round !== view.round) began.current = { round: view.round, fresh: view.phase === 'predict' && view.players.every((p) => !p.predicted) };
+  const { fresh } = began.current;
+  const dealing = usePulse(view.round, 1600, true) && fresh && view.phase === 'predict';
   const backRef = useRef<HTMLSpanElement>(null);
   const handRef = useRef<HTMLElement>(null);
 
@@ -264,7 +268,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   useDeal({ on: dealing, round: view.round, table: root, back: backRef, ...deal });
   useCloseUp(handRef, `${view.round} ${view.hand.map((c) => c.id).join()}`);
   useEffect(() => {
-    if (view.phase === 'predict') dealSounds(view.round, { ...deal, cards: view.hand.length });
+    if (fresh) dealSounds(view.round, { ...deal, cards: view.hand.length });
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ended || !last) return;

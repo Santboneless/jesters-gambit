@@ -144,6 +144,20 @@ test('a dialog goes away instead of being gone: what is left of it can not be pr
   await expect(legal(page).first()).toBeEnabled(); // the game goes on
 });
 
+test('back in the middle of a round: no "Round 1", nothing is dealt again, the cards simply lie there', async ({ browser }) => {
+  const page = await table(browser);
+  await toPlay(page);
+  await page.addInitScript(() => {
+    new MutationObserver(() => { if (document.querySelector('.herald')) Object.assign(window, { heralded: true }); }).observe(document, { childList: true, subtree: true });
+  });
+  await page.reload();
+  await legal(page).first().waitFor({ timeout: 30_000 });
+  const all = await seen(page);
+  const cards = await hand(page).count();
+  expect(all.every((s) => s.air === 0 && s.open === cards)).toBe(true);
+  expect(await page.evaluate(() => 'heralded' in window)).toBe(false);
+});
+
 test('with less motion nothing of it is there', { tag: '@quick' }, async ({ browser }) => {
   const page = await table(browser, { quiet: true });
   await page.locator('.prompt button.bid:enabled').first().waitFor({ timeout: 30_000 });

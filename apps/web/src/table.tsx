@@ -238,8 +238,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     play('shuffle');
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [passed, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The round really begins, with its cards about to be dealt: not when somebody comes back in the middle of one.
+  const began = useRef({ round: -1, fresh: false });
+  if (began.current.round !== view.round) began.current = { round: view.round, fresh: (view.phase === 'bidding' || view.phase === 'chooseTrump') && !roundOver && !replay && view.players.every((p) => p.bid === null) };
+  const { fresh } = began.current;
   useEffect(() => {
-    if (roundOver || replay) return;
+    if (!fresh) return;
     const id = ++heraldId.current;
     const rule = view.wild ? WILD_INFO[view.wild] : null;
     setHerald(rule
@@ -254,7 +258,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       ? `${teamLabel(view, view.winnerTeam)} wins with ${view.teamScores[view.winnerTeam]} points`
       : `${winsBy(top.name)} with ${top.score} points`;
 
-  const dealing = usePulse(view.round, 1600, true) && !replay;
+  const dealing = usePulse(view.round, 1600, true) && fresh;
   const backRef = useRef<HTMLSpanElement>(null);
   const handRef = useRef<HTMLElement>(null);
 
@@ -267,12 +271,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const tableRef = useRef<HTMLDivElement>(null);
   useCardLanding(trickCards, tableRef);
   const dealt = { order: fromDealer(view.players), you: hotseat ? view.currentPlayer : view.you };
-  useDeal({ on: dealing && !roundOver, round: view.round, table: tableRef, back: backRef, ...dealt });
+  useDeal({ on: dealing, round: view.round, table: tableRef, back: backRef, ...dealt });
   useCloseUp(handRef, `${view.round} ${view.hand.map((c) => c.id).join()}`);
 
   // A new round: shuffle, then a few cards slide out.
   useEffect(() => {
-    if (!roundOver && !replay) dealSounds(view.round, { ...dealt, cards: view.handSize });
+    if (fresh) dealSounds(view.round, { ...dealt, cards: view.handSize });
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
@@ -1034,7 +1038,7 @@ function SideBetCell({ bet, view }: { bet: SideBetResult; view: PlayerView }) {
   const name = view.players.find((p) => p.id === bet.target)?.name ?? '?';
   return (
     <span title={`Bet: ${name} wins ${bet.tricks}`}>
-      {name} {bet.tricks} <span className={bet.points >= 0 ? 'pos' : 'neg'}>{bet.points >= 0 ? `+${bet.points}` : bet.points}</span>
+      <span className="sb-name">{name}</span> {bet.tricks} <span className={bet.points >= 0 ? 'pos' : 'neg'}>{bet.points >= 0 ? `+${bet.points}` : bet.points}</span>
     </span>
   );
 }
