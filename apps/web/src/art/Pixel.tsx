@@ -35,10 +35,12 @@ export function mix(a: string, b: string, t: number): string {
   return `#${[1, 3, 5].map((i) => Math.round(at(a, i) + (at(b, i) - at(a, i)) * t).toString(16).padStart(2, '0')).join('')}`;
 }
 
-/** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint, --s0 deep). */
+/** So much ink for a word in these two colours: their dark tone alone is too light to be read on parchment (D-144). */
+const WORD_INK: Record<string, number> = { gold: 0.35, pearl: 0.25 };
+/** CSS variables used by sprites and card frames (--s main, --sd dark, --sl light, --st tint, --s0 deep, --sw words on parchment). */
 export function suitVars(suit: Suit): CSSProperties {
   const c = suitColours(suit);
-  return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint, '--s0': mix(c.dark, '#140c22', 0.5) } as CSSProperties;
+  return { '--s': c.main, '--sd': c.dark, '--sl': c.light, '--st': c.tint, '--s0': mix(c.dark, '#140c22', 0.5), '--sw': mix(c.dark, '#1d1622', WORD_INK[ART_SUIT[suit]] ?? 0) } as CSSProperties;
 }
 
 const SUIT_FILL: Record<string, string> = { S: 'var(--s)', s: 'var(--sd)', L: 'var(--sl)' };
@@ -79,12 +81,17 @@ type SpriteProps = {
    * of the same colour closes the seams between neighbouring areas.
    */
   smooth?: boolean;
+  /** A rim around the whole shape in this colour, so that it stands out on a ground of its own colour. It lies outside the sprite's box. */
+  rim?: string;
   label?: string;
   className?: string;
   style?: CSSProperties;
 };
 
-export function Sprite({ rows, size, palette = PALETTE, smooth, label, className, style }: SpriteProps) {
+/** Twice as wide as what is seen of it, in the sprite's pixels. */
+const RIM = 3;
+
+export function Sprite({ rows, size, palette = PALETTE, smooth, rim, label, className, style }: SpriteProps) {
   const paths = useMemo(() => toPaths(rows), [rows]);
   const w = Math.max(...rows.map((r) => r.length));
   const h = rows.length;
@@ -98,6 +105,7 @@ export function Sprite({ rows, size, palette = PALETTE, smooth, label, className
       style={style}
       {...(label ? { role: 'img', 'aria-label': label } : { 'aria-hidden': true })}
     >
+      {rim && <path d={paths.map((p) => p.d).join('')} fill={rim} stroke={rim} strokeWidth={RIM} />}
       {paths.map(({ key, d }) => {
         const fill = SUIT_FILL[key] ?? palette[key] ?? '#ff00ff';
         return <path key={key} d={d} style={smooth ? { fill, stroke: fill, strokeWidth: 0.35 } : { fill }} />;
@@ -106,8 +114,8 @@ export function Sprite({ rows, size, palette = PALETTE, smooth, label, className
   );
 }
 
-export function SuitIcon({ suit, size = 16, label }: { suit: Suit; size?: number; label?: string }) {
-  return <Sprite rows={SUIT_ICONS[ART_SUIT[suit]]!.rows} size={size} smooth {...(label ? { label } : {})} />;
+export function SuitIcon({ suit, size = 16, rim, label }: { suit: Suit; size?: number; rim?: string; label?: string }) {
+  return <Sprite rows={SUIT_ICONS[ART_SUIT[suit]]!.rows} size={size} smooth {...(rim ? { rim } : {})} {...(label ? { label } : {})} />;
 }
 
 // ---- score shields ----------------------------------------------------------------

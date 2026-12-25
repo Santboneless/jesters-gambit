@@ -34,7 +34,7 @@ const shot = async (page: Page, name: string) => {
 };
 
 const box = (p: Page) => p.getByLabel('Message', { exact: true });
-const log = (p: Page) => p.getByRole('log');
+const log = (p: Page) => p.getByRole('log', { name: 'Messages' });
 const chatButton = (p: Page) => p.locator('.chat-btn');
 const say = async (p: Page, text: string) => {
   await box(p).fill(text);

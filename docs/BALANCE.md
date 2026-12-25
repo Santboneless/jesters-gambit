@@ -149,3 +149,53 @@ After two minutes in the queue, bots fill a ranked table (D-151), so they need r
 Every step up is larger than its uncertainty, and one number per bot describes the results well: hard came before easy in 88.5% of matches (the ratings say 87.8%), medium before easy in 83.1% (81.4%).
 
 **Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.
+
+## 7. The boss run: how far does one come? (25 Dec 2026)
+
+`node tools/balance/bossrun.ts [runs]` plays the bosses in the order of the story on Medium until the first loss (D-134), 600 runs for each bot in your seat:
+
+| You | Bosses on average | at least 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | all 10 |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy bot | 2.4 | 80 % | 58 % | 44 % | 28 % | 14 % | 8 % | 3 % | 1 % | 1 % | 0 % |
+| medium bot | 5.4 | 96 % | 90 % | 85 % | 69 % | 60 % | 52 % | 37 % | 26 % | 16 % | 7 % |
+| hard bot | 6.2 | 96 % | 93 % | 89 % | 76 % | 72 % | 65 % | 50 % | 40 % | 28 % | 16 % |
+
+- Most people play between the easy and the medium bot, so a first run usually beats two to five bosses.
+- The order needs no change. Only the Hydra and Neferu are a little out of step: the easy bot finds the Hydra harder than Neferu, and Vesper is about as hard as both for the medium bot.
+- Two runs with as many bosses have the same points in 1 to 4 % of the cases, so the points decide nearly always.
+- A win with 10 life or less (an achievement) comes in 15 to 26 % of the runs.
+
+## 8. The weekly challenge: which odd rules go together? (25 Dec 2026)
+
+`node tools/balance/weekly.ts [weeks] [filter]` plays the weeks themselves (D-137): five rounds of 3 to 7 cards against three medium bots, 1,000 weeks for each kind of rules, with an easy, a medium and a hard bot in your seat and the same cards. *In italics:* left out.
+- **Exact:** how often a bid comes true.
+- **Better:** how often the hard bot has more points than the easy one with the same cards, half of the ties counted (50 % is a coin; the daily deal has 77 %).
+- **Minutes** for a person, estimated: on average, and what 95 weeks in 100 stay below. The rest end in a long dice duel.
+
+| Rules | Exact | Better | Wins: easy / medium / hard | Minutes |
+|---|---|---|---|---|
+| (the plain game) | 57 % | 78 % | 9 % / 24 % / 30 % | 7.0, 7.5 |
+| the Jester's wheel | 56 % | 80 % | 10 % / 26 % / 30 % | 7.2, 7.5 |
+| half-blind and side bets | 48 % | 79 % | 8 % / 25 % / 31 % | 7.4, 7.9 |
+| chaos | 58 % | 75 % | 13 % / 25 % / 26 % | 7.0, 7.7 |
+| big deck | 56 % | 80 % | 8 % / 28 % / 32 % | 6.9, 7.4 |
+| the double-edged sword | 56 % | 78 % | 7 % / 26 % / 30 % | 7.9, 8.4 |
+| six colours and side bets | 47 % | 78 % | 9 % / 27 % / 32 % | 7.4, 8.0 |
+| bids can't add up | 55 % | 79 % | 9 % / 25 % / 30 % | 6.9, 7.4 |
+| side bets and chaos | 58 % | 78 % | 9 % / 27 % / 27 % | 7.5, 7.9 |
+| half-blind, small deck | 49 % | 75 % | 10 % / 25 % / 29 % | 7.0, 7.5 |
+| big deck and chaos | 56 % | 75 % | 11 % / 26 % / 27 % | 6.9, 7.5 |
+| side bets and sword | 56 % | 78 % | 7 % / 25 % / 31 % | 8.4, 8.9 |
+| small deck and chaos | 61 % | 76 % | 13 % / 24 % / 25 % | 7.0, 7.7 |
+| half-blind and sword | 49 % | 80 % | 7 % / 26 % / 29 % | 7.9, 8.3 |
+| side bets | 57 % | 78 % | 8 % / 24 % / 31 % | 7.5, 8.1 |
+| six colours and sword | 49 % | 77 % | 9 % / 26 % / 29 % | 7.9, 8.2 |
+| *six colours and half-blind* | 40 % | 76 % | 12 % / 27 % / 33 % | 6.9, 7.4 |
+| *six colours and chaos* | 49 % | 74 % | 16 % / 25 % / 30 % | 6.9, 7.5 |
+| *chaos and the sword* | 55 % | 75 % | 14 % / 25 % / 29 % | 7.9, 8.3 |
+| *half-blind and chaos* | 49 % | 73 % | 13 % / 22 % / 27 % | 6.9, 7.6 |
+| *teams* | 59 % | 78 % | 34 % / 53 % / 57 % | 6.9, 7.1 |
+
+- **Good play pays with all of them.** Differences of 2 or 3 points are chance at this size: an earlier run of 800 games gave *six colours and chaos* 71 %, this one 74 %.
+- By the numbers alone only two stay out: *six colours and half-blind* (two bids in five come true: guessing) and *half-blind and chaos* (good play pays least). *Chaos and the sword*, the wheel with anything else (75 to 77 %) and three modes at once (80 %) are no trouble for bots; they are left out because people would have to keep too much in mind. In *teams* a medium partner carries even the easy bot to 34 % (a fair share is 50 % there), and your own points don't decide who wins.
+- Measured once in real time, with animations: *side bets and sword*, the longest kind, took 243 seconds and 39 clicks with a player who never thinks. With 6 to 10 seconds for each click that makes 8 to 10 minutes. Nobody has played one yet.

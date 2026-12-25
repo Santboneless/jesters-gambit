@@ -1,0 +1,44 @@
+/* The trick that decided the game (replay.tsx, D-136). With the results: one line, its button beside it. */
+.deciding { margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px 12px; line-height: 1.15; }
+.deciding > span { min-width: 0; overflow-wrap: anywhere; text-wrap: balance; }
+.overlay-panel .deciding > button { flex: none; padding: 2px 12px 3px; font-size: 0.9em; }
+@media (pointer: coarse) { .overlay-panel .deciding > button { min-height: 40px; } }
+@media (max-width: 640px), (max-height: 520px) { .deciding { font-size: 17px; } }
+
+/* Seen again: the whole window, in the frame of the table itself. No turn wheel: the words have two lines instead. */
+.modal-backdrop:has(> .replay) { padding: 0; }
+.modal.replay {
+  max-height: none; display: block; overflow: hidden; box-shadow: none; animation: none;
+  background-clip: padding-box; border: 16px solid transparent; border-image: var(--tex-parchment-edge) 12 round;
+}
+.modal.replay .table.game { --wheel-h: 0px; --line-h: calc(80px * var(--t, 1)); --more-h: 0px; }
+.replay .actionbar .action-main { flex-flow: column nowrap; justify-content: center; align-items: center; gap: 2px; text-align: center; text-wrap: balance; }
+.replay .action-main > :is(h2, p) { flex: none; max-width: 100%; }
+.replay .hand.dock { overflow: visible; align-items: center; }
+@media (max-width: 699px) {
+  .modal.replay { padding: var(--sp-1) 6px; border-width: 10px; }
+  .modal.replay .table.game { --line-h: 92px; }
+  .replay .action-main > h2 { min-height: 0; font-size: 18px; white-space: normal; }
+  .replay .action-main > p { font-size: 16px; line-height: 1.2; }
+}
+/* Small and low phones: smaller words, and the two buttons need less room than a hand. */
+@media (max-width: 699px) and (max-height: 620px) {
+  .modal.replay .table.game { --line-h: 76px; }
+  .replay .action-main > h2 { font-size: 16px; line-height: 1.1; }
+  .replay .action-main > p { font-size: 14px; line-height: 1.1; }
+}
+@media (max-width: 699px) and (max-height: 620px), (max-height: 520px) {
+  .modal.replay .hand.dock { min-height: 66px; padding-top: 6px; }
+}
+@media (max-height: 520px) {
+  .modal.replay .table.game { --line-h: 48px; }
+  .replay .actionbar .action-main { gap: 0; }
+  .modal.replay .table.game .actionbar .action-main > :is(h2, p) { max-width: 100%; flex: none; line-height: 1.1; }
+  .modal.replay .table.game .actionbar .action-main > h2 { font-size: 18px; min-height: 0; }
+  .modal.replay .table.game .actionbar .action-main > p { font-size: 15px; }
+}
+/* Low, wide windows (low.css, D-141): the words stand beside your card, both lines from the left. The table is as wide as their row, or they would lie under the card. */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
+  .replay .actionbar .action-main { align-items: flex-start; }
+  .modal.replay .table.game > .arena { max-width: none; }
+}

@@ -2,6 +2,7 @@
 // the size of the window (room.ts), with a few small parts that move. Cards, name plates and words stand in front of it.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { EMBLEM } from './art/data.ts';
+import { useCloth } from './art/cover.ts';
 import { PACKS, useFrame } from './art/theme.ts';
 import { reducedMotion } from './art/motion.ts';
 import { OLD_TABLE } from './oldhall.ts';
@@ -48,6 +49,7 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
   const ref = useRef<HTMLCanvasElement>(null);
   const layer = useRef<HTMLSpanElement>(null);
   const look = useFrame();
+  const cloth = useCloth();
   const [box, setBox] = useState<{ left: number; top: number; w: number; h: number } | null>(null);
   const [size, setSize] = useState(0);
   useLayoutEffect(() => {
@@ -71,8 +73,9 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
     const H = Math.ceil((game.offsetHeight + parseFloat(pad.paddingBottom) - top) / p);
     setBox({ left, top, w: page.clientWidth, h: game.offsetHeight + parseFloat(pad.paddingBottom) - top });
     const skin = PACKS[look]?.skin;
-    const what = skin?.table ?? OLD_TABLE;
-    const emblem = skin?.emblem ?? EMBLEM;
+    const own = skin?.table ?? OLD_TABLE;
+    const what: TableLook = cloth ? { ...own, cloth: cloth.cloth, weave: cloth.weave, thread: cloth.thread } : own;
+    const emblem = cloth?.emblem ?? skin?.emblem ?? EMBLEM;
     const s = stageOf(W, H, { x: (table.x + a.offsetLeft - left) / p, y: (table.y + a.offsetTop - top) / p, a: table.a / p, b: table.b / p }, (a.offsetTop + a.offsetHeight * 0.5 - top) / p);
     c.width = W;
     c.height = H;
@@ -80,7 +83,7 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
     c.getContext('2d')!.putImageData(paintScene(s, what, emblem), 0, 0);
     if (!layer.current || reducedMotion()) return;
     return enliven(layer.current, s, p, what, emblem);
-  }, [table?.x, table?.y, table?.a, table?.b, look, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [table?.x, table?.y, table?.a, table?.b, look, cloth, size]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="table-scene" aria-hidden="true" style={box ? { left: box.left, top: box.top, width: box.w, height: box.h } : { width: 0, height: 0 }}>
       <canvas ref={ref} />

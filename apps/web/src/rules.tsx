@@ -167,7 +167,7 @@ const PLACES: string[] = GROUPS.flatMap((g) => g.items.map(([id]) => id));
  * "How to play" (D-093): one long page to scroll through, the lessons first, then the rules, then the additional modes,
  * and buttons on the left that jump to every chapter. `lesson`: starts with this lesson, and closing it closes everything.
  */
-export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: () => void; page?: RulesPage; lesson?: string }) {
+export function Rules({ onClose, page = 'tutorial', lesson: first, onPlay }: { onClose: () => void; page?: RulesPage; lesson?: string; /** After the tutorial: a first game. */ onPlay?: () => void }) {
   useClassicLook();
   /** The lesson at the table; null: the page. */
   const [lesson, setLesson] = useState<string | null>(first ?? null);
@@ -207,7 +207,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
     setLesson(id);
   };
 
-  if (lesson !== null) return <TutorialGame id={lesson} onLesson={setLesson} onClose={first ? onClose : () => setLesson(null)} />;
+  if (lesson !== null) return <TutorialGame id={lesson} onLesson={setLesson} onClose={first ? onClose : () => setLesson(null)} {...(onPlay ? { onPlay } : {})} />;
 
   const names = new Map<string, string>(GROUPS.flatMap((g) => g.items.map(([id, name]) => [id, id === 'tutorial' ? 'Tutorial' : name] as const)));
   return (

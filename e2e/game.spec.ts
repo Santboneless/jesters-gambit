@@ -1530,11 +1530,11 @@ test('chat aloud (C01): messages are read, emotes sound, both can be turned off,
     await p.getByPlaceholder('e.g. Sam').fill(name);
     await p.getByRole('button', { name: 'Join', exact: true }).click();
   }
-  const log = ana.getByRole('log');
+  const log = ana.getByRole('log', { name: 'Messages' });
   const say = async (text: string, p = ben) => {
     await p.getByLabel('Message', { exact: true }).fill(text);
     await p.getByLabel('Message', { exact: true }).press('Enter');
-    await expect(p.getByRole('log')).toContainText(text);
+    await expect(p.getByRole('log', { name: 'Messages' })).toContainText(text);
   };
 
   // Read by a voice of this device, never by one that sends the text away; no addresses or emoji.
@@ -1662,7 +1662,7 @@ test('emote deck (C01): eight places, look before you choose, no doubles, kept o
 
   // Ben has another deck and still sees what she sends.
   await ana.getByRole('button', { name: 'Emote: Zzz…' }).click();
-  await expect(ben.getByRole('log').getByRole('img', { name: 'Zzz…' })).toBeVisible();
+  await expect(ben.getByRole('log', { name: 'Messages' }).getByRole('img', { name: 'Zzz…' })).toBeVisible();
   expect(await mine(ben)).toEqual(standard);
 
   await ana.getByRole('button', { name: 'Add medium bot' }).click();
@@ -1727,10 +1727,10 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
   await ben.goto(`${server.url}/?room=${code}`);
   await ben.getByPlaceholder('e.g. Sam').fill('Ben');
   await ben.getByRole('button', { name: 'Join', exact: true }).click();
-  await expect(ben.getByRole('log')).toContainText('Ana first!');
+  await expect(ben.getByRole('log', { name: 'Messages' })).toContainText('Ana first!');
   await ben.getByLabel('Message', { exact: true }).fill('<img src=x onerror=alert(1)> hi 👋');
   await ben.getByRole('button', { name: 'Send', exact: true }).click();
-  await expect(ana.getByRole('log')).toContainText('Ben <img src=x onerror=alert(1)> hi 👋');
+  await expect(ana.getByRole('log', { name: 'Messages' })).toContainText('Ben <img src=x onerror=alert(1)> hi 👋');
   await expect(ben.getByLabel('Message', { exact: true })).toHaveValue('');
 
   await ana.getByRole('button', { name: 'Add medium bot' }).click();
@@ -1764,7 +1764,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
 
   // Opening it clears the count; typing never plays a card, and Escape closes it.
   await ana.getByRole('button', { name: 'Chat, 1 new' }).click();
-  await expect(ana.getByRole('log').getByRole('img', { name: 'Haha!' })).toBeVisible();
+  await expect(ana.getByRole('log', { name: 'Messages' }).getByRole('img', { name: 'Haha!' })).toBeVisible();
   await expect(ana.getByLabel('Message', { exact: true })).toBeFocused();
   await ana.keyboard.type('nice one, Ben');
   await ana.keyboard.press('Enter');
@@ -1808,7 +1808,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await ben.getByLabel('Message', { exact: true }).fill(`spam ${i}`);
     await ben.getByLabel('Message', { exact: true }).press('Enter');
     if (await ben.getByText('Slow down a little').isVisible()) break;
-    await expect(ben.getByRole('log').getByText(`spam ${i}`)).toBeVisible(); // also if it was not sent
+    await expect(ben.getByRole('log', { name: 'Messages' }).getByText(`spam ${i}`)).toBeVisible(); // also if it was not sent
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
   await expect(ben.locator('.chat-log li.failed').first()).toContainText(/spam \d Not sent. Send again/); // not lost
@@ -1816,7 +1816,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
   // A refresh keeps the conversation.
   await ana.reload();
   await ana.getByRole('button', { name: /^Chat/ }).click();
-  await expect(ana.getByRole('log')).toContainText('nice one, Ben');
+  await expect(ana.getByRole('log', { name: 'Messages' })).toContainText('nice one, Ben');
 });
 
 test('cold start (B4): no connection after 4 s reads as a server waking up, and it keeps trying', async ({ browser }) => {
@@ -2029,7 +2029,7 @@ const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR
 /** Waits until the Jester says this. Looks more often than toHaveText (which soon looks only once a second): there are dozens of steps. */
 async function jesterSays(page: Page, text: string) {
   const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
-  await expect.poll(async () => flat(await page.locator('.coach-say').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
+  await expect.poll(async () => flat(await page.locator('.coach-say .spoken').textContent()), { timeout: 20_000, intervals: [50] }).toBe(flat(text));
 }
 /** A move in a lesson, with the buttons of the table. */
 async function makeMove(page: Page, m: LessonMove) {

@@ -1,0 +1,238 @@
+// Achievements (D-131): the notice with the results of a game, never during a round, and the list on the statistics page.
+// What earns each of them is tested in packages/game-engine/test/achievements.test.ts.
+import { expect, test } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import { ACHIEVEMENTS, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView } from '@wizard/game-engine';
+import type { Achieved, AchievementId } from '@wizard/game-engine';
+import { YOU, newDaily, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
+import type { Daily } from '../apps/web/src/daily.ts';
+import { startServer } from './server.ts';
+import type { TestServer } from './server.ts';
+import { SKIP, installSpeed } from './speed.ts';
+
+let server: TestServer;
+test.beforeEach(async ({}, info) => {
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
+});
+const open: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
+  await server.stop();
+});
+
+/** A browser profile past the title page, silent and without animations; `saves` is what it has kept from before. */
+async function profile(browser: Browser, saves: Record<string, unknown> = {}, opts: BrowserContextOptions = {}): Promise<BrowserContext> {
+  const ctx = await browser.newContext({ reducedMotion: 'reduce', ...opts });
+  open.push(ctx);
+  await ctx.addInitScript((saves) => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    sessionStorage.setItem('jg-entered', '1');
+    localStorage.setItem('jg-met-jester', '1');
+    for (const [k, v] of Object.entries(saves)) if (!localStorage.getItem(k)) localStorage.setItem(k, JSON.stringify(v));
+  }, saves);
+  return ctx;
+}
+const FIRST = new Date(2026, 11, 1, 21, 0);
+async function newPage(ctx: BrowserContext, speed = SKIP): Promise<Page> {
+  const page = await ctx.newPage();
+  // The clock belongs to the whole profile: set again for a second tab, WebKit falls over it.
+  if (ctx.pages().length === 1) await page.clock.setFixedTime(FIRST);
+  await installSpeed(page, speed);
+  return page;
+}
+/** The daily deal of 1 December, played well (won, and every bid met) up to the last card that is yours. */
+function oneCardLeft(): Record<string, unknown> {
+  let d = newDaily('2026-12-01', 'You');
+  let before: Daily = d;
+  while (d.game.phase !== 'gameOver') {
+    const next = nextStep(d);
+    if (next) { d = next; continue; }
+    before = d;
+    const r = yourMove(d, chooseBotMove(getPlayerView(d.game, YOU), 'hard', { rng: createRng(4), seen: cardsPlayedThisRound(d.game) })!);
+    if (!r.ok) throw new Error(r.error.message);
+    d = r.daily;
+  }
+  return withGame({}, before);
+}
+/** Plays this page's turns until it is loaded again: the lowest bid (or the highest) or no seals, the first card, the next round. */
+const autoplay = (page: Page, high = false) => page.evaluate((high) => {
+  window.setInterval(() => {
+    const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
+    const none = [...document.querySelectorAll<HTMLButtonElement>('.prompt button')].find((b) => /^Take no seals/.test(b.textContent ?? '') && !b.disabled);
+    (pick('.next-round-btn') ?? pick('.duel-picks button') ?? none ?? (high ? [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid:enabled')].at(-1) : pick('.prompt button.bid')) ?? pick('.cardbtn.legal') ?? pick('.prompt .sb-btn') ?? pick('.suit-btn'))?.click();
+  }, 200);
+}, high);
+const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? '{"have":{},"modes":[]}') as Achieved);
+const notice = (page: Page) => page.getByRole('region', { name: /^New achievement/ });
+const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.name;
+const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
+
+test('the last card of a won game: the notice comes with the results, once, and the list has them; a second game says nothing again', async ({ browser }) => {
+  const ctx = await profile(browser, { 'jg-daily-4': oneCardLeft() });
+  const page = await newPage(ctx);
+  await page.goto(`${server.url}/#daily`);
+  await expect(page.locator('.cardbtn.legal')).toHaveCount(1);
+  await expect(notice(page)).toHaveCount(0); // never during a round, whatever it has brought already
+  await page.locator('.cardbtn.legal').click();
+  await expect(notice(page)).toBeVisible();
+  await expect(page.getByRole('dialog').or(page.locator('.overlay-panel')).filter({ has: notice(page) })).toContainText('Game over');
+  await expect(notice(page).getByRole('listitem')).toHaveCount(3);
+  for (const id of ['start', 'win', 'clean'] as const) await expect(notice(page)).toContainText(nameOf(id));
+  // What it is, in words that everybody sees, and what can be put on now (D-133).
+  await expect(notice(page).getByRole('heading', { name: 'New achievements' })).toBeVisible();
+  await expect(notice(page)).toContainText('New under Theme: card back “The crown”, card back “Day and night”');
+  const before = await kept(page);
+  const news = Object.keys(before.have);
+  expect(news).toContain('daily');
+  await expect(notice(page)).toContainText(`and ${news.length - 3} more`);
+
+  // The end seen again after a reload, and in a second tab: the same, and nothing is added.
+  await page.reload();
+  await expect(notice(page).getByRole('listitem')).toHaveCount(3);
+  const tab = await newPage(ctx);
+  await tab.goto(`${server.url}/#stats`);
+  await expect(tab.getByRole('heading', { name: /^Achievements/ })).toContainText(`${news.length} of ${ACHIEVEMENTS.length}`);
+  await expect(plate(tab, 'daily').getByRole('img', { name: 'yours' })).toBeVisible();
+  await expect(plate(tab, 'boss').getByRole('img', { name: 'yours' })).toHaveCount(0);
+  expect(await kept(page)).toEqual(before);
+
+  // Played again without a score: nothing counts.
+  await page.getByRole('button', { name: 'Play again without a score' }).click();
+  await expect(page.locator('.round')).toContainText('Round 1');
+  await autoplay(page);
+  await expect(page.getByRole('button', { name: 'Back to Solo' })).toBeVisible({ timeout: 60_000 });
+  await expect(notice(page)).toHaveCount(0);
+  expect(await kept(page)).toEqual(before);
+});
+
+test('free play on the smallest phone, by touch: the notice fits; the statistics start from zero and the achievements stay', { tag: '@quick' }, async ({ browser }) => {
+  const ctx = await profile(browser, {}, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  const page = await newPage(ctx);
+  await page.goto(`${server.url}/#stats`);
+  await expect(page.getByText('Nothing here yet.')).toBeVisible();
+  await expect(page.getByRole('heading', { name: /^Achievements/ })).toContainText(`0 of ${ACHIEVEMENTS.length}`);
+  // The hidden ones say that they are there, and no more than a hint.
+  await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(3);
+  await expect(page.getByText(nameOf('hats'))).toHaveCount(0);
+  expect(await sideways(page)).toBeLessThanOrEqual(0);
+
+  await page.goto(`${server.url}/#free`);
+  await page.getByText('Additional game modes and options').tap();
+  await page.getByRole('textbox', { name: /^Rounds/ }).fill('2');
+  await page.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
+  await page.getByRole('button', { name: /^Start: you vs/ }).tap();
+  await autoplay(page);
+  await expect(notice(page)).toBeVisible({ timeout: 60_000 });
+  await expect(notice(page)).toContainText(nameOf('start'));
+  expect(await page.locator('.overlay-panel').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+
+  await page.goto(`${server.url}/#stats`);
+  const heading = page.getByRole('heading', { name: /^Achievements/ });
+  const count = await heading.textContent();
+  await page.getByRole('button', { name: 'Start from zero' }).tap();
+  await expect(page.getByRole('dialog')).toContainText('Your achievements and your progress in story mode stay.');
+  await page.getByRole('dialog').getByRole('button', { name: 'Delete my statistics' }).tap();
+  await expect(page.getByText('Nothing here yet.')).toBeVisible();
+  await page.reload();
+  await expect(heading).toHaveText(count!);
+  await expect(plate(page, 'start').getByRole('img', { name: 'yours' })).toBeVisible();
+});
+
+test('older saves: what they prove is there at once, with how far you are, and no game takes it for its own', { tag: '@quick' }, async ({ browser }) => {
+  const stats = { bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] };
+  const ctx = await profile(browser, { 'jg-stats': stats, 'jg-bosses': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
+  const page = await newPage(ctx);
+  await page.goto(`${server.url}/#stats`);
+  for (const id of ['start', 'win', 'boss'] as const) await expect(plate(page, id).getByRole('img', { name: 'yours' })).toBeVisible();
+  await expect(plate(page, 'row')).toContainText('4 of 10');
+  await expect(plate(page, 'nine')).toContainText('1 of 9');
+  await page.goto(`${server.url}/#daily`);
+  await page.locator('.cardbtn.legal').click();
+  await expect(notice(page)).toContainText(nameOf('daily'));
+  await expect(notice(page)).not.toContainText(nameOf('win'));
+});
+
+test('a boss and Sealed Fate count too', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const ctx = await profile(browser);
+  const page = await newPage(ctx);
+  await page.goto(`${server.url}/#story`);
+  await page.locator('.boss-tile').first().click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.round')).toContainText('Round 1', { timeout: 30_000 });
+  await expect(notice(page)).toHaveCount(0);
+  await autoplay(page);
+  await expect(notice(page)).toContainText(nameOf('start'), { timeout: 90_000 });
+
+  await page.goto(`${server.url}/#extreme`);
+  await page.getByLabel('Opponents').selectOption('2');
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await autoplay(page);
+  await expect.poll(async () => (await kept(page)).modes, { timeout: 120_000 }).toEqual(['extreme']);
+  await page.goto(`${server.url}/#stats`);
+  await expect(plate(page, 'modes')).toContainText('1 of 7');
+  await expect(plate(page, 'modes')).toContainText('Still to play: Half-blind');
+});
+
+test('online with a friend: both get it, each on their own device', async ({ browser }) => {
+  test.setTimeout(240_000);
+  const [ana, ben] = [await newPage(await profile(browser), 1), await newPage(await profile(browser), 1)];
+  await ana.goto(server.url);
+  await ana.getByPlaceholder('e.g. Sam').fill('Ana');
+  await ana.getByRole('button', { name: 'Create room' }).click();
+  await ana.getByRole('button', { name: 'Add medium bot' }).click();
+  await expect(ana.getByRole('heading', { name: 'Players (2)' })).toBeVisible();
+  const code = (await ana.locator('.room-code').first().textContent())!.trim();
+  await ben.goto(`${server.url}/?room=${code}`);
+  await ben.getByPlaceholder('e.g. Sam').fill('Ben');
+  await ben.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(ana.getByRole('heading', { name: 'Players (3)' })).toBeVisible();
+  await ana.getByText('Additional game modes and options').click();
+  await ana.getByRole('textbox', { name: /^Rounds/ }).fill('1');
+  await ana.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
+  for (const p of [ana, ben]) await p.getByRole('button', { name: "I'm ready" }).click();
+  await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
+  // Different bids, so that hardly ever two are level: a dice duel takes as long as luck wants.
+  await autoplay(ana, true);
+  await autoplay(ben);
+  for (const p of [ana, ben]) await expect(notice(p)).toContainText(nameOf('start'), { timeout: 180_000 });
+  for (const p of [ana, ben]) expect(Object.keys((await kept(p)).have)).toEqual(expect.arrayContaining(['start', 'friends']));
+});
+
+test('the list with the keyboard and with a controller: it scrolls to its end, and Back is reached', async ({ browser }) => {
+  for (const by of ['keyboard', 'controller'] as const) {
+    const ctx = await profile(browser);
+    await ctx.addInitScript(() => {
+      const pad = { index: 0, id: 'made up', connected: true, mapping: 'standard', timestamp: 0, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, touched: false, value: 0 })) };
+      navigator.getGamepads = () => [pad as unknown as Gamepad];
+      document.hasFocus = () => true;
+      (window as unknown as { __set: (b: number, on: boolean) => void }).__set = (b, on) => Object.assign(pad.buttons[b]!, { pressed: on, value: on ? 1 : 0 });
+    });
+    const page = await newPage(ctx, 1);
+    await page.goto(server.url);
+    await page.goto(`${server.url}/#stats`);
+    await expect(plate(page, 'rival')).toHaveCount(1);
+    const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
+    const pad = async (button: number) => {
+      for (const on of [true, false]) {
+        await page.evaluate(([b, o]) => (window as unknown as { __set: (b: number, on: boolean) => void }).__set(b, o), [button, on] as const);
+        await frames();
+      }
+    };
+    if (by === 'controller') {
+      await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })));
+      await frames();
+      await pad(5); // the first press only wakes it up
+    }
+    const down = () => (by === 'keyboard' ? page.keyboard.press('ArrowDown') : pad(13));
+    const back = page.getByRole('button', { name: 'Back', exact: true });
+    // Back is always in sight, and a controller chooses it at once: the arrows have to move the page all the same.
+    const there = () => page.evaluate(() => document.activeElement?.textContent === 'Back' && document.querySelector('[data-id="rival"]')!.getBoundingClientRect().bottom < document.querySelector('.setup-actions')!.getBoundingClientRect().top);
+    for (let i = 0; i < 80 && !(await there()); i++) await down();
+    await expect(back, by).toBeFocused();
+    await expect(plate(page, 'rival'), by).toBeInViewport();
+    await (by === 'keyboard' ? page.keyboard.press('Enter') : pad(0));
+    await expect(page.getByRole('button', { name: 'Play solo' }), by).toBeVisible();
+  }
+});

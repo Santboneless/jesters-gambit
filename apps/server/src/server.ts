@@ -13,7 +13,12 @@ import type { Client } from './rooms.ts';
 import { RatingBook } from './ratings.ts';
 import { FileStore, loadRatings, saveRatings } from './store.ts';
 
-const HEARTBEAT_MS = 25_000;
+/** The server asks every line for a sign of life this often (a ping of the WebSocket itself, a few bytes). */
+export const BEAT_MS = 5_000;
+/** So many in a row without an answer, and the line is dead: after 15 to 20 s (D-142). */
+export const BEATS_UNANSWERED = 3;
+/** Every so many beats, 25 s, it also says a word that the page hears and answers. The page and the C# game wait three times as long for it. */
+const BEATS_PER_WORD = 5;
 
 /** What the files of the web app are. */
 const TYPES: Record<string, string> = {
@@ -55,6 +60,8 @@ export type ServerOptions = {
   /** One JSON line per finished game, no names (X03); null: don't write any. */
   metricsFile: string | null;
   log?: (m: string) => void;
+  /** Default: BEAT_MS. */
+  beatMs?: number;
 };
 export type GameServer = {
   port: number;
@@ -159,7 +166,8 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
 
   const http = createServer(serveStatic);
   const wss = new WebSocketServer({ noServer: true, maxPayload: 16 * 1024 });
-  const alive = new WeakMap<WebSocket, boolean>();
+  /** How many beats in a row each line has left unanswered. */
+  const unanswered = new WeakMap<WebSocket, number>();
 
   http.on('upgrade', (req, socket, head) => {
     if (pathOf(req) !== WS_PATH) {
@@ -170,14 +178,15 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   });
 
   wss.on('connection', (ws: WebSocket) => {
-    alive.set(ws, true);
+    unanswered.set(ws, 0);
     const client: Client = {
       send(msg: ServerMessage) {
         if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(msg));
       },
     };
-    ws.on('pong', () => alive.set(ws, true));
+    ws.on('pong', () => unanswered.set(ws, 0));
     ws.on('message', (data, isBinary) => {
+      unanswered.set(ws, 0);
       if (isBinary) return;
       try {
         rooms.handle(client, data.toString());
@@ -191,17 +200,21 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   });
 
   // Heartbeat: drop dead connections, and send a small message so tunnels keep the socket open.
+  // Counted in beats, not by the clock: after a sleep of this computer nobody is thrown out.
+  let beats = 0;
   const heartbeat = setInterval(() => {
+    const word = ++beats % BEATS_PER_WORD === 0;
     for (const ws of wss.clients) {
-      if (alive.get(ws) === false) {
+      const silent = unanswered.get(ws) ?? 0;
+      if (silent >= BEATS_UNANSWERED) {
         ws.terminate();
         continue;
       }
-      alive.set(ws, false);
+      unanswered.set(ws, silent + 1);
       ws.ping();
-      if (ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping' } satisfies ServerMessage));
+      if (word && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify({ t: 'ping' } satisfies ServerMessage));
     }
-  }, HEARTBEAT_MS);
+  }, options.beatMs ?? BEAT_MS);
 
   const sweeper = setInterval(guarded('the sweeper', () => rooms.sweep()), 10_000);
 

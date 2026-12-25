@@ -32,6 +32,13 @@ export function saveSession(s: StoredSession | null): void {
   tabStorage.remove(SESSION_KEY);
   if (read(storage)?.token === mine?.token) storage.remove(SESSION_KEY);
 }
+/** The room in the address of the page, so that a reload or a shared address leads to it. The program has no address. */
+export const roomFromUrl = (): string => new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+/** The address invites to another room than the one with your seat: you choose, and nobody sits down by themselves (D-142). */
+export function seatElsewhere(): StoredSession | null {
+  const [seat, room] = [loadSession(), roomFromUrl()];
+  return seat && /^[A-Z0-9]{4}$/.test(room) && room !== seat.code ? seat : null;
+}
 export const loadName = (): string => storage.get(NAME_KEY) ?? '';
 export const saveName = (name: string): void => storage.set(NAME_KEY, name);
 
@@ -81,7 +88,7 @@ const PATIENCE_MS = 90_000;
 export class GameConnection {
   private ws: WebSocket | null = null;
   /** What leads back to the seat of this tab. */
-  private token: string | null = loadSession()?.token ?? null;
+  private token: string | null = seatElsewhere() ? null : (loadSession()?.token ?? null);
   /** When something came last, or the try began. */
   private heardAt = 0;
   private retry = 0;

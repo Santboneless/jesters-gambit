@@ -385,8 +385,8 @@ export const tiles = (n: number, tone: number): Skin => (u, v, q) => {
 
 export type TableLook = {
   cloth: Ramp;
-  /** Felt, or leather quilted in diamonds with a stud at every crossing. */
-  weave: 'felt' | 'quilt';
+  /** Felt, or leather quilted in diamonds with a stud at every crossing; the others belong to cloths that players earn (D-133). */
+  weave: 'felt' | 'quilt' | 'stars' | 'waves' | 'damask';
   /** The stitched line and the emblem in the middle. */
   thread: string;
   rim: Ramp;
@@ -394,6 +394,45 @@ export type TableLook = {
   room: Room;
 };
 const INK = '#17111b';
+
+/** Woven patterns: how much lighter or darker the cloth is here; 'thread': a stitch. `fine`: how much of the pattern one pixel shows. */
+const WEAVES: Record<Exclude<TableLook['weave'], 'felt' | 'quilt'>, (u: number, v: number, fine: number) => number | 'thread'> = {
+  // Few stars, far apart, small and large.
+  stars: (u, v, fine) => {
+    const n = 1.15;
+    const i = Math.floor(u / n);
+    const j = Math.floor(v / n);
+    const kind = chance(i, j);
+    if (kind < 0.35) return 0;
+    const x = Math.abs(wrap(u, n) - n * (0.3 + 0.4 * chance(i + 40, j)));
+    const y = Math.abs(wrap(v, n) - n * (0.3 + 0.4 * chance(i, j + 40)));
+    const near = fine * 0.5;
+    const long = kind > 0.85 ? fine * 2.5 : kind > 0.65 ? fine * 1.5 : near;
+    if (x <= near && y <= near) return kind > 0.65 ? 'thread' : 1.6;
+    return (x <= near && y <= long) || (y <= near && x <= long) ? 1.3 : 0;
+  },
+  // Round waves in rows, each before the one behind it.
+  waves: (u, v, fine) => {
+    const r = 0.95;
+    for (let j = Math.floor(v / (r / 2)) + 2; j >= v / (r / 2) - 1; j--) {
+      const x = wrap(u + (j % 2 ? r : 0), 2 * r) - r;
+      const d = dist(x, v - (j * r) / 2) / r;
+      if (d > 1) continue;
+      const line = Math.max(0.07, (fine / r) * 0.55);
+      return d > 1 - 2 * line ? 0.75 : Math.abs(d - 0.64) < line || Math.abs(d - 0.3) < line ? 0.4 : -0.2;
+    }
+    return 0;
+  },
+  // Diamonds with a flower of four leaves in each, as if woven in with the same thread.
+  damask: (u, v, fine) => {
+    const a = wrap((u + v) * 0.62, 1);
+    const b = wrap((u - v) * 0.62, 1);
+    if (Math.min(a, 1 - a, b, 1 - b) < Math.max(0.03, fine * 0.4)) return -0.65;
+    const x = Math.abs(a - 0.5);
+    const y = Math.abs(b - 0.5);
+    return dist(x - 0.13, y - 0.13) < 0.1 ? 0.75 : x < 0.05 && y < 0.05 ? -0.4 : 0;
+  },
+};
 
 function table(p: Pix, s: Stage, look: TableLook, emblem: Grid) {
   // The side of the board below its edge, where you can see it.
@@ -446,7 +485,11 @@ function table(p: Pix, s: Stage, look: TableLook, emblem: Grid) {
     if (gone > 0.965) tone -= 1.5;
     let mark = '';
     if (look.weave === 'felt') tone += chance(Math.floor(u * 8), Math.floor(v * 8)) > 0.86 ? 0.55 : 0;
-    else {
+    else if (look.weave !== 'quilt') {
+      const woven = WEAVES[look.weave](u, v, deep / z / cell);
+      if (woven === 'thread') mark = 'thread';
+      else tone += woven;
+    } else {
       const a = wrap((u + v) * 0.62, 1);
       const b = wrap((u - v) * 0.62, 1);
       const da = Math.min(a, 1 - a);
@@ -458,7 +501,8 @@ function table(p: Pix, s: Stage, look: TableLook, emblem: Grid) {
     }
     const sign = emblem[Math.floor(((v - mid) / (cells * high) + 0.5) * eh)]?.[Math.floor((u / cells + 0.5) * ew)];
     if (sign && sign !== '.') { tone += sign === 'K' ? -0.8 : 0.85; mark = ''; }
-    if (mark) p.put(x, y, '~rim', tone * 0.7 + (mark === 'hi' ? 0.6 : 0));
+    if (mark === 'thread') p.put(x, y, '~thread', 0);
+    else if (mark) p.put(x, y, '~rim', tone * 0.7 + (mark === 'hi' ? 0.6 : 0));
     else if (Math.abs(gone - 0.885) < 0.6 / s.b && wrap(Math.atan2(dy, dx) * 34, 1) < 0.62) p.put(x, y, '~thread', 0);
     else return tone;
     return null;

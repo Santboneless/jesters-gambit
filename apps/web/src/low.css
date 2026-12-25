@@ -3,6 +3,7 @@
    above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
 @media (min-aspect-ratio: 13/10) and (max-height: 760px) {
   .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
+  .table.game > .arena { max-width: none; } /* as wide as the row with the words, or these end up below your card */
   .hand.dock { padding-top: calc(14px * var(--t)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1)); }
 
   /* ---- top bar: always one line ---- */
@@ -103,6 +104,11 @@
   .panel.choice { gap: 8px; padding: 10px 14px 14px; }
   .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
   .boss-card .cardwrap { zoom: 0.8; }
+  /* Fight stays in sight below a long rule, or below how a boss run stands. */
+  .boss-meet .setup-actions { position: sticky; bottom: 0; z-index: 5; justify-self: stretch; padding: 6px 0; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
+  .run-head ul { grid-area: 1 / 2; align-self: start; }
+  .run-head:has(ul) { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
+  .run-head img { width: 26px; height: 24px; }
   .boss-quote { justify-self: start; }
   .boss-quote::before { left: -11px; top: 14px; border: 3px solid var(--ink); border-right: none; border-top: none; }
   .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
@@ -121,6 +127,7 @@
   .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-foot .row { flex-direction: row; }
   .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; }
   .overlay-panel .ribbon-sub { font-size: 15px; }
+  .overlay-panel:has(.battle-end .stars) h2.ribbon { margin-bottom: 7px; } /* its shadow lay on the stars; only here, a table of 12 players needs the height */
   /* Life bars: name, bar and number on one line. */
   .battle-bar { gap: 4px 8px; }
   .life { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }

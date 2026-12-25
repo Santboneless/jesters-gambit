@@ -100,7 +100,7 @@ Short tests on the way, everything on `main` (D-155). The tests are free since t
 | | What runs | Takes about |
 |---|---|---|
 | Every push to a pull request | Types, unit tests, build | 1 min |
-| … if the browser version changed (`apps`, `packages`, `e2e`) | also the short browser tests: 35 with the tag `@quick`, at least one for every part of the game, in Chromium | 2 min |
+| … if the browser version changed (`apps`, `packages`, `e2e`) | also the short browser tests: about 40 with the tag `@quick`, at least one for every part of the game, in Chromium | 2 min |
 | … if rules, server, shared texts or C# changed | also C# against TypeScript | 2 min |
 | … if only documents changed | Nothing but the look at what changed | 15 s |
 | **After a merge into `main`** | **Everything:** all browser tests in Chromium, Firefox and Safari's engine, the finished programs for Windows and Linux (C# and Electron), the server's image | 7 min |

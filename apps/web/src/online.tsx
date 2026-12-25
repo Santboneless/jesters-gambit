@@ -4,7 +4,7 @@ import { CardFan } from './cardfan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
-import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
+import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop } from './platform.ts';
 import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
@@ -50,10 +50,6 @@ const WAKE_HINT_AFTER_MS = 4000;
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-// The room's code is in the address of the page, so that a reload or a shared address leads back to it. The program has no address.
-function roomFromUrl(): string {
-  return new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-}
 function setUrlRoom(code: string | null): void {
   if (desktop) return;
   const url = new URL(location.href);
@@ -62,7 +58,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenRules }) {
+export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRules: OpenRules; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
   /** The server to talk to. The program may have none yet (D-097): then the home page asks for one. */
   const [server, setServer] = useState<GameServer | null>(firstServer);
   /** What to do as soon as the new server answers. */
@@ -80,7 +76,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resuming, setResuming] = useState(() => loadSession() !== null);
+  const [resuming, setResuming] = useState(() => loadSession() !== null && !seatElsewhere());
   /** Other people are in the room. */
   const people = useRef(false);
   const conn = useRef<GameConnection | null>(null);
@@ -137,17 +133,14 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setOthers(msg.others);
           setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
-        case 'left': {
-          // The seat of an old game is gone, but you came with an invite to another room: that one still counts.
-          const old = loadSession()?.code;
-          if (!old || old === roomFromUrl()) setUrlRoom(null);
+        case 'left':
+          if (!seatElsewhere()) setUrlRoom(null); // an invitation to another room stays
           saveSession(null);
           setRoom(null);
           setView(null);
           setMe(null);
           setResuming(false);
           break;
-        }
         case 'error':
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
@@ -213,6 +206,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const kind = room?.settings.game;
   useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
 
+  const place = room?.status ?? null;
+  useEffect(() => {
+    onRoom(place);
+    return () => onRoom(null);
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) showError('Not connected, retrying…');
   };
@@ -255,9 +254,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     </div>
   );
 
+  const against = room?.players.some((p) => !p.bot && p.id !== me) ? 'people' : 'bots';
+  /** For the achievements (D-131). */
+  const record = room && game ? { ...game, against, bots: room.players.flatMap((p) => p.bot ?? []) } as const : null;
   useStats(room && game && view?.kind === 'classic' && view.you ? {
-    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history,
-    against: room.players.some((p) => !p.bot && p.id !== view.you) ? 'people' : 'bots',
+    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history, against,
     won: view.phase === 'gameOver' ? view.winner === view.you : null,
   } : null);
 
@@ -320,6 +321,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               turnTitle
               disabled={status !== 'open'}
               menu={menu}
+              record={record}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}
             />
@@ -347,6 +349,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               seatTags={seatTags}
               turnTitle
               nextRoundAt={nextRoundAt}
+              record={record}
               disabled={status !== 'open'}
               error={error}
               menu={menu}
@@ -383,7 +386,9 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const [code, setCode] = useState(roomFromUrl);
-  const invited = roomFromUrl() !== '';
+  /** They came with an invite link: a name and one button (D-143). Everything else is one click away. */
+  const [invited, setInvited] = useState(() => roomFromUrl().length === 4);
+  const seat = seatElsewhere();
   const [theme, setTheme] = useState(false);
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);
@@ -411,6 +416,19 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
     saveName(name.trim());
     send({ t: 'join', code, name });
   };
+  /** Invited, and Enter pressed before the line was there: that is not forgotten, or nothing would seem to happen. */
+  const [joinSoon, setJoinSoon] = useState(false);
+  useEffect(() => {
+    if (!joinSoon || !connected) return;
+    setJoinSoon(false);
+    if (invited && ok) join();
+  }, [joinSoon, connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wait = waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…';
+  const notNow = () => {
+    setUrlRoom(null);
+    setCode('');
+    setInvited(false);
+  };
 
   return (
     <div className="setup home">
@@ -424,12 +442,30 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
         <p className="hero-line">{say("Bid exactly the tricks you'll win. Sorcerers always win, Jesters never do.")}</p>
       </header>
 
-      <div className={`choices ${invited ? 'invited' : ''}`}>
+      {invited ? (
+        <section className="panel choice invited" aria-labelledby="choice-join">
+          <h2 id="choice-join">You are invited to room {code}</h2>
+          {seat && (
+            <p className="muted">
+              You were in room {seat.code}: its code and the same name also lead back later.{' '}
+              <button className="link" disabled={!connected} onClick={() => send({ t: 'resume', token: seat.token })}>Back to room {seat.code}</button>
+            </p>
+          )}
+          <label>
+            Your name
+            <input value={name} maxLength={20} autoFocus enterKeyHint="go" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { if (ok) join(); else setJoinSoon(true); } }} placeholder="e.g. Sam" />
+          </label>
+          <button className="primary" disabled={!ok} onClick={join}>Join</button>
+          <p className="muted small link-note" role="status">{note ? <>{note} </> : connected ? '' : wait}</p>
+          <button className="link" onClick={notNow}>Not now: to the menu</button>
+        </section>
+      ) : (
+      <div className="choices">
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Story mode with nine bosses, or free play against bots.</p>
+          <p className="muted">Nine bosses, free play against bots, and a new deal every day.</p>
           <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
-          <button className={invited ? '' : 'primary'} onClick={onSolo}>Play solo</button>
+          <button className="primary" onClick={onSolo}>Play solo</button>
         </section>
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>
@@ -439,7 +475,6 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             <input
               value={name}
               maxLength={20}
-              autoFocus={invited}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
               placeholder="e.g. Sam"
@@ -460,7 +495,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             </>
           ) : (
             <>
-              <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
+              <button className="primary" disabled={!ok} onClick={create}>Create room</button>
               <div className="join-row">
                 <label>
                   Room code
@@ -473,10 +508,10 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
                     placeholder="ABCD"
                   />
                 </label>
-                <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
+                <button disabled={!ok || code.length !== 4} onClick={join}>Join</button>
               </div>
               <p className="muted small link-note" role="status">
-                {note ? <>{note} </> : connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+                {note ? <>{note} </> : connected ? '' : wait}
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
               {/* On a table of your own there is nobody to be matched with. */}
@@ -485,17 +520,18 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
           )}
         </section>
       </div>
+      )}
 
       <div className="home-foot">
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={26} smooth /> How to play
         </button>
-        <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
+        {!invited && <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
           <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
-        </button>
-        <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
+        </button>}
+        {!invited && <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
           <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
-        </button>
+        </button>}
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
       {theme && <LookPicker onClose={() => setTheme(false)} />}
@@ -551,7 +587,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
       <header className="setup-head">
         <h1>Room <span className="room-code">{room.code}</span></h1>
         <div className="invite">
-          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+          {isHost && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />}
           <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
         </div>
         {server.own && <p className="muted small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
@@ -573,7 +609,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
             <p className="error">Someone in this room is already called {mine.name}. Change your name to get ready.</p>
           )}
           <button
-            className={`ready-btn ${mine?.ready ? 'on' : ''}`}
+            className={`ready-btn ${mine?.ready ? 'on' : 'primary'}`}
             disabled={!mine || mine.nameTaken}
             onClick={() => send({ t: 'ready', ready: !mine?.ready })}
           >
@@ -608,7 +644,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
             </button>
           </div>
         )}
-        <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>
+        {isHost && <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>}
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
         {n > 6 && <p className="muted small">{n} players: the bigger deck for big tables is used (up to {MAX_PLAYERS} players).</p>}
       </section>
