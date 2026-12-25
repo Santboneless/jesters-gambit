@@ -76,6 +76,7 @@ jobs:
       - run: sudo apt-get update -q && sudo apt-get install -qy libsdl2-2.0-0 libsdl2-ttf-2.0-0 xvfb clang zlib1g-dev
       - run: dotnet publish native/Game -c Release -r linux-x64 -o out && rm -f out/*.dbg && ls -la out
       - name: It starts as it does for a player
+        shell: bash # with pipefail: otherwise the end of the game is taken for that of tee
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
           code=0; SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" timeout 10 ./out/JestersGambit 2>&1 | tee start.log || code=${PIPESTATUS[0]}
