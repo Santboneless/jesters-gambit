@@ -87,13 +87,13 @@ const coveredCards = (page: Page) => page.evaluate(() => {
   return out;
 });
 
-/** Makes the next move, or begins the next round (`again`: also the next game). Runs in the page, so that it takes no time. */
-const step = (page: Page, again = false) => page.evaluate((again) => {
+/** Makes the next move, or begins the next round (`again`: also the next game). Runs in the page, so that it takes no time. Without `card` it leaves your cards alone. */
+const step = (page: Page, again = false, card = true) => page.evaluate(([again, card]) => {
   const all = [...document.querySelectorAll<HTMLButtonElement>('button:enabled')];
   const named = (name: RegExp) => all.find((b) => name.test(b.textContent ?? ''));
   if (document.querySelector('.duel')?.checkVisibility({ visibilityProperty: true })) return;
-  (named(/^Next round/) ?? (again ? named(/^Play again$/) : undefined) ?? named(/^Decline$/) ?? all.find((b) => b.matches('.prompt .bids .bid, .hand .cardbtn.legal, .suit-btn')))?.click();
-}, again);
+  (named(/^Next round/) ?? (again ? named(/^Play again$/) : undefined) ?? named(/^Decline$/) ?? all.find((b) => b.matches(`.prompt .bids .bid, .suit-btn${card ? ', .hand .cardbtn.legal' : ''}`)))?.click();
+}, [again, card] as const);
 
 for (const [w, h, look, setup] of [
   [320, 568, 'medieval', {}],
@@ -156,7 +156,8 @@ for (const [w, h, look, name, setup] of [
     await expect(async () => {
       const round = Number((await page.locator('.round').textContent())!.match(/\d+/)![0]);
       if (round > 3) return;
-      if (await page.locator('.hand .cardbtn.legal').count() && await page.locator('.trick-cards figure').count()) {
+      const mine = await page.locator('.hand .cardbtn.legal').count() > 0;
+      if (mine && await page.locator('.trick-cards figure').count()) {
         turns++;
         // A banner ("Chaos!") may still be passing over the table; what lies there while you think, stays.
         let now = await coveredCards(page);
@@ -166,7 +167,7 @@ for (const [w, h, look, name, setup] of [
         }
         for (const p of now) problems.add(`round ${round}: ${p}`);
       }
-      await step(page);
+      await step(page, false, mine); // a turn that begins just now is looked at first
       expect(round).toBeGreaterThan(3);
     }).toPass({ timeout: 90_000, intervals: [40] });
     expect(turns).toBeGreaterThan(0);

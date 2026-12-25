@@ -2234,7 +2234,7 @@ button.sb-btn.on:hover:not(:disabled) { background: var(--plum-light); }
   .arena .seat .shield-svg { width: calc(40px * var(--t)); height: calc(44px * var(--t)); }
   .arena .seat .seat-name { font-size: calc(18px * var(--t)); }
   .arena .seat .seat-stats { font-size: calc(14px * var(--t)); }
-  .arena .seat.active .turn-flag { font-size: calc(11px * var(--t)); line-height: calc(18px * var(--t)); }
+  .arena .seat.active .turn-flag { font-size: max(10px, calc(11px * var(--t))); line-height: max(15px, calc(18px * var(--t))); }
   .arena .seat .dealer { width: calc(20px * var(--t)); height: calc(20px * var(--t)); }
   .table.game .seat-tag svg { width: calc(18px * var(--t)); height: calc(18px * var(--t)); }
   .pip { width: calc(11px * var(--t)); height: calc(11px * var(--t)); }

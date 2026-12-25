@@ -16,7 +16,18 @@ The table is a CSS grid with one column and four rows:
 │   middle the action bar: turn wheel, prompt, controls │  fixed height (D-085), lifted over your card (`--words-b`)
 └ hand dock ────────────────────────────────────────────┘  auto: one overlapping row of cards
 ```
-In lessons and on screens with hardly any height (`.apart`) the action bar has a row of its own between arena and hand.
+In lessons (and in small windows that aren't wide) the action bar has a row of its own between arena and hand (`.apart`).
+
+**Low, wide windows** (up to 760 px high, at least 1.3 times as wide: small laptops, phones on their side; D-127) have the same four parts, but
+nothing stands above what it could stand beside (`lowLayout()` in `tablelayout.ts`, `low.css`, `LOW_QUERY` in `scale.ts`):
+
+```
+┌ top bar: one line ────────────────────────────────────┐
+│ [plate][card]        [plate][card]        [card][plate] │  or the card below the plate, where that makes it bigger; many players: narrow plates without the shield
+│  turn wheel   [your plate][your card][ the words     ]  │  one row, as high as your card; a panel (side bet, sword, seals) has the whole width and grows upwards
+└ hand ─────────────────────────────────────────────────┘
+```
+The wheel is there if it has 205 px. In lessons your card moves to the left and the Jester has the rest of the row.
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
   Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
@@ -28,7 +39,7 @@ In lessons and on screens with hardly any height (`.apart`) the action bar has a
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
   `max-overlap` 0.7 (0.55 on touch screens). Past that the dock scrolls sideways with snap. Unplayable
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
-- **Sealed Fate on upright phones** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
+- **Sealed Fate in narrow windows** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
   no scrolling. The dock keeps the height of two rows for the whole round; the turn wheel gives up its room on phones up to 780 px high.
 - **Dice duel** (D-128): the action bar takes the room it needs, up to the whole window below the top bar. The numbers never scroll and never
   leave the window; the names above them do. On phones hand and results are hidden meanwhile, and so are plates that would be cut in half.
@@ -124,8 +135,9 @@ the middle of the card, and the card's zoom.
 - **Depth:** what is nearer is bigger. The back row is smallest, then the sides, then your card.
 - `ringLayout()` tries ways to sit round the table, from big cards to small ones, and takes the first that fits the rule. The
   words may take two shorter lines if that makes the cards clearly bigger.
-- Phones with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
-  a fixed place with a name for every card. A phone on its side: the chips and one row of cards with names.
+- Low windows and phones: `lowLayout()`, see above.
+- Narrow windows with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
+  a fixed place with a name for every card. (Made for upright phones, which now ask to be turned; it stays for narrow windows on a computer.)
 - The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
   and no face. During a trick it slides from card to card; "Wins!" appears on the winner's card at once.
 - Flights are CSS (`card-in-depth`, `sweep-in-depth`): from the player's plate, small and tilted away, or big from your
@@ -175,12 +187,18 @@ smaller with distance and fade into haze, the table throws a shadow on the floor
 
 | Width / height | Layout |
 |---|---|
-| ≥ 1500 × 950 | bigger cards (`--hand-zoom` 0.8, `--trick-zoom` 0.62) |
-| ≥ 700 wide | oval table with plaques; action bar: wheel above the prompt in a centre column at least 560 px wide, help on the right |
-| ≥ 700 wide, portrait, ≥ 900 high (tablets) | the table's height is capped at 76vw (a rounder table) and cards are bigger (0.8 / 0.56) |
-| height ≤ 700 (and ≥ 700 wide) | smaller cards (0.52 / 0.44) |
-| < 700 wide **or** ≤ 520 high (`COMPACT_QUERY`) | seats become one scrolling strip of chips in turn order from the player after you (you last); it snaps to whole chips, fades at an edge where more hide, and shows the active chip with its left neighbour; the trick is a centred row on the felt; top bar: round, trump and Menu first, badges collapse into "+N" |
-| Phones upright | first line: round, trump, Rules, Menu; second line: bid meter, badges, scoreboard, sound. With badges the meter drops the words "1 over" (its colour says it), so that they all fit from 360 px |
+| ≥ 1180 wide, > 768 high | the table grows with the window: `--s` (cards), `--t` (words, plates, panels), `scale.ts`; menus, dialogs and How to play with `--page` |
+| 761 px high and more | the round table: plates along the edge, the words in the middle; ≤ 860 high smaller cards in boss battles |
+| ≤ 760 high and ≥ 1.3 times as wide (`LOW_QUERY`) | the flat table (see above); words and plates down to 74 % of their size, but nothing you have to read under 12 px; the menus down to 82 % |
+| the same, ≤ 520 high (phones on their side) | thinner frame, results beside headline and button, life bars on one line, menus without pictures; with a finger nothing is lower than 40 px |
+| a finger, upright, < 700 wide | at a table: "Turn your phone sideways" (`turnphone.tsx`) |
+| ≥ 700 wide, portrait, ≥ 900 high (tablets) | the round table with bigger cards |
+| < 700 wide, or ≤ 520 high, and not wide (`COMPACT_QUERY`) | narrow windows: up to 5 players a column each, more as a scrolling strip of chips; the top bar has two lines |
+
+**The top bar** has one line except in narrow windows. `useOneLine()` counts up `data-short` until everything fits: without the names of the teams' players (1), one mode and "+N" (2), without "over" and "under" (3), buttons without words (4), without the name of the trump colour (5), without the modes and with a letter for each team (6), and at last the teams' scores scroll (7). It only gets longer again with a new round or another window.
+
+| Narrow windows | |
+|---|---|
 | ≤ 400 wide | Menu shows only its icon (its accessible name stays "Menu") |
 | ≤ 360 wide | smallest cards (0.43 / 0.38); smaller round label, the trump chip without its mini card |
 
@@ -195,9 +213,6 @@ come first, then the players and "Add a computer player", then the rules.
 - Hover a seat to see that player's bids and points per round (a mini score sheet).
 - Animate the pips when a trick is won (a pip filling in), and the bid meter when the last bid lands.
 - A "last trick" peek button while playing (the previous trick is only named, not shown).
-- Landscape phones get the compact layout; a dedicated landscape layout (seats on the sides) would use
-  the width better.
-- Plaques could grow with the arena on very large screens (they are fixed-size now).
 - 12 players on a 1366 × 768 screen: the cards of neighbouring seats on the sides still overlap (the
   inner ellipse is flat there); two card rings or a row per side would help.
 - Remember the trump popover state.

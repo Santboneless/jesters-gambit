@@ -23,7 +23,7 @@ You are helping on **Jester's Gambit**, a trick-taking card game made by a few f
 - **Texts, art and sounds exist once**, in the browser version. After a change: `node native/tools/share.mjs` (bosses, lessons, How to play), `bake.mjs` (art), `sounds.mjs` and `entrances.mjs` (sound). Commit what they write.
 - **A round's number is not its number of cards** (D-122): use `cardsInRound` or `view.handSize`, in C# `Config.CardsIn` or `Cards`.
 - **The server decides.** A player only ever gets `getPlayerView`: no hidden cards, no seed, no order of the deck.
-- **On the screen:** nothing flashes; nothing changes its size during a round (D-085); every animation has a quiet version for *less motion*; everything works in both themes, with mouse, keyboard, touch and a controller, from 320 px wide up to a large screen. Use the game's own dialogs, never `alert` or `confirm`.
+- **On the screen:** nothing flashes; nothing changes its size during a round (D-085); every animation has a quiet version for *less motion*; everything works in both themes, with mouse, keyboard, touch and a controller, from a phone on its side (667 × 331) up to a large screen; menus from 320 px wide. Use the game's own dialogs, never `alert` or `confirm`.
 - **Words:** short and plain. In the app we don't say "house rules" or "official rules": our way of playing is simply the game (D-077). The Menu stays short.
 - **Set-up screens stay calm:** what is new and special goes behind "Additional game modes and options".
 
@@ -42,7 +42,7 @@ Run what your change can break, and everything before you open the pull request.
 | `node native/tools/share.mjs && git diff --exit-code native` | Are the shared texts up to date? | 5 s |
 | `native/Tests/robot.txt` | The C# game plays itself and takes 66 pictures ([NATIVE.md](docs/NATIVE.md)) | 5 min |
 
-- **Look at it.** After a change on the screen take pictures at 1366 × 768 and 390 × 844, in both themes, and look at them yourself before you say that it works.
+- **Look at it.** After a change on the screen take pictures at 1366 × 768, 1366 × 625 (what a browser's bars leave of it) and 844 × 390 with touch (phones play on their side, D-127), in both themes, and look at them yourself before you say that it works.
 - A new browser test skips the animations (`SKIP` in `e2e/speed.ts`), unless it is about one.
 - Something that fails now and then has a reason. Run it ten times (`--repeat-each=10`) and find it.
 - Bots and balance: `tools/balance` plays thousands of games. Decide with numbers, and write them into [BALANCE.md](docs/BALANCE.md).

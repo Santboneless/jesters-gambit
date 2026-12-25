@@ -31,6 +31,10 @@
   .pips { min-height: 0; }
   .arena .seat.active { box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink); }
   .arena .seat .delta { top: -20px; font-size: 16px; }
+  /* Team and whose cards somebody plays stand on one line; what has no room is cut. */
+  .arena.ring .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; }
+  .arena.ring .seat .seat-extra > .team-badge { flex: none; }
+  .arena.ring .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { min-width: 0; }
   .slim .arena.ring .seat.seat { grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 1px 5px 2px; }
   .slim .arena .seat .shield-frame, .slim .arena .seat .seat-tag:not(.stand-in, .boss) { display: none; }
   .slim .arena .seat .seat-name { grid-column: 1 / -1; font-size: max(13px, calc(16px * var(--t))); }
@@ -133,7 +137,8 @@
   .xpick { flex-wrap: nowrap; gap: 4px clamp(4px, 1.4vw, 14px); }
   .xpick-name { font-size: 14px; line-height: 1; }
   .xpick .xseal { min-width: 18px; height: 18px; font-size: 11px; }
-  .action-aside, .actionbar .xpool-label { display: none; }
+  .action-aside, .actionbar .xpool-label, .seat .team-word { display: none; }
+  .table.game:not(.no-trick) .mod-hint { display: none; } /* your plate says whose cards you play */
   .xcount { min-width: 22px; font-size: 18px; }
   .arena .xseat .xseat-seals .xmagician { font-size: 10px; padding: 0 2px; }
 }
@@ -143,6 +148,7 @@
   .game button.rules-chip, .game button.tool { min-width: 40px; width: 40px; }
   .game .topbar { min-height: 50px; }
   .actionbar button.bid { min-width: 40px; }
+  .actionbar button:is(.bid, .sb-btn, .suit-btn) { min-height: 40px; }
   .xpick-ctl { gap: 0; }
   .actionbar .xpick-ctl .sb-btn { min-width: 40px; }
   .actionbar .bids.many button.bid { min-width: 38px; }
@@ -150,10 +156,11 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
-  .table.game:not(.no-trick) .mod-hint { display: none; } /* the plates say whose cards you play */
+  .many-players .overlay-panel .summary { font-size: 12.5px; }
+  .many-players .overlay-panel .summary :is(th, td) { line-height: 1.1; padding-block: 0; border-bottom-width: 1px; }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }
   .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
-  .follow-note { font-size: 13px; padding-inline: 6px; }
+  .follow-note { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding-inline: 6px; }
   .prompt p.coach-say { font-size: 14px; line-height: 1.2; padding: 3px 9px; }
   .coach-face { width: 40px; height: 40px; }
 }

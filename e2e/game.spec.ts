@@ -987,6 +987,8 @@ for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 
       const what = await page.evaluate(() => document.querySelector('.actionbar .de-panel button') ? 'sword' : document.querySelector('.actionbar .side-bet') ? 'bet' : document.querySelector('.trick figure') ? 'trick' : '');
       if (what && !seen.has(what)) {
         expect(await hiddenParts(page, `${bar}, .prompt h2, .prompt button`), what).toEqual([]);
+        // A finger needs 40 px.
+        if (h < 500) expect(await page.locator('.prompt button, .topbar button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 39.5).map((b) => b.textContent)), what).toEqual([]);
         seen.add(what);
       }
       await page.locator('.de-panel button:enabled:text("Decline"), .bids .bid:enabled, .hand .cardbtn.legal:enabled, .next-round-btn').first().click({ timeout: 300 }).catch(() => {});
@@ -1005,7 +1007,7 @@ for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 
   });
 }
 
-for (const [w, h] of [[1366, 768], [1280, 585], [844, 390]] as const) {
+for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const) {
   test(`12 players at ${w}x${h}: the results show every player, the headings and the button without scrolling (D-127)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
@@ -1256,8 +1258,10 @@ test('your bid is the drama (D-105): every plate shows how its bid stands, your 
     };
     look();
   });
-  // It always bids 0: exactly reached from the first card on, until a trick comes that it doesn't want.
-  for (let round = 1; round <= 6; round++) {
+  // It always bids 0: exactly reached from the first card on, until a trick comes that it doesn't want. With small cards that can
+  // take some rounds (six were too few now and then).
+  test.setTimeout(300_000);
+  for (let round = 1; round <= 12; round++) {
     await autoplay(page, round + 1);
     const next = page.getByRole('button', { name: /^Next round/ });
     await expect(next).toBeVisible({ timeout: 40_000 });
