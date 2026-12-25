@@ -40,6 +40,8 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 | EX9 | The Jester's wheel (experimental modifier) | A+C | 6 | EX4–EX8 | M8 | ✅ | From round 2 each round draws one special rule or double points; banner and badge; `modifiersNow` (D-069); engine, server and browser tests |
 | B03 | Boss battles (solo) | A+C | 20 | B02, EX9 | M8 | ✅ | Nine bosses with a persona, a house rule and life; stars and progress kept in the browser; tuned with `tools/balance/bosses.ts` (D-070); engine and browser tests. Made easier after the first playtest (D-072). Next: tune with people, maybe a boss rush |
 | B04 | Difficulties, secret boss, draws (story mode) | A+C | 14 | B03 | M8 | ✅ | D-074, D-075; engine and browser tests |
+| C01 | Chat and emotes | B+C | – | N02 | M8 | ✅ | Text and 16 emotes (each player picks eight for the buttons: the deck), acted by the characters of the cards with a sound each, in the lobby and at the table; bubbles at the seat, unread count, history after a refresh or restart; length and speed limits; markup shown as typed; never logged. Messages read aloud by the device's own voices; reading, emote sounds and single players can be turned off. Against bots (free play, story, Sealed Fate) there are the emotes and the deck without text, and one or two bots answer (can be turned off). Server tests and six browser tests on desktop and phone (D-149) |
+| R01 | Ranked play and Elo ratings | B+C | – | N02, H01 | M8 | ✅ | A queue makes tables of 3 or 4 with similar ratings; fixed rules, 10 rounds, no host; whoever has waited two minutes gets a table with bots of about their strength (D-151); 45 s per turn; whoever has left at the end is placed last; rating page with history and ladder; ratings saved in `ratings.json`. No accounts: a rating belongs to a browser. Server tests and browser tests with four players, and with one player and three bots (D-150) |
 | F12 | Rules at hand during a game | C | 5 | F05 | M8 | ✅ | Pop-ups on the mode chips, a Rules button, the boss's face (D-076) |
 | X04 | Rules lab | A | 6 | X03 | M8 | ✅ | `tools/balance/lab.ts`: every experimental rule in whole bot games; findings in BALANCE.md §3, changes in D-068 |
 | EX2 | Extra colours: Pearl (white) and Onyx (black) | A+C | 8 | EX0 | M8 (built early) | ✅ | 0–2 extra colours in the deck spec; led, followed, trump like the others; new suit art; usual number of rounds (D-068); engine, server and browser tests (D-041) |
@@ -50,4 +52,4 @@ Status: ✅ done · 🟡 in progress / needs review · ⚪ not started
 
 ## Ideas parked (not in scope, from the plan)
 
-Accounts, public matchmaking, native apps, AI opponents, spectator mode, ranked play, custom card art, monetisation.
+Accounts, native apps, AI opponents, spectator mode, custom card art, monetisation.

@@ -37,6 +37,13 @@
   unicode-range: U+0000-00FF,U+0131,U+0152-0153,U+02BB-02BC,U+02C6,U+02DA,U+02DC,U+0304,U+0308,U+0329,U+2000-206F,U+20AC,U+2122,U+2191,U+2193,U+2212,U+2215,U+FEFF,U+FFFD;
 }
 
+/* A hundredth of the window (--dvh: of what the bars of a phone's browser leave), measured once for the whole page. Use these
+   instead of vw, vh and dvh wherever --page or another `zoom` counts: Safari doesn't enlarge vw and vh (nor rem) in a zoom, but
+   does enlarge px, so menus got too narrow on big screens and too wide on phones. As registered lengths they arrive as px. */
+@property --vw { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --vh { syntax: '<length>'; inherits: true; initial-value: 0px; }
+@property --dvh { syntax: '<length>'; inherits: true; initial-value: 0px; }
+
 /* ---- tokens ------------------------------------------------------------------
    One place for the design's numbers (see docs/DESIGN.md). Pixel look: no rounded corners,
    hard "drop" shadows. Colours keep their old short names too, so older rules still read well. */
@@ -91,6 +98,7 @@
   --shadow-drop-s: 0 2px 0 var(--ink);
   --shadow-soft: 0 4px 0 rgba(29, 22, 34, 0.25);
   --tower-w: 0px;
+  --vw: 1vw; --vh: 1vh; --dvh: 1vh;
   /* Alagard (Hewett Tsoi, free; see public/fonts/CREDITS.md) for everything; Pixelify Sans fills in
      the few symbols Alagard lacks (·, –, …) and is kept for the tiny tags, where Alagard gets too small. */
   font-family: 'Alagard', 'Pixelify Sans', system-ui, sans-serif;
@@ -100,6 +108,7 @@
   color: var(--ink);
   background: var(--night);
 }
+@supports (height: 1dvh) { :root { --dvh: 1dvh; } }
 * { box-sizing: border-box; }
 /* The menus always keep the room for a scroll bar, so a longer page isn't narrower than a short one. */
 html:not(:has(body.game-screen)) { overflow-y: scroll; }
@@ -127,8 +136,8 @@ h1, h2 { line-height: 1.15; }
 .parchment {
   position: relative; z-index: 2; display: block;
   /* --page (scale.ts): on big screens the menus are drawn bigger, like the table */
-  zoom: var(--page, 1); width: min(1040px, calc((100vw - 2 * var(--tower-w) - 24px) / var(--page, 1)));
-  min-height: calc((100vh - 60px) / var(--page, 1));
+  zoom: var(--page, 1); width: min(1040px, calc((100 * var(--vw) - 2 * var(--tower-w) - 24px) / var(--page, 1)));
+  min-height: calc((100 * var(--vh) - 60px) / var(--page, 1));
   margin: 0 auto 24px; padding: 32px 40px;
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   background-clip: padding-box;
@@ -137,7 +146,7 @@ h1, h2 { line-height: 1.15; }
 /* What fills the window is not part of the page. */
 body:not(.game-screen) .parchment :is(.intro, .summon) { zoom: calc(1 / var(--page, 1)); }
 @media (min-width: 1100px) {
-  :root { --tower-w: clamp(150px, 14vw, calc(230px * var(--page, 1))); }
+  :root { --tower-w: clamp(150px, 14 * var(--vw), calc(230px * var(--page, 1))); }
   .tower { display: block; }
   .battlements { display: none; }
   .parchment { margin-top: 20px; }
@@ -240,6 +249,8 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 .join-row button { min-width: 88px; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
+.link-note + .ranked-btn { margin-top: -10px; } /* that line is nearly always empty: on a small laptop Play solo stays in sight */
+@media (max-height: 640px) and (min-width: 700px) { .link-note:has(+ .ranked-btn) { min-height: 1.35em; } } /* one line; only a server that wakes up needs two */
 .home-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: var(--sp-3); }
 .home-foot .rules-btn { font-size: 22px; padding: 10px 20px; }
 
@@ -312,6 +323,7 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 .pc-corner svg { width: 24px; height: 24px; display: block; filter: drop-shadow(0 0 0 var(--s0)) drop-shadow(1px 1px 0 var(--s0)); }
 .pc-name {
   position: absolute; z-index: 2; left: 0; right: 0; bottom: 0; height: 25px; padding-top: 3px; border-radius: 0 0 4px 4px; text-align: center; white-space: nowrap;
+  overflow-x: clip; /* Safari draws no text below 9 px: on small cards a long name would lie over the next card and make the hand scroll */
   font-size: 17px; line-height: 20px; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; color: #fff3d2;
   background: var(--s0, #2a1a4a); border-top: 3px solid var(--s, #7a55b0);
 }
@@ -468,7 +480,7 @@ button.bid { min-width: 48px; font-size: 24px; }
 .duel-past { font-size: 16px; }
 
 .sheet-wrap { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
-.modal .sheet-box { max-height: calc(60vh / var(--page, 1)); }
+.modal .sheet-box { max-height: calc(60 * var(--vh) / var(--page, 1)); }
 .sheet-box { max-width: 100%; max-height: 60vh; overflow: auto; border: 3px solid var(--ink); background: var(--paper-light); }
 .sheet { border-collapse: separate; border-spacing: 0; font-size: 18px; }
 .sheet th, .sheet td { padding: 5px 10px; text-align: right; border-bottom: 2px solid var(--edge); white-space: nowrap; background: var(--paper-light); }
@@ -967,7 +979,7 @@ button.sb-btn.num { min-width: 40px; }
   background: rgba(15, 11, 20, 0.62); animation: modal-fade 0.15s ease-out;
 }
 .modal {
-  zoom: var(--page, 1); width: min(420px, 100%); max-height: calc((100vh - 32px) / var(--page, 1)); overflow: auto; display: grid; gap: 14px;
+  zoom: var(--page, 1); width: min(420px, 100%); max-height: calc((100 * var(--vh) - 32px) / var(--page, 1)); overflow: auto; display: grid; gap: 14px;
   padding: 20px 22px 22px; color: var(--ink);
   background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px;
   border: 4px solid var(--ink); box-shadow: inset 0 0 0 3px var(--edge), 0 8px 0 #0f0b09;
@@ -1297,7 +1309,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 /* One line (useOneLine in shell.tsx): what doesn't fit is said more shortly, step by step. */
 .game .topbar { flex-wrap: nowrap; }
 .topbar > * { flex: none; }
-.topbar[data-short~='1'] .team-members { display: none; }
+.topbar[data-short~='1'] :is(.team-members, .chat-label) { display: none; }
 .topbar[data-short~='2'] .mod-badges { position: relative; }
 .topbar[data-short~='2'] button.mod-more { display: inline-flex; align-items: center; }
 .topbar[data-short~='2'] .mod-rest { display: none; }
@@ -1310,6 +1322,9 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .topbar[data-short~='5'] .trump-chip .trump-name { display: none; }
 .topbar[data-short~='6'] .mod-badges { display: none; } /* under Rules is what they say */
 .topbar[data-short~='6'] .team-word { display: none; } /* a letter in its colour */
+.game .topbar[data-short~='7'] { column-gap: 6px; } /* windows of 700 to 760 px, higher than wide */
+.game .topbar[data-short~='7'] .bar-tools { gap: 4px; }
+.game .topbar[data-short~='7'] button.tool { width: 36px; min-width: 36px; }
 .topbar[data-short~='7'] .team-strip { flex: 1 1 0; min-width: 60px; flex-wrap: nowrap; justify-content: safe center; overflow-x: auto; scrollbar-width: none; } /* six teams on the smallest phone */
 button.mod-more {
   display: none; min-height: 28px; padding: 0 8px; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 14px;
@@ -1689,7 +1704,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .topbar:has(.mod-badges) .bid-meter { min-width: 0; }
   .topbar:has(.mod-badges) .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
   .game .topbar .mod-badges:not(.open) { flex: 1 1 0; min-width: 88px; flex-wrap: nowrap; }
-  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 100px); } /* always on the second line */
+  .table.extreme:not(.has-coach) .topbar .mod-badges { flex: 1 0 calc(100% - 146px); } /* always on the second line, with the three buttons */
   .mod-badges:not(.open) .mod-badge { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .game button.tool { width: 40px; min-height: 34px; min-width: 40px; }
   .arena.strip .trick {
@@ -1758,7 +1773,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .table.game { --wheel-h: 0px; }
   .wheel-slot { display: none; }
 }
-@media (max-width: 400px) and (max-aspect-ratio: 1299/1000) {
+@media (max-width: 440px) and (max-aspect-ratio: 1299/1000) { /* next to a trump with a long name */
   .game .menu-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .game .bar-extra .menu-btn { padding: 4px 8px; }
 }

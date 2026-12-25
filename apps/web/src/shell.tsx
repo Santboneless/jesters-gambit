@@ -323,7 +323,7 @@ export function TopBar({ round, rounds, title, children, badges, menu }: {
 /**
  * The top bar has one line (D-141). What doesn't fit is said more shortly, step by step (`data-short`, styles.css): without the
  * names of the teams' players, then with all modes but one behind "+N", then without the words "over" and "under", without
- * the words on the buttons, without the name of the trump colour, without the modes and with only a letter for each team, and at last the teams' scores scroll. It gets longer again only with a new round or another
+ * the words on the buttons, without the name of the trump colour, without the modes and with only a letter for each team, and at last with narrower buttons and scores of the teams that scroll. It gets longer again only with a new round or another
  * window, so that nothing jumps during a round. Narrow windows have two lines and rules of their own.
  */
 function useOneLine(bar: RefObject<HTMLElement | null>, round: number): void {
@@ -419,9 +419,12 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
 
 // ---- seats -----------------------------------------------------------------------------------
 
-/** A small robot head; its label says the level ("BOT · MEDIUM") or "BOT PLAYING". */
+/** A small robot head; its label says the level ("BOT · MEDIUM"), "BOT PLAYING", or in a ranked match the rating ("BOT · 1200"). */
 export function BotBadge({ tag }: { tag: string }) {
   const standIn = /PLAYING/i.test(tag);
+  const rating = /^BOT · (\d+)$/.exec(tag)?.[1];
+  if (rating) return <span className="seat-tag rating bot" title="Bot, with its rating" aria-label={`Bot, rating ${rating}`} role="img"><Sprite rows={BOT_ICON} smooth />{rating}</span>;
+  if (/^\d+$/.test(tag)) return <span className="seat-tag rating" title="Rating" aria-label={`Rating ${tag}`} role="img">{tag}</span>;
   if (tag === 'BOSS' || tag === 'HEAD') return <span className="seat-tag boss">{tag.toLowerCase()}</span>;
   return (
     <span className={`seat-tag ${standIn ? 'stand-in' : ''}`} role="img" aria-label={tag} title={tag}>

@@ -106,7 +106,7 @@ describe('Sealed Fate (EX1)', () => {
     assert.equal(Object.values(r.penalty).reduce((a, b) => a + b, 0), EXTREME_BLACK_SEALS * 3);
   });
 
-  test('scoring: 2 per coloured seal left, 3 per black, 4 per white; the magician scores 4 (or 5) minus the others\' black seals', () => {
+  test('scoring: 2 per coloured seal left, 3 per black, 4 per white; the doomsayer scores 4 (or 5) minus the others\' black seals', () => {
     assert.equal(sealPenalty({ colours: { hearts: 0, diamonds: 1, spades: 0, clubs: 0, black: 0 }, white: 0, black: 1 }), 5); // roadmap example
     for (const start of [4, 5]) {
       let s = game(3, 4, start);
@@ -120,7 +120,7 @@ describe('Sealed Fate (EX1)', () => {
       }
       const r = s.history.at(-1)!;
       const othersBlack = r.left[b]!.black + r.left[c]!.black;
-      assert.equal(r.left[a]!.black, 0, 'the magician never takes a black seal');
+      assert.equal(r.left[a]!.black, 0, 'the doomsayer never takes a black seal');
       assert.equal(r.penalty[a], Math.max(0, start - othersBlack));
     }
   });

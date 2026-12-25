@@ -11,8 +11,10 @@ import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOpti
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
+import { ChatButton, useChat } from './chatstate.tsx';
+import type { Chat } from './chatstate.tsx';
 import type { BotLevel } from '@wizard/game-engine';
-import { Later, PARTS, fetchEarly } from './later.tsx';
+import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
@@ -20,6 +22,9 @@ import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
+import { rankKey } from './rankkey.ts';
+import type { Ranking } from './ranked.tsx';
+import { play } from './fx/audio.ts';
 import type { Card } from '@wizard/game-engine';
 
 const SHOWCASE: Card[] = [
@@ -80,6 +85,17 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const people = useRef(false);
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
+  // Ranked play (R01).
+  const [ranked, setRanked] = useState(false);
+  const [ranking, setRanking] = useState<Ranking | null>(null);
+  const [others, setOthers] = useState<number | null>(null);
+  /** Bots that take the empty seats if nobody else comes: when (local time), and their rating. */
+  const [bots, setBots] = useState<{ at: number; rating: number } | null>(null);
+  /** When the player to act runs out of time (local time). */
+  const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
+  /** Looking for a match under this name: it goes on after a lost connection. */
+  const looking = useRef<string | null>(null);
+  const chat = useChat((msg) => conn.current?.send(msg) ?? false);
 
   const showError = (m: string) => {
     setError(m.charAt(0).toUpperCase() + m.slice(1));
@@ -89,6 +105,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   useEffect(() => {
     if (!server) return;
     const onMessage = (msg: ServerMessage) => {
+      chat.receive(msg); // the same function on every render
       switch (msg.t) {
         case 'joined':
           otherwise.current = null;
@@ -96,26 +113,43 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setUrlRoom(msg.code);
           setMe(msg.playerId);
           setResuming(false);
+          if (looking.current) play('select');
+          looking.current = null;
+          setOthers(null);
           break;
         case 'room':
           setRoom(msg.room);
           people.current = msg.room.players.filter((p) => !p.bot).length > 1;
+          setRanked(!!msg.room.ranked); // where to go when it is over
           break;
         case 'game':
           setView(msg.view);
           setStep(msg.step);
           setGame(msg.gameId ? { id: msg.gameId, botRounds: msg.botRounds ?? [] } : null);
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
+          setTurnEndsAt(msg.turnEndsInMs !== undefined ? Date.now() + msg.turnEndsInMs : null);
           break;
-        case 'left':
+        case 'ranking':
+          setRanking(msg);
+          break;
+        case 'queue':
+          if (msg.others === null) looking.current = null;
+          setOthers(msg.others);
+          setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
+          break;
+        case 'left': {
+          // The seat of an old game is gone, but you came with an invite to another room: that one still counts.
+          const old = loadSession()?.code;
+          if (!old || old === roomFromUrl()) setUrlRoom(null);
           saveSession(null);
-          setUrlRoom(null);
           setRoom(null);
           setView(null);
           setMe(null);
           setResuming(false);
           break;
+        }
         case 'error':
+          if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
           else showError(msg.message);
@@ -133,6 +167,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     setStatus('connecting');
     const c = new GameConnection(server.origin, onMessage, (s) => {
       setStatus(s);
+      if (s === 'open' && looking.current) c.send({ t: 'queue', key: rankKey(server.origin), name: looking.current });
       if (s !== 'open' || !pending.current) return;
       c.send(pending.current);
       pending.current = null;
@@ -182,6 +217,24 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     if (!conn.current?.send(msg)) showError('Not connected, retrying…');
   };
   const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action, ...(step ? { step } : {}) });
+  const findMatch = (name: string) => {
+    looking.current = name;
+    send({ t: 'queue', key: rankKey(server!.origin), name });
+  };
+  const stopLooking = () => {
+    looking.current = null;
+    setOthers(null);
+    conn.current?.send({ t: 'unqueue' });
+  };
+  const leaveRanked = () => {
+    if (others !== null) stopLooking();
+    setRanked(false);
+  };
+  // The ranked page always shows the latest: when it opens, and when the connection comes back.
+  const onRankedPage = ranked && !room && status === 'open' && server !== null;
+  useEffect(() => {
+    if (onRankedPage) conn.current?.send({ t: 'ranking', key: rankKey(server!.origin) });
+  }, [onRankedPage]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
   // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps
@@ -214,8 +267,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         {banner}
         {resuming && status === 'open' ? (
           <div className="setup"><p className="muted">Rejoining your game…</p></div>
+        ) : ranked && server ? (
+          <Later part={PARTS.ranked} onBack={leaveRanked}>
+            {({ RankedPage }) => <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error} onPlay={findMatch} onStop={stopLooking} onBack={leaveRanked} />}
+          </Later>
         ) : (
-          <Home send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
+          <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
             server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
@@ -226,20 +283,25 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
   const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
   const seatTags = Object.fromEntries(
-    room.players.flatMap((p) => (p.bot ? [[p.id, botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : [])),
+    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
   );
 
   const over = view?.phase === 'gameOver';
   const menu: MenuOptions = {
-    title: `Online game · room ${room.code}`,
+    title: room.ranked ? 'Ranked match' : `Online game · room ${room.code}`,
     onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'base'),
     onMainMenu: () => send({ t: 'leave' }),
+    beside: { label: 'Chat', button: <ChatButton chat={chat} /> },
     ...(over
       ? {}
-      : { leaveMessage: 'You leave the room. A bot plays your seat until you join again with the same name and room code.' }),
+      : { leaveMessage: room.ranked ? 'A bot plays for you until you come back (Ranked play, Back to your match). If you stay away to the end, you are placed last.' : 'You leave the room. A bot plays your seat until you join again with the same name and room code.' }),
     ...(isHost && !over ? { onEndForAll: () => send({ t: 'backToLobby' }) } : {}),
   };
-  const afterGame = isHost ? (
+  const afterGame = room.ranked ? (
+    <Soon part={PARTS.ranked}>
+      {({ RankedOutcome }) => <RankedOutcome results={room.ranked!.results} players={room.players} me={me} onAgain={() => findMatch(loadName() || 'Player')} onLeave={() => send({ t: 'leave' })} />}
+    </Soon>
+  ) : isHost ? (
     <button className="primary" onClick={() => send({ t: 'backToLobby' })}>Back to lobby</button>
   ) : (
     <p className="muted">Waiting for the host to start another game…</p>
@@ -263,6 +325,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
             />
           )}
         </Later>
+        <Soon part={PARTS.chat}>{({ TableChat }) => <TableChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
       </>
     );
   }
@@ -270,6 +333,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
+        {!banner && room.ranked && !over && (
+          <Soon part={PARTS.ranked}>
+            {({ RankedClock }) => <RankedClock endsAt={turnEndsAt} myTurn={view.currentPlayer === me} standIn={room.players.find((p) => p.id === me)?.standIn ?? false} onBack={() => send({ t: 'back' })} />}
+          </Soon>
+        )}
         <Later part={PARTS.table} note={SEAT}>
           {({ GameTable }) => (
             <GameTable
@@ -286,6 +354,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
             />
           )}
         </Later>
+        <Soon part={PARTS.chat}>{({ TableChat }) => <TableChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
       </>
     );
   }
@@ -293,12 +362,13 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   return (
     <>
       {banner}
-      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} server={server!} />
+      <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} server={server!} chat={chat} />
     </>
   );
 }
 
-function Home({ send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {
+function Home({ onRanked, send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {
+  onRanked: () => void;
   send: (m: ClientMessage) => void;
   error: string | null;
   connected: boolean;
@@ -409,6 +479,8 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
                 {note ? <>{note} </> : connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
+              {/* On a table of your own there is nobody to be matched with. */}
+              {!server.own && <button className="ranked-btn" onClick={onRanked}>Ranked play</button>}
             </>
           )}
         </section>
@@ -431,7 +503,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
   );
 }
 
-function Lobby({ room, me, isHost, send, error, onRules, server }: {
+function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   room: RoomView;
   me: string;
   isHost: boolean;
@@ -439,6 +511,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
   error: string | null;
   onRules: OpenRules;
   server: GameServer;
+  chat: Chat;
 }) {
   const [copied, setCopied] = useState(false);
   /** The clipboard is blocked (e.g. no HTTPS): show the link to copy by hand. */
@@ -541,6 +614,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
       </section>
       </div>
 
+      <div className="setup-col">
       <section className="panel">
         <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
         {s.game !== 'extreme' && (
@@ -584,6 +658,8 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
           <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Sealed Fate needs 3 to 5 players.'}</p>
         )}
       </section>
+      <Soon part={PARTS.chat}>{({ LobbyChat }) => <LobbyChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
+      </div>
       </div>
 
       {error && <p className="error">{error}</p>}

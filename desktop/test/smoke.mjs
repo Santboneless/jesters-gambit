@@ -85,6 +85,7 @@ try {
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await shot(page, '4-multiplayer');
   await page.getByRole('button', { name: 'Open a table' }).click();
+  await page.getByRole('button', { name: 'Copy invite link' }).waitFor(); // the page before has a field of the same name, still empty
   const link = await page.getByLabel('Invite link').inputValue();
   assert.match(link, /^http:\/\/[\d.]+:\d+\/\?room=[A-Z0-9]{4}$/);
   await shot(page, '5-lobby');

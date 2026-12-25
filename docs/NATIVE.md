@@ -31,7 +31,7 @@ Not planned yet: Sealed Fate (left out of the plan for Steam). Nothing stands in
 
 ## Try it
 
-**From GitHub:** Actions > **C# version** > the newest run > **Artifacts** at the bottom of the page: `Jesters-Gambit-Windows` (or `-Linux`). Unpack the ZIP and start `JestersGambit.exe`; there is nothing to install. Windows shows a blue warning because the file isn't signed: *More info* > *Run anyway*. On Linux, SDL2 has to be there: `sudo apt install libsdl2-2.0-0 libsdl2-ttf-2.0-0`.
+**From GitHub:** Actions > **CI** > the newest run on `main` > **Artifacts** at the bottom of the page: `Jesters-Gambit-Windows` (or `-Linux`), the small ones of about 10 MB. They are kept for 14 days. To make new ones: Actions > **C# version** > *Run workflow* (about 7 minutes). Unpack the ZIP and start `JestersGambit.exe`; there is nothing to install. Windows shows a blue warning because the file isn't signed: *More info* > *Run anyway*. On Linux, SDL2 has to be there: `sudo apt install libsdl2-2.0-0 libsdl2-ttf-2.0-0`.
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 

@@ -188,7 +188,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(solo).toBeFocused();
 });
 
-test('controller: hints and the frame only while it is used; without one nobody is asked', async ({ browser }) => {
+test('controller: hints and the frame only while it is used; without one nobody is asked', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();

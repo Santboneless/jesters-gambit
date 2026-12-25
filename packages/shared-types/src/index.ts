@@ -57,7 +57,7 @@ export type RoomPlayer = {
   name: string;
   connected: boolean;
   isHost: boolean;
-  /** Set for computer players added by the host. */
+  /** Set for computer players: added by the host, or in a ranked match by the server (then its rating tells its strength). */
   bot: BotLevel | null;
   /** A disconnected player whose turns a bot is currently playing. */
   standIn: boolean;
@@ -159,12 +159,77 @@ export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColo
 export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
   return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
 }
+// ---- chat and emotes (C01) ----------------------------------------------------------------------
+
+/** Reactions shown over the sender's seat (drawings in apps/web/src/art). The first eight are everyone's deck to begin with. */
+export const EMOTES = [
+  'laugh', 'love', 'wow', 'think', 'cry', 'angry', 'cheers', 'crown',
+  'sleep', 'sneaky', 'scared', 'sorry', 'nope', 'cool', 'thanks', 'fire',
+] as const;
+export type Emote = (typeof EMOTES)[number];
+export const MAX_CHAT_LENGTH = 200;
+/** Whether there is anything to see in a message: not only spaces, accents without a letter and signs that are invisible. */
+export const isVisible = (text: string): boolean => /[^\s\p{Cc}\p{Cf}\p{Cs}\p{M}\p{Default_Ignorable_Code_Point}\u2800]/u.test(text);
+/** A room remembers this many messages, for players who reconnect or join later. */
+export const CHAT_HISTORY = 100;
+/** Each player may send this many messages and emotes per CHAT_WINDOW_MS. */
+export const CHAT_BURST = 6;
+export const CHAT_WINDOW_MS = 8000;
+
+/** One message. The name is the sender's at that moment, so it still reads right after they rename or leave. */
+export type ChatEntry = {
+  /** Counts up within the room. */
+  id: number;
+  playerId: string;
+  name: string;
+} & ({ text: string; emote?: undefined } | { emote: Emote; text?: undefined });
+
+// ---- ranked play (R01) --------------------------------------------------------------------------
+
+/** Everyone starts here. */
+export const START_RATING = 1200;
+/** Ranked matches have the standard rules and this many rounds, whether three or four play. */
+export const RANKED_ROUNDS = 10;
+/** Someone who is there but doesn't move: after this long a bot makes the move. */
+export const RANKED_TURN_MS = 45_000;
+/** The page warns when this much is left. */
+export const RANKED_WARN_MS = 15_000;
+/** After this many such turns in a row a bot takes over until they say that they are back. */
+export const RANKED_MISSES = 2;
+/** Whoever has waited this long for a match gets a table at once: bots of about their strength take the empty seats. */
+export const RANKED_BOTS_AFTER_MS = 120_000;
+/** The server remembers this many matches of each player. */
+export const MAX_RANKED_HISTORY = 50;
+/** The table of the best shows this many. */
+export const LADDER_SIZE = 20;
+
+/** One finished match of a player: the place, and the rating after it. */
+export type RankedMatch = {
+  at: number; place: number; of: number; rating: number; change: number;
+  /** How many of the others were bots, if any. */
+  bots?: number;
+};
+export type RankedProfile = {
+  rating: number;
+  best: number;
+  games: number;
+  wins: number;
+  /** On this server's ladder; null before the first match. */
+  place: number | null;
+  /** Oldest first. */
+  history: RankedMatch[];
+};
+export type LadderRow = { place: number; name: string; rating: number; games: number; wins: number; me: boolean };
+/** How a match changed a rating (a bot's never changes). `absent`: a bot was playing for them at the end, so they were placed last. */
+export type RankedResult = { playerId: string; place: number; before: number; after: number; absent: boolean };
 
 export type RoomView = {
   code: RoomCode;
   players: RoomPlayer[];
   status: 'lobby' | 'inGame';
   settings: GameSettings;
+  /** A ranked match: everyone's rating when it began, by player id, and what became of it. */
+  ranked?: { ratings: Record<string, number>; results: RankedResult[] | null };
 };
 
 /** A game action as sent by a client. The server adds the playerId from the session. */
@@ -203,6 +268,16 @@ export type ClientMessage =
   /** Host only, in the lobby: add a computer player / remove one. */
   | { t: 'addBot'; level: BotLevel }
   | { t: 'removeBot'; playerId: string }
+  /** To everyone in the room, in the lobby or during a game. */
+  | { t: 'chat'; text: string }
+  | { t: 'emote'; emote: Emote }
+  /** Ranked play: your rating and the ladder. `key`: this browser's secret, which stands for the player (at least 32 characters). */
+  | { t: 'ranking'; key: string }
+  /** Look for a ranked match, or go back to the one you are in the middle of. */
+  | { t: 'queue'; key: string; name: string }
+  | { t: 'unqueue' }
+  /** Ranked: a bot has taken over because you didn't move; you are there again. */
+  | { t: 'back' }
   /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
   | { t: 'report'; message: string }
   /**
@@ -229,6 +304,10 @@ export type ErrorReason =
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
   | 'LEFT_ELSEWHERE'
+  /** Too many chat messages in a short time; the message was not sent. */
+  | 'CHAT_TOO_FAST'
+  /** So many people come and go in this room that nobody new gets in for a moment. */
+  | 'ROOM_BUSY'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 
@@ -238,14 +317,26 @@ export type ServerMessage =
   /**
    * `view` is null while the room is in the lobby.
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
+   * `turnEndsInMs`: in a ranked match, how long the player to act has left.
    * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
    * which a bot played for you. Both are for your own statistics (D-110).
    * `step`: names this moment of the game; it goes back with your move.
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[]; step?: string }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; turnEndsInMs?: number; gameId?: string; botRounds?: number[]; step?: string }
   /** After coming back to the lobby: the end of the game that went on without you, for your statistics (D-129). */
   | { t: 'missed'; view: AnyView; gameId: string; botRounds: number[] }
+  /** The room's recent messages, sent when a client joins or reconnects; replaces what it had. */
+  | { t: 'chatLog'; entries: ChatEntry[] }
+  /** A new message or emote (the sender gets it too). */
+  | { t: 'chat'; entry: ChatEntry }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
+  /** Ranked play. `inMatch`: a match of yours is still going on. */
+  | { t: 'ranking'; me: RankedProfile; ladder: LadderRow[]; players: number; inMatch: boolean }
+  /**
+   * You are looking for a match, together with this many others; null: not any more.
+   * `bots`: if no table comes about before, bots of this rating take the empty seats in so many milliseconds.
+   */
+  | { t: 'queue'; others: number | null; bots?: { inMs: number; rating: number } }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }
   /** Keep-alive so tunnels / proxies don't close idle connections. */

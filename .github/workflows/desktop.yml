@@ -1,22 +1,16 @@
 name: Desktop
 
-# The program for Windows and Linux (docs/DESKTOP.md). By hand: Actions > Desktop > Run workflow. By itself: in pull requests
-# that touch the program or what it is made of outside the web app, so that it keeps working.
+# The program for Windows and Linux (docs/DESKTOP.md). It runs with everything else (ci.yml: after a merge into `main`) and by hand:
+# Actions > Desktop > Run workflow.
 on:
+  workflow_call:
   workflow_dispatch:
-  pull_request:
-    paths:
-      - desktop/**
-      - apps/web/src/platform.ts
-      - apps/web/src/connection.ts
-      - apps/server/src/server.ts
-      - .github/workflows/desktop.yml
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
@@ -29,6 +23,7 @@ jobs:
           - { os: windows-latest, name: Windows, files: 'desktop/release/*.exe', program: 'release/win-unpacked/Jesters Gambit.exe' }
           - { os: ubuntu-24.04, name: Linux, files: 'desktop/release/*.AppImage', program: release/linux-unpacked/jesters-gambit, screen: xvfb-run -a }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
@@ -52,12 +47,12 @@ jobs:
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
-          name: pictures-${{ matrix.name }}
+          name: Electron-pictures-${{ matrix.name }}
           path: ${{ runner.temp }}/shots
           retention-days: 5
       - uses: actions/upload-artifact@v4
         with:
-          name: Jesters-Gambit-${{ matrix.name }}
+          name: Electron-${{ matrix.name }} # in the same run as the C# program's Jesters-Gambit-Windows
           path: ${{ matrix.files }}
           compression-level: 0
           retention-days: 5

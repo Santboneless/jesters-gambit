@@ -8,6 +8,7 @@ import type { Limb } from './cardart.ts';
 import { reducedMotion } from './motion.ts';
 import { cardShowFx } from '../fx/cardfx.ts';
 import { cardSound } from '../fx/cardsounds.ts';
+import type { LookId } from './theme.ts';
 import { FOOT, MOVES, outOfCard, pose, showMs } from './moves.ts';
 import type { Move } from './moves.ts';
 import { PixelCard } from './PixelCard.tsx';
@@ -63,9 +64,15 @@ function bent(p: Limb, deg: number, key: string): HTMLCanvasElement {
   return c;
 }
 
+type PuppetOptions = {
+  only?: readonly string[];
+  look?: LookId;
+  /** Called after each part, while the canvas still moves with it: paint on it in art pixels (emoteacts.ts). */
+  after?: (p: Limb) => void;
+};
 /** Draws the puppet at time t (0..1) with the canvas' origin at the figure's unit (0, 0), in art pixels. */
-function puppet(g: CanvasRenderingContext2D, card: Card, move: Move, t: number, only?: readonly string[]) {
-  const parts = limbs(card);
+export function puppet(g: CanvasRenderingContext2D, card: Card, move: Move, t: number, { only, look, after }: PuppetOptions = {}) {
+  const parts = limbs(card, look);
   const frames = new Map<string, DOMMatrix>();
   const base = g.getTransform();
   /** Where a part is: its own movement on top of that of the part it is jointed to. */
@@ -92,7 +99,8 @@ function puppet(g: CanvasRenderingContext2D, card: Card, move: Move, t: number, 
     if (!(p.alt ? k.on : !k.off) || (only && !only.includes(p.n))) continue;
     g.setTransform(base.multiply(frame(p)));
     const bend = p.tip && Math.abs(k.b) > 0.5;
-    g.drawImage(bend ? bent(p, k.b, `${artKey(card)}${p.n}`) : p.image, p.x0 - FIG.o - (bend ? PAD : 0), p.y0 - FIG.o - (bend ? PAD : 0));
+    g.drawImage(bend ? bent(p, k.b, `${artKey(card, look)}${p.n}`) : p.image, p.x0 - FIG.o - (bend ? PAD : 0), p.y0 - FIG.o - (bend ? PAD : 0));
+    after?.(p);
   }
   g.setTransform(base);
 }
@@ -135,7 +143,7 @@ export function drawShow(g: CanvasRenderingContext2D, card: Card, t: number) {
   if (move.smear && t > move.hit - 0.13 && t < move.hit + 0.05) {
     for (const [back, alpha] of [[0.05, 0.18], [0.025, 0.34]] as const) {
       g.globalAlpha = alpha;
-      puppet(g, card, move, t - back, move.smear);
+      puppet(g, card, move, t - back, { only: move.smear });
     }
     g.globalAlpha = 1;
   }

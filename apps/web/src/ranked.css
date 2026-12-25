@@ -1,0 +1,50 @@
+/* Ranked play (R01): ranked.tsx. */
+.ranked .panel { background: var(--paper-light); }
+.ranked .panel p { margin: 0; }
+.ranked .panel .primary { font-size: 22px; min-height: 52px; }
+.rating-line { display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; }
+.rating-now { font-size: 52px; line-height: 1; font-weight: 700; }
+.ranked .clock { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+.rating-chart { margin: 0; display: grid; gap: 4px; }
+.rating-chart svg { width: 100%; height: auto; display: block; touch-action: pan-y; }
+.rating-chart .grid { stroke: var(--edge); stroke-width: 1; opacity: 0.6; }
+.rating-chart .cross { stroke: var(--muted); stroke-width: 1; }
+.rating-chart polyline { fill: none; stroke: var(--crimson-dark); stroke-width: 2; stroke-linejoin: round; }
+.rating-chart circle { fill: var(--crimson-dark); stroke: var(--paper-light); stroke-width: 2; }
+.rating-chart text { fill: var(--muted); font-size: 12px; text-anchor: end; font-variant-numeric: tabular-nums; }
+.rating-chart figcaption { font-size: 17px; }
+:is(.rating-chart, .ranked-outcome) .pos { color: var(--green); font-weight: 700; }
+:is(.rating-chart, .ranked-outcome) .neg { color: var(--red); font-weight: 700; }
+
+.ladder { overflow: auto; max-height: 480px; }
+:is(.ladder, .ranked-outcome) table { border-collapse: collapse; width: 100%; font-size: 18px; font-variant-numeric: tabular-nums; }
+:is(.ladder, .ranked-outcome) :is(td, th) { padding: 5px 8px; text-align: right; border-bottom: 2px solid var(--edge); }
+:is(.ladder, .ranked-outcome) :is(td, th) { white-space: nowrap; }
+:is(.ladder, .ranked-outcome) :is(td, th):nth-child(2) { width: 100%; max-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; } /* takes what the numbers leave */
+:is(.ladder, .ranked-outcome) tbody th { font-weight: 400; }
+:is(.ladder, .ranked-outcome) .me { background: #f3e2b0; }
+:is(.ladder, .ranked-outcome) .me th { font-weight: 700; }
+.ladder thead th { position: sticky; top: 0; background: var(--paper-light); }
+
+.ranked-outcome { display: grid; gap: 10px; justify-items: center; width: min(420px, 100%); margin: 0 auto; }
+.ranked-outcome .row { justify-content: center; }
+.ranked-banner { font-variant-numeric: tabular-nums; }
+.ranked-banner button { margin-left: 8px; min-height: 36px; padding: 4px 12px; }
+/* The final scores: the panel scrolls, the tables in it keep their size. */
+.overlay-panel .summary-wrap:has(.ranked-outcome) { flex: none; }
+.summary-wrap:has(.ranked-outcome) .winner { display: none; } /* the ribbon says it */
+.table.game .seat-tag.rating { font-family: system-ui, sans-serif; font-size: 13px; font-weight: 700; font-variant-numeric: tabular-nums; }
+.ranked-outcome p { margin: 0; }
+/* Small screens have no room for tags next to the name, but a bot is always marked: on the upper edge of its plate. */
+@media (max-width: 1100px), (max-height: 520px) {
+  .table.game .arena.ring .seat .seat-tag.rating.bot {
+    display: inline-flex; position: absolute; top: -10px; right: 4px; z-index: 1; padding: 0 3px;
+    font-size: 11px; line-height: 14px; background: var(--paper-light); border: 2px solid var(--ink);
+  }
+  .table.game .arena.ring .seat .seat-tag.rating.bot svg { width: 13px; height: 13px; }
+}
+@media (max-width: 480px) {
+  .ladder :is(td, th):nth-child(4) { display: none; } /* room for the name: the number of matches goes */
+  :is(.ladder, .ranked-outcome) :is(td, th) { padding: 5px 5px; }
+}

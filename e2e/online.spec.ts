@@ -1,4 +1,5 @@
 // Online on bad lines and in two tabs (D-129, found by TEST-13): real pages at the real server, with a line that the test holds.
+import { rmSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page, WebSocketRoute } from '@playwright/test';
 import { applyAction, chooseBotMove, createConfig, createGame, currentPlayerId, getPlayerView } from '@wizard/game-engine';
@@ -87,7 +88,7 @@ test('a move says for which table it was meant, so that a second click cannot co
   expect(line.heard.filter((m) => m.t === 'game').map((m) => m.step)).toContain(move.step);
 });
 
-test('a dead line is noticed: the page says so, and comes back to the table as it is now', async ({ browser }) => {
+test('a dead line is noticed: the page says so, and comes back to the table as it is now', { tag: '@quick' }, async ({ browser }) => {
   const page = await (await profile(browser)).newPage();
   await page.clock.install();
   const line = await Line.of(page);
@@ -107,7 +108,7 @@ test('a dead line is noticed: the page says so, and comes back to the table as i
   await expect(bids(page)).toHaveCount(0);
 });
 
-test('two tabs, two rooms: after a lost line and after a reload each is back in its own', async ({ browser }) => {
+test('two tabs, two rooms: after a lost line and after a reload each is back in its own', { tag: '@quick' }, async ({ browser }) => {
   const ctx = await profile(browser);
   const [one, two] = [await ctx.newPage(), await ctx.newPage()];
   const line = await Line.of(one);
@@ -128,6 +129,34 @@ test('two tabs, two rooms: after a lost line and after a reload each is back in 
   const later = await ctx.newPage();
   await later.goto(server.url);
   await expect(later.getByText(second).first()).toBeVisible();
+});
+
+test('an invite counts, also when the table you sat at before is gone', { tag: '@quick' }, async ({ browser }) => {
+  const host = await (await profile(browser)).newPage();
+  await host.goto(server.url);
+  const code = await create(host, 'Ana');
+  const ctx = await profile(browser);
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('was-here')) localStorage.setItem('wizard.session', JSON.stringify({ token: 'long-gone', code: 'OLD1' }));
+    sessionStorage.setItem('was-here', '1');
+  });
+  const guest = await ctx.newPage();
+  await guest.goto(`${server.url}/?room=${code}`);
+  await expect(guest.getByText('Your previous game is no longer available.')).toBeVisible();
+  await expect(guest.getByLabel('Room code')).toHaveValue(code);
+  await guest.getByPlaceholder('e.g. Sam').fill('Ben');
+  await guest.getByRole('button', { name: 'Join', exact: true }).click();
+  await expect(host.getByText('Ben').first()).toBeVisible();
+  expect(codeOf(guest)).toBe(code);
+
+  // The room itself is gone: its code doesn't stay behind.
+  await server.crash();
+  rmSync(server.roomsFile, { force: true });
+  await server.restart();
+  await guest.reload();
+  await expect(guest.getByText('Your previous game is no longer available.')).toBeVisible();
+  await expect(guest).not.toHaveURL(/room=/);
+  await expect(guest.getByLabel('Room code')).toHaveValue('');
 });
 
 test('two tabs, one seat: leaving in one leaves in both, and the other one says so', async ({ browser }) => {
