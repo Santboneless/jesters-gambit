@@ -1,42 +1,102 @@
 name: CI
 
+# What runs when (D-135; the table is in CONTRIBUTING.md). Each job costs whole minutes, so there are few of them, and
+# after a merge nothing runs again.
+#   Into `staging`, and a quick repair straight into `main`: the job `check`, with the parts that the change can break.
+#   From `staging` into `main`, with the label `full-test`, or by hand (Actions > CI > Run workflow): everything.
 on:
-  push:
-    branches: [main]
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review, labeled]
+  workflow_dispatch:
 
 # The tests only read the code. (The repository is meant to be public, so nothing here may do more.)
 permissions:
   contents: read
 
-# A new push to a pull request stops the run before it: only the newest counts.
+# A new push to a pull request stops the run before it: only the newest counts. Any other label than `full-test` stops nothing.
 concurrency:
-  group: ci-${{ github.event.pull_request.number || github.sha }}
+  group: ci-${{ github.event.pull_request.number || github.ref }}${{ github.event.action == 'labeled' && github.event.label.name != 'full-test' && format('-{0}', github.run_id) || '' }}
   cancel-in-progress: true
 
 jobs:
+  # Everything for one change in one job: each job more would install the packages again and be rounded up to a minute.
+  # It stops at the first thing that fails.
   check:
-    runs-on: ubuntu-latest
+    # Drafts wait until they are ready.
+    if: ${{ !(github.event.pull_request.draft || (github.event.action == 'labeled' && github.event.label.name != 'full-test')) }}
+    # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
+    runs-on: ubuntu-24.04
+    timeout-minutes: 25
+    outputs:
+      everything: ${{ steps.choose.outputs.everything }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2 # with the commit before, to see which files changed
+      - name: What can this change break?
+        id: choose
+        run: node .github/checks/choose.mjs
+        env:
+          SAME_REPOSITORY: ${{ github.event.pull_request.head.repo.full_name == github.repository }}
+          LABELS: ${{ toJSON(github.event.pull_request.labels.*.name) }}
+
       - uses: actions/setup-node@v4
+        if: steps.choose.outputs.quick == 'true'
         with:
           node-version: 22
           cache: npm
       - run: npm ci
+        if: steps.choose.outputs.quick == 'true'
       - run: npm run typecheck
+        if: steps.choose.outputs.quick == 'true'
       - run: npm test
+        if: steps.choose.outputs.quick == 'true'
       - run: npm run build:web
+        if: steps.choose.outputs.quick == 'true'
 
-  # Browser tests (Q02): real browsers against the real server; see e2e/. One job for each engine (D-113), side by side,
-  # and one that fails doesn't stop the others.
+      # The C# version (D-100) plays hundreds of games of the web version again: same bots, same tricks, same points.
+      # The packages are there for the words of "How to play", which are read with TypeScript (native/tools/words.mjs), and
+      # for the daily deal (D-109), which is compared with the web app itself and finds the engine as a package.
+      - uses: actions/setup-dotnet@v4
+        if: steps.choose.outputs.compare == 'true'
+        with:
+          dotnet-version: 8.0.x
+      - name: The shared data is up to date
+        if: steps.choose.outputs.compare == 'true'
+        run: node native/tools/share.mjs && git diff --exit-code native
+      - run: npm run test:native
+        if: steps.choose.outputs.compare == 'true'
+
+      # Browser tests (Q02): real browsers against the real server; see e2e/. The other two engines: below.
+      # The browser isn't kept in GitHub's cache: it downloads in 3 seconds, the rest of this step is Ubuntu's own packages.
+      - run: npx playwright install --with-deps --only-shell chromium
+        if: steps.choose.outputs.browser == 'true'
+        timeout-minutes: 5
+      - name: Browser tests in Chromium
+        id: chromium
+        if: steps.choose.outputs.browser == 'true'
+        run: npx playwright test -c e2e --project=chromium
+      - uses: actions/upload-artifact@v4
+        if: failure() && steps.chromium.outcome == 'failure'
+        with:
+          name: playwright-report-chromium
+          path: |
+            playwright-report/
+            test-results/
+          retention-days: 7
+
+  # From here on only when everything is tested, and only after `check` is green.
+
+  # One job for each engine (D-113), side by side, and one that fails doesn't stop the other.
   e2e:
+    needs: check
+    if: needs.check.outputs.everything == 'true'
     strategy:
       fail-fast: false
       matrix:
-        browser: [chromium, firefox, webkit]
-    # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
+        browser: [firefox, webkit]
     runs-on: ubuntu-24.04
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -44,7 +104,9 @@ jobs:
           node-version: 22
           cache: npm
       - run: npm ci
+      # Ubuntu's packages once took 46 minutes here.
       - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
+        timeout-minutes: 5
       - run: npm run build:web
       - run: npx playwright test -c e2e --project=${{ matrix.browser }}
       - uses: actions/upload-artifact@v4
@@ -56,28 +118,18 @@ jobs:
             test-results/
           retention-days: 7
 
-  # The C# version (D-100) plays hundreds of games of the web version again: same bots, same tricks, same points.
+  # The finished C# programs for Windows and Linux.
   native:
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: 22
-          cache: npm
-      - uses: actions/setup-dotnet@v4
-        with:
-          dotnet-version: 8.0.x
-      # For the words of "How to play", which are read with TypeScript (native/tools/words.mjs), and the daily deal (D-109), which is
-      # compared with the web app itself and finds the engine as a package.
-      - run: npm ci
-      - name: The shared data is up to date
-        run: node native/tools/share.mjs && git diff --exit-code native
-      - run: npm run test:native
+    needs: check
+    if: needs.check.outputs.everything == 'true'
+    uses: ./.github/workflows/native.yml
 
   # The production image (H02): builds the Dockerfile and checks that the server answers.
   docker:
+    needs: check
+    if: needs.check.outputs.everything == 'true'
     runs-on: ubuntu-latest
+    timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
       - run: docker build -t jesters-gambit .
@@ -86,3 +138,26 @@ jobs:
           docker run -d --name jg -p 8080:8080 jesters-gambit
           for i in $(seq 1 20); do curl -fsS http://localhost:8080/health && exit 0; sleep 1; done
           docker logs jg; exit 1
+
+  # One answer for all of them, and the only check that GitHub should require: a skipped job counts as green there, also one
+  # that was skipped because `check` failed. When nothing ran (a draft, another label) this one has another name, so that it
+  # can't be taken for an answer. The smallest computer that GitHub has, at a third of the price.
+  result:
+    name: ${{ (github.event.pull_request.draft || (github.event.action == 'labeled' && github.event.label.name != 'full-test')) && 'nothing to test' || 'result' }}
+    needs: [check, e2e, native, docker]
+    if: ${{ always() && !(github.event.pull_request.draft || (github.event.action == 'labeled' && github.event.label.name != 'full-test')) }}
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    steps:
+      - name: Is everything green that had to run?
+        run: |
+          echo "check $CHECK, Firefox and WebKit $E2E, C# programs $NATIVE, image $DOCKER; everything: ${EVERYTHING:-unknown}"
+          [ "$CHECK" = success ] || exit 1
+          wanted=skipped; if [ "$EVERYTHING" = true ]; then wanted=success; fi
+          for job in "$E2E" "$NATIVE" "$DOCKER"; do [ "$job" = "$wanted" ] || exit 1; done
+        env:
+          EVERYTHING: ${{ needs.check.outputs.everything }}
+          CHECK: ${{ needs.check.result }}
+          E2E: ${{ needs.e2e.result }}
+          NATIVE: ${{ needs.native.result }}
+          DOCKER: ${{ needs.docker.result }}

@@ -29,7 +29,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Look for | You need | Size |
 |---|---|---|---|---|
-| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts | S |
+| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts (none there? *Run workflow*) | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone** | Anything cut off, too small or hard to hit, upright and sideways. Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? | A patient friend, 30 min | S |
@@ -111,6 +111,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 ## Only the owner (Santboneless)
 
 - **Make the repository public** (free tests), in this order: (1) ask everybody who has written code, because names and e-mail addresses in the history become public too; (2) *Settings > General > Repository name*: `jesters-gambit` (old links keep working); (3) at the bottom of the same page *Change visibility*. Afterwards *Settings > Actions > General*: ask for approval before the tests of strangers' pull requests run.
+- **Create the branch `staging`** (D-135), so that GitHub's minutes last: (1) on the repository's page open the list of branches, type `staging`, *Create branch staging from main*; (2) *Settings > General > Default branch*: `staging`, so that new pull requests go there by themselves; (3) *Issues > Labels > New label*: `full-test`; (4) change open pull requests from `main` to `staging` (*Edit* beside the title). Once the repository is public (or with GitHub Pro): *Settings > Rules > Rulesets*, for `main` and `staging`: a pull request is needed, and the check `result` has to be green.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

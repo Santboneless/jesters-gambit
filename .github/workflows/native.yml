@@ -1,25 +1,24 @@
 # The C# version (docs/NATIVE.md): one small program for Windows and one for Linux, built and played once through.
-# To get it: Actions > C# version > the newest run > Artifacts.
+# It costs the most minutes of all tests, so it runs with everything else (ci.yml: from `staging` into `main`, or with the label
+# `full-test`) and by hand: Actions > C# version > Run workflow. The programs are at the bottom of that run, under Artifacts.
+# What a change to the rules, the server's messages or C# breaks, the comparison in ci.yml finds in every pull request.
 name: C# version
 
 on:
-  push:
-    branches: [main]
-    paths: ['native/**', 'apps/server/**', 'packages/shared-types/**', '.github/workflows/native.yml']
-  pull_request:
-    paths: ['native/**', 'apps/server/**', 'packages/shared-types/**', '.github/workflows/native.yml']
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: native-${{ github.event.pull_request.number || github.sha }}
+  group: native-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 
 jobs:
   windows:
     runs-on: windows-latest
+    timeout-minutes: 20
     defaults: { run: { shell: bash } }
     steps:
       - uses: actions/checkout@v4
@@ -55,6 +54,7 @@ jobs:
 
   linux:
     runs-on: ubuntu-24.04
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-dotnet@v4

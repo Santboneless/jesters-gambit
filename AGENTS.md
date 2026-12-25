@@ -4,14 +4,14 @@ You are helping on **Jester's Gambit**, a trick-taking card game made by a few f
 
 ## Before you change anything
 
-1. **Look at what others are doing**, not only at `main`: `gh pr list`, `gh issue list`, `git ls-remote --heads origin`. If a branch or an issue has your task in its name, stop and tell your person.
+1. **Look at what others are doing**, not only at `staging` and `main`: `gh pr list`, `gh issue list`, `git ls-remote --heads origin`. If a branch or an issue has your task in its name, stop and tell your person.
 2. **Say that it is taken:** an issue with the code from the plan in its title (`FIX-10: Try again in Safari`), assigned to your person. Ask them first if you may write on GitHub in their name.
-3. **Branch from the newest `main`**: `fix-10-try-again`. One task, one branch, one pull request.
+3. **Branch from the newest `staging`**, and open the pull request into `staging`: `fix-10-try-again`. One task, one branch, one pull request; small things travel together. (As long as there is no `staging` on GitHub, read `main`.) Why, and what is tested when: [CONTRIBUTING.md](CONTRIBUTING.md#what-github-tests-and-when).
 4. If the task is not clear, or it changes a rule of the game, ask your person before you build it.
 
 ## What you never do
 
-- Push to `main`, merge a pull request, or change, rebase or delete a branch that somebody else made. People merge.
+- Push to `main` or `staging`, merge a pull request, or change, rebase or delete a branch that somebody else made. People merge.
 - Copy characters, pictures, melodies or rule texts from other games. Everything we ship is our own or has a licence that allows it (`CREDITS.md` beside the fonts and sounds).
 - Use *Wizard* as the name of the game or of a mode. A Wizard is a character on a card, like the Jester.
 - Put secrets, addresses of real servers, private paths or the names of people who didn't agree into the repository. It is, or will be, public, with its whole history.
@@ -29,11 +29,11 @@ You are helping on **Jester's Gambit**, a trick-taking card game made by a few f
 
 ## Checks
 
-Run what your change can break, and everything before you open the pull request.
+Run what your change can break, and everything before you push to a pull request: **the tests run on your computer first, GitHub only confirms them.** Its minutes are few and all of us share them. GitHub tests a pull request into `staging` in Chromium at most, so what can differ in another browser is yours to try in Firefox and WebKit.
 
 | Command | What it does | Takes about |
 |---|---|---|
-| `npm test` | Rules, server and the daily deal | 20 s |
+| `npm test` | Rules, server, the daily deal, and what GitHub runs when | 20 s |
 | `npm run typecheck` | TypeScript everywhere | 1 min |
 | `npm run test:e2e -- -g "a word from the title"` | One browser test | 10 s |
 | `npm run test:e2e` | All browser tests, in Chromium | 6 min |
@@ -49,9 +49,10 @@ Run what your change can break, and everything before you open the pull request.
 
 ## The pull request
 
-- Small, with a title that says what players notice. In the text: what changed, how you tested it, and **what you could not test**. "Measured, not listened to" is a good sentence.
+- **Every push costs up to 10 of GitHub's minutes.** Push when it is finished, not after every commit. Still working on it? Open it as a draft (`gh pr create --draft`): nothing runs until it is ready. Several small repairs, or notes for the documents, go into one pull request. Never start everything (the label `full-test`, *Run workflow*) without asking your person.
+- One subject, with a title that says what players notice. In the text: what changed, how you tested it, and **what you could not test**. "Measured, not listened to" is a good sentence.
 - **Notes belong to it:** a line in the progress log ([ROADMAP.md](docs/ROADMAP.md#progress-log)); your line leaves [the plan](docs/PLAN.md); a decision that somebody might ask about later gets a row in [DECISIONS.md](docs/DECISIONS.md), with the reason and what was rejected.
-- **The next free D-number** is one more than the highest in `main` *and* in all open pull requests: `git grep -ho '^| D-[0-9]*' $(git branch -r | grep -v HEAD) -- docs/DECISIONS.md | sort -u | tail -1`
+- **The next free D-number** is one more than the highest in `main`, `staging` *and* in all open pull requests: `git grep -ho '^| D-[0-9]*' $(git branch -r | grep -v HEAD) -- docs/DECISIONS.md | sort -u | tail -1`
 - Two branches that both add a line at the end of the same table always collide there. Keep both lines.
 - Say in the commit which agent you are (`Co-Authored-By: …`).
 

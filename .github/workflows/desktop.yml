@@ -1,10 +1,11 @@
 name: Desktop
 
 # The program for Windows and Linux (docs/DESKTOP.md). By hand: Actions > Desktop > Run workflow. By itself: in pull requests
-# that touch the program or what it is made of outside the web app, so that it keeps working.
+# that touch the program or what it is made of outside the web app, so that it keeps working. Drafts wait until they are ready.
 on:
   workflow_dispatch:
   pull_request:
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
       - desktop/**
       - apps/web/src/platform.ts
@@ -21,6 +22,7 @@ concurrency:
 
 jobs:
   build:
+    if: ${{ !github.event.pull_request.draft }}
     name: ${{ matrix.name }}
     strategy:
       fail-fast: false
@@ -29,6 +31,7 @@ jobs:
           - { os: windows-latest, name: Windows, files: 'desktop/release/*.exe', program: 'release/win-unpacked/Jesters Gambit.exe' }
           - { os: ubuntu-24.04, name: Linux, files: 'desktop/release/*.AppImage', program: release/linux-unpacked/jesters-gambit, screen: xvfb-run -a }
     runs-on: ${{ matrix.os }}
+    timeout-minutes: 15
     defaults:
       run:
         shell: bash
