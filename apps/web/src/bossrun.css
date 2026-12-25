@@ -1,0 +1,13 @@
+/* The boss run (bossrun.tsx): how it stands, above the next boss, and with the result of a battle. */
+.run-head { display: grid; gap: var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 3px solid var(--gold); }
+.boss-about .run-head p > b:first-child { display: inline; margin-right: 6px; }
+.run-head p span { display: block; }
+.run-head ul { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.run-head li { display: block; }
+.run-head img { display: block; width: 44px; height: 40px; image-rendering: pixelated; border: 2px solid var(--ink); }
+.run-result { margin: 0; text-align: center; }
+.run-result .muted { display: block; }
+@media (max-width: 640px) {
+  .run-head ul { gap: 4px; }
+  .run-head img { width: 35px; height: 32px; }
+}

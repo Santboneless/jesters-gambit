@@ -57,7 +57,7 @@ function sealed(took: number, left: number, doomsayer: string | null = null): Ex
   return { ...s, phase: 'roundOver', history: [{ round: 1, magician: doomsayer, predicted: { p0: seals(took), p1: seals(1), p2: seals(1) }, left: { p0: seals(0, left), p1: seals(1), p2: seals(1) }, tricksWon: { p0: took, p1: 8, p2: 7 - took }, penalty: { p0: mine, p1: 2, p2: 2 }, totals: { p0: mine, p1: 2, p2: 2 } }] };
 }
 const beatenAll = (level: 'easy' | 'medium' | 'hard' | 'challenge' = 'medium', stars = 1): Past['story'] => Object.fromEntries(BOSSES.filter((b) => !b.secret).map((b) => [b.id, { stars: { [level]: stars } }]));
-const battle = (boss: NonNullable<Seen['battle']>['boss'], level: NonNullable<Seen['battle']>['level'], stars: number | null): Partial<Seen> => ({ against: 'bosses', battle: { boss, level, stars } });
+const battle = (boss: NonNullable<Seen['battle']>['boss'], level: NonNullable<Seen['battle']>['level'], stars: number | null, run?: { beaten: number; life: number }): Partial<Seen> => ({ against: 'bosses', battle: { boss, level, stars, ...(run ? { run } : {}) } });
 const bidsHit = (bid: number, hits: number): Past => { const s = noStats(); s.bots.bids = Array.from({ length: bid + 1 }, (_, i) => (i === bid ? [hits, 3] : [1, 3])); return past({ stats: s }); };
 const tenth = (row: number): Past => past({ stats: { ...noStats(), row, longestRow: row } });
 const MODES_BUT_ONE: Achieved = { have: {}, modes: ['halfBlind', 'teams', 'sideBets', 'chaos', 'wild', 'extreme'] };
@@ -104,6 +104,10 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   },
   stars: { earns: { table: seen(ended(WON), battle('witch', 'hard', 3)) }, misses: { table: seen(ended(WON), battle('witch', 'hard', 2)), before: past({ story: beatenAll('medium', 3) }) } },
   secret: { earns: { table: seen(ended(WON), battle('wizard', 'medium', 1)) }, misses: { table: seen(ended(WON), battle('wizard', 'medium', 0)), before: past({ story: beatenAll() }) } },
+  // The third in one run; and the third at all, but the run has only two.
+  run: { earns: { table: seen(ended(WON), battle('crusader', 'medium', 1, { beaten: 3, life: 90 })), before: past({ run: 2 }) }, misses: { table: seen(ended(WON), battle('witch', 'medium', 1, { beaten: 2, life: 90 })), before: past({ story: beatenAll(), run: 2 }) } },
+  close: { earns: { table: seen(ended(WON), battle('goblin', 'medium', 1, { beaten: 1, life: 10 })) }, misses: { table: seen(ended(LOST), battle('goblin', 'medium', 0, { beaten: 0, life: 0 })) } },
+  road: { earns: { table: seen(ended(WON), battle('jester', 'medium', 1, { beaten: 9, life: 40 })) }, misses: { table: seen(ended(WON), battle('jester', 'medium', 1)), before: past({ story: beatenAll(), run: 8 }) } },
   daily: { earns: { table: seen(ended(WON), { daily: { streak: { now: 1, best: 1 } } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 1, best: 1 } } }) } },
   week: { earns: { table: seen(ended(LOST), { daily: { streak: { now: 7, best: 7 } } }), before: past({ streak: { now: 6, best: 6 } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 6, best: 6 } } }) } },
   friends: { earns: { table: seen(ended(LOST), { against: 'people' }) }, misses: { table: seen(ended(LOST), { against: 'people', botRounds: [4] }) } },

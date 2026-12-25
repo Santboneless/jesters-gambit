@@ -14,14 +14,14 @@ import { play } from './fx/audio.ts';
 
 /**
  * "#solo" opens the choice between story mode ("#story", the bosses) and free play ("#free", a game against bots);
- * "#daily" is the daily deal; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
+ * "#run" is the boss run; "#daily" is the daily deal; "#extreme" is Sealed Fate against bots; "#stats" are your own numbers; everything else is online play. (The one-screen practice mode was removed once bots existed; an old "#practice" link opens the home page.)
  * "How to play" opens on top of the current screen, which stays mounted (and connected)
  * underneath, so reading the rules in a lobby never drops your seat.
  * Every page but the home page is loaded when it is first opened (later.tsx).
  */
 const go = (page: string) => { location.hash = page; };
 /** Solo games live only in this page. */
-const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#extreme': PARTS.extreme };
+const ALONE: Partial<Record<string, typeof PARTS.solo | typeof PARTS.daily | typeof PARTS.story | typeof PARTS.run | typeof PARTS.extreme>> = { '#free': PARTS.solo, '#daily': PARTS.daily, '#story': PARTS.story, '#bosses': PARTS.story, '#run': PARTS.run, '#extreme': PARTS.extreme };
 /** What openRules leaves in the history: a page that is loaded again opens "How to play" where it was. */
 const opened = (): { rules?: boolean; page?: RulesPage; at?: string } => history.state ?? {};
 
@@ -105,7 +105,7 @@ export function App() {
       <div className="screen" hidden={rules} inert={intro} ref={screen}>
         {mode === '#solo' ? (
           <Later part={PARTS.soloMenu} onBack={() => go('')}>
-            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onDaily={() => go('daily')} onBack={() => go('')} />}
+            {({ SoloMenu }) => <SoloMenu onStory={() => go('story')} onFree={() => go('free')} onRun={() => go('run')} onDaily={() => go('daily')} onBack={() => go('')} />}
           </Later>
         ) : mode === '#free' ? (
           <Later part={PARTS.solo} onBack={() => go('solo')}>
@@ -118,6 +118,10 @@ export function App() {
         ) : mode === '#story' || mode === '#bosses' ? (
           <Later part={PARTS.story} onBack={() => go('solo')}>
             {({ BossMode }) => <BossMode onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
+          </Later>
+        ) : mode === '#run' ? (
+          <Later part={PARTS.run} onBack={() => go('solo')}>
+            {({ BossRun }) => <BossRun onExit={() => go('')} onBack={() => go('solo')} onRules={openRules} />}
           </Later>
         ) : mode === '#extreme' ? (
           <Later part={PARTS.extreme} onBack={() => go('free')}>

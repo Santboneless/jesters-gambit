@@ -349,3 +349,26 @@ test('controller: options, numbers, sound and the long page of rules', async ({ 
   await press(page, 'right');
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
 });
+
+test('controller: a boss run, from the solo page to the first bid (D-134)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: 'Start a run' })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await press(page, 'right');
+  await expect(page.getByRole('region', { name: 'Boss run' })).toBeVisible();
+  await page.getByRole('button', { name: 'Start a run' }).focus();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await press(page, 'bottom');
+  await setSpeed(page, FAST);
+  await expect(page.locator('button.bid').first()).toBeFocused({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
+});

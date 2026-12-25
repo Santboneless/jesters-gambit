@@ -14,7 +14,7 @@ export function DailyPanel({ onPlay }: { onPlay: () => void }) {
   const result = saved?.result;
   const streak = streakText(dailyStreak());
   return (
-    <section className="panel choice daily-panel" aria-labelledby="solo-daily">
+    <section className="panel choice solo-small daily-panel" aria-labelledby="solo-daily">
       <h2 id="solo-daily">Daily deal <span className="daily-date">{dayLabel(day)}</span></h2>
       <p>
         {result ? 'You have played it. You can play it again without a score; there are new cards tomorrow.'
