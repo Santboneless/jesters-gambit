@@ -6,9 +6,8 @@ import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PlayerView } from '@wizard/game-engine';
-import { STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
-import { EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, MAX_ROOMS, RoomManager, parseMessage } from '../src/rooms.ts';
+import { EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, MAX_ROOMS, RoomManager, SEAT_HELD_MS, parseMessage } from '../src/rooms.ts';
 import type { Client } from '../src/rooms.ts';
 import { startServer } from '../src/server.ts';
 import { FileStore } from '../src/store.ts';
@@ -181,12 +180,12 @@ describe('leaving and coming back', () => {
     clock += 500;
     const other = joins(mgr, code, 'Ben');
     assert.equal(other.last('error')!.code, 'GAME_IN_PROGRESS');
-    assert.match(other.last('error')!.message, /15 seconds/);
+    assert.match(other.last('error')!.message, /10 seconds/);
     assert.ok(back(mgr, ben.token).view, 'Ben is back in the seat');
     // On another device, when the first one stays away.
     const again = people[2]!;
     mgr.disconnect(again);
-    clock += STAND_IN_AFTER_MS;
+    clock += SEAT_HELD_MS;
     assert.ok(joins(mgr, code, 'Cem').view);
   });
 });

@@ -5,7 +5,7 @@
 // - Rooms live in memory. Restarting the server ends all games.
 // - Joining is only possible in the lobby; during a game, a player can come back with
 //   their session token (automatic after a refresh) or by joining with the same name
-//   while their seat is disconnected (e.g. switched device). After a lost line that takes STAND_IN_AFTER_MS, so that
+//   while their seat is disconnected (e.g. switched device). After a lost line that takes SEAT_HELD_MS, so that
 //   nobody gets the seat while its player is on the way back; whoever left by the menu can come back at once (D-129).
 // - A disconnected player keeps their seat. When it is their turn, the game waits
 //   STAND_IN_AFTER_MS, then a medium bot plays for them until they come back (D-020).
@@ -66,6 +66,8 @@ import type {
 } from '@wizard/shared-types';
 
 export const LOBBY_GRACE_MS = 60_000;
+/** So long nobody gets a seat by its name after a lost line: a page has tried four times by then, and no bot has played yet. */
+export const SEAT_HELD_MS = 10_000;
 export const EMPTY_ROOM_TTL_MS = 30 * 60_000;
 export const MAX_ROOMS = 500;
 /** Error reports logged per connection; more are ignored. */
@@ -461,7 +463,7 @@ export class RoomManager {
       // Reclaim a disconnected seat by name (e.g. after switching device).
       const seat = room.seats.find((s) => !s.bot && s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
       if (!seat) return sendError(client, 'GAME_IN_PROGRESS', 'a game is in progress in this room');
-      const wait = seat.left ? 0 : (seat.disconnectedAt ?? 0) + STAND_IN_AFTER_MS - this.now();
+      const wait = seat.left ? 0 : (seat.disconnectedAt ?? 0) + SEAT_HELD_MS - this.now();
       if (wait > 0) return sendError(client, 'GAME_IN_PROGRESS', `${seat.name} has only just lost the connection. If that is you, try again in ${Math.ceil(wait / 1000)} seconds`);
       this.byToken.delete(seat.token);
       seat.token = newToken();
