@@ -1809,7 +1809,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await expect(ben.getByRole('log').getByText(`spam ${i}`)).toBeVisible(); // also if it was not sent
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
-  await expect(ben.locator('.chat-log li.failed')).toContainText(/spam \d Not sent. Send again/); // not lost
+  await expect(ben.locator('.chat-log li.failed').first()).toContainText(/spam \d Not sent. Send again/); // not lost
 
   // A refresh keeps the conversation.
   await ana.reload();
