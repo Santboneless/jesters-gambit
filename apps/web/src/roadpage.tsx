@@ -13,13 +13,15 @@ import { Carried, CoinButton, KINDS, Powers, Thing, isPower, marksOf, wordsOf } 
 import { ROAD_LENGTH, battleOf, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startRun, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
-import { faceURL } from './art/cardart.ts';
+import { cardURL, faceURL } from './art/cardart.ts';
 import { inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import type { OpenRules } from './rules.tsx';
 import { Tip } from './ruletips.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
 import { bossCard } from './story.ts';
+import { Spoken } from './spoken.tsx';
+import { WatchButton } from './watch.tsx';
 import './road.css';
 
 const ELSEWHERE = 'This run went on in another window. This is how it stands now.';
@@ -136,7 +138,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
 
   if (!fight) {
     if (!run) return <Start saved={saved} note={note} onStart={begin} onBack={onBack} />;
-    if (choosing(run)) return <Choose key={run.picked} run={run} note={note} onTake={take} onBack={onBack} />;
+    if (choosing(run)) return <Choose key={run.picked} run={run} note={note} first={!saved.last} onTake={take} onBack={onBack} />;
     const boss = bossOf(run)!;
     const over = entering ? (
       <BossEntrance key={`enter-${entering.boss.id}`} boss={dressed(entering.boss)} card={bossCard(entering.boss)} from={null} line={entering.line} short={entering.short} onCover={() => {}} onDone={() => setEntering(null)} />
@@ -155,17 +157,17 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
   return (
     <>
       {versus && <Versus boss={dressed(versus)} card={bossCard(versus)} you={yourName()} onCover={() => {}} onDone={() => setVersus(null)} />}
-      <Table fight={fight} saved={saved} note={note} onAct={act} onPause={setPaused} onDeal={() => setFight(nextStep(fight) ?? fight)} onRules={onRules} onExit={onExit} onBack={onBack}
+      <RoadTable fight={fight} saved={saved} note={note} onAct={act} onPause={setPaused} onDeal={() => setFight(nextStep(fight) ?? fight)} onRules={onRules} onExit={onExit} onBack={onBack}
         onGoOn={() => { setNote(null); setFight(null); }} />
     </>
   );
 }
 
 // ---- the table --------------------------------------------------------------------------------
-function Table({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn }: {
+export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn, ...show }: {
   fight: Fight; saved: Saved; note: string | null; onAct: (m: RoadMove) => void; onPause: (on: boolean) => void; onDeal: () => void;
   onRules: OpenRules; onExit: () => void; onBack: () => void; onGoOn: () => void;
-}) {
+} & Pick<Parameters<typeof BattleView>[0], 'coach' | 'foot' | 'example'>) {
   const { game, run } = fight;
   const plain = bossOf(run)!;
   const boss = dressed(plain);
@@ -187,6 +189,7 @@ function Table({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, on
   return (
     <BattleView
       key={fightId(run)}
+      {...show}
       boss={boss} level={LEVEL} id={fightId(run)} game={game} dice={fight.dice} error={note} run={score.bosses}
       onAction={act} onNextRound={onDeal} onRules={onRules}
       road={{
@@ -312,7 +315,7 @@ function Start({ saved, note, onStart, onBack }: { saved: Saved; note: string | 
     <div className="setup setup-wide road-start">
       <header className="setup-head">
         <h1>The Road</h1>
-        <p className="muted">One life, nine bosses, and whatever you pick up on the way.</p>
+        <p className="muted">One life, ten bosses, and whatever you pick up on the way.</p>
       </header>
       <section className="panel road-start-panel">
         <ul className="road-how">
@@ -326,15 +329,33 @@ function Start({ saved, note, onStart, onBack }: { saved: Saved; note: string | 
         {(saved.best || saved.last) && <p className="muted road-scores">{saved.best && <span>Best: <b>{scoreText(saved.best)}</b></span>}{saved.last && <span>Last: {scoreText(saved.last)}</span>}</p>}
         {note && <p role="status">{note}</p>}
       </section>
-      <div className="row setup-actions"><button className="primary" ref={go} onClick={onStart}>Set out</button><button onClick={onBack}>Back</button></div>
+      <div className="row setup-actions"><button className="primary" ref={go} onClick={onStart}>Set out</button><WatchButton id="road">Watch an example</WatchButton><button onClick={onBack}>Back</button></div>
     </div>
   );
 }
 
-function Choose({ run, note, onTake, onBack }: { run: Run; note: string | null; onTake: (what: KeepsakeId | 'rest') => void; onBack: () => void }) {
+/** On somebody's first road the Jester walks along (D-158): a word when something is new, on the pages between the fights. */
+function firstTime(run: Run): string | null {
+  if (!run.bosses) return 'Your first road! Take one of these with you. It is yours until the road ends, and the three are different every time.';
+  if (treasureAt(run.bosses)) return run.bosses === 3 ? 'The third boss guards a treasure. These three are rare, and stronger than anything you have found so far.' : null;
+  if (run.bosses === 1) return 'One down! You get only a little life back after a win. So look for something that hurts them, but look after yourself, too.';
+  if (run.bosses === 2 && offerOf(run).some(isPower)) return 'Some keepsakes do nothing by themselves: you use them. They become buttons beside your hand, for the right moment.';
+  return run.bosses === 2 ? 'Look at what you carry already. Two keepsakes that fit together are worth more than two good ones.' : null;
+}
+function JesterSays({ text }: { text: string }) {
+  return (
+    <aside className="jester-says" aria-label="The Jester">
+      <span className="coach-face" aria-hidden="true"><img src={cardURL({ id: 'road-jester', kind: 'jester' }, 'medieval')} alt="" draggable={false} /></span>
+      <p className="coach-say"><Spoken text={text} wait={350} /></p>
+    </aside>
+  );
+}
+
+export function Choose({ run, note, first: isFirst = false, onTake, onBack }: { /** Somebody's first road. */ first?: boolean; run: Run; note: string | null; onTake: (what: KeepsakeId | 'rest') => void; onBack: () => void }) {
   const treasure = treasureAt(run.bosses);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (usingKeyboard()) focusOn(first.current); }, []);
+  const tip = isFirst ? firstTime(run) : null;
   const max = lifeWith(run.kit);
   const rest = Math.min(ROAD.rest, max - run.life);
   return (
@@ -345,11 +366,12 @@ function Choose({ run, note, onTake, onBack }: { run: Run; note: string | null; 
         <LifeLine run={run} />
         {note && <p role="status">{note}</p>}
       </header>
+      {tip && <JesterSays text={tip} />}
       <div className="three">
         {offerOf(run).map((id, i) => {
           const k = keepsake(id);
           return (
-            <button key={id} className={`offer ${k.kind} ${k.treasure ? 'treasure' : ''}`} {...(i === 0 ? { ref: first } : {})} onClick={() => onTake(id)}>
+            <button key={id} data-id={id} className={`offer ${k.kind} ${k.treasure ? 'treasure' : ''}`} {...(i === 0 ? { ref: first } : {})} onClick={() => onTake(id)}>
               <Thing id={id} />
               <span className="offer-name">{say(k.name)}</span>
               <span className="offer-kind">{KINDS[k.kind]}{k.use ? ' · you use it' : ''}</span>

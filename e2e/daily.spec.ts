@@ -36,7 +36,6 @@ async function openPage(browser: Browser, date: Date, opts: BrowserContextOption
   return page;
 }
 const panel = (page: Page) => page.getByRole('region', { name: /^Daily deal/ });
-/** The other button there is the weekly challenge (weekly.spec.ts). */
 const dealButton = (page: Page) => panel(page).getByRole('button').first();
 async function start(page: Page) {
   await page.goto(`${server.url}/#solo`);
@@ -103,7 +102,6 @@ test('two people get the same deal and the same bots on the same date, and it go
   await expect(panel(ana)).toBeVisible();
   for (let i = 0; i < 2; i++) await ana.keyboard.press('ArrowDown');
   await expect(ana.getByRole('button', { name: 'Start the story' })).toBeFocused();
-  await ana.keyboard.press('ArrowRight');
   await ana.keyboard.press('ArrowDown');
   await expect(panel(ana).getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await ana.keyboard.press('Enter');

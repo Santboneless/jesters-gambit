@@ -1,0 +1,61 @@
+/* Examples that play by themselves (showcase.tsx, D-158): the whole window, in the frame of the table itself. */
+.modal-backdrop:has(> .example) { padding: 0; }
+.modal.example {
+  position: relative; max-height: none; display: block; overflow: hidden; box-shadow: none; animation: none;
+  background-clip: padding-box; border: 16px solid transparent; border-image: var(--tex-parchment-edge) 12 round;
+}
+.show-stage { height: 100%; }
+/* To look at, not to press: the hand does that. */
+.show-stage :is(.hand, .bids, .side-bet, .de-panel, .xpredict, .powers, .show-choose) button { cursor: default; }
+.show-foot button { min-height: 44px; }
+
+.show-hand {
+  position: fixed; left: 0; top: 0; z-index: calc(var(--z-toast) + 5); width: 60px; height: 60px; margin: -4px 0 0 -14px; pointer-events: none; opacity: 0;
+  transform: translate(70vw, 105vh); transition: transform 0.55s cubic-bezier(0.3, 0.1, 0.2, 1), opacity 0.25s;
+}
+.show-hand > svg { display: block; width: 100%; height: 100%; filter: drop-shadow(0 4px 0 rgba(0, 0, 0, 0.35)); transition: translate 0.12s, scale 0.12s; transform-origin: 25% 5%; }
+.show-hand.on { opacity: 1; }
+.show-hand.down > svg { translate: 2px 5px; scale: 0.88; }
+.hand-at { outline: 4px solid var(--gold); outline-offset: 2px; }
+
+/* How far it is, along the lower edge. */
+.show-line { position: absolute; left: 0; right: 0; bottom: 0; z-index: calc(var(--z-herald) + 1); display: flex; gap: 3px; height: 7px; pointer-events: none; }
+.show-line i { flex: 1; background: rgba(20, 14, 24, 0.55); }
+.show-line .past { background: var(--gold); }
+.show-line .now { background: linear-gradient(90deg, var(--gold) 50%, rgba(20, 14, 24, 0.55) 50%); }
+
+/* The page of the Road before a fight, with the Jester below it. */
+.show-page { height: 100%; display: grid; grid-template-rows: auto minmax(0, 1fr) auto; gap: 8px; padding-bottom: 10px; }
+.show-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.show-head .round { font-size: 22px; font-weight: 700; }
+.show-choose { overflow: hidden auto; display: grid; align-content: safe center; }
+.show-choose .setup { width: min(960px, 100%); }
+.show-choose .setup-actions { display: none; }
+.show-words { justify-self: center; width: min(900px, 100%); background: none; border: none; box-shadow: none; padding: 0; }
+.show-words .coach { width: 100%; min-height: 0; }
+
+/* The results may be as high as the words of the Jester leave them room, in a battle too. */
+.has-banner.coach-end .table-overlay:not(.whole) { grid-row: 3 / -2; }
+/* The deal is announced by his words. */
+.example .herald.brief { display: none; }
+
+/* Only one of them speaks: the boss is quiet while the Jester explains, here and in the lessons. */
+.has-coach .battle-voice { display: none; }
+/* The buttons to stop and to close lie above everything. */
+.example .topbar { position: relative; z-index: calc(var(--z-herald) + 2); }
+
+/* What he points at in a battle, and the number at the top. */
+:is(.look-lives .battle-bar, .look-bids .bid-meter) { outline: 4px solid var(--gold); outline-offset: 3px; animation: point-at 0.7s ease-in-out infinite alternate; }
+
+@media (max-width: 699px) { .modal.example { border-width: 10px; padding: var(--sp-1) 6px; } }
+@media (max-height: 520px) {
+  .show-foot .spare { display: none; } /* the same two are at the top */
+  .has-coach .table-note { display: none; }
+  .show-choose .setup-head h1 { display: none; }
+}
+@media (max-height: 350px) { .example .xpool { display: none; } }
+@media (max-height: 520px) { .show-hand { width: 44px; height: 44px; margin-left: -10px; } .show-foot button { min-height: 38px; padding: 2px 12px; font-size: 17px; } }
+@media (prefers-reduced-motion: reduce) {
+  .show-hand, .show-hand > svg { transition: none; }
+  :is(.look-lives .battle-bar, .look-bids .bid-meter) { animation: none; }
+}

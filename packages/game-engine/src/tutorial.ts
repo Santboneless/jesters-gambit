@@ -7,6 +7,7 @@ import { createDeck } from './deck.ts';
 import { applyExtremeAction, createExtremeConfig, createExtremeGame, extremeCurrentPlayer } from './extreme.ts';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState } from './extreme.ts';
 import { HALF_BLIND_MAX, applyAction, createGame, currentPlayerId, determineTrump } from './game.ts';
+import type { BossId } from './boss.ts';
 import type { Action, Card, EngineError, GameState, PlayerId, SideBet, WildRule } from './types.ts';
 
 type Table = {
@@ -16,12 +17,12 @@ type Table = {
   /** Everyone's cards by id ("H13", "Z1" a Sorcerer, "N1" a Jester). */
   hands: Record<PlayerId, string[]>;
 };
-/** A round of the classic game: everyone has as many cards as the number of the round. */
+/** A round of the classic game: everyone has as many cards as the number of the round, unless `rules.hands` says how many come when. */
 export type Scenario = Table & {
   /** The card turned up for trump. */
   turnUp: string;
   /** Additional modes that are on, and a deck other than the usual one. */
-  rules?: Pick<ConfigOptions, 'modifiers' | 'extraSuits' | 'cardsPerColour'>;
+  rules?: Pick<ConfigOptions, 'modifiers' | 'extraSuits' | 'cardsPerColour' | 'forbidBidSumEqualsHandSize' | 'hands'>;
   /** Half-blind: the cards their owners can't see before the last bid, as many as the rules hide in this round. */
   hidden?: Record<PlayerId, string[]>;
   /** The Jester's wheel: the rule of this round. */
@@ -53,14 +54,15 @@ function dealing(cards: Card[]) {
 /** A real game in the round these hands are for, with these cards dealt. */
 export function createScenario(scene: Scenario): GameState {
   const { players, hidden = {}, wild, bids = [], plays = [] } = scene;
-  const round = scene.hands[players[0]!.id]!.length;
+  const cards = scene.hands[players[0]!.id]!.length;
+  const round = scene.rules?.hands ? scene.rules.hands.indexOf(cards) + 1 : cards;
   const config = createConfig({ playerCount: players.length, firstDealer: scene.dealer, ...scene.rules });
   const deal = dealing(createDeck(config.deck));
   const base = createGame({ players, config, seed: 1 });
   let s: GameState = { ...base, round, hands: deal.hands(scene), hidden, wild: wild ?? null };
   // What the game draws by itself has to be something it could have drawn.
   if (!!wild !== (!!config.modifiers?.wild && round > 1)) throw new Error('the wheel turns from round 2, and only then');
-  const blind = config.modifiers?.halfBlind || wild === 'halfBlind' ? Math.min(HALF_BLIND_MAX, Math.floor(round / 2)) : 0;
+  const blind = config.modifiers?.halfBlind || wild === 'halfBlind' ? Math.min(HALF_BLIND_MAX, Math.floor(cards / 2)) : 0;
   for (const p of players) if ((hidden[p.id]?.length ?? 0) !== blind || hidden[p.id]?.some((id) => !scene.hands[p.id]!.includes(id))) throw new Error(`${p.id} has ${blind} hidden cards`);
   s.stock = [deal.take(scene.turnUp), ...deal.rest()];
   s.trump = determineTrump(s);
@@ -89,8 +91,8 @@ export type LessonMove =
   /** Sealed Fate: a prediction, the doomsayer, the seal to give back. */
   | { seals: Record<string, number> } | { magician: true } | { giveBack: string };
 
-/** What the Jester points at while he explains something: a place at the table, or the plates of these players. */
-export type Look = 'trump' | 'mode' | 'teams' | 'pool' | 'face-down' | 'bet' | PlayerId[];
+/** What the Jester points at while he explains something: a place at the table (`bids`: how many tricks are wanted; `lives`: both sides' life in a battle), or the plates of these players. */
+export type Look = 'trump' | 'mode' | 'teams' | 'pool' | 'face-down' | 'bet' | 'lives' | 'bids' | PlayerId[];
 
 export type LessonStep =
   /** The Jester explains; you press the button to go on. */
@@ -112,6 +114,8 @@ export type Lesson = {
   steps: LessonStep[];
   /** The last lesson: after the steps you play the round your own way against bots. */
   free?: true;
+  /** At this boss's table, as in story mode. */
+  boss?: BossId;
 };
 export type ExtremeLesson = Omit<Lesson, 'scene' | 'free'> & { scene: ExtremeScenario };
 
@@ -120,7 +124,7 @@ export type ExtremeLesson = Omit<Lesson, 'scene' | 'free'> & { scene: ExtremeSce
 export type LessonGame = GameState | ExtremeState;
 export const isExtreme = (g: LessonGame): g is ExtremeState => 'kind' in g;
 
-export function startLesson({ scene }: Lesson | ExtremeLesson): LessonGame {
+export function startLesson({ scene }: { scene: Scenario | ExtremeScenario }): LessonGame {
   return 'game' in scene ? createExtremeScenario(scene) : createScenario(scene);
 }
 export function lessonTurn(g: LessonGame): PlayerId | null {
@@ -271,6 +275,86 @@ export const LESSONS: readonly Lesson[] = [
     free: true,
   },
 ];
+
+/**
+ * Tricks of the trade (D-158): for somebody who knows the rules and wants to win. Each on its own, in any order. (Not in the
+ * C# version yet: share.mjs leaves them out.)
+ */
+export const TRICK_LESSONS: readonly Lesson[] = [
+  {
+    id: 'bids', title: 'Count the bids', about: 'What the number at the top tells you',
+    scene: { players: PLAYERS, dealer: 0, hands: { you: ['H12', 'D8', 'C4'], pip: ['H3', 'D5', 'C6'], kay: ['H7', 'D2', 'C2'] }, turnUp: 'S6' },
+    steps: [
+      { say: 'Three cards each, and this time you bid last. That is the best place at the table: you know what the others want.', next: 'Go on' },
+      pip({ bid: 0 }), kay({ bid: 0 }),
+      { say: 'Look up there: 3 cards, and nobody wants a trick so far. When everybody tries to lose, the cards in the middle win.', next: 'Interesting', at: 'bids' },
+      { you: { bid: 2 }, say: 'Your King wins, and your 8 has a good chance if they only play low. The 4 is small enough to lose. What do you say?',
+        instead: 'They both want nothing, so tricks are cheap today. The King and the 8 should win: bid 2.' },
+      pip({ play: 'H3' }), kay({ play: 'H7' }),
+      { you: { play: 'H12' }, say: 'Pip leads a 3. He means it! Your King takes the trick.', show: true },
+      { you: { play: 'D8' }, say: 'That is one. Now you lead, and they still want to lose. Which card should win?',
+        instead: 'That one is for losing. The 8 is the stronger of the two: lead it now.' },
+      pip({ play: 'D5' }), kay({ play: 'D2' }),
+      { you: { play: 'C4' }, say: 'Two! From now on you want to lose as well. Goodbye, 4.', show: true },
+      pip({ play: 'C6' }), kay({ play: 'C2' }),
+      { say: '40 points with an 8! And Pip had to take a trick. So: few bids, and the middle wins. Many bids, and even a Queen can lose. Look up there before you bid.', next: 'Got it' },
+    ],
+  },
+  {
+    id: 'trumps', title: 'Trumps first', about: 'How to bring a Dragon home',
+    scene: { players: PLAYERS, dealer: 2, hands: { you: ['S13', 'S12', 'H13'], pip: ['S5', 'H4', 'C9'], kay: ['S9', 'H2', 'D11'] }, turnUp: 'S6' },
+    steps: [
+      { say: 'What a hand! Dragon and King of trump, and the Crimson Dragon as well. If you play it right, all three tricks are yours.', next: 'Tell me how' },
+      { you: { bid: 3 }, say: 'So be brave. What do you say?', instead: 'Only a Sorcerer could beat your trumps. And your Crimson Dragon wins too, if you play him last. Say 3!' },
+      pip({ bid: 0 }), kay({ bid: 0 }),
+      { you: { play: 'S13' }, also: [{ play: 'S12' }], say: 'You lead. Anybody may trump your Crimson Dragon, even with the smallest trump. So which card comes first?',
+        instead: 'Then one of them trumps him, and your third trick is gone. First take their trumps away: lead one of yours.' },
+      pip({ play: 'S5' }), kay({ play: 'S9' }),
+      { say: 'Trump was led, so they had to follow with trump. Two small ones less that could hurt your Dragon!', next: 'Clever' },
+      { you: { play: 'S12' }, also: [{ play: 'S13' }], say: 'Is there another one somewhere? Better make sure.', instead: 'Perhaps he is safe already, perhaps not. Your other trump costs nothing: play it first.' },
+      pip({ play: 'H4' }), kay({ play: 'H2' }),
+      { you: { play: 'H13' }, say: 'No trump any more. Now the Dragon has nobody to fear.', show: true },
+      pip({ play: 'C9' }), kay({ play: 'D11' }),
+      { say: '3 of 3 are 50 points. Do you need every trick? Then lead your high trumps first, and the others after them. Only Sorcerers can spoil that.', next: 'Got it' },
+    ],
+  },
+  {
+    id: 'lowlead', title: 'Somebody has to take it', about: 'You have your tricks: give the rest away',
+    scene: { players: PLAYERS, dealer: 1, hands: { you: ['H5', 'C11', 'D2', 'D10'], pip: ['H2', 'C3', 'D6', 'C7'], kay: ['H13', 'C4', 'D8', 'S9'] }, turnUp: 'S6', bids: [1, 1, 0], plays: ['H13'] },
+    steps: [
+      { you: { play: 'H5' }, say: 'Sir Kay and you both said 1. He begins with a Dragon, so this trick is his.', show: true },
+      pip({ play: 'H2' }), kay({ play: 'C4' }),
+      { you: { play: 'C11' }, say: 'He has his trick, so he leads low. Your Queen takes this one: that is your 1.', show: true },
+      pip({ play: 'C3' }),
+      { say: 'Now look: 4 cards, but the bids only make 2. Two tricks are left over, and nobody wants them. Make sure that they don\'t come to you!', next: 'How?', at: 'bids' },
+      { you: { play: 'D2' }, say: 'You lead, with a Gold 2 and a Gold 10. Which one do you play?',
+        instead: 'If nobody has a higher Gold, that is a trick too many. Lead the 2: somebody else has to beat it.' },
+      pip({ play: 'D6' }), kay({ play: 'D8' }), kay({ play: 'S9' }),
+      { you: { play: 'D10' }, say: 'Poor Sir Kay, he had to take it. Now he leads another colour, and your 10 can go without danger.', show: true },
+      pip({ play: 'C7' }),
+      { say: '30 points for you. Sir Kay won 3 instead of 1, and loses 20! So when you are done, lead low. High cards go when somebody else leads.', next: 'Got it' },
+    ],
+  },
+];
+/** The first battle of story mode, at Grik's table (D-158). */
+export const BATTLE_LESSON: Lesson = {
+  id: 'battle', title: 'Your first boss', about: 'Points are blows, and every boss has a weak spot', boss: 'goblin',
+  scene: { players: [{ id: YOU, name: 'You' }, { id: 'guest1', name: 'Gus' }, { id: 'boss', name: 'Grik' }, { id: 'guest2', name: 'Pip' }], dealer: 0, turnUp: 'S6', rules: { hands: [2, 3, 4] },
+    hands: { you: ['Z1', 'H3'], guest1: ['D4', 'H5'], boss: ['H13', 'D12'], guest2: ['C2', 'C7'] } },
+  steps: [
+    { say: 'A boss battle! You know the game. But points you score hurt him, and points you lose hurt you, until one of you has no life left.', next: 'Go on', at: 'lives' },
+    { by: 'guest1', move: { bid: 0 } }, { by: 'boss', move: { bid: 2 } }, { by: 'guest2', move: { bid: 0 } },
+    { say: 'Two tricks, and Grik wants them both. He often wants one too many: that is his weak spot. Every boss has one.', next: 'Good to know', at: ['boss'] },
+    { you: { bid: 1 }, say: 'You hold a Sorcerer and a Crimson 3. How many tricks will you win?', instead: 'The Sorcerer wins one, and the 3 is there to lose. Bid 1.' },
+    { by: 'guest1', move: { play: 'H5' } }, { by: 'boss', move: { play: 'H13' } }, { by: 'guest2', move: { play: 'C2' } },
+    { you: { play: 'H3' }, say: 'Two ways to spoil his bid: your Sorcerer now, or in the next trick. Which is better for you?',
+      instead: 'Then you have to lead the 3 next, and nobody has Crimson left: it would win, and you have one too many. Let him have this one.' },
+    { by: 'boss', move: { play: 'D12' } }, { by: 'guest2', move: { play: 'C7' } },
+    { you: { play: 'Z1' }, say: 'And here is the trick he needs. Take it away from him!', show: true },
+    { by: 'guest1', move: { play: 'D4' } },
+    { say: '30 points for you: he loses 30. He missed by one, and that costs him 10 more. A few rounds like this, and he is beaten!', next: 'Got it' },
+  ],
+};
 
 /** The chapters of "Additional modes" that have a lesson of their own (the ids of the chapters in rules.tsx). */
 export type ModeId = 'halfblind' | 'sidebets' | 'sword' | 'chaos' | 'teams' | 'wheel' | 'big' | 'extreme';

@@ -14,6 +14,23 @@
 .try-it:hover:not(:disabled) { background: #2f3f60; }
 .try-it span { font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 0.8em; }
 
+.rules-section h3 .watch { min-height: 40px; font-size: 19px; padding: 5px 14px 7px; border-width: 3px; box-shadow: var(--shadow-drop-s); }
+.rules-section h3 .watch.alone { margin-left: auto; }
+.watch.big { min-height: 52px; font-size: 21px; padding: 8px 18px 10px; border-width: 3px; box-shadow: var(--shadow-drop); }
+.guide-lessons > h2 { margin: 12px 0 -10px; font-size: 32px; }
+.guide-lessons { scroll-margin-top: 16px; }
+.guide-ways { display: flex; flex-direction: column; gap: 22px; }
+.lesson-list .with-show { display: grid; grid-template-columns: minmax(0, 1fr) auto; }
+.lesson-list .with-show > .watch { min-height: 0; margin-left: -3px; flex-direction: column; justify-content: center; gap: 4px; padding: 4px 10px; font-size: 16px; border-width: 3px; box-shadow: none; }
+.lesson .mode-sign { width: 48px; height: 48px; }
+.all-finds { background: var(--paper-light); border: 3px solid var(--ink); }
+.all-finds summary { padding: 8px 14px 10px; font-size: 22px; font-weight: 700; cursor: pointer; }
+.all-finds summary:hover { background: #fff6dd; }
+.all-finds ul { list-style: none; margin: 0; padding: 4px 14px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px 20px; }
+.all-finds li { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; line-height: 1.25; }
+.all-finds .thing { flex: none; width: 44px; height: 44px; }
+.all-finds .treasure .thing { outline: 3px solid var(--gold); outline-offset: 2px; background: #fff3cf; }
+
 .guide-bar { display: none; }
 .guide-nav { position: sticky; top: 8px; max-height: calc((100 * var(--dvh) - 32px) / var(--page, 1)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; display: grid; gap: 9px; padding: 2px 4px 6px 2px; }
 .guide-back { justify-self: start; }
@@ -33,6 +50,7 @@
 @media (min-width: 1100px) {
   :root:has(.guide):not(:has(body.game-screen)) { --tower-w: clamp(90px, 8.5 * var(--vw), calc(200px * var(--page, 1))); }
   .parchment:has(.guide) { width: min(1240px, calc((100 * var(--vw) - 2 * var(--tower-w) - 24px) / var(--page, 1))); padding-inline: 30px; }
+  .castle:has(.guide) > .tower { top: auto; bottom: 0; }
   body.game-screen .guide { zoom: var(--page, 1); }
 }
 /* Phones and small tablets: a bar that stays at the top, and the chapters slide in from the left. */

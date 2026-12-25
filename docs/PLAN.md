@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **the Road** on `the-road` (D-157). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (25 December): **menus, examples and lessons** on `better-menus` (D-158). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -37,7 +37,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
-| **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? | A patient friend, 30 min | S |
+| **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? Do they find the examples (*Watch*), are those too fast or too slow, and which mode do they want to try afterwards (D-158)? | A patient friend, 30 min | S |
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
 | **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos. Fun, or only complicated? Which would you miss? | 4 people | M |
@@ -76,6 +76,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
 | **NEW-18** | The Road in C# | `packages/game-engine/src/road.ts` with its tests, then the page (`roadpage.tsx`, `keepsakes.tsx`). The bots there already know a card that isn't in the deck (`Imagined.cs`). The Crown is left out of `bake.mjs` and `sounds.mjs` until then: take the two filters away, and give it a place in the other theme. Wait until TEST-16 says which keepsakes stay | L |
 | **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody, harder roads for those who have walked one, more keepsakes (`KEEPSAKES` in `road.ts`; measure with `tools/balance/road.ts each`) | M each |
+| **NEW-20** | The examples, the new lessons and the new Solo page in C# | Scenes and words are plain data (`SHOWCASES` in `packages/game-engine/src/showcases.ts`, `TRICK_LESSONS` and `BATTLE_LESSON` in `tutorial.ts`); `share.mjs` can write them as it does the other lessons. The hand is `tools/pixel-art/modes.mjs`. After TEST-4 and NEW-18 | L |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 

@@ -25,6 +25,7 @@ import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
+import { WatchButton } from './watch.tsx';
 import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx';
 import { Narrator } from './narrator.tsx';
 import { useTableKeys } from './tablekeys.ts';
@@ -144,6 +145,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
         Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
         back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
       </p>
+      <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><button className="try-lesson" onClick={() => onRules('tutorial', 'extreme')}>Try it with the Jester</button></div>
       <label>
         Your name
         <input value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
@@ -194,7 +196,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled, record }: {
+export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, example, disabled, record }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -213,6 +215,8 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   turnTitle?: boolean;
   /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt (see table.tsx). */
   coach?: Coach;
+  /** An example plays by itself: these buttons instead of the menu (see table.tsx). */
+  example?: ReactNode;
   disabled?: boolean;
 }) {
   useGameScreen();
@@ -231,7 +235,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   };
   const last = view.history.at(-1);
   const root = useRef<HTMLDivElement>(null);
-  useTableKeys(root, myTurn);
+  useTableKeys(root, myTurn, !example);
   const later = useTimers();
   const ended = view.phase === 'roundOver' || view.phase === 'gameOver';
   // A finished trick is held and swept to its winner, as at the other table. While its winner chooses a seal it stays: the
@@ -317,7 +321,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
         badges={[{ label: 'Sealed Fate', tips: [EXTREME_TIP] }]}
-        menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
+        menu={example ?? <GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
         <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Sealed Fate" roundKey={view.round} />
       </TopBar>

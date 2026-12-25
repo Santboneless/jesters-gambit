@@ -1,5 +1,6 @@
 // Solo mode: you against computer players, entirely in the browser (no server needed).
 import type { OpenRules } from './rules.tsx';
+import type { Twist } from './modes.ts';
 import { useEffect, useState } from 'react';
 import {
   applyAction,
@@ -16,6 +17,8 @@ import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, chosenRounds, 
 import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
 import { BOT_NAMES } from './botnames.ts';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
+import { ModeSign } from './modesign.tsx';
+import { WatchButton } from './watch.tsx';
 import { loadName } from './connection.ts';
 import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { GameTable } from './table.tsx';
@@ -44,8 +47,8 @@ function firstGame(): Solo {
   return { id: newGameId(), players, config, game: createGame({ players, config, seed: randomSeed() }), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
 }
 
-/** `onExit`: to the home page. `onBack`: to the solo page. `first`: starts with the first game instead of the settings. */
-export function SoloMode({ onExit, onBack, onRules, first = false }: { onExit: () => void; onBack: () => void; onRules: OpenRules; first?: boolean }) {
+/** `onExit`: to the home page. `onBack`: to the solo page. `first`: starts with the first game instead of the settings. `preset`: the settings open with this mode switched on. */
+export function SoloMode({ onExit, onBack, onRules, first = false, preset = null }: { onExit: () => void; onBack: () => void; onRules: OpenRules; first?: boolean; preset?: Twist | null }) {
   const [solo, setSolo] = useState<Solo | null>(() => (first ? firstGame() : null));
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -73,7 +76,7 @@ export function SoloMode({ onExit, onBack, onRules, first = false }: { onExit: (
 
   useStats(solo && { id: solo.id, against: 'bots', you: YOU, config: solo.config, history: solo.game.history, won: solo.game.phase === 'gameOver' ? gameWinner(solo.game) === YOU : null });
 
-  if (!solo || !game) return <SoloSetup onStart={setSolo} onBack={onBack} onRules={onRules} />;
+  if (!solo || !game) return <SoloSetup onStart={setSolo} onBack={onBack} onRules={onRules} preset={preset} />;
 
   const view = getPlayerView(game, YOU);
   const act = (a: ClientAction) => {
@@ -132,14 +135,14 @@ export function SoloMode({ onExit, onBack, onRules, first = false }: { onExit: (
   );
 }
 
-function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; onBack: () => void; onRules: OpenRules }) {
+function SoloSetup({ onStart, onBack, onRules, preset }: { onStart: (s: Solo) => void; onBack: () => void; onRules: OpenRules; preset: Twist | null }) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   /** Additional option: 7 to 12 players (expanded mode); null = the opponents chosen above (3–6 players). */
-  const [bigTable, setBigTable] = useState<number | null>(null);
+  const [bigTable, setBigTable] = useState<number | null>(preset?.seats ?? null);
   const [level, setLevel] = useState<BotLevel>('medium');
-  const [settings, setSettings] = useState<GameSettings>(DEFAULT_SETTINGS);
+  const [settings, setSettings] = useState<GameSettings>(() => ({ ...DEFAULT_SETTINGS, ...preset?.set }));
   const [error, setError] = useState<string | null>(null);
   const count = bigTable ?? bots + 1;
   const botCount = count - 1;
@@ -211,7 +214,7 @@ function SoloSetup({ onStart, onBack, onRules }: { onStart: (s: Solo) => void; o
             </label>
             <OptionFields settings={s} onChange={change} playerCount={count} />
             <div className="exp-game">
-              <b>Sealed Fate</b>
+              <b><ModeSign id="extreme" /> Sealed Fate <WatchButton id="extreme" of="Sealed Fate" /></b>
               <span className="muted small">A different game: predict your tricks by colour with seals; the fewest points win. 3 to 5 players.</span>
               <button onClick={() => (location.hash = 'extreme')}>Play Sealed Fate instead</button>
             </div>

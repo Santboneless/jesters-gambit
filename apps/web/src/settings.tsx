@@ -6,8 +6,12 @@ import type { KeyboardEvent, ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
 import { chosenRounds, deckOptions, gameLengths, gameMinutes } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
+import type { ModeId } from '@wizard/game-engine';
 import { fromController } from './keys.ts';
 import { say } from './art/theme.ts';
+import { ModeSign } from './modesign.tsx';
+import { TWISTS } from './modes.ts';
+import { WatchButton } from './watch.tsx';
 
 type Props = {
   settings: GameSettings;
@@ -15,16 +19,19 @@ type Props = {
   onChange?: (patch: Partial<GameSettings>) => void;
 };
 
-function RuleToggle(props: { checked: boolean; disabled: boolean; onChange: (v: boolean) => void; title: string; on: string; off: string }) {
-  return (
+/** `mode`: one of the modes that have a sign and an example (D-158). */
+function RuleToggle({ mode, ...props }: { mode?: ModeId; checked: boolean; disabled: boolean; onChange: (v: boolean) => void; title: string; on: string; off: string }) {
+  const row = (
     <label className={`rule-toggle ${props.checked ? 'on' : ''}`}>
       <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
+      {mode && <ModeSign id={mode} />}
       <span className="rule-text">
         <b>{say(props.title)}</b>
         <span className="rule-desc">{say(props.checked ? props.on : props.off)}</span>
       </span>
     </label>
   );
+  return mode ? <div className="mode-row">{row}<WatchButton id={mode} of={props.title} /></div> : row;
 }
 
 /** A number to type in; empty means the usual one. Too low becomes the lowest, too high the highest (D-103). */
@@ -152,6 +159,7 @@ export function OptionsPanel({ active, forceOpen = false, onRules, children }: {
         {active.length > 0 && <span className="exp-count">{active.length} on</span>}
       </button>
       {!open && active.length > 0 && <p className="exp-summary">{active.join(' · ')}</p>}
+      {!open && active.length === 0 && <p className="exp-signs" aria-hidden="true">{TWISTS.map((t) => <ModeSign key={t.id} id={t.id} />)}<ModeSign id="extreme" /></p>}
       {open && (
         <div className="exp-body" id={id}>
           <p className="muted small">
@@ -194,6 +202,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         <legend>Game modes</legend>
         <RuleToggle
           title="The Jester's wheel"
+          mode="wheel"
           checked={s.wild}
           disabled={ro}
           onChange={(v) => set({ wild: v })}
@@ -202,6 +211,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         />
         <RuleToggle
           title="Half-blind bidding"
+          mode="halfblind"
           checked={s.halfBlind}
           disabled={ro}
           onChange={(v) => set({ halfBlind: v })}
@@ -210,6 +220,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         />
         <RuleToggle
           title="Teams"
+          mode="teams"
           checked={s.teams}
           disabled={ro}
           onChange={(v) => set({ teams: v })}
@@ -218,6 +229,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         />
         <RuleToggle
           title="Side bets"
+          mode="sidebets"
           checked={s.sideBets}
           disabled={ro}
           onChange={(v) => set({ sideBets: v })}
@@ -226,6 +238,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         />
         <RuleToggle
           title="Double-edged sword"
+          mode="sword"
           checked={s.doubleEdge}
           disabled={ro}
           onChange={(v) => set({ doubleEdge: v })}
@@ -244,6 +257,7 @@ export function OptionFields({ settings: s, onChange, playerCount }: Props & { p
         )}
         <RuleToggle
           title="Absolute chaos"
+          mode="chaos"
           checked={s.chaos}
           disabled={ro}
           onChange={(v) => set({ chaos: v })}

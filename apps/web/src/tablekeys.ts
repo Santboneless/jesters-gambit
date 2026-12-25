@@ -12,7 +12,8 @@ const ROW = '.duel-picks, .xpick, .sb-row, .row, .hand, .powers';
 /** Two digits typed within this time are one number (12). */
 const TYPING_MS = 900;
 
-export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolean): void {
+/** `on`: not in an example that plays by itself, where the same keys stop it and move it on (showcase.tsx). */
+export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolean, on = true): void {
   const all = (sel: string) => [...(root.current?.querySelectorAll<HTMLElement>(sel) ?? [])].filter(ready);
   const main = (): HTMLElement[] => {
     for (const sel of MOVES) {
@@ -74,14 +75,14 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
       const at = chosen();
       return powers.length ? choose(powers[(at ? powers.indexOf(at) + 1 : 0) % powers.length]) : false;
     },
-  });
+  }, { on });
 
   // The button you pressed disappears with your move, so the focus would fall back to the page, and you'd have to start
   // from the top every turn (D02). For keyboard players it goes to the first possible move whenever it is lost (on the
   // page itself, or on a button that just got locked, e.g. during the deal). Focus you put somewhere yourself (another
   // bid or card, header buttons, sound menu, score sheet) is left alone.
   useEffect(() => {
-    if (!usingKeyboard() || !myTurn) return;
+    if (!usingKeyboard() || !myTurn || !on) return;
     const active = document.activeElement;
     if (active && active !== document.body && !(active as HTMLButtonElement).disabled) return;
     // Still locked (dealing, trick on the table): nothing is found, and the unlock draws again.

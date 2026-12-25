@@ -1,26 +1,9 @@
-/* The daily deal and the weekly challenge (daily.tsx). On the solo page it is one of two small panels under the two big ones (the other: the Road). */
+/* The daily deal and the weekly challenge (daily.tsx, dailypanel.tsx). On the solo page each has one of the smaller panels. */
 .panel.choice.solo-small { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-.panel.choice.solo-small > button, .daily-buttons { margin-top: auto; }
-/* Today's deal and this week's: side by side, or one below the other where that is too narrow. */
-.daily-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.panel.choice .daily-buttons > button { flex: 1 1 auto; min-width: 42%; padding-inline: 4px; font-size: 22px; min-height: 52px; }
-.panel.choice .daily-buttons > :first-child { flex-grow: 99; } /* the wider one is the one that the arrows reach from above */
+.panel.choice.solo-small > button { margin-top: auto; }
 .solo-small p > span { display: block; }
 .daily-date { font-size: var(--fs-m); font-weight: 600; color: var(--muted); }
 .daily-streak { color: var(--muted); }
-/* Laptops: closer together, and smaller cards in the panels above, so that the whole page fits down to "Back". */
-@media (min-width: 641px) and (max-height: 800px) {
-  .solo-menu { gap: var(--sp-3); }
-  .solo-menu .setup-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 0 var(--sp-4); }
-  .solo-menu .choices { row-gap: var(--sp-3); }
-  .solo-menu .panel.choice:not(.solo-small) { gap: var(--sp-2); padding: var(--sp-3) var(--sp-4) var(--sp-4); }
-  .panel.choice.solo-small { padding-bottom: var(--sp-3); }
-  .solo-menu .panel.choice > button, .solo-menu .panel.choice .daily-buttons > button { min-height: 44px; padding-block: 4px; }
-  .solo-menu .panel.choice .daily-buttons > button { font-size: 20px; }
-  .solo-menu .card-fan { min-height: 104px; }
-  .solo-menu .card-fan .cardwrap { zoom: 0.44; }
-  .solo-menu .setup-actions { padding: 6px 0; }
-}
 
 /* After the game: the text as it will be sent, with the results; its button stands with the others. */
 .daily-end { display: grid; justify-items: center; gap: var(--sp-2); text-align: center; }

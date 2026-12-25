@@ -34,7 +34,18 @@ button.offer {
 .offer-text { font-size: 18px; line-height: 1.25; }
 button.offer.treasure { background: #fff3cf; box-shadow: inset 0 0 0 3px var(--gold), var(--shadow-drop-s); }
 button.offer:hover, button.offer:focus-visible { translate: 0 -3px; }
+button.offer:hover:not(:disabled) { background: #fff6dd; }
 
+.jester-says { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; width: min(760px, 100%); }
+.jester-says .coach-say { position: relative; margin: 0; padding: 10px 16px; font-size: 20px; line-height: 1.3; text-align: left; background: #fffaf0; border: 3px solid var(--ink); }
+/* Small windows: what you choose from is more important than what he says about it. */
+@media (max-width: 640px), (max-height: 420px) {
+  .jester-says { grid-template-columns: auto minmax(0, 1fr); gap: 10px; }
+  .jester-says .coach-face { grid-area: 1 / 1; width: 34px; height: 34px; }
+  .jester-says .coach-say { grid-area: 1 / 2; padding: 4px 10px 5px; font-size: 16px; line-height: 1.2; }
+  .jester-says .coach-say::before, .jester-says .coach-say::after { display: none; }
+  .life-line { white-space: nowrap; }
+}
 .road-start-panel { display: grid; gap: var(--sp-3); }
 .finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
 button.tip-chip.keep.treasure { background: #fff3cf; border-color: #a3621b; }

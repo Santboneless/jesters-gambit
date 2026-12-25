@@ -40,7 +40,9 @@ import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { Summon } from './summon.tsx';
+import { WatchButton } from './watch.tsx';
 import { GameTable } from './table.tsx';
+import type { Coach } from './table.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
@@ -198,6 +200,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
           {story ? (all ? story.after : story.before) : all ? 'The Jester was only the messenger. The one who dealt the first card has taken his seat.'
             : 'The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.'}
         </p>
+        <div className="row"><WatchButton id="story">Watch a battle</WatchButton><button className="try-lesson" onClick={() => onRules('tutorial', 'battle')}>Your first boss, with the Jester</button></div>
       </header>
       <LevelPicker level={level} onChange={setLevel} />
       <ol className="boss-grid">
@@ -392,7 +395,7 @@ export type RoadParts = {
 };
 
 /** The table of a battle as it stands, for the story and for the Road, which keep their battles in their own ways. */
-export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, note, end, run, road, onRules }: {
+export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, note, end, run, road, onRules, coach, disabled, foot, example }: {
   boss: Boss; level: Difficulty;
   /** Of this battle, for the statistics. */
   id: string;
@@ -409,11 +412,16 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
   run?: number;
   road?: RoadParts;
   onRules: OpenRules;
+  /** A lesson or an example (D-158): the Jester speaks, nothing counts, and `foot` stands below the results of the round. */
+  coach?: Coach;
+  disabled?: boolean;
+  foot?: ReactNode;
+  example?: ReactNode;
 }) {
   const diceWinner = dice ? (game.duel?.winner ?? null) : null;
   const battle = road?.battle ?? battleState(boss, game.history, diceWinner);
   const over = battle.winner !== null;
-  useStats({ id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
+  useStats(coach ? null : { id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
 
   // The names go with the look, also when it is changed during the battle.
   const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
@@ -435,7 +443,9 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       view={view}
       onAction={onAction}
       error={error}
-      record={{ id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
+      {...(coach ? { coach, ...(example ? { example } : {}) } : {})}
+      disabled={disabled ?? false}
+      record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{ ...menu, onRules: () => onRules('base'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
       banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
@@ -446,12 +456,12 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       aloud={`Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`}
       resultNote={road?.result ?? <Damage battle={battle} boss={boss} />}
       {...(road ? { beside: road.beside, ...(road.open ? { open: road.open } : {}), endless: true } : {})}
-      roundOverExtra={road?.next ??
+      roundOverExtra={foot ?? road?.next ??
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
           Next round: deal {game.round + 1} cards
         </button>
       }
-      gameOverExtra={end}
+      gameOverExtra={foot ?? end}
     />
     </>
   );

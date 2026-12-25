@@ -234,7 +234,7 @@ moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stan
 
 ## How to play (D-093)
 
-One long page (`rules.tsx`, `rules.css`): the seven lessons, the ten chapters of the rules, the additional modes. On the left a list
+One long page (`rules.tsx`, `rules.css`): the seven lessons and four short ones for later (D-158), the chapters of the rules, the ways to play, the additional modes. On the left a list
 that stays where it is: a button for every chapter, the one you are reading marked. Phones: a bar at the top with the name of the
 chapter, and the list slides in from the left. A chapter that has a lesson has a "Try it" button; after the lesson you are back in
 that chapter. `onRules(page, lesson?)` opens it at a chapter, or starts a lesson at once.
@@ -246,6 +246,15 @@ only explains. The bubble has a minimum height, so the table doesn't jump betwee
 characters (tested), about six lines on a phone. He points with gold: an outline that pulses on a card, an arrow at a bid or
 the trump chip. A move he doesn't accept shakes the bubble and turns it pink, and the text says why. While he talks, a finished
 trick stays on the table. The turn wheel and the prompt are only back in the last scene, where the player is on their own.
+
+## Examples that play by themselves (D-158)
+
+`showcases.ts` in the engine is a list of scenes: the cards everybody has, and one beat after the other, either words of the Jester
+(with a card, a bid or a player to point at) or a move. `showcase.tsx` plays them at the real table, so an example always looks like
+the game of today, in the theme of whoever watches. The hand glides to what it presses, waits a moment, presses; with less motion it
+is simply there. How long words stay depends on their length (`think`, `pause`, as in the tutorial). A new example: a scene in
+`showcases.ts`, the tests say what is wrong with it, and a `WatchButton` where the question comes up. The modes with their signs, names and one
+sentence each are in `modes.ts`; the signs and the hand are drawn in `tools/pixel-art/modes.mjs`.
 
 ## Trump and the card that is ahead (D-080, D-081)
 

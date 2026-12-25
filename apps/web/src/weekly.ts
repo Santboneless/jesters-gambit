@@ -1,7 +1,7 @@
 // The weekly challenge (D-137): one game a week with odd rules, the same cards and bots for everybody. It is a daily deal
 // (daily.ts) with other rules: a week is named by its Monday, and moves, bots' dice and result are kept in the same way.
 // Pure (test/weekly.test.ts); on the screen it is daily.tsx, too.
-import type { ConfigOptions, Modifiers } from '@wizard/game-engine';
+import type { ConfigOptions, Modifiers, ShowId } from '@wizard/game-engine';
 import { cardsText, dayLabel, daysBefore, dealToPlay, newTable, resume } from './daily.ts';
 import type { Daily, SavedDay, SavedDays } from './daily.ts';
 
@@ -84,6 +84,11 @@ export function weekLabel(monday: string): string {
   const [first, last] = [dayLabel(monday), dayLabel(daysBefore(monday, -6))];
   const [day, month] = first.split(' ');
   return `${last.endsWith(month!) ? day : first} to ${last}`;
+}
+/** The examples that show what is odd this week (D-158). */
+export function showsOf({ rules }: Mix): ShowId[] {
+  const m = rules.modifiers;
+  return [m?.wild && 'wheel', m?.halfBlind && 'halfblind', m?.sideBets && 'sidebets', m?.doubleEdge && 'sword', m?.chaos && 'chaos', rules.extraSuits && 'big'].filter((x): x is ShowId => !!x);
 }
 /** "Side bets and chaos" */
 export const mixTitle = (m: Mix): string => m.name[0]!.toUpperCase() + m.name.slice(1);

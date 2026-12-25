@@ -1,29 +1,34 @@
 // The tutorial (D-078): the lessons of packages/game-engine/src/tutorial.ts at the real table, with the Jester as the
 // teacher. It opens from "How to play" (rules.tsx) and runs entirely in the browser, also on top of a lobby or a game.
 import { useEffect, useRef, useState } from 'react';
-import { LESSONS, MODE_LESSONS, answerTo, applyAction, cardsPlayedThisRound, chooseBotMove, currentPlayerId, freeAdvice, getExtremeView, getPlayerView, goodMoves, isExtreme, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '@wizard/game-engine';
+import { BATTLE_LESSON, LESSONS, MODE_LESSONS, TRICK_LESSONS, answerTo, bossAt, bossById, applyAction, cardsPlayedThisRound, chooseBotMove, currentPlayerId, freeAdvice, getExtremeView, getPlayerView, goodMoves, isExtreme, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '@wizard/game-engine';
 import type { ExtremeBotMove, ExtremeLesson, GameState, Lesson, LessonGame, LessonMove } from '@wizard/game-engine';
 import { BOT_DELAY, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
+import { activeLook, inCostume } from './art/theme.ts';
+import { aboutBoss } from './bossname.ts';
 import { ExtremeTable } from './extreme.tsx';
+import { Later, PARTS } from './later.tsx';
 import { GameTable } from './table.tsx';
 import type { Coach } from './table.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { markDone } from './lessons.ts';
 
 const YOU = 'you';
+/** Lessons that stand alone (D-158). */
+const ALONE: readonly Lesson[] = [...TRICK_LESSONS, BATTLE_LESSON];
 
 /** One lesson at the table, by its id: one of the seven (the next one follows), or the lesson of an additional mode. */
 export function TutorialGame({ id, onLesson, onClose, onPlay }: { id: string; onLesson: (lesson: string) => void; onClose: () => void; /** To a first game, where nothing else is waiting. */ onPlay?: () => void }) {
   const [again, setAgain] = useState(0);
   const at = LESSONS.findIndex((l) => l.id === id);
   const mode = MODE_LESSONS.findIndex((l) => l.id === id);
-  const lesson = LESSONS[at] ?? MODE_LESSONS[mode]!;
+  const lesson = LESSONS[at] ?? MODE_LESSONS[mode] ?? ALONE.find((l) => l.id === id)!;
   const finish = (then = onClose) => {
     markDone(lesson.id);
     // A mode with two lessons has them one after the other.
     const more = MODE_LESSONS[mode + 1];
-    const next = at >= 0 ? LESSONS[at + 1] : more?.mode === MODE_LESSONS[mode]!.mode ? more : undefined;
+    const next = at >= 0 ? LESSONS[at + 1] : mode >= 0 && more?.mode === MODE_LESSONS[mode]!.mode ? more : undefined;
     if (next) onLesson(next.id);
     else then();
   };
@@ -34,7 +39,7 @@ export function TutorialGame({ id, onLesson, onClose, onPlay }: { id: string; on
  * How long after a move the Jester begins to speak. Short, because his words take their time (D-099): the card lands and
  * the trick ends while he says the first of them. Until then his last words stay.
  */
-function pause(g: LessonGame, first: boolean): number {
+export function pause(g: LessonGame, first: boolean): number {
   if (first) return !isExtreme(g) && g.wild ? 700 : 0; // the wheel's rule is announced meanwhile
   // The results come when the last trick is gone; a Sorcerer takes longer.
   if (g.phase === 'roundOver') return !isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 2300 : 1500;
@@ -47,7 +52,7 @@ function pause(g: LessonGame, first: boolean): number {
   return trickOver ? 650 : 450;
 }
 /** How long the others think. A table full of them doesn't take longer. */
-function think(g: LessonGame): number {
+export function think(g: LessonGame): number {
   if (!isExtreme(g)) return botDelay(g) * (g.players.length > 4 ? 0.55 : 1);
   return g.phase !== 'playing' ? BOT_DELAY.bid : g.currentTrick.length === 0 && g.lastTrick ? BOT_DELAY.play + BOT_DELAY.afterTrick : BOT_DELAY.play;
 }
@@ -147,6 +152,20 @@ function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { le
     onMainMenu: onClose,
     onOpenChange: setPaused,
   };
+  // At a boss's table: the same, with both lives above it.
+  if ('boss' in lesson && lesson.boss && !isExtreme(game)) {
+    coach.text = aboutBoss(lesson.boss, coach.text);
+    const boss = inCostume(bossAt(bossById(lesson.boss), 'medium'), activeLook());
+    // (The table of a boss comes only now, D-107: "How to play" does without it.)
+    return (
+      <Later part={PARTS.story} onBack={onClose}>
+        {(m) => (
+          <m.BattleView boss={boss} level="medium" id="lesson" game={game} dice={false} error={null} onAction={act} onNextRound={() => {}} disabled={!yours}
+            coach={coach} foot={<></>} end={null} onRules={() => {}} menu={{ ...menu, onOpenChange: setPaused }} />
+        )}
+      </Later>
+    );
+  }
   if (isExtreme(game)) return <ExtremeTable view={getExtremeView(game, YOU)} onAction={act} disabled={!yours} coach={coach} error={null} menu={menu} />;
   return (
     <GameTable

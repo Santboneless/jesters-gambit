@@ -1,12 +1,11 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
 import type { OpenRules } from './rules.tsx';
-import { CardFan } from './cardfan.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
-import { desktop } from './platform.ts';
+import { desktop, storage } from './platform.ts';
 import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
@@ -19,6 +18,7 @@ import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
+import { HOME_SIGNS } from './art/homesigns.ts';
 import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
@@ -36,11 +36,12 @@ const SHOWCASE: Card[] = [
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
-const SOLO_CARDS: Card[] = [
-  { id: 'solo-goblin', kind: 'number', suit: 'clubs', rank: 2 },
-  { id: 'solo-jester', kind: 'jester' },
-  { id: 'solo-dragon', kind: 'number', suit: 'hearts', rank: 13 },
-];
+/** What a new game mode is worth if nobody finds it: these are one click away (D-158). Their pages are the words after "#". */
+const STRAIGHT = [
+  { id: 'road', name: 'The Road', line: 'Ten bosses, one life' },
+  { id: 'daily', name: 'Daily deal', line: 'The same cards for everybody' },
+  { id: 'weekly', name: 'Weekly challenge', line: 'One game with odd rules' },
+] as const;
 
 /** If the table can't be loaded (later.tsx). */
 const SEAT = 'Your seat at the table is kept.';
@@ -473,9 +474,13 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
       <div className="choices">
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Nine bosses, free play against bots, and a new deal every day.</p>
-          <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
+          <p className="muted">Nine bosses, free play against bots with seven twists, and more:</p>
           <button className="primary" onClick={onSolo}>Play solo</button>
+          <ul className="straight-to" aria-label="Straight to">
+            {STRAIGHT.map(({ id, name, line }) => (
+              <li key={id}><button onClick={() => (location.hash = id)}><Sprite rows={HOME_SIGNS[id]} /><span><b>{name}{id === 'road' && !storage.get('jg-road') && <> <span className="new-tag">New</span></>}</b><span className="muted">{line}</span></span></button></li>
+            ))}
+          </ul>
         </section>
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>

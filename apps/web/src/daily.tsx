@@ -17,8 +17,10 @@ import { linkFrom, shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
 import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
-import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from './weekly.ts';
+import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, showsOf, weekCards, weekLabel, weekToPlay } from './weekly.ts';
 import { Modal } from './dialog.tsx';
+import { twist } from './modes.ts';
+import { WatchButton } from './watch.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { GameTable } from './table.tsx';
 import './daily.css';
@@ -124,6 +126,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
     ],
   };
   const extra = odd?.extra ?? [];
+  const shows = odd ? showsOf(odd) : [];
   const view = getPlayerView(game, YOU);
   const result = counts ? (over ? resultOf(game) : null) : (deal.load()[date]?.result ?? null);
   // After a game for fun, the text is still about the one that counted.
@@ -179,6 +182,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
       <Modal title={deal.name} className="odd-rules" onClose={() => setReading(false)}>
         <p>The same cards and bots for everybody from {deal.label(date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.</p>
         <TipList tips={[...extra, ...ruleBadges(view).flatMap((b) => b.tips)]} />
+        {shows.length > 0 && <div className="row center">{shows.map((id) => <WatchButton key={id} id={id}>Watch: {twist(id)!.name}</WatchButton>)}</div>}
         <div className="modal-actions"><button className="primary" data-autofocus onClick={() => setReading(false)}>Let's play</button></div>
       </Modal>
     )}

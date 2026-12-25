@@ -21,6 +21,7 @@ export const PARTS = {
   stats: part(() => import('./statspage.tsx')),
   table: part(() => import('./table.tsx')),
   rules: part(() => import('./rules.tsx')),
+  show: part(() => import('./showcase.tsx')),
   chat: part(() => import('./chat.tsx')),
   ranked: part(() => import('./ranked.tsx')),
 };
