@@ -32,6 +32,12 @@ jobs:
           curl -sSfLo b.zip https://github.com/libsdl-org/SDL_ttf/releases/download/release-2.22.0/SDL2_ttf-2.22.0-win32-x64.zip
           7z x -y a.zip SDL2.dll -oout && 7z x -y b.zip SDL2_ttf.dll -oout
           rm -f out/*.pdb; ls -la out; du -sh out
+      # The robot leaves out what belongs to a player's own computer (the save file's folder, less motion as Windows has it).
+      - name: It starts as it does for a player
+        run: |
+          export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
+          code=0; SDL_AUDIODRIVER=dummy timeout 10 ./out/JestersGambit.exe || code=$?
+          [ $code = 124 ] # still running after ten seconds, and only then stopped
       - name: It plays itself once through
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
@@ -61,6 +67,11 @@ jobs:
         with: { dotnet-version: 8.0.x }
       - run: sudo apt-get update -q && sudo apt-get install -qy libsdl2-2.0-0 libsdl2-ttf-2.0-0 xvfb clang zlib1g-dev
       - run: dotnet publish native/Game -c Release -r linux-x64 -o out && rm -f out/*.dbg && ls -la out
+      - name: It starts as it does for a player
+        run: |
+          export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/new-player"
+          code=0; SDL_AUDIODRIVER=dummy xvfb-run -a -s "-screen 0 1600x900x24" timeout 10 ./out/JestersGambit || code=$?
+          [ $code = 124 ]
       - name: It plays itself once through
         run: |
           export JESTERS_GAMBIT_DATA="$RUNNER_TEMP/save"
