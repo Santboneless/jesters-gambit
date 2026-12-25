@@ -42,6 +42,7 @@ export function App() {
   useEffect(() => {
     const onHash = () => setMode(location.hash);
     window.addEventListener('hashchange', onHash);
+    onHash(); // it may have changed between the first drawing and now
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
 
