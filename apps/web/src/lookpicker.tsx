@@ -1,6 +1,7 @@
 // The theme (D-084): the cards' cast with the table, page and tower that go with it. Everybody picks their own, on the
 // home page or in the game's menu, and can change it at any moment: the cards in play change with it.
 import { useEffect, useState } from 'react';
+import type { ComponentType } from 'react';
 import type { Card } from '@wizard/game-engine';
 import { PixelCard } from './art/PixelCard.tsx';
 import { LOOKS, PACKS, chosenLook, loadLook, setLook } from './art/theme.ts';
@@ -24,6 +25,13 @@ export function LookPicker({ onClose, back }: { onClose: () => void; /** In a ga
   const [worn, setWorn] = useState(chosenLook);
   const [failed, setFailed] = useState(false);
   const [, ready] = useState(0);
+  // The card backs and cloths (D-133) come after the themes. If they can't be loaded, the themes are still there.
+  const [Covers, setCovers] = useState<ComponentType | null>(null);
+  useEffect(() => {
+    let open = true;
+    import('./coverpicker.tsx').then((m) => { if (open) setCovers(() => m.CoverPicker); }, () => {});
+    return () => { open = false; };
+  }, []);
   // The previews need every look's drawings.
   useEffect(() => {
     let open = true;
@@ -48,6 +56,7 @@ export function LookPicker({ onClose, back }: { onClose: () => void; /** In a ga
         ))}
       </div>
       {failed && <p className="error" role="alert">That theme could not be loaded. Check your connection and try again.</p>}
+      {Covers && <Covers />}
       <div className="modal-actions">
         {back && <button onClick={back}>Back</button>}
         <button className="primary" onClick={onClose}>{back ? 'Resume game' : 'Done'}</button>
