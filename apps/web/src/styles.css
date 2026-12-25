@@ -954,7 +954,8 @@ button.look.on { border-color: var(--ink); box-shadow: 0 0 0 3px var(--gold), 0 
 .look .card-fan { min-height: 168px; }
 /* Card backs and tablecloths (D-133): a picture and a name; those still to earn are pressed into the parchment, like the achievements. */
 .look-picker { scroll-padding: 12px 0 92px; }
-.look-picker > .modal-actions { position: sticky; bottom: -22px; z-index: 5; margin: 0 -22px -22px; padding: 10px 22px 14px; background-color: var(--paper); border-top: 3px solid var(--edge); }
+.look-picker > .modal-actions { position: sticky; bottom: -22px; z-index: 5; margin: 0 -22px -22px; padding: 10px 22px 14px; background-color: var(--paper); background-image: var(--tex-speckle); background-size: 192px 192px; border-top: 3px solid var(--edge); }
+@media (max-height: 480px) { .look-picker > .modal-actions { padding: 6px 22px 8px; } }
 .covers h3 { margin: 0 0 var(--sp-2); font-size: 22px; }
 .covers > div { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(236px, 100%), 1fr)); gap: var(--sp-2) var(--sp-3); }
 button.cover {
@@ -1033,6 +1034,7 @@ button.tool { display: grid; place-items: center; width: 44px; min-height: 40px;
 body.in-game .sound-ctl { display: none; }
 @media (max-width: 640px) {
   .modal { padding: 16px 14px 18px; }
+  .look-picker > .modal-actions { bottom: -18px; margin: 0 -14px -18px; }
   .modal-title { font-size: 26px; }
   .bar-extra .menu-btn { font-size: 18px; min-height: 40px; padding: 6px 12px; }
 }

@@ -9,6 +9,7 @@ import type { LookId } from './art/theme.ts';
 import type { Grid } from './art/data.ts';
 import { Modal } from './dialog.tsx';
 import { play } from './fx/audio.ts';
+import { choose, nearest, onArrows, ready as canPress } from './keys.ts';
 
 const FAN: Card[] = [
   { id: 'look-11', kind: 'number', suit: 'hearts', rank: 11 },
@@ -16,6 +17,13 @@ const FAN: Card[] = [
   { id: 'look-13', kind: 'number', suit: 'spades', rank: 13 },
 ];
 const IDS = Object.keys(LOOKS) as LookId[];
+
+/** The arrows go from choice to choice, although the page is long enough to scroll: it follows. */
+const ARROWS = onArrows((a) => {
+  const at = document.activeElement;
+  if (!(at instanceof HTMLButtonElement)) return false;
+  choose(nearest(at, [...(at.closest('.look-picker')?.querySelectorAll('button') ?? [])].filter(canPress), a));
+});
 
 /** A painter's palette. */
 export const THEME_ICON: Grid = ["........................", "..........KKKK..........", ".......KKKLLLLKKK.......", ".....KKLLLbbbWWWLKK.....", "....KLLLLbbbbbWWWWWK....", "...KLLLWWbbbbbWccccWK...", "..KLLaaaWbbbbbWccccWWK..", "..KLaaaaaWbbbWWccccWWK..", ".KLLaaaaaWWWWWWccccWWwK.", ".KLLaaaaaWWWWWWWWWWWWwK.", ".KLWWaaaWWWWWWWWWWWWWwK.", ".KLWWWWWWWWWWWWWWWWWWwK.", ".KLWWWddWWWWWWWWwwWWwwK.", ".KLWWddddWWWWWwwwwKKwwK.", "..KWWddddWWWWwwwKK..KK..", "..KWWddddWWWWwwK........", "...KWWddWWWWWwK.........", "....KWWWWWWWWWK.........", ".....KKwWWWWwwK.........", ".......KKKwwwwKK........", "..........KKKK..........", "........................"];
@@ -42,7 +50,7 @@ export function LookPicker({ onClose, back }: { onClose: () => void; /** In a ga
     setLook(id).then(() => { setWorn(id); setFailed(false); play('page'); }, () => setFailed(true));
   };
   return (
-    <Modal title="Theme" onClose={onClose} className="look-picker wide">
+    <Modal title="Theme" onClose={onClose} className="look-picker wide" keys={ARROWS}>
       <p className="muted look-lead">Only you see your theme. Colours, numbers and rules are the same in all of them.</p>
       <div className="looks" role="radiogroup" aria-label="Theme">
         {IDS.map((id) => (
