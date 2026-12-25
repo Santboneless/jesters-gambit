@@ -35,7 +35,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [chromium, firefox, webkit]
-    # Playwright 1.56 has no browser builds for Ubuntu 26.04 (the new ubuntu-latest).
+    # Not ubuntu-latest: Playwright has browser builds for a new Ubuntu only some time later (1.56 had none for 26.04).
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4

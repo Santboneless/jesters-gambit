@@ -1806,7 +1806,7 @@ test('chat and emotes (C01): in the lobby and at the table, bubbles at the seat,
     await ben.getByLabel('Message', { exact: true }).fill(`spam ${i}`);
     await ben.getByLabel('Message', { exact: true }).press('Enter');
     if (await ben.getByText('Slow down a little').isVisible()) break;
-    await expect(ben.getByRole('log').getByText(`spam ${i}`).or(ben.getByText('Slow down a little'))).toBeVisible();
+    await expect(ben.getByRole('log').getByText(`spam ${i}`)).toBeVisible(); // also if it was not sent
   }
   await expect(ben.getByText('Slow down a little')).toBeVisible();
   await expect(ben.locator('.chat-log li.failed')).toContainText(/spam \d Not sent. Send again/); // not lost
