@@ -235,7 +235,7 @@ export function Rules({ onClose, page = 'tutorial', lesson: first }: { onClose: 
 
           <h2 className="guide-part" id="rules-base">The rules</h2>
           <p className="rules-lead">
-            A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right
+            A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right
             and you score; miss and you lose points.
           </p>
           {chosenLook() !== 'medieval' && (

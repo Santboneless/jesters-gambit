@@ -232,7 +232,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     ? ''
     : view.winnerTeam !== null && view.teamScores
       ? `${teamLabel(view, view.winnerTeam)} wins with ${view.teamScores[view.winnerTeam]} points`
-      : `${top.name} wins with ${top.score} points`;
+      : `${winsBy(top.name)} with ${top.score} points`;
 
   const dealing = usePulse(view.round, 1600, true);
 
@@ -551,6 +551,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
                   {b}
                 </button>
               ))}
+              {/* Lies over the grey numbers, so that nothing moves when it comes and goes (D-085). */}
+              {betIncomplete && !coach && <span className="bids-wait" role="status">Your side bet needs a number</span>}
             </div>
           )}
           {myTurn && view.phase === 'bidding' && forbiddenBid !== null && forbiddenBid >= 0 && forbiddenBid <= view.handSize && (
@@ -1037,6 +1039,9 @@ function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; i
   );
 }
 
+/** Whoever hasn't typed in a name is called "You". */
+const winsBy = (name: string): string => `${name} ${/^you$/i.test(name) ? 'win' : 'wins'}`;
+
 function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boolean; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
@@ -1080,7 +1085,7 @@ function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boo
       </table>
       {last.wild && <p className="muted small wheel-note">The Jester's wheel: {WILD_INFO[last.wild].name}. {last.wild === 'doublePoints' ? 'All points counted twice.' : ''}</p>}
       {view.phase === 'gameOver' && !plain && (
-        <p className="winner">{view.winnerTeam !== null ? `${teamLabel(view, view.winnerTeam)} wins!` : `${ranking[0]?.name} wins!`}</p>
+        <p className="winner">{view.winnerTeam !== null ? `${teamLabel(view, view.winnerTeam)} wins!` : `${winsBy(ranking[0]?.name ?? '')}!`}</p>
       )}
       {children}
     </div>

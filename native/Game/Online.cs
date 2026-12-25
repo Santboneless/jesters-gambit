@@ -295,13 +295,14 @@ public sealed class Lobby : OnlinePage {
         if (host && !room.Rules.Extreme && o.Rules(room.Rules) is { } mine && mine != (asked ?? room.Rules)) Ask(mine);
 
         // Whoever it waits for.
-        string[] late = [.. room.Players.Where(p => p.Bot is null && !p.Ready).Select(p => p.Name)];
+        string[] late = [.. room.Players.Where(p => p.Bot is null && !p.Ready && p.Id != me.Id).Select(p => p.Name)];
+        var yours = me.Ready ? "" : "Press \"I'm ready\" when you want to play. ";
         bool clash = room.Players.Any(p => p.NameTaken);
         int n = room.Players.Length;
         var problem = room.Rules.Extreme ? null : o.Problem;
         var wait = room.InGame ? "The game is running." : n < Setup.MinPlayers ? $"Waiting for at least {Setup.MinPlayers} players: send your friends the link, or let the host add bots."
             : problem is not null ? $"The game can't start like this. {problem}"
-            : clash ? "Two players have the same name; one of them must change it." : late.Length > 0 ? $"Waiting for {string.Join(", ", late)} to be ready." : host ? "Everyone is ready." : "Everyone is ready. Waiting for the host to start…";
+            : clash ? "Two players have the same name; one of them must change it." : late.Length > 0 ? $"{yours}Waiting for {string.Join(", ", late)} to be ready." : yours != "" ? yours.TrimEnd() : host ? "Everyone is ready." : "Everyone is ready. Waiting for the host to start…";
         if (Net.Error is not null) Wrong(Bottom - 62); else D.Text(D.Cut(wait, Wide, 18), X, Bottom - 62, 18, Muted);
         float at = X;
         if (host) {
