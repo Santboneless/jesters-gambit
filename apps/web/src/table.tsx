@@ -44,6 +44,8 @@ type Props = {
   gameOverExtra?: ReactNode;
   /** Boss battles: what the round or the battle came to, below the table of the results. */
   resultNote?: ReactNode;
+  /** At the end of a game, below everything it brought. */
+  endNote?: ReactNode;
   /** Whose game this is, for the achievements (D-131); without it nothing counts. */
   record?: GameRecord | null;
   error?: string | null;
@@ -56,7 +58,7 @@ type Props = {
   /** Boss battles: a strip under the top bar. `settled` is false while the round's last trick is still on the table. */
   banner?: (settled: boolean) => ReactNode;
   /** Boss battles: how it ended, instead of the winner on points. */
-  verdict?: { title: string; sub: string; won: boolean };
+  verdict?: { title: string; sub: string; won: boolean; /** What it brought: before the points, which don't decide here. */ note?: ReactNode };
   /** Boss battles: the boss's own rules, as chips in the top bar, and what comes first in the Rules pop-up. */
   house?: readonly Badge[];
   first?: readonly RuleTip[];
@@ -157,7 +159,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, turnTitle, banner, verdict, house, first, drawText, coach, record }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, house, first, drawText, coach, record }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
@@ -489,9 +491,12 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a dice duel' : ''}` : 'Scores are in'}
               look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
-          <RoundSummary view={view} plain={!!verdict}>
+          {verdict?.note}
+          {verdict && <NewAchievements {...news} />}
+          <RoundSummary view={view}>
             {view.phase !== 'duel' && resultNote}
-            {view.phase === 'gameOver' && <NewAchievements ids={news} />}
+            {view.phase === 'gameOver' && !verdict && <NewAchievements {...news} />}
+            {view.phase === 'gameOver' && endNote}
           </RoundSummary>
           {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
           {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
@@ -1045,7 +1050,7 @@ function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; i
   );
 }
 
-function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boolean; children?: ReactNode }) {
+function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
   const last = view.history.at(-1);
   if (!last) return null;
   const bets = last.sideBets && Object.keys(last.sideBets).length ? last.sideBets : null;
@@ -1087,9 +1092,6 @@ function RoundSummary({ view, plain, children }: { view: PlayerView; plain?: boo
         </tbody>
       </table>
       {last.wild && <p className="muted small wheel-note">The Jester's wheel: {WILD_INFO[last.wild].name}. {last.wild === 'doublePoints' ? 'All points counted twice.' : ''}</p>}
-      {view.phase === 'gameOver' && !plain && (
-        <p className="winner">{view.winnerTeam !== null ? `${teamLabel(view, view.winnerTeam)} wins!` : `${ranking[0]?.name} wins!`}</p>
-      )}
       {children}
     </div>
   );

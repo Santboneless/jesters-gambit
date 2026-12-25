@@ -91,10 +91,11 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
         Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos,
         and online rounds that a bot played for you while you were away.
       </p>
+      {/* Here and not beside Back: it is about the numbers above, not about the achievements below. */}
+      {!empty && <div className="row"><button className="danger" onClick={() => setAsking(true)}>Start from zero</button></div>}
       <AchievementList />
       <div className="row setup-actions">
         <button ref={back} onClick={onBack}>Back</button>
-        {!empty && <button className="danger" onClick={() => setAsking(true)}>Start from zero</button>}
       </div>
       {asking && (
         <ConfirmDialog

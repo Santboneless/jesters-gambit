@@ -425,14 +425,8 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       house={house}
       first={tips}
       drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
-      {...(over ? { verdict: won ? { won, title: 'Victory!', sub: `${boss.name} is beaten${by}` } : { won, title: 'Defeated', sub: `${boss.name} wins this time${by}` } } : {})}
-      resultNote={
-        <div className="battle-end">
-          <Damage battle={battle} boss={boss} />
-          {over && won && <Stars n={battleStars(battle)} />}
-          {over && note}
-        </div>
-      }
+      {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: (won || note) && <div className="battle-end">{won && <Stars n={battleStars(battle)} />}{note}</div> } } : {})}
+      resultNote={<Damage battle={battle} boss={boss} />}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
           Next round: deal {game.round + 1} cards

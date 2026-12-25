@@ -78,6 +78,9 @@ test('the last card of a won game: the notice comes with the results, once, and 
   await expect(page.getByRole('dialog').or(page.locator('.overlay-panel')).filter({ has: notice(page) })).toContainText('Game over');
   await expect(notice(page).getByRole('listitem')).toHaveCount(3);
   for (const id of ['start', 'win', 'clean'] as const) await expect(notice(page)).toContainText(nameOf(id));
+  // What it is, in words that everybody sees, and what can be put on now (D-133).
+  await expect(notice(page).getByRole('heading', { name: 'New achievements' })).toBeVisible();
+  await expect(notice(page)).toContainText('New under Theme: card back “The crown”, card back “Day and night”');
   const before = await kept(page);
   const news = Object.keys(before.have);
   expect(news).toContain('daily');
@@ -223,7 +226,9 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     }
     const down = () => (by === 'keyboard' ? page.keyboard.press('ArrowDown') : pad(13));
     const back = page.getByRole('button', { name: 'Back', exact: true });
-    for (let i = 0; i < 80 && !(await back.evaluate((b) => b === document.activeElement)); i++) await down();
+    // Back is always in sight, and a controller chooses it at once: the arrows have to move the page all the same.
+    const there = () => page.evaluate(() => document.activeElement?.textContent === 'Back' && document.querySelector('[data-id="rival"]')!.getBoundingClientRect().bottom < document.querySelector('.setup-actions')!.getBoundingClientRect().top);
+    for (let i = 0; i < 80 && !(await there()); i++) await down();
     await expect(back, by).toBeFocused();
     await expect(plate(page, 'rival'), by).toBeInViewport();
     await (by === 'keyboard' ? page.keyboard.press('Enter') : pad(0));

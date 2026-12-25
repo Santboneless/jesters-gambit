@@ -23,10 +23,15 @@ export const desktop: DesktopBridge | null = typeof window === 'undefined' ? nul
 
 /** In the program: the save file, kept in memory. In a browser: the browser's storage (it can be missing, in a private window). */
 const file = desktop && new Map(Object.entries(desktop.saved));
+/** What the browser would not take (storage full or forbidden) lasts as long as the page, unless another tab writes something newer over `was`. */
+const unsaved = new Map<string, { value: string; was: string | null }>();
+const read = (key: string): string | null => { try { return localStorage.getItem(key); } catch { return null; } };
 export const storage = {
   get(key: string): string | null {
     if (file) return file.get(key) ?? null;
-    try { return localStorage.getItem(key); } catch { return null; }
+    const there = read(key);
+    const here = unsaved.get(key);
+    return here && here.was === there ? here.value : there;
   },
   set(key: string, value: string): void {
     if (file) {
@@ -35,13 +40,19 @@ export const storage = {
       desktop!.save(key, value);
       return;
     }
-    try { localStorage.setItem(key, value); } catch { /* until the page is closed */ }
+    try {
+      localStorage.setItem(key, value);
+      unsaved.delete(key);
+    } catch {
+      unsaved.set(key, { value, was: read(key) });
+    }
   },
   remove(key: string): void {
     if (file) {
       if (file.delete(key)) desktop!.save(key, null);
       return;
     }
+    unsaved.delete(key);
     try { localStorage.removeItem(key); } catch { /* nothing was saved */ }
   },
 };

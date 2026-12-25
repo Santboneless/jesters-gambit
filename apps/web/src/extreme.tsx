@@ -365,7 +365,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 ))}
               </tbody>
             </table>
-            {view.phase === 'gameOver' && <NewAchievements ids={news} />}
+            {view.phase === 'gameOver' && <NewAchievements {...news} />}
           </div>
         </TableOverlay>
       )}

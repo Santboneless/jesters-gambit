@@ -195,13 +195,15 @@ for (const look of ['medieval', 'clockwork']) {
   });
 }
 
-test('where nothing can be saved, a run still goes on from boss to boss', async ({ browser }) => {
+for (const older of [false, true]) test(`where nothing can be saved, a run still goes on from boss to boss${older ? ', also over an older save' : ''}`, async ({ browser }) => {
   const ctx = await profile(browser, null, SEED);
-  await ctx.addInitScript(() => {
+  await ctx.addInitScript((older) => {
     const get = Storage.prototype.getItem;
+    // Storage that is full, with what was saved before; or no storage at all, as in some private windows.
+    if (older) localStorage.setItem('jg-bossrun', JSON.stringify({ run: null, best: { bosses: 4, points: 500 }, last: { bosses: 2, points: 90, began: 1 } }));
     Storage.prototype.setItem = function () { throw new Error('full'); };
-    Storage.prototype.getItem = function (k) { if (k === 'jg-bossrun') throw new Error('blocked'); return get.call(this, k); };
-  });
+    if (!older) Storage.prototype.getItem = function (k) { if (k === 'jg-bossrun') throw new Error('blocked'); return get.call(this, k); };
+  }, older);
   const page = await newPage(ctx);
   await button(page, 'Fight').click();
   // Played from the same seed here, because there is nothing to read in the page.
@@ -227,6 +229,13 @@ test('where nothing can be saved, a run still goes on from boss to boss', async 
   await button(page, 'Next boss').click();
   await button(page, 'Fight').click();
   await expect(page.locator('.battle-bar')).toContainText('Wanda');
+  // The page still knows all of it: the run, and the boss beaten in the story as well.
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await page.getByRole('dialog').getByRole('button', { name: /leave/i }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await expect(panel(page)).toContainText('This run: 1 boss');
+  await expect(page.getByRole('region', { name: 'Story mode' })).toContainText('1 of 9 beaten');
 });
 
 test('boss run by keyboard, with the entrances: a key skips each of them', async ({ browser }) => {
@@ -265,4 +274,20 @@ test('after the nine somebody else is waiting, and beating them all ends the run
   await expect(last.locator('.run-result')).toContainText('You have beaten them all: 10 bosses');
   await button(last, 'New run').click();
   await expect(last.getByRole('heading', { name: /^Grik/ })).toBeVisible();
+});
+
+test('the first win against a boss says which card back it brings, above the points; the next one says nothing', async ({ browser }) => {
+  // Against the witch, the second boss, up to the last card that is yours.
+  const run = Array.from({ length: 50 }, (_, i) => playOut({ ...startRun(NOTHING, 1, i + 1), bosses: 1, points: 90 }, true)).find((x) => !x.end.dice && battleOf(x.end).winner === 'you')!.before.run;
+  for (const beaten of [false, true]) {
+    const ctx = await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 1366, height: 650 } });
+    if (beaten) await ctx.addInitScript(() => localStorage.setItem('jg-bosses', JSON.stringify({ witch: { stars: { easy: 1 }, losses: 0 } })));
+    const page = await newPage(ctx);
+    await play(page, true);
+    await expect(page.locator('.run-result')).toBeInViewport({ ratio: 1 });
+    await expect(page.locator('.battle-end .stars')).toBeInViewport({ ratio: 1 });
+    if (beaten) await expect(page.getByText('Night moth')).toHaveCount(0);
+    else await expect(page.getByRole('region', { name: /^New/ })).toContainText('New under Theme: ');
+    if (!beaten) await expect(page.locator('.new-covers')).toContainText('card back “Night moth”');
+  }
 });
