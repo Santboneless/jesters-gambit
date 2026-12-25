@@ -125,8 +125,9 @@
   .overlay-panel:has(.chaos-cell, td.sb-cell) { flex-direction: column; gap: 5px; } /* wide tables: the buttons below, side by side */
   .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-body { align-self: auto; width: 100%; }
   .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-foot .row { flex-direction: row; }
-  .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; margin-bottom: 7px; /* its shadow lay on the stars */ }
+  .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; }
   .overlay-panel .ribbon-sub { font-size: 15px; }
+  .overlay-panel:has(.battle-end .stars) h2.ribbon { margin-bottom: 7px; } /* its shadow lay on the stars; only here, a table of 12 players needs the height */
   /* Life bars: name, bar and number on one line. */
   .battle-bar { gap: 4px 8px; }
   .life { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
