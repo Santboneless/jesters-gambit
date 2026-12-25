@@ -103,7 +103,7 @@ test('twelve players in six teams with every mode: on a small laptop the numbers
   }
 });
 
-for (const [w, h] of [[844, 390], [667, 331], [1280, 585]] as const) {
+for (const [w, h] of [[844, 390], [667, 331], [568, 320], [1280, 585]] as const) {
   test(`Sealed Fate with five at ${w} x ${h}: while you choose, everybody's seals are in sight`, async ({ browser }) => {
     let s = createExtremeGame({ players: seats(5), config: createExtremeConfig(5), seed: 3 });
     // In the second round Ana is the last to choose, and the others have all colours.
@@ -122,7 +122,8 @@ for (const [w, h] of [[844, 390], [667, 331], [1280, 585]] as const) {
     const seals = await boxes(page, '.xseat:not(.me) .xseal');
     expect(seals.length).toBeGreaterThanOrEqual(15); // some have become white ones
     for (const b of seals) expect(b.bottom <= question!.y + 1 || b.right <= question!.x || b.x >= question!.right, JSON.stringify([b, question])).toBe(true);
-    for (const button of await page.locator('.xpredict button').all()) await expect(button).toBeInViewport({ ratio: 1 });
+    // Not 1: Safari's engine counts in 64ths of a pixel, and says 0.9993 of a button that is there as a whole.
+    for (const button of await page.locator('.xpredict button').all()) await expect(button).toBeInViewport({ ratio: 0.995 });
     expect(await page.locator('.action-main').evaluate((e) => [e.scrollWidth - e.clientWidth, e.scrollHeight - e.clientHeight])).toEqual([0, 0]);
   });
 }
