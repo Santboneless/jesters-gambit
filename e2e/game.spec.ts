@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
-import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
+import type { Browser, BrowserContext, BrowserContextOptions, Page, Route } from '@playwright/test';
 import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
@@ -148,12 +148,19 @@ test('two players and a bot play online; the game survives a server crash', asyn
   await stopAutoplay(ben);
 });
 
-test('solo against bots on a phone: round 1, then "Next round"', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true }, SKIP);
+test('solo against bots on a phone: menus upright, the table sideways; round 1, then "Next round" (D-141)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' }, SKIP);
+  const turn = page.getByRole('heading', { name: 'Turn your phone sideways' });
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
+  await expect(turn).toBeHidden();
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  // Upright there is nothing but the request to turn it. Turning it is enough.
+  await expect(turn).toBeVisible();
+  expect(await page.evaluate(() => document.elementsFromPoint(innerWidth / 2, innerHeight - 40)[0]?.closest('.turn-phone') !== null)).toBe(true);
+  await page.setViewportSize({ width: 700, height: 320 });
+  await expect(turn).toBeHidden();
   await expect(page.getByText('Round 1 / 15')).toBeVisible();
 
   await autoplay(page, 2);
@@ -164,10 +171,11 @@ test('solo against bots on a phone: round 1, then "Next round"', async ({ browse
   await next.click();
   await expect(page.getByText('Round 2 / 15')).toBeVisible();
 
-  // Usable at 320 px: nothing sticks out sideways.
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
   expect(overflow).toBeLessThanOrEqual(0);
   await stopAutoplay(page);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await expect(turn).toBeVisible();
 });
 
 test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
@@ -178,7 +186,9 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
     return e && e !== document.body ? `${e.className}|${e.textContent?.trim()}|${e.disabled}` : '';
   });
 
-  // Tab to the start button and press Enter.
+  // Tab to the start button and press Enter. The page is a part of its own that is loaded first (later.tsx): twenty Tabs are
+  // pressed in less time than that can take, and on the empty page they lead nowhere.
+  await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
   for (let i = 0; i < 20 && !(await focused()).includes('Start: you vs'); i++) await page.keyboard.press('Tab');
   expect(await focused()).toContain('Start: you vs');
   await page.keyboard.press('Enter');
@@ -303,7 +313,8 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
 
 for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
   test(`the buttons at the top (D-098): scoreboard and sound have their own, and the Menu is short, at ${w}x${h}`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 1000 });
+    const touch = w === 844; // the other small one is a narrow window on a computer
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: touch });
     await page.goto(`${server.url}/#free`);
     await page.getByRole('button', { name: /^Start: you vs/ }).click();
     const bar = page.locator('.topbar');
@@ -321,7 +332,7 @@ for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
     await panel.getByRole('checkbox', { name: 'Sound' }).check();
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('wizard.sound.v2')!).muted)).toBe(false);
     // On a phone with a finger (Playwright's Firefox sends no pointerdown for a mouse on a touch screen).
-    if (w < 1000) await page.touchscreen.tap(w / 2, h - 8);
+    if (touch) await page.touchscreen.tap(w / 2, h - 8);
     else await page.mouse.click(w / 2, h - 8);
     await expect(panel).toHaveCount(0);
 
@@ -335,14 +346,14 @@ for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
 }
 
 test('12 players on a phone: compact seats, and your move is on the first screen (X02)', async ({ browser }) => {
-  const page = await openPage(browser, { viewport: { width: 375, height: 812 }, hasTouch: true }, SKIP);
+  const page = await openPage(browser, { viewport: { width: 812, height: 375 }, hasTouch: true }, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
   await page.getByLabel('Big table', { exact: true }).selectOption('12');
   await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
   await expect(page.getByText('Round 1 / 10')).toBeVisible();
 
-  // Seats are chips with the score as text; the big shields are hidden.
+  // The plates are narrow, with the score as text; the big shields are hidden.
   const seats = page.getByRole('region', { name: 'Scoreboard' }).locator('.seat');
   await expect(seats).toHaveCount(12);
   await expect(seats.first().locator('.seat-score')).toBeVisible();
@@ -352,7 +363,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
   const bid = page.locator('.prompt button.bid').first();
   await expect(bid).toBeEnabled();
   const box = (await bid.boundingBox())!;
-  expect(box.y + box.height).toBeLessThanOrEqual(812);
+  expect(box.y + box.height).toBeLessThanOrEqual(375);
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
@@ -689,15 +700,15 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
   expect(errors).toEqual([]);
 });
 
-test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
+test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
   await page.getByRole('button', { name: 'Set up a game' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByRole('button', { name: 'Play Wizard Extreme instead' }).click();
-  // Wait for the Extreme setup: the solo setup has an "Opponents" list too.
-  await expect(page.getByRole('heading', { name: /^Wizard Extreme/ })).toBeVisible();
+  await page.getByRole('button', { name: 'Play Sealed Fate instead' }).click();
+  // Wait for the setup of Sealed Fate: the solo setup has an "Opponents" list too.
+  await expect(page.getByRole('heading', { name: /^Sealed Fate/ })).toBeVisible();
   await page.getByLabel('Opponents').selectOption('2');
   await expect(page.getByText('five colours of 1–9')).toBeVisible();
   await page.getByRole('button', { name: /^Start: you vs 2 bots/ }).click();
@@ -725,14 +736,14 @@ test('Wizard Extreme (EX1): from the solo setup, predict with seals, play a tric
   await expect(page.locator('.hand .cardbtn')).toHaveCount(14);
 });
 
-test('Wizard Extreme online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
+test('Sealed Fate online: the host picks the game, adds two bots and plays a trick', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.getByPlaceholder('e.g. Sam').fill('Ana');
   await page.getByRole('button', { name: 'Create room' }).click();
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  await page.getByText('Wizard Extreme (3–5 players)').click();
-  await expect(page.getByText('Wizard Extreme needs 3 to 5 players.')).toBeVisible();
+  await page.getByText('Sealed Fate (3–5 players)').click();
+  await expect(page.getByText('Sealed Fate needs 3 to 5 players.')).toBeVisible();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await page.getByRole('button', { name: 'Add medium bot' }).click();
   await expect(page.getByText('3 players: five colours of 1–9, 15 cards each · 6 rounds')).toBeVisible();
@@ -764,45 +775,51 @@ test('Wizard Extreme online: the host picks the game, adds two bots and plays a 
   await expect(page.locator('.hand .cardbtn')).toHaveCount(13);
 });
 
-/** Starts Wizard Extreme against bots, up to your prediction. */
+/** Starts Sealed Fate against bots, up to your prediction. */
 async function startExtreme(page: Page, bots: number) {
-  await page.goto(`${server.url}/#extreme`);
+  // Not again if it is there already: WebKit would load the page anew, and what the test has waited for would be gone.
+  if (page.url() !== `${server.url}/#extreme`) await page.goto(`${server.url}/#extreme`);
   await page.getByLabel('Opponents').selectOption(String(bots));
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.getByRole('group', { name: 'Your prediction' })).toBeVisible({ timeout: 30_000 });
 }
 
-test('Wizard Extreme: every trick is held, locked and swept to its winner, then the results come; all of it can be heard (D-106)', async ({ browser }) => {
+test('Sealed Fate: every trick is held, locked and swept to its winner, then the results come; all of it can be heard (D-106)', async ({ browser }) => {
   test.setTimeout(240_000);
   // Hardly faster, or not at all: a busy computer can stand still for longer than a sweep takes at SLOW, and WebKit without a
   // graphics card is the slowest of the three.
   const page = await openPage(browser, {}, browser.browserType().name() === 'webkit' ? 1 : 2);
+  // Playwright's WebKit for Windows is built without Web Audio: there is nothing to hear there, only to see. (On Linux, in CI, it has it.)
+  const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
   // Writes down which recordings are started (the browser itself is muted), and looks at every single frame.
-  await page.addInitScript(() => {
+  await page.addInitScript((sounds) => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: false, musicVolume: 0.6 }));
     const w = window as unknown as { __loaded: number; __heard: string[]; __wrong: string[]; __swept: Set<string>; __ended: Set<string> };
     Object.assign(w, { __loaded: 0, __heard: [], __wrong: [], __swept: new Set(), __ended: new Set() });
     const names = new WeakMap<object, string>();
-    const load = Response.prototype.arrayBuffer;
-    Response.prototype.arrayBuffer = async function () {
-      const data = await load.call(this);
-      names.set(data, this.url.replace(/.*\/|(-\d)?\.mp3$/g, ''));
-      return data;
-    };
-    const decode = AudioContext.prototype.decodeAudioData;
-    AudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
-      const name = names.get(data);
-      const sound = await decode.call(this, data);
-      if (name) names.set(sound, name);
-      w.__loaded++;
-      return sound;
-    };
-    const start = AudioBufferSourceNode.prototype.start;
-    AudioBufferSourceNode.prototype.start = function (...at: [number?, number?]) {
-      const name = this.buffer && names.get(this.buffer);
-      if (name) w.__heard.push(name);
-      start.apply(this, at);
-    };
+    if (sounds) listen();
+    function listen() {
+      const load = Response.prototype.arrayBuffer;
+      Response.prototype.arrayBuffer = async function () {
+        const data = await load.call(this);
+        names.set(data, this.url.replace(/.*\/|(-\d)?\.mp3$/g, ''));
+        return data;
+      };
+      const decode = AudioContext.prototype.decodeAudioData;
+      AudioContext.prototype.decodeAudioData = async function (data: ArrayBuffer) {
+        const name = names.get(data);
+        const sound = await decode.call(this, data);
+        if (name) names.set(sound, name);
+        w.__loaded++;
+        return sound;
+      };
+      const start = AudioBufferSourceNode.prototype.start;
+      AudioBufferSourceNode.prototype.start = function (...at: [number?, number?]) {
+        const name = this.buffer && names.get(this.buffer);
+        if (name) w.__heard.push(name);
+        start.apply(this, at);
+      };
+    }
     const look = () => {
       requestAnimationFrame(look);
       const cards = [...document.querySelectorAll<HTMLElement>('.trick figure')].map((c) => c.dataset['card']).join();
@@ -818,12 +835,12 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
       const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards.sweep figure')].map((c) => c.dataset['card']).join();
       if (cards) w.__swept.add(cards);
     }).observe(document, { subtree: true, attributes: true, attributeFilter: ['class'] });
-  });
+  }, sounds);
   // The first click loads the recordings; a sound that isn't there yet is left out, so the game starts when they all are.
   const recordings = readdirSync(resolve(import.meta.dirname, '../apps/web/public/sounds')).filter((f) => /\.mp3$/.test(f) && !f.startsWith('music')).length;
   await page.goto(`${server.url}/#extreme`);
-  await page.getByRole('heading', { name: /^Wizard Extreme/ }).click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { __loaded: number }).__loaded)).toBeGreaterThanOrEqual(recordings);
+  await page.getByRole('heading', { name: /^Sealed Fate/ }).click();
+  if (sounds) await expect.poll(() => page.evaluate(() => (window as unknown as { __loaded: number }).__loaded)).toBeGreaterThanOrEqual(recordings);
   await startExtreme(page, 2);
   await page.getByRole('button', { name: /^Take no seals/ }).click();
   await autoplay(page, 2);
@@ -834,8 +851,7 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
   });
   expect(seen.wrong).toEqual([]);
   expect({ ended: seen.ended, swept: seen.swept }).toEqual({ ended: 15, swept: 15 });
-  // WebKit on a computer without a sound card (CI) loads the recordings, but never starts one.
-  if (browser.browserType().name() === 'webkit' && seen.heard.length === 0) return;
+  if (!sounds) return;
   const times = (name: string) => seen.heard.filter((n) => n === name).length;
   expect(times('play')).toBe(45); // every card once
   expect(times('deal')).toBe(6);
@@ -843,8 +859,8 @@ test('Wizard Extreme: every trick is held, locked and swept to its winner, then 
   expect(times('round-good') + times('round-bad')).toBe(1);
 });
 
-for (const [w, h] of [[320, 568], [375, 667]] as const) {
-  test(`Wizard Extreme on a ${w}x${h} phone: all 15 cards in sight and wide enough to tap, in a hand that keeps its size (D-106)`, async ({ browser }) => {
+for (const [w, h] of [[568, 320], [844, 340]] as const) {
+  test(`Sealed Fate on a ${w}x${h} phone: all 15 cards in sight and wide enough to tap, in a hand that keeps its size (D-106)`, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: true, reducedMotion: 'reduce' }, FAST);
     await startExtreme(page, 4);
     const inView = async (sel: string) => expect(await page.locator(sel).evaluateAll((els) => els.map((e) => e.getBoundingClientRect()).filter((r) => r.top < 0 || r.left < 0 || r.right > innerWidth || r.bottom > innerHeight).length), sel).toBe(0);
@@ -873,9 +889,10 @@ for (const [w, h] of [[320, 568], [375, 667]] as const) {
   });
 }
 
-for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
+// Whole screens, what the browser's own bars leave of a small laptop's, phones on their side, and a narrow window on a computer.
+for (const [w, h] of [[1366, 768], [1920, 950], [1366, 625], [1280, 585], [844, 390], [667, 320], [390, 844]] as const) {
   test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 }, SKIP);
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Opponents').selectOption('4');
     await page.getByRole('button', { name: /^Start: you vs 4/ }).click();
@@ -904,7 +921,7 @@ for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
     await inView('.prompt h2');
     await inView('.prompt button.bid');
     await inView('.hand .cardbtn');
-    // Every seat is on screen (on phones the chip strip scrolls sideways, so only the height counts).
+    // Every seat is on screen (in a narrow window the chip strip scrolls sideways, so only the height counts).
     expect(await inView('.seat')).toHaveLength(5);
     expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
@@ -934,6 +951,93 @@ for (const [w, h] of [[1366, 768], [1920, 950], [390, 844]] as const) {
     expect(covered).toEqual([]);
   });
 }
+
+// ---- every window that people play in (D-141) ------------------------------------------------------------------
+/** What of this is not wholly inside the window, or lies under something else (looked up at its middle). */
+const hiddenParts = (page: Page, sel: string) => page.locator(sel).evaluateAll((els) => els.filter((e) => e.getClientRects().length && getComputedStyle(e).visibility !== 'hidden').flatMap((e) => {
+  const r = e.getBoundingClientRect();
+  const name = `${(e.getAttribute('aria-label') ?? e.textContent ?? '').trim().slice(0, 30)} [${[r.left, r.top, r.right, r.bottom].map(Math.round)}]`;
+  if (r.left < -0.5 || r.top < -0.5 || r.right > innerWidth + 0.5 || r.bottom > innerHeight + 0.5) return [`outside: ${name}`];
+  const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+  return top && (e.contains(top) || top.contains(e)) ? [] : [`covered: ${name}`];
+}));
+
+for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 390], [667, 331]] as const) {
+  test(`all modes at once at ${w}x${h}: what you need is in the window and nothing lies over it (D-141)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
+    await page.goto(`${server.url}/#free`);
+    await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+    for (const mode of [/Half-blind/, /^Teams/, /Side bets/, /Double-edged sword/, /Absolute chaos/]) await page.getByRole('checkbox', { name: mode }).check();
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    const first = page.locator('.prompt button.bid').first();
+    await expect(first).toBeEnabled({ timeout: 20_000 });
+    const bar = '.topbar .round, .topbar button, .topbar .team-score';
+    expect(await hiddenParts(page, `${bar}, .prompt h2, .prompt button`)).toEqual([]);
+    // The bar has one line, and one "+N" for the modes that have no room.
+    expect((await page.locator('.topbar').boundingBox())!.height).toBeLessThan(h > 768 ? 90 : 62);
+    const more = page.getByRole('button', { name: /^Show all 5 modes/ });
+    if (await more.isVisible()) {
+      await more.click();
+      await expect(page.locator('.mod-badge')).toHaveCount(5);
+      expect(await hiddenParts(page, '.mod-badge')).toEqual([]);
+      await page.getByRole('button', { name: 'Show fewer modes' }).click();
+    }
+    await first.click();
+    // Chaos and the sword come from round 3 on at the latest; by then every kind of panel was there once.
+    const seen = new Set<string>();
+    await expect(async () => {
+      const what = await page.evaluate(() => document.querySelector('.actionbar .de-panel button') ? 'sword' : document.querySelector('.actionbar .side-bet') ? 'bet' : document.querySelector('.trick figure') ? 'trick' : '');
+      if (what && !seen.has(what)) {
+        expect(await hiddenParts(page, `${bar}, .prompt h2, .prompt button`), what).toEqual([]);
+        // A finger needs 40 px.
+        if (h < 500) expect(await page.locator('.prompt button, .topbar button').evaluateAll((all) => all.filter((b) => b.getClientRects().length && b.getBoundingClientRect().height < 39.5).map((b) => b.textContent)), what).toEqual([]);
+        seen.add(what);
+      }
+      await page.locator('.de-panel button:enabled:text("Decline"), .bids .bid:enabled, .hand .cardbtn.legal:enabled, .next-round-btn').first().click({ timeout: 300 }).catch(() => {});
+      expect([...seen].sort()).toEqual(['bet', 'sword', 'trick']);
+    }).toPass({ timeout: 90_000, intervals: [50] });
+  });
+
+  test(`Sealed Fate at ${w}x${h}: the whole prediction is in the window, below the top bar (D-141)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
+    await startExtreme(page, 4);
+    await expect(page.getByRole('button', { name: /^Take no seals/ })).toBeVisible();
+    expect(await hiddenParts(page, '.topbar .round, .topbar button, .prompt h2, .xpredict button, .hand .cardbtn:last-of-type')).toEqual([]);
+    // Text that can be read: not smaller than 12 px on a phone, and bigger in a big window.
+    const size = await page.locator('.xpick-name').first().evaluate((e) => parseFloat(getComputedStyle(e).fontSize));
+    expect(size).toBeGreaterThanOrEqual(w === 1920 ? 20 : 14);
+  });
+}
+
+for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const) {
+  test(`12 players at ${w}x${h}: the results show every player, the headings and the button without scrolling (D-141)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
+    await page.goto(`${server.url}/#free`);
+    await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+    await page.getByLabel('Big table', { exact: true }).selectOption('12');
+    await page.getByRole('button', { name: /^Start: you vs 11/ }).click();
+    await autoplay(page, 2);
+    await expect(page.locator('.summary tbody tr')).toHaveCount(12, { timeout: 40_000 });
+    await expect(page.locator('.next-round-btn')).toBeVisible();
+    await stopAutoplay(page);
+    await page.waitForTimeout(400);
+    expect(await hiddenParts(page, '.overlay-panel h2, .summary th:first-child, .summary td:first-child, .next-round-btn')).toEqual([]);
+  });
+}
+
+test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', async ({ browser }) => {
+  const page = await openPage(browser, { viewport: { width: 1920, height: 950 } });
+  await page.goto(server.url);
+  const solo = page.getByRole('button', { name: 'Play solo' });
+  await expect(solo).toBeVisible();
+  const width = async () => (await page.evaluate(() => window.rectOf(document.querySelector('.parchment')!).width));
+  expect(await width()).toBeGreaterThan(1150);
+  for (const [w, h] of [[1366, 625], [1280, 585], [844, 390]] as const) {
+    await page.setViewportSize({ width: w, height: h });
+    expect(await solo.evaluate((b) => window.rectOf(b).bottom), `${w}x${h}`).toBeLessThanOrEqual(h);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(0);
+  }
+});
 
 test('a played card comes to life: its character leaves the card and goes back in (D-062)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
@@ -1007,10 +1111,11 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
     // Real time from the last card but one, so that the full table can be looked at.
     await stopAt(page, '.trick-cards figure', players - 1);
     await autoplay(page, 2);
-    // Round 1 is one trick; the finished trick stays on the table for a moment.
+    // Round 1 is one trick; the finished trick stays on the table for a moment. A card has landed when its animation is
+    // gone: in WebKit one that is "finished" can still stand where the last picture showed it, far from its place.
     const problems = await page.waitForFunction((n) => {
       const cards = [...document.querySelectorAll<HTMLElement>('.trick-cards:not(.sweep) figure')];
-      if (cards.length < n || cards.some((c) => c.getAnimations().some((a) => a.playState === 'running'))) return null;
+      if (cards.length < n || cards.some((c) => c.getAnimations().length > 0)) return null;
       const out: string[] = [];
       const box = cards.map((c) => c.getBoundingClientRect());
       const arena = document.querySelector<HTMLElement>('.arena')!.getBoundingClientRect();
@@ -1044,9 +1149,9 @@ for (const [players, w, h] of [[3, 1366, 768], [4, 1366, 768], [6, 1366, 768], [
   });
 }
 
-for (const [w, h] of [[1366, 768], [390, 844], [320, 700]] as const) {
+for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
   test(`turn wheel with long names at ${w}x${h}: three names that never overlap and stay inside the wheel (D-054)`, async ({ browser }) => {
-    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: w < 700 });
+    const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 });
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Your name').fill('Maximilian the Magni'); // 20 characters, the longest allowed
     await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -1155,8 +1260,10 @@ test('your bid is the drama (D-105): every plate shows how its bid stands, your 
     };
     look();
   });
-  // It always bids 0: exactly reached from the first card on, until a trick comes that it doesn't want.
-  for (let round = 1; round <= 6; round++) {
+  // It always bids 0: exactly reached from the first card on, until a trick comes that it doesn't want. With small cards that can
+  // take some rounds (six were too few now and then).
+  test.setTimeout(300_000);
+  for (let round = 1; round <= 12; round++) {
     await autoplay(page, round + 1);
     const next = page.getByRole('button', { name: /^Next round/ });
     await expect(next).toBeVisible({ timeout: 40_000 });
@@ -1314,6 +1421,111 @@ test('"How to play" that does not load (D-107): it opens after trying again, and
   await expect(page.locator('.home')).toBeVisible();
 });
 
+/**
+ * "How to play" doesn't load on this page. From then on `line` says what happens to its file and to the look at the server
+ * (HEAD): they come, they fail, or they hang. `asked`: how often the file was asked for since then.
+ */
+async function lostRules(page: Page) {
+  const line = { file: 'fail' as 'ok' | 'fail' | 'hang', look: 'ok' as 'ok' | 'fail' | 'hang', asked: 0, release: () => {} };
+  const released = new Promise<void>((done) => { line.release = done; });
+  const answer = async (r: Route, how: 'file' | 'look') => {
+    if (line[how] === 'hang') await released;
+    // The page may have given up on it meanwhile.
+    await (line[how] === 'fail' ? r.abort() : r.fallback()).catch(() => {});
+  };
+  await page.route('**/assets/part-rules-*.js', (r) => { line.asked++; return answer(r, 'file'); });
+  await page.route(`${server.url}/`, (r) => (r.request().method() === 'HEAD' ? answer(r, 'look') : r.fallback()));
+  return line;
+}
+/** Marks this page: `false` later on means that it was loaded again. */
+const mark = (page: Page) => page.evaluate(() => { (window as unknown as { __same: boolean }).__same = true; });
+const same = (page: Page) => page.evaluate(() => !!(window as unknown as { __same?: boolean }).__same);
+
+test('"Try again", then "Back" while it still tries (D-119): the page is not loaded again under a new game', async ({ browser }) => {
+  const page = await openPage(browser);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await mark(page);
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await page.getByRole('button', { name: 'Play solo' }).click();
+  await page.getByRole('button', { name: 'Set up a game' }).click();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+  line.file = 'ok';
+  line.release();
+  await page.waitForTimeout(1500); // it would be loaded again half a second after the click at the latest
+  expect(await same(page)).toBe(true);
+  await expect(page.getByText('Round 1 / 15')).toBeVisible();
+});
+
+test('"Try again" while the line stalls or drops (D-119): it says so, and the page is not loaded again', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  const again = page.getByRole('button', { name: 'Try again' });
+  const still = page.getByRole('heading', { name: 'Still no connection' });
+  await expect(again).toBeVisible();
+  await mark(page);
+  // The server was there a moment ago, but the file never comes, and then the server doesn't answer either.
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await again.click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  line.look = 'hang';
+  await expect(still).toBeVisible();
+  await expect(again).toBeVisible();
+  expect(await same(page)).toBe(true);
+  // It is there again.
+  Object.assign(line, { file: 'ok', look: 'ok' });
+  line.release();
+  await again.click();
+  await expect(page.getByRole('button', { name: 'Start the tutorial' })).toBeVisible();
+});
+
+test('"Try again" while the line drops during the downloads (D-119): the page stays', async ({ browser }) => {
+  const page = await openPage(browser);
+  const line = await lostRules(page);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
+  await mark(page);
+  Object.assign(line, { file: 'hang', asked: 0 });
+  await page.getByRole('button', { name: 'Try again' }).click();
+  await expect.poll(() => line.asked).toBeGreaterThan(0);
+  Object.assign(line, { file: 'fail', look: 'fail' });
+  line.release();
+  await expect(page.getByRole('heading', { name: 'Still no connection' })).toBeVisible();
+  expect(await same(page)).toBe(true);
+});
+
+test('"How to play" that does not load over a solo game (D-119): it opens once the page is loaded again after the game', async ({ browser }) => {
+  const page = await openPage(browser, {}, FAST);
+  const line = await lostRules(page);
+  const rules = async () => {
+    await page.getByRole('button', { name: /^Start: you vs/ }).click();
+    await expect(page.getByText('Round 1 / 15')).toBeVisible();
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'How to play' }).click();
+  };
+  await page.goto(`${server.url}/#free`);
+  await rules();
+  await expect(page.getByRole('alert')).toContainText('Your game is still there');
+  // The connection comes back only after a while.
+  await page.keyboard.press('Enter');
+  Object.assign(line, { file: 'ok', asked: 0 });
+  await expect.poll(() => line.asked).toBeGreaterThan(0); // POLL
+  await page.waitForTimeout(500);
+  await page.reload();
+  await rules();
+  await expect(page.locator('.guide-back')).toBeVisible();
+  await expect(page.getByRole('alert')).toHaveCount(0);
+});
+
 const COLOUR: Record<string, string> = { H: 'Crimson', S: 'Azure', C: 'Verdant', D: 'Gold', Z: 'Wizard', N: 'Jester', hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', black: 'Onyx' };
 /** How the name of a card's button begins, from its id. */
 const cardLabel = (id: string) => (/[ZN]/.test(id) ? COLOUR[id[0]!]! : `${COLOUR[id[0]!]} ${id.slice(1)},`);
@@ -1334,7 +1546,7 @@ async function makeMove(page: Page, m: LessonMove) {
   } else if ('seals' in m) {
     for (const [c, n] of Object.entries(m.seals)) for (let i = 0; i < n; i++) await page.getByRole('button', { name: `One ${COLOUR[c]} seal more` }).click();
     await page.locator('.xpredict').getByRole('button', { name: /^Take / }).click();
-  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the black magician' }).click();
+  } else if ('magician' in m) await page.getByRole('button', { name: 'Be the doomsayer' }).click();
   else await page.locator('.actionbar').getByRole('button', { name: m.giveBack === 'white' ? 'White seal' : `${COLOUR[m.giveBack]} seal` }).click();
 }
 
@@ -1514,7 +1726,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
       await nav.getByRole('button', { name, exact: true }).click();
     };
     await expect(page.locator('.lesson-list').first().getByRole('button')).toHaveCount(LESSONS.length);
-    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Wizard Extreme', 'extreme'], ['Bidding', 'bidding']] as const) {
+    for (const [name, id] of [['Scoring', 'scoring'], ['Double-edged sword', 'sword'], ['Sealed Fate', 'extreme'], ['Bidding', 'bidding']] as const) {
       await go(name);
       await expect(page.locator(`#rules-${id} h3`)).toBeInViewport();
       await expect(here).toContainText(name);
@@ -1533,7 +1745,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   });
 }
 
-test('tutorial: "Try it" in the chapters of the additional modes: the sword and Wizard Extreme at the table', async ({ browser }) => {
+test('tutorial: "Try it" in the chapters of the additional modes: the sword and Sealed Fate at the table', async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
@@ -1558,10 +1770,10 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
       }
       await makeMove(page, step.you);
     }
-    expect(sizes.size).toBe(1);
+    expect([...sizes]).toHaveLength(1);
     if (mode === 'sword') await expect(page.locator('.table.game')).toHaveCount(0); // back in the rules
   }
-  // Wizard Extreme has a second lesson, and the Menu leads out of it.
+  // Sealed Fate has a second lesson, and the Menu leads out of it.
   for (const step of MODE_LESSONS.filter((l) => l.mode === 'extreme')[1]!.steps) {
     if ('by' in step) continue;
     await jesterSays(page, step.say);
@@ -1609,20 +1821,22 @@ for (const viewport of [{ width: 1366, height: 768 }, { width: 390, height: 844 
     const text = page.locator('.trump-reveal.face .reveal-text');
     await expect(text).toHaveText(/is trump|No trump/, { timeout: 6_000 });
     const title = (await text.locator('b').innerText()).trim();
-    // The end of its flight: how far the middle of the card is from the small picture it turns into.
+    // The end of its flight, looked up in the animation itself (a busy computer leaves out the last frames): how far the
+    // middle of the card is from the small picture it turns into.
     const missed = page.evaluate(() => new Promise<number>((done) => {
-      let last = Infinity;
       const look = () => {
-        const [card, pic] = [document.querySelector('.reveal-card'), document.querySelector('.trump-pic .pcard')];
-        if (!card || !pic) return done(last);
-        const [a, b] = [window.rectOf(card), window.rectOf(pic)];
-        last = Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2);
-        requestAnimationFrame(look);
+        const flight = document.querySelector('.trump-reveal.fly')?.getAnimations()[0];
+        if (!flight) return void requestAnimationFrame(look);
+        const now = flight.currentTime;
+        flight.currentTime = Number(flight.effect!.getComputedTiming().duration) - 0.01;
+        const [a, b] = [window.rectOf(document.querySelector('.reveal-card')!), window.rectOf(document.querySelector('.trump-pic .pcard')!)];
+        flight.currentTime = now;
+        done(Math.hypot(a.x + a.width / 2 - b.x - b.width / 2, a.y + a.height / 2 - b.y - b.height / 2));
       };
       look();
     }));
     await expect(page.locator('.trump-spot.landed')).toBeVisible({ timeout: 6_000 });
-    expect(await missed).toBeLessThan(40);
+    expect(await missed).toBeLessThan(6);
     await expect(page.locator('.trump-reveal')).toHaveCount(0);
     // At its place: the turned-up card itself, small (D-083).
     await expect(page.locator('.trump-pic .pcard')).toBeVisible();
@@ -1757,6 +1971,83 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await expect(page.locator('.round').first()).toContainText('Round 1');
 });
 
+test('the Clockwork Court has a band of its own, which takes over in the middle of the tune (D-123)', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
+  const asked: string[] = [];
+  page.on('request', (r) => { if (r.url().includes('/sounds/music-')) asked.push(r.url().split('/').at(-1)!); });
+  // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
+  const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
+  const band = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
+  const hear = async (file: string) => { if (sounds) await expect.poll(band).toBe(file); };
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Theme' }).click();
+  await hear('music-loop');
+  await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
+  await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
+  await hear('music-loop-clockwork');
+  await page.goto(`${server.url}/#daily`);
+  await hear('music-game-clockwork');
+  // Next time the old band isn't even loaded.
+  await page.goto(`${server.url}/#solo`);
+  await page.reload();
+  asked.length = 0;
+  await page.getByRole('heading', { name: 'Solo', exact: true }).click();
+  await hear('music-loop-clockwork');
+  if (sounds) expect(asked).toEqual(['music-loop-clockwork.mp3']);
+});
+
+for (const [w, h] of [[1366, 768], [390, 844]] as const) {
+  test(`in the Clockwork Court you choose who plays, in the sound panel, at ${w}x${h} (D-125)`, async ({ browser }) => {
+    const page = await openPage(browser, { viewport: { width: w, height: h } }, SKIP);
+    // openPage writes the settings anew for every page that is loaded; what was saved before a reload is put back.
+    await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', sessionStorage.getItem('kept') ?? JSON.stringify({ muted: false, volume: 0.7, music: true, musicVolume: 0.6 })));
+    // Playwright's WebKit for Windows is built without Web Audio: no band plays there. (On Linux, in CI, it has it.)
+    // What the panel shows and remembers has to be right there too.
+    const sounds = !(browser.browserType().name() === 'webkit' && process.platform === 'win32');
+    const plays = () => page.evaluate(() => (window as unknown as { __jgAudio(): { track: { file: string } | null } }).__jgAudio().track?.file);
+    const hear = async (file: string) => { if (sounds) await expect.poll(plays).toBe(file); };
+    const panel = page.locator('.sound-panel');
+    const speaker = page.getByRole('button', { name: 'Sound and music settings' });
+    const machine = panel.getByRole('radio', { name: 'Steam machine' });
+    const airship = panel.getByRole('radio', { name: 'Airship band' });
+    await page.goto(server.url);
+    // The Old Kingdom has one band, so there is nothing to choose.
+    await speaker.click();
+    await expect(panel.getByRole('checkbox', { name: 'Music' })).toBeVisible();
+    await expect(panel.getByRole('radio')).toHaveCount(0);
+    await page.keyboard.press('Escape');
+    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('radio', { name: /The Clockwork Court/ }).click();
+    await expect(page.getByRole('radio', { name: /The Clockwork Court/ })).toBeChecked();
+    await hear('music-loop-clockwork');
+    await page.getByRole('button', { name: 'Done' }).click();
+    // The machine plays until you choose; with the keyboard, and all of the panel is in the window.
+    await speaker.click();
+    await expect(machine).toBeChecked();
+    const box = (await panel.boundingBox())!;
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(w);
+    await machine.focus();
+    await page.keyboard.press('ArrowDown');
+    await expect(airship).toBeChecked();
+    await expect(airship).toBeFocused();
+    await hear('music-loop-airship');
+    // It is remembered, and plays at the table too.
+    await page.evaluate(() => sessionStorage.setItem('kept', localStorage.getItem('wizard.sound.v2')!));
+    await page.reload();
+    await page.goto(`${server.url}/#daily`);
+    await expect(page.locator('.sound-tool')).toBeVisible(); // the corner's button gives way to the one in the bar
+    await speaker.click();
+    await expect(airship).toBeChecked();
+    await hear('music-game-airship');
+    // And back, in the middle of the game.
+    await panel.getByText('Steam machine').click();
+    await expect(machine).toBeChecked();
+    await hear('music-game-clockwork');
+  });
+}
+
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   for (const mode of ['plain', 'special', 'boss']) {
     test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h}, ${mode} (D-085)`, async ({ browser }) => {
@@ -1810,6 +2101,11 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
 
 test('choosing a boss: it makes its entrance, once in full; any key skips it, and nothing moves with reduced motion (D-086)', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
+  await installSpeed(page, 1);
+  // A scene that is to be skipped plays slowly: on a busy computer it would be over before the click comes.
+  const slowly = () => setSpeed(page, 0.2);
+  /** This long by the clock of the page. A click just after the start doesn't count yet. */
+  const played = (ms: number) => page.evaluate((t) => new Promise((done) => setTimeout(done, t)), ms);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(`${server.url}/#story`);
@@ -1828,11 +2124,13 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   await expect(fight).toBeFocused();
 
   // You against him; a click goes straight to the table. A rematch doesn't show it again.
+  await slowly();
   await fight.click();
   await expect(page.locator('.vs-name')).toHaveText(['You', 'Grik']);
-  await page.waitForTimeout(300);
+  await played(300);
   await page.locator('.vs').click();
   await expect(page.locator('.vs')).toHaveCount(0, { timeout: 500 });
+  await setSpeed(page, 1);
   await expect(page.getByRole('meter', { name: 'Life: Grik' })).toBeVisible();
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Restart battle' }).click();
@@ -1842,11 +2140,13 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
 
   // The second time: the short one. Enter skips it and doesn't press the button below.
   await page.reload();
+  await slowly();
   await grik.click();
   await expect(page.locator('.be-words.short')).toBeVisible();
-  await page.waitForTimeout(250);
+  await played(250);
   await page.keyboard.press('Enter');
   await expect(page.locator('.be')).toHaveCount(0, { timeout: 500 });
+  await setSpeed(page, 1);
   await expect(fight).toBeFocused();
   await expect(page.locator('.vs')).toHaveCount(0);
 

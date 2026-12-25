@@ -3,12 +3,14 @@
 // A state is never changed from outside. It knows everything; what a player may see is a View.
 namespace JestersGambit.Engine;
 
-public sealed class Game {
+public sealed partial class Game {
     public Config Config { get; private set; } = null!;
     public Player[] Players { get; private set; } = [];
     public uint Seed { get; private init; }
     public Phase Phase { get; private set; }
     public int Round { get; private set; }
+    /// <summary>The cards everybody gets this round.</summary>
+    public int Cards => Config.CardsIn(Round);
     public int Dealer { get; private set; }
     int turn;
     public List<Card>[] Hands { get; private set; } = [];
@@ -72,9 +74,9 @@ public sealed class Game {
         g.Dealer = (g.Dealer + 1) % N;
         var deck = Config.Deck.Cards();
         new Rng(Rng.Mix(Seed, (uint)g.Round)).Shuffle(deck);
-        g.Hands = [.. Players.Select(_ => new List<Card>(g.Round))];
+        g.Hands = [.. Players.Select(_ => new List<Card>(g.Cards))];
         int next = 0;
-        for (int c = 0; c < g.Round; c++) for (int k = 1; k <= N; k++) g.Hands[(g.Dealer + k) % N].Add(deck[next++]);
+        for (int c = 0; c < g.Cards; c++) for (int k = 1; k <= N; k++) g.Hands[(g.Dealer + k) % N].Add(deck[next++]);
         g.Stock = deck[next..];
         g.Open(g.Spin(Wild));
         return g;
@@ -106,7 +108,7 @@ public sealed class Game {
         if (!Config.Has(Mods.Wheel) || Round < 2) return null;
         var pool = Enum.GetValues<Wild>().Where(w => w != last && w switch {
             Engine.Wild.HalfBlind => !Config.Has(Mods.HalfBlind), Engine.Wild.SideBets => !Config.Has(Mods.SideBets), Engine.Wild.Chaos => !Config.Has(Mods.Chaos),
-            Engine.Wild.DoubleEdge => !Config.Has(Mods.DoubleEdge) && Round >= DoubleEdgeFrom, _ => true,
+            Engine.Wild.DoubleEdge => !Config.Has(Mods.DoubleEdge) && Cards >= DoubleEdgeFrom, _ => true,
         }).ToArray();
         return pool.Length == 0 ? null : pool[(int)Math.Floor(Stream(0x3117d, Round).Next() * pool.Length)];
     }
@@ -114,7 +116,7 @@ public sealed class Game {
     Rng Stream(uint which, int n) => new(Rng.Mix(Rng.Mix(Seed, which), (uint)n));
 
     HashSet<Card>[] Hide() {
-        int count = Math.Min(HalfBlindMax, Round / 2);
+        int count = Math.Min(HalfBlindMax, Cards / 2);
         if (!Has(Mods.HalfBlind) || count == 0) return [.. Players.Select(_ => new HashSet<Card>())];
         var rng = Stream(0xb11d, Round);
         return [.. Hands.Select(h => { var ids = h.ToList(); rng.Shuffle(ids); return ids.Take(count).ToHashSet(); })];
@@ -123,6 +125,7 @@ public sealed class Game {
     // ---- moves --------------------------------------------------------------------------------------------
     /// <summary>The state after this move. Throws a RuleException, with words for the player, if it isn't allowed.</summary>
     public Game Apply(int seat, Move move) {
+        if (Shown is not null) throw new InvalidOperationException("this game is on the server");
         if (move is Move.Next) return Phase == Phase.RoundOver ? Deal() : throw new RuleException("the round is not over");
         if (Turn != seat) throw new RuleException("not your turn");
         var g = Copy();
@@ -135,7 +138,7 @@ public sealed class Game {
                 break;
             case (Move.Bid m, Phase.Bidding): g.PlaceBid(seat, m); break;
             case (Move.Adjust m, Phase.AdjustBids):
-                if (AdjustProblem(seat, m.Target, m.Delta, Bids, Round, Mods, Changes) is { } why) throw new RuleException(why);
+                if (AdjustProblem(seat, m.Target, m.Delta, Bids, Cards, Mods, Changes) is { } why) throw new RuleException(why);
                 g.Bids[m.Target] += m.Delta;
                 g.Bids[seat] += 2 * m.Delta;
                 g.Changes.Add(new(seat, m.Target, m.Delta));
@@ -150,19 +153,19 @@ public sealed class Game {
     }
 
     void PlaceBid(int seat, Move.Bid m) {
-        if (m.Tricks < 0 || m.Tricks > Round) throw new RuleException($"bid a number from 0 to {Round}");
+        if (m.Tricks < 0 || m.Tricks > Cards) throw new RuleException($"bid a number from 0 to {Cards}");
         if (m.Side is { } side) {
             if (!Has(Mods.SideBets)) throw new RuleException("side bets are not on in this game");
             if (side.Target == seat || side.Target < 0 || side.Target >= N) throw new RuleException("a side bet is on another player at the table");
-            if (side.Tricks < 0 || side.Tricks > Round) throw new RuleException($"a side bet is a number of tricks from 0 to {Round}");
+            if (side.Tricks < 0 || side.Tricks > Cards) throw new RuleException($"a side bet is a number of tricks from 0 to {Cards}");
         }
         bool last = Bids.Count(b => b is not null) == N - 1;
-        if (Config.ForbidEvenBids && last && Bids.Sum(b => b ?? 0) + m.Tricks == Round) throw new RuleException($"the bids may not add up to {Round}");
+        if (Config.ForbidEvenBids && last && Bids.Sum(b => b ?? 0) + m.Tricks == Cards) throw new RuleException($"the bids may not add up to {Cards}");
         Bids[seat] = m.Tricks;
         SideBets[seat] = m.Side;
         if (!last) { turn = (turn + 1) % N; return; }
         OriginalBids = [.. Bids];
-        if (Has(Mods.DoubleEdge) && Round >= DoubleEdgeFrom) {
+        if (Has(Mods.DoubleEdge) && Cards >= DoubleEdgeFrom) {
             // Whoever bid last knew the most, so they swing first.
             AdjustOrder = [.. Enumerable.Range(0, N).Select(k => (Dealer + N - k) % N)];
             Phase = Phase.AdjustBids;
@@ -200,7 +203,7 @@ public sealed class Game {
         Won[winner]++;
         Table = [];
         Leader = turn = winner;
-        if (Tricks.Count == Round) Finish();
+        if (Tricks.Count == Cards) Finish();
     }
 
     // ---- points -------------------------------------------------------------------------------------------

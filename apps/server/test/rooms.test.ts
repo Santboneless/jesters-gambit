@@ -21,7 +21,7 @@ class FakeClient implements Client {
   }
   get room(): RoomView { return this.last('room')!.room; }
   get view(): PlayerView | null { return (this.last('game')?.view as PlayerView | null) ?? null; }
-  /** Wizard Extreme rooms send this view instead. */
+  /** Sealed Fate rooms send this view instead. */
   get xview(): ExtremeView | null { return (this.last('game')?.view as ExtremeView | null) ?? null; }
   get me(): string { return this.last('joined')!.playerId; }
 }
@@ -242,6 +242,39 @@ describe('lobby', () => {
     clock += LOBBY_GRACE_MS + 1;
     mgr.sweep();
     assert.deepEqual(clients[0]!.room.players.map((p) => p.name), ['Ana', 'P3']);
+  });
+
+  test('two joins right after each other are one player (FIX-12)', () => {
+    const { mgr, clients, code } = setup(1);
+    const ana = clients[0]!;
+    const ben = new FakeClient();
+    mgr.handle(ben, { t: 'join', code, name: 'Ben' });
+    const [me, token] = [ben.me, ben.last('joined')!.token];
+    mgr.handle(ben, { t: 'join', code: code.toLowerCase(), name: 'Ben ' });
+    const names = () => ana.room.players.map((p) => p.name);
+    assert.deepEqual(names(), ['Ana', 'Ben']);
+    assert.deepEqual([ben.me, ben.last('joined')!.token], [me, token], 'the same seat, and the key to it still fits');
+    assert.ok(ana.room.players.every((p) => p.connected && !p.nameTaken));
+    // The later name counts.
+    mgr.handle(ben, { t: 'join', code, name: 'Benno' });
+    assert.deepEqual(names(), ['Ana', 'Benno']);
+    // The host stays the host.
+    mgr.handle(ana, { t: 'join', code, name: 'Ana' });
+    assert.deepEqual(ana.room.players.map((p) => p.isHost), [true, false]);
+    // Somebody else with the same name is still another player.
+    mgr.handle(new FakeClient(), { t: 'join', code, name: 'Benno' });
+    assert.deepEqual(names(), ['Ana', 'Benno', 'Benno']);
+  });
+
+  test('joining again in the middle of a game keeps the seat, with any name (FIX-12)', () => {
+    const { mgr, clients, code } = setup(3);
+    startGame(mgr, clients);
+    const p2 = clients[1]!;
+    const hand = p2.view!.hand;
+    for (const name of ['P2', 'Somebody']) mgr.handle(p2, { t: 'join', code, name });
+    assert.equal(p2.last('error'), undefined);
+    assert.deepEqual(p2.view!.hand, hand);
+    assert.deepEqual(clients[0]!.room.players.map((p) => [p.name, p.connected]), [['Ana', true], ['P2', true], ['P3', true]]);
   });
 });
 
@@ -665,9 +698,102 @@ describe('durable rooms (H01)', () => {
     assert.equal(logs.length, 1);
     assert.ok(readdirSync(join(dir, 'sub')).some((f) => f.startsWith('rooms.json.bad-')));
   });
+
+  describe('a damaged room (FIX-13)', () => {
+    type Saved = ReturnType<RoomManager['snapshot']>[number];
+    /** A saved room with two people and a bot, in the lobby or in a game that has come to this phase. */
+    const saved = (phase: 'lobby' | 'bidding' | 'roundOver'): Saved => {
+      const { mgr, clients } = setup(2);
+      mgr.handle(clients[0]!, { t: 'addBot', level: 'easy' });
+      if (phase !== 'lobby') startGame(mgr, clients);
+      const byId = new Map(clients.map((c) => [c.me, c]));
+      while (phase !== 'lobby' && clients[0]!.view!.phase !== phase) {
+        const c = byId.get(clients[0]!.view!.currentPlayer!);
+        if (!c) fireTimers();
+        else if (c.view!.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
+        else if (c.view!.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'clubs' });
+        else act(mgr, c, { type: 'play', cardId: c.view!.legalCardIds[0] });
+      }
+      return JSON.parse(JSON.stringify(mgr.snapshot()))[0];
+    };
+    /** Any legal move for the player whose turn it is. */
+    const moveFor = (c: FakeClient): object => {
+      const v = c.last('game')!.view as PlayerView | ExtremeView;
+      switch (v.phase) {
+        case 'bidding': return { type: 'bid', bid: 0 };
+        case 'chooseTrump': return { type: 'chooseTrump', suit: 'clubs' };
+        case 'adjustBids': return { type: 'skipAdjust' };
+        case 'duel': return { type: 'duelGuess', guess: freeGuess(v as PlayerView) };
+        case 'predict': return { type: 'predict', seals: {} };
+        case 'returnSeal': return { type: 'returnSeal', seal: (v as ExtremeView).returnOptions[0] };
+        default: return { type: 'play', cardId: v.legalCardIds[0] };
+      }
+    };
+    // Not only what fails at once: some damage shows only when somebody comes back, a bot moves or the next round is
+    // dealt, and those run in timers, where a fault ends the whole server.
+    const damages: [string, 'lobby' | 'bidding' | 'roundOver', (room: any) => unknown][] = [
+      ['no seats', 'lobby', (r) => delete r.seats],
+      ['an empty seat', 'lobby', (r) => (r.seats[1] = null)],
+      ['a player without a name', 'lobby', (r) => delete r.seats[1].name],
+      ['no cards', 'bidding', (r) => delete r.game.hands],
+      ['no trump', 'bidding', (r) => delete r.game.trump],
+      ['no rules', 'roundOver', (r) => delete r.game.config],
+      ['no dealer', 'roundOver', (r) => delete r.game.dealerIndex],
+    ];
+    for (const [what, phase, damage] of damages) {
+      test(`${what}: put aside with a line in the log, and the others come back`, () => {
+        const [before, bad, after] = [saved('bidding'), saved(phase), saved('lobby')];
+        damage(bad);
+        timers = [];
+        const logs: string[] = [];
+        const mgr = newManager({ log: (m) => logs.push(m) });
+        assert.deepEqual(mgr.restore([before, bad, after]), [bad]);
+        assert.equal(mgr.roomCount, 2);
+        assert.equal(logs.filter((l) => l.includes(bad.code) && /damaged/.test(l)).length, 1);
+        assert.ok(logs.includes('restored 2 room(s)'));
+        for (const room of [before, after]) {
+          const c = new FakeClient();
+          mgr.handle(c, { t: 'resume', token: room.seats[0]!.token });
+          assert.equal(c.room.code, room.code);
+        }
+        fireTimers();
+      });
+    }
+
+    test('a healthy room is never taken for a damaged one, at any moment of a whole game', () => {
+      const phases = new Set<string>();
+      const all = { teams: true, sideBets: true, doubleEdge: true, chaos: true, wild: true, trumpRule: 'standard' as const };
+      for (const settings of [{}, all, { ...all, teams: false, halfBlind: true }, { game: 'extreme' as const }]) {
+        const { mgr, clients } = setup(1);
+        const ana = clients[0]!;
+        for (let i = 0; i < 3; i++) mgr.handle(ana, { t: 'addBot', level: 'easy' });
+        mgr.handle(ana, { t: 'settings', settings: { ...ana.room.settings, short: true, ...settings } });
+        startGame(mgr, clients);
+        const phase = () => mgr.snapshot()[0]!.game!.phase;
+        for (let i = 0; phase() !== 'gameOver'; i++) {
+          assert.ok(i < 5000, 'game does not finish');
+          phases.add(phase());
+          assert.deepEqual(newManager().restore(JSON.parse(JSON.stringify(mgr.snapshot()))), [], phase());
+          const v = ana.last('game')!.view as PlayerView | ExtremeView;
+          if (v.currentPlayer !== ana.me || v.phase === 'roundOver') assert.ok(fireTimers() > 0, `nothing scheduled in ${v.phase}`);
+          else act(mgr, ana, moveFor(ana));
+        }
+        assert.deepEqual(newManager().restore(JSON.parse(JSON.stringify(mgr.snapshot()))), []);
+      }
+      // Others (choosing trump, the dice, giving a seal back) depend on the cards.
+      for (const p of ['bidding', 'playing', 'adjustBids', 'predict', 'roundOver']) assert.ok(phases.has(p), `${p} was tried`);
+    });
+
+    test('something that is no room at all does not stop the others either', () => {
+      const good = saved('roundOver');
+      const mgr = newManager();
+      assert.deepEqual(mgr.restore([null, good, 7] as never), [null, 7]);
+      assert.equal(mgr.roomCount, 1);
+    });
+  });
 });
 
-describe('Wizard Extreme rooms (EX1)', () => {
+describe('Sealed Fate rooms (EX1)', () => {
   /** Plays the humans' turns (no seals, first legal card, first seal option) and the bots' timers. */
   const playExtreme = (mgr: RoomManager, humans: FakeClient[], until: () => boolean) => {
     const byId = new Map(humans.map((c) => [c.me, c]));

@@ -38,7 +38,7 @@ public sealed partial class Table : IScreen {
     readonly Wheel wheel = new();
     SideBet? bet;
     int? betOn, swordAt;
-    enum Menu { None, Main, Scores, Keys, Theme, Again, Leave }
+    enum Menu { None, Main, Scores, Keys, Theme, Again, Leave, End }
     Menu menu;
     readonly Picker picker;
     (string Id, Tip[] Tips, float Cx, float Y)? tip;
@@ -47,15 +47,17 @@ public sealed partial class Table : IScreen {
     string digits = "";
     double digitAt;
 
-    /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh.</summary>
-    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, Tutor? tutor = null) {
-        (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor);
+    /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh. `net`: the game is on a server.</summary>
+    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, Tutor? tutor = null, Net? net = null) {
+        (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor, this.net) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor, net);
         picker = new(app);
         now = ui.Now;
-        me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
-        counter = tutor is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses);
+        me = net?.Game?.You ?? Array.FindIndex(game.Players, p => p.Id == Battle.You);
+        got = net?.Game;
+        counter = tutor is not null || net is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses);
         scoresWere = new int[game.Seats];
         Take(game);
+        if (net is not null) Rest();
     }
 
     public Game Game => g;
@@ -71,7 +73,8 @@ public sealed partial class Table : IScreen {
     // ---- the game goes on -----------------------------------------------------------------------------
     /// <summary>A new state: what does it change on the screen, and when do the bots go on?</summary>
     void Take(Game next) {
-        var was = g;
+        var (was, saw) = (g, v);
+        now = ui.Now;
         g = next;
         v = new View(g, me);
         (error, bet, betOn, swordAt) = (null, null, null, null);
@@ -89,12 +92,12 @@ public sealed partial class Table : IScreen {
             var (name, about) = v.Wild is { } w ? Words.Wheel(w) : ("", "");
             if (g.Round == 1) app.Sound.Play("round-start", 1200);
             app.Sound.Play("shuffle");
-            for (int i = 0; i < Math.Min(g.Round, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
-            herald = tutor is not null && v.Wild is null ? null : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Round, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
+            for (int i = 0; i < Math.Min(g.Cards, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
+            herald = tutor is not null && v.Wild is null ? null : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Cards, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
         }
         if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) { herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood); app.Sound.Play("shuffle"); }
         // Half-blind: the cards that lay face down turn over.
-        if (was is not null && !round && was.Hidden[me].Count > 0 && g.Hidden[me].Count == 0) { flipped = g.HandFrom is null ? [.. was.Hidden[me]] : []; flippedAt = now; }
+        if (was is not null && !round && saw.HiddenCount > 0 && v.HiddenCount == 0) { flipped = g.HandFrom is null ? [.. v.Hand.Except(saw.Hand)] : []; flippedAt = now; }
         if (was is not null && g.Tricks.Count > was.Tricks.Count && !round) {
             bool end = g.Phase != Phase.Playing;
             var t = g.Tricks[^1];
@@ -135,6 +138,7 @@ public sealed partial class Table : IScreen {
     }
     void Bots(double ms) {
         if (Paused) { botAt += ms; return; }
+        if (net is not null) return; // everybody else is at the server
         if (tutor is { Own: false }) return; // the lesson says who plays what
         if (g.Turn is not { } seat || seat == me || Over) return;
         if (thinking is null) {
@@ -148,7 +152,7 @@ public sealed partial class Table : IScreen {
     public bool Paused => menu != Menu.None || pinned;
     /// <summary>A finished trick still lies there: nobody plays yet.</summary>
     bool Holding => done is not null && now < done.GoneAt;
-    bool Sending => now - sentAt < 60;
+    bool Sending => now - sentAt < 60 || Asking;
 
     /// <summary>Back from another page: the others don't play before you have seen the table again.</summary>
     public void Return() { botAt = Math.Max(botAt, ui.Now + 900); app.Go(this); }
@@ -156,23 +160,27 @@ public sealed partial class Table : IScreen {
         Game next;
         try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
         deal?.Moved(next, seat == me ? m : null);
-        if (m is Move.Play p) {
-            var place = l.Places[Order(seat)];
-            var (x, y, z) = seat == me ? handAt.GetValueOrDefault(p.Card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);
-            if (done is not null) { trick.Clear(); done = null; best = null; }
-            trick.Add(new(seat, p.Card, now, x, y, z));
-            (nextBest, nextBestAt) = (g.Table.Append(new(seat, p.Card)).ElementAt(Rules.Winner([.. g.Table, new(seat, p.Card)], g.Trump.Suit)).Card, now + Land + (trick.Count > 1 ? 380 : 120));
-            // It lands, and its character comes out with its effects and its sound; the table shakes at the blow.
-            float tx = l.Arena.X + place.Cx;
-            app.Sound.Play("play", land: Land);
-            Soon(now + Land - 60, () => { app.Effects.Play(p.Card, tx, l.Arena.Y + place.Cy, place.Z * CW, now, "show"); app.Sound.Card(p.Card, tx / d.W, "show"); });
-            int force = app.Effects.Quake(p.Card);
-            if (force > 0) (shakeAt, strong) = (now + Land - 60 + ShowMs(p.Card) * Art.Of(p.Card).Show.Hit, force == 2);
-        }
+        if (m is Move.Play p) Throw(seat, p.Card);
         if (seat == me) sentAt = now;
         Take(next);
     }
+    /// <summary>A card on its way to the table, as it stands before that.</summary>
+    void Throw(int seat, Card card) {
+        if (net is not null) foreach (var job in d.Prepare(card, HandZoom, .5f)) toDo.Enqueue(job); // nobody knew that it would come
+        var place = l.Places[Order(seat)];
+        var (x, y, z) = seat == me ? handAt.GetValueOrDefault(card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);
+        if (done is not null) { trick.Clear(); done = null; best = null; }
+        trick.Add(new(seat, card, now, x, y, z));
+        (nextBest, nextBestAt) = (g.Table.Append(new(seat, card)).ElementAt(Rules.Winner([.. g.Table, new(seat, card)], g.Trump.Suit)).Card, now + Land + (trick.Count > 1 ? 380 : 120));
+        // It lands, and its character comes out with its effects and its sound; the table shakes at the blow.
+        float tx = l.Arena.X + place.Cx;
+        app.Sound.Play("play", land: Land);
+        Soon(now + Land - 60, () => { app.Effects.Play(card, tx, l.Arena.Y + place.Cy, place.Z * CW, now, "show"); app.Sound.Card(card, tx / d.W, "show"); });
+        int force = app.Effects.Quake(card);
+        if (force > 0) (shakeAt, strong) = (now + Land - 60 + ShowMs(card) * Art.Of(card).Show.Hit, force == 2);
+    }
     void Mine(Move m) {
+        if (net is not null) { Ask(m); return; }
         if (Sending || tutor?.Takes(g, m) == false) return;
         Do(me, m);
         tutor?.Moved(this);
@@ -198,6 +206,7 @@ public sealed partial class Table : IScreen {
     public void Frame(double ms) {
         (before, now) = (now, ui.Now);
         for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
+        Receive();
         Prepare();
         Bots(ms);
         fight?.Update(this);
@@ -206,12 +215,13 @@ public sealed partial class Table : IScreen {
         counter?.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
         moves.Clear();
+        Parts.Clear();
         bool many = g.Seats > 6;
         // Plates that will need a line more have the room for it from the start.
         bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
         // In a lesson the words have a row of their own below the table.
-        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : 212, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Lesson.Free ? 74 : 40 : extra ? 152 : 128, tutor is null ? 0 : 112);
+        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : 244, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Lesson.Free ? 74 : 40 : extra ? 152 : 128, tutor is null ? 0 : 112);
         bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel && (tutor?.Asks ?? true);
         if (myMove && !wasMine) app.Sound.Play("turn");
@@ -321,8 +331,8 @@ public sealed partial class Table : IScreen {
         Shield(shield, score);
         float x = shield.Cx + sw / 2 + 8, room = b.R - x - 8;
         // Name, dealer's coin, robot.
-        bool dealer = g.Dealer == s, bot = s != me && fight is null;
-        string? tag = fight?.Tag(g.Players[s].Id);
+        bool dealer = g.Dealer == s, bot = s != me && IsBot(s);
+        string? tag = fight?.Tag(g.Players[s].Id) ?? Away(s);
         float extras = (dealer ? 23 : 0) + (bot ? 21 : 0) + (tag is null ? 0 : d.Width(tag, 12, Face.Bold, .5f) + 5);
         var name = NameOf(s);
         float size = d.Fit(name, room - extras, small ? 16 : 18, 14);
@@ -417,7 +427,10 @@ public sealed partial class Table : IScreen {
     void Notes() {
         if (g.Phase != Phase.Playing || trick.Count > 0 || Holding || Announcing) return;
         var text = g.Tricks.Count > 0 ? $"Last trick won by {(g.Tricks[^1].Winner == me ? "you" : NameOf(g.Tricks[^1].Winner))}" : $"{(g.Turn == me ? "You lead" : $"{NameOf(g.Turn!.Value)} leads")} the first trick";
-        d.Text(text, d.W / 2, l.Arena.Y + 128, 18, new Color(236, 220, 179, 170), .5f);
+        // Above the turn wheel, wherever that has its place.
+        float wheelY = l.WordsY - Desktop.Wheel.H - (tutor is not null ? 0 : g.HandFrom is null ? 62 : 90), y = Math.Min(l.Arena.Y + 128, wheelY - 11), w = d.Width(text, 18);
+        Parts.Add(("note", new(d.W / 2 - w / 2, y - 8, w, 16)));
+        d.Text(text, d.W / 2, y, 18, new Color(236, 220, 179, 170), .5f);
     }
 
     // ---- the cards on the table -----------------------------------------------------------------------
@@ -544,9 +557,10 @@ public sealed partial class Table : IScreen {
     double revealEnd;
     int revealed = -1;
     double revealAt;
+    int TrumpKey => g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
     void Reveal() {
         if (before < revealEnd && now >= revealEnd && revealed >= 0 && !app.Calm) app.Sound.Play("chip"); // it has landed on its chip
-        int key = g.Round * 100 + (g.Phase == Phase.ChooseTrump ? 1 : g.Trump.ByDealer ? 2 : 0);
+        int key = TrumpKey;
         if ((tutor is null ? g.Phase is Phase.ChooseTrump or Phase.Bidding : tutor.Shows("trump")) && key != revealed) {
             revealed = key;
             revealAt = now + (g.Trump.ByDealer || tutor is not null ? 0 : g.Wild is null ? 1600 : 2850);

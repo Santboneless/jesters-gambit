@@ -12,6 +12,9 @@ on:
       - apps/server/src/server.ts
       - .github/workflows/desktop.yml
 
+permissions:
+  contents: read
+
 concurrency:
   group: desktop-${{ github.ref }}
   cancel-in-progress: true

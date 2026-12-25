@@ -176,7 +176,7 @@ public sealed partial class Table {
     /// <summary>A golden frame round what he points at.</summary>
     void Point(bool on, Box b) {
         if (!on) return;
-        float beat = .5f + .5f * MathF.Sin((float)now / 220);
+        float beat = app.Calm ? 1 : .5f + .5f * MathF.Sin((float)now / 220);
         d.Frame(b.Grow(7), 6, Ink);
         d.Frame(b.Grow(6), 4, Gold.Mix("#fff2b0", beat));
     }
@@ -187,8 +187,9 @@ public sealed partial class Table {
         bool results = Results;
         if (t.Own && !results) {
             // Your own round: the turn wheel and the colour to follow are there as in a real game.
-            wheel.Update(g.Seats, g.Turn, Holding || Revealing || now - roundAt < DealMs, now);
+            wheel.Update(g.Seats, g.Turn, Holding || Revealing || now - roundAt < DealMs, now, app.Calm);
             wheel.Draw(d, d.W / 2, l.WordsY - Desktop.Wheel.H, [.. g.Players.Select(p => p.Name)], me, now, ms);
+            if (wheel.Shown) Parts.Add(("wheel", new(d.W / 2 - Desktop.Wheel.W / 2, l.WordsY - Desktop.Wheel.H, Desktop.Wheel.W, Desktop.Wheel.H)));
         }
         var f = new Flow();
         if (!results) {
@@ -212,7 +213,7 @@ public sealed partial class Table {
         // As big as there is room for.
         float size = 22;
         while (size > 15 && d.Height(t.Words, size, w - 32) > CoachH - 38) size -= .5f;
-        float shake = now - t.NoAt < 350 ? MathF.Sin((float)(now - t.NoAt) / 350 * MathF.Tau * 2) * 7 : 0, tall = Math.Max(52, d.Height(t.Words, size, w - 32) + 18);
+        float shake = !app.Calm && now - t.NoAt < 350 ? MathF.Sin((float)(now - t.NoAt) / 350 * MathF.Tau * 2) * 7 : 0, tall = Math.Max(52, d.Height(t.Words, size, w - 32) + 18);
         var b = Box.Mid(him.R + gap + w / 2 + shake, box.Cy, w, tall);
         Color back = t.No ? "#fbe3d6" : "#fffaf0";
         d.Triangles([(b.X - 15, b.Cy, Ink), (b.X + 2, b.Cy - 12, Ink), (b.X + 2, b.Cy + 12, Ink)]);

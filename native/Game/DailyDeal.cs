@@ -6,7 +6,8 @@ using static Draw;
 
 /// <summary>The day's game at a table. `counts`: the one that is written down after every move. Otherwise it is only for fun.</summary>
 public sealed class DailyDeal {
-    const string Key = "jg-daily";
+    /// <summary>Under a new name since the days have four rounds (D-122): what was saved of a longer game fits no deal any more.</summary>
+    const string Key = "jg-daily-4";
     public static SortedDictionary<string, SavedDay> Load(App app) => Daily.ReadDays(app.Save[Key]);
 
     readonly App app;
@@ -47,6 +48,7 @@ public sealed class DailyDeal {
     // ---- words ----------------------------------------------------------------------------------------
     bool Over => daily.Game.Phase == Phase.GameOver;
     public Tip About => new($"Daily deal, {Daily.Label(daily.Date)}", "Everybody gets the same cards against the same bots on this day.",
+        $"Four rounds of {Daily.RoundsText(daily.Date)}. The mix comes from the date.",
         counts ? "This game counts, once. If you leave, it goes on where you left it." : "This game doesn't count: you have your result for this day.");
     public Badge Badge => new(counts ? "Daily deal" : "No score", [About]);
     /// <summary>The game that counts can't be started again before it is over.</summary>
@@ -88,7 +90,7 @@ public sealed partial class Table {
             rolls = g.Duel?.Rolls.Length ?? 0; // rolled before
         }
     }
-    bool MayAgain => deal?.MayAgain ?? true;
+    bool MayAgain => net is null && (deal?.MayAgain ?? true);
     Game Dealt() {
         var next = g.Apply(-1, new Move.Next());
         deal?.Moved(next, null);
@@ -118,7 +120,7 @@ public sealed class DailyPanel(App app) {
         float wide = Math.Max(280, app.Ui.Wide(label));
         d.Para(result is not null ? "You have played it. You can play it again without a score; there are new cards tomorrow."
             : day != now ? "Yesterday's game isn't finished yet. Today's deal comes after it."
-            : "The same cards against the same bots for everybody, 9 rounds. It counts once a day.", x, b.Y + 46, b.W - wide - 19 * 3, 19, Ink, 1.05f);
+            : $"The same cards and bots for everybody, once a day: four rounds of {Daily.RoundsText(day)}, about 6 minutes.", x, b.Y + 46, b.W - wide - 19 * 3, 19, Ink, 1.05f);
         return app.Ui.Button("daily", new(b.R - 19 - wide, b.Cy - 26, wide, 52), label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, size: 20);
     }
 }

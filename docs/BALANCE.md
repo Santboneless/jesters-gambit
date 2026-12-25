@@ -105,3 +105,28 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Wizard is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
 Battles last 6 to 7 rounds, the Wizard's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+
+## 5. The daily deal: how many rounds, and which (24 Dec 2026)
+
+Question: how short can the daily deal be, and may the rounds come in any order (D-122)? 3,000 deals of every hand size, four players, three medium bots; in your seat an easy, a medium and a hard bot with the same cards.
+
+**One round.** How often a strong and a medium player get the same result with the same cards, and how long the table takes without anybody thinking:
+
+| Cards | 1 | 2 | 3 | 5 | 7 | 9 |
+|---|---|---|---|---|---|---|
+| same result | 96 % | 86 % | 78 % | 65 % | 55 % | 45 % |
+| seconds | 8 | 13 | 17 | 27 | 37 | 46 |
+
+**Whole days.** How often the stronger player has more points with the same cards (half of the ties counted; 50 % is a coin), and how often both have the same:
+
+| Rounds | Cards in all | strong against weak | strong against medium | ties |
+|---|---|---|---|---|
+| 1 to 9 (before) | 45 | 86 % | 62 % | 7 % |
+| 5, 6, 7, 8 | 26 | 78 % | 59 % | 15 % |
+| 4, 5, 6, 7 | 22 | 77 % | 58 % | 19 % |
+| 3, 4, 6, 8 (one of today's mixes) | 21 | 78 % | 59 % | 20 % |
+| 1 to 5 | 15 | 77 % | 58 % | 33 % |
+
+- The order and the mix change next to nothing; the number of cards does.
+- Against one bot, the last round still turns the result round in about 25 % of the days if it is the biggest, in 18 % if it is the smallest.
+- A whole game took 149 seconds with a player who never thinks (21 cards, 28 clicks). With 6 to 10 seconds for each of about 25 decisions that makes 5 to 7 minutes.

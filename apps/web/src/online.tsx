@@ -16,7 +16,7 @@ import { Later, PARTS, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
-import { STATS_ICON, useStats } from './stats.ts';
+import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
 import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
@@ -69,16 +69,20 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [view, setView] = useState<AnyView | null>(null);
   /** For your statistics (D-110): which game this is, and the rounds a bot played for you. */
   const [game, setGame] = useState<{ id: string; botRounds: number[] } | null>(null);
+  /** The moment of the game that `view` shows. A move says for which one it was meant. */
+  const [step, setStep] = useState<string | undefined>();
   /** Local time at which the server will deal the next round (during a round break). */
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(() => loadSession() !== null);
+  /** Other people are in the room. */
+  const people = useRef(false);
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const showError = (m: string) => {
-    setError(m);
+    setError(m.charAt(0).toUpperCase() + m.slice(1));
     if (errorTimer.current) clearTimeout(errorTimer.current);
     errorTimer.current = setTimeout(() => setError(null), 5000);
   };
@@ -95,9 +99,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           break;
         case 'room':
           setRoom(msg.room);
+          people.current = msg.room.players.filter((p) => !p.bot).length > 1;
           break;
         case 'game':
           setView(msg.view);
+          setStep(msg.step);
           setGame(msg.gameId ? { id: msg.gameId, botRounds: msg.botRounds ?? [] } : null);
           setNextRoundAt(msg.nextRoundInMs !== undefined ? Date.now() + msg.nextRoundInMs : null);
           break;
@@ -113,6 +119,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
           else showError(msg.message);
+          break;
+        case 'missed':
+          if (msg.view.kind === 'classic' && msg.view.you) {
+            countNow({ id: msg.gameId, botRounds: msg.botRounds, you: msg.view.you, config: msg.view.config, history: msg.view.history,
+              against: people.current ? 'people' : 'bots', won: msg.view.phase === 'gameOver' ? msg.view.winner === msg.view.you : null });
+          }
           break;
         case 'ping':
           break;
@@ -136,6 +148,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const moveTo = (next: GameServer | null, first: ClientMessage | null = null) => {
     if (server?.own && !next?.own) void desktop?.closeTable();
     saveSession(null);
+    conn.current?.forget();
     rememberServer(next);
     setResuming(false);
     setEverOpen(false);
@@ -166,9 +179,9 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
 
   const send = (msg: ClientMessage) => {
-    if (!conn.current?.send(msg)) setError('Not connected, retrying…');
+    if (!conn.current?.send(msg)) showError('Not connected, retrying…');
   };
-  const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action });
+  const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action, ...(step ? { step } : {}) });
 
   // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
   // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps
@@ -243,6 +256,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               error={error}
               seatTags={seatTags}
               turnTitle
+              disabled={status !== 'open'}
               menu={menu}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}
@@ -308,6 +322,8 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
     return () => clearInterval(t);
   }, []);
   const ok = name.trim().length > 0 && connected;
+  /** What went wrong stands right below the field and the button, and comes into sight on a small screen. */
+  const note = error && <span className="error" ref={(el) => el?.scrollIntoView({ block: 'nearest' })}>{error}</span>;
   /** The program: an invite link, or the address of a server. */
   const [link, setLink] = useState('');
   const target = readLink(link);
@@ -370,7 +386,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
                 </label>
                 <button disabled={!name.trim() || !target} onClick={follow}>{target && !target.code ? 'Connect' : 'Join'}</button>
               </div>
-              <p className="muted small link-note" role="status">{link.trim() && !target ? "That doesn't look like a link." : ''}</p>
+              <p className="muted small link-note" role="status">{note ?? (link.trim() && !target ? "That doesn't look like a link." : '')}</p>
             </>
           ) : (
             <>
@@ -390,7 +406,7 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
                 <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
               </div>
               <p className="muted small link-note" role="status">
-                {connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+                {note ? <>{note} </> : connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
             </>
@@ -411,8 +427,6 @@ function Home({ send, error, connected, waking, onSolo, onRules, server, onServe
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
       {theme && <LookPicker onClose={() => setTheme(false)} />}
-
-      {error && <p className="error">{error}</p>}
     </div>
   );
 }
@@ -434,6 +448,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
   const [newName, setNewName] = useState(mine?.name ?? '');
   useEffect(() => setNewName(mine?.name ?? ''), [mine?.name]);
   const notReady = room.players.filter((p) => !p.bot && !p.ready);
+  const others = notReady.filter((p) => p.id !== me);
   const clash = room.players.some((p) => p.nameTaken);
   const rename = () => {
     const name = newName.trim();
@@ -537,7 +552,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
         <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
           <div className="deck-row" role="radiogroup" aria-label="Game">
             <span className="deck-label">Game</span>
-            {([['classic', 'Classic'], ['extreme', 'Wizard Extreme (3–5 players)']] as const).map(([value, label]) => (
+            {([['classic', 'Classic'], ['extreme', 'Sealed Fate (3–5 players)']] as const).map(([value, label]) => (
               <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
                 <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
                 {label}
@@ -553,7 +568,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
               <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
                 <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
                 <span className="rule-text">
-                  <b>Black magician starts at 5</b>
+                  <b>Doomsayer starts at 5</b>
                   <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
                 </span>
               </label>
@@ -566,7 +581,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
           )}
         </OptionsPanel>
         {s.game === 'extreme' && (
-          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Wizard Extreme needs 3 to 5 players.'}</p>
+          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Sealed Fate needs 3 to 5 players.'}</p>
         )}
       </section>
       </div>
@@ -583,7 +598,8 @@ function Lobby({ room, me, isHost, send, error, onRules, server }: {
         {isHost && n >= MIN_PLAYERS && !canStart && (
           <p className="muted small">
             {clash ? 'Two players have the same name; one of them must change it. ' : ''}
-            {notReady.length > 0 ? `Waiting for ${notReady.map((p) => p.name).join(', ')} to be ready.` : ''}
+            {mine && notReady.includes(mine) ? "Press \"I'm ready\" when you want to play. " : ''}
+            {others.length > 0 ? `Waiting for ${others.map((p) => p.name).join(', ')} to be ready.` : ''}
           </p>
         )}
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>

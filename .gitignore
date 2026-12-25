@@ -35,3 +35,4 @@ native/**/bin/
 native/**/obj/
 native/games.txt
 native/stats.txt
+native/views.txt

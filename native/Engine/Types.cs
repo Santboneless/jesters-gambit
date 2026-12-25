@@ -54,6 +54,10 @@ public sealed record Config {
     public string Preset { get; init; } = "original";
     public required Deck Deck { get; init; }
     public required int Rounds { get; init; }
+    /// <summary>Another number of cards for every round, e.g. 5, 3, 6, 8 (the daily deal, D-122). Null: round r deals r cards.</summary>
+    public int[]? Hands { get; init; }
+    /// <summary>How many cards every player gets in this round.</summary>
+    public int CardsIn(int round) => Hands is { } h && round >= 1 && round <= h.Length ? h[round - 1] : round;
     public bool ForbidEvenBids { get; init; }
     public TrumpRule TrumpRule { get; init; }
     public bool MayTrump { get; init; } = true;

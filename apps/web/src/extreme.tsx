@@ -1,4 +1,4 @@
-// Wizard Extreme (EX1): the seal-collecting spin-off, solo against bots in the browser and in online
+// Sealed Fate (EX1): the game with seals instead of bids, solo against bots in the browser and in online
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
@@ -37,11 +37,11 @@ import { Sheet } from './scores.tsx';
 import { TurnWheel } from './turnwheel.tsx';
 import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
-import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
+import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
-const EXTREME_TIP: RuleTip = { title: 'Wizard Extreme', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
+const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -96,7 +96,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}
       menu={{
-        title: 'Wizard Extreme, solo vs bots',
+        title: 'Sealed Fate, solo vs bots',
         onNewGame: () => start(solo.setup),
         onRules: () => onRules('extreme'),
         onMainMenu: onExit,
@@ -132,7 +132,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
   useKeys({ Escape: onBack });
   return (
     <div className="setup">
-      <h1>Wizard Extreme <span className="tag">solo</span></h1>
+      <h1>Sealed Fate <span className="tag">solo</span></h1>
       <p className="muted">
         Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
         back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
@@ -150,8 +150,8 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
       <label className={`rule-toggle ${magician5 ? 'on' : ''}`}>
         <input type="checkbox" checked={magician5} onChange={(e) => setMagician5(e.target.checked)} />
         <span className="rule-text">
-          <b>Black magician starts at 5</b>
-          <span className="rule-desc">{magician5 ? 'Easier: the black magician scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
+          <b>Doomsayer starts at 5</b>
+          <span className="rule-desc">{magician5 ? 'Easier: the doomsayer scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
         </span>
       </label>
       <p className="muted">
@@ -285,8 +285,9 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   useTurnTitle(myTurn && turnPhase, !!turnTitle);
   const arenaRef = useRef<HTMLElement>(null);
   const short = useShortScreen();
-  const apart = short || !!coach || (roundOver && !!error); // see table.tsx
-  const seating = useSeating(arenaRef, spots, compact, apart, { w: 190, h: 64, phone: 86 });
+  const low = useLowWindow();
+  const apart = short || (!!coach && !low) || (roundOver && !!error); // see table.tsx
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86 });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   // Phones: 15 cards lie in two rows, so that all of them are in sight and wide enough for a finger. How many were dealt
@@ -297,16 +298,16 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   const boost = !compact ? 1 : twoRows ? (window.innerHeight >= 720 ? 1.2 : 1) : phoneHandBoost(dealt);
   const wheel = turnPhase && !coach ? <TurnWheel players={view.players} actor={view.currentPlayer} you={me} wait={dealing || holding} /> : null;
   return (
-    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${coachClass(coach, roundOver)}`} ref={root}
+    <div className={`table game extreme ${n > 6 ? 'many-players' : ''} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase === 'predict' ? 'no-trick' : ''} ${twoRows ? 'two-rows' : ''} ${seating.wheelAway ? 'wheel-away' : ''} ${coachClass(coach, roundOver)}`} ref={root}
       style={{ ...seating.vars, ...(boost !== 1 ? { '--hand-boost': boost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
-        badges={[{ label: 'Wizard Extreme', tips: [EXTREME_TIP] }]}
+        badges={[{ label: 'Sealed Fate', tips: [EXTREME_TIP] }]}
         menu={<GameMenu options={menu} scoreboard={view.history.length ? <ExtremeSheet view={view} /> : null} />}
       >
-        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Wizard Extreme" roundKey={view.round} />
+        <TrumpChip suit={EXTREME_TRUMP} card={null} why="Always trump in Sealed Fate" roundKey={view.round} />
       </TopBar>
 
       <TableScene table={seating.table} arena={arenaRef} />
@@ -323,7 +324,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
               </span>
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
               <span className="xseat-seals">
-                {view.magician === p.id ? <span className="xmagician">Black magician</span> : <Seals seals={p.seals} />}
+                {view.magician === p.id ? <span className="xmagician">Doomsayer</span> : <Seals seals={p.seals} />}
                 <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
               </span>
             </div>
@@ -337,7 +338,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
         </section>
       </section>
       {roundOver && last && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach}>
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={!error && !coach} foot={view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}>
           <h2 className="ribbon" key={`${view.round}-${view.phase}`}>
             {view.phase === 'gameOver' ? 'Game over' : prompt}
             <span className="ribbon-sub">{view.phase === 'gameOver' ? prompt.replace(/^Game over: /, '') : 'Penalty points are in'}</span>
@@ -349,7 +350,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 {view.players.map((p, i) => (
                   <tr key={p.id} style={{ '--i': i } as CSSProperties}>
                     <td>{p.id === me ? 'You' : p.name}</td>
-                    <td>{last.magician === p.id ? 'Magician' : <Seals seals={last.predicted[p.id]!} />}</td>
+                    <td>{last.magician === p.id ? <span className="took-none">Doomsayer</span> : <Seals seals={last.predicted[p.id]!} />}</td>
                     <td>{last.tricksWon[p.id]}</td>
                     <td>{last.magician === p.id ? '–' : <Seals seals={last.left[p.id]!} />}</td>
                     <td className={last.penalty[p.id] ? 'neg' : 'pos'}>{last.penalty[p.id]}</td>
@@ -358,7 +359,6 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 ))}
               </tbody>
             </table>
-            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
           </div>
         </TableOverlay>
       )}
@@ -396,7 +396,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 <button className={`primary ${goal && 'seals' in goal && !off ? 'pointed' : ''}`} disabled={!possible || dealing} onClick={() => send({ type: 'predict', seals: want })}>
                   {total ? `Take ${total} seal${total > 1 ? 's' : ''}` : 'Take no seals (0 tricks)'}
                 </button>
-                {!view.magician && <button disabled={dealing} onClick={() => send({ type: 'takeMagician' })}>Be the black magician</button>}
+                {!view.magician && <button disabled={dealing} onClick={() => send({ type: 'takeMagician' })}>Be the doomsayer</button>}
               </div>
             </div>
           )}
@@ -415,8 +415,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
           <aside className="action-aside muted small">
             <p>One seal per trick you expect to win, in that trick's colour. No seals = you expect none.</p>
             <p>
-              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The black
-              magician takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
+              When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The
+              doomsayer takes no seals and scores {view.config.magicianStart} minus the black seals the others take.
             </p>
           </aside>
         )}
@@ -450,7 +450,7 @@ function ExtremeSheet({ view }: { view: ExtremeView }) {
       cell={(round, id) => {
         const r = view.history.find((h) => h.round === round)!;
         const lost = r.penalty[id];
-        return { total: r.totals[id] ?? 0, detail: <>{r.magician === id ? 'magician ' : `won ${r.tricksWon[id]} `}<span className={lost ? 'neg' : 'pos'}>{lost ? `+${lost}` : '0'}</span></> };
+        return { total: r.totals[id] ?? 0, detail: <>{r.magician === id ? 'doomsayer ' : `won ${r.tricksWon[id]} `}<span className={lost ? 'neg' : 'pos'}>{lost ? `+${lost}` : '0'}</span></> };
       }}
       about="Fewest points win, so the fewest are at the top. In each round: the penalty total, then tricks won and the penalty points."
     />

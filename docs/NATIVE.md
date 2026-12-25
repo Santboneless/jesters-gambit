@@ -10,7 +10,7 @@ Measured on the same machine, without a graphics card (that is why memory is hig
 |---|---|---|
 | First picture after | 1.5 s | 0.35 s |
 | Memory after some rounds | about 520 MB | about 310 MB |
-| Download (Windows) | 116 MB | about 10 MB, more than half of it music and sound |
+| Download (Windows) | 116 MB | about 20 MB, most of it music and sound |
 | Pictures per second | 60 | 60 |
 
 Both run smoothly, so nobody will *see* a difference on a normal computer. What changes is how light it is: old laptops, a Steam Deck, a small download, no browser that needs updates.
@@ -23,11 +23,11 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 2 | Free play and story mode | done |
 | 3 | Sound, music and the effects of the cards | done |
 | | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion, playing with a controller | done |
-| 4 | Online: the same game server, so C# and browser players can sit at one table | |
+| 4 | Online: the same game server, so C# and browser players can sit at one table | done |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
 
-Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands in its way later.
+Not planned yet: Sealed Fate (left out of the plan for Steam). Nothing stands in its way later.
 
 ## Try it
 
@@ -35,7 +35,7 @@ Not planned yet: Wizard Extreme (left out of the plan for Steam). Nothing stands
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 
-What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the daily deal, your statistics, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (Solo page or Menu, also in the middle of a game), all shortcuts, playing with a controller, full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there yet: online.
+What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the daily deal, your statistics, dice, scoreboard, rules at hand, sound and music, the effects of every card, both themes (Solo page or Menu, also in the middle of a game), all shortcuts, playing with a controller, online with friends in the browser or in this program (*Play online* on the Solo page), full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate. A room that is set to it says so.
 
 ## Two versions, one game
 The danger of a second version is that the two drift apart. These things keep them together:
@@ -43,11 +43,12 @@ The danger of a second version is that the two drift apart. These things keep th
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **The daily deal is compared too** (D-109), because everybody has to get the same game on the same day, in the browser or here. `tools/daily.mjs` records sixty days for the same check, some with a dice duel. C# works out seats, cards and every move of the bots itself, writes the same text into the save file, and goes on from the middle; damaged save data has to lead to the same table as in the browser.
 - **Statistics are counted the same** (D-110). The same command compares them after every one of these games, and over whole evenings with many games: left early, looked at twice, gone on with later, from zero, and with a damaged save file. What `packages/game-engine/src/stats.ts` counts, `native/Engine/Stats.cs` has to count too.
+- **Online, both speak the same language** (D-120). The messages are those of `packages/shared-types`. While the 500 games are recorded, about 2,000 times what the server would send to one player is written down too, and C# has to make the same table out of it, with nothing on it that this player may not know. The same messages are then changed in about 40,000 ways (values gone, wrong or enormous): each has to be refused, or be something the table can show. Then `node native/tools/online.mjs` starts the real server on your computer: three tables with C# players and others who speak like the browser play whole games there, and in the middle the server is killed and started again. With `--game` the game itself does the same: its robot opens a room, plays, loses the line, is closed and started again, and finds its seat. On GitHub the finished programs for Windows and Linux do that on every pull request that touches them or the server. **So a change to a message or to `PlayerView` has to be made in `Wire.cs` or `Seen.cs` too.** A new kind of message is ignored until C# knows it.
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
-- **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` and the words of How to play and of the Jester's welcome from `rules.tsx` and `intro.tsx`: `lessons.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand. Where C# is different (no Wizard Extreme, no online yet, no lists to choose from) the script says so with a short list of its own, and stops when the web page no longer has the words it wants to replace, or uses something it doesn't know. **So after changing a lesson or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
+- **Lessons and How to play are written once.** The same script takes the lessons from `packages/game-engine/src/tutorial.ts` and the words of How to play and of the Jester's welcome from `rules.tsx` and `intro.tsx`: `lessons.json` and `guide.json`. It reads the page itself (`tools/words.mjs`), so there is nothing to keep in step by hand. Where C# is different (no Sealed Fate, no lists to choose from) the script says so with a short list of its own, and stops when the web page no longer has the words it wants to replace, or uses something it doesn't know. **So after changing a lesson or How to play: `node native/tools/share.mjs`**, or the check on GitHub fails.
 - **Art is drawn once.** `node native/tools/bake.mjs` opens the web app in a browser, lets it paint the cards, their moves, the room, the night and the icons, and packs all of it into `Game/data/art.bin` (0.5 MB). The effects of the cards are played there too, and what they throw when is written down in `effects.bin`. Run it after changing any of these.
 - **Sounds are made once.** `node native/tools/sounds.mjs` does the same with the recordings, the cards' own sounds and the music: `sounds.bin` and `music.bin` (5.7 MB, D-104). `node native/tools/entrances.mjs` records the sounds of the entrances the same way, into a file of their own: `entrances.bin` (0.4 MB, D-116).
-- **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin` and `sounds-clockwork.bin` (1.1 MB) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`. A new theme of the web version needs these two commands and a line in `share.mjs`; nothing in C# knows the themes by name except the old one.
+- **Themes are files of their own** (D-115). `art.bin`, `effects.bin` and `sounds.bin` hold the Old Kingdom and what all themes share; `art-clockwork.bin` (0.7 MB), `effects-clockwork.bin`, `sounds-clockwork.bin` (1.1 MB), `entrances-clockwork.bin` (0.1 MB), and `music-clockwork.bin` and `music-airship.bin` (its two bands, 4.4 MB each, D-123, D-125) only what is different in the Clockwork Court; `looks.bin` what the themes are called. `bake.mjs` writes all of them, `bake.mjs clockwork` only that theme's; the sounds: `node native/tools/sounds.mjs clockwork`, or only one band's music: `… sounds.mjs clockwork airship`; the entrances: `node native/tools/entrances.mjs clockwork`. Who can play in which theme is a list at the top of `Sound.cs`; a test of the web app compares it with the browser's (`themes/clockwork/bands.ts`). A new theme of the web version needs these commands, a line in `share.mjs`, and what stands round its bosses (`Scenery` in `Entrance.cs`); apart from that and the list, nothing in C# knows the themes by name except the old one.
 
 Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the same every time; sounds differ in a few bits from one run to the next, so only commit them when they were changed.
 
@@ -55,7 +56,7 @@ Is port 5198 taken? `PORT=5199 node native/tools/bake.mjs`. Art comes out the sa
 
 ```
 native/
-  Engine/       Rules, bots, bosses. No window, no files, no libraries
+  Engine/       Rules, bots, bosses, and the line to the game server. No window, no files, no libraries
     Types.cs      Cards, deck, moves, results        Rules.cs   Following, winning a trick, points
     Setup.cs      The options of a game              Game.cs    A game as a chain of states
     View.cs       What one player may see            Boss.cs    Battles
@@ -64,6 +65,10 @@ native/
     Costumes.cs   The bosses' names and words in another theme
     Daily.cs      The daily deal: a game from a date, and what is kept of it (daily.ts)
     Stats.cs      Your statistics: what counts, once
+    Options.cs    What is chosen before a game, alone or as host of a room
+    Wire.cs       What the game server and a player say to each other, and invite links
+    Seen.cs       A game as the server shows it to one player
+    Connection.cs The line to the server: opened again when it is lost
     data/         Made by tools/share.mjs
   Game/         The program: window, screens, drawing
     Program.cs    The window, the loop, and the robot that plays for the tests
@@ -82,16 +87,17 @@ native/
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
+    Online.cs     The way into a room, and the room        OnlineTable.cs The table when the moves come from a server
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs, entrances.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
-  tools/        parity.mjs, daily.mjs and stats.mjs record what the web version does; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
+  tools/        parity.mjs, daily.mjs and stats.mjs record what the web version does; online.mjs plays at a real server; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
                 (browser.mjs opens the web app for them, words.mjs reads its pages, qoa.mjs packs sounds)
 ```
 
 How a screen works: it is drawn from scratch for every picture, and drawing a button also asks whether it was pressed: `if (ui.Button("play", box, "Play")) …`. So there is no second copy of the state that could be out of date. The window is always 768 units high and at least 1366 wide, however many pixels that is, so everything grows with it.
 
-**Entrances** (`Cover`) lie over the page and take mouse and keyboard for themselves. The page beneath changes while it is covered, so nothing jumps when it comes to light. `Cover.Wanted` is the one place that decides whether they are played at all. Without them you go straight to the page or the table.
+**Entrances** (`Cover`) lie over the page and take mouse and keyboard for themselves. The page beneath changes while it is covered, so nothing jumps when it comes to light. `Cover.Wanted` is the one place that decides whether they are played at all. Without them you go straight to the page or the table. What stands round a boss goes with the theme: `Scenery` in `Entrance.cs` has the same numbers as `FLAVOURS` in the browser's `bossentrance.tsx`, so change both (D-121).
 
 Players are their seat (0, 1, 2 …) instead of an id as in the web version, and moves that aren't allowed throw a `RuleException` with words for the player.
 
@@ -101,10 +107,11 @@ Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0), then
 
 ```sh
 npm install
-npm run test:native                  # the rules against the web version
+npm run test:native                  # the rules against the web version, and online at a server on this computer
+node native/tools/online.mjs --game native/Game/bin/Debug/net8.0/JestersGambit.exe --shots FOLDER    # the robot on the online pages (Tests/robot-online.txt)
 dotnet run --project native/Game     # the game; Windows needs SDL2.dll and SDL2_ttf.dll beside the program
 ```
 
 Two DLLs for Windows: from the releases of [SDL](https://github.com/libsdl-org/SDL/releases/tag/release-2.30.9) and [SDL_ttf](https://github.com/libsdl-org/SDL_ttf/releases/tag/release-2.22.0) (`win32-x64.zip`), into `native/Game/bin/Debug/net8.0/`.
 
-**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, another with only a controller, all modes at once with six players, the dice, a boss's entrance and you against it, a whole battle, the Wizard's entrance, a daily deal over midnight, the statistics, less motion, the other theme and back in the middle of a battle, some effects, somebody new with the Jester, How to play. `lesson ID` starts a lesson and `learn NAME` does what the Jester asks to its end, with a picture whenever he has spoken: `known; lesson sword; learn look`. `date 2026-12-24` sets the day of the daily deal, and what is copied stays with the robot instead of going to your clipboard. `beaten` marks the nine bosses as beaten, so that the Wizard comes; it only works with a save file of its own (set `JESTERS_GAMBIT_DATA` to an empty folder, always a good idea with the robot). `record NAME` in its script writes the sound into a WAV file. GitHub does this with every change, on Windows and Linux.
+**The robot.** `--robot native/Tests/robot.txt --shots pictures` lets the program play itself with a clock of its own and take pictures: every screen, a round with only the keyboard, another with only a controller, all modes at once with six players and with twelve, the dice, a boss's entrance and you against it, a whole battle, the Wizard's entrance, a daily deal over midnight, the statistics, less motion, the other theme with an entrance of its own and back in the middle of a battle, some effects, somebody new with the Jester, How to play. `lesson ID` starts a lesson and `learn NAME` does what the Jester asks to its end, with a picture whenever he has spoken: `known; lesson sword; learn look`. `date 2026-12-24` sets the day of the daily deal, and what is copied stays with the robot instead of going to your clipboard. `beaten` marks the nine bosses as beaten, so that the Wizard comes; it only works with a save file of its own (set `JESTERS_GAMBIT_DATA` to an empty folder, always a good idea with the robot). `record NAME` in its script writes the sound into a WAV file. `on StatsPage` makes sure which page this is, and `until sword:none|card:*` waits for one of several things. In every picture the robot also looks whether something that can be pressed lies outside of the window or under something else, and whether the big parts of the table (`Table.Parts`: the bar at the top, the words, the turn wheel, the results, the dice) lie on each other; then it says `WRONG …` and ends with an error. That is why its visit includes the fullest table there is, twelve players with everything on, and the longest words, three players with nineteen cards and a side bet. GitHub does this with every change, on Windows and Linux.

@@ -108,6 +108,7 @@ public sealed class Fight {
         double now = app.Ui.Now;
         var b = new Box(28, 91, d.W - 56, 48);
         bool fierce = !Over && (seen.Risen || shown + 1 >= Boss.FierceFrom);
+        t.Parts.Add(("life", b.Grow(8)));
         d.Sheet(b.Grow(8), fierce ? "#f6d3b8" : Light, 3, 4);
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;

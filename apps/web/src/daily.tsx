@@ -1,13 +1,13 @@
 // The daily deal (D-109) on the screen: the table, and the result to copy. Its panel on the solo page: dailypanel.tsx. How the
 // deal comes from the date and what is kept of it: daily.ts.
 import { useEffect, useState } from 'react';
-import { currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
+import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import type { OpenRules } from './rules.tsx';
 import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
-import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultLine, resultOf, resumeDaily, withGame, yourMove } from './daily.ts';
+import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultLine, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
 import type { Daily } from './daily.ts';
 import { load, save, today } from './dailypanel.tsx';
 import { useStats } from './stats.ts';
@@ -88,6 +88,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     title: `Daily deal, ${label}`,
     points: [
       'Everybody gets the same cards against the same bots on this day.',
+      `Four rounds of ${roundsText(date)}. The mix comes from the date.`,
       counts ? 'This game counts, once. If you leave, it goes on where you left it.' : "This game doesn't count: you have your result for this day.",
     ],
   };
@@ -114,7 +115,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       }}
       roundOverExtra={
         <button className="primary next-round-btn" autoFocus onClick={() => show({ ...table, daily: nextStep(daily) ?? daily })}>
-          Next round: deal {game.round + 1} cards
+          Next round: deal {cardsInRound(game.config, game.round + 1)} cards
         </button>
       }
       gameOverExtra={

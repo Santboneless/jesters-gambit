@@ -16,7 +16,7 @@ static class DailyTests {
     static Daily Step(Daily d) {
         if (d.Next() is { } next) return next;
         var v = new View(d.Game, Array.FindIndex(d.Game.Players, p => p.Id == Battle.You));
-        return d.Mine(v.Phase == Phase.Bidding ? new Move.Bid((int)Math.Floor(v.Round / 4.0 + .5)) : v.Phase == Phase.Duel ? new Move.Guess(Enumerable.Range(1, 20).First(n => !v.Duel!.Guesses.Contains(n))) : new Move.Play(v.Legal[0]));
+        return d.Mine(v.Phase == Phase.Bidding ? new Move.Bid((int)Math.Floor(v.Cards / 4.0 + .5)) : v.Phase == Phase.Duel ? new Move.Guess(Enumerable.Range(1, 20).First(n => !v.Duel!.Guesses.Contains(n))) : new Move.Play(v.Legal[0]));
     }
     static Daily Until(Daily d, Func<Daily, bool> stop) { for (int i = 0; !stop(d); i++) { That(i < 1000, "the game does not end"); d = Step(d); } return d; }
 
@@ -71,25 +71,36 @@ static class DailyTests {
 
     // ---- the rest -------------------------------------------------------------------------------------
     static SortedDictionary<string, SavedDay> Days(params (string, SavedDay)[] all) { var d = new SortedDictionary<string, SavedDay>(StringComparer.Ordinal); foreach (var (day, x) in all) d[day] = x; return d; }
-    static readonly SavedDay started = new([new(0)], 9), done = new([new(0)], 9, new(0, 0, 9));
+    static readonly SavedDay started = new([new(0)], 9), done = new([new(0)], 9, new(0, 0, 4));
 
     public static readonly (string Name, Action Run)[] All = [
         ("daily deal: Christmas Eve is the one of the browser version (D-109)", () => {
             // The numbers of apps/web/test/daily.test.ts, so that this fails without a recording as well.
             var g = Daily.New(Eve, "Ana").Game;
-            That(g.Seed == 1528654654 && g.Config.Rounds == 9 && g.Config.Mods == Mods.None, $"seed {g.Seed}, {g.Config.Rounds} rounds");
-            That(g.Players.Select(p => p.Name).SequenceEqual(["Ana", "King Ralf", "Gnome Gus", "Nell the Necromancer"]) && g.Dealer == 2 && $"{g.Trump.Card}" == "C12" && $"{g.Hands[0][0]}" == "S3", "seats, dealer or cards");
+            That(g.Seed == 1528654654 && g.Config.Rounds == 4 && g.Config.Hands!.SequenceEqual([4, 6, 3, 8]) && g.Config.Mods == Mods.None, $"seed {g.Seed}, rounds of {string.Join(", ", g.Config.Hands ?? [])}");
+            That(g.Players.Select(p => p.Name).SequenceEqual(["Ana", "King Ralf", "Gnome Gus", "Nell the Necromancer"]) && g.Dealer == 2 && $"{g.Trump.Card}" == "C8" && string.Join(" ", g.Hands[0]) == "S3 S10 D11 C6", "seats, dealer or cards");
+        }),
+        ("daily deal: about equally long every day, and another mix than yesterday (D-122)", () => {
+            var seen = new Dictionary<string, int>();
+            for (int i = 0; i < 400; i++) {
+                var cards = Daily.RoundsOf(Daily.Day(new DateTime(2026, 12, 24).AddDays(i)));
+                That(cards.Length == 4 && cards.Distinct().Count() == 4 && cards.Min() >= 3 && cards[^1] == cards.Max() && cards[^1] <= 8 && cards.Sum() is >= 19 and <= 21, string.Join(", ", cards));
+                var mix = string.Join(",", cards);
+                That(i - seen.GetValueOrDefault(mix, -30) >= 30, "every mix comes once in 30 days");
+                seen[mix] = i;
+            }
+            That(seen.Count == 30 && Daily.RoundsText(Eve) == "4, 6, 3 and 8 cards" && Daily.RoundsOf("1969-12-30").Length == 4, "the mixes, the words, or a clock that is wrong by a lot");
         }),
         ("daily deal: a bot decides the same on any thread and however often it is asked", () => {
-            var d = Until(Daily.New(Eve, "Ana"), x => x.Game.Round == 4 && x.Game.Phase == Phase.Playing && x.Game.Turn is { } t && x.Game.Players[t].Id != Battle.You && x.Game.LegalCards(t).Count > 1);
+            var d = Until(Daily.New(Eve, "Ana"), x => x.Game.Round == 2 && x.Game.Phase == Phase.Playing && x.Game.Turn is { } t && x.Game.Players[t].Id != Battle.You && x.Game.LegalCards(t).Count > 1);
             var first = Daily.BotMove(Eve, d.Game);
             Parallel.For(0, 16, _ => That(Daily.BotMove(Eve, d.Game) == first, "another move"));
         }),
         ("daily deal: it counts once, and old days are forgotten at some point", () => {
             var end = Until(Daily.New(Eve, "Ana"), x => x.Game.Phase == Phase.GameOver);
-            var days = Days((Eve, new([], 0, new(40, 2, 9))));
+            var days = Days((Eve, new([], 0, new(40, 2, 4))));
             end.Keep(days);
-            That(days[Eve].Result == new DailyResult(40, 2, 9), "the first result stays");
+            That(days[Eve].Result == new DailyResult(40, 2, 4), "the first result stays");
             days = Days();
             for (int i = 0; i < 100; i++) (end with { Date = Daily.Day(new DateTime(2027, 1, 1).AddDays(i)) }).Keep(days);
             end.Keep(days);
@@ -102,8 +113,8 @@ static class DailyTests {
             That(Daily.DayToPlay(Days((Eve, new([], 2))), "2026-12-25") == "2026-12-25", "only looked at");
             That(Daily.DayToPlay(Days(("2026-12-31", started)), "2027-01-01") == "2026-12-31", "over the end of the year");
             That(Daily.DayToPlay(Days((Eve, done), ("2026-12-25", started)), Eve) == Eve, "a clock set back");
-            That(Daily.Line(Eve, new(210, 7, 9)) == "Jester's Gambit, 24 Dec: 210 points, 7 of 9 bids", "the line");
-            That(Daily.Line("2027-01-03", new(-1, 0, 9)) == "Jester's Gambit, 3 Jan: -1 point, 0 of 9 bids", "one point");
+            That(Daily.Line(Eve, new(90, 3, 4)) == "Jester's Gambit, 24 Dec: 90 points, 3 of 4 bids", "the line");
+            That(Daily.Line("2027-01-03", new(-1, 0, 4)) == "Jester's Gambit, 3 Jan: -1 point, 0 of 4 bids", "one point");
         }),
     ];
 }

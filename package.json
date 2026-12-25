@@ -1,5 +1,5 @@
 {
-  "name": "wizard-online",
+  "name": "jesters-gambit",
   "version": "0.2.0",
   "private": true,
   "description": "Browser-based, real-time trick-taking game (Wizard-style rules) with an experimental 7–12 player mode.",
@@ -21,7 +21,7 @@
     "online": "npm run build:web && npm run start -w @wizard/server",
     "start": "npm run start -w @wizard/server",
     "desktop": "npm start --prefix desktop",
-    "test:native": "node native/tools/parity.mjs 500 > native/games.txt && node native/tools/stats.mjs > native/stats.txt && dotnet run -c Release --project native/Tests -- native/games.txt native/stats.txt",
+    "test:native": "node native/tools/parity.mjs 500 native/views.txt > native/games.txt && node native/tools/stats.mjs > native/stats.txt && dotnet run -c Release --project native/Tests -- native/games.txt native/stats.txt native/views.txt && node native/tools/online.mjs",
     "test:e2e": "npm run build:web && playwright test -c e2e --project=chromium",
     "test:e2e:firefox": "npm run build:web && playwright test -c e2e --project=firefox",
     "test:e2e:webkit": "npm run build:web && playwright test -c e2e --project=webkit",

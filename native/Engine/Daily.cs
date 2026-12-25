@@ -14,7 +14,7 @@ namespace JestersGambit.Engine;
 /// <summary>One of your moves, as it is saved: the id of a card, or a number for a bid or the die.</summary>
 public readonly record struct SavedMove(double Number, string? Card = null);
 public readonly record struct DailyResult(long Points, long Hits, long Rounds) {
-    /// <summary>"210 points, 7 of 9 bids"</summary>
+    /// <summary>"90 points, 3 of 4 bids"</summary>
     public override string ToString() => $"{Points} {(Math.Abs(Points) == 1 ? "point" : "points")}, {Hits} of {Rounds} bids";
 }
 /// <summary>What is kept of a day. With a result it has counted, and nothing changes that any more.</summary>
@@ -34,6 +34,19 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
     /// <summary>"24 Dec"</summary>
     public static string Label(string day) => $"{int.Parse(day.AsSpan(8))} {months[int.Parse(day.AsSpan(5, 2)) - 1]}";
 
+    // ---- the rounds of a day (D-122) ------------------------------------------------------------------
+    // Four, with different numbers of cards and 19 to 21 cards in all, so that no day takes longer or tells more about the
+    // players than another. The biggest round comes last, which keeps the game open for longest; the others in any order.
+    static readonly int[][] sizes = [[3, 4, 5, 7], [3, 4, 5, 8], [3, 4, 6, 7], [3, 4, 6, 8], [3, 5, 6, 7]], orders = [[1, 0, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0], [0, 1, 2], [2, 1, 0]];
+    static readonly int[][] mixes = [.. sizes.SelectMany(s => orders.Select(o => (int[])[.. o.Select(i => s[i]), s[3]]))];
+    /// <summary>How many cards the rounds of this day have, e.g. 5, 3, 6, 8. Every mix comes once in 30 days.</summary>
+    public static int[] RoundsOf(string date) {
+        int day = DateOnly.ParseExact(date, "yyyy-MM-dd", CultureInfo.InvariantCulture).DayNumber - new DateOnly(1970, 1, 1).DayNumber, at = day * 11 % mixes.Length;
+        return mixes[at < 0 ? at + mixes.Length : at];
+    }
+    /// <summary>"5, 3, 6 and 8 cards"</summary>
+    public static string RoundsText(string date) { var r = RoundsOf(date); return $"{string.Join(", ", r[..^1])} and {r[^1]} cards"; }
+
     // ---- the game -------------------------------------------------------------------------------------
     /// <summary>A number from a text (FNV-1a, then the engine's own mixing), the same as in every browser.</summary>
     static uint SeedFrom(string text) {
@@ -49,8 +62,8 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
         rng.Shuffle(names);
         var seats = names.Take(Players - 1).Select((name, i) => new Player($"bot{i + 1}", name)).ToList();
         seats.Insert((int)Math.Floor(rng.Next() * Players), new(Battle.You, yourName));
-        var setup = new Setup { Players = Players, FirstDealer = (int)Math.Floor(rng.Next() * Players) };
-        return new(date, Game.Start(seats, (setup with { Rounds = setup.ShortRounds() }).Build(), SeedFrom($"daily {date}")), [], 0);
+        var config = new Setup { Players = Players, Hands = RoundsOf(date), FirstDealer = (int)Math.Floor(rng.Next() * Players) }.Build();
+        return new(date, Game.Start(seats, config, SeedFrom($"daily {date}")), [], 0);
     }
 
     static int You(Game g) => Array.FindIndex(g.Players, p => p.Id == Battle.You);

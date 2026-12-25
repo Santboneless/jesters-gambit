@@ -2,6 +2,7 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
+import { cardsInRound } from './config.ts';
 import { currentPlayerId, gameWinner, legalPlaysInState, modifiersNow, teamOfSeat, teamTotals, winningTeam } from './game.ts';
 import type {
   Card,
@@ -36,7 +37,7 @@ export type PublicPlayer = Player & {
 };
 
 export type PlayerView = {
-  /** The classic game (Wizard Extreme views say `kind: 'extreme'`). */
+  /** The classic game (Sealed Fate views say `kind: 'extreme'`). */
   kind: 'classic';
   /** With the modifiers that count this round (the Jester's wheel adds one). */
   config: GameConfig;
@@ -45,6 +46,7 @@ export type PlayerView = {
   you: PlayerId | null;
   phase: Phase;
   round: number;
+  /** The cards everybody got this round. Not always as many as the round's number (GameConfig.hands). */
   handSize: number;
   players: PublicPlayer[];
   currentPlayer: PlayerId | null;
@@ -102,7 +104,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     you: viewer,
     phase: state.phase,
     round: state.round,
-    handSize: state.round,
+    handSize: cardsInRound(state.config, state.round),
     players: state.players.map((p, seat) => ({
       ...p,
       seat,

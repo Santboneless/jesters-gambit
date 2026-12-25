@@ -59,7 +59,8 @@ static class Parity {
     }
 
     /// <summary>Plays them all; how many moves there were, and what went wrong.</summary>
-    public static (int Games, int Moves, List<string> Wrong) Check(IEnumerable<string> lines) {
+    /// <param name="views">By game and step: what the server would have sent to somebody (OnlineTests).</param>
+    public static (int Games, int Moves, List<string> Wrong) Check(IEnumerable<string> lines, IReadOnlyDictionary<(int, int), string> views) {
         var wrong = new List<string>();
         int games = 0, moves = 0;
         Parallel.ForEach(lines.Select((l, i) => (l, i)), x => {
@@ -75,8 +76,9 @@ static class Parity {
                 at = 5;
             } else {
                 int n = int.Parse(w[1]), extra = int.Parse(w[6]);
+                int[]? hands = w[3].Contains(',') ? [.. w[3].Split(',').Select(int.Parse)] : null;
                 var config = new Setup {
-                    Players = n, Mods = (Mods)int.Parse(w[2]), Rounds = int.Parse(w[3]), FirstDealer = int.Parse(w[4]), ForbidEvenBids = w[5][0] == '1', TrumpRule = w[5][1] == '1' ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
+                    Players = n, Mods = (Mods)int.Parse(w[2]), Rounds = hands is null ? int.Parse(w[3]) : null, Hands = hands, FirstDealer = int.Parse(w[4]), ForbidEvenBids = w[5][0] == '1', TrumpRule = w[5][1] == '1' ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
                     MayTrump = w[5][2] == '1', ColourAfterWizard = w[5][3] == '1', Extra = extra == 0 ? [] : extra == 1 ? [Suit.White] : [Suit.White, Suit.Black], CardsPerColour = w[7] == "-" ? null : int.Parse(w[7]), Preset = w[8] == "-" ? null : w[8],
                 }.Build();
                 g = Game.Start(Enumerable.Range(0, n).Select(i => new Player($"p{i}", $"P{i}")), config, uint.Parse(w[10]));
@@ -94,6 +96,7 @@ static class Parity {
                 stats = stats.Count(new("g", boss is null ? Opponents.Bots : Opponents.Bosses, me, g.Players[me].Id, g.Config.Mods, g.History, won));
                 var text = Describe(g, battle);
                 if (Hash(text) != w[at]) { lock (wrong) wrong.Add($"game {x.i}, step {step}: another table\n  {text}"); return; }
+                if (views.TryGetValue((x.i, step), out var sent) && OnlineTests.Differs(g, sent) is { } other) lock (wrong) wrong.Add($"game {x.i}, step {step}, sent by the server: {other}");
                 if (++at == w.Length - 1) { if (Hash(stats.Text()) != w[at]) lock (wrong) wrong.Add($"game {x.i}: other statistics\n  {stats.Text()}"); break; }
                 var code = w[at++];
                 if (code == "d") { diced = true; g = Battle.Dice(g); continue; }

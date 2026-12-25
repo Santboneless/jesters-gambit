@@ -7,7 +7,11 @@ using static Draw;
 /// <summary>Counts one game while it is played: every table has its own, so a game started again is another one. `known`: a game that can be opened more than once (the day's), and is still one.</summary>
 public sealed class Counter(App app, Opponents against, string? known = null) {
     public const string Key = "jg-stats";
+    /// <summary>Online the others can change, and a bot may have played some rounds for you: those don't count.</summary>
+    public Opponents Against = against;
+    public int[] BotRounds = [];
     // Not the seed: the same cards can be played more than once.
+    public string Id => id;
     readonly string id = known ?? $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
     int rounds;
     bool? ended;
@@ -17,7 +21,7 @@ public sealed class Counter(App app, Opponents against, string? known = null) {
         (rounds, ended) = (g.History.Count, won);
         var was = app.Save[Key];
         var before = Stats.Read(was);
-        var after = before.Count(new(id, against, me, g.Players[me].Id, g.Config.Mods, g.History, won));
+        var after = before.Count(new(id, Against, me, g.Players[me].Id, g.Config.Mods, g.History, won, BotRounds));
         if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text(was);
     }
 }
@@ -48,7 +52,7 @@ public sealed class StatsPage(App app) : Page(app) {
         var all = stats.All;
         var bids = all.AllBids;
         bool empty = bids.Made == 0 && all.Games == 0;
-        const string counts = "A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people. Not counted: games in teams or with chaos, Wizard Extreme, the lessons, rounds in which the Jester's wheel or a boss brings chaos, and online rounds that a bot played for you while you were away.";
+        const string counts = "A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people. Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos, and online rounds that a bot played for you while you were away.";
         float top = Top + 84, note = Bottom - 58 - D.Height(counts, 17, Wide, 1.12f);
         D.Para(counts, X, note, Wide, 17, Muted, 1.12f);
         if (empty) {

@@ -219,7 +219,7 @@ public sealed unsafe class Ui(Draw d) {
         d.Fill(b with { Y = b.Y + 3 }, Draw.Ink.At(.3));
         d.Sheet(b, on ? "#f6e3a6" : Hover(id) ? "#fbf3de" : Draw.Light, 3, 0);
         var box = new Box(b.X + 15, b.Y + 14, 22, 22);
-        if (radio) { Round(box.Cx, box.Cy, 11, Draw.Ink); Round(box.Cx, box.Cy, 9, Draw.White); if (on) Round(box.Cx, box.Cy, 5.5f, "#5a3820"); } else {
+        if (radio) Dot(box, on); else {
             d.Sheet(box, on ? "#24549c" : Draw.White, 2, 0);
             if (on) Tickmark(box);
         }
@@ -228,6 +228,7 @@ public sealed unsafe class Ui(Draw d) {
         Mark(id, b);
         return hit;
     }
+    void Dot(Box q, bool on) { Round(q.Cx, q.Cy, 11, Draw.Ink); Round(q.Cx, q.Cy, 9, Draw.White); if (on) Round(q.Cx, q.Cy, 5.5f, "#5a3820"); }
     public void Round(float cx, float cy, float r, Color c) { for (float y = -r; y < r; y++) { float w = MathF.Sqrt(r * r - (y + .5f) * (y + .5f)); d.Fill(cx - w, cy + y, 2 * w, 1.2f, c); } }
     /// <summary>One of several values, with an arrow on each side. Returns −1, 0 or 1. `ends`: which arrows still lead somewhere.</summary>
     public int Step(string id, Box b, string value, bool less = true, bool more = true) {
@@ -263,35 +264,44 @@ public sealed unsafe class Ui(Draw d) {
         Mark(id, b);
         return value;
     }
-    /// <summary>A small box to tick, with a word beside it.</summary>
-    public bool Check(string id, float x, float cy, string label, bool on) {
+    /// <summary>A small box to tick, with a word beside it. `radio`: one of several.</summary>
+    public bool Check(string id, float x, float cy, string label, bool on, bool radio = false) {
         var b = new Box(x, cy - 17, 40 + d.Width(label, 20), 34);
         bool hit = Hit(id, b);
         var q = new Box(x + 4, cy - 11, 22, 22);
-        d.Sheet(q, on ? "#24549c" : Draw.White, 2, 0);
-        if (on) Tickmark(q);
+        if (radio) Dot(q, on); else {
+            d.Sheet(q, on ? "#24549c" : Draw.White, 2, 0);
+            if (on) Tickmark(q);
+        }
         d.Text(label, x + 34, cy, 20, Draw.Ink);
         Mark(id, b);
         return hit;
     }
     public void Tickmark(Box q) { for (int i = 0; i < 9; i++) d.Fill(q.X + 4 + i * 1.5f, q.Y + (i < 3 ? 10 + i * 1.7f : 15 - (i - 3) * 1.7f), 2.5f, 4, Draw.White); }
-    /// <summary>A line to type in.</summary>
-    public void Input(string id, Box b, ref string text, int most) {
+    /// <summary>A line to type in. `hint`: what belongs there, as long as it is empty. Returns whether Enter was pressed in it.</summary>
+    public bool Input(string id, Box b, ref string text, int most, string hint = "") {
+        bool done = false;
         if (Hit(id, b)) Focus = id;
         bool on = Focus == id && Active;
         writing |= on;
+        // An emoji is two characters: never half of one.
+        string Cut(string s, int n) => s.Length <= n ? s : s[..(n > 0 && char.IsHighSurrogate(s[n - 1]) ? n - 1 : n)];
         if (on) {
-            text = (text + typed).TrimStart();
-            if (keys.Remove(Key.Back) && text.Length > 0) text = text[..^1];
-            if (text.Length > most) text = text[..most];
+            text = (text + Cut(typed, most + 100)).TrimStart();
+            if (keys.Remove(Key.Back) && text.Length > 0) text = Cut(text, text.Length - 1);
             keys.Remove(Key.Space);
-            if (keys.Remove(Key.Enter)) Focus = null;
+            if (keys.Remove(Key.Enter)) { Focus = null; done = true; }
             keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
         }
+        text = Cut(text, most); // also what was pasted with a button
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);
-        float w = d.Text(text, b.X + 14, b.Cy, 20, Draw.Ink);
+        // Of something long its end, where the next letter goes.
+        var seen = text;
+        while (seen.Length > 1 && d.Width(seen, 20) > b.W - 30) seen = seen[1..];
+        float w = text.Length == 0 && !on ? d.Text(hint, b.X + 14, b.Cy, 20, Draw.Muted.At(.6)) : d.Text(seen, b.X + 14, b.Cy, 20, Draw.Ink);
         if (on && Now % 1000 < 500) d.Fill(b.X + 15 + w, b.Y + 11, 2, b.H - 22, Draw.Ink);
         if (on) d.Frame(b.Grow(3), 3, Draw.Blue);
+        return done;
     }
 
     // A number that is being typed: which, what is there so far, whether the next digit begins it anew, when it was last drawn.

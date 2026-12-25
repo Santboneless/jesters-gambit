@@ -57,19 +57,20 @@ function shared(lesson) {
   });
   return { ...lesson, steps };
 }
-// Wizard Extreme isn't in the C# version (NATIVE.md).
+// Sealed Fate isn't in the C# version (NATIVE.md).
 const modes = MODE_LESSONS.filter((l) => l.mode !== 'extreme');
 writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), advice: ADVICE }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Chapters about what isn't here: Wizard Extreme and, until step 4, playing online. And a few words that are only true there.
-const guide = howToPlay(['extreme', 'online'], [
+// Without the chapter about what isn't here, Sealed Fate, and with other words where only those of the browser are different.
+const guide = howToPlay(['extreme'], [
   ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
-  ['When you set up a game (solo, or the host in an online lobby), press', 'When you set up a game in free play, press'],
   ['The panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.', 'Below the button you read what is on.'],
-  ['In solo, pick the size under {b Big table}; online, just have 7 to 12 players (or bots) in the room.', 'In free play, choose 6 to 11 bots under {b Opponents}.'],
-  [' On a phone, the seats become small chips so your cards still fit on the screen.', ''],
-  ['The host can also choose', 'You can also choose'],
+  ['In solo, pick the size under {b Big table}; online, just have 7 to 12 players (or bots) in the room.', 'In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room.'],
+  ['One player creates a room and shares', '{b Play online} on the Solo page: one player creates a room and shares'],
+  ['(or the 4-letter room code).', '(or the 4-letter room code). The link opens in a browser; to play here, paste it.'],
+  ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],
+  ['{b Solo} on the home page.', '{b Free play} on the Solo page.'],
 ]);
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
 

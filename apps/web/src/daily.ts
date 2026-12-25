@@ -7,13 +7,21 @@
 // anybody thinks, how often a bot is asked, or whether the page was loaded again in between.
 import { applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, createRng, currentPlayerId, getPlayerView, roundSeed, shuffle } from '@wizard/game-engine';
 import type { BotLevel, EngineError, GameState } from '@wizard/game-engine';
-import { DEFAULT_SETTINGS, gameLengths, turnKey } from '@wizard/shared-types';
+import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BOT_NAMES } from './botnames.ts';
 
 export const YOU = 'you';
 export const DAILY_LEVEL: BotLevel = 'medium';
 const PLAYERS = 4;
+/**
+ * The rounds of a day (D-122): four, with different numbers of cards and 19 to 21 cards in all, so that no day takes longer
+ * or tells more about the players than another. The biggest round comes last, which keeps the game open for longest; the
+ * others come in any order. That makes 30 mixes.
+ */
+const SIZES = [[3, 4, 5, 7], [3, 4, 5, 8], [3, 4, 6, 7], [3, 4, 6, 8], [3, 5, 6, 7]] as const;
+const ORDERS = [[1, 0, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0], [0, 1, 2], [2, 1, 0]] as const;
+const MIXES = SIZES.flatMap((s) => ORDERS.map((order): readonly number[] => [...order.map((i) => s[i]), s[3]]));
 
 /** One of your moves, as it is saved: a bid or a number for the die, or the id of a card. */
 type Move = number | string;
@@ -50,13 +58,18 @@ function seedFrom(text: string): number {
   return roundSeed(h >>> 0, 0);
 }
 
+/** How many cards the rounds of this day have, e.g. [5, 3, 6, 8]. Every mix comes once in 30 days. */
+export const roundsOf = (date: string): readonly number[] => MIXES.at(((Date.parse(date) / 86_400_000) * 11) % MIXES.length)!;
+/** "5, 3, 6 and 8 cards" */
+export const roundsText = (date: string): string => roundsOf(date).join(', ').replace(/, (\d+)$/, ' and $1 cards');
+
 export function newDaily(date: string, yourName: string): Daily {
   const seed = seedFrom(`daily ${date}`);
   // Who sits where and who deals first, from dice of their own.
   const rng = createRng(seedFrom(`daily table ${date}`));
   const players = shuffle(BOT_NAMES, rng).slice(0, PLAYERS - 1).map((name, i) => ({ id: `bot${i + 1}`, name }));
   players.splice(Math.floor(rng() * PLAYERS), 0, { id: YOU, name: yourName });
-  const config = createConfig({ playerCount: PLAYERS, rounds: gameLengths(DEFAULT_SETTINGS, PLAYERS).short, firstDealer: Math.floor(rng() * PLAYERS) });
+  const config = createConfig({ playerCount: PLAYERS, hands: roundsOf(date), firstDealer: Math.floor(rng() * PLAYERS) });
   return { date, game: createGame({ players, config, seed }), moves: [], steps: 0 };
 }
 
@@ -113,7 +126,7 @@ export function resultOf(game: GameState): DailyResult {
   };
 }
 
-/** "210 points, 7 of 9 bids" */
+/** "90 points, 3 of 4 bids" */
 export const resultText = (r: DailyResult): string => `${r.points} ${Math.abs(r.points) === 1 ? 'point' : 'points'}, ${r.hits} of ${r.rounds} bids`;
 /** The line for the group chat. */
 export const resultLine = (date: string, r: DailyResult): string => `Jester's Gambit, ${dayLabel(date)}: ${resultText(r)}`;

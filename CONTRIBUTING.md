@@ -7,8 +7,8 @@ Welcome! This is a small hobby project run by friends, part-time. **What there i
 1. Install **Node.js 22.18 or newer** (LTS from nodejs.org) and **Git**.
 2. Clone the repo and install:
    ```sh
-   git clone https://github.com/Santboneless/wizard-online.git
-   cd wizard-online
+   git clone https://github.com/Santboneless/jesters-gambit.git
+   cd jesters-gambit
    npm install
    ```
 3. Check everything works:
@@ -53,7 +53,7 @@ npm run test:e2e:webkit -- -g "tutorial"
 | `apps/web` | React + Vite client: lobby, table, hand, bidding, scoreboard, How to play guide. `src/art/` pixel art + animation helpers, `src/fx/` sound, music and particles, `public/sounds/` audio files | C |
 | `native/` | The C# version for the desktop: `Engine` (the same rules), `Game` (window, drawing, sound), `tools` (takes art, sounds and bosses over from the web). See [NATIVE.md](docs/NATIVE.md) | A + C |
 | `desktop/` | The web app packed as a program with Electron. See [DESKTOP.md](docs/DESKTOP.md) | B |
-| `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the two music loops) | C + D |
+| `tools/` | Generators: `pixel-art/` (sprites → `art/data.ts`), `sounds/` (Kenney conversion), `music/` (the music, one script for each band) | C + D |
 | `docs/` | Rules, decisions, roadmap, backlog; original planning docs in `docs/planning/` | D |
 
 ## Roles
@@ -83,7 +83,7 @@ Ownership means you're responsible for getting it done, not that you have to wri
 - [ ] The server rejects illegal moves, duplicate actions, wrong turns and invalid bids without corrupting the room.
 - [ ] No client ever receives an opponent's hidden cards, the seed or the deck order. Send `getPlayerView` only.
 - [ ] Works in two browsers. Reconnect behaviour is documented.
-- [ ] Usable at desktop and phone (320 px) widths. Keyboard focus works, and suits show a symbol as well as a colour.
+- [ ] Usable on a computer (also with 600 px of height) and on a phone on its side; menus at 320 px. Keyboard focus works, and suits show a symbol as well as a colour.
 - [ ] Reviewed by someone other than the author, when there is someone. Staging smoke test passes.
 - [ ] Known limitations noted in the PR or the docs.
 

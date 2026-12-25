@@ -9,10 +9,12 @@ shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
-# Your statistics: nothing yet, and back again.
+# Your statistics: nothing yet, and back again. (Beside "Play online".)
 key up
+key right
 key enter
 wait 300
+on StatsPage
 shot 2-no-statistics
 key esc
 wait 300
@@ -146,6 +148,75 @@ key esc
 key q
 wait 100
 key q
+# The fullest table there is: twelve players, everything on. The robot watches that all of it has its place.
+click free
+click bots+
+click bots+
+click bots+
+click bots+
+click bots+
+click bots+
+click start
+play 2
+wait 1500
+shot 18b-twelve-results
+click next
+until bid:*
+wait 3000
+click side:0|side:1|side:2
+wait 300
+shot 18c-twelve-bids
+tie
+wait 5000
+until pick:*
+shot 18d-twelve-dice
+key q
+wait 100
+key q
+# The longest words there are: three players, nineteen cards, a side bet and every line that can come with it.
+click free
+click more
+click reset
+click mod:HalfBlind
+click mod:SideBets
+click mod:DoubleEdge
+click rule:sum
+click done
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click bots-
+click start
+play 18
+click next
+until bid:*
+wait 3000
+click side:0|side:1|side:2
+wait 300
+shot 18e-many-numbers
+key q
+wait 100
+key q
+# As the later visits expect it: everything on again, six players.
+click free
+click more
+click reset
+click mod:Wheel
+click mod:HalfBlind
+click mod:Teams
+click mod:SideBets
+click mod:DoubleEdge
+click mod:Chaos
+click done
+click bots+
+click bots+
+click bots+
+key esc
 # A whole battle.
 click story
 click at:Easy
@@ -261,7 +332,7 @@ shot 41-sound
 key esc
 key m
 key m
-# Your statistics after these games: the round with the keyboard, the battle and the day's deal once, not the one with teams and chaos.
+# Your statistics after these games: the round with the keyboard, the battle and the day's deal once, and the long one of three players, not those with teams and chaos.
 click stats
 wait 300
 shot 42-statistics
@@ -316,9 +387,14 @@ click story
 wait 300
 shot 49-its-story
 click boss:witch
-wait 5000
+# Its bosses come with gears and steam, on plates of brass.
+wait 1950
+shot 49-its-entrance
+wait 3050
 shot 50-its-boss
 click fight
+wait 1000
+shot 50-its-versus
 until bid:*
 wait 1000
 key h
@@ -328,6 +404,19 @@ key esc
 play 1
 wait 3500
 shot 52-its-battle
+# Who plays the music there (D-125): chosen with the keyboard, and back with a controller.
+click sound
+until sound:band:airship
+key down
+key down
+key down
+key down
+key enter
+wait 200
+shot 52b-its-bands
+pad d-up
+pad bottom
+pad right
 # Back to the old one in the middle of the battle: names, cards and room change, the battle goes on.
 key esc
 click theme

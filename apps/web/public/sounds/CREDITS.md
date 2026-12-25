@@ -29,10 +29,12 @@ The conversion commands are in `tools/sounds/README.md`.
 | game-over.mp3 | Music Jingles | 8-Bit jingles/jingles_NES13.ogg |
 | trick-won.mp3 | Music Jingles | Pizzicato jingles/jingles_PIZZI02.ogg |
 
-The music, "Tavern of Tricks", is original and made for this game; it belongs to the project. One tune in two
-arrangements, both synthesised by `tools/music/compose.py` without samples:
-- `music-loop.mp3`: the menus
+The music, "Tavern of Tricks", is original and made for this game; it belongs to the project. One tune in six
+arrangements, all synthesised without samples:
+- `music-loop.mp3`: the menus (`tools/music/compose.py`)
 - `music-game.mp3`: at the table
+- `music-loop-clockwork.mp3`, `music-game-clockwork.mp3`: the same two for the Clockwork Court (`tools/music/clockwork.py`)
+- `music-loop-airship.mp3`, `music-game-airship.mp3`: and once more, played by the airship's band (`tools/music/airship.py`)
 
 The cards' own sounds (one per character, plus the Wizard and the Jester) are not files.
 They are generated live by `apps/web/src/fx/cardsounds.ts`.

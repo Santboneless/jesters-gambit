@@ -98,7 +98,7 @@ test('statistics of online games: every round once, with reloads, a second tab, 
 });
 
 test('statistics on a phone: a game against bots left early, start from zero asks first', async ({ browser }) => {
-  const ctx = await profile(browser, { viewport: { width: 320, height: 640 }, hasTouch: true });
+  const ctx = await profile(browser, { viewport: { width: 640, height: 320 }, hasTouch: true });
   const page = await ctx.newPage();
   await installSpeed(page, 6);
   await page.goto(server.url);

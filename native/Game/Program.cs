@@ -16,6 +16,8 @@ public sealed unsafe class App {
     public readonly Sound Sound;
     public Options Options = new();
     IScreen screen = null!;
+    /// <summary>Is this the kind of page that is shown?</summary>
+    public bool At<T>() => screen is T;
     readonly nint window;
     bool running = true, hidden;
     int pictures;
@@ -27,6 +29,16 @@ public sealed unsafe class App {
     public Func<string> Today = () => Daily.Day(DateTime.Now);
     /// <summary>Puts a text on the clipboard; whether that worked. The test robot keeps it to itself: the clipboard belongs to whoever sits at the computer.</summary>
     public Func<string, bool> Copy = text => SDL_SetClipboardText(text) == 0;
+
+    /// <summary>The first line of what is on the clipboard.</summary>
+    public Func<string> Paste = () => {
+        nint text = SDL_GetClipboardText();
+        var s = System.Runtime.InteropServices.Marshal.PtrToStringUTF8(text) ?? "";
+        SDL_free(text);
+        return s.Trim().Split('\n')[0].Trim();
+    };
+    /// <summary>Your place at a game server (Online.cs).</summary>
+    public readonly Net Net;
 
     /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
     App((int W, int H)? size, bool full, bool wait) {
@@ -52,6 +64,7 @@ public sealed unsafe class App {
         Particles = new(Draw);
         Effects = new(Particles);
         Sound = new(Save);
+        Net = new(this);
         Ui.OnPress = Pressed;
         var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
@@ -139,6 +152,14 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
     public void Home() => Go(new Solo(this));
+    /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
+    public void Call(bool yours) {
+        if (yours == called) return;
+        called = yours;
+        SDL_SetWindowTitle(window, yours ? "Your turn · Jester's Gambit" : "Jester's Gambit");
+        if (yours && (SDL_GetWindowFlags(window) & 0x200) == 0) try { SDL_FlashWindow(window, 2); } catch (EntryPointNotFoundException) { } // an older SDL2 can't
+    }
+    bool called;
     public void Quit() => running = false;
     public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
 
@@ -161,7 +182,9 @@ public sealed unsafe class App {
         if (!soundOpen) return;
         using var _ = Ui.Layer();
         var s = Sound.Settings;
-        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, s.Muted && s.Music ? 136 : 112);
+        var bands = Sound.Bands;
+        float more = bands.Length > 1 ? bands.Length * 34 + 8 : 0; // who plays, where a theme leaves the choice
+        var b = new Box(Math.Min(speaker.R, Draw.W - 24) - 360, speaker.B + 10, 360, (s.Muted && s.Music ? 136 : 112) + more);
         Draw.Sheet(b, Paper, 3, 4);
         void Row(string id, string label, float y, bool on, bool can, double value, Func<bool, double, SoundSettings> made) {
             if (Ui.Check($"sound:{id}", b.X + 14, y, label, on)) { Sound.Settings = made(!on, !on && value == 0 ? .6 : value); if (!on) Sound.Play("select", 30); }
@@ -173,6 +196,10 @@ public sealed unsafe class App {
         Row("all", "Sound", b.Y + 32, !s.Off, !s.Muted, s.Volume, (on, v) => s with { Muted = !on && v > 0, Volume = v });
         s = Sound.Settings;
         Row("music", "Music", b.Y + 78, s.Music && s.MusicVolume > 0, s.Music, s.MusicVolume, (on, v) => s with { Music = on || v == 0, MusicVolume = v });
+        if (more > 0) {
+            Draw.Text("Band", b.X + 48, b.Y + 118, 20, Draw.Ink);
+            for (int i = 0; i < bands.Length; i++) if (Ui.Check($"sound:band:{bands[i].Id}", b.X + 122, b.Y + 118 + i * 34, bands[i].Name, bands[i].Plays, radio: true)) Sound.Settings = Sound.Settings with { Band = bands[i].Id };
+        }
         if (s.Muted && s.Music) Draw.Text("Music is silent while Sound is off.", b.X + 18, b.B - 16, 16, Muted);
         Ui.First("sound:all", atOnce: false);
         if (Ui.Shut() || (Ui.Active && Ui.Clicked && !b.Has(Ui.Mx, Ui.My))) soundOpen = false;
@@ -203,12 +230,12 @@ public sealed unsafe class App {
         Draw.Text(Words.About(at), x, y + 56, 17, Muted);
     }
     /// <summary>A question before something is lost.</summary>
-    public void Ask(string title, string text, string yes, char key, Action go, Action no) {
+    public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") {
         var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
         if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
-        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), "Keep playing") || Ui.Shut()) no();
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
@@ -248,6 +275,7 @@ public sealed unsafe class App {
                     if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
                     if (key == Key.F4 && alt) { running = false; break; }
                     if (key == 0x40000058) key = Key.Enter; // on the number pad
+                    if (key == 'v' && (mod & 0xC0) != 0) { Ui.TextIn(Paste()); break; }
                     if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
                     break;
                 }
@@ -272,12 +300,14 @@ public sealed unsafe class App {
     void Picture(double now, double ms) {
         Draw.Begin();
         Ui.Begin(now);
+        Net.Update();
         Controller.Update(now);
         Particles.Update(now);
         Effects.Update(now);
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
+        Net.Banner();
         SoundPanel();
         if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);
         // A new screen comes out of the dark.
@@ -305,7 +335,7 @@ public sealed unsafe class App {
             if (last > 0) frames.Add(now - last);
             last = now;
             Events();
-            if (hidden) { Thread.Sleep(50); continue; }
+            if (hidden) { Net.Update(); Thread.Sleep(50); continue; }
             Picture(now, ms);
             if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
@@ -337,21 +367,44 @@ public sealed unsafe class App {
             Console.Error.WriteLine(e);
             if (Arg("--robot") is null) SDL_ShowSimpleMessageBox(0x10, "Jester's Gambit", $"Something went wrong, and the game has to stop.\n\n{e.Message}", 0);
             return 1;
-        } finally { app?.Sound.Close(); SDL_Quit(); }
+        } finally { app?.Net.Close(); app?.Sound.Close(); SDL_Quit(); }
     }
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Wizard) · say TEXT
+    /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
         double now, tick = 1000 / 60.0;
         readonly List<double> costs = [];
         string? tape;
         string copied = "";
+        /// <summary>At a server time can't be hurried.</summary>
+        bool real;
         void Step(int n = 1) {
-            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
+        /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
+        void Look() {
+            if (app.Cover is not null || app.screen is Title) return; // (whose button falls out of the picture)
+            var all = app.Ui.Things.Where(t => !t.Id.StartsWith("card", StringComparison.Ordinal)).ToArray();
+            void Bad(string who, string what) { if (bad.Add(who)) Console.WriteLine($"WRONG {what}"); }
+            for (int i = 0; i < all.Length; i++) {
+                var (id, b) = all[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad(id, $"\"{id}\" lies outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}");
+                for (int k = 0; k < i; k++) if (all[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 4 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 4) Bad($"{id} {all[k].Id}", $"\"{id}\" lies on \"{all[k].Id}\"");
+            }
+            // The big parts of the table as well: the bar at the top, the words, the results.
+            if (app.screen is not Table table) return;
+            var parts = table.Parts;
+            for (int i = 0; i < parts.Count; i++) {
+                var (id, b) = parts[i];
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad($"part {id}", $"the {id} lie outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}, {table.Game.Seats} players, round {table.Game.Round}");
+                for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {table.Game.Seats} players, round {table.Game.Round}");
+            }
+        }
+        readonly HashSet<string> bad = [];
         /// <summary>One card on an empty table that shows what it can do.</summary>
         sealed class Stage(App app, Card card) : IScreen {
             readonly double since = app.Ui.Now;
@@ -390,7 +443,7 @@ public sealed unsafe class App {
             if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
             if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
-        Box? Find(string id) => app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
             Step();
@@ -400,6 +453,7 @@ public sealed unsafe class App {
             this.folder = folder;
             var clock = Stopwatch.StartNew();
             app.Copy = text => { copied = text; return true; };
+            app.Paste = () => copied;
             foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                 if (line.StartsWith('#')) continue;
                 var w = line.Split(' ', 2, StringSplitOptions.None);
@@ -407,10 +461,13 @@ public sealed unsafe class App {
                 switch (w[0]) {
                     case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
                     case "click": Click(Wait(what, 20_000)); break;
+                    case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
+                    case "real": real = what != "off"; break;
+                    case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
                     case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;
@@ -431,13 +488,19 @@ public sealed unsafe class App {
                     case "show": Show(what); break;
                     case "memory": Memory(); break;
                     case "record": app.Sound.Record(what.Length > 0); tape = what; break;
-                    case "say": Console.WriteLine(what); break;
+                    case "clip": copied = new string('x', int.Parse(what)); break;
+                    case "quick": if (costs.TakeLast(4).Max() is var worst && worst > double.Parse(what)) throw new InvalidOperationException($"a picture took {worst:0} ms"); break;
+                    case "rules": if (app.Net.Room?.Rules.Mods is var mods && mods != Enum.Parse<Mods>(what)) throw new InvalidOperationException($"the server's rules are {mods}, not {what}"); break;
+                    case "agree": if (app.screen is not Lobby { Agrees: true }) throw new InvalidOperationException("the room shows other rules than the server has"); break;
+                    case "wrong": app.Net.Say(what); Step(2); break;
+                    case "say": Console.WriteLine(what.Replace("CODE", app.Net.Room?.Code)); break;
                     case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
                     case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
                     default: throw new InvalidOperationException($"the robot does not know \"{line}\"");
                 }
             }
             if (tape is { Length: > 0 }) app.Sound.Write(Path.Combine(folder, tape + ".wav"));
+            if (bad.Count > 0) { Console.WriteLine($"the robot found {bad.Count} faults"); return 1; }
             costs.Sort();
             Console.WriteLine($"the robot is done: {now / 1000:0} s of play in {clock.Elapsed.TotalSeconds:0} s; a picture took {costs[costs.Count / 2]:0.0} ms, 99 % less than {costs[(int)(costs.Count * .99)]:0.0} ms, {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB");
             return 0;
@@ -452,19 +515,19 @@ public sealed unsafe class App {
         }
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
         void Play(int rounds) {
-            tick = 500; // getting through, not looking: nearly every animation is over in one picture
-            for (int i = 0, done = 0; ; i++) {
+            if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
+            for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Wizard who rises
-                if (Find("again") is not null) break;
-                if (Find("next") is { } next) { if (++done >= rounds) break; Click(next); continue; }
+                if ((Find("again") ?? Find("lobby")) is not null) break;
+                if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }
             tick = 1000 / 60.0;
         }
         /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
         void Act(Level level, int i) {
-            var v = new View(((Table)app.screen).Game, Array.FindIndex(((Table)app.screen).Game.Players, p => p.Id == Battle.You));
+            var v = new View(((Table)app.screen).Game, ((Table)app.screen).Me);
             var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
             if (id != "" && Find(id) is { } b) Click(b); else Step(2);
         }

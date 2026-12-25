@@ -175,6 +175,28 @@ public sealed unsafe class Board(Draw d) {
             if (l < r) Row(R(Math.Max(l, -1)), R(Math.Min(r, W + 1)), j, i);
         }
     }
+    /// <summary>A shape that may have dents, with a round hole in it: a cogwheel.</summary>
+    public void Cut(ReadOnlySpan<(float X, float Y)> p, float hx, float hy, float hole, Color c) {
+        float top = float.MaxValue, low = float.MinValue;
+        foreach (var (_, y) in p) (top, low) = (Math.Min(top, y), Math.Max(low, y));
+        int i = Int(c);
+        Span<float> edges = stackalloc float[p.Length];
+        for (int j = Math.Max(0, R(top)); j < Math.Min(H, R(low)); j++) {
+            float at = j + .5f, half = MathF.Sqrt(Math.Max(0, hole * hole - (at - hy) * (at - hy)));
+            int n = 0;
+            for (int k = 0; k < p.Length; k++) {
+                var (a, b) = (p[k], p[(k + 1) % p.Length]);
+                if (a.Y <= at != b.Y <= at) edges[n++] = a.X + (b.X - a.X) * (at - a.Y) / (b.Y - a.Y);
+            }
+            edges[..n].Sort();
+            for (int k = 0; k + 1 < n; k += 2) {
+                int l = R(edges[k]), r = R(edges[k + 1]);
+                if (half == 0) { Row(l, r, j, i); continue; }
+                Row(l, Math.Min(r, R(hx - half)), j, i);
+                Row(Math.Max(l, R(hx + half)), r, j, i);
+            }
+        }
+    }
     public void Line(float x0, float y0, float x1, float y1, int w, Color c) {
         int n = Math.Max(1, (int)MathF.Ceiling(Math.Max(Math.Abs(x1 - x0), Math.Abs(y1 - y0))));
         for (int i = 0; i <= n; i++) Dot(x0 + (x1 - x0) * i / n - (w >> 1), y0 + (y1 - y0) * i / n, w, c);

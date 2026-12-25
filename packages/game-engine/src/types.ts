@@ -79,8 +79,10 @@ export type GameConfig = {
   playerCount: number;
   deck: DeckSpec;
   deckSize: number;
-  /** Number of rounds (hands). Round r deals r cards to each player. */
+  /** Number of rounds. Round r deals r cards to each player, unless `hands` says otherwise: ask cardsInRound (config.ts). */
   rounds: number;
+  /** Another number of cards for every round, e.g. [5, 3, 6, 8] (the daily deal, D-122). */
+  hands?: readonly number[];
   /**
    * Optional house rule ("hook" / "screw the dealer"): the last bidder may not
    * bid so that the sum of all bids equals the number of cards in hand.

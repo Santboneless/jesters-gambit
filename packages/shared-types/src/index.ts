@@ -5,7 +5,7 @@
 import { createConfig } from '@wizard/game-engine';
 import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
-/** What a client is shown: the classic game, or Wizard Extreme (EX1, `kind: 'extreme'`). */
+/** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
 export type AnyView = PlayerView | ExtremeView;
 
 export const WS_PATH = '/ws';
@@ -98,9 +98,9 @@ export type GameSettings = {
   rounds: number | null;
   /** NEW-9: a short game of about a quarter of an hour. A number under `rounds` wins. */
   short: boolean;
-  /** Which game the room plays: the classic one, or Wizard Extreme (EX1, 3–5 players). */
+  /** Which game the room plays: the classic one, or Sealed Fate (EX1, 3–5 players). */
   game: 'classic' | 'extreme';
-  /** Wizard Extreme variant: the black magician starts at 5 instead of 7 (easier, nearer to the official game's 4). */
+  /** Sealed Fate variant: the doomsayer starts at 5 instead of 7 (easier, nearer to the published game's 4). */
   magicianStart5: boolean;
 };
 
@@ -176,7 +176,7 @@ export type ClassicClientAction =
   | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
   | { type: 'duelGuess'; guess: number };
-/** A move in Wizard Extreme (EX1); `play` has the same shape as in the classic game. */
+/** A move in Sealed Fate (EX1); `play` has the same shape as in the classic game. */
 export type ExtremeClientAction =
   | { type: 'predict'; seals: Record<string, number> }
   | { type: 'takeMagician' }
@@ -210,8 +210,11 @@ export type ClientMessage =
    * activity, so an open game must send something back to keep the service awake. Ignored by the server.
    */
   | { t: 'pong' }
-  /** `actionId` is unique per action so the server can drop duplicates. */
-  | { t: 'action'; actionId: string; action: ClientAction };
+  /**
+   * `actionId` is unique per action so the server can drop duplicates. `step`: the one of the `game` message that was on
+   * the screen; a move meant for an earlier table is ignored (D-129). Optional: older programs don't send it.
+   */
+  | { t: 'action'; actionId: string; action: ClientAction; step?: string };
 
 export type ErrorReason =
   | 'BAD_MESSAGE'
@@ -225,6 +228,7 @@ export type ErrorReason =
   | 'NOT_READY'
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
+  | 'LEFT_ELSEWHERE'
   // engine errors pass through with their own codes (NOT_YOUR_TURN, MUST_FOLLOW_SUIT, …)
   | (string & {});
 
@@ -236,8 +240,11 @@ export type ServerMessage =
    * `nextRoundInMs`: during a round break, how long until the server deals the next round.
    * `gameId`: a random name for this game, the same after a reload or a server restart; `botRounds`: the rounds in
    * which a bot played for you. Both are for your own statistics (D-110).
+   * `step`: names this moment of the game; it goes back with your move.
    */
-  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[] }
+  | { t: 'game'; view: AnyView | null; nextRoundInMs?: number; gameId?: string; botRounds?: number[]; step?: string }
+  /** After coming back to the lobby: the end of the game that went on without you, for your statistics (D-129). */
+  | { t: 'missed'; view: AnyView; gameId: string; botRounds: number[] }
   | { t: 'error'; code: ErrorReason; message: string; actionId?: string }
   /** Sent when the client should forget its session (left the room, room closed). */
   | { t: 'left' }
