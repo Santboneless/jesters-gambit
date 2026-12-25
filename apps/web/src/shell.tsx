@@ -224,7 +224,9 @@ export function useBarOverflow(bar: RefObject<HTMLElement | null>): void {
       if (main && arena) {
         const css = getComputedStyle(el);
         const least = parseFloat(css.minHeight) || 0;
-        const has = arena.offsetHeight + (game.classList.contains('apart') ? least : -(parseFloat(game.style.getPropertyValue('--words-b')) || 0));
+        // Phones on their side: a boss battle's lives lie at the top of the arena.
+        const lives = game.querySelector('.battle-bar')?.getBoundingClientRect().bottom ?? 0;
+        const has = arena.offsetHeight - Math.max(0, lives - arena.getBoundingClientRect().top) + (game.classList.contains('apart') ? least : -(parseFloat(game.style.getPropertyValue('--words-b')) || 0));
         // Its height if nothing had to scroll: the same whether it is tight or not.
         const needs = main.scrollHeight + main.offsetHeight - main.clientHeight + (panel ? panel.scrollHeight - panel.clientHeight : 0);
         const slot = el.querySelector<HTMLElement>('.wheel-slot');
@@ -471,7 +473,8 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
         const mine = pc.playerId === you;
         const style = s
           ? ({
-              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': s.z, '--rot': `${(tilt(pc.card.id) / 7) * TILT}deg`, zIndex: Math.round(s.cy),
+              '--x': `${s.cx}px`, '--y': `${s.cy}px`, '--cz': Math.max(0.1, s.z), // never 0: a card with `zoom: 0` is drawn in its full size
+              '--rot': `${(tilt(pc.card.id) / 7) * TILT}deg`, zIndex: Math.round(s.cy),
               // Where it comes from: its player, small and far away; yours, big, from your hand.
               '--fx': mine ? '0px' : `${(s.x - s.cx) * 0.9}px`, '--fy': mine ? `${216 * s.z * 1.15}px` : `${s.y - s.cy - 34 * s.z}px`, '--fs': mine ? 1.5 : 0.34,
               ...(w ? { '--wx': `${w.x - s.cx}px`, '--wy': `${(winner === you ? w.cy + 60 : w.y) - s.cy}px`, '--ws': winner === you ? 1.25 : 0.28 } : {}),

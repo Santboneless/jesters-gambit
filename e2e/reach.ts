@@ -10,7 +10,7 @@ export type Ask = { what: string; how: 'now' | 'scrolls' | 'peeks' };
 
 /**
  * Which of these can't be got at, and why. Only boxes that a player can scroll count (`overflow: auto` or `scroll`), and in
- * the end a click in the middle of it has to hit it, with nothing over it and no edge cut off.
+ * the end a click in the middle of it has to hit it (on a button also near its corners), with nothing over it and no edge cut off.
  */
 export function unreachable(page: Page, asks: readonly Ask[]): Promise<string[]> {
   return page.evaluate((asks) => {
@@ -33,9 +33,12 @@ export function unreachable(page: Page, asks: readonly Ask[]): Promise<string[]>
         const b = p.getBoundingClientRect();
         if (r.left < b.left - 1 || r.top < b.top - 1 || r.right > b.right + 1 || r.bottom > b.bottom + 1) return `cut off by .${p.className.split(' ').join('.')}: ${at}`;
       }
-      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
       const own = e.matches('button') ? e : e.parentElement!;
-      return hit && (own.contains(hit) || e.contains(hit)) ? '' : `covered by .${hit?.className ?? 'nothing'}: ${at}`;
+      for (const [x, y] of [[0.5, 0.5], ...(e.matches('button, h2') ? [[0.12, 0.2], [0.88, 0.2], [0.12, 0.8], [0.88, 0.8]] : [])] as [number, number][]) {
+        const hit = document.elementFromPoint(r.left + r.width * x, r.top + r.height * y);
+        if (!hit || !(own.contains(hit) || e.contains(hit))) return `covered by .${hit?.className ?? 'nothing'}: ${at}`;
+      }
+      return e.matches('h2') && e.scrollWidth > e.clientWidth + 1 ? `words cut off: ${at}` : '';
     };
     const peek = (e: HTMLElement): string => {
       const r = e.getBoundingClientRect();

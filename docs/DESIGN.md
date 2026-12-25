@@ -34,6 +34,8 @@ In lessons and on screens with hardly any height (`.apart`) the action bar has a
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
 - **Sealed Fate on upright phones** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
   no scrolling. The dock keeps the height of two rows for the whole round; the turn wheel gives up its room on phones up to 780 px high.
+- **Dice duel** (D-128): the action bar takes the room it needs, up to the whole window below the top bar. The numbers never scroll and never
+  leave the window; the names above them do. On phones hand and results are hidden meanwhile, and so are plates that would be cut in half.
 - **The connection banner** floats over the game instead of pushing it down.
 - **End of a round**: the last trick is held until its last character is back in the card (1.7–2.3 s) ("Ana wins the trick · Round 3 results in a moment…")
   and swept like any other, then the summary pops in opaque (only the backdrop fades). After a reload it

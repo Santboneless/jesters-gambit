@@ -360,6 +360,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   // The words lie on the table, except where they need more room than it has, or where the results lie over it.
   const short = useShortScreen();
   const apart = short || !!coach || (roundOver && !endHolding && !idle);
+  /** The dice come out when the last trick is gone: until then its cards are what there is to see. */
+  const dueling = view.phase === 'duel' && !endHolding;
   const m = view.config.modifiers;
   // These have a line to say in the action bar in every round: it gets the room from the start.
   const blind = m?.halfBlind || view.wild === 'halfBlind';
@@ -370,7 +372,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const more = chaos || marked || view.teamScores ? 17 : 0;
   const seating = useSeating(arenaRef, spots, compact, apart, { ...(n > 6 ? { w: 158, h: 54 + more } : { w: 212, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${view.phase === 'duel' ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${dueling ? 'has-duel' : ''} ${apart ? 'apart' : ''} ${view.phase !== 'playing' && !holding ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
       style={{ ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -569,7 +571,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
             </p>
           )}
 
-          {view.duel && (
+          {view.duel && !endHolding && (
             <DiceDuel view={view} {...(drawText ? { why: drawText } : {})} hotseat={hotseat ?? false} myTurn={myTurn} locked={sending} nameOf={nameOf}
               onGuess={(guess) => {
                 play('select');
@@ -802,6 +804,14 @@ function DiceDuel({ view, why, hotseat, myTurn, locked, nameOf, onGuess }: {
     }, rollMs);
   }, [duel.rolls.length]); // eslint-disable-line react-hooks/exhaustive-deps
 
+  // Many tied players in a small window: whoever guesses is in sight.
+  const topRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    const box = topRef.current;
+    const row = box?.querySelector<HTMLElement>('li.active, li.won');
+    if (box && row && box.scrollHeight > box.clientHeight) box.scrollTop += row.getBoundingClientRect().bottom - box.getBoundingClientRect().bottom + 6;
+  });
+
   // While the die tumbles (and at the end), show the guesses it was rolled for.
   const showLast = rolling || view.phase === 'gameOver';
   const guesses = showLast ? (lastRoll?.guesses ?? {}) : duel.guesses;
@@ -821,28 +831,32 @@ function DiceDuel({ view, why, hotseat, myTurn, locked, nameOf, onGuess }: {
   const misses = duel.rolls.slice(0, rolling ? -1 : undefined).filter((r) => !r.winner).map((r) => r.result);
 
   return (
-    <section className="duel" aria-label="Dice duel">
-      <h3 className="duel-title">Dice duel</h3>
-      <p className="duel-who">{names.slice(0, -1).join(', ')} and {names.at(-1)}</p>
-      <div className="duel-row">
-        <div className={`d20 ${rolling ? 'rolling' : ''} ${lastRoll?.winner && !rolling ? 'hit' : ''}`} aria-hidden="true">
-          <Sprite rows={D20} palette={D20_PALETTE} smooth />
-          <span>{rolling ? face : (lastRoll?.result ?? '?')}</span>
+    <section className={`duel ${names.length > 4 ? 'many' : ''}`} aria-label="Dice duel">
+      {/* Where there is hardly room this part scrolls; the numbers below it are always in sight. */}
+      <div className="duel-top" ref={topRef}>
+        <h3 className="duel-title">Dice duel</h3>
+        <p className="duel-who">{names.slice(0, -1).join(', ')} and {names.at(-1)}</p>
+        <div className="duel-row">
+          <div className={`d20 ${rolling ? 'rolling' : ''} ${lastRoll?.winner && !rolling ? 'hit' : ''}`} aria-hidden="true">
+            <Sprite rows={D20} palette={D20_PALETTE} smooth />
+            <span>{rolling ? face : (lastRoll?.result ?? '?')}</span>
+          </div>
+          <ul className="duel-guesses">
+            {(showLast ? duel.players : duel.order).map((id) => (
+              <li key={id} className={`${id === view.currentPlayer && !rolling ? 'active' : ''} ${!rolling && lastRoll?.winner === id ? 'won' : ''}`}>
+                <span className="duel-name">{label(id)}</span>
+                <span className="duel-guess">{guesses[id] ?? '…'}</span>
+              </li>
+            ))}
+          </ul>
         </div>
-        <ul className="duel-guesses">
-          {(showLast ? duel.players : duel.order).map((id) => (
-            <li key={id} className={`${id === view.currentPlayer && !rolling ? 'active' : ''} ${!rolling && lastRoll?.winner === id ? 'won' : ''}`}>
-              <span className="duel-name">{label(id)}</span>
-              <span className="duel-guess">{guesses[id] ?? '…'}</span>
-            </li>
-          ))}
-        </ul>
       </div>
       <p className="duel-news" aria-live="polite">{news}</p>
-      {myTurn && view.phase === 'duel' && (
-        <div className="duel-picks" role="group" aria-label="Pick a number">
+      {view.phase === 'duel' && (hotseat || duel.players.includes(view.you ?? '')) && (
+        // While the others pick, phones keep the room for the numbers, so that nothing jumps when it is your turn.
+        <div className={`duel-picks ${myTurn ? '' : 'later'}`} role="group" aria-label="Pick a number">
           {Array.from({ length: DUEL_DIE }, (_, i) => i + 1).map((n) => (
-            <button key={n} data-n={n} className="bid" disabled={taken.has(n) || rolling || locked} onClick={() => onGuess(n)}
+            <button key={n} data-n={n} className="bid" disabled={!myTurn || taken.has(n) || rolling || locked} onClick={() => onGuess(n)}
               title={taken.has(n) ? 'Already taken this roll' : undefined}>
               {n}
             </button>
