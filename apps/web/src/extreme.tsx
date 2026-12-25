@@ -23,7 +23,7 @@ import {
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
 import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
-import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { CardBack, PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
 import { WatchButton } from './watch.tsx';
 import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx';
@@ -32,6 +32,7 @@ import { useTableKeys } from './tablekeys.ts';
 import { useKeys } from './keys.ts';
 import type { Coach } from './table.tsx';
 import { usePulse, useTimers } from './art/motion.ts';
+import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
 import { play } from './fx/audio.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { GameMenu } from './menu.tsx';
@@ -250,6 +251,8 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   const holding = show.mode === 'held' && !choosing;
   const roundOver = ended && !show.endHolding;
   const dealing = usePulse(view.round, 1600, true) && view.phase === 'predict';
+  const backRef = useRef<HTMLSpanElement>(null);
+  const handRef = useRef<HTMLElement>(null);
 
   // ---- sounds and effects, as at the other table (D-015) ----
   useEffect(() => {
@@ -257,8 +260,11 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
     return atTable();
   }, []);
   useCardLanding(trickCards, root);
+  const deal = { order: fromDealer(view.players), you: me };
+  useDeal({ on: dealing, round: view.round, table: root, back: backRef, ...deal });
+  useCloseUp(handRef, `${view.round} ${view.hand.map((c) => c.id).join()}`);
   useEffect(() => {
-    if (view.phase === 'predict') dealSounds(view.round, view.hand.length);
+    if (view.phase === 'predict') dealSounds(view.round, { ...deal, cards: view.hand.length });
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!ended || !last) return;
@@ -384,7 +390,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {coach ? <CoachWords key={coach.id} coach={coach} /> : winner && !choosing && !roundOver
-            ? <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{winner === me ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
+            ? <>{!said && <span className="trick-goes" aria-hidden="true">The trick goes to…</span>}<h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{winner === me ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2></>
             : !roundOver && <h2 className={choosing && !said ? 'unsaid' : ''}>{prompt}</h2>}
           {error && <p className="error" role="alert">{error}</p>}
           {!roundOver && !myTurn && !holding && late}
@@ -440,19 +446,20 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
         )}
       </section>
 
-      <section className={`hand dock ${dealing ? 'dealing' : ''} ${myTurn && view.phase === 'playing' && !holding ? 'your-turn' : ''}`} style={{ '--n': Math.max(1, perRow) } as CSSProperties} aria-label="Your hand">
+      <section className={`hand dock ${dealing ? 'dealing' : ''} ${myTurn && view.phase === 'playing' && !holding ? 'your-turn' : ''}`} style={{ '--n': Math.max(1, perRow) } as CSSProperties} aria-label="Your hand" ref={handRef} onPointerMove={leanTo}>
         {hand.flatMap((c, i) => {
           const playing = myTurn && view.phase === 'playing' && !holding;
           const legal = playing && view.legalCardIds.includes(c.id);
           const card = (
-            <button key={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
-              style={{ '--i': i } as CSSProperties} disabled={!legal} aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')} onClick={() => onAction({ type: 'play', cardId: c.id })}>
+            <button key={c.id} data-id={c.id} className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
+              style={{ '--i': i } as CSSProperties} disabled={!legal} aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')} onClick={(e) => { takeFrom(c.id, e.currentTarget); onAction({ type: 'play', cardId: c.id }); }}>
               <PixelCard card={c} />
             </button>
           );
           return i === perRow ? [<span key="row" className="row-break" />, card] : [card];
         })}
       </section>
+      {dealing && <span className="deal-back" ref={backRef} aria-hidden="true"><span className="cardwrap"><CardBack /></span></span>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && (!choosing || said)} ended={roundOver} quiet={!!coach} more={newsWords(news)} />
     </div>
   );

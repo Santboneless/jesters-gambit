@@ -1,9 +1,10 @@
 // In-game dialogs drawn like the rest of the game (no browser confirm() / prompt() boxes).
 // <Modal> is the frame: a dimmed backdrop, a parchment panel, Escape or a click outside closes it,
 // focus moves into the panel and goes back where it was when the panel closes.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { leaveBehind } from './feel.ts';
 import { KeyCap } from './keycaps.tsx';
 import { choose, nearest, onArrows, ready, useKeys } from './keys.ts';
 import type { Keys } from './keys.ts';
@@ -57,8 +58,13 @@ export function Modal({ title, onClose, children, className = '', labelledBy, ke
       before?.focus?.();
     };
   }, []);
+  const whole = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = whole.current;
+    return () => leaveBehind(el, [{ frames: [{}, { opacity: 0 }] }, { el: '.modal', frames: [{}, { transform: 'translateY(8px) scale(0.98)' }] }], 130);
+  }, []);
   return createPortal(
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" ref={whole} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         className={`modal ${className}`}
         role="dialog"

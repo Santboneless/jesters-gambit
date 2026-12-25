@@ -11,6 +11,7 @@
 import { Tip } from './ruletips.tsx';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
+import { leaveBehind, useFromHand } from './feel.ts';
 import { rectOf } from './rect.ts';
 import { LOW_QUERY, lowText, tableScale, textScale } from './scale.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -510,18 +511,25 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
             } as CSSProperties)
           : ({ '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties);
         return (
-          <figure key={pc.card.id} data-card={pc.card.id} data-by={pc.playerId} className={`${winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} ${mine ? 'mine' : ''}`} style={style}>
+          <Played key={pc.card.id} pc={pc} mine={mine} look={winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} style={style}>
             <span className="card-shadow" aria-hidden="true" />
             <span className="cardwrap" role="img" aria-label={`${cardName(pc.card)}${best === pc.card.id ? ', winning' : ''}`}>
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
             <figcaption>{nameOf(pc.playerId)}</figcaption>
-          </figure>
+          </Played>
         );
       })}
       {best && <WinningTag card={best} count={cards.length} final={winner !== null && cards.find((c) => c.card.id === best)?.playerId === winner} />}
     </div>
   );
+}
+
+/** A card on the table. Yours comes from where it lay in your hand (feel.ts). */
+function Played({ pc, mine, look, style, children }: { pc: PlayedCard; mine: boolean; look: string; style: CSSProperties; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const from = useFromHand(ref, pc.card.id, mine);
+  return <figure ref={ref} data-card={pc.card.id} data-by={pc.playerId} className={`${look} ${mine ? 'mine' : ''} ${from ? 'from-hand' : ''}`} style={{ ...style, ...from }}>{children}</figure>;
 }
 
 /** How long after card number `count` was played the table shows that it is ahead: it has landed and struck. */
@@ -589,6 +597,11 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
  */
 export function TableOverlay({ children, foot, label, whole }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean }) {
   const body = useRef<HTMLDivElement>(null);
+  const all = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = all.current;
+    return () => leaveBehind(el, [{ el: '.overlay-panel', frames: [{}, { transform: 'translateY(26px) scale(0.96)', opacity: 0 }] }], 170);
+  }, []);
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -600,7 +613,7 @@ export function TableOverlay({ children, foot, label, whole }: { children: React
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={`table-overlay ${whole ? 'whole' : ''}`}>
+    <div className={`table-overlay ${whole ? 'whole' : ''}`} ref={all}>
       <section className="overlay-panel" aria-label={label}>
         <div className="overlay-body" ref={body} onScroll={(e) => moreHints(e.currentTarget)}>{children}</div>
         {foot && <div className="overlay-foot">{foot}</div>}

@@ -1,5 +1,5 @@
 // Small animation helpers. Everything respects the player's "reduce motion" setting.
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 export function reducedMotion(): boolean {
   return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -36,7 +36,8 @@ export function useCountUp(target: number, ms = 1000): number {
 export function usePulse(key: unknown, ms: number, onMount = false): boolean {
   const [on, setOn] = useState(false);
   const first = useRef(true);
-  useEffect(() => {
+  // (A layout effect: otherwise the new hand lies there for one picture before it is dealt.)
+  useLayoutEffect(() => {
     if (first.current) {
       first.current = false;
       if (!onMount) return;

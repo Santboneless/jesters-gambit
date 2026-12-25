@@ -2,6 +2,6 @@
 div.table-scene { overflow: hidden; }
 .table-scene canvas { position: absolute; left: 0; top: 0; display: block; image-rendering: pixelated; }
 /* Round results lie over the table: the room steps back, also behind the top bar. */
-.table.game:has(> .table-overlay) > .table-scene::after { content: ''; position: absolute; inset: 0; background: rgba(26, 29, 51, 0.42); animation: scene-dim 0.15s ease-out; }
+.table.game:has(> .table-overlay:not(.leaving)) > .table-scene::after { content: ''; position: absolute; inset: 0; background: rgba(26, 29, 51, 0.42); animation: scene-dim 0.15s ease-out; }
 @keyframes scene-dim { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .table-scene::after { animation: none !important; } }

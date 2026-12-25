@@ -15,6 +15,7 @@ import { say } from './art/theme.ts';
 import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { Narrator } from './narrator.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
+import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
 import { play } from './fx/audio.ts';
 import { crackURL } from './art/crack.ts';
 import { Ribbon, bidVerdict, useStakes } from './stakes.tsx';
@@ -253,7 +254,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       ? `${teamLabel(view, view.winnerTeam)} wins with ${view.teamScores[view.winnerTeam]} points`
       : `${winsBy(top.name)} with ${top.score} points`;
 
-  const dealing = usePulse(view.round, 1600, true);
+  const dealing = usePulse(view.round, 1600, true) && !replay;
+  const backRef = useRef<HTMLSpanElement>(null);
+  const handRef = useRef<HTMLElement>(null);
 
   // ---- sound + particles -------------------------------------------------------------------
   // At the table the calmer "thinking" music plays; leaving the table goes back to the menu music.
@@ -263,10 +266,13 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   }, []);
   const tableRef = useRef<HTMLDivElement>(null);
   useCardLanding(trickCards, tableRef);
+  const dealt = { order: fromDealer(view.players), you: hotseat ? view.currentPlayer : view.you };
+  useDeal({ on: dealing && !roundOver, round: view.round, table: tableRef, back: backRef, ...dealt });
+  useCloseUp(handRef, `${view.round} ${view.hand.map((c) => c.id).join()}`);
 
   // A new round: shuffle, then a few cards slide out.
   useEffect(() => {
-    if (!roundOver && !replay) dealSounds(view.round, view.handSize);
+    if (!roundOver && !replay) dealSounds(view.round, { ...dealt, cards: view.handSize });
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
@@ -367,9 +373,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     <TurnWheel players={view.players} actor={actor} you={view.you} wait={dealing || holding || herald !== null || reveal.busy} />
   ) : null;
   // The size of your cards goes by how many you were dealt, so that they (and the table) don't grow with every card you play.
-  const dealt = useRef({ round: 0, cards: 0 });
-  if (dealt.current.round !== view.round || dealt.current.cards < handCount) dealt.current = { round: view.round, cards: handCount };
-  const handBoost = compact && !hotseat ? phoneHandBoost(dealt.current.cards) : 1;
+  const got = useRef({ round: 0, cards: 0 });
+  if (got.current.round !== view.round || got.current.cards < handCount) got.current = { round: view.round, cards: handCount };
+  const handBoost = compact && !hotseat ? phoneHandBoost(got.current.cards) : 1;
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   /** At the end of a round the sign says how your bid went; at the end of the game, who won. */
@@ -526,6 +532,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           {coach && <CoachWords key={coach.id} coach={coach} />}
           {replay ? replay.words(winner !== null && said) : coach ? null : (holding || endHolding) && winner ? (
             <>
+              {!said && <span className="trick-goes" aria-hidden="true">The trick goes to…</span>}
               <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
               <p className={`muted next-trick ${said ? '' : 'unsaid'}`}>
                 {whyWon(trickCards, view.trump.suit)}
@@ -614,7 +621,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
 
       <section
         className={`hand dock ${handCount > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''} ${yourMove ? 'your-turn' : ''}`}
-        style={{ '--n': Math.max(1, handCount) } as CSSProperties}
+        style={{ '--n': Math.max(1, handCount) } as CSSProperties} ref={handRef} onPointerMove={leanTo}
         aria-label={replay ? undefined : hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
       >
         {replay?.foot}
@@ -624,10 +631,14 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           return (
             <button
               key={c.id}
+              data-id={c.id}
               className={`cardbtn ${legal ? 'legal' : ''} ${playing && !legal ? 'illegal' : ''} ${revealed.has(c.id) ? 'revealed' : ''} ${goal && 'play' in goal && goal.play === c.id ? 'pointed' : ''}`}
               style={{ '--i': i } as CSSProperties}
               disabled={!legal}
-              onClick={() => send({ type: 'play', cardId: c.id })}
+              onClick={(e) => {
+                takeFrom(c.id, e.currentTarget);
+                send({ type: 'play', cardId: c.id });
+              }}
               aria-label={cardName(c) + (playing && !legal ? ' (cannot be played now)' : '')}
             >
               <PixelCard card={c} />
@@ -642,6 +653,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </span>
         ))}
       </section>
+      {dealing && <span className="deal-back" ref={backRef} aria-hidden="true"><span className="cardwrap"><CardBack /></span></span>}
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}

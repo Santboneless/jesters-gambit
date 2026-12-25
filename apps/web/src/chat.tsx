@@ -350,7 +350,7 @@ function placeOf(el: HTMLElement, playerId: string, keep: Side | null): Place | 
   el.style.maxWidth = share < 260 ? `${Math.max(112, share)}px` : '';
   const [W, H, w, h, gap, edge] = [window.innerWidth, window.innerHeight, el.offsetWidth, el.offsetHeight, 10, 6];
   // The results lie over everybody's plate. Beside them if there is room, one below the other; else the number at the Chat button says it.
-  const results = document.querySelector('.table-overlay .overlay-panel');
+  const results = document.querySelector('.table-overlay:not(.leaving) .overlay-panel');
   if (results) {
     const free = rectOf(results).left - 2 * edge;
     if (free < Math.min(w, 170)) return null;

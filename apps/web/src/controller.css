@@ -4,7 +4,7 @@
 html.pad :is(button, select, input, a):focus { outline: 5px solid var(--focus); outline-offset: 3px; box-shadow: 0 0 0 3px var(--paper-light), 0 0 0 11px var(--paper-light); }
 html.pad .cardbtn:focus { outline: 7px solid var(--focus); outline-offset: 6px; }
 html.pad .hand.dock .cardbtn:focus { outline: 5px solid var(--focus); outline-offset: 2px; z-index: 3; }
-html.pad .hand.dock .cardbtn.legal:focus { transform: translateY(-18px); }
+html.pad .hand.dock .cardbtn.legal:focus { transform: translateY(calc(-1 * var(--lift))); }
 html.pad :is(.rule-toggle, .deck-row .chip):has(input:focus) { outline: 5px solid var(--focus); outline-offset: 2px; }
 html.pad :is(.rule-toggle, .deck-row .chip) input:focus { outline: none; box-shadow: none; }
 
