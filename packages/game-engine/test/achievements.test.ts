@@ -199,7 +199,7 @@ describe('achievements (D-131)', () => {
     a = witness(a, seen(ended(LOST, { sideBets: true }), battle('sphinx', 'easy', 0)), past());
     a = witness(a, seen(ended(LOST, off)), past());
     assert.deepEqual(a.modes, ['sideBets', 'wild']);
-    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 7, left: ['Half-blind', 'Teams', 'the sword', 'Chaos', 'Sealed Fate'] });
+    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 7, left: ['Half-blind', 'Teams', 'Double-edged sword', 'Chaos', 'Sealed Fate'] });
     const s = sealed(1, 1);
     a = witness(a, seen({ ...s, phase: 'gameOver', penalties: { p0: 3, p1: 2, p2: 2 } }), past());
     assert.deepEqual([a.modes, achieved(a)], [['sideBets', 'wild', 'extreme'], ['start']]);

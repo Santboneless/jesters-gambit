@@ -16,7 +16,7 @@ import type { PlayerId, RoundResult } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 /** The additional modes, as the set-up pages have them. */
-export const EXTRA_MODES = { halfBlind: 'Half-blind', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'the sword', chaos: 'Chaos', wild: "the Jester's wheel", extreme: 'Sealed Fate' } as const;
+export const EXTRA_MODES = { halfBlind: 'Half-blind', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'Double-edged sword', chaos: 'Chaos', wild: "Jester's wheel", extreme: 'Sealed Fate' } as const;
 export type ExtraMode = keyof typeof EXTRA_MODES;
 const MODE_IDS = Object.keys(EXTRA_MODES) as ExtraMode[];
 
