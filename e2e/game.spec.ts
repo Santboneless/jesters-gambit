@@ -178,7 +178,9 @@ test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ bro
     return e && e !== document.body ? `${e.className}|${e.textContent?.trim()}|${e.disabled}` : '';
   });
 
-  // Tab to the start button and press Enter.
+  // Tab to the start button and press Enter. The page is a part of its own that is loaded first (later.tsx): twenty Tabs are
+  // pressed in less time than that can take, and on the empty page they lead nowhere.
+  await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
   for (let i = 0; i < 20 && !(await focused()).includes('Start: you vs'); i++) await page.keyboard.press('Tab');
   expect(await focused()).toContain('Start: you vs');
   await page.keyboard.press('Enter');
