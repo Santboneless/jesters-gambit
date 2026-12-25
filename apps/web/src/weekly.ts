@@ -45,13 +45,13 @@ export const MIXES: readonly Mix[] = [
   mix('six colours and side bets', SIX, BETS),
   mix("bids can't add up", NO_SUM),
   mix('side bets and chaos', BETS, CHAOS),
-  mix('small deck and half-blind', SMALL, BLIND),
+  mix('half-blind, small deck', SMALL, BLIND),
   mix('big deck and chaos', BIG, CHAOS),
-  mix('side bets and the sword', BETS, SWORD),
+  mix('side bets and sword', BETS, SWORD),
   mix('small deck and chaos', SMALL, CHAOS),
-  mix('half-blind and the sword', BLIND, SWORD),
+  mix('half-blind and sword', BLIND, SWORD),
   mix('side bets', BETS),
-  mix('six colours and the sword', SIX, SWORD),
+  mix('six colours and sword', SIX, SWORD),
 ];
 
 /** Five rounds, 3 to 7 cards, 25 in all: the biggest last, as on every day (D-122), the others in one of 24 orders. */

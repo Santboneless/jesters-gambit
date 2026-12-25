@@ -65,10 +65,10 @@ async function autoplay(page: Page, untilRound = 99) {
 }
 
 test('from the panel with the keyboard, over a reload to the end: it counts once, and a missed week is no matter', async ({ browser }) => {
-  const monday = weekWith('side bets and the sword');
+  const monday = weekWith('side bets and sword');
   const page = await openPage(browser, evening(monday, 3));
   await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('This week: side bets and the sword.');
+  await expect(panel(page)).toContainText('This week: side bets and sword.');
   const weekly = panel(page).getByRole('button').nth(1);
   await expect(weekly).toHaveText("This week's");
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
@@ -105,7 +105,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   await expect(rules(page)).toBeHidden();
 
   await autoplay(page);
-  await expect(text(page)).toHaveText(/^Jester's Gambit, \d+ .*to \d+ \w+\sSide bets and the sword\s-?\d+ points?, (1st|2nd|3rd|4th) of 4\s[✅❌]{5} \d of 5 bids$/u, { timeout: 90_000 });
+  await expect(text(page)).toHaveText(/^Jester's Gambit, \d+ .*to \d+ \w+\sSide bets and sword\s-?\d+ points?, (1st|2nd|3rd|4th) of 4\s[✅❌]{5} \d of 5 bids$/u, { timeout: 90_000 });
   const sent = (await text(page).textContent())!;
   const { moves, result } = (await weeks(page))[monday]!;
   expect(sent).toContain(`${result!.points} point`);
@@ -186,7 +186,7 @@ test('a week that was won brings its achievement, once', async ({ browser }) => 
 
 for (const look of ['medieval', 'clockwork']) {
   test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, async ({ browser }) => {
-    const longest = weekWith('six colours and the sword');
+    const longest = weekWith('six colours and sword');
     for (const [width, height] of [[320, 568], [390, 844], [667, 331], [844, 390]] as const) {
       const page = await openPage(browser, evening(longest, 0), { viewport: { width, height }, hasTouch: true }, look);
       await page.goto(`${server.url}/#solo`);

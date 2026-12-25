@@ -97,7 +97,7 @@ describe('what a week is made of', () => {
       assert.ok(!chaos || !(doubleEdge || halfBlind), name);
       assert.ok(!halfBlind || !rules.extraSuits, name);
       assert.equal(extra.length, deck, `${name}: the table has no chip for the deck, so it has to be explained`);
-      assert.ok(name.length <= 26, `${name}: has to fit into one line on the solo page`);
+      assert.ok(name.length <= 25, `${name}: has to fit into one line on the solo page`);
     }
   });
 
@@ -123,7 +123,7 @@ describe('what a week is made of', () => {
       { rules: 'big deck', hands: [3, 5, 6, 4, 7], seed: 3262036932, table: ['Ana', 'Grik the Goblin', 'Troll Tor', 'Crusader Cole'] },
     );
     // Nor which rules come when: the first weeks of 2027.
-    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and chaos', 'small deck and half-blind']);
+    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and chaos', 'half-blind, small deck']);
   });
 });
 
@@ -137,7 +137,7 @@ describe('the game', () => {
       for (const d of all.filter((_, i) => i % 7 === 0)) assert.deepEqual(resumeWeekly(monday, 'Ana', saved(d)), d);
       assert.deepEqual(all.at(-1)!.game.history.map((h) => Object.values(h.tricksWon).reduce((a, b) => a + b)), handsOf(monday));
     }
-    // Side bets and the sword have moves that a daily deal doesn't know. All of them were there, and are kept.
+    // Side bets and sword have moves that a daily deal doesn't know. All of them were there, and are kept.
     const moves = games.flatMap(([, all]) => all.at(-1)!.moves).map(String);
     for (const kind of [/^\d+$/, /^\d+ bot\d \d+$/, /^bot\d -?\d+$/, /^-$/]) assert.ok(moves.some((m) => kind.test(m)), String(kind));
     const all = Object.fromEntries(games.map(([monday, g]) => [monday, saved(g.at(-1)!)]));
