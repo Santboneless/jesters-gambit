@@ -40,6 +40,9 @@ import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './tri
 import { atTable, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
+import { NewAchievements, useAchievements } from './achievements.tsx';
+import type { GameRecord } from './achievements.tsx';
+import { newGameId } from './stats.ts';
 
 const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
 
@@ -50,7 +53,7 @@ function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
 
-type ExtremeSolo = { game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
+type ExtremeSolo = { /** Every game has its own. */ id: string; game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
 
 export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const [solo, setSolo] = useState<ExtremeSolo | null>(null);
@@ -79,7 +82,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
 
   const start = (setup: ExtremeSolo['setup']) => {
     setError(null);
-    setSolo({ setup, game: createExtremeGame({ ...setup, seed: randomSeed() }) });
+    setSolo({ id: newGameId(), setup, game: createExtremeGame({ ...setup, seed: randomSeed() }) });
   };
   if (!solo || !game) return <ExtremeSetup onStart={start} onBack={onBack} onRules={onRules} />;
   const act = (a: ExtremeAction) => {
@@ -95,6 +98,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
       view={getExtremeView(game, YOU)}
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}
+      record={{ id: solo.id, against: 'bots' }}
       menu={{
         title: 'Sealed Fate, solo vs bots',
         onNewGame: () => start(solo.setup),
@@ -187,7 +191,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled }: {
+export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, disabled, record }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -196,6 +200,8 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   /** Shown under the round summary: "Next round" (solo) or the countdown (online). */
   roundOverExtra?: ReactNode;
   gameOverExtra?: ReactNode;
+  /** Whose game this is, for the achievements (D-131); without it nothing counts. */
+  record?: GameRecord | null;
   /** Small label per seat, e.g. "BOT" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
@@ -205,6 +211,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
   disabled?: boolean;
 }) {
   useGameScreen();
+  const news = useAchievements(record, view);
   const me = view.you;
   const nameOf = (id: string | null) => (id === me ? 'You' : view.players.find((p) => p.id === id)?.name ?? '');
   const myTurn = me !== null && view.currentPlayer === me && !disabled;
@@ -358,7 +365,7 @@ export function ExtremeTable({ view, onAction, error, menu, roundOverExtra, game
                 ))}
               </tbody>
             </table>
-            {view.phase === 'roundOver' ? roundOverExtra : gameOverExtra}
+            {view.phase === 'roundOver' ? roundOverExtra : <><NewAchievements ids={news} />{gameOverExtra}</>}
           </div>
         </TableOverlay>
       )}

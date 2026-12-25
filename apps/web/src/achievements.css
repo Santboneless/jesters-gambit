@@ -1,0 +1,31 @@
+/* Achievements (achievements.tsx, D-131). On the statistics page: a grid of plates, yours in colour, the others pressed into the parchment. */
+.achievements { display: grid; gap: var(--sp-3); }
+.achievements h2 { margin: 0; font-size: var(--fs-l); }
+.achievements h2 .muted { font-weight: 600; font-size: var(--fs-m); }
+.achievements ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--sp-2) var(--sp-3); }
+.achievements li {
+  display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 var(--sp-3); align-items: start;
+  padding: var(--sp-2) var(--sp-3); border: 3px solid var(--edge);
+}
+.achievements li.yours { background: var(--paper-light); border-color: var(--ink); box-shadow: var(--shadow-drop); }
+.sign { display: block; width: 36px; height: 36px; }
+.achievements .sign { margin-top: 4px; }
+.achievements h3 { margin: 0; font-size: var(--fs-m); line-height: 1.2; }
+.achievements .tick { width: 18px; height: 14px; margin-left: 8px; }
+.achievements li p { margin: 0; font-size: 17px; line-height: 1.25; }
+.achievements li:not(.yours) :is(h3, p) { color: var(--muted); }
+.achievements .way { display: flex; align-items: center; gap: 8px; margin-top: 4px; white-space: nowrap; }
+.achievements .way .stats-bar { flex: 1; max-width: 150px; margin: 0; }
+
+/* After a game: between the results and the buttons. */
+.new-achievements { display: grid; justify-items: center; gap: 4px; }
+.new-achievements p { margin: 0; }
+.new-achievements ul { margin: 0; padding: 0; list-style: none; display: flex; flex-wrap: wrap; justify-content: center; gap: 6px var(--sp-4); }
+.new-achievements li { display: flex; align-items: center; gap: 10px; text-align: left; line-height: 1.15; }
+.new-achievements li > span { display: grid; }
+.new-achievements small { max-width: 17em; font-size: 16px; color: var(--muted); }
+/* Little room: the sign and the name; what it was for is on the statistics page. */
+@media (max-width: 640px), (max-height: 520px) {
+  .new-achievements .sign { width: 27px; height: 27px; }
+  .new-achievements small { display: none; }
+}

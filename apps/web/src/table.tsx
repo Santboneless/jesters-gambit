@@ -28,6 +28,8 @@ import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
 import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
+import { NewAchievements, useAchievements } from './achievements.tsx';
+import type { GameRecord } from './achievements.tsx';
 
 type Props = {
   view: PlayerView;
@@ -40,6 +42,8 @@ type Props = {
   /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   gameOverExtra?: ReactNode;
+  /** Whose game this is, for the achievements (D-131); without it nothing counts. */
+  record?: GameRecord | null;
   error?: string | null;
   /** Local time at which the next round is dealt automatically (round break), if known. */
   nextRoundAt?: number | null;
@@ -151,8 +155,9 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText, coach }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, turnTitle, banner, verdict, house, first, drawText, coach, record }: Props) {
   useGameScreen();
+  const news = useAchievements(record, view);
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -484,7 +489,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               ? null
               : view.phase === 'roundOver'
               ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />)
-              : gameOverExtra}
+              : <><NewAchievements ids={news} />{gameOverExtra}</>}
           </RoundSummary>
           {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
           {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}

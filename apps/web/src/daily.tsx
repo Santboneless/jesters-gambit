@@ -107,6 +107,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       onAction={act}
       error={error}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id !== YOU).map((p) => [p.id, botTag(DAILY_LEVEL)]))}
+      record={counts ? { id: `daily-${date}`, against: 'bots', daily: { streak: streak || null } } : null}
       house={[{ label: counts ? 'Daily deal' : 'No score', tips: [about] }]}
       first={[about]}
       menu={{

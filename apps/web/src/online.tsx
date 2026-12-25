@@ -189,9 +189,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     </div>
   );
 
+  const against = room?.players.some((p) => !p.bot && p.id !== me) ? 'people' : 'bots';
+  /** For the achievements (D-131). */
+  const record = room && game ? { ...game, against, bots: room.players.flatMap((p) => p.bot ?? []) } as const : null;
   useStats(room && game && view?.kind === 'classic' && view.you ? {
-    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history,
-    against: room.players.some((p) => !p.bot && p.id !== view.you) ? 'people' : 'bots',
+    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history, against,
     won: view.phase === 'gameOver' ? view.winner === view.you : null,
   } : null);
 
@@ -244,6 +246,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               seatTags={seatTags}
               turnTitle
               menu={menu}
+              record={record}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}
             />
@@ -265,6 +268,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               seatTags={seatTags}
               turnTitle
               nextRoundAt={nextRoundAt}
+              record={record}
               disabled={status !== 'open'}
               error={error}
               menu={menu}
