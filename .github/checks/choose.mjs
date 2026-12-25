@@ -1,4 +1,4 @@
-// What has to run for a change (D-154, after Torvikat's D-135): a pull request gets short tests of what it can break, and
+// What has to run for a change (D-155, after Torvikat's D-135): a pull request gets short tests of what it can break, and
 // everything runs after the merge into `main`, or by hand. Called by ../workflows/ci.yml.
 import { execFileSync } from 'node:child_process';
 import { appendFileSync } from 'node:fs';

@@ -99,7 +99,7 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 ## Only the owner (Santboneless)
 
 - *Done on 25 December:* the repository is public (D-148). The old one stays private, as an archive of its issues and pull requests.
-- **Render waits for green tests** (D-154): on Render, *Settings > Auto-Deploy > After CI Checks Pass*. Then a merge that breaks something never reaches the players.
+- **Render waits for green tests** (D-155): on Render, *Settings > Auto-Deploy > After CI Checks Pass*. Then a merge that breaks something never reaches the players.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

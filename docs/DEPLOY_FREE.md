@@ -22,7 +22,7 @@ Render reads [render.yaml](../render.yaml) (a "Blueprint") and sets everything u
 5. Wait for the first build (about 3 to 5 minutes). Click the service to watch the log; when it shows `Jester's Gambit server running` and the status turns **Live**, it is ready.
 6. Open the address at the top of the service page (`https://<name>.onrender.com`). Send that link to your friends, or create a room and use **Copy invite link** as usual.
 
-**Updates:** what is merged into the chosen branch is deployed by itself (about 3 minutes), but only when all of GitHub's tests are green (D-154, about 7 minutes more): a merge that breaks something never reaches the players. A service that was made by hand, or before 25 December 2026, needs one click for that: **Settings** → **Auto-Deploy** → **After CI Checks Pass**. To stop deploying by itself, choose **Off** there, or set `autoDeployTrigger: off` in `render.yaml`; then deploy with **Manual Deploy** → **Deploy latest commit**.
+**Updates:** what is merged into the chosen branch is deployed by itself (about 3 minutes), but only when all of GitHub's tests are green (D-155, about 7 minutes more): a merge that breaks something never reaches the players. A service that was made by hand, or before 25 December 2026, needs one click for that: **Settings** → **Auto-Deploy** → **After CI Checks Pass**. To stop deploying by itself, choose **Off** there, or set `autoDeployTrigger: off` in `render.yaml`; then deploy with **Manual Deploy** → **Deploy latest commit**.
 
 ### What the wake-up looks like
 

@@ -46,7 +46,7 @@ Until 25 December 2026 we worked in a private repository with another name. This
 
 ### Browser tests in Firefox and Safari
 
-`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. GitHub runs them in Firefox and WebKit too, but only after the merge into `main`, or when you start it by hand (D-113, D-154). So if your change could look or behave differently in another browser, run them yourself:
+`npm run test:e2e` uses Chromium only (the engine of Chrome and Edge), to stay quick. GitHub runs them in Firefox and WebKit too, but only after the merge into `main`, or when you start it by hand (D-113, D-155). So if your change could look or behave differently in another browser, run them yourself:
 
 ```sh
 npx playwright install firefox webkit   # first time only
@@ -95,7 +95,7 @@ Ownership means you're responsible for getting it done, not that you have to wri
 
 ### What GitHub tests, and when
 
-Short tests on the way, everything on `main` (D-154). The tests are free since the repository is public, so what counts is how long somebody waits:
+Short tests on the way, everything on `main` (D-155). The tests are free since the repository is public, so what counts is how long somebody waits:
 
 | | What runs | Takes about |
 |---|---|---|

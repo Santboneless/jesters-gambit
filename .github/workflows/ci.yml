@@ -1,6 +1,6 @@
 name: CI
 
-# What runs when (D-154; the table is in CONTRIBUTING.md):
+# What runs when (D-155; the table is in CONTRIBUTING.md):
 #   Every push to a pull request: the short tests, about two minutes. .github/checks/choose.mjs picks what the change can break.
 #   After a merge into `main`, or by hand (Actions > CI > Run workflow > choose the branch): everything, about seven minutes.
 on:

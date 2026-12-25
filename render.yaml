@@ -17,7 +17,7 @@ services:
     dockerfilePath: ./Dockerfile
     dockerContext: .
     healthCheckPath: /health
-    # Deploy by itself what was merged into the branch above, once GitHub's tests for it are green (D-154). "commit": at once;
+    # Deploy by itself what was merged into the branch above, once GitHub's tests for it are green (D-155). "commit": at once;
     # "off": only when you click Deploy.
     autoDeployTrigger: checksPass
     envVars:
