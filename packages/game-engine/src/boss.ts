@@ -116,7 +116,7 @@ export const BOSSES: readonly Boss[] = [
     },
   },
   {
-    id: 'basilisk', name: 'Szeth', title: 'the Basilisk', card: 18,
+    id: 'basilisk', name: 'Vesper', title: 'the Basilisk', card: 18,
     strategy: 'Reads the cards you cannot see. Bid on what you know and look at what the others are missing.',
     twists: [{ modifier: true, title: 'Stone gaze', text: 'While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you.' }],
     heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 },

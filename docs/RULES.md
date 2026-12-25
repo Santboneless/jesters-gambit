@@ -198,7 +198,7 @@ Short games against one opponent with a character of its own, at a normal table 
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
 | 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
 | 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
-| 4 | Szeth, the Basilisk | reads your hidden cards | half-blind bidding |
+| 4 | Vesper, the Basilisk | reads your hidden cards | half-blind bidding |
 | 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
 | 6 | Neferu, the Sphinx | bets on what the others will do | side bets |
 | 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
