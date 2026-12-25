@@ -30,6 +30,8 @@ import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip
 import type { MenuOptions } from './menu.tsx';
 import { NewAchievements, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
+import { DecidingTrick, useDecidingTrick } from './replay.tsx';
+import type { ReplayParts } from './replay.tsx';
 
 type Props = {
   view: PlayerView;
@@ -66,6 +68,8 @@ type Props = {
   coach?: Coach;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
+  /** One trick is shown again (replay.tsx, D-136): with these words and buttons instead of a prompt and a hand, and it stays on the table. */
+  replay?: ReplayParts;
 };
 
 export type Coach = {
@@ -157,9 +161,11 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, turnTitle, banner, verdict, house, first, drawText, coach, record }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, roundOverExtra, resultNote, turnTitle, banner, verdict, house, first, drawText, coach, record, replay }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
+  // Not in battles (life decides there, not points) and not in lessons.
+  const decided = useDecidingTrick(view, !banner && !coach && !replay);
   const nameOf = (id: string | null) => view.players.find((p) => p.id === id)?.name ?? '';
   const actor = view.currentPlayer;
   const myTurn = actor !== null && actor === view.you && !disabled;
@@ -196,7 +202,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const later = useTimers();
   const show = useTrickShow({
     round: view.round, phase: view.phase, playing: view.phase === 'playing', ended: roundOver, current: view.currentTrick, last: view.lastTrick,
-    you: hotseat ? null : view.you, waits: !!coach?.holds,
+    you: hotseat ? null : view.you, waits: !!coach?.holds || !!replay,
   });
   const { cards: trickCards, mode: trickMode, winner, said, endHolding } = show;
   /** The tricks as the table shows them: the last one counts once it has been said who won it. */
@@ -224,7 +230,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [passed, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
-    if (roundOver) return;
+    if (roundOver || replay) return;
     const id = ++heraldId.current;
     const rule = view.wild ? WILD_INFO[view.wild] : null;
     setHerald(rule
@@ -252,7 +258,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
 
   // A new round: shuffle, then a few cards slide out.
   useEffect(() => {
-    if (!roundOver) dealSounds(view.round, view.handSize);
+    if (!roundOver && !replay) dealSounds(view.round, view.handSize);
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Round end: a jingle, coins or a sad slide, and coins/smoke over every shield.
@@ -384,7 +390,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
-        menu={<GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
+        menu={replay ? null : <GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
         <span className={`trump-spot ${reveal.chip} ${coach?.look === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         <BidMeter view={view} />
@@ -491,6 +497,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
           <RoundSummary view={view} plain={!!verdict}>
             {view.phase !== 'duel' && resultNote}
+            {decided && <DecidingTrick what={decided} />}
             {view.phase === 'gameOver' && <NewAchievements ids={news} />}
           </RoundSummary>
           {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
@@ -504,7 +511,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
         {wheel && <div className="wheel-slot" aria-hidden="true">{wheel}</div>}
         <div className="action-main">
           {coach && <CoachWords key={coach.id} coach={coach} />}
-          {coach ? null : (holding || endHolding) && winner ? (
+          {replay ? replay.words(winner !== null && said) : coach ? null : (holding || endHolding) && winner ? (
             <>
               <h2 className={`trick-note ${said ? '' : 'unsaid'}`}>{!hotseat && winner === view.you ? 'You win the trick' : `${nameOf(winner)} wins the trick`}</h2>
               <p className={`muted next-trick ${said ? '' : 'unsaid'}`}>
@@ -513,7 +520,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
               </p>
             </>
           ) : !(roundOver && view.phase !== 'duel') && <h2>{prompt}</h2>}
-          {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (!coach || coach.loose) && (
+          {trickMode === 'current' && view.phase === 'playing' && view.currentTrick.length > 0 && (!coach || coach.loose) && !replay && (
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
@@ -592,8 +599,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <section
         className={`hand dock ${handCount > 7 ? 'many' : ''} ${dealing ? 'dealing' : ''} ${yourMove ? 'your-turn' : ''}`}
         style={{ '--n': Math.max(1, handCount) } as CSSProperties}
-        aria-label={hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
+        aria-label={replay ? undefined : hotseat ? `${nameOf(actor)}'s hand` : 'Your hand'}
       >
+        {replay?.foot}
         {hand.map((c, i) => {
           const playing = myTurn && view.phase === 'playing' && !holding && !sending;
           const legal = playing && view.legalCardIds.includes(c.id);

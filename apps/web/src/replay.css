@@ -1,0 +1,9 @@
+/* The trick that decided the game (replay.tsx, D-136). With the results: one line, its button beside it. */
+.deciding { margin: 0; display: flex; align-items: center; justify-content: center; gap: 4px 12px; line-height: 1.15; }
+.deciding > span { min-width: 0; overflow-wrap: anywhere; }
+.deciding > button { flex: none; padding-block: 3px; }
+
+/* Seen again: the whole window, as the table itself. */
+.modal.replay { max-height: none; display: block; gap: 0; overflow: hidden; box-shadow: none; animation: none; }
+.modal-backdrop:has(> .replay) { padding: 0; }
+.replay .hand.dock { overflow: visible; align-items: center; }

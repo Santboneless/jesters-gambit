@@ -39,7 +39,7 @@ describe('the trick that decided the game (D-136)', () => {
     const g = game([30, 30, 30], [0, 2, 1], taken());
     assert.equal(g.view.winner, 'p2');
     const t = g.tell()!;
-    assert.deepEqual({ ...t, card: t.card?.kind }, { round: 1, trick: 1, bidder: 'p1', how: 'breaks', by: 'p2', card: 'wizard' });
+    assert.deepEqual({ ...t, card: t.card?.kind }, { round: 1, trick: 1, bidder: 'p1', how: 'breaks', by: 'p2', card: 'wizard', instead: 'p1' });
   });
 
   it('nothing where the same one wins anyway, and nothing where nobody would have won alone', () => {
@@ -49,8 +49,8 @@ describe('the trick that decided the game (D-136)', () => {
   });
 
   it('a bid that comes true with the last trick, and its own card', () => {
-    const mine = game([0, 0, 5], [1, 0, 1], tricks(3, 0, null, [num(H, 9), num(H, 5), num(H, 2)], [num(S, 3), num(S, 2), num(S, 4)]));
-    assert.deepEqual(mine.tell(), { round: 1, trick: 1, bidder: 'p2', how: 'saves', by: 'p2', card: num(S, 4) });
+    const g = game([0, 0, 5], [1, 0, 1], tricks(3, 0, null, [num(H, 9), num(H, 5), num(H, 2)], [num(S, 3), num(S, 2), num(S, 4)]));
+    assert.deepEqual(g.tell(), { round: 1, trick: 1, bidder: 'p2', how: 'saves', by: 'p2', card: num(S, 4), instead: 'p1' });
   });
 
   it('a Jester that leaves a trick to somebody who has enough; without one nobody is to blame', () => {

@@ -23,6 +23,8 @@ export type TurningPoint = {
   /** The card that did it, and who played it. Null: the bidder had to win a trick too many, and no single card is to blame. */
   by: PlayerId | null;
   card: Card | null;
+  /** Who would have won the game otherwise (in teams: one of the team). */
+  instead: PlayerId;
 };
 
 /** What a round would have brought this player if the tricks had been won like this. */
@@ -45,7 +47,7 @@ function allTricks(seen: SeenRound, r: RoundResult): CompletedTrick[] | null {
   return Object.entries(r.tricksWon).every(([id, n]) => n === (won[id] ?? 0)) ? tricks : null;
 }
 
-type Effect = Pick<TurningPoint, 'bidder' | 'how' | 'by' | 'card'>;
+type Effect = Omit<TurningPoint, 'round' | 'trick' | 'instead'>;
 
 /** The bids that came true or broke in this trick, by the winning card or because nobody beat it. */
 function effects(t: CompletedTrick, next: PlayerId, before: Record<PlayerId, number>, left: number, r: RoundResult): Effect[] {
@@ -105,7 +107,7 @@ export function turningPoint(view: Pick<PlayerView, 'phase' | 'players' | 'winne
           return side === winners ? -gain(id) : side === rival ? gain(id) : 0;
         };
         const effect = effects(t, next, before, tricks.length - i - 1, r).sort((a, b) => told(b.bidder) - told(a.bidder))[0];
-        if (effect && told(effect.bidder) > 0) best = { weight, point: { round: s.round, trick: i, ...effect } };
+        if (effect && told(effect.bidder) > 0) best = { weight, point: { round: s.round, trick: i, ...effect, instead: players.find((p) => sideOf(p) === rival)!.id } };
       }
       before[t.winner] = (before[t.winner] ?? 0) + 1;
     });
