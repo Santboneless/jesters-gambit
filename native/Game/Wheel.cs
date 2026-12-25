@@ -99,16 +99,32 @@ public sealed class Wheel {
 public sealed class Flow {
     readonly record struct Item(float W, float H, Action<float, float> Draw);
     readonly List<List<Item>> parts = [[]];
+    readonly HashSet<List<Item>> close = [], joined = [];
     public float GapX = 10, GapY = 6;
     public void Add(float w, float h, Action<float, float> draw) => parts[^1].Add(new(w, h, draw));
     /// <summary>What follows begins on a line of its own.</summary>
-    public void Break() { if (parts[^1].Count > 0) parts.Add([]); }
-    List<(List<Item> Items, float W, float H)> Lines(float most) {
+    public void Break() { parts.Add([]); }
+    /// <summary>What follows stays together: all of it behind what is there already, or on lines of its own, each about as long as the others.</summary>
+    public void Together() { var next = new List<Item>(); if (parts[^1].Count > 0) joined.Add(next); close.Add(next); parts.Add(next); }
+    float Wide(IEnumerable<Item> items) => items.Sum(i => i.W + GapX) - GapX;
+    /// <summary>The narrowest lines that are no more of them.</summary>
+    float Even(List<Item> items, float most) {
+        int Count(float room) { int n = 1; float w = 0; foreach (var i in items) { if (w > 0 && w + GapX + i.W > room) (n, w) = (n + 1, 0); w += (w > 0 ? GapX : 0) + i.W; } return n; }
+        int lines = Count(most);
+        float widest = items.Max(i => i.W);
+        while (most - 8 >= widest && Count(most - 8) == lines) most -= 8;
+        return most;
+    }
+    List<(List<Item> Items, float W, float H)> Lines(float window) {
         var lines = new List<(List<Item>, float, float)>();
         foreach (var part in parts) {
             var line = new List<Item>();
-            float w = 0;
+            float w = 0, most = window;
             void Done() { if (line.Count > 0) lines.Add((line, w, line.Max(i => i.H))); line = []; w = 0; }
+            if (close.Contains(part) && part.Count > 0) {
+                if (joined.Contains(part) && lines[^1].Item2 + GapX + Wide(part) <= most) { (line, w, _) = lines[^1]; line = [.. line]; lines.RemoveAt(lines.Count - 1); }
+                else most = Even(part, most);
+            }
             foreach (var i in part) {
                 if (line.Count > 0 && w + GapX + i.W > most) Done();
                 w += (line.Count > 0 ? GapX : 0) + i.W;
