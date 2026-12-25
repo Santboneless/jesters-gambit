@@ -26,17 +26,30 @@ class Page implements Client {
 }
 
 let clock = 0;
-let timers: { fn: () => void; ms: number; off: boolean }[] = [];
+let timers: { fn: () => void; ms: number; at: number; off: boolean }[] = [];
 const manager = () => new RoomManager({
   now: () => clock,
   schedule: (fn, ms) => {
-    const t = { fn, ms, off: false };
+    const t = { fn, ms, at: clock + ms, off: false };
     timers.push(t);
     return () => (t.off = true);
   },
 });
 /** Lets the next pending bot move or deal happen. */
 const tick = () => { const due = timers.filter((t) => !t.off); timers = []; for (const t of due) t.fn(); return due.length; };
+
+/** Time goes by, and what falls due in it happens. */
+function pass(ms: number) {
+  const end = clock + ms;
+  for (;;) {
+    const next = timers.filter((t) => !t.off && t.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    next.off = true;
+    clock = Math.max(clock, next.at);
+    next.fn();
+  }
+  clock = end;
+}
 
 let ids = 0;
 const act = (mgr: RoomManager, p: Page, action: object, more: object = {}) => mgr.handle(p, { t: 'action', actionId: `t${++ids}`, action, ...more });
@@ -292,4 +305,108 @@ test('a change is written at once when nothing was written just before, and many
   const until = Date.now() + 400;
   while (Date.now() < until) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
   assert.ok(asked < 60, `${asked} writes`);
+});
+
+describe('a flickering line holds nobody up (D-142)', () => {
+  /** Ana and Ben with two bots. `flicker`: Ben's line comes and goes every 0.4 s, for this long or until this is so. */
+  function withBots() {
+    const { mgr, people } = table(2);
+    const [ana, ben] = people as [Page, Page];
+    for (let i = 0; i < 2; i++) mgr.handle(ana, { t: 'addBot', level: 'easy' });
+    mgr.handle(ana, { t: 'settings', settings: { ...ana.room.settings, rounds: 3 } });
+    for (const p of people) mgr.handle(p, { t: 'ready', ready: true });
+    mgr.handle(ana, { t: 'start' });
+    let line = ben;
+    const flicker = (ms: number, done: () => boolean = () => false) => {
+      for (const end = clock + ms; clock < end && !done();) {
+        pass(200);
+        mgr.disconnect(line);
+        pass(200);
+        line = back(mgr, ben.token);
+      }
+    };
+    /** Everybody plays until this is so. */
+    const until = (done: (v: PlayerView) => boolean) => {
+      for (let i = 0; i < 400 && !done(ana.view!); i++) {
+        const p = [ana, line].find((x) => x.me === ana.view!.currentPlayer);
+        if (p) act(mgr, p, move(p.view!));
+        else pass(500);
+      }
+      assert.ok(done(ana.view!), 'it never came to that');
+    };
+    const isBot = (id: string | null) => ana.room.players.some((p) => p.id === id && p.bot);
+    return { mgr, ana, ben, flicker, until, isBot, drop: () => mgr.disconnect(line) };
+  }
+
+  test('the bot whose turn it is moves as soon as it would have anyway', () => {
+    const { ana, flicker, until, isBot } = withBots();
+    until((v) => isBot(v.currentPlayer));
+    const { step } = ana.last('game')!;
+    const { at } = timers.find((t) => !t.off)!;
+    flicker(20_000, () => ana.last('game')!.step !== step);
+    assert.notEqual(ana.last('game')!.step, step, 'the bot has not moved for 20 s');
+    assert.ok(clock - at <= 400, `the bot moved ${clock - at} ms late`);
+  });
+
+  test('nor do the next round and the bot for somebody who is away wait any longer', () => {
+    const { ana, flicker, until } = withBots();
+    until((v) => v.phase === 'roundOver');
+    const left = timers.find((t) => !t.off)!.at - clock;
+    flicker(left + 400);
+    assert.notEqual(ana.view!.phase, 'roundOver');
+    // Cem is away when it is his turn.
+    const three = table(3, 2);
+    const [a, b, c] = three.people as [Page, Page, Page];
+    three.mgr.disconnect(c);
+    playUntil(three.mgr, [a, b], (v) => v.currentPlayer === c.me);
+    const { step } = a.last('game')!;
+    let line = b;
+    for (let i = 0; i < 38; i++) { // 15.2 s
+      pass(200);
+      three.mgr.disconnect(line);
+      pass(200);
+      line = back(three.mgr, b.token);
+    }
+    assert.notEqual(a.last('game')!.step, step);
+  });
+
+  test('a host who is away hands the role on after a minute, whoever else comes and goes', () => {
+    const { mgr, people } = table(3, 2);
+    const [ana, ben, cem] = people as [Page, Page, Page];
+    mgr.disconnect(ana);
+    let line = ben;
+    for (let i = 0; i < 61; i++) {
+      mgr.disconnect(line);
+      clock += 1000;
+      line = back(mgr, ben.token);
+      mgr.sweep();
+    }
+    assert.notEqual(cem.host, 'Ana');
+  });
+
+  test('who comes back to a table where nobody was sees it for a moment before a bot moves; a new game starts with the usual pause', () => {
+    const { mgr, ana, ben, until, isBot, drop } = withBots();
+    until((v) => isBot(v.currentPlayer));
+    const { ms } = timers.findLast((t) => !t.off)!;
+    drop();
+    mgr.disconnect(ana);
+    assert.equal(timers.filter((t) => !t.off).length, 0);
+    clock += 60_000;
+    const again = back(mgr, ana.token);
+    assert.equal(timers.find((t) => !t.off)!.ms, ms);
+    // The host ends the game at the first bid, and the next one starts with the same player.
+    const line = back(mgr, ben.token);
+    for (let i = 0, before = ''; ; i++) {
+      assert.ok(i < 300, 'never the same player twice');
+      const id = again.view?.round === 1 && again.view.phase === 'bidding' ? again.view.currentPlayer : null;
+      if (id && isBot(id) && id === before) break;
+      before = id ?? '';
+      clock += 60_000;
+      mgr.handle(again, { t: 'backToLobby' });
+      mgr.handle(line, { t: 'ready', ready: true });
+      mgr.handle(again, { t: 'ready', ready: true });
+      mgr.handle(again, { t: 'start' });
+    }
+    assert.ok(timers.findLast((t) => !t.off)!.ms > 2000);
+  });
 });

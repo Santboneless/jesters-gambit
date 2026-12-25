@@ -115,6 +115,8 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** When somebody came back to a table where nobody was: bots begin their pause then, so that there is something to see. */
+  seenSince?: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
   pace: Pace | null;
 };
@@ -625,6 +627,7 @@ export class RoomManager {
     }
     room.status = 'inGame';
     room.gameId = randomBytes(9).toString('base64url');
+    room.turnKey = ''; // the last game may have been ended in the very same turn
     for (const s of room.seats) s.botRounds = [];
     room.pace = { startedAt: this.now(), events: [], disconnects: 0, restored: false, recorded: false };
     this.log(`[${room.code}] game started with ${n} players`);
@@ -722,7 +725,9 @@ export class RoomManager {
     if (!seat.bot && !away) return;
     // Nobody is watching (everyone disconnected): pause until someone comes back.
     if (!room.seats.some((s) => s.clients.size > 0)) return;
-    let delay = isExtreme(g) ? extremeDelay(g) : botDelay(g);
+    // From the start of the turn, not from now: somebody whose line comes and goes would hold the bots up (D-142).
+    const began = Math.max(room.turnSince, room.seenSince ?? 0);
+    let delay = Math.max(0, began + (isExtreme(g) ? extremeDelay(g) : botDelay(g)) - this.now());
     if (away && !seat.standIn) {
       const since = Math.max(room.turnSince, seat.disconnectedAt ?? 0);
       delay = Math.max(delay, since + STAND_IN_AFTER_MS - this.now());
@@ -788,6 +793,7 @@ export class RoomManager {
     const wasStoodIn = seat.standIn;
     seat.standIn = false;
     if (wasStoodIn) this.log(`[${room.code}] ${seat.name} is back; their bot steps aside`);
+    if (room.emptySince !== null) room.seenSince = this.now();
     room.emptySince = null;
     this.byClient.set(client, { code: room.code, playerId: seat.id });
     client.send({ t: 'joined', code: room.code, playerId: seat.id, token: seat.token });
