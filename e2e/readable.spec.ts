@@ -320,7 +320,7 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
     await still(page);
     faint.push(...(await tooFaint(page)).map((w) => `${where}: ${w}`));
   };
-  for (const hash of ['', '#solo', '#free', '#story', '#run', '#stats']) {
+  for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats']) {
     await go(page, hash);
     await read(hash || 'home');
   }
@@ -442,7 +442,7 @@ test('a phone with everything enlarged (260 px wide): the home page fits', async
 
 // ---- less motion -------------------------------------------------------------------------------------------
 
-for (const look of LOOKS) test(`less motion (${look}): nothing moves in the theme dialog, a boss run, a trick and a won achievement`, async ({ browser }) => {
+for (const look of LOOKS) test(`less motion (${look}): nothing moves in the theme dialog, on the Road, in a trick and a won achievement`, async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await openPage(browser, { look, speed: 6 });
   await page.addInitScript(() => {
@@ -465,8 +465,10 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in the them
   await page.getByRole('button', { name: 'Theme' }).click();
   await expect(page.locator('.covers, .cover').first()).toBeVisible();
   await keep();
-  await go(page, '#run');
-  await page.getByRole('button', { name: /^Fight|^Start/ }).first().click();
+  await go(page, '#road');
+  await page.getByRole('button', { name: 'Set out' }).click();
+  await page.locator('.offer').first().click();
+  await page.getByRole('button', { name: 'Fight' }).click();
   await playUntil(page, '.next-round-btn');
   await keep();
   await freeGame(page, { rounds: 1 });

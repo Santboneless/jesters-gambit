@@ -36,7 +36,7 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
     if (record && before.current?.id !== record.id) before.current = { id: record.id, bosses: beatenBosses(loadProgress()) };
     if (!now || !record || !over) return setNews(NONE);
     const ids = achieved(now, record.id);
-    const boss = record.battle?.stars && !before.current!.bosses.has(record.battle.boss) ? [record.battle.boss] : [];
+    const boss = record.battle?.stars && !record.battle.run && !before.current!.bosses.has(record.battle.boss) ? [record.battle.boss] : [];
     setNews({ ids, covers: coversFor(new Set(ids), new Set(boss)) });
   }, [record?.id, view.you, view.phase, view.round, trick, view.history.length, record?.botRounds?.length, record?.battle?.stars, record?.daily?.streak?.now]); // eslint-disable-line react-hooks/exhaustive-deps
   return news;

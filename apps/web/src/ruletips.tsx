@@ -134,15 +134,16 @@ export function Tip({ className, label, title, children, tips, wide, onPin }: {
     };
   }, [open]);
   useKeys({ Escape: () => setOpen(null) }, { on: !!open });
-  // Under the chip, inside the window.
+  // Under the chip, inside the window; above it if the chip is far down.
   useLayoutEffect(() => {
     const c = chip.current?.getBoundingClientRect();
     const p = pop.current;
     if (!open || !c || !p) return;
     const w = p.offsetWidth;
     p.style.left = `${Math.max(8, Math.min(c.left + c.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
-    p.style.top = `${c.bottom + 8}px`;
-    p.style.maxHeight = `${window.innerHeight - c.bottom - 16}px`;
+    const above = c.top > window.innerHeight * 0.6;
+    p.style.maxHeight = `${(above ? c.top : window.innerHeight - c.bottom) - 16}px`;
+    p.style.top = `${above ? c.top - 8 - p.offsetHeight : c.bottom + 8}px`;
   });
   return (
     <>

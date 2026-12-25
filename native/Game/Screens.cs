@@ -158,7 +158,7 @@ public sealed class Solo(App app) : Page(app) {
         Press("online", new(X + Wide - 160 - 14 - 200, Top, 200, 44), App.Net.Seated ? "Back to your room" : "Play online", App.Net.Enter);
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
-        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end of the road. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
+        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
         if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
         Ui.First("story");

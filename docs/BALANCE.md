@@ -150,20 +150,9 @@ Every step up is larger than its uncertainty, and one number per bot describes t
 
 **Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.
 
-## 7. The boss run: how far does one come? (25 Dec 2026)
+## 7. (The boss run)
 
-`node tools/balance/bossrun.ts [runs]` plays the bosses in the order of the story on Medium until the first loss (D-134), 600 runs for each bot in your seat:
-
-| You | Bosses on average | at least 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | all 10 |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| easy bot | 2.4 | 80 % | 58 % | 44 % | 28 % | 14 % | 8 % | 3 % | 1 % | 1 % | 0 % |
-| medium bot | 5.4 | 96 % | 90 % | 85 % | 69 % | 60 % | 52 % | 37 % | 26 % | 16 % | 7 % |
-| hard bot | 6.2 | 96 % | 93 % | 89 % | 76 % | 72 % | 65 % | 50 % | 40 % | 28 % | 16 % |
-
-- Most people play between the easy and the medium bot, so a first run usually beats two to five bosses.
-- The order needs no change. Only the Hydra and Neferu are a little out of step: the easy bot finds the Hydra harder than Neferu, and Vesper is about as hard as both for the medium bot.
-- Two runs with as many bosses have the same points in 1 to 4 % of the cases, so the points decide nearly always.
-- A win with 10 life or less (an achievement) comes in 15 to 26 % of the runs.
+It is gone: the Road took its place (D-157), see §9. Its numbers are in the history of this file.
 
 ## 8. The weekly challenge: which odd rules go together? (25 Dec 2026)
 
@@ -199,3 +188,28 @@ Every step up is larger than its uncertainty, and one number per bot describes t
 - **Good play pays with all of them.** Differences of 2 or 3 points are chance at this size: an earlier run of 800 games gave *six colours and chaos* 71 %, this one 74 %.
 - By the numbers alone only two stay out: *six colours and half-blind* (two bids in five come true: guessing) and *half-blind and chaos* (good play pays least). *Chaos and the sword*, the wheel with anything else (75 to 77 %) and three modes at once (80 %) are no trouble for bots; they are left out because people would have to keep too much in mind. In *teams* a medium partner carries even the easy bot to 34 % (a fair share is 50 % there), and your own points don't decide who wins.
 - Measured once in real time, with animations: *side bets and sword*, the longest kind, took 243 seconds and 39 clicks with a player who never thinks. With 6 to 10 seconds for each click that makes 8 to 10 minutes. Nobody has played one yet.
+
+## 9. The Road: how far does one come, and what is a keepsake worth? (25 Dec 2026)
+
+`node tools/balance/road.ts far [runs]` plays whole roads (D-157), with one of the three keepsakes picked by chance, and now and then a rest when life is low. 200 runs each. The first three play as if they had nothing in their bag; the one that *knows* thinks of its keepsakes when it bids and plays:
+
+| You | Bosses on average | at least 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | the whole Road |
+|---|---|---|---|---|---|---|---|---|---|---|---|
+| easy bot | 3.5 | 92 % | 76 % | 61 % | 47 % | 33 % | 18 % | 13 % | 8 % | 5 % | 4 % |
+| medium bot | 5.7 | 98 % | 94 % | 85 % | 75 % | 60 % | 48 % | 38 % | 32 % | 23 % | 16 % |
+| hard bot | 6.0 | 97 % | 95 % | 87 % | 73 % | 59 % | 54 % | 45 % | 37 % | 31 % | 20 % |
+| medium, knows | 6.3 | | | | | | | | | | 20 % |
+| medium, never takes any | 2.8 | | | | | | | | | | 0 % |
+
+- A fight takes three rounds, a road that ends about where most do 90 to 130 clicks, the whole Road about 200 (a good half hour).
+- Even the bot that knows picks by chance. A person who builds on what they have should come further. **Not measured:** people.
+
+**What one keepsake is worth** (`… each 150`): bosses more than with nothing at all, for a medium bot that knows, has this one from the first fight on, and never finds another. With nothing it beats 3.0. The numbers are good to about ±0.2.
+
+- **Ordinary:** Soft Slippers +1.1, Thick Coat +1.0, Empty Purse +0.9, String of Beads +0.9, Full Basket +0.9, Hedgehog +0.8, Warm Soup +0.8, Pinch of Salt +0.7, Magpie +0.6, Big Heart +0.6, Paper Sword +0.5, Hand Mirror +0.5, Double or Nothing +0.5, Dealer's Chair +0.5, Last Word +0.4, Small Folk +0.4, Fool's Rattle +0.4, Safety Net +0.4, War Horn +0.3, Cornered Rat +0.3, Snowball +0.3, Pointed Hat +0.3, Second Thoughts +0.3, Spyglass +0.2, Wide Sleeve +0.2, Handful of Sand +0.2.
+- **Treasures:** The Crown +1.6, Steady Hand +1.5, Second Candle +1.3, Giant's Thumb +1.2, Cracked Hourglass +0.8, Quick Fingers +0.6.
+- The ones that show you cards or let you change them come last here, because a bot makes little of what it sees. That is why the Pointed Hat and the Dealer's Chair do something else besides. Watch what people pick (TEST-16).
+
+**Two together** (`… pairs 100`), bosses more than with nothing: String of Beads and Steady Hand +2.9, The Crown and Last Word +2.4, The Crown and War Horn +2.1, Hedgehog and Warm Soup +1.9, Empty Purse and Soft Slippers +1.9, String of Beads and Warm Soup +1.8, Empty Purse and Hand Mirror +1.7. Not one of them wins the Road by itself.
+
+**What was changed because of the numbers:** Steady Hand gave +3.8 when a bid that is off by one counted as kept, so now it doesn't hurt and hits half as hard. The Crown was worth nothing (a bot simply bid one more), so its trick hits for 20. The bosses begin with about a third of their life in the story and end with half as much again, because your bag fills on the way.

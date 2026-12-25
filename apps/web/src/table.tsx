@@ -71,6 +71,12 @@ type Props = {
   /** Boss battles: the boss's own rules, as chips in the top bar, and what comes first in the Rules pop-up. */
   house?: readonly Badge[];
   first?: readonly RuleTip[];
+  /** The Road: what stands left and right of your hand (keepsakes.tsx). */
+  beside?: { left: ReactNode; right: ReactNode };
+  /** The Road: a keepsake lets you see these players' cards. They see them too, unlike the face-down ones of half-blind. */
+  open?: ReadonlySet<string>;
+  /** The number of rounds isn't said, because nobody expects to play them all; and what a round did to both sides stands above the points. */
+  endless?: boolean;
   /** Boss battles: why there is a dice duel, instead of the tie on points. */
   drawText?: string;
   /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt. */
@@ -161,7 +167,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay }: Props) {
+export function GameTable({ view, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay, beside, open, endless }: Props) {
   useGameScreen();
   const news = useAchievements(record, view);
   // Not in battles (life decides there, not points) and not in lessons.
@@ -381,7 +387,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
   const marked = m?.sideBets || m?.doubleEdge || view.wild === 'sideBets' || view.wild === 'doubleEdge';
   const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
   // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
-  const more = chaos || marked || view.teamScores ? 17 : 0;
+  const more = open ? 24 : chaos || marked || view.teamScores ? 17 : 0;
   const seatW = n > 4 ? 212 : 244; // with room for long names where few sit
   const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20) });
   return (
@@ -390,7 +396,7 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
-        {...(coach ? { title: coach.label } : {})}
+        {...(coach ? { title: coach.label } : endless ? { title: `Round ${view.round}` } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
         menu={replay ? null : <GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
       >
@@ -454,8 +460,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
                       </span>
                     )}
                     {view.othersHidden[p.id]?.length ? (
-                      <span className="seat-hidden" aria-label={`${p.name} can't see:`}>
-                        <span className="seat-hidden-label" aria-hidden="true">can't see</span>
+                      <span className="seat-hidden" aria-label={`${p.name} ${open?.has(p.id) ? 'holds' : "can't see"}:`}>
+                        <span className="seat-hidden-label" aria-hidden="true">{open?.has(p.id) ? 'holds' : "can't see"}</span>
                         {view.othersHidden[p.id]!.map((c) => <MiniCard key={c.id} card={c} />)}
                       </span>
                     ) : null}
@@ -498,8 +504,9 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           )}
           {verdict?.note}
           {verdict && <NewAchievements {...news} />}
+          {endless && view.phase !== 'duel' && resultNote}
           <RoundSummary view={view}>
-            {view.phase !== 'duel' && resultNote}
+            {!endless && view.phase !== 'duel' && resultNote}
             {decided && <DecidingTrick what={decided} />}
             {view.phase === 'gameOver' && !verdict && <NewAchievements {...news} />}
             {view.phase === 'gameOver' && endNote}
@@ -633,6 +640,8 @@ export function GameTable({ view, onAction, offline, hotseat, disabled, menu, ga
           </span>
         ))}
       </section>
+      {beside && <div className="beside-hand left">{beside.left}</div>}
+      {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
         notBid={forbiddenBid} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
     </div>

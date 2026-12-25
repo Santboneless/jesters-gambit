@@ -26,13 +26,13 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
-const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
+const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
 const DAMAGED = [
   '{', 'null', '[null]', '5',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
   '{"goblin":5,"witch":null,"hydra":{"stars":null}}',
   '{"2026-12-01":{"moves":[{"type":"bid","bid":99},{"type":"?"}],"steps":1e9},"2026-11-30":{"moves":5},"2026-13-45":3}',
-  '{"run":{"bosses":2,"points":5,"began":3,"seed":7,"moves":[{"type":"play"}],"steps":1e12},"best":5,"last":{"bosses":-1}}',
+  '{"run":{"bosses":2,"damage":5,"began":3,"seed":7,"kit":["purse","purse","?"],"picked":9,"life":-3,"moves":[{"at":0,"move":{"type":"power","id":"crown"}}],"steps":1e12},"best":5,"last":{"bosses":-1}}',
   '{"bots":null,"people":{"bids":[null,[1]]},"row":-4,"longestRow":"x","counted":null}',
 ];
 test('damaged saves: every page still opens, and a run and a deal can be played', async ({ browser }) => {
@@ -43,7 +43,7 @@ test('damaged saves: every page still opens, and a run and a deal can be played'
   for (const bad of DAMAGED) {
     await page.evaluate(([keys, bad]) => { for (const k of keys) localStorage.setItem(k, bad); }, [KEYS, bad] as const);
     for (const [hash, sign] of [['', page.getByRole('button', { name: 'Play solo' })], ['#solo', page.getByRole('heading', { name: /^Daily deal/ })], ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
-      ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#weekly', page.locator('.round')], ['#run', page.getByRole('button', { name: 'Fight', exact: true }).or(page.locator('.round'))]] as const) {
+      ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#weekly', page.locator('.round')], ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))]] as const) {
       await page.goto('about:blank');
       await page.goto(`${server.url}/${hash}`);
       await expect(sign, `${hash} with ${bad}`).toBeVisible();
@@ -55,7 +55,7 @@ test('damaged saves: every page still opens, and a run and a deal can be played'
 const OLD = {
   'jg-daily-played': { '2026-11-02': 5, '2026-11-28': 3 },
   'jg-bosses': { goblin: { stars: { medium: 2 }, losses: 0 } },
-  'jg-bossrun': { run: null, best: { bosses: 4, points: 512 }, last: { bosses: 2, points: 180, began: 5 } },
+  'jg-road': { run: null, best: { bosses: 4, damage: 512 }, last: { bosses: 2, damage: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
   test(`Solo and the statistics at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
@@ -67,8 +67,8 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     if (height !== 768) return;
     // All four ways to play as well, with everything that can stand in their panels.
     await page.goto(`${server.url}/#solo`);
-    await expect(page.getByText('Last: 2 bosses, 180 points')).toBeVisible();
-    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    await expect(page.getByText('Last: 2 bosses, 180 damage')).toBeVisible();
+    for (const name of ['Continue the story', 'Set up a game', 'Set out', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }
 

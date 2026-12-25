@@ -24,7 +24,15 @@ export function createDeck(spec: DeckSpec): Card[] {
   return cards;
 }
 
+/**
+ * The Crown of the Road (road.ts, D-157): a card of the trump colour with a number above all others, so that every rule
+ * about trumps holds for it. It is in no deck. (Here and not there, because every card that is drawn asks for it.)
+ */
+export const CROWN = 'crown';
+export const isCrown = (card: Card): boolean => card.id === CROWN;
+
 export function cardLabel(card: Card): string {
+  if (isCrown(card)) return 'Crown';
   if (card.kind === 'wizard') return 'Sorcerer';
   if (card.kind === 'jester') return 'Jester';
   const symbol: Record<Suit, string> = { hearts: '♥', diamonds: '♦', clubs: '♣', spades: '♠', white: '○', black: '●' };

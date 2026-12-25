@@ -48,6 +48,8 @@ export type Persona = {
   cares?: Readonly<Record<PlayerId, number>>;
   /** Imagined deals per move instead of the level's default. */
   budget?: number;
+  /** What its own bid and tricks are worth to it on top of the points (tools/balance/road.ts: what its keepsakes make of them). */
+  extra?: (bid: number, won: number) => number;
 };
 
 export type BotOptions = {
@@ -306,8 +308,9 @@ function utility(view: PlayerView, persona: Persona, relative = 0): Utility {
     if (mine.team !== null && p.team === mine.team) return 1;
     return persona.cares?.[p.id] ?? -relative / Math.max(1, n - 1);
   });
-  return (points) => {
-    let u = 0;
+  const { extra } = persona;
+  return (points, won, bids) => {
+    let u = extra ? extra(bids[me]!, won[me]!) : 0;
     for (let s = 0; s < n; s++) u += weight[s]! * points[s]!;
     return u;
   };
@@ -328,7 +331,7 @@ function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, b
     world.deal();
     for (let i = 0; i < cards.length; i++) {
       world.play(goal, cards[i]!, won);
-      totals[i]! += worth(world.points(bids, won, view.mySideBet, points), won);
+      totals[i]! += worth(world.points(bids, won, view.mySideBet, points), won, bids);
     }
   }
   const trump = view.trump.suit;
@@ -380,7 +383,7 @@ function sharpBid(view: PlayerView, persona: Persona, k: Knowledge, rng: () => n
     options.forEach((b, i) => {
       bids[world.me] = b;
       world.play(world.playedBy(bids), null, won);
-      totals[i]! += worth(world.points(bids, won, null, points), won);
+      totals[i]! += worth(world.points(bids, won, null, points), won, bids);
     });
   }
   let best = 0;
@@ -449,7 +452,7 @@ function chooseAdjust(view: PlayerView, level: BotLevel, k: Knowledge, rng: () =
   const bids = view.players.map((p) => p.bid ?? 0);
   const tryOut = () => {
     world.play(world.playedBy(bids), null, won);
-    return worth(world.points(bids, won, view.mySideBet, points), won);
+    return worth(world.points(bids, won, view.mySideBet, points), won, bids);
   };
   const own = ownShift(view.config);
   for (let s = 0; s < samples; s++) {

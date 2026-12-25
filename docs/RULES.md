@@ -208,6 +208,20 @@ Short games against one opponent with a character of its own, at a normal table 
 
 **Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 
+## 12. The Road (Play solo → The Road, built 2026-12-25, D-157)
+
+Battles as in §11, one after the other, with one life for all of them. Always at medium, against three opponents.
+
+1. **Ten bosses:** the nine of the story, three by three in another order on every road, and the Sorcerer at the end. You begin with 150 life and get 20 back after every win. If your life runs out, the road ends.
+2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a third of their life in the story and end with half as much again.
+3. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After the third, the sixth and the ninth boss the three are **treasures**: rare and strong.
+4. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
+5. Keepsakes that you press yourself can be used once in a fight or once in a round, at the moment their text says. A saved run remembers what was used.
+6. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump.
+7. **Score:** bosses beaten, then all the damage you dealt. The best and the last run are kept in the browser.
+
+The texts of all 32 keepsakes are in `KEEPSAKES` (`packages/game-engine/src/road.ts`), and what each is worth is in [BALANCE.md](BALANCE.md) §9.
+
 ## Decided questions
 
 | # | Question | Decision (2026-11-01) |

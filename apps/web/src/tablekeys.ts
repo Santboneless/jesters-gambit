@@ -6,9 +6,9 @@ import { choose, nearest, onArrows, ready, useKeys, usingKeyboard } from './keys
 import type { Arrow } from './keys.ts';
 
 /** Everything that can be a move, what matters most first. The arrows start at the first of these that is there. */
-const MOVES = ['.duel-picks button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.coach-next'];
+const MOVES = ['.duel-picks button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.power', '.coach-next'];
 /** Buttons side by side. */
-const ROW = '.duel-picks, .xpick, .sb-row, .row, .hand';
+const ROW = '.duel-picks, .xpick, .sb-row, .row, .hand, .powers';
 /** Two digits typed within this time are one number (12). */
 const TYPING_MS = 900;
 
@@ -68,6 +68,12 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
     ...Object.fromEntries([...'0123456789'].map((d) => [d, () => digit(d)])),
     Space: press,
     Enter: press,
+    // The Road: from one thing you can use to the next.
+    p: () => {
+      const powers = all('.power');
+      const at = chosen();
+      return powers.length ? choose(powers[(at ? powers.indexOf(at) + 1 : 0) % powers.length]) : false;
+    },
   });
 
   // The button you pressed disappears with your move, so the focus would fall back to the page, and you'd have to start
