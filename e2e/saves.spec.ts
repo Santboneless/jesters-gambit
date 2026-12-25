@@ -26,7 +26,7 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
-const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
+const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
 const DAMAGED = [
   '{', 'null', '[null]', '5',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
@@ -43,7 +43,7 @@ test('damaged saves: every page still opens, and a run and a deal can be played'
   for (const bad of DAMAGED) {
     await page.evaluate(([keys, bad]) => { for (const k of keys) localStorage.setItem(k, bad); }, [KEYS, bad] as const);
     for (const [hash, sign] of [['', page.getByRole('button', { name: 'Play solo' })], ['#solo', page.getByRole('heading', { name: /^Daily deal/ })], ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
-      ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#run', page.getByRole('button', { name: 'Fight', exact: true }).or(page.locator('.round'))]] as const) {
+      ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#weekly', page.locator('.round')], ['#run', page.getByRole('button', { name: 'Fight', exact: true }).or(page.locator('.round'))]] as const) {
       await page.goto('about:blank');
       await page.goto(`${server.url}/${hash}`);
       await expect(sign, `${hash} with ${bad}`).toBeVisible();
@@ -68,7 +68,7 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     // All four ways to play as well, with everything that can stand in their panels.
     await page.goto(`${server.url}/#solo`);
     await expect(page.getByText('Last: 2 bosses, 180 points')).toBeVisible();
-    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    for (const name of ['Continue the story', 'Set up a game', 'Start a run', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }
 

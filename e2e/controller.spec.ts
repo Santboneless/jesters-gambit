@@ -372,3 +372,25 @@ test('controller: a boss run, from the solo page to the first bid (D-134)', asyn
   await press(page, 'bottom');
   await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
 });
+
+test('controller: the weekly challenge, from the solo page over its rules to the first bid (D-137)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: /^This week's challenge/ })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await setSpeed(page, FAST);
+  await expect(page.locator('.actionbar button:focus')).toBeVisible({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
+});

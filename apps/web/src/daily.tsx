@@ -1,5 +1,5 @@
-// The daily deal (D-109) on the screen: the table, and the result to share. Its panel on the solo page: dailypanel.tsx. How the
-// deal comes from the date and what is kept of it: daily.ts, dailysaves.ts.
+// The daily deal (D-109) and the weekly challenge (D-137) on the screen: the table, and the result to share. Their panel on the
+// solo page: dailypanel.tsx. How a deal comes from the date and what is kept of it: daily.ts, weekly.ts, dailysaves.ts.
 import { useEffect, useMemo, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
@@ -9,44 +9,65 @@ import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
 import type { Daily } from './daily.ts';
-import { load, loadPlayed, save, today } from './dailysaves.ts';
+import { load, loadPlayed, loadWeeks, save, saveWeeks, today } from './dailysaves.ts';
+import { TipList, ruleBadges } from './ruletips.tsx';
+import type { RuleTip } from './ruletips.tsx';
 import { shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
+import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
+import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from './weekly.ts';
 import { Modal } from './dialog.tsx';
 import { GameTable } from './table.tsx';
 import './daily.css';
 
 const yourName = () => loadName().trim().slice(0, MAX_NAME_LENGTH) || 'You';
 
-/** `counts`: the game of the day, saved after every move. Otherwise it is only for fun. */
-type Table = { daily: Daily; counts: boolean; run: number };
+/** What a day and a week do differently. `now`: the deal of today; `up`: the one to play, which may still be the last one. */
+const DEALS = {
+  daily: {
+    load, save, now: today, up: () => dayToPlay(load(), today()), fresh: newDaily, resume: resumeDaily,
+    name: 'Daily deal', span: 'day', label: dayLabel, cards: roundsText, next: "Today's deal",
+  },
+  weekly: {
+    load: loadWeeks, save: saveWeeks, now: () => mondayOf(today()), up: () => weekToPlay(loadWeeks(), today()), fresh: newWeekly, resume: resumeWeekly,
+    name: 'Weekly challenge', span: 'week', label: weekLabel, cards: weekCards, next: "This week's challenge",
+  },
+} as const;
+export type DealKind = keyof typeof DEALS;
 
-/** The day's game as it was left; a finished one shows its result again. */
-function openDay(run: number): Table {
-  const days = load();
-  const date = dayToPlay(days, today());
-  const daily = resumeDaily(date, yourName(), days[date]);
+/** `counts`: the game of the day or the week, saved after every move. Otherwise it is only for fun. */
+type Table = { kind: DealKind; daily: Daily; counts: boolean; run: number };
+
+/** The game as it was left; a finished one shows its result again. */
+function openDeal(kind: DealKind, run: number): Table {
+  const deal = DEALS[kind];
+  const date = deal.up();
+  const saved = deal.load()[date];
+  const daily = deal.resume(date, yourName(), saved);
   // Has a result, but its moves can't be read any more: nothing to score a second time.
-  if (days[date]?.result && daily.game.phase !== 'gameOver') return forFun(date, run);
-  return { daily, counts: true, run };
+  if (saved?.result && daily.game.phase !== 'gameOver') return forFun(kind, date, run);
+  return { kind, daily, counts: true, run };
 }
-const forFun = (date: string, run: number): Table => ({ daily: newDaily(date, yourName()), counts: false, run });
+const forFun = (kind: DealKind, date: string, run: number): Table => ({ kind, daily: DEALS[kind].fresh(date, yourName()), counts: false, run });
 
-/** The same day played further in another window: that is the game that counts, so nobody can look at the cards there first. */
-function further({ daily, counts }: Table): Daily | null {
-  const saved = counts ? load()[daily.date] : undefined;
+/** The same deal played further in another window: that is the game that counts, so nobody can look at the cards there first. */
+function further({ kind, daily, counts }: Table): Daily | null {
+  const saved = counts ? DEALS[kind].load()[daily.date] : undefined;
   if (!saved || saved.moves.length <= daily.moves.length) return null;
   // Only if it really gets further: a saved move that isn't possible any more would bring us back here for ever.
-  const there = resumeDaily(daily.date, yourName(), saved);
+  const there = DEALS[kind].resume(daily.date, yourName(), saved);
   return there.moves.length > daily.moves.length ? there : null;
 }
 
-export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
-  const [table, setTable] = useState(() => openDay(0));
+export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; onExit: () => void; onBack: () => void; onRules: OpenRules }) {
+  const deal = DEALS[kind];
+  const [table, setTable] = useState(() => openDeal(kind, 0));
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
   const [paused, setPaused] = useState(false);
+  /** The odd rules of the week, before your first move. The bots wait for that, too. */
+  const [reading, setReading] = useState(() => kind === 'weekly' && table.counts && !table.daily.moves.length);
   const { daily, counts, run } = table;
   const { game, date } = daily;
   const over = game.phase === 'gameOver';
@@ -60,19 +81,19 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     if (!counts) return;
     const ahead = further(table);
     if (ahead) setTable({ ...table, daily: ahead });
-    else save(withGame(load(), daily));
+    else deal.save(withGame(deal.load(), daily));
   }, [table]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // For your statistics (D-110) the day is one game, however often its page is opened; playing it again adds nothing.
-  useStats(counts ? { id: `daily-${date}`, against: 'bots', you: YOU, config: game.config, history: game.history, won: over ? gameWinner(game) === YOU : null } : null);
+  useStats(counts ? { id: `${kind}-${date}`, against: 'bots', you: YOU, config: game.config, history: game.history, won: over ? gameWinner(game) === YOU : null } : null);
 
   // The bots move after a short, readable pause (as in free play).
   const key = turnKey(game, currentPlayerId(game));
   useEffect(() => {
-    if (paused || !awaitsMove(game) || currentPlayerId(game) === YOU) return;
+    if (paused || reading || !awaitsMove(game) || currentPlayerId(game) === YOU) return;
     const t = setTimeout(() => setTable((now) => ({ ...now, daily: nextStep(now.daily) ?? now.daily })), botDelay(game));
     return () => clearTimeout(t);
-  }, [key, paused, run]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [key, paused, reading, run]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const act = (a: ClientAction) => {
     const ahead = further(table);
@@ -84,33 +105,41 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
     if (r.ok) show({ ...table, daily: r.daily });
     else setError(r.error.message);
   };
-  const again = () => show(forFun(date, run + 1));
+  /** After last week's game, this week's; after yesterday's, today's. */
+  const next = () => {
+    show(openDeal(kind, run + 1));
+    setReading(kind === 'weekly');
+  };
+  const again = () => show(forFun(kind, date, run + 1));
 
-  const label = dayLabel(date);
-  const about = {
-    title: `Daily deal, ${label}`,
+  const odd = kind === 'weekly' ? mixOf(date) : null;
+  const about: RuleTip = {
+    title: `${deal.name}, ${deal.label(date)}`,
     points: [
-      'Everybody gets the same cards against the same bots on this day.',
-      `Four rounds of ${roundsText(date)}. The mix comes from the date.`,
-      counts ? 'This game counts, once. If you leave, it goes on where you left it.' : "This game doesn't count: you have your result for this day.",
+      odd ? 'Everybody gets the same cards against the same bots this week, and the same odd rules.' : 'Everybody gets the same cards against the same bots on this day.',
+      odd ? `Five rounds of ${deal.cards(date)}.` : `Four rounds of ${deal.cards(date)}. The mix comes from the date.`,
+      counts ? 'This game counts, once. If you leave, it goes on where you left it.' : `This game doesn't count: you have your result for this ${deal.span}.`,
     ],
   };
-  const result = counts ? (over ? resultOf(game) : null) : (load()[date]?.result ?? null);
+  const extra = odd?.extra ?? [];
+  const view = getPlayerView(game, YOU);
+  const result = counts ? (over ? resultOf(game) : null) : (deal.load()[date]?.result ?? null);
   // After a game for fun, the text is still about the one that counted.
-  const first = useMemo(() => (over && !counts ? resumeDaily(date, yourName(), load()[date]).game : null), [over, counts, date]);
+  const first = useMemo(() => (over && !counts ? deal.resume(date, yourName(), deal.load()[date]).game : null), [over, counts, date]); // eslint-disable-line react-hooks/exhaustive-deps
   // With this day in it, which is written down only after this has been drawn.
-  const streak = result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
-  const text = over && result && streak ? shareText(date, result, counts ? game : first, inARow(streak)) : null;
+  const streak = kind === 'daily' && result && streakOn(withDays(loadPlayed(), { [date]: { moves: [], steps: 0, result } }), date);
+  const text = over && result ? shareText(date, result, counts ? game : first, streak ? inARow(streak) : '', undefined, odd ? `${deal.label(date)}\n${mixTitle(odd)}` : undefined) : null;
   return (
+    <>
     <GameTable
       key={run}
-      view={getPlayerView(game, YOU)}
+      view={view}
       onAction={act}
       error={error}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id !== YOU).map((p) => [p.id, botTag(DAILY_LEVEL)]))}
-      record={counts ? { id: `daily-${date}`, against: 'bots', daily: { streak: streak || null } } : null}
-      house={[{ label: counts ? 'Daily deal' : 'No score', tips: [about] }]}
-      first={[about]}
+      record={counts ? { id: `${kind}-${date}`, against: 'bots', ...(kind === 'daily' ? { daily: { streak: streak || null } } : { weekly: true }) } : null}
+      house={[{ label: !counts ? 'No score' : odd ? 'Weekly' : deal.name, tips: [about] }, ...extra.map((tip) => ({ label: tip.title, tips: [tip] }))]}
+      first={[about, ...extra]}
       menu={{
         title: `${about.title}${counts ? '' : ', without a score'}`,
         ...(counts && !over ? {} : {
@@ -129,7 +158,7 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       }
       endNote={
         <div className="daily-end">
-          {!counts && <p>This game didn't count.{result && ' Your result for this day:'}</p>}
+          {!counts && <p>This game didn't count.{result && ` Your result for this ${deal.span}:`}</p>}
           {text && <p className="daily-text">{text}</p>}
           {streak && longestText(streak) && <p className="daily-streak">{longestText(streak)}</p>}
         </div>
@@ -137,12 +166,20 @@ export function DailyMode({ onExit, onBack, onRules }: { onExit: () => void; onB
       gameOverExtra={
         <div className="row center">
           {text && <ShareResult text={text} />}
-          {date !== today() && <button className="primary" onClick={() => show(openDay(run + 1))}>Today's deal</button>}
+          {date !== deal.now() && <button className="primary" onClick={next}>{deal.next}</button>}
           <button onClick={onBack}>Back to Solo</button>
           <button onClick={again}>Play again without a score</button>
         </div>
       }
     />
+    {reading && (
+      <Modal title={deal.name} className="odd-rules" onClose={() => setReading(false)}>
+        <p>The same cards and bots for everybody from {deal.label(date)}, and rules that are a little odd. It counts once. If you leave, it goes on where you left it.</p>
+        <TipList tips={[...extra, ...ruleBadges(view).flatMap((b) => b.tips)]} />
+        <div className="modal-actions"><button className="primary" data-autofocus onClick={() => setReading(false)}>Let's play</button></div>
+      </Modal>
+    )}
+    </>
   );
 }
 

@@ -48,7 +48,7 @@ export const ACHIEVEMENTS = [
   { id: 'served', name: 'First come, first served', how: 'Play a Wizard first, and win a trick with another Wizard in it.' },
   { id: 'jester', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', name: 'Hat party', how: 'Sit at the table when 3 Wizards or more meet in one trick.', hint: 'Too many hats, too little trick.' },
-  { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play or online.' },
+  { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
   { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more and be rid of every one of them.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
   { id: 'nine', name: 'The long road', how: 'Beat all nine bosses of story mode.' },
@@ -59,6 +59,7 @@ export const ACHIEVEMENTS = [
   { id: 'road', name: 'No time to sit down', how: 'Beat all nine bosses in one boss run.' },
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
+  { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
   { id: 'friends', name: 'Real people', how: 'Finish an online game with a friend at the table.' },
   { id: 'rival', name: 'Still friends?', how: 'Win an online game with a friend at the table.' },
 ] as const satisfies readonly Text[];
@@ -154,6 +155,8 @@ export type Seen = {
   battle?: { boss: BossId; level: Difficulty; stars: number | null; run?: { beaten: number; life: number } };
   /** The daily deal that counts. `streak`: the days in a row, with this one as soon as it is over. */
   daily?: { streak: Past['streak'] | null };
+  /** The weekly challenge that counts (D-137). */
+  weekly?: boolean;
 };
 
 /** The cards everybody had: every trick is won by somebody. */
@@ -221,6 +224,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
       add('comeback', won && !battle && team === null && history.length >= 4 && history.some((r, i) => i + 1 >= history.length / 2 && i + 1 < history.length && behind(r)));
       add('hard', won && !battle && (seen.bots?.length ?? 0) >= 3 && seen.bots!.length === seats - 1 && seen.bots!.every((l) => l === 'hard'));
       add('daily', won && !!seen.daily);
+      add('odd', won && !!seen.weekly);
       add('close', won && !!battle?.run && battle.run.life <= 10);
     }
   }

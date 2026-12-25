@@ -109,6 +109,7 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   close: { earns: { table: seen(ended(WON), battle('goblin', 'medium', 1, { beaten: 1, life: 10 })) }, misses: { table: seen(ended(LOST), battle('goblin', 'medium', 0, { beaten: 0, life: 0 })) } },
   road: { earns: { table: seen(ended(WON), battle('jester', 'medium', 1, { beaten: 9, life: 40 })) }, misses: { table: seen(ended(WON), battle('jester', 'medium', 1)), before: past({ story: beatenAll(), run: 8 }) } },
   daily: { earns: { table: seen(ended(WON), { daily: { streak: { now: 1, best: 1 } } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 1, best: 1 } } }) } },
+  odd: { earns: { table: seen(ended(WON), { weekly: true }) }, misses: { table: seen(ended(LOST), { weekly: true }) } },
   week: { earns: { table: seen(ended(LOST), { daily: { streak: { now: 7, best: 7 } } }), before: past({ streak: { now: 6, best: 6 } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 6, best: 6 } } }) } },
   friends: { earns: { table: seen(ended(LOST), { against: 'people' }) }, misses: { table: seen(ended(LOST), { against: 'people', botRounds: [4] }) } },
   rival: { earns: { table: seen(ended(WON), { against: 'people' }) }, misses: { table: seen(ended(LOST), { against: 'people' }) } },
