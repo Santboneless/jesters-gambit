@@ -3,8 +3,8 @@
 .panel.choice.solo-small > button, .daily-buttons { margin-top: auto; }
 /* Today's deal and this week's: side by side, or one below the other where that is too narrow. */
 .daily-buttons { display: flex; flex-wrap: wrap; gap: var(--sp-2); }
-.panel.choice .daily-buttons > button { flex: 0 1 auto; min-width: 42%; padding-inline: 4px; font-size: 22px; min-height: 52px; }
-.panel.choice .daily-buttons > :first-child { flex-grow: 1; } /* the wider one is the one that the arrows reach from above */
+.panel.choice .daily-buttons > button { flex: 1 1 auto; min-width: 42%; padding-inline: 4px; font-size: 22px; min-height: 52px; }
+.panel.choice .daily-buttons > :first-child { flex-grow: 99; } /* the wider one is the one that the arrows reach from above */
 .solo-small p > span { display: block; }
 .daily-date { font-size: var(--fs-m); font-weight: 600; color: var(--muted); }
 .daily-streak { color: var(--muted); }
