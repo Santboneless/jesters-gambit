@@ -88,7 +88,7 @@ test('a move says for which table it was meant, so that a second click cannot co
   expect(line.heard.filter((m) => m.t === 'game').map((m) => m.step)).toContain(move.step);
 });
 
-test('a dead line is noticed: the page says so, and comes back to the table as it is now', async ({ browser }) => {
+test('a dead line is noticed: the page says so, and comes back to the table as it is now', { tag: '@quick' }, async ({ browser }) => {
   const page = await (await profile(browser)).newPage();
   await page.clock.install();
   const line = await Line.of(page);
@@ -108,7 +108,7 @@ test('a dead line is noticed: the page says so, and comes back to the table as i
   await expect(bids(page)).toHaveCount(0);
 });
 
-test('two tabs, two rooms: after a lost line and after a reload each is back in its own', async ({ browser }) => {
+test('two tabs, two rooms: after a lost line and after a reload each is back in its own', { tag: '@quick' }, async ({ browser }) => {
   const ctx = await profile(browser);
   const [one, two] = [await ctx.newPage(), await ctx.newPage()];
   const line = await Line.of(one);
@@ -131,7 +131,7 @@ test('two tabs, two rooms: after a lost line and after a reload each is back in 
   await expect(later.getByText(second).first()).toBeVisible();
 });
 
-test('an invite counts, also when the table you sat at before is gone', async ({ browser }) => {
+test('an invite counts, also when the table you sat at before is gone', { tag: '@quick' }, async ({ browser }) => {
   const host = await (await profile(browser)).newPage();
   await host.goto(server.url);
   const code = await create(host, 'Ana');

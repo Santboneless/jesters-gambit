@@ -129,7 +129,7 @@ test('two players and a bot play online; the game survives a server crash', asyn
   await stopAutoplay(ben);
 });
 
-test('solo against bots on a phone: menus upright, the table sideways; round 1, then "Next round" (D-141)', async ({ browser }) => {
+test('solo against bots on a phone: menus upright, the table sideways; round 1, then "Next round" (D-141)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 320, height: 700 }, hasTouch: true, isMobile: browser.browserType().name() !== 'firefox' }, SKIP);
   const turn = page.getByRole('heading', { name: 'Turn your phone sideways' });
   await page.goto(server.url);
@@ -159,7 +159,7 @@ test('solo against bots on a phone: menus upright, the table sideways; round 1, 
   await expect(turn).toBeVisible();
 });
 
-test('keyboard only: a solo round played with Tab and Enter (D02)', async ({ browser }) => {
+test('keyboard only: a solo round played with Tab and Enter (D02)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   const focused = () => page.evaluate(() => {
@@ -293,7 +293,7 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
 });
 
 for (const [w, h] of [[1366, 768], [390, 844], [844, 390]] as const) {
-  test(`the buttons at the top (D-098): scoreboard and sound have their own, and the Menu is short, at ${w}x${h}`, async ({ browser }) => {
+  test(`the buttons at the top (D-098): scoreboard and sound have their own, and the Menu is short, at ${w}x${h}`, w === 1366 ? { tag: '@quick' } : {}, async ({ browser }) => {
     const touch = w === 844; // the other small one is a narrow window on a computer
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: touch });
     await page.goto(`${server.url}/#free`);
@@ -348,7 +348,7 @@ test('12 players on a phone: compact seats, and your move is on the first screen
   expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
 });
 
-test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', async ({ browser }) => {
+test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on their seats, reveal after the bids', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -377,7 +377,7 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
   await expect(page.locator('.seat-hidden')).toHaveCount(0);
 });
 
-test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', async ({ browser }) => {
+test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -409,7 +409,7 @@ test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet
   await expect(page.locator('.summary .sb-cell').filter({ hasText: targetName }).first()).toContainText(/[+-]\d+/);
 });
 
-test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', async ({ browser }) => {
+test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, scored as bidder and holder', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -553,7 +553,7 @@ test("the Jester's wheel (EX9): round 1 is plain, round 2 announces a special ru
   await expect(page.locator('.mod-badge')).toHaveText([/^Wheel: (Half-blind|Side bets|Chaos|Double points)$/]);
 });
 
-test('boss battles: meet the first boss, fight a round, life goes down; the others are locked', async ({ browser }) => {
+test('boss battles: meet the first boss, fight a round, life goes down; the others are locked', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -681,7 +681,7 @@ test('boss battles: difficulties have their own stars, and the Wizard comes when
   expect(errors).toEqual([]);
 });
 
-test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', async ({ browser }) => {
+test('Sealed Fate (EX1): from the solo setup, predict with seals, play a trick', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'Play solo' }).click();
@@ -881,7 +881,7 @@ for (const [w, h] of [[568, 320], [844, 340]] as const) {
 
 // Whole screens, what the browser's own bars leave of a small laptop's, phones on their side, and a narrow window on a computer.
 for (const [w, h] of [[1366, 768], [1920, 950], [1366, 625], [1280, 585], [844, 390], [667, 320], [390, 844]] as const) {
-  test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, async ({ browser }) => {
+  test(`the game fits one ${w}x${h} screen: top bar, every seat, the prompt and the whole hand, no page scroll`, { tag: '@quick' }, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByLabel('Opponents').selectOption('4');
@@ -953,7 +953,7 @@ const hiddenParts = (page: Page, sel: string) => page.locator(sel).evaluateAll((
 }));
 
 for (const [w, h] of [[1920, 950], [1366, 768], [1280, 720], [1280, 585], [844, 390], [667, 331]] as const) {
-  test(`all modes at once at ${w}x${h}: what you need is in the window and nothing lies over it (D-141)`, async ({ browser }) => {
+  test(`all modes at once at ${w}x${h}: what you need is in the window and nothing lies over it (D-141)`, w === 1366 || h === 390 ? { tag: '@quick' } : {}, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, hasTouch: h < 500 }, SKIP);
     await page.goto(`${server.url}/#free`);
     await page.getByRole('button', { name: /Additional game modes and options/ }).click();
@@ -1015,7 +1015,7 @@ for (const [w, h] of [[1366, 768], [1280, 585], [844, 390], [750, 342]] as const
   });
 }
 
-test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', async ({ browser }) => {
+test('the menus fit the screen: bigger on a big one, and on a small laptop the main button is in sight (D-141)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1920, height: 950 } });
   await page.goto(server.url);
   const solo = page.getByRole('button', { name: 'Play solo' });
@@ -1273,7 +1273,7 @@ test('your bid is the drama (D-105): every plate shows how its bid stands, your 
   expect(sizes).toHaveLength(1); // nothing changes size (D-085)
 });
 
-test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', async ({ browser }) => {
+test('round summary: an overlay over the table; no turn wheel while it shows (D-053)', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } }, SKIP);
   await page.goto(`${server.url}/#free`);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -1833,7 +1833,7 @@ test('cold start (B4): no connection after 4 s reads as a server waking up, and 
   expect(attempts).toBeGreaterThan(1);
 });
 
-test('parts are loaded when they are opened (D-107): nothing of them on the home page, and Back works', async ({ browser }) => {
+test('parts are loaded when they are opened (D-107): nothing of them on the home page, and Back works', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   const got: string[] = [];
   page.on('request', (r) => { const name = /\/assets\/(part-[a-z]+|[a-z]+)-.*\.js$/.exec(r.url())?.[1]; if (name) got.push(name); });
@@ -2189,7 +2189,7 @@ test('the Jester speaks letter by letter (D-102): the bubble keeps its size and 
   expect(await page.evaluate(() => (window as unknown as { empty: number }).empty)).toBe(0);
 });
 
-test('an invite link leads straight to the room; the Jester offers a newcomer his lessons there, and the seat stays (D-093)', async ({ browser }) => {
+test('an invite link leads straight to the room; the Jester offers a newcomer his lessons there, and the seat stays (D-093)', { tag: '@quick' }, async ({ browser }) => {
   const host = await openPage(browser);
   await host.goto(server.url);
   await host.getByPlaceholder('e.g. Sam').fill('Ana');
@@ -2210,7 +2210,7 @@ test('an invite link leads straight to the room; the Jester offers a newcomer hi
 });
 
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
-  test(`how to play is one page at ${w}x${h}: the buttons lead to every chapter and show where you are; a lesson brings you back there (D-093)`, async ({ browser }) => {
+  test(`how to play is one page at ${w}x${h}: the buttons lead to every chapter and show where you are; a lesson brings you back there (D-093)`, w === 1366 ? { tag: '@quick' } : {}, async ({ browser }) => {
     const page = await openPage(browser, { viewport: { width: w, height: h }, reducedMotion: 'reduce' });
     await page.goto(server.url);
     await page.getByRole('button', { name: 'How to play' }).click();
@@ -2294,7 +2294,7 @@ test('tutorial: "Try it" in the chapters of the additional modes: the sword and 
   expect(await page.evaluate(() => localStorage.getItem('wizard.tutorial.v1'))).toBe('["sword","extreme"]');
 });
 
-test('setup: only the base game on show; everything else is behind one button and off', async ({ browser }) => {
+test('setup: only the base game on show; everything else is behind one button and off', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}#free`);
   await expect(page.locator('.base-rules li')).toHaveCount(3);
@@ -2414,7 +2414,7 @@ test('a big window is filled by the table: no towers, bigger cards than on a lap
   await expect.poll(width).toBeLessThan(big * 0.85);
 });
 
-test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; its own story bosses; the rules keep the old cast', async ({ browser }) => {
+test('themes (D-084): chosen at home, kept after a reload, changed in the middle of a game; its own story bosses; the rules keep the old cast', { tag: '@quick' }, async ({ browser }) => {
   test.setTimeout(90_000);
   const page = await openPage(browser, { viewport: { width: 1366, height: 768 } });
   const look = () => page.evaluate(() => document.documentElement.dataset['look'] ?? 'medieval');
@@ -2545,7 +2545,7 @@ for (const [w, h] of [[1366, 768], [390, 844]] as const) {
 
 for (const [w, h] of [[1366, 768], [390, 844]] as const) {
   for (const mode of ['plain', 'special', 'boss']) {
-    test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h}, ${mode} (D-085)`, async ({ browser }) => {
+    test(`the table keeps its size for a whole round, whatever is asked of you, at ${w}x${h}, ${mode} (D-085)`, w === 1366 && mode === 'special' ? { tag: '@quick' } : {}, async ({ browser }) => {
       // No animations, but not SKIP: everything has to stay for some frames to be looked at.
       const page = await openPage(browser, { viewport: { width: w, height: h }, reducedMotion: 'reduce' }, FAST);
       if (mode === 'boss') {

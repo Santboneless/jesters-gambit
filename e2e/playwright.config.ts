@@ -13,7 +13,8 @@ export default defineConfig({
   reporter: process.env.CI ? [['list'], ['github'], ['html', { open: 'never', outputFolder: '../playwright-report' }]] : 'list',
   outputDir: '../test-results',
   use: { trace: 'retain-on-failure' },
-  // The engines of Chrome and Edge, of Firefox and of Safari (D-113). `npm run test:e2e` takes only the first; CI runs all.
+  // The engines of Chrome and Edge, of Firefox and of Safari (D-113). `npm run test:e2e` takes only the first; on
+  // GitHub all three run after a merge into `main`, and on the way there only the tests with the tag @quick, in the first (D-154).
   // Tests run silently: the browser is muted where it can be (WebKit has no such switch), and the game's own sound
   // setting is off, see game.spec.ts.
   projects: [

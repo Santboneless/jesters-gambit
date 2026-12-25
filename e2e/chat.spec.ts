@@ -68,7 +68,7 @@ async function asked(pages: readonly Page[]): Promise<Page> {
   return who!;
 }
 
-test('while you write, the keys belong to you: no bid by arrow, Send or a held C (CHAT-1)', async ({ browser }) => {
+test('while you write, the keys belong to you: no bid by arrow, Send or a held C (CHAT-1)', { tag: '@quick' }, async ({ browser }) => {
   const pages = [await openPage(browser), await openPage(browser)];
   await lobby(pages);
   // In the lobby the arrows don't lead from the text to "Your turn!", which Space would then call out to everybody.
@@ -130,7 +130,7 @@ test('while you write, the keys belong to you: no bid by arrow, Send or a held C
   await expect(p.locator('.prompt button.bid:focus')).toHaveCount(1);
 });
 
-test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', async ({ browser }) => {
+test('against bots: C, an arrow and Space choose an emote, not a bid (CHAT-1)', { tag: '@quick' }, async ({ browser }) => {
   const p = await openPage(browser);
   await p.goto(`${server.url}/#free`);
   await p.getByRole('button', { name: /^Start/ }).click();
@@ -322,7 +322,7 @@ test('in the lobby you notice a new message that lies below the window (CHAT-4)'
   await expect(ana.locator('.chat-news')).toHaveCount(0);
 });
 
-test('muted stays muted: after leaving and coming back, under another name, and in a second window (CHAT-5)', async ({ browser }) => {
+test('muted stays muted: after leaving and coming back, under another name, and in a second window (CHAT-5)', { tag: '@quick' }, async ({ browser }) => {
   const [ana, ben] = [await openPage(browser), await openPage(browser)];
   await lobby([ana, ben], 2);
   const link = ana.url();
