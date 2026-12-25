@@ -134,6 +134,8 @@
   .follow-note { font-size: 14px; padding-block: 1px; }
   .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
   .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
+  /* The bids share their line with the question, which stays in sight: two short lines, even over only two bids. */
+  .bids-wait { width: max(100%, 108px); padding: 2px 4px 3px; font-size: 13px; line-height: 1.1; text-wrap: balance; }
   /* The bids stand beside the question, and the panel has the rest. */
   .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
   .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }

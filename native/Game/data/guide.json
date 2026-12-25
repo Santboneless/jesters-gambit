@@ -10,7 +10,7 @@
  "parts": [
   {
    "title": "The rules",
-   "lead": "A trick-taking game for 3 to 6 players. Each round you predict exactly how many tricks you will win. Guess right and you score; miss and you lose points.",
+   "lead": "A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right and you score; miss and you lose points.",
    "chapters": [
     {
      "id": "goal",

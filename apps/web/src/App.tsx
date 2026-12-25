@@ -78,7 +78,9 @@ export function App() {
     // At the table, while the others play, a controller doesn't wander off to the buttons at the top.
     if (!here && fromController() && document.body.classList.contains('in-game')) return false;
     const all = [...(screen.current?.querySelectorAll<HTMLElement>('button, a[href], select, input') ?? [])].filter(ready);
-    if (here) return a ? choose(nearest(here, all, a)) : false;
+    // Beside a boss there are only bosses; if they are still locked, left and right stay where they are.
+    const bosses = a === 'ArrowLeft' || a === 'ArrowRight' ? here?.closest('.boss-grid') : null;
+    if (here) return a ? choose(nearest(here, bosses ? all.filter((b) => bosses.contains(b)) : all, a)) : false;
     choose(all.find((b) => b.matches('.boss-tile.next')) ?? all.find((b) => b.matches('.primary')) ?? all[0]);
   };
   useKeys({ ...onArrows(walk), Space: () => walk(null), Enter: () => walk(null) });
@@ -88,14 +90,18 @@ export function App() {
   }, { always: true });
 
   // Called straight from onClick handlers too, so anything but a page's name opens the tutorial.
+  const before = useRef<HTMLElement | null>(null);
   const openRules = useCallback((page?: unknown, at?: string) => {
     const to = { page: typeof page === 'string' ? (page as RulesPage) : 'tutorial', at: typeof at === 'string' ? at : undefined };
+    before.current = document.activeElement instanceof HTMLElement && document.activeElement !== document.body ? document.activeElement : null;
     setRulesPage(to.page);
     setLesson(to.at);
     play('page', { delay: 40 });
     history.pushState({ rules: true, ...to }, '');
     setRules(true);
   }, []);
+  // Back from "How to play": the keyboard goes on where it was. The page was hidden meanwhile, and that takes the focus away.
+  useEffect(() => { if (!rules) before.current?.focus({ preventScroll: true }); }, [rules]);
   const closeRules = useCallback(() => {
     if (history.state?.rules) history.back();
     else setRules(false);
