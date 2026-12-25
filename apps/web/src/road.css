@@ -36,7 +36,8 @@ button.offer.treasure { background: #fff3cf; box-shadow: inset 0 0 0 3px var(--g
 button.offer:hover, button.offer:focus-visible { translate: 0 -3px; }
 button.offer:hover:not(:disabled) { background: #fff6dd; }
 
-.jester-says { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; width: min(760px, 100%); }
+/* (--t: the size of the words at a table, which low.css counts on for his face.) */
+.jester-says { --t: 1; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 14px; width: min(760px, 100%); }
 .jester-says .coach-say { position: relative; margin: 0; padding: 10px 16px; font-size: 20px; line-height: 1.3; text-align: left; background: #fffaf0; border: 3px solid var(--ink); }
 /* Small windows: what you choose from is more important than what he says about it. */
 @media (max-width: 640px), (max-height: 420px) {

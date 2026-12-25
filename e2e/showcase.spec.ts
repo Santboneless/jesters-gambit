@@ -139,6 +139,20 @@ test('from the example of the Road to the Road; on the first one the Jester says
   await expect(page.locator('.jester-says')).toHaveCount(0);
 });
 
+test('the Jester on your first road: his face, his words and the three keepsakes beside and below each other, all in sight', async ({ browser }) => {
+  for (const [width, height] of [[1366, 768], [1366, 625], [844, 390], [667, 331]] as const) {
+    const page = await openPage(browser, '#road', { width, height });
+    await button(page, 'Set out').click();
+    const [face, say, offer] = [page.locator('.jester-says .coach-face'), page.locator('.jester-says .coach-say'), page.locator('.offer').first()];
+    for (const l of [face, say, offer]) await expect(l).toBeInViewport({ ratio: 0.99 });
+    const [f, s, o] = [(await face.boundingBox())!, (await say.boundingBox())!, (await offer.boundingBox())!];
+    expect(f.x + f.width, `${width} x ${height}`).toBeLessThan(s.x);
+    expect(f.width, `${width} x ${height}: a face, not a card`).toBeLessThan(80);
+    expect(Math.max(f.y + f.height, s.y + s.height), `${width} x ${height}`).toBeLessThan(o.y);
+    expect(await say.evaluate((e) => parseFloat(getComputedStyle(e).paddingLeft))).toBeGreaterThan(5);
+  }
+});
+
 test('"How to play": an example over the page leads to its lesson and back to the same chapter', async ({ browser }) => {
   const page = await openPage(browser);
   await button(page, 'How to play').click();
@@ -225,6 +239,13 @@ for (const [width, height] of [[1366, 768], [1366, 625], [844, 390], [667, 331]]
           const r = el.getBoundingClientRect();
           const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
           if (!r.width || r.left < 0 || r.right > innerWidth || r.top < 0 || r.top + r.height / 2 > innerHeight || !(top && (el.contains(top) || top.contains(el)))) bad.add(`${el.getAttribute('aria-label') ?? el.className} under ${top?.className}`);
+        }
+        // The Jester's face doesn't cover his words.
+        const [face, say] = ['.coach-face', '.coach-say'].map((s) => document.querySelector(s));
+        if (face && say) {
+          const words = document.createRange();
+          words.selectNodeContents(say);
+          if (words.getBoundingClientRect().left < face.getBoundingClientRect().right + 4) bad.add('the first words under his face');
         }
         const done = document.querySelector('.show-tools > button[aria-label="Again"]') && document.querySelector('.show-foot');
         return done ? [...bad].join('; ') || 'nothing' : false;
