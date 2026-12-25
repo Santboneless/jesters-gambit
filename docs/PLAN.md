@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): all open pull requests of the 24th are joined in the branch `together-2`. **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has six more branches from the night, not yet pull requests: online on bad lines (`night/c-online`), the daily deal's streak and a text to share (`night/d-daily`), achievements (`night/e-achievements`), card backs and tablecloths (`night/g-looks`), cheaper tests on GitHub (`night/i-checks`), and a look at every page of the C# version (`night/j-native-pages`). They fit onto `together-2`: apart from the notes only two lines collide (`keys.ts`, `main.tsx`).
+**Taken, or waiting to be merged** (25 December): the branch `together-2` joins all open pull requests of the 24th, Torvikat's repairs of the night (`night/repairs`, `night/f-small`) and the new layout for low windows and phones (D-141). **Martin** has chat, emotes and ranked play on his branch `Martin` and works on bots that learn (NEW-6). **Torvikat** has more from the same night, not yet pull requests: new things to play for (`night/features`: the daily deal's streak and a text to share, 27 achievements, card backs and tablecloths to earn, a run against all bosses), the trick that decided a game (`night/k-replay`), and cheaper tests on GitHub (`night/i-checks`). They fit onto `together-2`: apart from the notes, a line or two collide in `keys.ts`, `main.tsx` and `table.tsx`.
 
 ## Test: play it and tell us
 
@@ -70,8 +70,8 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **CHAT-5** | Muted stays muted | After leaving and coming back, and with two tabs | S |
 | **CHAT-6** | The chat on the server | Speed limit, invisible messages, names that look the same | S |
 | | **Looking for trouble** (report only, one issue for each bug) | | |
-| **TEST-12** | Every page like a curious person | *Torvikat has begun (D-128).* All pages and modes at what browsers really leave: 1366 × 625, 1280 × 585, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch; both themes, keyboard alone, less motion. Pictures, and look at them | M |
-| **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Torvikat: `night/c-online` (D-129)* | M |
+| **TEST-12** | Every page like a curious person | *Done once in the night to the 25th (D-127, D-128, D-132, D-141); again after every big change.* All pages and modes at what browsers really leave: 1366 × 625, 1280 × 585, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch; both themes, keyboard alone, less motion. Pictures, and look at them | M |
+| **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Much of it is done (D-129); what is left is real people and real lines* | M |
 | | **Tidy up** | | |
 | **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code | M |
 | | **Bigger** | | |

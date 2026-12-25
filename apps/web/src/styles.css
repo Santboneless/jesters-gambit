@@ -1838,7 +1838,10 @@ h2.ribbon.made { background: #2f6b2f; }
 .actionbar:has(.xpredict) .action-main { max-width: min(100%, calc(820px * var(--t, 1))); }
 @media (min-width: 900px) and (min-height: 521px) {
   /* No card lies in front of you yet: the panel may be wider and lower than words are, and stays clear of the plates. */
-  .table.game.no-trick:not(.apart) > .actionbar:has(.xpredict) { width: min(100%, calc(860px * var(--t, 1))); margin-bottom: min(var(--words-b, 0px), calc(98px * var(--t, 1))); }
+  .table.game.no-trick:not(.apart) > .actionbar:has(.xpredict) {
+    --low: min(var(--words-b, 0px), 98px * var(--t, 1)); width: min(100%, calc(860px * var(--t, 1))); margin-bottom: var(--low);
+    grid-template-rows: 0 minmax(0, 1fr) auto; max-height: calc(100% - var(--low)); /* no turn wheel meanwhile */
+  }
 }
 /* The pool has a line of its own under every sentence, short or long, so that the turn wheel above them stays where it is. */
 @media (min-width: 700px) and (min-height: 521px) {
