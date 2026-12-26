@@ -16,7 +16,7 @@ import { atStake, battleOf, begun, bossOf, canUse, choose, choosing, fightId, gi
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
-import { inCostume, say } from './art/theme.ts';
+import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import type { OpenRules } from './rules.tsx';
 import { ConfirmDialog } from './dialog.tsx';
@@ -328,7 +328,7 @@ function Result({ battle, boss }: { battle: RoadBattle; boss: Boss }) {
 /** What the boss's own rules had to do with it. */
 function Why({ blows: { bounced, stomped, asleep }, boss }: { blows: RoadBlows; boss: Boss }) {
   const said = [
-    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} slept through this round.`,
+    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} ${PACKS[chosenLook()]?.bosses?.[boss.id]?.slept ?? 'slept through this round'}.`,
   ].filter(Boolean).join(' ');
   return said ? <p className="road-why"><b>{boss.twists[0]!.title}:</b> {said}</p> : null;
 }

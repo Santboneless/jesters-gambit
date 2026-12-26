@@ -36,7 +36,7 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
   kraken: {
     name: 'Old Bubbles', title: 'the Submarine',
     strategy: 'She has a claw for every trick, and wants them all: she often bids one too many. Count the colours, there are five.',
-    twists: [{ title: 'Oil', text: 'There is oil all over the cards: the deck has a fifth colour, black. It can be trump, like any other.' }],
+    twists: [{ title: 'Oil', text: 'There is oil all over the cards: the deck has a fifth colour, Onyx, which is black. It can be trump, like any other.' }],
     bystanders: ['Captain Kelp', 'Stoker Stan'],
     lines: {
       greet: ['Permission to come aboard: denied. Sit down anyway.', 'Ping. There you are.'],
@@ -67,6 +67,7 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
     name: 'Baron Cling', title: 'the Magnet',
     strategy: 'Do not lean on a single keepsake: it may just be stuck to him. He is drawn to the right bid, and seldom wrong.',
     twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag. You get it back when the round is over.' }],
+    slept: 'was stuck to him in this round',
     bystanders: ['Surgeon Silas', 'Marksman Maud'],
     lines: {
       greet: ['I find you very attractive. Your pockets, I mean.', 'Come closer. No? You will.'],

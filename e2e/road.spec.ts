@@ -624,3 +624,14 @@ test('which keepsake sleeps is said in words too, and the rule of the boss comes
   await expect(page.locator('.tip-pop h3')).toHaveText(['Boss rule: Lullaby', 'The Road: Nerine', 'What you carry']);
   await expect(page.locator('.tip-pop').getByText('In every round her song puts one of your keepsakes to sleep.')).toBeInViewport({ ratio: 1 });
 });
+
+test('the words fit the table and the look: the fifth colour is called Onyx, and what the Magnet takes has not slept', async ({ browser }) => {
+  const kraken = against('kraken', 'hard', []);
+  const siren = playOut(against('siren', 'challenge', ['stone']), true, (f) => f.game.phase === 'roundOver').end;
+  for (const [look, words] of [['medieval', 'Whetstone slept through this round.'], ['clockwork', 'Whetstone was stuck to him in this round.']] as const) {
+    const before = await newPage(await profile(browser, { ...NOTHING, run: kraken }, 1, {}, look));
+    await expect(before.locator('.boss-about')).toContainText('the deck has a fifth colour, Onyx, which is black.');
+    const after = await newPage(await profile(browser, { ...NOTHING, run: siren.run }, 1, {}, look));
+    await expect(after.locator('.road-why')).toContainText(words);
+  }
+});
