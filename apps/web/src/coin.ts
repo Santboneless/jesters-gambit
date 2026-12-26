@@ -158,7 +158,7 @@ function add(sum: Float32Array, w: number, h: number, cx: number, ground: number
       const root = ac * ac - cc * (a * a + b * b - r2);
       if (root < 0) continue;
       const k = (ac + front * Math.sqrt(root)) / cc;
-      if (Math.abs(k) > half) continue;
+      if (!(Math.abs(k) <= half)) continue; // (seen exactly from the front it has no edge, and k is no number)
       const ea = a - k * ca; const eb = b - k * cb;
       const tone = (half - Math.abs(k) < 0.45 ? 4 : (Math.floor((Math.atan2(eb, ea) / Math.PI + 1) * 22) & 1) + (py > R * 0.45 ? 2 : 0)) * 3;
       red = RIM[tone]!; green = RIM[tone + 1]!; blue = RIM[tone + 2]!; light = 0.95;
