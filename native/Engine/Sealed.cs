@@ -30,7 +30,10 @@ public enum SealedPhase { Predict, Playing, GiveBack, RoundOver, GameOver }
 
 public abstract record SealedMove {
     /// <summary>So many seals of each colour, in the order of SealedGame.Colours.</summary>
-    public sealed record Predict(params int[] Seals) : SealedMove;
+    public sealed record Predict(params int[] Seals) : SealedMove {
+        public bool Equals(Predict? other) => other is not null && Seals.SequenceEqual(other.Seals);
+        public override int GetHashCode() => Seals.Aggregate(0, HashCode.Combine);
+    }
     public sealed record Doom : SealedMove;
     public sealed record Play(Card Card) : SealedMove;
     /// <summary>A colour, by its place in SealedGame.Colours, or SealedGame.White.</summary>
@@ -92,6 +95,16 @@ public sealed class SealedGame {
         if (p.Length != config.Players) throw new ArgumentException($"the rules are for {config.Players} players, not {p.Length}");
         // Deal moves the dealer on: the last seat deals the first round, and the first seat begins.
         return new SealedGame(seed) { Config = config, Players = p, Dealer = p.Length - 2, Points = new int[p.Length] }.Deal();
+    }
+
+    /// <summary>A scene of a lesson: a first round with these cards, fewer than there are in a game.</summary>
+    internal static SealedGame Scene(Player[] players, int dealer, Card[][] hands) {
+        var g = Start(players, SealedConfig.For(players.Length), 1);
+        if (hands.Any(h => h.Length != hands[0].Length) || hands.SelectMany(h => h).Distinct().Count() != hands.Sum(h => h.Length) || hands.SelectMany(h => h).Any(c => Of(c.Suit) < 0 || c.Rank > g.Config.MaxRank)) throw new ArgumentException("these cards can't be dealt");
+        g.Hands = [.. hands.Select(h => h.ToList())];
+        g.Dealer = dealer;
+        g.turn = g.Leader = (dealer + 1) % players.Length;
+        return g;
     }
 
     SealedGame Deal() {

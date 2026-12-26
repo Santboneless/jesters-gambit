@@ -4,7 +4,7 @@
 //                                          the lessons → Engine/data/lessons.json
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BOSSES, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, WORTH, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BOSSES, EXTREME_COLOURS, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, WORTH, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { howToPlay, welcome } from './words.mjs';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
@@ -63,9 +63,27 @@ function shared(lesson) {
   });
   return { ...lesson, steps };
 }
-// Sealed Fate isn't in the C# version (NATIVE.md).
+/** A lesson of Sealed Fate: players are their seat, seals their place in the list of colours. An answer that depends on the move is one for the doomsayer and one for everything else. */
+function sealed(lesson) {
+  const { scene } = lesson;
+  const seat = (id) => scene.players.findIndex((p) => p.id === id);
+  const move = (m) => ('seals' in m ? { seals: EXTREME_COLOURS.map((c) => m.seals[c] ?? 0) } : 'giveBack' in m ? { giveBack: m.giveBack === 'white' ? 5 : EXTREME_COLOURS.indexOf(m.giveBack) } : m);
+  let g = startLesson(lesson);
+  const steps = lesson.steps.map((step) => {
+    if ('next' in step) return { say: step.say, next: step.next, pool: step.at === 'pool', plates: Array.isArray(step.at) ? step.at.map(seat) : [] };
+    if (step.also) throw new Error(`${lesson.id}: several good moves are not known in Sealed Fate yet`);
+    const r = lessonMove(g, step.by ?? YOU, step.move ?? step.you);
+    if (!r.ok) throw new Error(`${lesson.id}: ${r.error.message}`);
+    g = r.state;
+    if (step.by) return { by: seat(step.by), move: move(step.move) };
+    const { say, instead, show } = step;
+    return { you: move(step.you), say, ...(typeof instead === 'function' ? { instead: instead({ seals: {} }), doom: instead({ magician: true }) } : { instead }), show };
+  });
+  return { id: lesson.id, title: lesson.title, about: lesson.about, players: scene.players, dealer: scene.dealer, hands: scene.players.map((p) => scene.hands[p.id]), steps };
+}
 const modes = MODE_LESSONS.filter((l) => l.mode !== 'extreme');
-writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), advice: ADVICE }) + '\n');
+const seals = MODE_LESSONS.filter((l) => l.mode === 'extreme');
+writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), sealed: seals.map(sealed), advice: ADVICE }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
 // With other words where only those of the browser are different: Sealed Fate has a place of its own here, and isn't played online.
@@ -79,7 +97,6 @@ const guide = howToPlay([], [
   ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],
   ['{b Solo} on the home page.', '{b Free play} on the Solo page.'],
 ]);
-for (const c of guide.parts.flatMap((p) => p.chapters)) if (c.id === 'extreme') c.lessons = []; // they aren't in the C# version yet
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
 
-console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${modes.length} lessons, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);
+console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${modes.length} + ${seals.length} lessons, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);

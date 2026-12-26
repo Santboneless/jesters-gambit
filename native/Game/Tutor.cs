@@ -39,6 +39,7 @@ public sealed class Tutor {
     }
     /// <summary>A lesson at the table. `close`: where it leads when it is over, or left.</summary>
     public static void Start(App app, string id, Action close) {
+        if (SealedLessons.ById(id) is { } other) { SealedTutor.Start(app, other, close); return; }
         var l = Lessons.ById(id);
         app.Go(new Table(app, l.Scene.Start(), _ => (Level.Medium, null), $"Tutorial: {l.Title}", () => Start(app, id, close), tutor: new(app, l, close)));
     }

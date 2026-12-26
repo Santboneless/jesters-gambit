@@ -19,7 +19,7 @@ public sealed partial class SealedTable {
     void Press(Flow f, string id, string label, Action go, Desktop.Look look = Desktop.Look.Wood, bool on = true, float w = 0, float h = 46, float size = 20, Action<Box, Color>? inside = null) {
         if (on) moves.Add(id);
         w = w > 0 ? w : ui.Wide(label, size);
-        f.Add(w, h, (x, y) => { if (ui.Button(id, new(x, y, w, h - 4), label, look, on, size, inside: inside)) then = go; });
+        f.Add(w, h, (x, y) => { if (ui.Button(id, new(x, y, w, h - 4), label, look, on, size, inside: inside)) then = go; Point(goal == id, new Box(x, y, w, h - 4).Grow(-3)); });
     }
 
     void Panel(double ms) {
@@ -27,7 +27,8 @@ public sealed partial class SealedTable {
         wheel.Update(v.Seats, v.Turn, (Holding && !choosing) || herald is not null || now - roundAt < DealMs, now, app.Calm);
         if (Announcing) return;
         var f = new Flow();
-        if (Holding && !choosing) {
+        if (tutor is not null) { } // the Jester says it
+        else if (Holding && !choosing) {
             // Who won it is said once everybody has seen the last card.
             if (!Said) Say(f, "The trick goes to…", 24, Muted, 46);
             else {
@@ -60,19 +61,19 @@ public sealed partial class SealedTable {
 
         // They grow upwards. No card lies in front of you while you predict, but the plates have to stay in sight.
         float cx = d.W / 2, bottom = asks ? PlateOf(me).Y - 26 : l.WordsY + 2, most = (trick.Count > 0 ? l.WordsW : l.WordsWide) - 40;
-        if (asks) for (int k = 0; k < 2; k++) { float high = f.Size(most).H + 16; most = Free(bottom - high, bottom) - 40; }
+        if (asks) { most = 760; most = Math.Min(most, Free(bottom - f.Size(most).H - 8, bottom) - 40); }
         var (fw, fh) = f.Size(most);
         var b = new Box(cx - fw / 2 - 20, Math.Max(76, bottom - fh - 8), fw + 40, fh + 8);
         wordsTop = b.Y;
         Parts.Add(("words", b));
         float wheelY = b.Y - Desktop.Wheel.H - 2;
-        if (!(myMove && v.Phase != SealedPhase.Playing) && wheelY > l.Arena.Y + l.PlateH + 6 && herald is null) {
+        if (tutor is null && !(myMove && v.Phase != SealedPhase.Playing) && wheelY > l.Arena.Y + l.PlateH + 6 && herald is null) {
             wheel.Draw(d, cx, wheelY, [.. v.Players.Select(p => p.Name)], me, now, ms);
             if (wheel.Shown) Parts.Add(("wheel", new(cx - Desktop.Wheel.W / 2, wheelY, Desktop.Wheel.W, Desktop.Wheel.H)));
         }
         d.Sheet(b, myMove ? Paper : "#e4d3a8", 3, 4);
         f.Draw(cx, b.Y + 4, most);
-        if (asks) Aside();
+        if (asks && tutor is null) Aside();
     }
     /// <summary>How wide something in the middle can be between these heights without touching a plate.</summary>
     float Free(float top, float bottom) => Math.Min(860, Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.B + 8 > top && p.Y - 24 < bottom).Select(p => 2 * (Math.Abs(p.Cx - d.W / 2) - p.W / 2 - 12)).Append(d.W - 60).Min());
@@ -110,6 +111,7 @@ public sealed partial class SealedTable {
             poolAt[White] = new(x + label + 2.5f * step, cy - h / 2, h, h);
             var all = new Box(x - 4, y - 1, w + 8, 32);
             Opens("pool", all, [pool], above: true);
+            Point(tutor?.Pool == true, all.Grow(-2));
         });
     }
     void Predict(Flow f) {
@@ -121,13 +123,16 @@ public sealed partial class SealedTable {
             var name = Words.SuitName(SealedGame.Colours[c]);
             bool more = total < SealedGame.Cards && v.Sources([.. want.Select((n, k) => k == c ? n + 1 : n)]) is not null;
             if (more) moves.Add($"pick:more{c}");
-            f.Add(130, 70, (x, y) => {
-                float w = 30 + d.Width(name, 18), left = x + 65 - w / 2;
+            float unit = tutor is null ? 130 : 108, plus = unit - 45; // a lesson has less room between the plates
+            f.Add(unit, 70, (x, y) => {
+                float w = 30 + d.Width(name, 18), left = x + unit / 2 - w / 2;
                 Seal(d, c, 1, left, y + 13, 24);
                 d.Text(name, left + 30, y + 13, 18, Ink_(c));
                 if (ui.Button($"pick:less{c}", new(x + 1, y + 28, 44, 37), "−", Desktop.Look.Paper, want[c] > 0, 24)) then = () => want[c]--;
-                d.Text($"{want[c]}", x + 65, y + 47, 26, Ink, .5f);
-                if (ui.Button($"pick:more{c}", new(x + 85, y + 28, 44, 37), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
+                Point(goal == $"pick:less{c}", new Box(x + 1, y + 28, 44, 37).Grow(-3));
+                d.Text($"{want[c]}", x + unit / 2, y + 47, 26, Ink, .5f);
+                if (ui.Button($"pick:more{c}", new(x + plus, y + 28, 44, 37), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
+                Point(goal == $"pick:more{c}", new Box(x + plus, y + 28, 44, 37).Grow(-3));
             });
         }
         f.Break();
@@ -141,7 +146,7 @@ public sealed partial class SealedTable {
             $"When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The doomsayer takes no seals and scores {v.Config.Start} minus the black seals the others take."];
         var mine = PlateOf(me);
         float x = mine.R + 14, right = Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.X > x && p.B > mine.Y - 30).Select(p => p.X - 14).Append(d.W - 40).Min(), w = Math.Min(560, right - x), h = texts.Sum(t => d.Height(t, 15, w - 24, 1.15f)) + 18;
-        var b = new Box(x, mine.B - h + 6, w, h);
+        var b = new Box(x, mine.B - h + 16, w, h);
         d.Sheet(b, "#e4d3a8", 2, 3);
         Parts.Add(("explanation", b));
         float y = b.Y + 7;
@@ -151,7 +156,7 @@ public sealed partial class SealedTable {
     // ---- the bar at the top ---------------------------------------------------------------------------
     void TopBar() {
         const float mid = 46;
-        var text = $"Round {v.Round} / {v.Config.Rounds}";
+        var text = tutor is null ? $"Round {v.Round} / {v.Config.Rounds}" : "Lesson";
         float x = 27, w = d.Width(text, 24) + 24;
         d.Sheet(new(x, 27, w, 38), Light, 3, 4);
         d.Text(text, x + 12, mid, 24, Ink);
@@ -182,7 +187,7 @@ public sealed partial class SealedTable {
         ui.Mark("rules", rules);
         Opens("rules", rules, Rules_(v.Config.Start));
         app.Speaker(new(rules.X - 56, 26, 44, 40));
-        if (ui.Button("scores", new(rules.X - 108, 26, 44, 40), "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
+        if (tutor is null && ui.Button("scores", new(rules.X - 108, 26, 44, 40), "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
     }
 
     // ---- rules at hand --------------------------------------------------------------------------------
@@ -247,7 +252,7 @@ public sealed partial class SealedTable {
             ("Total", (s, x, y, show) => Number(last.Totals[s], Ink, x, y, show), true)];
         float Number(int n, Color c, float x, float y, bool show) { if (show) d.Text($"{n}", x, y, 20, c); return d.Width($"{n}", 20); }
         float[] wide = [.. cols.Select(c => 30 + Math.Max(d.Width(c.Head, 20), order.Max(s => c.Cell(s, 0, 0, false))))];
-        float all = wide.Sum(), w = Math.Max(780, all + 80), h = 116 + 14 + 35 + order.Length * row + 34 + 66 + 24, top = 78, y = top + Math.Max(6, (d.H - 24 - top - h) / 2);
+        float all = wide.Sum(), w = Math.Max(780, all + 80), h = 116 + 14 + 35 + order.Length * row + 34 + (tutor is null ? 66 + 24 : 14), top = 78, y = top + Math.Max(6, ((tutor is null ? d.H - 24 : d.H - 48 - CoachH) - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
         using var _ = d.With(pop);
         Parts.Add(("results", new(d.W / 2 - w / 2, y, w, h)));
@@ -282,6 +287,7 @@ public sealed partial class SealedTable {
         cx += d.Text("Left at the end:", cx, y, 17, Muted) + 14;
         foreach (var (kind, text) in costs) { Seal(d, kind, 1, cx, y, 24); cx += 34 + d.Text(text, cx + 30, y, 17, Muted) + 18; }
         y += 18;
+        if (tutor is not null) return;
         var f = new Flow { GapX = 12 };
         if (!Over) Press(f, "next", "Next round", () => Take(g.Apply(-1, new SealedMove.Next())), Desktop.Look.Gold, w: 190);
         else {
@@ -301,7 +307,7 @@ public sealed partial class SealedTable {
         if (!ui.Active) return;
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
-        if (ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
+        if (tutor is null && ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
         if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
         if (ui.Pressed(Cmd.Again)) Again();
         if (ui.Pressed(Cmd.Leave)) Leave();
@@ -316,7 +322,7 @@ public sealed partial class SealedTable {
             if (Find(digits) is { } id) ui.Choose(id);
         }
         if (moves.Count > 0) ui.First(moves[0], Results);
-        ui.Quiet = moves.Count == 0;
+        ui.Quiet = moves.Count == 0 && tutor?.Next is null;
     }
 
     // ---- the menu -------------------------------------------------------------------------------------
@@ -325,23 +331,24 @@ public sealed partial class SealedTable {
     void Open(Menu m) { (pinned, tip) = (false, null); menu = m; }
     /// <summary>Both ask first while the game goes on.</summary>
     void Again() { if (Over) again(); else Open(Menu.Again); }
-    void Leave() { if (Over) app.Home(); else Open(Menu.Leave); }
+    void Leave() { if (tutor is not null) tutor.Close(); else if (Over) app.Home(); else Open(Menu.Leave); }
     void Menus() {
         if (menu == Menu.None) return;
         using var _ = ui.Layer();
         var close = () => { menu = Menu.None; };
+        var restart = tutor is null ? "New game" : "Start this lesson again";
         switch (menu) {
             case Menu.Main: {
                 var b = ui.Panel(430, 428, "Menu");
-                d.Text("Sealed Fate, solo vs bots", b.Cx, b.Y + 2, 18, Muted, .5f);
+                d.Text(tutor is null ? "Sealed Fate, solo vs bots" : $"Tutorial: {tutor.Lesson.Title}", b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
-                foreach (var (id, label, key, go) in ((string, string, string, Action)[])[("resume", "Resume game", "Esc", close), ("again", "New game", Shortcut.Cap(Cmd.Again), Again), ("leave", "Main menu", Shortcut.Cap(Cmd.Leave), Leave)]) {
+                foreach (var (id, label, key, go) in ((string, string, string, Action)[])[("resume", "Resume game", "Esc", close), ("again", restart, Shortcut.Cap(Cmd.Again), Again), ("leave", tutor is null ? "Main menu" : "Leave the lesson", Shortcut.Cap(Cmd.Leave), Leave)]) {
                     if (ui.Button(id, new(b.X, y, b.W, 44), label, id == "resume" ? Desktop.Look.Gold : Desktop.Look.Wood, key: key)) then = go;
                     y += 54;
                 }
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                (string Id, string Icon, string Label, Action Go)[] tiles = [("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); }), ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); })];
+                (string Id, string Icon, string Label, Action Go)[] tiles = [.. tutor is not null ? [] : ((string, string, string, Action)[])[("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); })], ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); })];
                 float w = (b.W - 8 * (tiles.Length - 1)) / tiles.Length;
                 for (int i = 0; i < tiles.Length; i++) {
                     var (id, icon, label, go) = tiles[i];
@@ -355,12 +362,13 @@ public sealed partial class SealedTable {
                 if (ui.Shut()) then = close;
                 if (ui.Pressed(Cmd.Again)) then = Again;
                 if (ui.Pressed(Cmd.Leave)) then = Leave;
-                if (ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
+                if (tutor is null && ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
                 if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
                 break;
             }
             case Menu.Scores: Sheet(close); break;
-            case Menu.Keys: app.KeyList("New game", close, false); break;
+            case Menu.Keys: app.KeyList(restart, close, tutor is not null); break;
+            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Shortcut.Of(Cmd.Again), again, close); break;
             case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", Shortcut.Of(Cmd.Again), again, close); break;
             case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
         }
@@ -445,7 +453,8 @@ public sealed class SealedSetup(App app) : Page(app) {
         float w = Ui.Wide(label);
         Press("start", new(X, Bottom - 44, w, 44), label, Start, Desktop.Look.Gold);
         Press("guide", new(X + w + 12, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, () => App.Go(new SealedSetup(App)), Chapter)));
-        Press("back", new(X + w + 174, Bottom - 44, 84, 44), "Back", App.Home);
+        Press("lesson", new(X + w + 174, Bottom - 44, 210, 44), "Try it with the Jester", () => SealedTutor.Start(App, SealedLessons.All[0], () => App.Go(new SealedSetup(App))));
+        Press("back", new(X + w + 396, Bottom - 44, 84, 44), "Back", App.Home);
         if (Ui.Pressed(Key.Esc)) Then = App.Home;
         Ui.First("start");
     }
