@@ -29,12 +29,8 @@ function play(n: number, seed: number, opts = {}): GameState {
     if (s.phase === 'roundOver') must({ type: 'startNextRound' });
     else if (s.phase === 'chooseTrump') must({ type: 'chooseTrump', playerId: pid, suit: 'clubs' });
     else if (s.phase === 'adjustBids') must({ type: 'skipAdjust', playerId: pid });
-    else if (s.phase === 'duel') {
-      const taken = new Set(Object.values(s.duel!.guesses));
-      let g = 1;
-      while (taken.has(g)) g++;
-      must({ type: 'duelGuess', playerId: pid, guess: g });
-    } else if (s.phase === 'bidding') {
+    else if (s.phase === 'duel') must({ type: 'callCoin', playerId: pid, side: 'cap' });
+    else if (s.phase === 'bidding') {
       const bid = Math.floor(rng() * (s.round + 1));
       if (!applyAction(s, { type: 'bid', playerId: pid, bid }).ok) must({ type: 'bid', playerId: pid, bid: bid === 0 ? 1 : 0 });
       else must({ type: 'bid', playerId: pid, bid });

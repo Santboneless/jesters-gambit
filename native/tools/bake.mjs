@@ -155,7 +155,10 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   if (skin) grid('cog', skin.cog, skin.brass);
   grid('bot', data.BOT_ICON);
   grid('coin', data.DEALER_COIN);
-  grid('d20', data.D20, { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y: '#b8862b', u: '#8a5f14' });
+  // The coin for ties (D-161): its two sides, turned by Coin.cs as coin.ts does it, and what it lies on.
+  const flip = await load('coin.ts');
+  for (const [side, px] of Object.entries(flip.sides())) add(`toss/${side}`, new ImageData(new Uint8ClampedArray(px), 56, 56));
+  add('toss/table', new ImageData(new Uint8ClampedArray(flip.tablePixels()), flip.TOP.w, flip.TOP.h));
   const shield = { K: '#1d1622', V: '#ffe9a0', Y: '#f4c542', y: '#a8741f', N: '#2c3c5d', n: '#1c2740', W: '#fbf3dc', w: '#b9ab8c', R: '#ff9a85', r: '#b04a3c' };
   grid('shield', data.SHIELD, shield);
   for (const [ch, rows] of Object.entries(data.DIGITS)) {

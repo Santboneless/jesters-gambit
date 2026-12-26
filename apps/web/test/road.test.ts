@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_ID, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
 import type { KeepsakeId } from '@wizard/game-engine';
-import { ROAD_LENGTH, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
+import { ROAD_LENGTH, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
@@ -131,6 +131,20 @@ describe('the run', () => {
       }
     }
     for (const id of ['spyglass', 'fingers', 'sleeve', 'sand', 'thoughts', 'coin'] as const) assert.ok(used.has(id), id);
+  });
+  test('double or nothing says beforehand what is at stake, and it comes true', () => {
+    let tossed = 0;
+    for (let seed = 1; seed < 60 && tossed < 12; seed++) for (const f of tables({ ...everything(seed, 1), life: 60 }, false)) {
+      if (!battleOf(f).can.includes('coin')) continue;
+      const { hurt, nothing, keep, double } = atStake(f);
+      assert.equal(keep, battleOf(f).you);
+      assert.ok(hurt > 0 && nothing >= keep && keep >= double && double === Math.max(0, nothing - 2 * hurt), JSON.stringify({ hurt, nothing, keep, double }));
+      const r = yourMove(f, { type: 'coin' });
+      assert.ok(r.ok);
+      assert.equal(battleOf(r.fight).you, r.fight.rounds.at(-1)!.coin === 'double' ? double : nothing);
+      tossed++;
+    }
+    assert.ok(tossed >= 12);
   });
   test('what is used up stays used up: once in a fight, or once in a round', () => {
     for (const all of [tables(everything(50)), tables(everything(51, 4))]) {

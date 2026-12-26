@@ -357,8 +357,8 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
 
 const yourCard = (t: CompletedTrick): Card => t.cards.find((c) => c.playerId === YOU_ID)!.card;
 
-/** The fight after these rounds. `dice`: who won the dice duel after a draw. As in the story, but with what you brought and carry. */
-export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: readonly RoadRound[], dice: PlayerId | null = null): RoadBattle {
+/** The fight after these rounds. `toss`: who won the coin toss after a draw. As in the story, but with what you brought and carry. */
+export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: readonly RoadRound[], toss: PlayerId | null = null): RoadBattle {
   const max = { ...boss.life };
   const b: RoadBattle = { you: Math.min(start.life, max.you), boss: max.boss, max, blows: [], winner: null, draw: false, risen: false, beads: start.beads, burnt: start.burnt, can: [], lastChance: false };
   let missed = 0;
@@ -441,14 +441,14 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     if (lead) b.winner = lead > 0 ? 'you' : 'boss';
     else b.draw = true;
   }
-  if (b.draw && dice) b.winner = dice === YOU_ID ? 'you' : 'boss';
+  if (b.draw && toss) b.winner = toss === YOU_ID ? 'you' : 'boss';
   return b;
 }
 
 /** The coin for this round of this fight: it has fallen before you toss it, so that a reload changes nothing. */
 export const tossCoin = (seed: number, round: number): 'double' | 'nothing' => (createRng(roundSeed(roundSeed(seed, 0xc01), round))() < 0.5 ? 'double' : 'nothing');
 
-/** Your life when you go on after a win. Won by the dice with nothing left, you get up again. */
+/** Your life when you go on after a win. Won by the toss with nothing left, you get up again. */
 export function afterWin(b: RoadBattle, kit: Kit): number {
   return Math.min(lifeWith(kit), Math.max(1, b.you) + ROAD.heal + (kit.includes('basket') ? ROAD.basket : 0));
 }

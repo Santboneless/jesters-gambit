@@ -43,7 +43,7 @@ async function openPage(browser: Browser, speed: number, opts: BrowserContextOpt
 const autoplay = (page: Page) => page.evaluate(() => {
   window.setInterval(() => {
     const pick = (sel: string) => document.querySelector<HTMLButtonElement>(sel);
-    (pick('.next-round-btn') ?? pick('.duel-picks button:enabled') ?? pick('.prompt button.bid:enabled') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+    (pick('.next-round-btn') ?? pick('.coin-calls button:enabled') ?? pick('.prompt button.bid:enabled') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 200);
 });
 const told = (views: Iterable<PlayerView>): Decided | null => {

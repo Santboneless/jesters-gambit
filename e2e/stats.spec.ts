@@ -29,11 +29,11 @@ async function profile(browser: Browser, opts: BrowserContextOptions = {}): Prom
   return ctx;
 }
 
-/** Plays this page's turns until the page is loaded again: the lowest bid, the first card, the first number in a dice duel. */
+/** Plays this page's turns until the page is loaded again: the lowest bid, the first card, crown for a tie. */
 const autoplay = (page: Page) => page.evaluate(() => {
   window.setInterval(() => {
     const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-    (pick('.duel-picks button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+    (pick('.coin-calls button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 200);
 });
 const saved = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null') as Stats | null);
@@ -73,7 +73,7 @@ test('statistics of online games: every round once, with reloads, a second tab, 
   await expect(ana.locator('.round')).toContainText('/ 2');
   await ana.waitForTimeout(1000); // the rooms file is written ~0.3 s after a change
   await server.crash();
-  // A bot gets far ahead: a tie would end in a dice duel, and that takes as many rolls as it takes, now and then over a minute.
+  // A bot gets far ahead, so that it is clear who wins.
   const file = JSON.parse(readFileSync(server.roomsFile, 'utf8')) as { rooms: { seats: { id: string; bot: unknown }[]; game: { scores: Record<string, number> } }[] };
   const { seats, game } = file.rooms[0]!;
   game.scores[seats.find((s) => s.bot)!.id]! += 1000;

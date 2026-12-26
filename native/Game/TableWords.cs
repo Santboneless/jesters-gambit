@@ -1,4 +1,4 @@
-// The table, second part: the words in the middle and what you can do there, the bar at the top, results, dice, menu.
+// The table, second part: the words in the middle and what you can do there, the bar at the top, results, the coin, menu.
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
@@ -291,7 +291,7 @@ public sealed partial class Table {
         bool over = Over;
         var mine = BidVerdict(last);
         string head = mine is { } m ? m.Title : over ? fight is null ? "Game over" : fight.Won ? "Victory!" : "Defeated" : $"Round {g.Round} complete";
-        string sub = mine is { } q ? q.Sub : !over ? "Scores are in" : fight is not null ? $"{fight.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Diced ? ", by the dice" : "")}" : Winner() + (g.Duel is null ? "" : ", after a dice duel");
+        string sub = mine is { } q ? q.Sub : !over ? "Scores are in" : fight is not null ? $"{fight.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Tossed ? ", by the coin" : "")}" : Winner() + (g.Duel is null ? "" : ", after a coin toss");
         // The rows, best first, and their columns.
         int[] order = [.. Enumerable.Range(0, g.Seats).OrderByDescending(s => last.Totals[s]).ThenByDescending(s => s == g.Winner)];
         var cols = new List<(string Head, Func<int, (string Text, Color C, string? Small)> Cell)> { ("Player", s => (NameOf(s), Ink, null)) };
@@ -369,60 +369,93 @@ public sealed partial class Table {
     }
     string Winner() => g.WinningTeam is { } t ? $"Team {Words.Teams[t].Name} ({string.Join(" & ", g.Players.Where((_, s) => g.TeamOf(s) == t).Select(p => p.Name))}) wins with {g.TeamScores![t]} points" : $"{(g.Winner == me ? "You win" : $"{NameOf(g.Winner!.Value)} wins")} with {g.Scores[g.Winner!.Value]} points";
 
-    // ---- a tie: the dice ------------------------------------------------------------------------------
-    int rolls;
-    double rolledAt = -1e9;
-    double RollMs => app.Calm ? 300 : 1400;
-    void Dice() {
+    // ---- a tie: the coin (cointoss.tsx) -----------------------------------------------------------------
+    /// <summary>The scores of the last round can be read this long before the coin comes; and how long everybody can see how it fell.</summary>
+    const int ScoresMs = 1500, FellMs = 1500, StillMs = 700;
+    readonly Coin coin;
+    /// <summary>How many tosses this table has seen. The rules may be further: what comes after a toss waits until the coin lies.</summary>
+    int tosses;
+    /// <summary>Since when there is a tie, since when the coin waits, and when it was tossed; how far that was in the frame before.</summary>
+    double tieAt = -1, waitsAt, tossAt = -1, tossed;
+    Fall fall;
+    bool Tossing => g.Duel is { } t && (fight?.Drawn ?? true) && (t.Winner is null || tosses < t.Tosses.Length);
+    /// <summary>No coin is left to fall.</summary>
+    public bool Decided => !Tossing;
+    void Toss() {
         var duel = g.Duel!;
-        if (duel.Rolls.Length != rolls) { rolls = duel.Rolls.Length; if (rolls > 0) { rolledAt = now; app.Sound.Play("dice-shake"); } }
-        if (before - rolledAt < RollMs && now - rolledAt >= RollMs) {
-            bool hit = duel.Rolls[^1].Winner is not null;
-            app.Sound.Play("dice");
-            app.Sound.Play(hit ? "round-good" : "chip", 150, hit ? 1 : .6);
-            if (duel.Winner is not null) app.Sound.Play("game-over", 2200);
+        if (tieAt < 0) (tieAt, waitsAt) = (now, now + ScoresMs);
+        if (now < tieAt + ScoresMs) return;
+        Toss? made = tosses < duel.Tosses.Length ? duel.Tosses[tosses] : null;
+        if (made is { } thrown && tossAt < 0) (tossAt, tossed, fall) = (now, -1, new(thrown.Result, (thrown.Callers.Length * 7 + tosses * 3 + g.Round) % 4, Coin.Waited(now - waitsAt) % (2 * Math.PI)));
+        // A click, Space or Enter: the show is over.
+        double down = app.Calm ? StillMs : Fall.Fallen, at = made is null ? now - waitsAt : now - tossAt;
+        if (made is not null && at < down && (ui.Clicked || ui.Active && (ui.Pressed(Key.Space) || ui.Pressed(Key.Enter)))) { tossAt = now - down; (at, tossed) = (down, down - 1); }
+        bool fell = made is not null && at >= down, last = made is not null && tosses == duel.Tosses.Length - 1 && duel.Winner is not null;
+        bool Past(double ms) => tossed < ms && at >= ms;
+        if (made is not null) {
+            if (!app.Calm && !fell) {
+                if (Past(90)) app.Sound.Play("coin-up");
+                if (Past(Fall.Lands)) app.Sound.Play("coin-land");
+                if (Past(Fall.Lands + Fall.Hop)) app.Sound.Play("coin-land", 0, .4);
+                foreach (double click in Fall.Clicks) if (Past(click)) app.Sound.Play("coin-click", 0, .35 + .65 * (click - Fall.Lands) / (Fall.Hangs - Fall.Lands));
+            }
+            if (Past(down)) { app.Sound.Play("coin-fell", 0, .8); app.Sound.Play(last && made.Value.Left.Contains(me) ? "round-good" : "chip", 120); }
+            tossed = at;
+            if (at >= down + FellMs) {
+                (tosses, tossAt, waitsAt) = (tosses + 1, -1, now);
+                if (Decided) { app.Sound.Play(fight is { Won: false } ? "round-bad" : "game-over"); Summary(); return; }
+            }
         }
-        bool rolling = now - rolledAt < RollMs, mine = g.Turn == me && !Over;
-        Roll? last = duel.Rolls.Length > 0 ? duel.Rolls[^1] : null;
-        // The winner is known to the rules at once; the screen lets the die roll first, then shows the end.
-        if (duel.Winner is not null && now - rolledAt > RollMs + 2200) { Summary(); return; }
-        bool shown = rolling || duel.Winner is not null;
-        var guesses = shown ? last!.Value.Guesses : duel.Guesses;
+
+        // The stage: the coin in the middle, everybody on one side of it.
+        float top = fight is null ? 66 : 138;
+        var b = new Box(18, top, d.W - 36, d.H - 18 - top);
+        Parts.Add(("coin", b));
+        d.Fill(b, new Color(18, 12, 24, 244));
+        float cell = Math.Max(1, MathF.Round(Math.Min(5, Math.Min(b.H * .33f, b.W * .27f) / Coin.Across) * d.K) / d.K), ground = b.B - 112 - 22 * cell;
+        d.Clip(b);
+        d.Glow(b.Cx, ground - 20 * cell, b.W * .5f, b.H * .62f, new Color(74, 49, 66, 200));
         int score = g.InTeams ? g.TeamScores![g.TeamOf(duel.Players[0])] : g.Scores[duel.Players[0]];
-        string news = rolling ? "Rolling the d20…"
-            : last is { Winner: { } w } ? $"Roll {duel.Rolls.Length}: {last.Value.Result}! {(w == me ? "You win" : $"{NameOf(w)} wins")} the {(fight is null ? "game" : "battle")}."
-            : last is not null ? $"Roll {duel.Rolls.Length}: {last.Value.Result}, nobody had it. Guess again!"
-            : fight is not null ? $"A draw! You and {fight.Boss.Name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle."
-            : g.InTeams ? $"Teams tied at {score} points! Every player of the tied teams picks a different number; the d20 decides which team wins." : $"Tie for first at {score} points! Everyone picks a different number, and the d20 decides.";
-        int rows = duel.Players.Length;
-        // Whoever takes part has the room for the numbers all the time: nothing jumps when the turn comes. The names of a full table move together.
-        bool part = duel.Players.Contains(me);
-        float rest = 72 + 86 + (part ? 116 : 0) + 34, top = fight is null ? 78 : 152, row = Math.Min(34, (d.H - 24 - top - rest) / rows);
-        float list = Math.Max(130, rows * row), h = rest + list, wide = 640;
-        var b = new Box(d.W / 2 - wide / 2, Math.Max(top, d.H / 2 + (fight is null ? 20 : 60) - h / 2), wide, h);
-        Parts.Add(("dice", b));
-        d.Parchment(b);
-        d.Text("DICE DUEL", b.Cx, b.Y + 38, 30, Crimson, .5f, gap: 3);
-        // The die.
-        float cy = b.Y + 72 + list / 2, cx = b.X + 170, t = (float)((now - rolledAt) / RollMs);
-        float turn = rolling && !app.Calm ? MathF.Sin((float)now / 40) * 22 * (1 - t) + (float)now * .4f % 360 * (1 - t) : 0, big = !rolling && !app.Calm && last is { Winner: not null } ? 1 + .12f * MathF.Abs(MathF.Sin((float)(now - rolledAt) / 200)) : 1;
-        d.Put("d20", Box.Mid(cx, cy, 108 * big, 120 * big), turn: turn);
-        d.Text(rolling && !app.Calm ? $"{1 + (int)(now / 80 * 7919 % 20)}" : rolling || last is null ? "?" : $"{last.Value.Result}", cx, cy + 3, 34, Ink, .5f);
-        float y = cy - rows * row / 2;
-        foreach (int s in shown ? duel.Players : duel.Order) {
-            var line = new Box(b.X + 270, y, 300, row - 2);
-            if (!rolling && last?.Winner == s) d.Sheet(line, Gold, 2, 0); else if (g.Turn == s && !rolling && !Over) d.Frame(line, 2, Crimson);
-            d.Text(You(s), line.X + 12, line.Cy, 20, Ink);
-            d.Text(guesses[s]?.ToString() ?? "…", line.R - 14, line.Cy, 20, Ink, 1);
-            y += row;
+        d.Text(fight is not null ? "A draw! The coin decides" : $"Tie for first: {score} points each", b.Cx, b.Y + 34, 32, Cream, .5f);
+        var up = made is null ? null : fell ? made.Value.Result : app.Calm ? null : fall.Up(at);
+        var (callers, others) = made is { } t ? (t.Callers, t.Others) : (duel.Callers, duel.Others);
+        float half = Math.Min(300, b.W / 2 - 75 * cell - 24), away = 75 * cell + 12 + half / 2;
+        Half(callers, made?.Call, b.Cx - away);
+        Half(others, made is { } o ? o.Call == CoinSide.Crown ? CoinSide.Cap : CoinSide.Crown : null, b.Cx + away);
+        if (made is null) coin.Show(b.Cx, ground, cell, null, app.Calm ? 0 : at); else coin.Show(b.Cx, ground, cell, app.Calm && !fell ? null : fall, app.Calm ? fell ? Fall.Fallen + 5000 : 0 : at);
+        d.Unclip();
+
+        string who = You(callers[0]), side = $"{made?.Result}";
+        string Names(int[] seats) => string.Join(", ", seats.SkipLast(1).Select(You)) + (seats.Length > 1 ? " and " : "") + You(seats[^1]);
+        string news = made is not { } m ? g.Turn == me ? "You call it: crown or cap?" : $"{who} calls the coin…"
+            : !fell ? $"{who} {(callers[0] == me ? "call" : "calls")}: {m.Call}!"
+            : last ? $"{side}! {Names(m.Left)} {(m.Left.Length > 1 || m.Left[0] == me ? "win" : "wins")} the {(fight is null ? "game" : "battle")}."
+            : $"{side}! {(m.Out.Length > 3 ? $"{m.Out.Length} players" : Names(m.Out))} {(m.Out.Length > 1 || m.Out[0] == me ? "are" : "is")} out.";
+        d.Text(news, b.Cx, b.B - 92, d.Fit(news, b.W - 40, 23), Cream, .5f);
+        if (made is null && g.Turn == me) {
+            var f = new Flow { GapX = 14 };
+            foreach (var one in (CoinSide[])[CoinSide.Crown, CoinSide.Cap]) Press(f, $"call:{one}", $"{one}", () => Mine(new Move.Call(one)), w: 156, h: 54, inside: (q, c) => { d.Put(Coin.Face(one), Box.Mid(q.X + 34, q.Cy, 40, 40)); d.Text($"{one}", q.X + 64, q.Cy, 22, c); });
+            f.Draw(b.Cx, b.B - 66, 360);
         }
-        d.Para(news, b.X + 40, b.Y + 72 + list + 8, wide - 80, 20, Ink, 1.2f, .5f);
-        int[] missed = [.. duel.Rolls.SkipLast(rolling ? 1 : 0).Where(r => r.Winner is null).Select(r => r.Result)];
-        if (missed.Length > 0) { d.Text($"Missed so far: {string.Join(", ", missed)}", b.Cx, b.B - 22, 16, Muted, .5f); }
-        if (!part || duel.Winner is not null) return;
-        var f = new Flow { GapX = 6 };
-        for (int n = 1; n <= Duel.Die; n++) { int k = n; Press(f, $"pick:{n}", $"{n}", () => Mine(new Move.Guess(k)), on: mine && !rolling && !duel.Guesses.Contains(n), w: 48, h: 46); }
-        f.Draw(b.Cx, b.B - 34 - 106, 10 * 54 - 6);
+
+        void Half(int[] seats, CoinSide? face, float x) {
+            bool near = up is not null && face == up, lost = fell && !near;
+            bool many = seats.Length > 3;
+            float row = many ? 25 : 34, size = (many ? 20 : 27) + (near && fell ? 4 : 0), bottom = ground + 12 * cell;
+            int rows = many ? (seats.Length + 1) / 2 : seats.Length;
+            using (d.With(made is null || near ? 1 : lost ? .38f : .66f)) {
+                float y = bottom - rows * row - 48;
+                if (face is { } f) { d.Put(Coin.Face(f), Box.Mid(x, y, 56, 56)); d.Text($"{f}", x, y + 40, 17, Cream, .5f); }
+                else { ui.Round(x, y, 28, "#8b7560"); ui.Round(x, y, 25, "#1c1320"); d.Text("?", x, y, 26, "#c8bb9b", .5f); }
+                for (int i = 0; i < seats.Length; i++) {
+                    float cx = many ? x + (i % 2 == 0 ? -half / 4 : half / 4) : x, cy = bottom - (rows - (many ? i / 2 : i)) * row + row / 2 + 8, room = many ? half / 2 - 8 : half;
+                    var name = You(seats[i]);
+                    float fit = d.Fit(name, room, size);
+                    d.Text(name, cx, cy, fit, near && fell ? Gold : Cream, .5f);
+                    if (lost) d.Fill(cx - d.Width(name, fit) / 2, cy, d.Width(name, fit), 2, Cream);
+                }
+            }
+        }
     }
 
     // ---- keys -----------------------------------------------------------------------------------------
@@ -438,7 +471,7 @@ public sealed partial class Table {
         // A number chooses a bid or a card, Space or Enter plays it. Two digits typed quickly are one number.
         for (char c = '0'; c <= '9'; c++) {
             if (!ui.Pressed(c) && !ui.Pressed(0x40000059 + (c == '0' ? 9 : c - '1'))) continue;
-            string? Find(string n) => moves.FirstOrDefault(m => m == $"bid:{n}" || m == $"pick:{n}") ?? (moves.Count > 0 && !moves[0].StartsWith("bid:") && !moves[0].StartsWith("pick:") && int.Parse(n) is var i && i >= 1 && i <= moves.Count ? moves[i - 1] : null);
+            string? Find(string n) => moves.FirstOrDefault(m => m == $"bid:{n}") ?? (moves.Count > 0 && !moves[0].StartsWith("bid:") && int.Parse(n) is var i && i >= 1 && i <= moves.Count ? moves[i - 1] : null);
             var both = now - digitAt < 900 ? digits + c : $"{c}";
             digits = Find(both) is not null ? both : $"{c}";
             digitAt = now;

@@ -9,9 +9,10 @@ import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BattleView, Meet, SecretEntrance, arrive, yourName } from './boss.tsx';
 import type { Arrival } from './boss.tsx';
 import { BossEntrance, Versus } from './bossentrance.tsx';
-import { Carried, CoinButton, KINDS, Powers, Says, isPower, marksOf, tipOf, usesOf, wordsOf } from './keepsakes.tsx';
+import { CoinBet } from './cointoss.tsx';
+import { Carried, KINDS, Powers, Says, isPower, marksOf, tipOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { ROAD_LENGTH, battleOf, begun, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from './road.ts';
+import { ROAD_LENGTH, atStake, battleOf, begun, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
@@ -33,7 +34,7 @@ const OVER = { label: 'Start over', title: 'Start the Road over?' };
 /** On the first page of the rules of a fight, below how the boss plays. */
 const HOW: readonly string[] = [
   'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.',
-  'If you both fall in the same round, the dice decide. If you leave, the run goes on where you left it.',
+  'If you both fall in the same round, the coin decides. If you leave, the run goes on where you left it.',
 ];
 
 /** The fight that is on, as it was left. If a part of it can't be read any more, that part is given up. */
@@ -88,9 +89,9 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     setSaved(after);
   }, [fight]); // eslint-disable-line react-hooks/exhaustive-deps
 
-  // A draw goes straight to the dice; the others move after a short, readable pause (as in the story).
-  if (fight && battleOf(fight).draw && !fight.dice) setFight(nextStep(fight));
-  const key = fight && `${fightId(fight.run)} ${turnKey(fight.game, currentPlayerId(fight.game))} ${fight.dice} ${fight.used.length}`;
+  // A draw goes straight to the coin; the others move after a short, readable pause (as in the story).
+  if (fight && battleOf(fight).draw && !fight.drawn) setFight(nextStep(fight));
+  const key = fight && `${fightId(fight.run)} ${turnKey(fight.game, currentPlayerId(fight.game))} ${fight.drawn} ${fight.used.length}`;
   useEffect(() => {
     if (!fight || paused || battleOf(fight).winner || !awaitsMove(fight.game) || currentPlayerId(fight.game) === YOU_ID) return;
     const t = setTimeout(() => setFight((f) => f && (nextStep(f) ?? f)), botDelay(fight.game));
@@ -171,7 +172,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
       <>
         {over}{ask}
         <Meet key={boss.id} boss={dressed(boss)} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})}
-          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. Whoever runs out first loses. A draw is settled with the dice.</> }}
+          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. Whoever runs out first loses. A draw is settled with the coin.</> }}
           onFight={() => (reducedMotion() ? toTable() : setVersus(boss))} onBack={onBack} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
@@ -191,10 +192,14 @@ function Ending({ score }: { score: Score }) {
 }
 
 // ---- the table --------------------------------------------------------------------------------
-export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn, onAgain, ...show }: {
+export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn, onAgain, ...show }: {
   fight: Fight; saved: Saved; note: string | null; onAct: (m: RoadMove) => void; onPause: (on: boolean) => void; onDeal: () => void;
   onRules: OpenRules; onExit: () => void; onBack: () => void; onGoOn: () => void; onAgain: () => void;
 } & Pick<Parameters<typeof BattleView>[0], 'coach' | 'foot' | 'example'>) {
+  /** The coin is on its stage: with the fight as it was, until it lies. Its result is written down as soon as it is tossed. */
+  const [bet, setBet] = useState<Fight | null>(null);
+  const fight = bet ?? current;
+  const fall = bet && current !== bet ? (current.rounds.at(-1)?.coin ?? null) : null;
   const { game, run } = fight;
   const plain = bossOf(run)!;
   const boss = dressed(plain);
@@ -208,16 +213,16 @@ export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules,
   const kit = [...new Set(run.kit)].map(keepsake);
   const last = battle.blows.at(-1);
   const act = (a: ClientAction) => onAct(a);
-  /** The coin is in the air: nothing else can be pressed. */
-  const [flying, setFlying] = useState(false);
   /** Whose cards you see, and that they don't know it. */
   const sees = run.kit.includes('hat') || run.kit.includes('spyglass');
   const open = new Set(game.players.map((p) => p.id).filter((id) => id !== YOU_ID && !game.hidden?.[id]?.length));
   return (
+    <>
+    {bet && <Bet fight={bet} boss={boss} fall={fall} onToss={() => onAct({ type: 'coin' })} onClose={() => setBet(null)} />}
     <BattleView
       key={fightId(run)}
       {...show}
-      boss={boss} level={LEVEL} id={fightId(run)} game={game} dice={fight.dice} error={note} run={score.bosses}
+      boss={boss} level={LEVEL} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
       onAction={act} onNextRound={onDeal} onRules={onRules}
       road={{
         battle, from: Math.min(run.life, battle.max.you), ...(sees ? { open } : {}),
@@ -234,11 +239,11 @@ export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules,
         result: last ? <Result battle={battle} boss={boss} /> : null,
         next: (
           <div className="row center road-next">
-            {battle.can.includes('coin') && <CoinButton hurt={last!.toYou} flying={flying} onFly={() => setFlying(true)} onToss={() => { setFlying(false); onAct({ type: 'coin' }); }} />}
-            {battle.can.includes('hourglass') && <button className="after-round" disabled={flying} title={wordsOf(keepsake('hourglass'))} onClick={() => { play('page'); onAct({ type: 'hourglass' }); }}><Thing id="hourglass" /><span>It never happened</span></button>}
+            {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{2 * last!.toYou} or 0</span></button>}
+            {battle.can.includes('hourglass') && <button className="after-round" title={wordsOf(keepsake('hourglass'))} onClick={() => { play('page'); onAct({ type: 'hourglass' }); }}><Thing id="hourglass" /><span>It never happened</span></button>}
             {battle.lastChance
-              ? <button className="danger" disabled={flying} onClick={() => onAct({ type: 'take' })}>Give up</button>
-              : <button className="primary next-round-btn" autoFocus disabled={flying} onClick={onDeal}>Next round</button>}
+              ? <button className="danger" onClick={() => onAct({ type: 'take' })}>Give up</button>
+              : <button className="primary next-round-btn" autoFocus onClick={onDeal}>Next round</button>}
           </div>
         ),
       }}
@@ -262,7 +267,14 @@ export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules,
         </div>
       )}
     />
+    </>
   );
+}
+
+/** Double or Nothing, on its stage. */
+function Bet({ fight, boss, fall, onToss, onClose }: { fight: Fight; boss: Boss; fall: 'double' | 'nothing' | null; onToss: () => void; onClose: () => void }) {
+  const { hurt, ...after } = atStake(fight);
+  return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
 }
 
 /** What the last round did to both sides, and what your keepsakes had to do with it. */

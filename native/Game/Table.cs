@@ -52,6 +52,7 @@ public sealed partial class Table : IScreen {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor, this.net) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor, net);
         picker = new(app);
         now = ui.Now;
+        coin = new(d);
         me = net?.Game?.You ?? Array.FindIndex(game.Players, p => p.Id == Battle.You);
         got = net?.Game;
         counter = tutor is not null || net is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses);
@@ -77,6 +78,7 @@ public sealed partial class Table : IScreen {
         now = ui.Now;
         g = next;
         v = new View(g, me);
+        if (g.Duel is null) (tosses, tieAt, tossAt) = (0, -1, -1);
         (error, bet, betOn, swordAt) = (null, null, null, null);
         bool round = was is null || g.Round != was.Round;
         if (round) {
@@ -112,7 +114,7 @@ public sealed partial class Table : IScreen {
     }
     /// <summary>How long a bot waits before it moves, so that people can follow (botDelay in shared-types).</summary>
     double Pause() => g.Phase switch {
-        Phase.Duel => 900 + (g.Duel!.Guesses.All(x => x is null) ? g.Duel.Rolls.Length > 0 ? 3000 : 3500 : 0),
+        Phase.Duel => 700 + (g.Duel!.Tosses.Length > 0 ? 3700 : 4000),
         Phase.Playing => 1100 + (g.Table.Count == 0 && g.Tricks.Count > 0 ? 2000 : 0), Phase.AdjustBids => 900,
         _ => (g.Phase == Phase.Bidding ? 900 : 1000) + (g.Bids.All(b => b is null) ? 2400 : 0),
     };
@@ -242,7 +244,7 @@ public sealed partial class Table : IScreen {
         Herald();
         if (results) {
             d.Fill(16, 16, d.W - 32, d.H - 32, new(10, 7, 16, 130));
-            if (g.Duel is not null && (fight?.Dicing ?? true)) Dice(); else Summary();
+            if (Tossing) Toss(); else Summary();
             if (tutor is not null) Coach(ms);
         }
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);

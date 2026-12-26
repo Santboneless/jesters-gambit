@@ -64,8 +64,8 @@ public sealed partial class Game {
     public Game With(Mods more) { var g = Copy(); g.Config = Config with { Mods = Config.Mods | more }; return g; }
     /// <summary>The same game with other names at the table (another theme); everybody stays in their seat.</summary>
     public Game Named(Player[] players) { var g = Copy(); g.Players = players; return g; }
-    /// <summary>The same table, but these two settle it with the dice (a drawn battle).</summary>
-    public Game WithDuel(params int[] seats) { var g = Copy(); g.Phase = Phase.Duel; g.turn = seats[0]; g.Duel = new(seats, seats, new int?[N], [], null); return g; }
+    /// <summary>The same table, but these players toss the coin for it (a drawn battle).</summary>
+    public Game WithDuel(params int[] seats) { var g = Copy(); g.TossFor(seats); return g; }
 
     // ---- a round begins ---------------------------------------------------------------------------------
     Game Deal() {
@@ -146,7 +146,7 @@ public sealed partial class Game {
                 break;
             case (Move.SkipAdjust, Phase.AdjustBids): g.NextAdjuster(); break;
             case (Move.Play m, Phase.Playing): g.PlayCard(seat, m.Card); break;
-            case (Move.Guess m, Phase.Duel): g.GuessNumber(seat, m.Number); break;
+            case (Move.Call m, Phase.Duel): g.CallCoin(m.Side); break;
             default: throw new RuleException("not now");
         }
         return g;
@@ -235,15 +235,28 @@ public sealed partial class Game {
             OriginalBids = Changes.Count > 0 ? [.. OriginalBids.Select(b => b!.Value)] : null, Changes = Changes.Count > 0 ? [.. Changes] : null, HandFrom = HandFrom, Chaos = chaos,
         });
         if (Round < Config.Rounds) { Phase = Phase.RoundOver; return; }
-        // Teams: the best team wins; tied teams send all their players to the dice.
+        // Teams: the best team wins; tied teams send all their players to the coin.
         var teams = TeamScores;
         int ScoreOf(int s) => teams is null ? Scores[s] : teams[TeamOf(s)];
         int best = Enumerable.Range(0, N).Max(ScoreOf);
-        int[] tied = [.. Enumerable.Range(0, N).Where(s => ScoreOf(s) == best)];
+        int[] tied = [.. Enumerable.Range(0, N).Where(s => ScoreOf(s) == best).OrderBy(s => Players[s].Bot)]; // people call the coin before bots do
         if ((teams?.Count(t => t == best) ?? tied.Length) < 2) { Phase = Phase.GameOver; return; }
-        Duel = new(tied, tied, new int?[N], [], null);
+        TossFor(tied);
+    }
+
+    void TossFor(int[] seats) {
+        var (callers, others) = Halves(seats, 0);
+        Duel = new(seats, callers, others, [], null);
         Phase = Phase.Duel;
-        turn = tied[0];
+        turn = callers[0];
+    }
+    /// <summary>Who stands with whom at the next toss. Two just face each other. More are split by lot into two halves, and the half of the first in the list calls. The players of a team always stand together.</summary>
+    (int[] Callers, int[] Others) Halves(int[] left, int tosses) {
+        int[][] sides = InTeams && left.Length > 2 ? [.. left.GroupBy(TeamOf).Select(t => t.ToArray())] : [.. left.Select(s => new[] { s })];
+        if (sides.Length > 2) Stream(0x1075, tosses + 1).Shuffle(sides);
+        var half = sides.Take(sides.Length / 2).SelectMany(s => s).ToHashSet();
+        int[] a = [.. left.Where(half.Contains)], b = [.. left.Where(s => !half.Contains(s))];
+        return half.Contains(left[0]) ? (a, b) : (b, a);
     }
 
     public bool InTeams => Config.Has(Mods.Teams);
@@ -254,19 +267,15 @@ public sealed partial class Game {
     /// <summary>Who has won, at the end of the game (of a team: its first player).</summary>
     public int? Winner => Phase != Phase.GameOver ? null : Duel is not null ? Duel.Winner : WinningTeam ?? Array.IndexOf(Scores, Scores.Max());
 
-    void GuessNumber(int seat, int number) {
+    void CallCoin(CoinSide call) {
         var d = Duel!;
-        if (number is < 1 or > Duel.Die) throw new RuleException($"guess a number from 1 to {Duel.Die}");
-        if (d.Guesses.Contains(number)) throw new RuleException($"{number} is already taken");
-        int?[] guesses = [.. d.Guesses];
-        guesses[seat] = number;
-        int done = guesses.Count(x => x is not null);
-        if (done < d.Order.Length) { Duel = d with { Guesses = guesses }; turn = d.Order[done]; return; }
-        int result = (int)Math.Floor(Stream(0xd1ce, d.Rolls.Length + 1).Next() * Duel.Die) + 1, w = Array.IndexOf(guesses, result);
-        int? winner = w >= 0 ? w : null;
-        int[] order = winner is null ? [.. d.Order[1..], d.Order[0]] : d.Order;
-        Duel = d with { Guesses = new int?[N], Rolls = [.. d.Rolls, new(guesses, result, winner)], Order = order, Winner = winner };
-        if (winner is null) turn = order[0]; else Phase = Phase.GameOver;
+        var toss = new Toss(d.Callers, d.Others, call, Stream(0xc014, d.Tosses.Length + 1).Next() < .5 ? CoinSide.Crown : CoinSide.Cap);
+        int[] left = toss.Left;
+        // One player, or one team, is left.
+        bool decided = left.Length == 1 || InTeams && left.Select(TeamOf).Distinct().Count() == 1;
+        var (callers, others) = decided ? ([], []) : Halves(left, d.Tosses.Length + 1);
+        Duel = d with { Callers = callers, Others = others, Tosses = [.. d.Tosses, toss], Winner = decided ? left[0] : null };
+        if (decided) Phase = Phase.GameOver; else turn = callers[0];
     }
 
     /// <summary>Double-edged sword: why this change isn't possible, or null if it is.</summary>

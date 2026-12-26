@@ -49,7 +49,7 @@ async function openPage(browser: Browser, opts: BrowserContextOptions = {}, spee
 
 /**
  * Plays this page's turns through the UI until the given round starts: the lowest allowed bid,
- * the first legal card, the first suit, the first free duel number, "Decline" for the double-edged
+ * the first legal card, the first suit, the crown for a tie, "Decline" for the double-edged
  * sword. Runs inside the page.
  */
 async function autoplay(page: Page, untilRound: number) {
@@ -61,7 +61,7 @@ async function autoplay(page: Page, untilRound: number) {
       if (round >= stopAt) return clearInterval(w.__auto);
       const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
       const decline = [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline');
-      (pick('.duel-picks button') ?? decline ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+      (pick('.coin-calls button') ?? decline ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
     }, 200);
   }, untilRound);
 }
@@ -492,9 +492,7 @@ test('deck and length (EX2, EX3): Pearl and Onyx, 8 cards per colour, 3 rounds',
     await page.getByRole('button', { name: /^Next round/ }).click({ timeout: 40_000 });
   }
   await autoplay(page, 99);
-  // A tie for first place goes to a dice duel, which can take many rolls: that is the end of the game too.
-  const end = page.locator('.ribbon', { hasText: 'Game over' }).or(page.getByRole('region', { name: 'Dice duel' }));
-  await expect(end.first()).toBeVisible({ timeout: 40_000 });
+  await expect(page.locator('.ribbon', { hasText: 'Game over' })).toBeVisible({ timeout: 40_000 });
   await stopAutoplay(page);
 });
 
@@ -631,7 +629,7 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
   await page.keyboard.press('Escape');
   await expect(page.locator('.tip-pop')).toHaveCount(0);
   await page.getByRole('button', { name: 'Grik: rules of this battle' }).hover();
-  await expect(page.locator('.tip-pop')).toContainText('dice duel');
+  await expect(page.locator('.tip-pop')).toContainText('the coin decides');
   await page.mouse.move(5, 5);
   await expect(page.locator('.tip-pop')).toHaveCount(0);
 

@@ -12,11 +12,11 @@ static class DailyTests {
     static string Kept(Daily d, SortedDictionary<string, SavedDay>? days = null) { days ??= new(StringComparer.Ordinal); d.Keep(days); return Daily.WriteDays(days); }
     static string Text(Daily d) => $"{Parity.Describe(d.Game, null)}|{Kept(d)}";
     static string Moves(Daily d) => $"[{string.Join(",", d.Moves.Select(m => m.Card is { } c ? $"\"{c}\"" : $"{m.Number}"))}]";
-    /// <summary>The first card allowed, a fair share of the tricks, the lowest number left.</summary>
+    /// <summary>The first card allowed, a fair share of the tricks, always the crown.</summary>
     static Daily Step(Daily d) {
         if (d.Next() is { } next) return next;
         var v = new View(d.Game, Array.FindIndex(d.Game.Players, p => p.Id == Battle.You));
-        return d.Mine(v.Phase == Phase.Bidding ? new Move.Bid((int)Math.Floor(v.Cards / 4.0 + .5)) : v.Phase == Phase.Duel ? new Move.Guess(Enumerable.Range(1, 20).First(n => !v.Duel!.Guesses.Contains(n))) : new Move.Play(v.Legal[0]));
+        return d.Mine(v.Phase == Phase.Bidding ? new Move.Bid((int)Math.Floor(v.Cards / 4.0 + .5)) : v.Phase == Phase.Duel ? new Move.Call(CoinSide.Crown) : new Move.Play(v.Legal[0]));
     }
     static Daily Until(Daily d, Func<Daily, bool> stop) { for (int i = 0; !stop(d); i++) { That(i < 1000, "the game does not end"); d = Step(d); } return d; }
 
@@ -65,7 +65,7 @@ static class DailyTests {
         });
         foreach (var one in wrong.Take(12)) Console.WriteLine(one);
         bool ok = wrong.Count == 0 && days > 0 && duels > 0 && saved > 0;
-        Console.WriteLine($"{(ok ? "ok   " : "WRONG")} {days} daily deals of the web version ({duels} with a dice duel), {moves} moves, closed and gone on {resumed} times, {saved} pieces of saved data: {(ok ? "the same everywhere" : $"{wrong.Count} differences")} ({clock.Elapsed.TotalSeconds:0.0} s)");
+        Console.WriteLine($"{(ok ? "ok   " : "WRONG")} {days} daily deals of the web version ({duels} with a coin toss), {moves} moves, closed and gone on {resumed} times, {saved} pieces of saved data: {(ok ? "the same everywhere" : $"{wrong.Count} differences")} ({clock.Elapsed.TotalSeconds:0.0} s)");
         return ok;
     }
 

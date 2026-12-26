@@ -52,7 +52,7 @@ async function autoplay(page: Page, untilRound = 99) {
       const round = Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1] ?? 0);
       if (round >= stopAt) return clearInterval(w.__auto);
       const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-      (pick('.next-round-btn') ?? pick('.duel-picks button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal'))?.click();
+      (pick('.next-round-btn') ?? pick('.coin-calls button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal'))?.click();
     }, 200);
   }, untilRound);
 }
@@ -63,7 +63,7 @@ function almostDone(done = false): string {
     const v = getPlayerView(d.game, YOU);
     const next = nextStep(d);
     if (next) { d = next; continue; }
-    const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: 0 } : v.phase === 'duel' ? { type: 'duelGuess', guess: 1 } : { type: 'play', cardId: v.legalCardIds[0]! });
+    const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: 0 } : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' } : { type: 'play', cardId: v.legalCardIds[0]! });
     if (!r.ok) throw new Error(r.error.message);
     d = r.daily;
   }

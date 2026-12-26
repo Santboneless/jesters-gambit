@@ -54,7 +54,7 @@ const playUntil = (page: Page, ...all: string[]) => page.waitForFunction((all) =
   if (document.querySelector('.herald, .trump-reveal')) return false;
   if (all.every((s) => document.querySelector(s))) return true;
   const on = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-  (on('.duel-picks button') ?? on('.next-round-btn') ?? on('.xpredict .primary') ?? on('.extreme .action-main > .row button') ?? [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline' && !b.disabled) ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
+  (on('.coin-calls button') ?? on('.next-round-btn') ?? on('.xpredict .primary') ?? on('.extreme .action-main > .row button') ?? [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline' && !b.disabled) ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
   return false;
 }, all, { polling: 30, timeout: 100_000 });
 
@@ -132,7 +132,8 @@ test('without colours: cards you may play stand higher, teams have letters, tric
   await freeGame(page, { modes: ['Teams'] });
   await playUntil(page, '.hand .legal', '.hand .illegal', '.pip.won', '.pip.need');
   const tops = (sel: string) => page.locator(sel).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
-  expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5);
+  // Once they have risen: the turn has only just come, and on a busy machine they were measured on their way up.
+  await expect(async () => expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5)).toPass({ timeout: 3_000 });
   for (const label of await page.locator('.hand .illegal').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')))) expect(label).toMatch(/\(cannot be played now\)$/);
   expect(await page.locator('.seat .team-badge').allTextContents()).toEqual(expect.arrayContaining(['Team A', 'Team B']));
   for (const forcedColors of ['none', 'active'] as const) {
@@ -177,11 +178,11 @@ test('a whole game by ear: every card, bid and trick once, your turn with what y
   let turns = 0;
   const seen = new Set<string>();
   for (let over = false; !over;) {
-    await page.waitForFunction(() => [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid, .prompt .suit-btn, .hand .legal, .overlay-foot button, .duel-picks button')].some((b) => !b.disabled));
+    await page.waitForFunction(() => [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid, .prompt .suit-btn, .hand .legal, .overlay-foot button, .coin-calls button')].some((b) => !b.disabled));
     await page.waitForTimeout(120); // the words come right after the focus
     const heard = (await page.evaluate(() => window.heard.splice(0))).join('\n');
-    if (await page.locator('.duel-picks').isVisible()) {
-      await page.locator('.duel-picks button:enabled').first().click();
+    if (await page.locator('.coin-calls').isVisible()) {
+      await page.locator('.coin-calls button:enabled').first().click();
       continue;
     }
     if (await page.locator('.overlay-foot button').count()) {
@@ -217,7 +218,7 @@ test('the trick that decided the game, by ear: its cards and who won it, once ea
   await page.goto(`${server.url}/#daily`);
   await page.evaluate(() => window.setInterval(() => {
     const pick = (s: string) => document.querySelector<HTMLButtonElement>(s);
-    if (!document.querySelector('.replay')) (pick('.next-round-btn') ?? pick('.duel-picks button:enabled') ?? pick('.prompt button.bid:enabled') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+    if (!document.querySelector('.replay')) (pick('.next-round-btn') ?? pick('.coin-calls button:enabled') ?? pick('.prompt button.bid:enabled') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 200));
   await expect(page.locator('.deciding')).toBeVisible({ timeout: 60_000 });
   await page.locator('.deciding').getByRole('button', { name: 'Watch' }).click();

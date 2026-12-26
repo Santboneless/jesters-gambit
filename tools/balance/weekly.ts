@@ -5,7 +5,7 @@
 //   better   how often the hard bot has more points than the easy one with the same cards, half of the ties counted (50 % is a coin)
 //   first    how often each of the three wins the game (25 % is a fair share)
 //   last     how often the last round changes who wins
-//   min      minutes for a person: the average, and what 95 weeks in 100 stay below (the rest have a long dice duel), see `play`
+//   min      minutes for a person: the average, and what 95 weeks in 100 stay below, see `play`
 //
 //   node tools/balance/weekly.ts [weeks=800] [filter]       # with those that were left out
 import { cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, gameWinner, getPlayerView, teamOfSeat } from '@wizard/game-engine';
@@ -39,7 +39,7 @@ export function play(monday: string, level: BotLevel, { rules }: Mix): { game: G
       const move = chooseBotMove(view, level, { seen: cardsPlayedThisRound(game), rng: createRng(seedFrom(`${d.dice} ${level} ${turnKey(game, YOU)}`)) })!;
       const r = yourMove(d, move);
       if (!r.ok) throw new Error(r.error.message);
-      seconds += move.type === 'play' ? (view.legalCardIds.length > 1 ? 7 : 2) : move.type === 'duelGuess' ? 3 : move.type === 'bid' && view.config.modifiers?.sideBets ? 15 : 9;
+      seconds += move.type === 'play' ? (view.legalCardIds.length > 1 ? 7 : 2) : move.type === 'callCoin' ? 6 : move.type === 'bid' && view.config.modifiers?.sideBets ? 15 : 9;
       d = r.daily;
     } else {
       seconds += game.phase === 'roundOver' ? 14 : botDelay(game) / 1000;

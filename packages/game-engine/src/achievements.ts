@@ -34,7 +34,7 @@ export const ACHIEVEMENTS = [
   { id: 'start', name: "Well, it's a start", how: 'Finish your first game.' },
   { id: 'win', name: 'The crown fits', how: 'Win a game.' },
   { id: 'comeback', name: 'Never in doubt', how: 'Be last halfway through a game, or later, and still win it.' },
-  { id: 'dice', name: 'Pure skill', how: 'Win a dice duel.' },
+  { id: 'dice', name: 'Pure skill', how: 'Win a coin toss for first place.' },
   { id: 'hard', name: 'They did their best', how: 'Win against 3 or more bots, all of them hard.' },
   { id: 'clean', name: 'Word for word', how: 'Meet every single bid of a game with 4 rounds or more.' },
   { id: 'row', name: 'Ten out of ten', how: 'Meet 10 bids in a row, in one game or several.' },

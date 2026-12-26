@@ -104,7 +104,7 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 
 Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Sorcerer is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
-Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with a coin toss. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
 
 ## 5. The daily deal: how many rounds, and which (24 Dec 2026)
 
@@ -159,7 +159,7 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 `node tools/balance/weekly.ts [weeks] [filter]` plays the weeks themselves (D-137): five rounds of 3 to 7 cards against three medium bots, 1,000 weeks for each kind of rules, with an easy, a medium and a hard bot in your seat and the same cards. *In italics:* left out.
 - **Exact:** how often a bid comes true.
 - **Better:** how often the hard bot has more points than the easy one with the same cards, half of the ties counted (50 % is a coin; the daily deal has 77 %).
-- **Minutes** for a person, estimated: on average, and what 95 weeks in 100 stay below. The rest end in a long dice duel.
+- **Minutes** for a person, estimated: on average, and what 95 weeks in 100 stay below. A tie adds a few seconds (D-161; before, a long dice duel).
 
 | Rules | Exact | Better | Wins: easy / medium / hard | Minutes |
 |---|---|---|---|---|

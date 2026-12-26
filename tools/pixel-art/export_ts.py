@@ -24,7 +24,6 @@ out.append('export const STONE_PALETTE: Record<string, string> = ' + json.dumps(
 out.append('/** Empty score shield, 40x44, and its 6x10 digits ("1" = ink of the number). */')
 out.append('export const SHIELD: Grid = ' + json.dumps(N.SHIELD) + ';')
 out.append('export const DIGITS: Record<string, readonly string[]> = ' + json.dumps(N.DIGITS) + ';')
-out.append('export const D20: Grid = ' + json.dumps(N.D20) + ';')
 out.append('export const BOT_ICON: Grid = ' + json.dumps(N.BOT) + ';')
 out.append('export const DEALER_COIN: Grid = ' + json.dumps(N.COIN) + ';')
 open(os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', '..', 'apps', 'web', 'src', 'art', 'data.ts'), 'w', encoding='utf-8').write('\n'.join(out) + '\n')

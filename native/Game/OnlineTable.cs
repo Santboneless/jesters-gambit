@@ -19,7 +19,7 @@ public sealed partial class Table {
     string? Away(int seat) => Who(seat) is { Connected: false, Bot: null } ? "AWAY" : null;
 
     // What decides whether something has happened, and not only somebody come or gone.
-    static string Moment(Game g) => $"{g.Round} {g.Phase} {g.Turn} {g.Tricks.Count} {g.Table.Count} {g.Bids.Count(b => b is not null)} {g.Changes.Count} {g.HandFrom is null} {g.Duel?.Rolls.Length} {g.Duel?.Guesses.Count(x => x is not null)} {g.Duel?.Winner}";
+    static string Moment(Game g) => $"{g.Round} {g.Phase} {g.Turn} {g.Tricks.Count} {g.Table.Count} {g.Bids.Count(b => b is not null)} {g.Changes.Count} {g.HandFrom is null} {g.Duel?.Tosses.Length} {g.Duel?.Winner}";
 
     /// <summary>Has the server shown something new?</summary>
     void Receive() {
@@ -43,7 +43,7 @@ public sealed partial class Table {
     }
     /// <summary>Nothing flies in or counts up.</summary>
     void Rest() {
-        rolls = g.Duel?.Rolls.Length ?? 0;
+        (tosses, tieAt, tossAt) = (g.Duel?.Tosses.Length ?? 0, -1, -1);
         (scoresWere, scoresAt) = ([.. g.Scores], -1e9);
         if (g.Phase is Phase.Bidding or Phase.ChooseTrump && g.Bids.All(b => b is null)) return; // a round begins as always
         (herald, roundAt) = (null, -1e9);

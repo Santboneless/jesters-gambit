@@ -176,6 +176,6 @@ public sealed class Battle {
     }
     /// <summary>Deals the next round. A boss that has risen brings its new rules with it.</summary>
     public static Game Next(Boss boss, Game g) => (boss.Rises is { } r && new Battle(boss, g.Players, g.History).Risen ? g.With(r.Mods) : g).Apply(-1, new Move.Next());
-    /// <summary>A draw: you and the boss settle it with the dice, you guess first.</summary>
-    public static Game Dice(Game g) => g.WithDuel(Seat(g.Players, You), Seat(g.Players, TheBoss));
+    /// <summary>A draw: you and the boss toss the coin for it, and you call.</summary>
+    public static Game Toss(Game g) => g.WithDuel(Seat(g.Players, You), Seat(g.Players, TheBoss));
 }

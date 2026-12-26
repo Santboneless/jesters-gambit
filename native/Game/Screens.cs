@@ -231,7 +231,7 @@ public sealed class FreePlay(App app) : Page(app) {
         int n = o.Players;
         var bots = names.ToArray();
         Random.Shared.Shuffle(bots);
-        var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1])).ToList();
+        var seats = Enumerable.Range(1, n - 1).Select(i => new Player($"bot{i}", bots[i - 1], true)).ToList();
         // You sit at a random seat among the bots.
         seats.Insert(Random.Shared.Next(n), new(Battle.You, mine));
         var level = o.Level;
@@ -466,7 +466,7 @@ public sealed class Meet : Page {
         y = bubble.B + 12;
         var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
         parts.AddRange(b.Twists.Select(r => ($"Boss rule: {Theme.Say(r.Title)}", Theme.Say(r.Text))));
-        parts.Add(("Life", $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the dice."));
+        parts.Add(("Life", $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the coin."));
         string[] others = [.. b.Heads, .. b.Bystanders];
         parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
         // As big as there is room for.

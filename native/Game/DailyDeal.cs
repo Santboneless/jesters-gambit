@@ -87,7 +87,7 @@ public sealed partial class Table {
             if (g.Phase == Phase.Bidding) return; // a round begins as always: its sign, the cards, trump
             (herald, roundAt) = (null, -1e9);
             if (g.Table.Count > 0) best = g.Table[Rules.Winner(g.Table, g.Trump.Suit)].Card;
-            rolls = g.Duel?.Rolls.Length ?? 0; // rolled before
+            tosses = g.Duel?.Tosses.Length ?? 0; // tossed before
         }
     }
     bool MayAgain => net is null && (deal?.MayAgain ?? true);

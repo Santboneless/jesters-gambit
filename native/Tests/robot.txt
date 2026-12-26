@@ -141,9 +141,13 @@ wait 6500
 shot 17-half-blind
 tie
 wait 5000
-until pick:*
-shot 18-dice
-click pick:*
+until call:*
+shot 18-coin
+click call:*
+wait 1300
+shot 18-coin-2-turns
+wait 1300
+shot 18-coin-3-fell
 key esc
 key q
 wait 100
@@ -168,8 +172,8 @@ wait 300
 shot 18c-twelve-bids
 tie
 wait 5000
-until pick:*
-shot 18d-twelve-dice
+until call:*
+shot 18d-twelve-coin
 key q
 wait 100
 key q

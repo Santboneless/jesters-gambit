@@ -204,7 +204,7 @@ public static class Wire {
             case Move.Adjust m: j.WriteString("type", "adjustBid"); j.WriteString("target", players[m.Target].Id); j.WriteNumber("delta", m.Delta); break;
             case Move.SkipAdjust: j.WriteString("type", "skipAdjust"); break;
             case Move.Play m: j.WriteString("type", "play"); j.WriteString("cardId", m.Card.Id); break;
-            case Move.Guess m: j.WriteString("type", "duelGuess"); j.WriteNumber("guess", m.Number); break;
+            case Move.Call m: j.WriteString("type", "callCoin"); j.WriteString("side", m.Side == CoinSide.Crown ? "crown" : "cap"); break;
             default: throw new ArgumentException("the server does this by itself");
         }
         j.WriteEndObject();

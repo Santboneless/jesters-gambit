@@ -122,21 +122,3 @@ function Ask({ what, game, names, onDone, onClose }: { what: Keepsake; game: Gam
     </Modal>
   );
 }
-
-const TOSS_MS = 950;
-/** The coin turns in the air, in the middle of the screen; how it falls has been decided before (engine: tossCoin). */
-export function CoinButton({ hurt, flying, onFly, onToss }: { /** What is at stake. */ hurt: number; flying: boolean; onFly: () => void; onToss: () => void }) {
-  useEffect(() => {
-    if (!flying) return;
-    const t = setTimeout(onToss, TOSS_MS);
-    return () => clearTimeout(t);
-  }, [flying]); // eslint-disable-line react-hooks/exhaustive-deps
-  return (
-    <>
-      <button className="after-round" disabled={flying} title={wordsOf(keepsake('coin'))} onClick={() => { play('dice'); if (reducedMotion()) onToss(); else onFly(); }}>
-        <Thing id="coin" /><span>Double or nothing: −{2 * hurt} or 0</span>
-      </button>
-      {flying && createPortal(<span className="toss" aria-hidden="true"><Thing id="coin" /></span>, document.body)}
-    </>
-  );
-}

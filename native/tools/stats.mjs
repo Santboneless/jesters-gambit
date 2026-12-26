@@ -17,9 +17,9 @@ function play(g) {
   const count = m.teams ? 4 : n;
   let s = boss ? createBattle(boss, 'Ana', any(2 ** 32), any(4)) : createGame({ players: Array.from({ length: count }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), config: createConfig({ playerCount: count, modifiers: m, rounds: 3 + any(8) }), seed: any(2 ** 32) });
   let winner = null;
-  for (let diced = false; ;) {
-    const battle = boss && battleState(boss, s.history, diced ? (s.duel?.winner ?? null) : null);
-    if (battle?.draw && !diced) { diced = true; s = battleDuel(s); continue; }
+  for (let drawn = false; ;) {
+    const battle = boss && battleState(boss, s.history, drawn ? (s.duel?.winner ?? null) : null);
+    if (battle?.draw && !drawn) { drawn = true; s = battleDuel(s); continue; }
     if (battle && battle.winner !== null) { winner = battle.winner; break; }
     if (s.phase === 'gameOver') { winner = gameWinner(s); break; }
     const id = currentPlayerId(s);

@@ -1,0 +1,325 @@
+// The stage the coin is tossed on (D-161): for a draw it lies over the table, for Double or Nothing (the Road) over
+// everything. How the coin moves is coin.ts. How it falls was decided before it is tossed, by the engine: skipping the
+// show, or loading the page again in the middle of it, changes nothing.
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import type { ReactNode } from 'react';
+import type { CoinSide, Toss } from '@wizard/game-engine';
+import './cointoss.css';
+import { COIN } from './art/coin.ts';
+import { reducedMotion, useTimers } from './art/motion.ts';
+import { Thing } from './art/thing.tsx';
+import { TOP, clicksOf, drawCoin, fallenAt, hangsAt, landsAt, sideAt, sides, tablePixels } from './coin.ts';
+import type { Fall } from './coin.ts';
+import { Modal } from './dialog.tsx';
+import { duckMusic, play } from './fx/audio.ts';
+import { bidSound, coinSound } from './fx/synth.ts';
+import { useKeys } from './keys.ts';
+
+export const SIDE_NAME: Record<CoinSide, string> = { crown: 'Crown', cap: 'Cap' };
+
+const pictures = new Map<CoinSide, string>();
+function picture(side: CoinSide): string {
+  let url = pictures.get(side);
+  if (!url) {
+    const c = Object.assign(document.createElement('canvas'), { width: COIN, height: COIN });
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(sides()[side]), COIN, COIN), 0, 0);
+    pictures.set(side, (url = c.toDataURL()));
+  }
+  return url;
+}
+/** One side of the coin, lying there. */
+export const CoinFace = ({ side }: { side: CoinSide }) => <img className="coin-face" src={picture(side)} alt="" draggable={false} />;
+
+let top = '';
+function tableTop(): string {
+  if (!top) {
+    const c = Object.assign(document.createElement('canvas'), { width: TOP.w, height: TOP.h });
+    c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(tablePixels()), TOP.w, TOP.h), 0, 0);
+    top = c.toDataURL();
+  }
+  return top;
+}
+
+// ---- the coin ----------------------------------------------------------------------------------------
+/** The picture it flies in, in its own large pixels: room above for the flight, and a little below for dust. */
+const W = 132;
+const H = 168;
+const GROUND = H - 12;
+type Speck = { x: number; y: number; vx: number; vy: number; from: number; life: number; size: number; colour: string };
+/** Dust from the table, or sparks. The same specks every time: nothing here has to be random. */
+const specks = (n: number, from: number, up: number, wide: number, colours: readonly string[]): Speck[] => Array.from({ length: n }, (_, i) => {
+  const r = (k: number) => (Math.sin((i + 1) * 12.9898 * k) * 43758.5453) % 1;
+  const side = i % 2 ? 1 : -1;
+  return { x: side * (3 + 5 * Math.abs(r(1))), y: 0, vx: side * wide * (0.35 + 0.65 * Math.abs(r(2))), vy: -up * (0.3 + 0.7 * Math.abs(r(3))), from, life: 340 + 300 * Math.abs(r(4)), size: 1 + Math.floor(3 * Math.abs(r(5))), colour: colours[i % colours.length]! };
+});
+const DUST = ['#8b8077', '#c8bb9b', '#5b4a4e'] as const;
+const GOLD = ['#fff2b0', '#f8d050', '#dc9b2a'] as const;
+/** Without animations the coin only waits this long before it shows how it fell. */
+const STILL_MS = 700;
+
+/**
+ * The coin itself. It waits, turning slowly, until there is a `fall`; `id` says which toss this is. `onSide`: which side
+ * is up while it hardly turns any more; `onBeat`: a heartbeat; `onFell`: it lies.
+ */
+function Coin({ fall, id, skip, onSide, onBeat, onLand, onFell }: {
+  fall: Fall | null; id: string | number; skip: boolean;
+  onSide?: (s: CoinSide | null) => void; onBeat?: (hard: boolean) => void; onLand?: () => void; onFell: () => void;
+}) {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const now = useRef({ skip, onSide, onBeat, onLand, onFell });
+  now.current = { skip, onSide, onBeat, onLand, onFell };
+  /** How far it was turned when it was tossed. */
+  const waited = useRef(0);
+  useEffect(() => {
+    const g = ref.current?.getContext('2d');
+    if (!g) return;
+    const img = g.createImageData(W, H);
+    const still = reducedMotion();
+    const begin = performance.now();
+    const f = fall && { ...fall, from: waited.current % (2 * Math.PI) };
+    const [lands, hangs, fell] = f ? [landsAt(f), hangsAt(f), fallenAt(f)] : [0, 0, 0];
+    const dust = f ? [...specks(14, lands, 34, 58, DUST), ...specks(6, lands + (f.long ? 340 : 200), 16, 30, DUST), ...specks(18, fell, 74, 96, GOLD), ...specks(12, fell, 22, 84, DUST)] : [];
+
+    // What happens at which moment. It is gone through with the clock, so a skipped show leaves no sounds behind.
+    const plan: [at: number, what: () => void][] = [];
+    let ended = false;
+    const end = () => { if (!ended) { ended = true; coinSound('coin-fell', f?.long ? 1 : 0.8); now.current.onSide?.(f!.result); now.current.onFell(); } };
+    if (f && !still) {
+      duckMusic(f.long ? 0.12 : 0.35, fell / 1000 + 0.4);
+      plan.push([f.long ? 300 : 90, () => coinSound('coin-up')], [lands, () => { coinSound('coin-land'); now.current.onLand?.(); }], [lands + (f.long ? 340 : 200), () => coinSound('coin-land', 0.4)]);
+      for (const at of clicksOf(f)) plan.push([at, () => coinSound('coin-click', 0.35 + (0.65 * (at - lands)) / (hangs - lands))]);
+      if (f.long) {
+        // A heart that beats faster and faster, and stands still when the coin does.
+        for (let at = 40, wait = 720; at < hangs - 120; at += wait, wait = Math.max(430, wait * 0.93)) { const hard = at > lands; plan.push([at, () => { bidSound('heart', hard ? 1 : 0.75); now.current.onBeat?.(hard); }]); }
+        plan.push([hangs, () => coinSound('coin-hang')]);
+      }
+      plan.sort((a, b) => a[0] - b[0]);
+    }
+
+    let frame = 0;
+    let shown: CoinSide | null = null;
+    const draw = (t: number) => {
+      drawCoin(img, W / 2, GROUND, f, t);
+      g.clearRect(0, 0, W, H);
+      const high = f ? Math.max(0, GROUND - lowest(img)) : 0;
+      g.fillStyle = `rgba(0, 0, 0, ${0.42 / (1 + high / 22)})`;
+      const wide = 24 / (1 + high / 60);
+      for (let y = -3; y <= 3; y++) { const half = Math.round(wide * Math.sqrt(1 - (y / 3.6) ** 2)); g.fillRect(W / 2 - half, GROUND + y + 1, 2 * half, 1); }
+      layer.putImageData(img, 0, 0);
+      g.drawImage(layer.canvas, 0, 0);
+      for (const s of dust) {
+        const k = (t - s.from) / s.life;
+        if (k <= 0 || k >= 1) continue;
+        const sec = (t - s.from) / 1000;
+        g.globalAlpha = 1 - k;
+        g.fillStyle = s.colour;
+        g.fillRect(Math.round(W / 2 + s.x + s.vx * sec * (1 - 0.4 * k)), Math.round(Math.min(GROUND + 2, GROUND + s.vy * sec + 150 * sec * sec)), s.size, s.size);
+      }
+      g.globalAlpha = 1;
+    };
+    const step = () => {
+      let t = performance.now() - begin;
+      if (!f) waited.current = t / 1100;
+      if (f && !ended && now.current.skip) t = Math.max(t, fell);
+      const at = f && now.current.skip && !ended ? fell : t;
+      while (plan.length && plan[0]![0] <= at) { const [, what] = plan.shift()!; if (!now.current.skip) what(); }
+      if (f && !ended) {
+        const side = sideAt(f, at);
+        if (side !== shown) { shown = side; now.current.onSide?.(side); }
+        if (at >= fell) { late = t - fell; end(); }
+      }
+      draw(f ? (ended ? t - late : t) : t);
+      frame = requestAnimationFrame(step);
+    };
+    /** After it was skipped, the knock and the sparks begin then. */
+    let late = 0;
+    const layer = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d')!;
+    // A window in the background draws nothing; the coin falls there all the same.
+    const sure = f ? setTimeout(end, still ? STILL_MS : fell + 700) : null;
+    if (still) {
+      draw(0);
+      if (f) setTimeout(() => { if (ref.current) draw(fell + 2000); }, STILL_MS);
+    } else step();
+    return () => { cancelAnimationFrame(frame); if (sure !== null) clearTimeout(sure); };
+  }, [id, !fall]); // eslint-disable-line react-hooks/exhaustive-deps
+  return <canvas ref={ref} width={W} height={H} aria-hidden="true" />;
+}
+/** The lowest row with something of the coin in it. */
+function lowest(img: ImageData): number {
+  const { data } = img;
+  for (let i = data.length - 1; i > 0; i -= 4) if (data[i]! > 120) return Math.floor(i / 4 / W) + 1;
+  return GROUND;
+}
+
+/** Coin and stage grow with the room there is: how large one of the coin's pixels is. */
+function useCoinSize(stage: { current: HTMLElement | null }) {
+  useLayoutEffect(() => {
+    const el = stage.current;
+    if (!el) return;
+    const size = () => {
+      const dpr = window.devicePixelRatio || 1;
+      const px = Math.min(el.clientHeight * 0.33, el.clientWidth * 0.27) / COIN;
+      el.style.setProperty('--px', `${Math.max(1, Math.round(Math.min(5, px) * dpr) / dpr)}px`);
+    };
+    size();
+    const ro = new ResizeObserver(size);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+}
+
+/** The coin between its two halves. What stands on the side that is up grows a little. */
+function Between({ left, right, near, fell, ...coin }: Omit<Parameters<typeof Coin>[0], 'onSide'> & { left: ReactNode; right: ReactNode; near: 'left' | 'right' | null; fell: boolean; onSide: (s: CoinSide | null) => void }) {
+  const state = (me: 'left' | 'right') => `coin-half ${me} ${near === me ? (fell ? 'won' : 'near') : near && fell ? 'lost' : ''}`;
+  return (
+    <div className="coin-row">
+      <div className={state('left')}>{left}</div>
+      <div className="coin-air"><img className="coin-table" src={tableTop()} alt="" draggable={false} /><Coin {...coin} /></div>
+      <div className={state('right')}>{right}</div>
+    </div>
+  );
+}
+
+/** Space, Enter or a click: the show is over. */
+function useSkip(on: boolean): [boolean, () => void] {
+  const [skip, setSkip] = useState(false);
+  useEffect(() => { if (!on) setSkip(false); }, [on]);
+  useKeys({ Space: () => setSkip(true), Enter: () => setSkip(true) }, { on });
+  return [skip && on, () => { if (on) setSkip(true); }];
+}
+
+// ---- a draw -------------------------------------------------------------------------------------------
+/** The scores of the last round can be read this long before the coin comes. */
+const SCORES_MS = 1500;
+/** How long it is there to see who is out, and who has won. */
+const FELL_MS = 1500;
+
+/**
+ * Which tosses this table has seen. The game may already be further: what comes after a toss waits until the coin lies.
+ * `ready`: the last trick is off the table. `null`: there is no coin to toss, or it is all over.
+ */
+export function useTosses(duel: { tosses: readonly Toss[]; winner: string | null } | null, ready: boolean): { at: number; open: boolean; next: () => void } | null {
+  // What was tossed before the page was opened isn't shown again.
+  const [seen, setSeen] = useState(duel?.tosses.length ?? 0);
+  const [open, setOpen] = useState(false);
+  const on = duel !== null && (duel.winner === null || seen < duel.tosses.length);
+  useEffect(() => {
+    if (!duel) { setSeen(0); setOpen(false); }
+  }, [!duel]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => {
+    if (!on || !ready || open) return;
+    const t = setTimeout(() => setOpen(true), SCORES_MS);
+    return () => clearTimeout(t);
+  }, [on, ready, open]);
+  return on ? { at: seen, open: open && ready, next: () => setSeen((n) => n + 1) } : null;
+}
+
+export type Half = readonly { id: string; name: string }[];
+/** `toss`: the one that is in the air or has just come down. Without it somebody has to call. */
+export function CoinDraw({ id, title, callers, others, toss, caller, last, what, prompt, onCall, locked, onDone, children }: {
+  id: number; title: string; callers: Half; others: Half; toss: Toss | null; caller: string;
+  /** This toss decided it: who has won. */
+  last: string | null;
+  /** What they win. */
+  what: string;
+  /** You (or whoever has the device) may call now. */
+  prompt: string | null;
+  onCall: (side: CoinSide) => void; locked: boolean; onDone: () => void;
+  children?: ReactNode;
+}) {
+  const stage = useRef<HTMLElement>(null);
+  useCoinSize(stage);
+  const later = useTimers();
+  const [side, setSide] = useState<CoinSide | null>(null);
+  const [fell, setFell] = useState(false);
+  useEffect(() => { setFell(false); setSide(null); }, [id, !toss]);
+  const [skip, onSkip] = useSkip(!!toss && !fell);
+  const other: CoinSide | null = toss && (toss.call === 'crown' ? 'cap' : 'crown');
+  const said = toss && toss.call === 'crown' ? 'left' : 'right'; // the callers stand on the left, whatever they call
+  const near = !toss || !side ? null : side === toss.call ? 'left' : 'right';
+  const list = (half: Half) => { const all = half.map((p) => p.name); return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`; };
+  const lost = toss && toss.result === toss.call ? others : callers;
+  const are = (half: Half) => (half.length > 1 || half[0]?.name === 'You' ? 'are' : 'is');
+  const news = !toss ? (prompt ?? `${caller} calls the coin…`)
+    : !fell ? `${caller} ${caller === 'You' ? 'call' : 'calls'}: ${SIDE_NAME[toss.call]}!`
+    : last ? `${SIDE_NAME[toss.result]}! ${last} ${last === 'You' || / and |^You /.test(last) ? 'win' : 'wins'} the ${what}.` : `${SIDE_NAME[toss.result]}! ${lost.length > 3 ? `${lost.length} players` : list(lost)} ${are(lost)} out.`;
+  const half = (people: Half, face: CoinSide | null) => (
+    <>
+      <span className="coin-side" data-side={face ?? ''}>{face ? <><CoinFace side={face} /><b>{SIDE_NAME[face]}</b></> : <i>?</i>}</span>
+      <ul className={people.length > 3 ? 'many' : ''}>{people.map((p) => <li key={p.id}>{p.name}</li>)}</ul>
+    </>
+  );
+  return (
+    <section className={`coin-stage draw ${toss ? (fell ? 'fell' : 'tossed') : 'waits'}`} ref={stage} aria-label="Coin toss" onClick={onSkip} data-said={said}>
+      <h3 className="coin-title">{title}</h3>
+      <Between left={half(callers, toss?.call ?? null)} right={half(others, other)} near={near} fell={fell} skip={skip}
+        id={toss ? id : -1 - id} fall={toss && { result: toss.result, long: false, way: (callers.length * 7 + id * 3 + title.length) % 4 }} onSide={setSide}
+        onFell={() => { setFell(true); play(last ? (last === 'You' || last.startsWith('You ') ? 'round-good' : 'chip') : 'chip', { delay: 120 }); later(onDone, FELL_MS); }} />
+      {/* Read out by the narrator, once the coin lies. */}
+      <p className="coin-news" aria-hidden="true">{news}</p>
+      <div className="row center coin-calls" role="group" aria-label="Call the coin">
+        {!toss && prompt && (['crown', 'cap'] as const).map((s) => (
+          <button key={s} data-side={s} disabled={locked} onClick={() => onCall(s)}><CoinFace side={s} />{SIDE_NAME[s]}</button>
+        ))}
+        {!toss && children}
+      </div>
+    </section>
+  );
+}
+
+// ---- Double or Nothing -----------------------------------------------------------------------------------
+/**
+ * All or nothing: first what is at stake, then the coin. `fall` comes as soon as it has been tossed. `after`: the life
+ * that is left with nothing, as it is, and with the double.
+ */
+export function CoinBet({ hurt, after, face, boss, giveUp, fall, onToss, onKeep, onDone }: {
+  hurt: number; after: { nothing: number; keep: number; double: number }; face: string; boss: string;
+  /** Without the coin it is over. */
+  giveUp: boolean;
+  fall: 'double' | 'nothing' | null; onToss: () => void; onKeep: () => void; onDone: () => void;
+}) {
+  const stage = useRef<HTMLDivElement>(null);
+  const dread = useRef<HTMLSpanElement>(null);
+  useCoinSize(stage);
+  const later = useTimers();
+  const [side, setSide] = useState<CoinSide | null>(null);
+  const [fell, setFell] = useState(false);
+  const [skip, onSkip] = useSkip(!!fall && !fell);
+  const near = side === 'crown' ? 'left' : side === 'cap' ? 'right' : null;
+  const good = fall === 'nothing';
+  const beat = (hard: boolean) => {
+    dread.current?.animate([{ opacity: 0.25 }, { opacity: hard ? 1 : 0.6, offset: 0.2 }, { opacity: 0.25 }], { duration: 400, easing: 'ease-out' });
+    stage.current?.querySelector('.coin-row')?.animate([{ transform: 'none' }, { transform: `scale(${hard ? 1.018 : 1.01})`, offset: 0.2 }, { transform: 'none' }], { duration: 380 });
+  };
+  const land = () => stage.current?.animate([0, 5, -4, 2, 0].map((y) => ({ transform: `translateY(${y}px)` })), { duration: 260 });
+  // Before the toss: a slow heart.
+  useEffect(() => {
+    if (fall || reducedMotion()) return;
+    const tick = () => { bidSound('heart', 0.6); beat(false); };
+    const first = setTimeout(tick, 350);
+    const t = setInterval(tick, 1250);
+    return () => { clearTimeout(first); clearInterval(t); };
+  }, [!fall]); // eslint-disable-line react-hooks/exhaustive-deps
+  const life = (n: number) => (n > 0 ? <><b>{n}</b> life left</> : <b>The end of your road</b>);
+  return (
+    <Modal className="coin-bet" labelledBy="bet-title" onClose={fall ? onSkip : onKeep}>
+      <div className={`coin-stage bet ${fall ? (fell ? `fell ${good ? 'good' : 'bad'}` : 'tossed') : 'waits'}`} ref={stage} onClick={onSkip}>
+        <span className="coin-dread" ref={dread} aria-hidden="true" />
+        <h3 className="coin-title" id="bet-title">{fell ? (good ? 'Nothing!' : 'Double!') : 'Double or nothing'}</h3>
+        <Between near={near} fell={fell} skip={skip} id={fall ? 1 : 0} fall={fall && { result: good ? 'crown' : 'cap', long: true, way: (hurt * 7 + after.keep * 3) % 4 }} onSide={setSide} onBeat={beat} onLand={land}
+          onFell={() => {
+            setFell(true);
+            if (good) { play('coins', { delay: 60 }); play('round-good', { delay: 160 }); } else { play('round-bad', { delay: 160 }); land(); }
+            later(onDone, reducedMotion() ? 2200 : 1900);
+          }}
+          left={<><span className="bet-who"><Thing id="heart" /></span><b className="bet-sum good">0</b><span className="bet-life">{life(after.nothing)}</span><span className="bet-side"><CoinFace side="crown" />Crown</span></>}
+          right={<><span className="bet-who"><img src={face} alt="" draggable={false} /></span><b className="bet-sum bad">−{2 * hurt}</b><span className="bet-life">{life(after.double)}</span><span className="bet-side"><CoinFace side="cap" />Cap</span></>} />
+        <p className="coin-news" role="status">{!fall ? <>{boss} has hit you for <b>{hurt}</b>. Dare to toss for it?</> : !fell ? ' ' : good ? 'The coin is on your side.' : 'The coin has no heart.'}</p>
+        <div className="row center coin-calls">
+          {!fall && <button className="primary" data-autofocus onClick={() => { play('select'); onToss(); }}>Toss the coin</button>}
+          {!fall && <button className={giveUp ? 'danger' : ''} onClick={onKeep}>{giveUp ? 'Not yet' : `Keep the −${hurt}`}</button>}
+        </div>
+      </div>
+    </Modal>
+  );
+}

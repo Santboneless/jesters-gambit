@@ -51,8 +51,9 @@ import {
   gameMetrics,
   getExtremeView,
   getPlayerView,
+  withDuel,
 } from '@wizard/game-engine';
-import type { Action, BotLevel, EngineError, ExtremeAction, ExtremeState, GameMetrics, GameState, Suit } from '@wizard/game-engine';
+import type { Action, BotLevel, EngineError, ExtremeAction, ExtremeState, GameMetrics, GameState, Player, Suit } from '@wizard/game-engine';
 import {
   CHAT_BURST,
   CHAT_HISTORY,
@@ -264,6 +265,13 @@ function extremeDelay(g: ExtremeState): number {
 const extremeKey = (g: ExtremeState, id: string | null) =>
   `x|${g.round}|${g.phase}|${id}|${g.currentTrick.length}|${Object.values(g.tricksWon).reduce((a, b) => a + b, 0)}`;
 
+/** A game saved before ties were settled with the coin (D-161), when there were dice for it: whoever was still tied tosses now. */
+function tossed(g: GameState): GameState {
+  const duel = g.duel as (GameState['duel'] & { rolls?: unknown }) | null | undefined;
+  if (!duel || duel.tosses) return { ...g, duel: duel ?? null };
+  return g.phase === 'duel' ? withDuel(g, duel.players) : { ...g, duel: { players: duel.players, callers: [], others: [], tosses: [], winner: duel.winner } };
+}
+
 /**
  * What is wrong with a saved room, or null (FIX-13). Tries once what the server is going to do with it: show everybody
  * the game, deal the next round, let a bot move. Damage that shows only then would stop the server, in a timer.
@@ -397,7 +405,7 @@ export class RoomManager {
         hostId: snap.hostId,
         status: snap.status,
         settings: { ...DEFAULT_SETTINGS, ...snap.settings },
-        game: snap.game ? (isExtreme(snap.game) ? snap.game : { ...snap.game, duel: snap.game.duel ?? null }) : null,
+        game: snap.game ? (isExtreme(snap.game) ? snap.game : tossed(snap.game)) : null,
         gameId: snap.gameId ?? null,
         seats: snap.seats.map((s) => ({
           ...s,
@@ -779,7 +787,7 @@ export class RoomManager {
   /** Creates the room's game and puts the room into it. Throws if the settings don't fit the number of players. */
   private deal(room: Room): void {
     const n = room.seats.length;
-    const players = room.seats.map((s) => ({ id: s.id, name: s.name }));
+    const players = room.seats.map((s): Player => ({ id: s.id, name: s.name, ...(s.bot ? { bot: true } : {}) }));
     const seed = randomInt(2 ** 32);
     // Rooms saved by an older server may miss newer settings.
     const o = { ...DEFAULT_SETTINGS, ...room.settings };
@@ -934,7 +942,7 @@ export class RoomManager {
       this.log(`[${room.code}] bot move failed for ${seat.name}: ${result ? result.error.code : 'no move'}`);
       return;
     }
-    // A bot plays for them, or moved for them because their time was up. The dice after the last round are luck, not play.
+    // A bot plays for them, or moved for them because their time was up. The coin after the last round is luck, not play.
     if (!seat.bot && g.phase !== 'duel' && !seat.botRounds.includes(g.round)) seat.botRounds.push(g.round);
     if (late) {
       seat.misses += 1;
@@ -1525,7 +1533,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
         }
       }
       else if (a.type === 'play' && isStr(a.cardId, 10)) action = { type: 'play', cardId: a.cardId };
-      else if (a.type === 'duelGuess' && typeof a.guess === 'number') action = { type: 'duelGuess', guess: a.guess };
+      else if (a.type === 'callCoin' && (a.side === 'crown' || a.side === 'cap')) action = { type: 'callCoin', side: a.side };
       else if (a.type === 'adjustBid' && isStr(a.target, 40) && typeof a.delta === 'number') action = { type: 'adjustBid', target: a.target, delta: a.delta };
       else if (a.type === 'skipAdjust') action = { type: 'skipAdjust' };
       // Sealed Fate (EX1)

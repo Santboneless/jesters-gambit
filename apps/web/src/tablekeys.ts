@@ -6,9 +6,9 @@ import { choose, nearest, onArrows, ready, useKeys, usingKeyboard } from './keys
 import type { Arrow } from './keys.ts';
 
 /** Everything that can be a move, what matters most first. The arrows start at the first of these that is there. */
-const MOVES = ['.duel-picks button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.power', '.coach-next'];
+const MOVES = ['.coin-calls button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.power', '.coach-next'];
 /** Buttons side by side. */
-const ROW = '.duel-picks, .xpick, .sb-row, .row, .hand, .powers';
+const ROW = '.coin-calls, .xpick, .sb-row, .row, .hand, .powers';
 /** Two digits typed within this time are one number (12). */
 const TYPING_MS = 900;
 
@@ -45,7 +45,7 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
   };
 
   const typed = useRef({ text: '', at: 0 });
-  /** Bids and the numbers of the die by what is on them, everything else counted from the left. */
+  /** Bids by what is on them, everything else counted from the left. */
   const byNumber = (text: string): HTMLElement | undefined => {
     const picks = main();
     if (!picks.length || picks[0]!.matches('.table-overlay *, .coach-next')) return undefined;

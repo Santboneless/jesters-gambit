@@ -221,7 +221,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
   const goal = pressing && beat && 'by' in beat ? beat.move : null;
   /** The table's answer to the hand. Anything else (somebody else pressed) does nothing. */
   const act = (a: ClientAction | ExtremeBotMove | { type: 'startNextRound' }) => {
-    if (goal && a.type !== 'startNextRound' && a.type !== 'chooseTrump' && a.type !== 'duelGuess' && sameMove(goal, moveOf(a) as LessonMove)) doIt();
+    if (goal && a.type !== 'startNextRound' && a.type !== 'chooseTrump' && a.type !== 'callCoin' && sameMove(goal, moveOf(a) as LessonMove)) doIt();
   };
   const find = !pressing || !beat ? null
     : 'take' in beat ? [`.example .offer[data-id="${beat.take}"]`]
@@ -257,7 +257,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
     table = <ExtremeTable view={getExtremeView(game, YOU_ID)} onAction={act} coach={coach} example={tools} error={null} menu={menu} roundOverExtra={foot} />;
   } else if (show.boss) {
     table = (
-      <BattleView boss={inCostume(bossAt(bossById(show.boss), 'medium'), activeLook())} level="medium" id="example" game={game} dice={false} error={null} onAction={act} onNextRound={() => {}} menu={menu}
+      <BattleView boss={inCostume(bossAt(bossById(show.boss), 'medium'), activeLook())} level="medium" id="example" game={game} drawn={false} error={null} onAction={act} onNextRound={() => {}} menu={menu}
         end={null} onRules={() => {}} coach={coach} example={tools} foot={foot} />
     );
   } else table = <GameTable view={getPlayerView(game, YOU_ID)} onAction={act} coach={coach} example={tools} menu={menu} roundOverExtra={foot} />;

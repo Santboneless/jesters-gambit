@@ -42,7 +42,7 @@ Run what your change can break: `npm test`, and the browser tests of the screens
 | `npm run test:e2e:all` | The same in Firefox and Safari's engine too | 20 min |
 | `npm run test:native` | C# against TypeScript, move by move (.NET 8) | 2 min |
 | `node native/tools/share.mjs && git diff --exit-code native` | Are the shared texts up to date? | 5 s |
-| `native/Tests/robot.txt` | The C# game plays itself and takes 66 pictures ([NATIVE.md](docs/NATIVE.md)) | 5 min |
+| `native/Tests/robot.txt` | The C# game plays itself and takes 75 pictures ([NATIVE.md](docs/NATIVE.md)) | 5 min |
 
 - **Look at it.** After a change on the screen take pictures at 1366 × 768, 1366 × 625 (what a browser's bars leave of it) and 844 × 390 with touch (phones play on their side, D-141), in both themes, and look at them yourself before you say that it works.
 - A new browser test skips the animations (`SKIP` in `e2e/speed.ts`), unless it is about one. It gets the tag `@quick` only if it is the first for a new part of the game and takes less than 6 seconds: all of them together stay under a minute.

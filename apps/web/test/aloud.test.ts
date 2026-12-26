@@ -1,7 +1,7 @@
 // What a screen reader says at the table (D-144): every card, bid and trick once, nothing hidden, and few words.
 import { describe, test } from 'node:test';
 import assert from 'node:assert/strict';
-import { applyAction, applyExtremeAction, chooseBotMove, chooseExtremeBotMove, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, extremeCurrentPlayer, getExtremeView, getPlayerView } from '@wizard/game-engine';
+import { applyAction, applyExtremeAction, chooseBotMove, chooseExtremeBotMove, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, extremeCurrentPlayer, getExtremeView, getPlayerView, withDuel } from '@wizard/game-engine';
 import type { ExtremeAction, Modifiers, PlayerView } from '@wizard/game-engine';
 import { cardWord, handWords, happened, result, sealsHappened, yourTurn, yourTurnWithSeals } from '../src/aloud.ts';
 import type { Names } from '../src/aloud.ts';
@@ -85,6 +85,25 @@ describe('your turn', () => {
     assert.match(yourTurn(v, NAMES, 1), / 1 is not allowed\.$/);
     assert.ok(!/not allowed/.test(yourTurn(v, NAMES, -2)));
   });
+});
+
+test('a tie: who is in it, every toss once, and what you may do', () => {
+  const seen = (seat: number, tosses: number) => {
+    let g = createGame({ players: PLAYERS, config: createConfig({ playerCount: 4, rounds: 6 }), seed: 3 });
+    const before = getPlayerView(g, `p${seat}`);
+    g = withDuel(g, ['p0', 'p1']);
+    const all = [before, getPlayerView(g, `p${seat}`)];
+    for (let i = 0; i < tosses; i++) { const r = applyAction(g, { type: 'callCoin', playerId: 'p0', side: 'crown' }); assert.ok(r.ok); g = r.state; all.push(getPlayerView(g, `p${seat}`)); }
+    return all;
+  };
+  const [playing, tie, over] = seen(0, 1) as [PlayerView, PlayerView, PlayerView];
+  assert.ok(happened(playing, tie, NAMES).endsWith('A tie for first place between you and Ben: the coin decides.'));
+  assert.equal(yourTurn(tie, NAMES, null), 'Your turn: call the coin, crown or cap.');
+  const { result: up } = over.duel!.tosses[0]!;
+  assert.equal(happened(tie, over, NAMES), `You call crown, and it is ${up}: ${up === 'crown' ? 'Ben is' : 'you are'} out.`);
+  assert.equal(happened(over, over, NAMES), '');
+  const [, other, end] = seen(2, 1) as [PlayerView, PlayerView, PlayerView];
+  assert.equal(happened(other, end, NAMES), `Ana calls crown, and it is ${up}: ${up === 'crown' ? 'Ben' : 'Ana'} is out.`);
 });
 
 test('the result: your bid, what it brought, and everybody\'s points', () => {

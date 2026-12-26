@@ -497,37 +497,6 @@ button.bid { min-width: 48px; font-size: 24px; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red); font-weight: 700; }
 
-.duel {
-  display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 14px 18px; max-width: 640px;
-  background: rgba(29, 22, 34, 0.07); border: 3px solid var(--ink); box-shadow: 0 4px 0 rgba(29, 22, 34, 0.25);
-}
-.duel p { margin: 0; }
-.duel-title { margin: 0; font-size: 30px; letter-spacing: 0.1em; text-transform: uppercase; color: var(--crimson-dark); }
-.duel-who { font-size: 20px; font-weight: 700; }
-.duel-row { display: flex; align-items: center; justify-content: center; gap: 18px 28px; flex-wrap: wrap; }
-.d20 {
-  position: relative; width: 108px; height: 120px; display: flex; align-items: center; justify-content: center; flex: none;
-}
-.d20 svg { position: absolute; inset: 0; width: 100%; height: 100%; }
-.d20 span {
-  position: relative; padding-top: 6px; font-size: 34px; font-weight: 700; color: var(--ink);
-}
-.d20.rolling { animation: d20-tumble 0.35s linear infinite; }
-.d20.hit { animation: d20-hit 0.6s ease-out 2; }
-.duel-guesses { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; min-width: 180px; }
-.duel-guesses li { display: flex; justify-content: space-between; gap: 16px; padding: 2px 8px; font-size: 20px; border: 2px solid transparent; }
-.duel-guesses li.active { border-color: var(--crimson-dark); }
-.duel-guesses li.won { background: var(--gold); border-color: var(--ink); }
-.duel-guess { font-weight: 700; min-width: 2ch; text-align: right; }
-.duel-news { font-size: 20px; font-weight: 700; text-align: center; }
-.duel-top { flex: 0 1 auto; min-height: 0; width: 100%; overflow-y: auto; display: flex; flex-direction: column; align-items: center; gap: 10px; }
-.duel-top > * { flex: none; }
-.duel > :not(.duel-top) { flex: none; }
-.duel.many .duel-guesses { grid-template-columns: repeat(2, minmax(0, auto)); gap: 2px 12px; }
-.duel-picks.later { display: none; }
-.duel-picks { display: grid; grid-template-columns: repeat(10, minmax(0, 48px)); gap: 6px; justify-content: center; }
-.duel-picks button.bid { min-width: 0; padding: 6px 0; font-size: 20px; }
-.duel-past { font-size: 16px; }
 
 .sheet-wrap { width: 100%; min-width: 0; display: flex; flex-direction: column; align-items: center; gap: 6px; }
 .modal .sheet-box { max-height: calc(60 * var(--vh) / var(--page, 1)); }
@@ -589,24 +558,10 @@ button.bid { min-width: 48px; font-size: 24px; }
   .cardbtn { zoom: 0.54; }
   .showcase .cardwrap { zoom: 0.42; }
   .sheet { font-size: 16px; }
-  .duel { padding: 10px 8px; }
-  .duel-picks { grid-template-columns: repeat(5, 48px); }
-  .d20 { width: 86px; height: 96px; }
-  .d20 span { padding-top: 4px; font-size: 27px; }
   .sheet th, .sheet td { padding: 3px 6px; }
 }
 
 /* ---- animations ---------------------------------------------------------------------- */
-@keyframes d20-tumble {
-  0% { transform: rotate(0) translateY(0); }
-  25% { transform: rotate(14deg) translateY(-8px); }
-  50% { transform: rotate(-6deg) translateY(0); }
-  75% { transform: rotate(-16deg) translateY(-6px); }
-  100% { transform: rotate(0) translateY(0); }
-}
-@keyframes d20-hit {
-  50% { transform: scale(1.18); filter: brightness(1.25); }
-}
 @keyframes card-in {
   from { opacity: 0; transform: translateY(46px) scale(0.8) rotate(-7deg); }
   to { opacity: 1; transform: none; }
@@ -697,7 +652,7 @@ h2.ribbon {
 
 @media (prefers-reduced-motion: reduce) {
   .trick figure, .trick-cards.sweep figure, .trick figure.won .cardwrap, .hand.dealing .cardbtn,
-  .trump-card, .trump-empty, .summary tbody tr, .shield-frame.counting .shield-svg, .delta, .d20.rolling, .d20.hit {
+  .trump-card, .trump-empty, .summary tbody tr, .shield-frame.counting .shield-svg, .delta {
     animation: none !important;
   }
   .herald, h2.ribbon { animation: none; }
@@ -1298,24 +1253,6 @@ body.game-screen .tower { display: none; }
   .coach-end .table-overlay { margin-bottom: 72px; }
 }
 @media (max-width: 360px) and (min-height: 521px) and (max-aspect-ratio: 1299/1000) { .coach-end .table-overlay { margin-bottom: 116px; } }
-/* The dice duel: never higher than the room between the top bar and the hand. Where that is not enough, the names scroll and the
-   numbers stay in sight. The round's results lie above it only where they fit whole: else they wrap into a second column, out of sight. */
-.table.game.has-duel { --bar-h: auto; grid-template-rows: auto minmax(0, 1fr) minmax(0, auto) auto; }
-.table.game.has-banner.has-duel { grid-template-rows: auto auto minmax(0, 1fr) minmax(0, auto) auto; }
-.has-duel > .actionbar { grid-template-rows: auto minmax(0, 1fr); align-self: stretch; min-height: 0; }
-.has-duel .action-main { flex-flow: column nowrap; align-items: center; align-self: stretch; min-height: 0; }
-.has-duel .action-main > .duel { flex: 0 1 auto; min-height: 0; width: 640px; max-width: 100%; padding-top: 0; background: none; border: none; box-shadow: none; } /* the panel is its frame */
-.has-duel .action-main > :is(h2, p) { flex: none; }
-.has-duel:has(.duel.many) > .hand.dock { display: none; } /* it is empty */
-.has-duel > .table-overlay { display: flex; flex-flow: column wrap; justify-content: center; align-content: flex-start; column-gap: 40px; overflow: hidden; }
-.has-duel > .table-overlay::before { content: ''; width: 100%; height: 1px; margin-bottom: -1px; }
-.has-duel > .table-overlay > .overlay-panel { flex: none; margin-inline: auto; max-height: none; }
-/* On big screens the table and the plates stay as they were; the panel lies over them. */
-@media (min-width: 700px) and (min-height: 521px) { .table.game.has-duel > .arena { grid-row: -4 / -2; } }
-@media (min-width: 700px) and (min-height: 521px) and (max-height: 700px) {
-  .has-duel > .hand.dock { min-height: 40px; }
-  .duel.many :is(.duel-title, .duel-who, .d20:not(.rolling, .hit)) { display: none; }
-}
 /* The shaking table and leaping characters must not make a scroll bar appear for a moment. */
 body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16px; }
 /* WebKit (Safari) has no such margin and would cut the room off before it reaches the frame: there the frame itself cuts (D-113). */
@@ -1638,19 +1575,19 @@ h2.ribbon.made { background: #2f6b2f; }
   align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */
 }
 /* As far as the top bar and no further (D-127). What is higher than that gets the room of the turn wheel and of the place for
-   your card (`tight`, useBarOverflow in shell.tsx), and then it scrolls. The lessons and the dice duel have rules of their own. */
-.table.game:not(.has-coach, .has-duel) > .actionbar {
+   your card (`tight`, useBarOverflow in shell.tsx), and then it scrolls. The lessons have rules of their own. */
+.table.game:not(.has-coach) > .actionbar {
   grid-template-rows: var(--wheel-h) minmax(calc(var(--line-h) + var(--more-h)), 1fr); max-height: calc(100% - var(--words-b, 0px));
 }
-.table.game.apart:not(.has-coach, .has-duel) > .actionbar { grid-row: -4 / -2; max-height: 100%; }
-.table.game:not(.has-coach, .has-duel) > .actionbar.tight { grid-template-rows: 0 minmax(calc(var(--line-h) + var(--more-h)), 1fr); margin-bottom: 0; max-height: 100%; }
+.table.game.apart:not(.has-coach) > .actionbar { grid-row: -4 / -2; max-height: 100%; }
+.table.game:not(.has-coach) > .actionbar.tight { grid-template-rows: 0 minmax(calc(var(--line-h) + var(--more-h)), 1fr); margin-bottom: 0; max-height: 100%; }
 .actionbar.tight .wheel-slot, .wheel-away .wheel-slot { visibility: hidden; }
-.table.game:not(.has-coach, .has-duel) > .actionbar > .action-main { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.table.game:not(.has-coach) > .actionbar > .action-main { max-height: 100%; overflow-y: auto; overscroll-behavior: contain; }
 /* The question, the panel and the bids lie below each other, and only the panel gives way. */
-.table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) { flex-flow: column nowrap; justify-content: flex-start; align-items: center; padding-bottom: 6px; }
-.table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) > * { flex: 0 0 auto; }
-.table.game:not(.has-coach, .has-duel) .action-main > :is(.side-bet, .de-panel, .xpredict) { flex: 0 1 auto; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; }
-.table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel, .xpredict) { min-height: 76px; }
+.table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) { flex-flow: column nowrap; justify-content: flex-start; align-items: center; padding-bottom: 6px; }
+.table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel, .xpredict)) > * { flex: 0 0 auto; }
+.table.game:not(.has-coach) .action-main > :is(.side-bet, .de-panel, .xpredict) { flex: 0 1 auto; max-width: 100%; overflow-y: auto; overscroll-behavior: contain; }
+.table.game:not(.has-coach) .tight .action-main > :is(.side-bet, .de-panel, .xpredict) { min-height: 76px; }
 /* A box that scrolls fades where it goes on (moreHints in shell.tsx). */
 :is(.side-bet, .de-panel, .xpredict, .overlay-body) { --up: #000; --down: #000; }
 :is(.side-bet, .de-panel, .xpredict, .overlay-body):is(.more-up, .more-down) {
@@ -1863,7 +1800,6 @@ h2.ribbon.made { background: #2f6b2f; }
   .has-coach .bid-meter :is(.bid-verdict, .sep:nth-last-child(2)) { display: none; }
   .has-coach.extreme .topbar .mod-badges { order: 1; }
   .has-coach .topbar:has(.team-strip) .mod-badges { display: none; } /* the two teams say it */
-  .table.game.has-coach.has-duel, .table.game.has-duel { --bar-h: auto; }
   .actionbar { grid-template-columns: minmax(0, 1fr); gap: 0; }
   .action-main { grid-column: 1 !important; gap: 4px; }
   .action-main > h2 { flex: 0 0 100%; min-height: 26px; display: block; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
@@ -2025,51 +1961,6 @@ h2.ribbon.made { background: #2f6b2f; }
   :is(.two-rows, .extreme.has-coach) .xpick-name { align-self: start; }
   :is(.two-rows, .extreme.has-coach) .xpick-name .suit-word { display: none; }
   :is(.two-rows, .extreme.has-coach) .xcount { min-width: 30px; padding-top: 20px; line-height: 20px; text-align: center; }
-}
-
-/* ---- the dice duel on small screens (D-128) ---- */
-@media (max-width: 699px), (max-height: 520px) {
-  /* The dice duel takes the room of the table and of your hand, which is empty. The numbers are at the lower edge and stay there. */
-  .has-duel > .hand.dock, .has-duel > .table-overlay { display: none; }
-  .has-duel .action-main { gap: 2px; padding: 4px; }
-  .has-duel .action-main > .duel { padding: 6px; gap: 6px; }
-  .duel-top { gap: 4px; }
-  .duel-title { font-size: 22px; line-height: 1.1; }
-  .duel-who { display: none; } /* they are named beside the die */
-  .duel-row { flex-wrap: nowrap; gap: 14px; max-width: 100%; } /* a long name gets shorter, the die stays whole */
-  .d20 { width: 72px; height: 80px; }
-  .d20 span { font-size: 24px; }
-  .duel-guesses { gap: 2px; min-width: 150px; grid-template-columns: minmax(0, 1fr); }
-  .duel-guesses li { gap: 8px; padding: 0 6px; font-size: 17px; }
-  .duel-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-  .duel-news { font-size: 16px; line-height: 1.2; }
-  .duel-past { order: 1; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 14px; }
-  .duel-picks, .duel-picks.later { order: 2; display: grid; width: 100%; grid-template-columns: repeat(5, minmax(0, 56px)); gap: 5px; }
-  .duel-picks.later { visibility: hidden; }
-  .duel-picks button.bid { min-height: 40px; padding: 0; }
-  /* No plates that look out from behind the panel by half. */
-  .has-duel > .arena { container-type: size; }
-  @container (max-height: 60px) { .has-duel .seats { visibility: hidden; } }
-  @container (max-height: 106px) { :is(.seats-marked, .seats-chaos, .seats-blind, .many-players).has-duel .seats { visibility: hidden; } }
-  /* A tie of teams: up to 12 players. */
-  .has-duel:has(.duel.many) .topbar :is(.bid-meter, .mod-badges) { display: none; }
-  .has-banner .duel-title, .duel.many .duel-title, .duel.many .d20 { display: none; }
-  .duel.many .d20.rolling, .duel.many .d20.hit { display: flex; position: absolute; z-index: 1; }
-  .duel.many .duel-top { min-height: 48px; }
-  .duel.many .duel-row, .duel.many .duel-guesses { width: 100%; }
-  .duel.many .duel-guesses { grid-template-columns: repeat(2, minmax(0, 1fr)); min-width: 0; gap: 0 6px; }
-  .duel.many li { min-width: 0; padding: 0 4px; font-size: 15px; }
-  .duel.many .duel-news { font-size: 14px; flex: 0 1 auto; min-height: 20px; overflow-y: auto; }
-  .duel.many .duel-picks { grid-template-columns: repeat(7, minmax(0, 48px)); gap: 4px; }
-}
-/* Phones on their side: the die and the names at the left, what to do at the right. */
-@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
-  .has-duel .action-main > .duel { width: 780px; display: grid; grid-template: minmax(0, 1fr) auto auto / minmax(0, auto) minmax(0, 1fr); gap: 4px 14px; }
-  .duel-top { grid-area: 1 / 1 / -1 / 2; max-height: 100%; align-self: center; }
-  .duel-news { grid-area: 1 / 2; align-self: center; min-height: 0; max-height: 100%; overflow-y: auto; }
-  .duel-past { grid-area: 2 / 2; justify-self: center; }
-  .duel .duel-picks, .duel.many .duel-picks { grid-area: 3 / 2; grid-template-columns: repeat(10, minmax(0, 56px)); }
-  .has-duel .action-main > .duel.many { grid-template-columns: minmax(0, 300px) minmax(0, 1fr); }
 }
 
 /* Everything that moves on the game screen stays still with "reduce motion". */
