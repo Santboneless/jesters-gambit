@@ -1,0 +1,495 @@
+// The achievements on the screen (achievements.tsx, D-131), the card backs they bring (covers.ts, D-133), the days in a row
+// (D-130) and the trick that decided a game (replay.tsx, D-136). What they are, and when somebody has one, is decided in the
+// engine (Achievements.cs, Streak.cs, TurningPoint.cs); here they are kept in the save file and shown. The signs and the backs
+// are the browser's, taken over by tools/badges.mjs.
+using System.IO.Compression;
+using System.Text.Json;
+
+namespace JestersGambit.Desktop;
+using Engine;
+using static Draw;
+
+/// <summary>What a game has brought: achievements, and the card backs that came with them or with a boss.</summary>
+public sealed record News(string[] Ids, Earnable[] Covers) {
+    public static readonly News None = new([], []);
+    public bool Any => Ids.Length > 0 || Covers.Length > 0;
+}
+
+public static class Honours {
+    const string Key = "jg-achievements", BackKey = "jg-back", OldDays = "jg-daily", OldRun = "jg-bossrun";
+    /// <summary>The backs there are. (The browser also has tablecloths: the room of this version is painted beforehand.)</summary>
+    public static readonly Earnable[] Backs = [.. Achieved.Covers.Where(c => c.Kind == "back")];
+
+    // ---- what is saved elsewhere ----------------------------------------------------------------------
+    static JsonElement? Part(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
+    /// <summary>What the statistics, the story, the daily deal and the Road prove.</summary>
+    public static Past Past(App app) {
+        var (days, runs) = (DailyDeal.Load(app), RoadWay.Load(app));
+        // The most bosses in one run, also from the time before there were four roads.
+        int run = Math.Max(runs.Run?.Bosses ?? 0, runs.Best.Values.Select(b => b.Bosses).DefaultIfEmpty(0).Max());
+        try {
+            using var doc = JsonDocument.Parse(app.Save[OldRun] ?? "{}");
+            if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(Difficulty.Medium).Bosses));
+        } catch (JsonException) { }
+        return new(Stats.Read(app.Save[Counter.Key]), app.Save.Story.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
+            [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, [.. runs.Best.Where(b => b.Value.Bosses == Road.Plan(b.Key).Bosses).Select(b => b.Key)]);
+    }
+    /// <summary>The days that were played, with those that only the lists of games know: today's, and the one from before the days had four rounds.</summary>
+    static PlayedDays Played(App app, SortedDictionary<string, SavedDay> days) => PlayedDays.Read(app.Save[PlayedDays.Key]).With(Daily.ReadDays(app.Save[OldDays])).With(days);
+    static Streak StreakOf(App app, SortedDictionary<string, SavedDay> days) => Played(app, days).On(Daily.DayToPlay(days, app.Today()));
+    /// <summary>Days in a row with the daily deal, as of now, and the longest streak.</summary>
+    public static Streak StreakNow(App app) => StreakOf(app, DailyDeal.Load(app));
+    /// <summary>The same for the day of a deal that has just been played.</summary>
+    public static Streak StreakWith(App app, string date) => PlayedDays.Read(app.Save[PlayedDays.Key]).With(Daily.ReadDays(app.Save[OldDays])).With(DailyDeal.Load(app)).With([new(date, new([], 0, new(0, 0, 0)))]).On(date);
+    /// <summary>Before the days are saved: the list of games may be about to forget its oldest one, this one keeps it.</summary>
+    public static void KeepDays(App app, SortedDictionary<string, SavedDay> days) {
+        var played = Played(app, DailyDeal.Load(app)).With(days).Text();
+        if (played != (app.Save[PlayedDays.Key] ?? "{}")) app.Save[PlayedDays.Key] = played;
+    }
+
+    public const float SharedHeight = 60;
+    /// <summary>The text for the group chat as it will be copied, in two lines; the signs for the rounds are drawn, because these letters have none.</summary>
+    public static void ShowShared(Draw d, Flow f, string text) {
+        const float size = 19;
+        var lines = text.Split('\n');
+        void Say(string t) => f.Add(d.Width(t, size), 24, (x, y) => d.Text(t, x, y + 12, size, Ink));
+        Say($"{lines[0]} · {lines[1]}");
+        f.Break();
+        var bids = lines[2];
+        int signs = bids.TakeWhile(c => c is '✅' or '❌').Count();
+        if (signs > 0) f.Add(signs * 22, 24, (x, y) => { for (int i = 0; i < signs; i++) Mark(d, x + i * 22, y + 3, bids[i] == '✅'); });
+        Say(string.Join(" · ", lines[2..].Select((l, i) => i == 0 ? l[signs..].Trim() : l)));
+        f.Break();
+    }
+    /// <summary>A round whose bid came true, or didn't: a tick on green, a cross on red.</summary>
+    static void Mark(Draw d, float x, float y, bool good) {
+        d.Sheet(new(x, y, 18, 18), good ? Green : Red, 2, 0);
+        if (good) for (int i = 0; i < 9; i++) d.Fill(x + 4 + i, y + (i < 3 ? 8 + i : 14 - i), 2, 3, White);
+        else for (int i = 0; i < 9; i++) { d.Fill(x + 4 + i, y + 4 + i, 2, 2, White); d.Fill(x + 4 + i, y + 12 - i, 2, 2, White); }
+    }
+
+    // ---- what is kept ---------------------------------------------------------------------------------
+    /// <summary>With what older saves prove. Once before the first table, so that it is never taken for something a game brought.</summary>
+    public static Achieved Load(App app) => Load(app, Past(app));
+    static Achieved Load(App app, Past past) {
+        var before = Achieved.Read(app.Save[Key]);
+        var after = before.CatchUp(past);
+        if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text();
+        return after;
+    }
+    /// <summary>At the start: what is yours already, and the card back you chose last time.</summary>
+    public static void Start(App app) { Load(app); app.Draw.OwnBack = Chosen(app); }
+
+    /// <summary>Looks at a table, as often as you like: what it proves is written down, and what is new is said in a moment that suits.</summary>
+    public static void Look(App app, TableSeen seen) => Look(app, seen.Id, a => a.Witness(seen, Past(app)));
+    public static void Look(App app, SealedSeen seen) => Look(app, seen.Id, a => a.Witness(seen, Past(app)));
+    static void Look(App app, string game, Func<Achieved, Achieved> witness) {
+        var before = Achieved.Read(app.Save[Key]);
+        var after = witness(before);
+        if (ReferenceEquals(after, before)) return;
+        app.Save[Key] = after.Text();
+        foreach (var id in after.Ids(game)) if (!before.Has(id)) waiting.Enqueue(id);
+    }
+    /// <summary>What this game has brought. `beaten`: a boss of the story that fell in it for the first time.</summary>
+    public static News Of(App app, string game, string? beaten = null) {
+        var ids = Achieved.Read(app.Save[Key]).Ids(game);
+        return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Where(c => c.Kind == "back")]);
+    }
+
+    // ---- card backs -----------------------------------------------------------------------------------
+    static string[] Beaten(App app) => [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)];
+    public static bool Yours(App app, Earnable c) => c.Boss is { } b ? app.Save.Story[b].Beaten : Load(app).Has(c.Achievement!);
+    /// <summary>The back that is chosen; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more).</summary>
+    public static string? Chosen(App app) => app.Save[BackKey] is { } id && Achieved.CoversFor(Load(app).Ids(), Beaten(app)).Any(c => c.Kind == "back" && c.Id == id) ? id : null;
+    public static void Choose(App app, string? id) { app.Save[BackKey] = id; app.Draw.OwnBack = Chosen(app); }
+    /// <summary>What earns it, in one sentence. A boss you haven't met has no name yet, as on the story page.</summary>
+    static string HowTo(App app, Earnable c) => c.Achievement is { } a ? Theme.Say(Achieved.Of(a).How) : Open(app.Save, c.Boss!) ? $"Beat {Theme.Dress(Bosses.ById(c.Boss!)).Name} in story mode." : $"Beat boss {Bosses.All.ToList().FindIndex(b => b.Id == c.Boss) + 1} of story mode.";
+
+    /// <summary>The story has come this far (Story in Screens.cs).</summary>
+    static bool Open(Save s, string boss) {
+        string[] nine = [.. Bosses.All.Where(b => !b.Secret).Select(b => b.Id)];
+        return Array.IndexOf(nine, boss) is var i && (i == 0 || (i > 0 && s.Story[nine[i - 1]] is { Beaten: true } or { Losses: >= 3 }));
+    }
+
+    static string? pointed;
+    public const float PickerHeight = 164;
+    /// <summary>Under the themes: the backs, yours to choose and the others with what earns them. Below them the words for the one you point at, or else for the one that is chosen.</summary>
+    public static void Pick(App app, Box b) {
+        var (d, ui) = (app.Draw, app.Ui);
+        d.Text("Card back", b.X, b.Y + 12, 22, Ink);
+        var chosen = Chosen(app);
+        string? about = null;
+        (string? Id, string Name, Earnable? Cover)[] all = [(null, "The theme's own", null), .. Backs.Select(c => ((string?)c.Id, c.Name, (Earnable?)c))];
+        const float gap = 9;
+        float w = (b.W - gap * (all.Length - 1)) / all.Length;
+        for (int i = 0; i < all.Length; i++) {
+            var (id, name, cover) = all[i];
+            var q = new Box(b.X + i * (w + gap), b.Y + 30, w, 104);
+            var key = $"back:{id ?? "own"}";
+            bool yours = cover is null || Yours(app, cover), on = chosen == id;
+            if (ui.Hit(key, q)) { if (yours && !on) app.Then(() => { Choose(app, id); app.Sound.Play("page"); }); pointed = key; }
+            bool here = ui.Hover(key) || ui.Marked(key);
+            if (on) { d.Fill(q.Grow(3) with { H = q.H + 10 }, Ink); d.Fill(q.Grow(3), Gold); }
+            d.Sheet(q, here && yours ? "#fffaf0" : yours ? Light : Paper, 3, 0, on ? Ink : Edge);
+            d.BackAs(id, q.Cx, q.Y + 43, .31f, yours ? 1 : .35);
+            if (!yours) Lock(d, q.Cx, q.Y + 43);
+            d.Text(name, q.Cx, q.B - 15, d.Fit(name, w - 10, 17), yours ? Ink : Muted, .5f);
+            ui.Mark(key, q);
+            if (here || (about is null && pointed == key && !ui.Keyboard)) about = cover is null ? "The card back that goes with the theme." : yours ? $"Yours: {HowTo(app, cover)}" : HowTo(app, cover);
+        }
+        about ??= chosen is null ? "Good play brings others. Point at one to see how." : $"Yours: {HowTo(app, Backs.First(c => c.Id == chosen))}";
+        d.Text(about, b.Cx, b.Y + 151, d.Fit(about, b.W, 18), Muted, .5f);
+    }
+    /// <summary>A small padlock: not yours yet.</summary>
+    static void Lock(Draw d, float cx, float cy) {
+        d.Frame(new(cx - 8, cy - 15, 16, 16), 4, Ink);
+        d.Sheet(new(cx - 12, cy - 4, 24, 19), Gold, 3, 2);
+        d.Fill(cx - 2, cy + 2, 4, 7, Ink);
+    }
+
+    // ---- the signs ------------------------------------------------------------------------------------
+    static bool unpacked;
+    /// <summary>The drawings, unpacked when somebody wants to see one.</summary>
+    static void Unpack() {
+        if (unpacked) return;
+        unpacked = true;
+        using var z = new ZLibStream(new MemoryStream(Art.Resource("honours.bin")), CompressionMode.Decompress);
+        using var doc = JsonDocument.Parse(z);
+        static Dictionary<char, Color> Colours(JsonElement e) => e.EnumerateObject().ToDictionary(c => c.Name[0], c => (Color)c.Value.GetString()!);
+        var palette = Colours(doc.RootElement.GetProperty("palette"));
+        // Not yours yet: the sign as if pressed into the parchment.
+        var faded = palette.ToDictionary(c => c.Key, c => Color.Hex("#9c8456").Mix("#eddcb0", (.3 * c.Value.R + .6 * c.Value.G + .1 * c.Value.B) / 255));
+        static Pixels Painted(string rows, Func<char, Color> of, bool round = false) {
+            var lines = rows.Split('\n');
+            int w = lines[0].Length, h = lines.Length;
+            var px = new int[w * h];
+            for (int y = 0; y < h; y++) for (int x = 0; x < w; x++) if (lines[y][x] is not '.' and var k && of(k) is var c && !(round && x % (w - 1) == 0 && y % (h - 1) == 0)) px[y * w + x] = c.A << 24 | c.B << 16 | c.G << 8 | c.R;
+            return new(w, h, px);
+        }
+        Art.Add("sign/tick", Painted(doc.RootElement.GetProperty("tick").GetString()!, k => palette[k]));
+        foreach (var s in doc.RootElement.GetProperty("signs").EnumerateObject()) {
+            Art.Add($"sign/{s.Name}", Painted(s.Value.GetString()!, k => palette[k]));
+            Art.Add($"sign/{s.Name}/faded", Painted(s.Value.GetString()!, k => faded[k]));
+        }
+        foreach (var b in doc.RootElement.GetProperty("backs").EnumerateObject()) {
+            var own = Colours(b.Value.GetProperty("colours"));
+            Art.Add($"back/{b.Name}", Painted(b.Value.GetProperty("rows").GetString()!, k => own.TryGetValue(k, out var c) ? c : palette[k], round: true));
+        }
+    }
+    /// <summary>The picture of a card back, 48 x 70 pixels.</summary>
+    public static string BackPicture(string id) { Unpack(); return $"back/{id}"; }
+    public static void Sign(Draw d, string id, Box b, bool faded = false) { Unpack(); d.Put($"sign/{id}{(faded ? "/faded" : "")}", b); }
+
+    // ---- what is new, at the edge ---------------------------------------------------------------------
+    static readonly Queue<string> waiting = [];
+    static (string Id, double Since, bool Left)? note;
+    const int NoteMs = 4600, InMs = 260;
+    const float NoteW = 196;
+    /// <summary>These are shown with the results.</summary>
+    public static void Told(IEnumerable<string> ids) {
+        if (waiting.Count == 0 && note is null) return;
+        var known = ids.ToHashSet();
+        var rest = waiting.Where(id => !known.Contains(id)).ToArray();
+        waiting.Clear();
+        foreach (var id in rest) waiting.Enqueue(id);
+        if (note is { } n && known.Contains(n.Id)) note = null;
+    }
+    /// <summary>
+    /// Drawn over everything, once per picture: one small note after the other, at the lower edge beside the page, or at the table when
+    /// a round is over and the cards are gone. Never on something that can be pressed, and never on a big part of the table: then it waits.
+    /// </summary>
+    public static void Notes(App app, bool may, IReadOnlyList<(string Id, Box B)>? parts) {
+        if (note is null && waiting.Count == 0) return;
+        var (d, now) = (app.Draw, app.Ui.Now);
+        if (note is { } old && now - old.Since > NoteMs) note = null;
+        if (!may || app.Ui.Top > 0) { if (note is { } n) note = n with { Since = Math.Max(n.Since, now - NoteMs + 1500) }; return; }
+        if (note is null && waiting.Count == 0) return;
+        var a = Achieved.Of(note?.Id ?? waiting.Peek());
+        float text = NoteW - 66, h = 38 + Math.Max(38, d.Height(a.Name, 19, text, 1.1f)) + 8;
+        Box At(bool left) => new(left ? 22 : d.W - 22 - NoteW, d.H - 24 - h, NoteW, h);
+        bool Free(Box b) => !app.Ui.Things.Select(t => t.B).Concat(parts?.Select(p => p.B) ?? []).Any(t => Math.Min(t.R, b.R) - Math.Max(t.X, b.X) > -6 && Math.Min(t.B, b.B) - Math.Max(t.Y, b.Y) > -6);
+        bool left = note?.Left ?? true;
+        if (!Free(At(left))) { left = !left; if (!Free(At(left))) { note = null; if (waiting.Count == 0 || waiting.Peek() != a.Id) Again(a.Id); return; } }
+        if (note is null) { waiting.Dequeue(); note = (a.Id, now, left); } else if (note.Value.Left != left) note = note.Value with { Left = left };
+        double t = now - note.Value.Since;
+        float shown = (float)Math.Min(1, Math.Min(t, NoteMs - t) / InMs), ease = 1 - (1 - shown) * (1 - shown);
+        using var _ = d.With(shown);
+        var b = At(left);
+        if (!app.Calm) b = b with { X = b.X + (left ? -1 : 1) * (1 - ease) * 40 };
+        d.Sheet(b, Light, 3, 4);
+        d.Text("New achievement", b.X + 14, b.Y + 18, 15, Crimson);
+        d.Fill(b.X + 12, b.Y + 30, b.W - 24, 2, Edge);
+        Sign(d, a.Id, new(b.X + 12, b.Y + 39, 36, 36));
+        float tall = d.Height(a.Name, 19, text, 1.1f);
+        d.Para(a.Name, b.X + 56, b.Y + 39 + Math.Max(0, (36 - tall) / 2), text, 19, Ink, 1.1f);
+    }
+    static void Again(string id) { string[] rest = [id, .. waiting]; waiting.Clear(); foreach (var x in rest) waiting.Enqueue(x); }
+
+    // ---- with the results -----------------------------------------------------------------------------
+    /// <summary>Room for this many; the rest is on the page.</summary>
+    const int Shown = 3;
+    static (float W, float H) Item(Draw d, Achievement a, float w, bool brief) => (w, brief ? 40 : Math.Max(40, 22 + d.Height(Theme.Say(a.How), 15, w - 46, 1.12f)));
+    /// <summary>What a game has brought, with its results: quiet, and only if there is something new. Returns how high it is; `d` null: only that. `brief`: without what it was for.</summary>
+    public static float Results(Draw d, News news, float cx, float y, float w, bool brief, bool draw) {
+        if (!news.Any) return 0;
+        float top = y;
+        var all = news.Ids.Take(Shown).Select(Achieved.Of).ToArray();
+        void Line(string text, float size, Color c, float high) { if (draw) d.Para(text, cx - w / 2, y + (high - size * 1.2f) / 2, w, size, c, 1.2f, .5f); y += high; }
+        if (all.Length > 0) {
+            Line(news.Ids.Length > 1 ? "New achievements" : "New achievement", 17, Muted, 22);
+            // Beside each other, each as wide as its words need.
+            const float gap = 22;
+            float most = Math.Min(290, (w - gap * (all.Length - 1)) / all.Length), h = all.Max(a => Item(d, a, most, brief).H);
+            float[] wide = [.. all.Select(a => Math.Min(most, 46 + Math.Max(d.Width(a.Name, 19), brief ? 0 : d.Lines(Theme.Say(a.How), 15, most - 46).Max(l => d.Width(l, 15))) + 1))];
+            float x = cx - (wide.Sum() + gap * (all.Length - 1)) / 2;
+            if (draw) for (int i = 0; i < all.Length; i++) {
+                Sign(d, all[i].Id, new(x, y + 2, 36, 36));
+                d.Text(all[i].Name, x + 46, brief ? y + 20 : y + 10, d.Fit(all[i].Name, most - 46, 19), Ink);
+                if (!brief) d.Para(Theme.Say(all[i].How), x + 46, y + 21, most - 46, 15, Muted, 1.12f);
+                x += wide[i] + gap;
+            }
+            y += h;
+            if (news.Ids.Length > Shown) Line($"and {news.Ids.Length - Shown} more, on the page Achievements", 16, Muted, 22);
+        }
+        if (news.Covers.Length > 0) Line($"New under Theme: {string.Join(", ", news.Covers.Select(c => $"card back {{b “{c.Name}”}}"))}", 17, Ink, 24);
+        return y + 6 - top;
+    }
+}
+
+/// <summary>All of them: yours in colour with what they brought, the others with what they take. (In the browser they stand below the statistics.)</summary>
+public sealed class HonoursPage : Page {
+    readonly Achieved mine;
+    readonly Past past;
+    readonly Picker picker;
+    bool picking;
+    float pos, want, tall;
+    public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); picker = new(app); }
+    protected override float Breadth => Math.Min(D.W - 180, 1240);
+
+    protected override void Inside() {
+        float left = D.W / 2 - Breadth / 2 + 30, right = D.W / 2 + Breadth / 2 - 30;
+        int have = mine.Ids().Length, all = Achieved.All.Length;
+        float w = D.Text("Achievements", left, Top + 14, 40, Ink);
+        var count = $"{have} of {all}";
+        float cw = D.Width(count, 20) + 24;
+        D.Sheet(new(left + w + 16, Top - 1, cw, 32), have == all ? Gold : Light, 2, 0);
+        D.Text(count, left + w + 28, Top + 15, 20, Ink);
+        var lead = "What good, brave or funny play can bring. Some bring a card back as well.";
+        D.Text(lead, left, Top + 50, 19, Muted);
+        Press("covers", new(right - 150, Top - 4, 150, 44), "Card backs", () => picking = true, Desktop.Look.Paper);
+
+        var view = new Box(left, Top + 72, right - left, Bottom - 58 - (Top + 72));
+        const int across = 3;
+        const float gap = 12;
+        float tile = (view.W - 26 - gap * (across - 1)) / across, far = Math.Max(0, tall - view.H);
+        Keys(far);
+        if (Ui.Active && Ui.Rolled != 0) want -= Ui.Rolled * 90;
+        want = Math.Clamp(want, 0, far);
+        pos = App.Calm || Math.Abs(want - pos) < .5f ? want : pos + (want - pos) * (1 - MathF.Exp(-(float)Ms / 70));
+        D.Clip(view);
+        float y = view.Y - pos + 2;
+        for (int i = 0; i < all; i += across) {
+            var row = Achieved.All.Skip(i).Take(across).ToArray();
+            float h = row.Max(a => Tile(a, 0, 0, tile, 0));
+            if (y + h > view.Y && y < view.B) for (int k = 0; k < row.Length; k++) Tile(row[k], view.X + k * (tile + gap), y, tile, h);
+            y += h + 11;
+        }
+        tall = y - (view.Y - pos);
+        D.Unclip();
+        if (far > 0 && Ui.Scrollbar("scroll", new(view.R - 14, view.Y, 14, view.H), pos, view.H, tall, false) is { } to) want = pos = to;
+
+        Press("back", new(left, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
+        if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
+        Ui.First("back");
+        if (picking) picker.Show(() => picking = false);
+    }
+    /// <summary>The arrows scroll as long as there is more to see; then they choose a button, as on the other pages.</summary>
+    void Keys(float far) {
+        if (want < far - 1 && Ui.Pressed(Key.Down)) want += 90;
+        if (want > 1 && Ui.Pressed(Key.Up)) want -= 90;
+        if (Ui.Pressed(Key.PageDown)) want += 400;
+        if (Ui.Pressed(Key.PageUp)) want -= 400;
+        if (Ui.Pressed(Key.Home)) want = 0;
+        if (Ui.Pressed(Key.End)) want = far;
+    }
+    /// <summary>One plate; returns how high it has to be. `h` 0: only that.</summary>
+    float Tile(Achievement a, float x, float y, float w, float h) {
+        bool yours = mine.Has(a.Id), hidden = mine.Hides(a), draw = h > 0;
+        var ink = yours ? Ink : Muted;
+        if (draw) { if (yours) D.Sheet(new(x, y, w, h), Light); else D.Frame(new(x, y, w, h), 3, Edge); }
+        const float size = 16.5f;
+        float tx = x + 62, tw = w - 62 - 14, at = y + 11;
+        if (draw) Honours.Sign(D, hidden ? "hidden" : a.Id, new(x + 14, y + 13, 36, 36), !yours);
+        var name = hidden ? "Still a secret" : a.Name;
+        if (draw) {
+            float nw = D.Text(name, tx, at + 10, D.Fit(name, tw - 26, 20), ink);
+            if (yours) D.Put("sign/tick", new(tx + nw + 8, at + 3, 18, 14));
+        }
+        at += 22;
+        var how = Theme.Say(hidden ? a.Hint! : a.How);
+        at += draw ? D.Para(how, tx, at, tw, size, ink, 1.16f) : D.Height(how, size, tw, 1.16f);
+        if (!yours && mine.WayTo(a.Id, past) is { } way) {
+            at += 5;
+            if (draw) {
+                var bar = new Box(tx, at + 2, 150, 13);
+                D.Sheet(bar, Paper, 2, 0);
+                D.Fill(bar.X + 2, bar.Y + 2, (bar.W - 4) * way.Done / way.Of, bar.H - 4, Green);
+                D.Text($"{way.Done} of {way.Of}", bar.R + 10, bar.Cy, 16, Muted);
+            }
+            at += 18;
+            if (way is { Left: { Length: > 0 } left, Done: > 0 }) { var still = $"Still to play: {string.Join(", ", left)}"; at += draw ? D.Para(still, tx, at, tw, 15, Muted, 1.16f) : D.Height(still, 15, tw, 1.16f); }
+        }
+        if (Honours.Backs.FirstOrDefault(c => c.Achievement == a.Id) is { } back) {
+            at += 4;
+            if (draw) {
+                D.BackAs(back.Id, tx + 11, at + 15, .14f, yours ? 1 : .4, 0);
+                D.Text(yours ? $"Brought you the card back “{back.Name}”" : $"Brings a card back", tx + 30, at + 15, D.Fit($"Brought you the card back “{back.Name}”", tw - 30, 15.5f), yours ? Crimson : Muted);
+            }
+            at += 32;
+        }
+        return Math.Max(62, at - y + 11);
+    }
+}
+
+public sealed partial class Table {
+    // ---- what this game brings ------------------------------------------------------------------------
+    /// <summary>For a table with something of its own that counts, for example the weekly challenge: s => s with { Weekly = true }.</summary>
+    public Func<TableSeen, TableSeen>? Special { get; init; }
+    /// <summary>What was looked at last.</summary>
+    (int Round, Phase Phase, int Tricks, int Rounds, bool Over, bool Won) glance = (-1, 0, 0, 0, false, false);
+    string? unbeaten;
+    /// <summary>Looks at the table after every trick and round, and at the end. (Online it is done where the server's words come in: Net in Online.cs.)</summary>
+    void Honour() {
+        if (tutor is not null || replay is not null) return;
+        if (fight is null) Remember();
+        if (counter is null) return;
+        var at = (g.Round, g.Phase, g.Tricks.Count, g.History.Count, Over, fight?.Won == true);
+        if (at == glance) return;
+        // The story writes a beaten boss down as soon as the battle is over: this is how it was before.
+        if (fight is not null && road is null && glance.Round < 0 && !Over && !app.Save.Story[fight.Boss.Id].Beaten) unbeaten = fight.Boss.Id;
+        glance = at;
+        var seen = new TableSeen(counter.Id, counter.Against, v) {
+            Bots = fight is not null ? null : [.. g.Players.Where((p, s) => s != me && p.Bot).Select(p => bots(p.Id).Item1)],
+            Battle = fight is null ? null : new(fight.Boss.Id, fight.Level, Over ? fight.Won ? Math.Max(1, fight.Stars) : 0 : null, road is { } r ? (r.At.Score.Bosses, r.At.Battle.You) : null),
+            Daily = deal is not null, Streak = deal is not null && Over ? Honours.StreakWith(app, deal.daily.Date) : null,
+        };
+        Honours.Look(app, Special?.Invoke(seen) ?? seen);
+    }
+    /// <summary>The cards are gone and nobody has to do anything in a hurry: a note may come.</summary>
+    public bool Rests => Results && !Tossing && now - scoresAt > 900;
+
+    News? news;
+    TurningPoint? decided;
+    bool searched, brief;
+    /// <summary>What comes below the rows of a finished game: the trick that decided it, and what is new. Returns its height; `spare`: how much room there is before the rows have to move together.</summary>
+    float Extras(float w, float spare) {
+        if (!Over || tutor is not null || road is { Betting: true }) return 0;
+        var id = net is not null ? got?.Id : counter?.Id;
+        news ??= id is null ? News.None : Honours.Of(app, id, fight?.Won == true ? unbeaten : null);
+        if (!searched) { searched = true; decided = fight is null ? memory.Point(v) : null; }
+        Honours.Told(news.Ids);
+        float line = decided is null ? 0 : 40, full = Honours.Results(d, news, 0, 0, w, false, false);
+        brief = line + full > spare;
+        return line + (brief ? Honours.Results(d, news, 0, 0, w, true, false) : full);
+    }
+    /// <summary>Draws it; returns where it ends.</summary>
+    float Extras(float cx, float y, float w) {
+        if (!Over || tutor is not null || road is { Betting: true }) return y;
+        if (decided is { } p) {
+            var words = $"Round {p.Round}, {InWords(p)}";
+            float size = d.Fit(words, w - 100, 19), tw = d.Width(words, size), x = cx - (tw + 12 + 84) / 2;
+            d.Text(words, x, y + 18, size, Ink);
+            if (MayReplay(p) && ui.Button("watch", new(x + tw + 12, y + 2, 84, 30), "Watch", size: 17)) then = () => Replay(p);
+            y += 40;
+        }
+        return y + Honours.Results(d, news ?? News.None, cx, y, w, brief, true);
+    }
+
+    // ---- the trick that decided it (replay.tsx, decided.ts) -------------------------------------------
+    readonly Memory memory = new();
+    /// <summary>The table as it stood when a trick began, and online after every card of it: there the other hands are unknown, and nobody can play them again.</summary>
+    readonly Dictionary<(int Round, int Trick), List<Game>> stages = [];
+    Game? remembered;
+    void Remember() {
+        if (ReferenceEquals(remembered, g)) return;
+        remembered = g;
+        memory.Look(v);
+        if (g.Round == 1 && g.Phase is Phase.Bidding or Phase.ChooseTrump) { stages.Clear(); (searched, news) = (false, null); }
+        if (g.Phase == Phase.Playing && g.Table.Count == 0) stages[(g.Round, g.Tricks.Count)] = [g];
+        if (net is null) return;
+        if (g.Phase == Phase.Playing && g.Table.Count > 0 && stages.TryGetValue((g.Round, g.Tricks.Count), out var now)) now.Add(g);
+        if (g.Table.Count == 0 && g.Tricks.Count > 0 && stages.TryGetValue((g.Round, g.Tricks.Count - 1), out var last)) last.Add(g);
+    }
+    /// <summary>"Ana's Jester breaks Ben's bid", "a Sorcerer saves your bid".</summary>
+    string InWords(TurningPoint p) {
+        var name = p.Card is { } c ? c.IsNumber ? $"{Art.Of(c.Suit).Name} {c.Rank}" : c.Kind == Kind.Wizard ? "Sorcerer" : "Jester" : null;
+        var what = name is null ? "one trick too many" : p.By == p.Bidder ? Theme.Say($"{("AEIOU".Contains(name[0]) ? "an" : "a")} {name}") : $"{Whose(p.By!.Value)} {Theme.Say(name)}";
+        return $"{what} {(p.Saves ? "saves" : "breaks")} {Whose(p.Bidder)} bid";
+    }
+    string Otherwise(TurningPoint p) => g.InTeams ? $"Otherwise {(g.TeamOf(p.Instead) == g.TeamOf(me) ? "your" : $"{NameOf(p.Instead)}'s")} team would have won." : $"Otherwise {(p.Instead == me ? "you" : NameOf(p.Instead))} would have won.";
+    /// <summary>Whether it was seen from its first card to its last.</summary>
+    bool MayReplay(TurningPoint p) => stages.TryGetValue((p.Round, p.Trick), out var s) && (net is null || s.Count == g.Seats + 1);
+    void Replay(TurningPoint p) {
+        var stage = stages[(p.Round, p.Trick)];
+        var t = new Table(app, stage[0], bots, title, () => { }) { replay = new(this, p, memory[p.Round].Tricks[p.Trick]!.Cards, memory[p.Round].Tricks.Count, stage) };
+        t.Rest();
+        app.Go(t); // (which also silences the cards that this table thinks were just dealt)
+    }
+
+    /// <summary>A trick that is shown once more, card by card, at a table of its own, so that cards, places, sounds and the quiet version for less motion are the table's. `From`: the one with the results.</summary>
+    sealed record Rerun(Table From, TurningPoint Point, Played[] Cards, int Of, List<Game> Stage);
+    Rerun? replay;
+    /// <summary>How many of its cards lie there, and when the next one comes.</summary>
+    int laid;
+    double layAt;
+    /// <summary>A picture of such a table: seats, trump, bids and the trick; instead of a hand the words and two buttons.</summary>
+    void Rerunning(double ms) {
+        var r = replay!;
+        (before, now) = (now, ui.Now);
+        for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
+        Prepare();
+        moves.Clear();
+        Parts.Clear();
+        bool many = g.Seats > 6, more = g.InTeams || (g.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
+        l = Layout.For(g.Seats, d.W, d.H, false, many ? 158 : g.Seats > 4 ? 212 : 244, (many ? 54 : 61) + (more ? 22 : 0), 128);
+        if (layAt == 0) layAt = now + 1100;
+        if (laid < r.Cards.Length && now >= layAt) {
+            var (seat, card) = r.Cards[laid];
+            var next = net is null && r.Stage.Count == 1 ? g.Apply(seat, new Move.Play(card)) : r.Stage[laid + 1];
+            Throw(seat, card);
+            Take(next);
+            (laid, layAt) = (laid + 1, now + 1100);
+        }
+        // The finished trick stays.
+        if (done is { } t && now + 100 > t.SweepAt) done = t with { SweepAt = now + 100, GoneAt = now + 100 + SweepMs };
+        Shake();
+        Room();
+        Stakes();
+        for (int k = g.Seats - 1; k >= 0; k--) Seat((me + k) % g.Seats);
+        Trick();
+        d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
+        var round = $"Round {g.Round} / {g.Config.Rounds}";
+        float w = d.Width(round, 24) + 24;
+        d.Sheet(new(27, 27, w, 38), Light, 3, 4);
+        d.Text(round, 39, 46, 24, Ink);
+        BidMeter(Trump(27 + w + 14) + 12);
+        app.Particles.Show(false);
+        // What it was, and what would have been.
+        var what = r.From.InWords(r.Point);
+        what = char.ToUpperInvariant(what[0]) + what[1..];
+        var sub = laid == r.Cards.Length && done is not null && now >= done.SaidAt ? r.From.Otherwise(r.Point) : $"Trick {r.Point.Trick + 1} of {r.Of}";
+        float size = d.Fit(what, d.W - 140, 27), wide = Math.Max(420, Math.Max(d.Width(what, size), d.Width(r.From.Otherwise(r.Point), 19)) + 60);
+        var b = new Box(d.W / 2 - wide / 2, d.H - 168, wide, 138);
+        Parts.Add(("words", b));
+        d.Sheet(b, Paper, 3, 4);
+        d.Text(what, b.Cx, b.Y + 25, size, Ink, .5f);
+        d.Text(sub, b.Cx, b.Y + 54, 19, Muted, .5f);
+        if (ui.Button("again", new(b.Cx - 116, b.B - 60, 110, 44), "Again", Desktop.Look.Gold)) then = () => r.From.Replay(r.Point);
+        if (ui.Button("close", new(b.Cx + 6, b.B - 60, 110, 44), "Close") || ui.Shut()) then = r.From.Return;
+        ui.First("again");
+        Popup();
+        var act = then;
+        then = null;
+        act?.Invoke();
+    }
+}

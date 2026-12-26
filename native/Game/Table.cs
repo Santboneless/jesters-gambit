@@ -211,6 +211,7 @@ public sealed partial class Table : IScreen {
     void Soon(double at, Action go) => soon.Add((at, go));
     double before;
     public void Frame(double ms) {
+        if (replay is not null) { Rerunning(ms); return; }
         (before, now) = (now, ui.Now);
         for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
         Receive();
@@ -220,6 +221,7 @@ public sealed partial class Table : IScreen {
         if (tutor is not null) { HoldTrick(); tutor.Update(this, ms); }
         goal = Goal();
         counter?.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
+        Honour();
         if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
         moves.Clear();
         Parts.Clear();

@@ -10,7 +10,7 @@ public sealed class Picker(App app) {
     public void Show(Action close, Action? back = null) {
         var (d, ui) = (app.Draw, app.Ui);
         using var _ = ui.Layer();
-        var b = ui.Panel(880, 510, "Theme");
+        var b = ui.Panel(880, 510 + Honours.PickerHeight, "Theme");
         d.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", b.Cx, b.Y + 12, 20, Muted, .5f);
         var all = Theme.All;
         float w = (b.W - 16 * (all.Length - 1)) / all.Length;
@@ -30,6 +30,7 @@ public sealed class Picker(App app) {
             d.Para(about, q.X + 20, q.Y + 232, q.W - 40, 18, Ink, 1.3f, .5f);
             ui.Mark(key, q);
         }
+        Honours.Pick(app, new(b.X, b.Y + 350, b.W, Honours.PickerHeight));
         // From one theme to the next; the buttons below them would be nearer.
         int at = Array.FindIndex(all, t => ui.Focus == $"look:{t.Id}");
         foreach (var (key, step) in ((int, int)[])[(Key.Left, -1), (Key.Right, 1)])

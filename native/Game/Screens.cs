@@ -163,6 +163,7 @@ public sealed class Solo(App app) : Page(app) {
         if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
         Ui.First("story");
         if (Ui.Button("stats", new(X + Wide - 160, Top, 160, 44), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
+        if (Ui.Button("honours", new(X + Wide - 160 - 14 - 200 - 14 - 170, Top, 170, 44), "Achievements", Desktop.Look.Paper)) Then = () => App.Go(new HonoursPage(App));
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
         Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);

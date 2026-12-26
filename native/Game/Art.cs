@@ -54,6 +54,8 @@ public static class Art {
         return b;
     }
     public static Pixels Picture(string name) => Worn.Pictures.TryGetValue(name, out var p) ? p : shared[name];
+    /// <summary>One more picture that all themes share, not from bake.mjs (Honours.cs).</summary>
+    public static void Add(string name, Pixels p) => shared[name] = p;
     /// <summary>The picture of the program: the Jester's, whatever is worn.</summary>
     public static Pixels Emblem => shared["emblem"];
     /// <summary>Pictures that are another one in every theme.</summary>

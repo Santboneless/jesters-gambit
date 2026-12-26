@@ -111,7 +111,7 @@ public sealed class Net(App app) {
             case Said.RoomIs r: Room = r.Room; break;
             case Said.Lost: stale = true; Upsets++; break;
             case Said.GameIs g: Shown(g); break;
-            case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); break;
+            case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); Honour(end); break;
             case Said.Left: app.Save[SessionKey] = null; Forget(); break;
             case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
             case Said.Refused r: Upsets++; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
@@ -133,7 +133,10 @@ public sealed class Net(App app) {
         counter.Against = Against;
         counter.BotRounds = next.BotRounds;
         counter.Look(g, next.You, g.Phase == Phase.GameOver ? g.Winner == next.You : null);
+        Honour(next);
     }
+    /// <summary>The achievements (Honours.cs), for the same reason here.</summary>
+    void Honour(Said.GameIs at) => Honours.Look(app, new TableSeen(at.Id!, Against, new(at.Game!, at.You)) { BotRounds = at.BotRounds, Bots = [.. Room?.Players.Select(p => p.Bot).OfType<Level>() ?? []] });
     /// <summary>Which page this is: another one is shown when it changes. Null: the server hasn't told everything yet.</summary>
     object? Place() => Room is null || Me is null ? "home" : !Room.InGame ? "room" : Game is null ? null : Game.Extreme ? "room" : ("table", Game.Id);
     /// <summary>The page where you are; also the way back from How to play.</summary>

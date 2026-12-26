@@ -65,6 +65,7 @@ public sealed unsafe class App {
         Effects = new(Particles);
         Sound = new(Save);
         Net = new(this);
+        Honours.Start(this);
         Ui.OnPress = Pressed;
         var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
@@ -307,6 +308,7 @@ public sealed unsafe class App {
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
+        Honours.Notes(this, Cover is null && screen is not Title && screen is not Table { Rests: false }, (screen as Table)?.Parts);
         Net.Banner();
         SoundPanel();
         if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);

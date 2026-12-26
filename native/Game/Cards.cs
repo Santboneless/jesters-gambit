@@ -41,7 +41,11 @@ public sealed unsafe partial class Draw {
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
     Picture FaceOf(Card c, bool empty, float pixels) => Made(Look(c), empty, pixels, () => Paint(c, empty));
-    Picture BackOf(float pixels) => Made((-3 + PerTheme * Art.Worn.Index, 0), false, pixels, PaintBack);
+    Picture BackOf(float pixels) => Made(((OwnBack is { } own ? -10 - Array.FindIndex(Honours.Backs, b => b.Id == own) : -3) + PerTheme * Art.Worn.Index, 0), false, pixels, PaintBack);
+    /// <summary>The card back this player has earned and chosen (Honours.cs); null: the theme's own.</summary>
+    public string? OwnBack;
+    /// <summary>A card with this back, whatever is chosen.</summary>
+    public void BackAs(string? back, float cx, float cy, float z, double a = 1, float drop = 6) { var was = OwnBack; OwnBack = back; Back(cx, cy, z, a: a, drop: drop); OwnBack = was; }
     Picture Made((int, Suit) look, bool empty, float pixels, Action paint) {
         int level = pixels <= 84 ? 0 : pixels <= 172 ? 1 : pixels <= 340 ? 2 : 3;
         var key = (look.Item1, look.Item2, empty, level);
@@ -157,6 +161,7 @@ public sealed unsafe partial class Draw {
         for (int y = 9; y < 215; y++) { Dot(4, y, 5, 1); Dot(149, y, 5, 1); }
     }
     void PaintBack() {
+        if (OwnBack is { } own) { Put(Honours.BackPicture(own), new(0, 0, CardW, CardH)); return; }
         Outline();
         Fill(4, 4, 150, 216, Gold); Fill(8, 8, 142, 208, Ink);
         var (fill, tile, middle) = Art.Worn.Skin.Back;

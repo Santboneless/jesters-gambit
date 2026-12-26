@@ -42,6 +42,7 @@ public sealed class DailyDeal {
         if (!counts) return;
         var days = Load(app);
         daily.Keep(days);
+        Honours.KeepDays(app, days); // before the list of games, which forgets its oldest one
         app.Save[Key] = Daily.WriteDays(days);
     }
 
@@ -57,17 +58,23 @@ public sealed class DailyDeal {
     public string LeaveText => counts ? "Your game is kept. Next time it goes on right here." : "This game doesn't count, and it can't be continued.";
 
     /// <summary>After the game: the line for the group chat, and where to go from here. How high it is, then into `f`.</summary>
-    public float EndRoom => (counts ? 0 : 28) + (Result is null ? 0 : 52);
+    public float EndRoom => (counts ? 0 : 28) + (Result is null ? 0 : Honours.SharedHeight + (Streak?.Longest is { Length: > 0 } ? 28 : 0) + (daily.Date != app.Today() ? 52 : 0));
+    Streak? streak;
+    /// <summary>The days in a row up to the day of this deal.</summary>
+    Streak? Streak => Result is null ? null : streak ??= Honours.StreakWith(app, daily.Date);
+    Game? first;
+    /// <summary>The game that counted: this one, or for a game without a score the one that was played before.</summary>
+    Game Counted => counts ? daily.Game : first ??= Daily.Resume(daily.Date, app.Save.Name, Load(app).GetValueOrDefault(daily.Date)).Game;
     DailyResult? result;
     DailyResult? Result => result ??= Over ? counts ? Daily.ResultOf(daily.Game) : Load(app).GetValueOrDefault(daily.Date)?.Result : null;
-    public void Ends(Action<string, float, Color, float> say, Action<string, string, Action, bool, float> press, Action line) {
+    public void Ends(Flow f, Action<string, float, Color, float> say, Action<string, string, Action, bool, float> press, Action line) {
         if (!counts) { say($"This game didn't count.{(Result is null ? "" : " Your result for this day:")}", 18, Muted, 22); line(); }
         if (Result is { } r) {
-            var text = Daily.Line(daily.Date, r);
-            say(text, 20, Ink, 46);
+            var text = Shared.Text(daily.Date, r, Counted, Streak!.Value.InARow);
+            Honours.ShowShared(app.Draw, f, text);
+            if (Streak.Value.Longest is { Length: > 0 } longest) { say(longest, 17, Muted, 22); line(); }
             const string failed = "It could not be copied";
             press("copy", app.Ui.Now - copiedAt > 2000 ? "Copy result" : copied ? "Copied!" : failed, () => (copied, copiedAt) = (app.Copy(text), app.Ui.Now), true, app.Ui.Wide(failed)); // as wide for every word on it
-            line();
         }
         if (daily.Date != app.Today()) press("today", "Today's deal", () => Open(app), true, 0);
         press("again", "Play again without a score", Again, false, 0);
@@ -101,7 +108,7 @@ public sealed partial class Table {
 /// <summary>On the solo page: today's deal, or today's result.</summary>
 public sealed class DailyPanel(App app) {
     string? today;
-    string day = "";
+    string day = "", streak = "";
     SavedDay? saved;
     /// <summary>Was its button pressed?</summary>
     public bool Show(Box b) {
@@ -111,13 +118,15 @@ public sealed class DailyPanel(App app) {
             var days = DailyDeal.Load(app);
             (today, day) = (now, Daily.DayToPlay(days, now));
             saved = days.GetValueOrDefault(day);
+            streak = Honours.StreakNow(app).Text;
         }
         var result = saved?.Result;
         d.Sheet(b, Light);
         float x = b.X + 19, w = d.Text("Daily deal", x, b.Y + 25, 28, Ink);
-        d.Text(Daily.Label(day), x + w + 12, b.Y + 27, 20, Muted);
+        w += 12 + d.Text(Daily.Label(day), x + w + 12, b.Y + 27, 20, Muted);
         var label = result is { } r ? $"Today: {r}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play today's deal";
         float wide = Math.Max(280, app.Ui.Wide(label));
+        d.Text(streak, x + w + 18, b.Y + 27, d.Fit(streak, b.R - 19 * 2 - wide - x - w - 18, 17), Crimson);
         d.Para(result is not null ? "You have played it. You can play it again without a score; there are new cards tomorrow."
             : day != now ? "Yesterday's game isn't finished yet. Today's deal comes after it."
             : $"The same cards and bots for everybody, once a day: four rounds of {Daily.RoundsText(day)}, about 6 minutes.", x, b.Y + 46, b.W - wide - 19 * 3, 19, Ink, 1.05f);
