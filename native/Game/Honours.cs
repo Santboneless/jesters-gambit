@@ -251,7 +251,7 @@ public static class Honours {
             y += h;
             if (news.Ids.Length > Shown) Line($"and {news.Ids.Length - Shown} more, on the page Achievements", 16, Muted, 22);
         }
-        if (news.Covers.Length > 0) Line($"New under Theme: {string.Join(", ", news.Covers.Select(c => $"card back {{b “{c.Name}”}}"))}", 17, Ink, 24);
+        if (news.Covers.Length > 0) Line($"New in the Settings: {string.Join(", ", news.Covers.Select(c => $"card back {{b “{c.Name}”}}"))}", 17, Ink, 24);
         return y + 6 - top;
     }
 }
