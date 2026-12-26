@@ -171,20 +171,20 @@ public sealed class Solo(App app) : Page(app) {
 
         // The big three.
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
-        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 6, .5f), $"Nine bosses with tricks of their own, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
+        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Nine bosses with tricks of their own, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
             next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
             "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         // The hardest road you have been on says the most.
         Difficulty? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
         bool never = road.Run is null && top is null && road.Last is null;
         Choice(1, "The Road", b => {
-            float x = b.Cx - (4 * 58 + 86 + 4 * 6) / 2f;
-            for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 86 : 58; D.Put($"thing/{finds[i]}", new(x, b.B - 10 - s, s, s)); x += s + 6; }
+            float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
+            for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
             if (never) { var q = new Box(b.R - 58, b.Y + 8, 50, 26); D.Sheet(q, Gold, 2, 2); D.Text("New", q.Cx, q.Cy, 18, Ink, .5f); }
         }, "Up to 15 bosses, one life, and a keepsake before every fight.",
             road.Run is { } run ? $"On the way ({run.Level}): {run.Bosses} of {Road.Plan(run.Level).Bosses} bosses, {run.Life} life" : top is { } d ? $"Best ({d}): {road.Best[d].Bosses} of {Road.Plan(d).Bosses} bosses" : "No road is like the last one.",
             "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App));
-        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 6, .5f), "A normal game against bots: you choose how many and how strong.", "More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
+        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
 
         // The smaller ones share a row, however many there are.
         List<Action<Box>> small = [b => { if (daily.Show(b)) Then = () => DailyDeal.Open(App); }];
@@ -202,13 +202,13 @@ public sealed class Solo(App app) : Page(app) {
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
         if (themes) picker.Show(() => themes = false);
     }
-    const float Tall = 332;
+    const float Tall = 310;
     /// <summary>One of the big three: its picture on a small stage, what it is, how it stands, and the way in.</summary>
     void Choice(int place, string name, Action<Box> picture, string about, string note, string id, string label, Action go) {
         float w = (Full - 2 * Gap) / 3;
         var b = new Box(X + place * (w + Gap), Top + 84, w, Tall);
         D.Sheet(b, Light);
-        var stage = new Box(b.X + 3, b.Y + 3, b.W - 6, 126);
+        var stage = new Box(b.X + 3, b.Y + 3, b.W - 6, 112);
         D.Fill(stage, "#241c33");
         D.Fill(stage with { Y = stage.B - 28, H = 28 }, Ink);
         D.Fill(stage with { Y = stage.B - 25, H = 25 }, "#1c2b23");
@@ -227,14 +227,15 @@ public sealed class Solo(App app) : Page(app) {
     public static bool Small(App app, Box b, string title, string? beside, string about, string id, string label, Look look) {
         var (d, ui) = (app.Draw, app.Ui);
         bool wide = b.W > 640;
-        float pad = 17, w = b.W - 2 * pad, button = wide ? Math.Max(280, ui.Wide(label)) : w, room = wide ? w - button - 2 * pad : w;
+        const float pad = 19;
+        float w = b.W - 2 * pad, button = wide ? Math.Max(280, ui.Wide(label)) : w, room = wide ? w - button - pad : w;
         d.Sheet(b, Light);
-        float x = b.X + pad, y = wide ? b.Cy - 42 : b.Y + 12, at = d.Text(title, x, y + 12, 25, Ink);
-        if (beside is not null) d.Text(beside, x + at + 11, y + 14, 18, Muted);
-        float size = 18;
-        while (!wide && size > 14 && d.Height(about, size, room, 1.08f) > b.B - 66 - y - 28) size -= .5f;
-        d.Para(about, x, y + 29, room, size, Ink, 1.08f);
-        return ui.Button(id, wide ? new(b.R - pad - button, b.Cy - 24, button, 48) : new(x, b.B - 54, w, 40), label, look, size: 20);
+        float x = b.X + pad, y = wide ? b.Cy - 42 : b.Y + 11, at = d.Text(title, x, y + 14, 28, Ink);
+        if (beside is not null) d.Text(beside, x + at + 12, y + 16, 20, Muted);
+        float size = 19;
+        while (!wide && size > 14 && d.Height(about, size, room, 1.05f) > b.B - 72 - y - 35) size -= .5f;
+        d.Para(about, x, y + 35, room, size, Ink, 1.05f);
+        return ui.Button(id, wide ? new(b.R - pad - button, b.Cy - 26, button, 52) : new(x, b.B - pad - 48, w, 48), label, look, size: 20);
     }
 }
 
@@ -545,7 +546,7 @@ public sealed class Meet : Page {
         string[] others = [.. b.Heads, .. b.Bystanders];
         parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
         // As big as there is room for.
-        float size = 20;
+        float size = run is null ? 20 : 22;
         float Tall() => parts.Sum(p => (p.Head == "" ? 0 : size * 1.08f) + D.Height(p.Text, size, w, 1.08f) + size * .5f);
         while (size > 15 && y + Tall() > Bottom - (run is null ? 130 : 56)) size -= .5f;
         foreach (var (head, text) in parts) {
