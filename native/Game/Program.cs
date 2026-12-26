@@ -118,7 +118,7 @@ public sealed unsafe class App {
             Sound.Dress();
             if (!Theme.Teaching) Tidy();
         }
-        Sound.Scene = next is Table ? Sound.Tune.Game : Sound.Tune.Menu;
+        Sound.Scene = next is Table or SealedTable ? Sound.Tune.Game : Sound.Tune.Menu;
     }
     public void Go(IScreen next) {
         Uncover();
@@ -309,7 +309,7 @@ public sealed unsafe class App {
         Cover?.Show();
         Net.Banner();
         SoundPanel();
-        if (Cover is null) Controller.Hints(screen is Table && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table) || screen is Table { Reading: true }, screen.Teaches);
+        if (Cover is null) Controller.Hints(screen is Table or SealedTable && Ui.Top == 0, Ui.Top > 0 || screen is not (Title or Table or SealedTable) || screen is Table { Reading: true } or SealedTable { Reading: true }, screen.Teaches);
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
@@ -396,12 +396,11 @@ public sealed unsafe class App {
                 for (int k = 0; k < i; k++) if (all[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 4 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 4) Bad($"{id} {all[k].Id}", $"\"{id}\" lies on \"{all[k].Id}\"");
             }
             // The big parts of the table as well: the bar at the top, the words, the results.
-            if (app.screen is not Table table) return;
-            var parts = table.Parts;
+            var (parts, at) = app.screen switch { Table t => (t.Parts, $"{t.Game.Seats} players, round {t.Game.Round}"), SealedTable t => (t.Parts, $"Sealed Fate, {t.View.Seats} players, round {t.View.Round}"), _ => ([], "") };
             for (int i = 0; i < parts.Count; i++) {
                 var (id, b) = parts[i];
-                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad($"part {id}", $"the {id} lie outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}, {table.Game.Seats} players, round {table.Game.Round}");
-                for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {table.Game.Seats} players, round {table.Game.Round}");
+                if (b.X < 0 || b.Y < 0 || b.R > app.Draw.W + .5f || b.B > app.Draw.H + .5f) Bad($"part {id}", $"the {id} lie outside of the window, {b.X:0} {b.Y:0} to {b.R:0} {b.B:0} in {app.Draw.W:0} x {app.Draw.H:0}, {at}");
+                for (int k = 0; k < i; k++) if (parts[k].B is var c && Math.Min(b.R, c.R) - Math.Max(b.X, c.X) > 1 && Math.Min(b.B, c.B) - Math.Max(b.Y, c.Y) > 1) Bad($"part {id} {parts[k].Id}", $"the {id} lie on the {parts[k].Id}, {at}");
             }
         }
         readonly HashSet<string> bad = [];
@@ -520,13 +519,14 @@ public sealed unsafe class App {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
                 if ((Find("again") ?? Find("lobby")) is not null) break;
-                if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
+                if (Find("next") is { } next) { if ((app.screen is SealedTable t ? t.View.Round : ((Table)app.screen).Game.Round) is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }
             tick = 1000 / 60.0;
         }
         /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
         void Act(Level level, int i) {
+            if (app.screen is SealedTable t) { if (t.Wanted(new Rng((uint)i).Next) is { } what && Find(what) is { } at) Click(at); else Step(2); return; }
             var v = new View(((Table)app.screen).Game, ((Table)app.screen).Me);
             var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Call m => $"call:{m.Side}", Move m => "sword:none", _ => "" };
             if (id != "" && Find(id) is { } b) Click(b); else Step(2);
