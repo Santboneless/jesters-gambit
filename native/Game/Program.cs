@@ -584,6 +584,7 @@ public sealed unsafe class App {
                     case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
+                    case "calm": app.Calm = what != "off"; break;
                     case "road": { // a fight on the Road: level, bosses beaten, life, what you carry, and the seed
                         var q = what.Split(' ');
                         string[] bag = q.Length > 3 && q[3] != "-" ? q[3].Split(',') : [];
