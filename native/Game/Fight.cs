@@ -129,14 +129,14 @@ public sealed class Fight {
         d.Sheet(face, "#2a2030", 3, 0);
         d.Portrait(Story.CardOf(Boss), face.Grow(-3));
         // What it says, beside its seat.
-        if (road is { Betting: true }) return; // the coin has the stage
         double since = now - sayAt;
-        if (since < 0 || (since > 4600 && !Over)) return;
+        if (since < 0 || (since > 4600 && !Over) || !t.Decided || road is { Betting: true }) return; // (not over the stage of the coin)
         const float size = 19;
         float w = Math.Min(300, d.Width(say, size)) + 30, h = d.Height(say, size, 300) + 18;
         float pop = (float)Math.Clamp(since / 180, 0, 1);
         using var _ = d.With(pop);
         var q = new Box(d.W / 2 + 124, 163, w, h);
+        if (t.Results && t.Ribbon.Y < q.B + 8) q = q with { X = Math.Max(q.X, t.Ribbon.R + 24) }; // beside the sign over tall results
         d.Triangles([(q.X - 13, q.Y + 17, Ink), (q.X + 2, q.Y + 6, Ink), (q.X + 2, q.Y + 28, Ink)]);
         d.Sheet(q, "#fffaf0", 3, 2);
         d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);

@@ -655,7 +655,7 @@ public sealed unsafe class App {
             if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
             for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
-                if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
+                if (app.Cover is not null) { if (rises is { } rise) { (rises, tick) = (null, 1000 / 60.0); Step(130); rise(); tick = 500; } Step(); continue; } // you against the boss, or the Sorcerer who rises
                 if ((Find("again") ?? Find("lobby") ?? Find("on")) is not null) break;
                 if (Find("give-up") is { } end) { Click(end); continue; }
                 if (Find("next") is { } next) { if ((app.screen is SealedTable t ? t.View.Round : ((Table)app.screen).Game.Round) is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
@@ -664,6 +664,7 @@ public sealed unsafe class App {
             tick = 1000 / 60.0;
         }
         /// <summary>The rest of a run on the Road, from a choice on: the first keepsake, the boss, the fight as a hard bot plays it, and on until the run is over. With a name it takes pictures.</summary>
+        Action? rises;
         void Walk(string shots) {
             for (int n = 1; ; n++) {
                 void Take(string what) { if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{n:00}-{what}.bmp")); }
@@ -674,7 +675,9 @@ public sealed unsafe class App {
                 var fight = Wait("fight", 5000);
                 Step(30); Take("boss"); Click(fight);
                 Covered("versus");
+                rises = () => Take("rises");
                 Play(99);
+                rises = null;
                 Step(60); Take("end");
                 Click(Wait("on", 5000));
                 if (Find("set") is not null) { Step(20); Take("over"); Console.WriteLine($"the run is over: {RoadWay.Load(app).Last?.Score}"); return; }

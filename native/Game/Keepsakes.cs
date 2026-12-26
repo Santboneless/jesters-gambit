@@ -4,12 +4,14 @@ namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
-/// <summary>What the mouse or the keyboard points at. From one tile to the next its words just change: they stay for a moment while the mouse is between two of them.</summary>
+/// <summary>What the mouse or the keyboard points at. From one tile to the next its words just change: they stay for a moment while the mouse is between two of them. A mouse that only happens to lie there when the page comes points at nothing.</summary>
 public sealed class Pointed(Ui ui) {
     const double Stays = 120;
     (Keepsake What, Box At)? last;
     double at;
+    (float, float)? lies = (ui.Mx, ui.My);
     public (Keepsake What, Box At)? Now((Keepsake, Box)? seen) {
+        if (ui.Keyboard || (ui.Mx, ui.My) != lies) lies = null; else return null;
         if (seen is not null) (last, at) = (seen, ui.Now); else if (ui.Now - at > Stays) last = null;
         return last;
     }
