@@ -68,7 +68,7 @@ const last = { began: 0, level: 'easy' as RoadLevel, bosses: 3, damage: 200 };
 const run = (r: Run, more: Partial<Saved> = {}): Saved => ({ ...NOTHING, last, ...more, run: { ...r, began: 5 } });
 const bidding = (round: number) => (f: Fight) => f.game.round === round && f.game.phase === 'bidding' && currentPlayerId(f.game) === YOU_ID;
 const playing = (round: number) => (f: Fight) => f.game.round === round && f.game.phase === 'playing' && currentPlayerId(f.game) === YOU_ID;
-const over = (f: Fight) => f.game.phase === 'roundOver' && !battleOf(f).winner;
+const over = (f: Fight) => f.game.phase === 'roundOver' && !battleOf(f).winner && !battleOf(f).draw;
 const deeds = (f: Fight) => battleOf(f).blows.at(-1)!.deeds.length;
 const BESTS = { easy: { bosses: 6, damage: 1204 }, medium: { bosses: 9, damage: 2987 }, hard: { bosses: 11, damage: 7421 }, challenge: { bosses: 15, damage: 21874 } };
 
@@ -86,6 +86,7 @@ const PAGES: Record<string, Moment> = {
   ...Object.fromEntries((['queen', 'golem', 'kraken', 'giant', 'siren', 'witch', 'hydra', 'dragon', 'lich', 'sphinx', 'jester', 'crusader', 'basilisk', 'goblin'] as BossId[]).map((id, i) => [`meet-${id}`, { saved: () => {
     const at = seedPlace(id); return run(ready(at.seed, { kit: i % 2 ? HEARTS : FULL, bosses: at.bosses, level: 'challenge', life: i % 2 ? 390 : 1, beads: 4 }));
   } }])),
+  'meet-first': { saved: () => run(ready(4, { kit: ['spyglass'], bosses: 0, level: 'easy' })) },
   'meet-wizard': { saved: () => run(ready(2, { kit: PASSIVE, bosses: 14, level: 'challenge', life: 1, beads: 12 })) },
   'table-bid-powers': { saved: () => run(most({ kit: FULL, bosses: 13, level: 'challenge', life: 150 }, bidding(5), () => 1)) },
   'table-bid-passive': { saved: () => run(most({ kit: PASSIVE, bosses: 13, level: 'challenge', life: 150 }, bidding(5), () => 1)) },
@@ -103,7 +104,7 @@ const PAGES: Record<string, Moment> = {
     for (let s = 1; s < 3000; s++) {
       const bosses = roadOrder(s, level).indexOf(id);
       if (bosses < 0) continue;
-      const f = walkTo(ready(s, { kit, bosses, level, beads: i, life: 140 + 10 * i }), (g) => over(g) && deeds(g) >= 4 && g.game.round >= (id === 'dragon' ? 3 : 1 + (i % 3)) && (id !== 'wizard' || battleOf(g).blows.slice(0, -1).some((b) => b.rose)) && (id !== 'siren' || !!battleOf(g).blows.at(-1)!.asleep), i % 4 !== 3);
+      const f = walkTo(ready(s, { kit, bosses, level, beads: i, life: 140 + 10 * i }), (g) => over(g) && deeds(g) >= 4 && g.game.round >= (id === 'dragon' ? 3 : id === 'giant' ? 1 : 1 + (i % 3)) && (id !== 'wizard' || battleOf(g).blows.slice(0, -1).some((b) => b.rose)) && (id !== 'siren' || !!battleOf(g).blows.at(-1)!.asleep), i % 4 !== 3);
       if (f) return run(f.run);
     }
     throw new Error('no such round');
