@@ -47,6 +47,7 @@ import { SoloEmotes } from './soloemotes.tsx';
 import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
+import { LEVEL_NAME } from './levelname.ts';
 import { Spoken } from './spoken.tsx';
 import { newGameId, useStats } from './stats.ts';
 
@@ -60,10 +61,10 @@ const WIZARD = BOSSES.find((b) => b.secret)!;
 const sheOf = (b: Boss) => (PACKS[chosenLook()]?.bosses?.[b.id]?.she ? { she: true } : {});
 
 export const LEVELS: Record<Difficulty, { name: string; text: string }> = {
-  easy: { name: 'Easy', text: 'The bosses think less, and you have more life.' },
-  medium: { name: 'Medium', text: 'The story as it is meant to be.' },
-  hard: { name: 'Hard', text: 'The bosses remember every card and go for you.' },
-  challenge: { name: 'Challenge', text: 'For masters. The bosses play their very best, and the whole table plays against you.' },
+  easy: { name: LEVEL_NAME.easy, text: 'The bosses think less, and you have more life.' },
+  medium: { name: LEVEL_NAME.medium, text: 'The story as it is meant to be.' },
+  hard: { name: LEVEL_NAME.hard, text: 'The bosses remember every card and go for you.' },
+  challenge: { name: LEVEL_NAME.challenge, text: 'For masters. The bosses play their very best, and the whole table plays against you.' },
 };
 function loadLevel(): Difficulty {
   const v = store.get(LEVEL_KEY);

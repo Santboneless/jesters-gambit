@@ -2,34 +2,33 @@
 // table are those of story mode (boss.tsx); how a run goes and is kept: road.ts; the keepsakes: keepsakes.tsx.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { KEEPSAKES, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, keepsake, lifeWith, roadOrder, roadView, treasureAt } from '@wizard/game-engine';
-import type { Boss, BossId, Deed, KeepsakeId, PowerChoice, RoadBattle, RoadBlows } from '@wizard/game-engine';
+import { ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, howMany, keepsake, lifeWith, roadOrder, roadView, treasureAt } from '@wizard/game-engine';
+import type { Boss, BossId, Deed, KeepsakeId, PowerChoice, RoadBattle, RoadBlows, RoadLevel } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BattleView, Meet, SecretEntrance, arrive, yourName } from './boss.tsx';
 import type { Arrival } from './boss.tsx';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CoinBet } from './cointoss.tsx';
-import { Carried, KINDS, Powers, Says, isPower, marksOf, tipOf, usesOf, wordsOf } from './keepsakes.tsx';
+import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { ROAD_LENGTH, atStake, battleOf, begun, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from './road.ts';
+import { atStake, battleOf, begun, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import type { OpenRules } from './rules.tsx';
-import { Tip } from './ruletips.tsx';
 import { ConfirmDialog } from './dialog.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
 import { KeyCap } from './keycaps.tsx';
 import { bossCard } from './story.ts';
 import { Spoken } from './spoken.tsx';
-import { WatchButton } from './watch.tsx';
+import { LEVEL_NAME } from './levelname.ts';
+import { Start } from './roadstart.tsx';
 import './road.css';
 
 const ELSEWHERE = 'This run went on in another window. This is how it stands now.';
-const LEVEL = 'medium';
 const OVER = { label: 'Start over', title: 'Start the Road over?' };
 /** On the first page of the rules of a fight, below how the boss plays. */
 const HOW: readonly string[] = [
@@ -45,7 +44,13 @@ function reopen(saved: Saved): Fight | null {
   return f;
 }
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
-const dressed = (b: Boss): Boss => inCostume(b);
+/** As this look plays it. Its fire starts in another round here than in the story. */
+function dressed(b: Boss): Boss {
+  const c = inCostume(b);
+  return b.fierceFrom ? { ...c, twists: c.twists.map((t) => ({ ...t, text: t.text.replace(/From round \d+/, `From round ${b.fierceFrom}`) })) } : c;
+}
+/** The further down the road, the harder they hit. */
+const harder = ({ name, might }: Boss): string | null => (might ? `This far down the road, what ${name} scores costs you ${might} times as much life.` : null);
 
 export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const [saved, setSaved] = useState(loadRuns);
@@ -64,7 +69,16 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
   const [asking, setAsking] = useState(false);
   const canStartOver = !fight && !entering && !versus && !summon && !!run && begun(run);
   useEffect(() => { window.scrollTo(0, 0); }, [!fight, run?.bosses, run?.picked]);
-  useKeys({ Escape: () => (fight ? false : onBack()), r: () => (canStartOver ? setAsking(true) : false) });
+  /** On the first page of a run nothing has happened yet: back to the four roads. */
+  const back = () => {
+    if (!run || fight || begun(run)) return onBack();
+    const there = upToDate();
+    if (!there) return;
+    const next = giveUp(there);
+    saveRuns(next);
+    setSaved(next);
+  };
+  useKeys({ Escape: () => (fight ? false : back()), r: () => (canStartOver ? setAsking(true) : false) });
 
   /** Played further in another window: that is how the run stands. True if this table is not up to date. */
   const catchUp = (f: Fight): boolean => {
@@ -117,10 +131,10 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     setNote(ELSEWHERE);
     return null;
   };
-  const begin = () => {
+  const begin = (level: RoadLevel) => {
     const there = upToDate();
     if (!there) return;
-    const next: Saved = { ...there, run: startRun(there, Date.now(), newSeed()) };
+    const next: Saved = { ...there, run: startRun(there, Date.now(), newSeed(), level) };
     saveRuns(next);
     setSaved(next);
   };
@@ -131,7 +145,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     play('page');
     const there = loadRuns();
     // (Where nothing can be saved, the run is only in this page.)
-    const next = startOver(there.run || !saved.run ? there : { ...saved, run: fight?.run ?? saved.run }, Date.now(), newSeed());
+    const next = startOver(there.run || !saved.run ? there : { ...saved, run: fight?.run ?? saved.run }, Date.now(), newSeed(), (fight?.run ?? run)!.level);
     saveRuns(next);
     setNote(null);
     setSaved(next);
@@ -160,8 +174,8 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
   if (!fight) {
     if (!run) return <Start saved={saved} note={note} onStart={begin} onBack={onBack} />;
     const more = begun(run) ? <button onClick={() => setAsking(true)} aria-keyshortcuts="R">Start over<KeyCap>R</KeyCap></button> : null;
-    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} />} confirmLabel={OVER.label} confirmKey="r" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
-    if (choosing(run)) return <><Choose key={`${run.began} ${run.picked}`} run={run} note={note} first={!saved.last} onTake={take} onBack={onBack} more={more} />{ask}</>;
+    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} level={run.level} />} confirmLabel={OVER.label} confirmKey="r" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
+    if (choosing(run)) return <><Choose key={`${run.began} ${run.picked}`} run={run} note={note} first={!saved.last} onTake={take} onBack={back} more={more} />{ask}</>;
     const boss = bossOf(run)!;
     const over = entering ? (
       <BossEntrance key={`enter-${entering.boss.id}`} boss={dressed(entering.boss)} card={bossCard(entering.boss)} from={null} line={entering.line} short={entering.short} onCover={() => {}} onDone={() => setEntering(null)} />
@@ -172,7 +186,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
       <>
         {over}{ask}
         <Meet key={boss.id} boss={dressed(boss)} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})}
-          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. Whoever runs out first loses. A draw is settled with the coin.</> }}
+          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. {harder(dressed(boss)) ?? 'Whoever runs out first loses.'} A draw is settled with the coin.</> }}
           onFight={() => (reducedMotion() ? toTable() : setVersus(boss))} onBack={onBack} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
@@ -181,14 +195,14 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     <>
       {versus && <Versus boss={dressed(versus)} card={bossCard(versus)} you={yourName()} onCover={() => {}} onDone={() => setVersus(null)} />}
       <RoadTable fight={fight} saved={saved} note={note} onAct={act} onPause={setPaused} onDeal={() => setFight(nextStep(fight) ?? fight)} onRules={onRules} onExit={onExit} onBack={onBack}
-        onGoOn={() => { setNote(null); if (saved.run) setFight(null); else again(); }} onAgain={again} />
+        onGoOn={() => { setNote(null); setFight(null); }} onAgain={again} />
     </>
   );
 }
 
 /** What starting over means. */
-function Ending({ score }: { score: Score }) {
-  return <><p>This run ends here, with <b>{scoreText(score)}</b>. It still counts for your best.</p><p>A new one begins: full life, no keepsakes, and the bosses in another order.</p></>;
+function Ending({ score, level }: { score: Score; level: RoadLevel }) {
+  return <><p>This run ends here, with <b>{scoreText(score, level)}</b>. It still counts for your best.</p><p>A new one begins: full life, no keepsakes, and the bosses in another order.</p></>;
 }
 
 // ---- the table --------------------------------------------------------------------------------
@@ -206,15 +220,19 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
   const battle = battleOf(fight);
   const score = scoreOf(fight);
   const won = battle.winner === 'you';
+  const best = saved.best[run.level];
   const names = new Map(battlePlayers(boss, '').map((p) => [p.id, p.name]));
   // What is used and asked about here, and the Menu, each hold the bots.
   const holds = useRef(new Set<string>());
   const hold = (who: string) => (on: boolean) => { if (on) holds.current.add(who); else holds.current.delete(who); onPause(holds.current.size > 0); };
-  const kit = [...new Set(run.kit)].map(keepsake);
+  const kit = [...new Set(run.kit)].map((id) => ({ ...keepsake(id, howMany(run.kit, id)), many: howMany(run.kit, id) }));
+  const sleeps = sleeping(fight);
+  /** The run is over, one way or the other: what comes next is the page with the four roads. */
+  const ended = !!battle.winner && !saved.run;
   const last = battle.blows.at(-1);
   const act = (a: ClientAction) => onAct(a);
   /** Whose cards you see, and that they don't know it. */
-  const sees = run.kit.includes('hat') || run.kit.includes('spyglass');
+  const sees = (['hat', 'spyglass', 'keyhole'] as const).some((id) => run.kit.includes(id));
   const open = new Set(game.players.map((p) => p.id).filter((id) => id !== YOU_ID && !game.hidden?.[id]?.length));
   return (
     <>
@@ -222,19 +240,19 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
     <BattleView
       key={fightId(run)}
       {...show}
-      boss={boss} level={LEVEL} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
+      boss={boss} level={run.level} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
       onAction={act} onNextRound={onDeal} onRules={onRules}
       road={{
         battle, from: Math.min(run.life, battle.max.you), ...(sees ? { open } : {}),
         see: (v) => roadView(v, game, run.kit, fight.spied),
         beside: {
-          left: <Carried kit={run.kit} marks={marksOf(run.kit, battle)} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
-          right: <Powers kit={run.kit} game={game} names={names} canUse={(id) => canUse(fight, id)} spent={(id) => fight.used.some((u) => u.id === id && (keepsake(id).per === 'fight' || u.round === game.round))}
+          left: <Carried kit={run.kit} marks={marksOf(run.kit, battle, battle.winner ? null : sleeps)} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
+          right: <Powers kit={run.kit} game={game} names={names} canUse={(id) => canUse(fight, id)} left={(id) => usesLeft(fight, id)}
             onUse={(id: KeepsakeId, choice: PowerChoice) => onAct({ type: 'power', id, ...choice })} onOpen={hold('ask')} />,
         },
         tips: [
-          { title: `The Road: ${boss.name}`, points: [boss.strategy, ...HOW] },
-          ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}</b> <Says what={k} /></span></li>)}</ul> }] : []),
+          { title: `The Road: ${boss.name}`, points: [boss.strategy, ...[harder(boss) ?? []].flat(), ...HOW] },
+          ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}{k.many > 1 && ` ×${k.many}`}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
         result: last ? <Result battle={battle} boss={boss} /> : null,
         next: (
@@ -250,15 +268,15 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
       menu={{
         title: `The Road: ${boss.name}`,
         powers: run.kit.some(isPower),
-        onNewGame: onAgain,
-        again: saved.run || !battle.winner ? { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} />, always: true } : { ...OVER, label: 'New run', message: null },
+        onNewGame: ended ? onGoOn : onAgain,
+        again: ended ? { ...OVER, label: 'New run', message: null } : { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} level={run.level} />, always: true },
         onMainMenu: onExit,
         ...(battle.winner ? {} : { leaveMessage: 'Your run is kept. Next time it goes on right here.' }),
         onOpenChange: hold('menu'),
       }}
       note={battle.winner && (
-        <p className="run-result">{won && saved.run ? <>So far: <b>{scoreText(score)}</b>. You go on with <b>{saved.run.life}</b> life.</> : <>{won ? 'You have walked the whole Road' : 'Your road ends here'}: <b>{scoreText(score)}</b></>}
-          {!saved.run && saved.best && <span className="muted">{saved.best.bosses === score.bosses && saved.best.damage === score.damage ? 'Your best so far.' : `Your best: ${scoreText(saved.best)}`}</span>}</p>
+        <p className="run-result">{won && saved.run ? <>So far: <b>{scoreText(score, run.level)}</b>. You go on with <b>{saved.run.life}</b> life.</> : <>{won ? `You have walked the whole Road on ${LEVEL_NAME[run.level]}` : 'Your road ends here'}: <b>{scoreText(score, run.level)}</b></>}
+          {ended && best && <span className="muted">{best.bosses === score.bosses && best.damage === score.damage ? `Your best on ${LEVEL_NAME[run.level]} so far.` : `Your best on ${LEVEL_NAME[run.level]}: ${scoreText(best, run.level)}`}</span>}</p>
       )}
       end={battle.winner && (
         <div className="row center">
@@ -296,11 +314,19 @@ function Result({ battle, boss }: { battle: RoadBattle; boss: Boss }) {
         {!undone && first.healed > 0 && <span><b className="neg">+{first.healed}</b> drained by {boss.name}</span>}
         {!undone && first.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
       </p>
+      {!undone && <Why blows={first} boss={boss} />}
       {(undone || coin) && <p className="coin-says" role="status">{undone ? 'This round never happened.' : coin!.after === 'nothing' ? 'Nothing! The coin is on your side.' : 'Double. The coin has no heart.'}</p>}
       {battle.lastChance && <p className="last-chance" role="status">That would be the end of your road. One thing is left to try.</p>}
       {!undone && <Deeds blows={first} />}
     </div>
   );
+}
+/** What the boss's own rules had to do with it. */
+function Why({ blows: { bounced, stomped, asleep }, boss }: { blows: RoadBlows; boss: Boss }) {
+  const said = [
+    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} slept through this round.`,
+  ].filter(Boolean).join(' ');
+  return said ? <p className="road-why"><b>{boss.twists[0]!.title}:</b> {said}</p> : null;
 }
 const did = ({ hit, hurt, heal, text }: Deed): ReactNode => (
   <>{hit ? <b className="pos">+{hit}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${hurt}` : `blocks ${-hurt}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
@@ -318,9 +344,9 @@ function Deeds({ blows }: { blows: RoadBlows }) {
 // ---- the pages between ------------------------------------------------------------------------
 /** The way so far: the faces of those you have beaten, and how many are still to come. */
 function Way({ run }: { run: Run }) {
-  const order = roadOrder(run.seed);
+  const order = roadOrder(run.seed, run.level);
   return (
-    <ol className="way" aria-label={`${run.bosses} of ${ROAD_LENGTH} bosses beaten`}>
+    <ol className={`way n${order.length}`} aria-label={`${LEVEL_NAME[run.level]}: ${run.bosses} of ${lengthOf(run.level)} bosses beaten`}>
       {order.map((id: BossId, i) => {
         const beaten = i < run.bosses;
         const b = dressed(bossById(id));
@@ -345,32 +371,6 @@ function Head({ run, note }: { run: Run; note: string | null }) {
       <Way run={run} />
       <Carried kit={run.kit} marks={marksOf(run.kit, run)} />
       {note && <p role="status">{note}</p>}
-    </div>
-  );
-}
-
-function Start({ saved, note, onStart, onBack }: { saved: Saved; note: string | null; onStart: () => void; onBack: () => void }) {
-  const go = useRef<HTMLButtonElement>(null);
-  useEffect(() => { go.current?.focus({ preventScroll: true }); }, []);
-  return (
-    <div className="setup setup-wide road-start">
-      <header className="setup-head">
-        <h1>The Road</h1>
-        <p className="muted">One life, ten bosses, and whatever you pick up on the way.</p>
-      </header>
-      <section className="panel road-start-panel">
-        <ul className="road-how">
-          <li>Your life has to last for all of them: a win gives only a little back.</li>
-          <li>Before every fight you choose <b>a keepsake</b>, a small rule that only you have.</li>
-          <li>Every third boss guards <b>a treasure</b>.</li>
-        </ul>
-        <ul className="finds" aria-label="What there is to find">
-          {KEEPSAKES.map((k) => <li key={k.id}><Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''}`} label={say(k.name)} tips={[tipOf(k)]}><Thing id={k.id} /></Tip></li>)}
-        </ul>
-        {(saved.best || saved.last) && <p className="muted road-scores">{saved.best && <span>Best: <b>{scoreText(saved.best)}</b></span>}{saved.last && <span>Last: {scoreText(saved.last)}</span>}</p>}
-        {note && <p role="status">{note}</p>}
-      </section>
-      <div className="row setup-actions"><button className="primary" ref={go} onClick={onStart}>Set out</button><WatchButton id="road">Watch an example</WatchButton><button onClick={onBack}>Back</button></div>
     </div>
   );
 }
@@ -410,15 +410,18 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
       {tip && <JesterSays text={tip} />}
       <div className="three">
         {offerOf(run).map((id, i) => {
-          const k = keepsake(id);
+          // With this one: what all of them do together.
+          const have = howMany(run.kit, id);
+          const k = keepsake(id, have + 1);
           return (
             <button key={id} data-id={id} className={`offer ${k.kind} ${k.treasure ? 'treasure' : ''}`} style={{ '--i': i } as CSSProperties} {...(i === 0 ? { ref: first } : {})} onClick={() => onTake(id)}>
               <InRoom what={k}>
                 <span className="offer-kind">{KINDS[k.kind]}</span>
-                {usesOf(k) && <span className="uses">{usesOf(k)}</span>}
+                {usesOf(k, have + 1) && <span className="uses">{usesOf(k, have + 1)}</span>}
+                <Many n={have + 1} />
               </InRoom>
               <span className="offer-name">{say(k.name)}</span>
-              <span className="offer-text"><Says what={k} tale /></span>
+              <span className="offer-text">{have > 0 && <span className="again">With the {have === 1 ? 'one' : ['', '', 'two', 'three', 'four', 'five'][have]} you have:</span>}<Says what={k} tale /></span>
             </button>
           );
         })}

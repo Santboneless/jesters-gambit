@@ -1,6 +1,6 @@
 // Who plays the story bosses in the Clockwork Court. How they play, their rules and their life are the engine's
 // (packages/game-engine/src/boss.ts); here are only their names, their words and how their rules are told.
-import type { BossId } from '@wizard/game-engine';
+import type { StoryBossId } from '@wizard/game-engine';
 import type { Costume } from '../../art/theme.ts';
 
 export const STORY = {
@@ -8,7 +8,7 @@ export const STORY = {
   after: 'The Automaton was only a prototype. The one who built it has put down her tools and taken a seat.',
 };
 
-export const BOSSES: Record<BossId, Costume> = {
+export const BOSSES: Record<StoryBossId, Costume> = {
   goblin: {
     name: 'Smudge', title: 'the Pocket Sweep',
     strategy: 'Greedy. He bids one trick too many more often than not, so let him choke on it.',

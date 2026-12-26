@@ -10,9 +10,13 @@ import type { ConfigOptions } from './config.ts';
 import { applyAction, createGame, withDuel } from './game.ts';
 import type { BotLevel, Persona } from './bot.ts';
 import type { ActionResult, GameState, Modifiers, PlayerId, RoundResult } from './types.ts';
+import { ROAD_BOSSES } from './roadbosses.ts';
 
 export const BOSS_IDS = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester', 'wizard'] as const;
-export type BossId = (typeof BOSS_IDS)[number];
+/** These five are met on the Road only (roadbosses.ts). */
+export const ROAD_BOSS_IDS = ['queen', 'golem', 'kraken', 'giant', 'siren'] as const;
+export type StoryBossId = (typeof BOSS_IDS)[number];
+export type BossId = StoryBossId | (typeof ROAD_BOSS_IDS)[number];
 
 /** How hard the battles are: chosen before a battle, each with its own stars. */
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'challenge'] as const;
@@ -60,9 +64,19 @@ export type Boss = {
    * `factor` times, and these modifiers are on in every round (`nextBattleRound`).
    */
   rises?: { life: number; factor: number; modifiers?: Partial<Modifiers> };
+  // On the Road only (road.ts):
+  /** So much of your damage bounces off in every round. */
+  armour?: number;
+  /** What every trick the boss wins costs you. */
+  stomps?: number;
+  /** In every round one of your keepsakes does nothing. */
+  lulls?: boolean;
+  /** Its points cost you so many times as much life: the further down the road, the harder they hit. */
+  might?: number;
   lines: BossLines;
 };
 
+/** The ten of the story, in its order. */
 export const BOSSES: readonly Boss[] = [
   {
     id: 'goblin', name: 'Grik', title: 'the Coin Thief', card: 2,
@@ -260,7 +274,8 @@ export function bossAt(boss: Boss, difficulty: Difficulty): Boss {
   };
 }
 
-export const bossById = (id: BossId): Boss => BOSSES.find((b) => b.id === id)!;
+export { ROAD_BOSSES };
+export const bossById = (id: BossId): Boss => (BOSSES.find((b) => b.id === id) ?? ROAD_BOSSES.find((b) => b.id === id))!;
 
 /** Seats around the table for a battle, in turn order: the boss sits opposite you, the others left and right. */
 export function battlePlayers(boss: Boss, yourName: string): { id: PlayerId; name: string }[] {

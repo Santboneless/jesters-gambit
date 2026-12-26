@@ -38,7 +38,7 @@ const SHOWCASE: Card[] = [
 
 /** What a new game mode is worth if nobody finds it: these are one click away (D-158). Their pages are the words after "#". */
 const STRAIGHT = [
-  { id: 'road', name: 'The Road', line: 'Ten bosses, one life' },
+  { id: 'road', name: 'The Road', line: 'Up to 15 bosses, one life' },
   { id: 'daily', name: 'Daily deal', line: 'The same cards for everybody' },
   { id: 'weekly', name: 'Weekly challenge', line: 'One game with odd rules' },
 ] as const;

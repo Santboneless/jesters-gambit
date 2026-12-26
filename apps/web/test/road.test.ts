@@ -1,18 +1,18 @@
 // The Road (D-157): one life, choices that a reload doesn't change, powers and the coin played again, and two windows.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSS_ID, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
-import type { KeepsakeId } from '@wizard/game-engine';
-import { ROAD_LENGTH, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
+import { BOSS_ID, DIFFICULTIES, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
+import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
+import { NOTHING, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
-const NOTHING: Saved = { run: null, best: null, last: null };
+const MEDIUM = lengthOf('medium');
 const reload = (s: Saved): Saved => readRuns(JSON.stringify(s));
-const begin = (seed: number): Run => { const r = startRun(NOTHING, 1000, seed); return choose(r, offerOf(r)[0]!); };
+const begin = (seed: number, level: RoadLevel = 'medium'): Run => { const r = startRun(NOTHING, 1000, seed, level); return choose(r, offerOf(r)[0]!); };
 /** A run that has everything (more than anybody can carry). */
-const everything = (seed: number, bosses = 0): Run => ({ ...startRun(NOTHING, 1000, seed), bosses, picked: bosses + 1, kit: KEEPSAKES.map((k) => k.id), life: 120 });
+const everything = (seed: number, bosses = 0, level: RoadLevel = 'medium'): Run => ({ ...startRun(NOTHING, 1000, seed, level), bosses, picked: bosses + 1, kit: KEEPSAKES.map((k) => k.id), life: 120 });
 
 /** Your move: whatever can be used is used, and the cards are played as a medium bot would, or (to lose) as badly as possible. */
 function play(f: Fight, well = true): Fight {
@@ -24,6 +24,8 @@ function play(f: Fight, well = true): Fight {
   if (well) {
     if (canUse(f, 'spyglass')) return go({ type: 'power', id: 'spyglass', target: BOSS_ID });
     for (const id of ['fingers', 'sleeve'] as const) if (card && canUse(f, id)) return go({ type: 'power', id, cardId: card.id });
+    const suit = deckSuits(f.game.config.deck).find((s) => s !== f.game.trump.suit)!;
+    if (canUse(f, 'vane')) return go({ type: 'power', id: 'vane', suit });
     if (canUse(f, 'sand')) return go({ type: 'power', id: 'sand' });
     if (canUse(f, 'thoughts')) return go({ type: 'power', id: 'thoughts', delta: f.game.bids[YOU_ID]! > 0 ? -1 : 1 });
   }
@@ -55,7 +57,7 @@ const lost = tables(run, false);
 
 describe('choosing', () => {
   test('one of three before the first fight, and again after every win; nothing else counts', () => {
-    const start = startRun(NOTHING, 1000, 7);
+    const start = startRun(NOTHING, 1000, 7, 'medium');
     assert.ok(choosing(start));
     assert.deepEqual([start.life, start.kit], [ROAD.life, []]);
     const [a] = offerOf(start);
@@ -77,9 +79,9 @@ describe('choosing', () => {
     const hearty = choose({ ...tired, seed }, 'heart');
     assert.equal(hearty.life - tired.life, lifeWith(['heart']) - lifeWith([]));
   });
-  test('after the third, the sixth and the ninth boss it is a treasure', () => {
-    for (const bosses of [1, 2, 3, 4, 5, 6, 7, 8, 9]) {
-      const r: Run = { ...begin(3), bosses, picked: bosses };
+  test('after the third, the sixth, the ninth and the twelfth boss it is a treasure', () => {
+    for (let bosses = 1; bosses < 15; bosses++) {
+      const r: Run = { ...begin(3, 'challenge'), bosses, picked: bosses };
       assert.ok(offerOf(r).every((id) => !!keepsake(id).treasure === treasureAt(bosses)), String(bosses));
     }
   });
@@ -94,7 +96,7 @@ describe('the run', () => {
     assert.equal(s.run!.life, Math.min(lifeWith(run.kit), b.you + ROAD.heal + (run.kit.includes('basket') ? ROAD.basket : 0)));
     assert.ok(choosing(s.run!));
     assert.equal(s.run!.damage, b.blows.reduce((n, x) => n + x.toBoss, 0));
-    assert.deepEqual([s.run!.moves, s.run!.steps, s.best], [[], 0, null]);
+    assert.deepEqual([s.run!.moves, s.run!.steps, s.best], [[], 0, {}]);
     assert.notEqual(bossOf(s.run!)!.id, bossOf(run)!.id);
     assert.notEqual(fightId(s.run!), fightId(run));
     assert.equal(mostInARun(s), 1);
@@ -102,27 +104,42 @@ describe('the run', () => {
   test('a loss ends it: best and last are kept, and the next run is a later one, whatever the clock says', () => {
     const end = lost.at(-1)!;
     assert.equal(winner(end), 'boss');
-    const s = withFight({ ...NOTHING, best: { bosses: 2, damage: 5 } }, end);
-    assert.deepEqual([s.run, s.best, s.last], [null, { bosses: 2, damage: 5 }, { ...scoreOf(end), began: run.began }]);
-    const first = withFight(NOTHING, end);
-    assert.deepEqual(first.best, scoreOf(end));
-    const again = startRun(first, 5, 9);
+    const before = { easy: { bosses: 6, damage: 9 }, medium: { bosses: 2, damage: 5 } };
+    const s = withFight({ ...NOTHING, best: before }, end);
+    assert.deepEqual([s.run, s.best, s.last], [null, before, { ...scoreOf(end), began: run.began, level: 'medium' }]);
+    // On every road for itself.
+    const first = withFight({ ...NOTHING, best: { easy: before.easy } }, end);
+    assert.deepEqual(first.best, { easy: before.easy, medium: scoreOf(end) });
+    const again = startRun(first, 5, 9, 'medium');
     assert.ok(again.began > run.began);
     assert.equal(wentOn(first, again), false);
   });
-  test('the last boss of all ends the run as well', () => {
-    const last: Run = { ...everything(2, ROAD_LENGTH - 1), life: 400 };
-    assert.equal(bossOf(last)!.id, 'wizard');
-    const all = Array.from({ length: 12 }, (_, i) => tables({ ...last, seed: i }).at(-1)!);
-    const end = all.find((f) => winner(f) === 'you')!;
-    const s = withFight(NOTHING, end);
-    assert.equal(s.run, null);
-    assert.equal(s.best!.bosses, ROAD_LENGTH);
+  test('the last boss ends the run as well, on each of the four roads', () => {
+    assert.deepEqual(DIFFICULTIES.map(lengthOf), [6, 9, 12, 15]);
+    for (const level of DIFFICULTIES) {
+      const last: Run = { ...everything(2, lengthOf(level) - 1, level), life: 400 };
+      assert.equal(bossOf(last)!.id, 'wizard');
+      const end = Array.from({ length: 12 }, (_, i) => i).map((seed) => tables({ ...last, seed }).at(-1)!).find((f) => winner(f) === 'you')!;
+      const s = withFight(NOTHING, end);
+      assert.equal(s.run, null);
+      assert.equal(s.best[level]!.bosses, lengthOf(level));
+      assert.deepEqual(walked(reload(s)), [level]);
+      // The next longer one is ticked already.
+      assert.equal(suggested(s, 'easy'), DIFFICULTIES[DIFFICULTIES.indexOf(level) + 1] ?? 'challenge');
+    }
+  });
+  test('which road is ticked: the shortest at first, then the one you chose, then the one you were on', () => {
+    assert.equal(suggested(NOTHING, null), 'easy');
+    assert.equal(suggested(NOTHING, 'hard'), 'hard');
+    assert.equal(suggested({ ...NOTHING, last: { bosses: 1, damage: 3, began: 1, level: 'medium' } }, null), 'medium');
+    assert.equal(suggested({ ...NOTHING, best: { easy: { bosses: 1, damage: 3 }, medium: { bosses: 1, damage: 3 } } }, 'nonsense'), 'medium');
   });
   test('with everything in the bag, against every boss: a reload at any moment changes neither cards, bots, coin nor powers', () => {
     const used = new Set<KeepsakeId>();
-    for (let bosses = 0; bosses < ROAD_LENGTH; bosses++) {
-      const all = tables(everything(40 + bosses, bosses));
+    for (let bosses = 0; bosses < 15; bosses++) {
+      // Every other time without what keeps the blows away: there is nothing to toss the coin for then.
+      const bag = everything(40 + bosses, bosses, 'challenge');
+      const all = tables(bosses % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady'].includes(id)) } : bag);
       for (const f of all) for (const u of f.used) used.add(u.id);
       if (all.some((f) => f.rounds.some((r) => r.coin))) used.add('coin');
       for (let i = 0; i < all.length - 1; i += 5) {
@@ -130,11 +147,11 @@ describe('the run', () => {
         assert.deepEqual(openFight(s.run!, 'Ana'), all[i], `boss ${bosses}, step ${i}`);
       }
     }
-    for (const id of ['spyglass', 'fingers', 'sleeve', 'sand', 'thoughts', 'coin'] as const) assert.ok(used.has(id), id);
+    for (const id of ['spyglass', 'fingers', 'sleeve', 'sand', 'vane', 'thoughts', 'coin'] as const) assert.ok(used.has(id), id);
   });
   test('double or nothing says beforehand what is at stake, and it comes true', () => {
     let tossed = 0;
-    for (let seed = 1; seed < 60 && tossed < 12; seed++) for (const f of tables({ ...everything(seed, 1), life: 60 }, false)) {
+    for (let seed = 1; seed < 60 && tossed < 12; seed++) for (const f of tables({ ...everything(seed, 1), kit: everything(seed).kit.filter((id) => id !== 'umbrella'), life: 60 }, false)) {
       if (!battleOf(f).can.includes('coin')) continue;
       const { hurt, nothing, keep, double } = atStake(f);
       assert.equal(keep, battleOf(f).you);
@@ -146,12 +163,16 @@ describe('the run', () => {
     }
     assert.ok(tossed >= 12);
   });
-  test('what is used up stays used up: once in a fight, or once in a round', () => {
-    for (const all of [tables(everything(50)), tables(everything(51, 4))]) {
+  test('what is used up stays used up: once in a fight or in a round, for every one you have', () => {
+    const twice: Run = { ...everything(52, 3), kit: ['sleeve', 'vane', 'sleeve', 'sand', 'vane', 'sand', 'sleeve'] };
+    const often = tables(twice);
+    assert.ok(often.some((f) => f.used.filter((u) => u.id === 'sleeve' && u.round === 1).length === 3), 'three sleeves, three cards');
+    assert.deepEqual([usesLeft(often[0]!, 'sleeve'), usesLeft(often[0]!, 'vane'), usesLeft(often[0]!, 'fingers')], [3, 2, 0]);
+    for (const all of [tables(everything(50)), tables(everything(51, 4)), often]) {
       const last = all.at(-1)!;
       for (const { id, round } of last.used) {
         const same = last.used.filter((u) => u.id === id && (keepsake(id).per === 'fight' || u.round === round));
-        assert.equal(same.length, 1, id);
+        assert.ok(same.length <= howMany(last.run.kit, id), id);
       }
       // The bots never see the Crown before it is played, nor what you see.
       for (const f of all) assert.equal(getPlayerView(f.game, BOSS_ID).hand.some((c) => c.id === 'crown'), f.game.hands[BOSS_ID]!.some((c) => c.id === 'crown'));
@@ -181,19 +202,20 @@ describe('the run', () => {
     const hit = won.findLast((f) => scoreOf(f).damage > f.run.damage && !battleOf(f).winner)!;
     assert.ok(hit);
     for (const [saved, score] of [[before, { bosses: 1, damage: before.run!.damage }], [withFight(NOTHING, hit), scoreOf(hit)]] as const) {
-      const after = reload(startOver(saved, 5, 77));
-      assert.deepEqual(after.best, score);
-      assert.deepEqual(after.last, { ...score, began: saved.run!.began });
-      assert.deepEqual({ ...after.run!, began: 0 }, { ...startRun(NOTHING, 0, 77), began: 0 });
+      const after = reload(startOver(saved, 5, 77, 'medium'));
+      assert.deepEqual(after.best, { medium: score });
+      assert.deepEqual(after.last, { ...score, began: saved.run!.began, level: 'medium' });
+      assert.deepEqual({ ...after.run!, began: 0 }, { ...startRun(NOTHING, 0, 77, 'medium'), began: 0 });
       assert.ok(after.run!.began > saved.run!.began, 'later than the one before, also if the clock was put back');
       assert.ok(wentOn(after, saved.run!)); // in a second window it is over as well
     }
     // A better one from before stays the best; a run without a single hit leaves no trace.
-    const best = { bosses: 7, damage: 1000 };
-    assert.deepEqual(startOver({ ...before, best }, 5, 1).best, best);
-    const fresh: Saved = { ...NOTHING, best, run: choose(startRun(NOTHING, 9, 3), offerOf(startRun(NOTHING, 9, 3))[0]!) };
-    assert.deepEqual({ ...startOver(fresh, 5, 1), run: null }, { ...fresh, run: null });
-    assert.ok(startOver(fresh, 5, 1).run!.began > 9);
+    const best = { medium: { bosses: 7, damage: 1000 } };
+    assert.deepEqual(startOver({ ...before, best }, 5, 1, 'medium').best, best);
+    const fresh: Saved = { ...NOTHING, best, run: choose(startRun(NOTHING, 9, 3, 'medium'), offerOf(startRun(NOTHING, 9, 3, 'medium'))[0]!) };
+    assert.deepEqual({ ...startOver(fresh, 5, 1, 'medium'), run: null }, { ...fresh, run: null });
+    assert.deepEqual(giveUp(fresh), { ...fresh, run: null });
+    assert.ok(startOver(fresh, 5, 1, 'medium').run!.began > 9);
   });
   test('two windows: whoever is behind takes over what the other one played or chose', () => {
     const ahead = withFight(NOTHING, won.findLast((f) => f.run.moves.length === 5)!);
@@ -215,17 +237,29 @@ describe('what is saved', () => {
     const broken = (change: Record<string, unknown>) => readRuns(JSON.stringify({ ...saved, run: { ...saved.run, ...change } })).run!;
     assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 'x' }, ...at.run.moves.slice(2)] }), 'Ana').run.moves.length, 2);
     assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 0, move: { type: 'play', cardId: 'nothing' } }] }), 'Ana').run.moves.length, 2);
-    assert.deepEqual(broken({ kit: ['purse', 'purse', 'nonsense', 'heart', 'heart', 7] }).kit, ['purse', 'heart', 'heart']);
+    assert.deepEqual(broken({ kit: ['purse', 'purse', 'nonsense', 'rat', 'rat', 'heart', 'heart', 7] }).kit, ['purse', 'purse', 'rat', 'heart', 'heart']);
     assert.equal(broken({ life: 1e9, kit: [] }).life, ROAD.life);
     assert.equal(broken({ life: 0 }).life, 1);
     assert.equal(broken({ picked: 99 }).picked, 1);
     assert.equal(broken({ beads: -4 }).beads, 0);
   });
+  test('from before there were four roads (D-162): the best is that of medium, and a run goes on there with all it has', () => {
+    const run = { began: 5, seed: 9, bosses: 4, damage: 300, kit: ['heart', 'purse', 'candle'], picked: 5, life: 120, beads: 2, burnt: true, moves: [{ at: 0, move: { type: 'bid', bid: 1 } }], steps: 7 };
+    const old = (more: object = {}) => readRuns(JSON.stringify({ run: { ...run, ...more }, best: { bosses: 10, damage: 2000 }, last: { bosses: 4, damage: 500, began: 3 } }));
+    const s = old();
+    assert.deepEqual([s.best, s.last], [{ medium: { bosses: MEDIUM, damage: 2000 } }, { bosses: 4, damage: 500, began: 3, level: 'medium' }]);
+    assert.deepEqual(s.run, { ...run, level: 'medium', burnt: 1, moves: [], steps: 0 });
+    assert.ok(!choosing(s.run!) && winner(tables(s.run!).at(-1)!));
+    // In front of the last of ten: now in front of the last of nine, the same one.
+    const last = old({ bosses: 9, picked: 10 }).run!;
+    assert.deepEqual([last.bosses, bossOf(last)!.id, choosing(last)], [8, 'wizard', false]);
+    assert.deepEqual(readRuns(JSON.stringify(s)), s, 'and written down as it is now');
+  });
   test('bosses count more than damage, and an equal score is no new best', () => {
     assert.ok(better({ bosses: 3, damage: 10 }, { bosses: 2, damage: 900 }));
     assert.ok(better({ bosses: 2, damage: 11 }, { bosses: 2, damage: 10 }));
     assert.ok(!better({ bosses: 2, damage: 10 }, { bosses: 2, damage: 10 }));
-    assert.equal(scoreText({ bosses: 1, damage: 40 }), '1 boss, 40 damage');
+    assert.equal(scoreText({ bosses: 1, damage: 40 }, 'hard'), '1 of 12 bosses, 40 damage');
   });
 });
 

@@ -41,7 +41,7 @@ describe('examples that play by themselves (D-158)', () => {
   const ends: Record<ShowId, { points: Record<string, number>; says: RegExp }> = {
     round: { points: { you: 30, pip: -10, kay: 30 }, says: /20 points, and 10 for your trick. Pip said 2 and won 1, so he loses 10/ },
     story: { points: { you: 30, guest1: 20, boss: -10, guest2: 20 }, says: /You scored 30, so he loses 30. And he missed his own bid: 10 more/ },
-    road: { points: { you: 50, guest1: -10, boss: 20, guest2: 20 }, says: /50 points, and the Horn adds 24/ },
+    road: { points: { you: 50, guest1: -10, boss: 20, guest2: 20 }, says: /50 points, and the Horn adds 30/ },
     wheel: { points: { you: 60, pip: 40, kay: -20 }, says: /60 points instead of 30! Sir Kay was one off and pays 20/ },
     halfblind: { points: { you: 30, pip: 20, kay: -10 }, says: /30 for you. Sir Kay .* loses 10/ },
     teams: { points: { you: 30, pip: 20, ada: 30, kay: -10 }, says: /Team A has 60, Team B only 10/ },
@@ -70,14 +70,14 @@ describe('examples that play by themselves (D-158)', () => {
   test('the Road: a keepsake that could be offered there, the Spyglass at its moment, and one round is enough for Wanda', () => {
     const s = show('road');
     const { beaten, life, kit } = s.road!;
-    const boss = roadBoss(s.boss!, beaten, kit);
+    const boss = roadBoss(s.boss!, beaten, kit, 'medium');
     assert.deepEqual(s.scene.players.map((p) => p.id), battlePlayers(boss, 'You').map((p) => p.id));
     assert.deepEqual((s.scene as { rules?: object }).rules, boss.options);
     assert.ok(life <= lifeWith(kit));
     const took = s.beats.flatMap((b) => ('take' in b ? [b.take] : []));
     assert.deepEqual(took, ['horn']);
     // There is a road on which she stands there and the Horn is one of the three: the web app looks for it.
-    assert.ok(Array.from({ length: 300 }, (_, i) => i + 1).some((seed) => roadOrder(seed)[beaten] === s.boss && roadOffer(seed, beaten, kit).includes(took[0]!)));
+    assert.ok(Array.from({ length: 300 }, (_, i) => i + 1).some((seed) => roadOrder(seed, 'medium')[beaten] === s.boss && roadOffer(seed, beaten, kit).includes(took[0]!)));
     // Everything before the first move at the table happens before the first bid.
     const first = s.beats.findIndex((b) => 'by' in b);
     const used = s.beats.findIndex((b) => 'use' in b);
@@ -86,10 +86,10 @@ describe('examples that play by themselves (D-158)', () => {
     // He says that nothing of hers beats your trumps.
     assert.ok(s.scene.hands['boss']!.every((id) => !id.startsWith('Z') && !['S11', 'S12', 'S13'].includes(id)));
     const g = played(s) as GameState;
-    const b = roadBattle(boss, { life, beads: 0, burnt: false, beaten }, [...kit, ...took], [{ result: g.history[0]!, tricks: g.completedTricks }]);
+    const b = roadBattle(boss, { life, beads: 0, burnt: 0, beaten, seed: 1 }, [...kit, ...took], [{ result: g.history[0]!, tricks: g.completedTricks }]);
     assert.equal(b.winner, 'you');
-    assert.deepEqual(b.blows[0]!.deeds, [{ id: 'horn', hit: 24 }]);
-    assert.equal(b.blows[0]!.toBoss, 74);
+    assert.deepEqual(b.blows[0]!.deeds, [{ id: 'horn', hit: 30 }]);
+    assert.equal(b.blows[0]!.toBoss, 80);
     assert.ok(b.you < life && b.you > 0, 'on with the life that is left');
   });
   test('a move that the rules don\'t know is refused, so a scene can\'t go wrong in silence', () => {

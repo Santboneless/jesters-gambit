@@ -125,7 +125,7 @@ export type TrumpState = {
   /** The trump suit, or null when there is none (or it is still open). */
   suit: Suit | null;
   /** How the suit was decided; null when there is no fixed trump. */
-  decidedBy: 'turnedUp' | 'dealer' | null;
+  decidedBy: 'turnedUp' | 'dealer' | /** On the Road, with a Weathercock. */ 'you' | null;
   /** "leadEachTrick" rule: no fixed trump this round; each trick's lead colour is its main colour. */
   eachTrickLead: boolean;
 };

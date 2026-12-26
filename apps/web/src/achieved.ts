@@ -2,7 +2,7 @@
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
 import { achieved, catchUp, readAchieved } from '@wizard/game-engine';
 import type { Achieved, AchievementId, Past } from '@wizard/game-engine';
-import { mostInARun } from './road.ts';
+import { mostInARun, walked } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { storage } from './platform.ts';
 import { loadStats } from './stats.ts';
@@ -10,7 +10,7 @@ import { loadProgress } from './story.ts';
 
 const KEY = 'jg-achievements';
 
-export const past = (): Past => ({ stats: loadStats(), story: loadProgress(), streak: dailyStreak(), days: Object.values(loadDays()).flatMap((d) => d.result ?? []), run: mostInARun() });
+export const past = (): Past => ({ stats: loadStats(), story: loadProgress(), streak: dailyStreak(), days: Object.values(loadDays()).flatMap((d) => d.result ?? []), run: mostInARun(), walked: walked() });
 
 /** Read again before every change, because another tab may have added something. It is a set, so nothing can count twice. */
 export function update(change: (a: Achieved) => Achieved): Achieved {
