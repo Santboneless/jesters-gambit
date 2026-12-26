@@ -79,7 +79,7 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
         <section className="panel" aria-labelledby="ranked-ladder">
           <h2 id="ranked-ladder">Ladder</h2>
           {ranking && ranking.ladder.length > 0 ? (
-            <div className="ladder">
+            <div className="rank-ladder">
               <table>
                 <thead><tr><th scope="col" aria-label="Place">#</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Matches</th><th scope="col">Wins</th></tr></thead>
                 <tbody>

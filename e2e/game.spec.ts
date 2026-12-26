@@ -1490,12 +1490,12 @@ test('ranked play (R01): four people find each other, play, and see their new ra
 
   // Back on the page: the new rating, the last match, and your own row on the ladder. Also after a refresh.
   await ana.getByRole('button', { name: 'Leave', exact: true }).click();
-  const mine = ana.locator('.ladder tr.me');
+  const mine = ana.locator('.rank-ladder tr.me');
   await expect(mine).toContainText('Ana (you)');
   const rating = (await ana.locator('.rating-now').textContent())!;
   expect(row).toContain(rating);
   await expect(ana.getByRole('img', { name: /Your rating over the last 1 match: from 1200 to/ })).toBeVisible();
-  await expect(ana.locator('.ladder tbody tr')).toHaveCount(4);
+  await expect(ana.locator('.rank-ladder tbody tr')).toHaveCount(4);
   await shot(ana, 'page');
   await ana.reload();
   await ana.getByRole('button', { name: 'Ranked play' }).click();

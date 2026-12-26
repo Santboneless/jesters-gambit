@@ -17,15 +17,15 @@
 :is(.rating-chart, .ranked-outcome) .pos { color: var(--green); font-weight: 700; }
 :is(.rating-chart, .ranked-outcome) .neg { color: var(--red); font-weight: 700; }
 
-.ladder { overflow: auto; max-height: 480px; }
-:is(.ladder, .ranked-outcome) table { border-collapse: collapse; width: 100%; font-size: 18px; font-variant-numeric: tabular-nums; }
-:is(.ladder, .ranked-outcome) :is(td, th) { padding: 5px 8px; text-align: right; border-bottom: 2px solid var(--edge); }
-:is(.ladder, .ranked-outcome) :is(td, th) { white-space: nowrap; }
-:is(.ladder, .ranked-outcome) :is(td, th):nth-child(2) { width: 100%; max-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; } /* takes what the numbers leave */
-:is(.ladder, .ranked-outcome) tbody th { font-weight: 400; }
-:is(.ladder, .ranked-outcome) .me { background: #f3e2b0; }
-:is(.ladder, .ranked-outcome) .me th { font-weight: 700; }
-.ladder thead th { position: sticky; top: 0; background: var(--paper-light); }
+.rank-ladder { overflow: auto; max-height: 480px; }
+:is(.rank-ladder, .ranked-outcome) table { border-collapse: collapse; width: 100%; font-size: 18px; font-variant-numeric: tabular-nums; }
+:is(.rank-ladder, .ranked-outcome) :is(td, th) { padding: 5px 8px; text-align: right; border-bottom: 2px solid var(--edge); }
+:is(.rank-ladder, .ranked-outcome) :is(td, th) { white-space: nowrap; }
+:is(.rank-ladder, .ranked-outcome) :is(td, th):nth-child(2) { width: 100%; max-width: 0; text-align: left; overflow: hidden; text-overflow: ellipsis; } /* takes what the numbers leave */
+:is(.rank-ladder, .ranked-outcome) tbody th { font-weight: 400; }
+:is(.rank-ladder, .ranked-outcome) .me { background: #f3e2b0; }
+:is(.rank-ladder, .ranked-outcome) .me th { font-weight: 700; }
+.rank-ladder thead th { position: sticky; top: 0; background: var(--paper-light); }
 
 .ranked-outcome { display: grid; gap: 10px; justify-items: center; width: min(420px, 100%); margin: 0 auto; }
 .ranked-outcome .row { justify-content: center; }
@@ -45,6 +45,6 @@
   .table.game .arena.ring .seat .seat-tag.rating.bot svg { width: 13px; height: 13px; }
 }
 @media (max-width: 480px) {
-  .ladder :is(td, th):nth-child(4) { display: none; } /* room for the name: the number of matches goes */
-  :is(.ladder, .ranked-outcome) :is(td, th) { padding: 5px 5px; }
+  .rank-ladder :is(td, th):nth-child(4) { display: none; } /* room for the name: the number of matches goes */
+  :is(.rank-ladder, .ranked-outcome) :is(td, th) { padding: 5px 5px; }
 }

@@ -84,8 +84,8 @@ for (const size of SIZES) {
     // On the page: the match is in the history with its bots, and nobody but Ana is on the ladder.
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page.locator('.rating-chart figcaption')).toHaveText(/^Last match: \d(st|nd|rd|th) of 4 \(3 bots\), /);
-    await expect(page.locator('.ladder tbody tr')).toHaveCount(1);
-    await expect(page.locator('.ladder tbody')).toContainText('Ana (you)');
+    await expect(page.locator('.rank-ladder tbody tr')).toHaveCount(1);
+    await expect(page.locator('.rank-ladder tbody')).toContainText('Ana (you)');
     await shot('page');
     await fits();
   });
