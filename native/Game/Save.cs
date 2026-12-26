@@ -10,6 +10,8 @@ public sealed class Save {
     readonly string folder = Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "JestersGambit");
     readonly SortedDictionary<string, string> entries;
     string File => Path.Combine(folder, "save.json");
+    /// <summary>Where it lies.</summary>
+    public string Folder => folder;
 
     public Save() {
         Directory.CreateDirectory(folder);

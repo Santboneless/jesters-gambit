@@ -149,6 +149,10 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>Was this key pressed? Only the first who asks gets it.</summary>
     public bool Pressed(int key) => Active && keys.Remove(key);
     public bool Pressed(char key) => Pressed((int)key);
+    /// <summary>The key the player has for it (Shortcut.cs).</summary>
+    public bool Pressed(Cmd what) => Pressed(Shortcut.Of(what));
+    /// <summary>The first key that was pressed, whatever it is, and nobody else gets any: where a key is chosen (Settings.cs).</summary>
+    public int? Take() { if (!Active || keys.Count == 0) return null; int key = keys[0]; keys.Clear(); return key; }
     /// <summary>Was the mouse clicked, or any key pressed? Nobody else gets the key. Shift and its like, and the keys for the volume, don't count.</summary>
     public bool Any() {
         if (!Active) return false;
@@ -291,7 +295,7 @@ public sealed unsafe class Ui(Draw d) {
             if (keys.Remove(Key.Back) && text.Length > 0) text = Cut(text, text.Length - 1);
             keys.Remove(Key.Space);
             if (keys.Remove(Key.Enter)) { Focus = null; done = true; }
-            keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
+            keys.RemoveAll(Shortcut.May); // letters belong to the word, not to the shortcuts
         }
         text = Cut(text, most); // also what was pasted with a button
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);

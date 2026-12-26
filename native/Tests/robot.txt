@@ -18,6 +18,8 @@ on StatsPage
 shot 2-no-statistics
 key esc
 wait 300
+# (past the Road)
+key right
 key right
 key enter
 wait 200
@@ -45,6 +47,7 @@ wait 100
 key q
 # With a controller alone: free play, a line to type in that holds nobody, a round, the Menu.
 until story
+pad stick-right
 pad stick-right
 pad bottom
 until start
@@ -523,3 +526,71 @@ pad start
 wait 100
 shot 66-daily-menu
 pad right
+wait 100
+key q
+wait 100
+key q
+# The Road: which of the four, what there is to find, a first keepsake with the keyboard, the boss that enters, "Start over?", and how it stands on the solo page.
+seed 5
+until road
+click road
+until set
+hover back
+wait 300
+shot 67-road
+hover find:crown
+shot 68-road-find
+click road:Medium
+click set
+until take:*
+wait 1600
+key right
+key right
+wait 200
+shot 69-road-choose
+key enter
+wait 1500
+shot 70-road-boss-enters
+key space
+until fight
+wait 900
+shot 71-road-boss
+key r
+wait 100
+shot 72-road-over
+key esc
+key esc
+until road
+wait 300
+shot 73-road-on-the-way
+# With another theme and less motion it goes on where it was, without an entrance. Then a new run.
+click calm
+click road
+until fight
+key r
+key r
+until take:*
+hover rest|back
+wait 100
+click take:*
+until fight
+wait 100
+shot 74-road-less-motion
+key esc
+until calm
+click calm
+# You against its boss, the fight to its end, and what comes after it.
+click road
+until fight
+click fight
+wait 1000
+shot 75-road-versus
+until bid:*
+play
+wait 1500
+shot 76-road-fight-over
+click on
+until take:*|set
+wait 900
+shot 77-road-goes-on
+key esc
