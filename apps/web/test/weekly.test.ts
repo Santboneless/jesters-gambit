@@ -57,6 +57,29 @@ describe('which week it is', () => {
     }
   });
 
+  test("in every time zone the new week begins at the player's own midnight, also where the clocks change just then", () => {
+    const home = process.env.TZ;
+    const offsets = new Set<number>();
+    try {
+      // Havana and Beirut change their clocks at midnight itself.
+      for (const zone of ['Europe/Zurich', 'America/New_York', 'Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/Havana', 'Asia/Beirut', 'Australia/Lord_Howe']) {
+        process.env.TZ = zone;
+        offsets.add(new Date(2027, 0, 4).getTimezoneOffset());
+        for (let i = 0; i < 54; i++) {
+          const midnight = new Date(2026, 11, 28 + 7 * i).getTime();
+          const [before, after] = [localDay(new Date(midnight - 1)), localDay(new Date(midnight))];
+          assert.equal(mondayOf(after), after, zone);
+          assert.equal(mondayOf(before), daysBefore(after, 7), zone);
+          assert.equal(daysBefore(after, 1), before, zone);
+        }
+      }
+      assert.equal(offsets.size, 7, 'the zones were really used'); // Havana has New York's time
+    } finally {
+      if (home === undefined) delete process.env.TZ;
+      else process.env.TZ = home;
+    }
+  });
+
   test('a game that goes on over Sunday midnight is finished first, and dropped a week later', () => {
     const begun: SavedDay = { moves: [0], steps: 9 };
     const done: SavedDay = { ...begun, result: { points: 0, hits: 0, rounds: 5 } };
