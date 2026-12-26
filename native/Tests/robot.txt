@@ -564,7 +564,7 @@ until road
 wait 300
 shot 73-road-on-the-way
 # With another theme and less motion it goes on where it was, without an entrance. Then a new run.
-click calm
+calm
 click road
 until fight
 key r
@@ -577,8 +577,8 @@ until fight
 wait 100
 shot 74-road-less-motion
 key esc
-until calm
-click calm
+until road
+calm off
 # You against its boss, the fight to its end, and what comes after it.
 click road
 until fight
