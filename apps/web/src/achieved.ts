@@ -1,9 +1,10 @@
 // The achievements on this device (D-131). Which there are, and what proves one, is decided in the engine (achievements.ts);
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
-import { achieved, catchUp, readAchieved } from '@wizard/game-engine';
+import { EXTRA_MODES, achieved, catchUp, readAchieved } from '@wizard/game-engine';
 import type { Achieved, AchievementId, Past } from '@wizard/game-engine';
 import { mostInARun, walked } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
+import { asWritten, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 import { loadStats } from './stats.ts';
 import { loadProgress } from './story.ts';
@@ -16,7 +17,10 @@ export const past = (): Past => ({ stats: loadStats(), story: loadProgress(), st
 export function update(change: (a: Achieved) => Achieved): Achieved {
   const before = readAchieved(storage.get(KEY));
   const after = change(before);
-  if (after !== before) storage.set(KEY, JSON.stringify(after));
+  if (after === before) return after;
+  const there = asWritten(KEY);
+  const newer = (Array.isArray(there['modes']) ? there['modes'] : []).filter((m) => typeof m === 'string' && !Object.hasOwn(EXTRA_MODES, m));
+  storage.set(KEY, JSON.stringify(withRest(there, { ...after, modes: [...after.modes, ...newer] })));
   return after;
 }
 /** With what older saves prove. */

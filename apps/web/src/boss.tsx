@@ -166,7 +166,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
         key={battle}
         boss={bossAt(boss, level)}
         level={level}
-        onEnd={(stars) => setProgress((p) => record(p, boss.id, level, stars))}
+        onEnd={(stars) => setProgress(record(boss.id, level, stars))}
         onAgain={() => setBattle((n) => n + 1)}
         next={next}
         onList={() => meet(null)}

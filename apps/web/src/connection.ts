@@ -13,8 +13,9 @@ export type StoredSession = { token: string; code: string };
 // Every tab keeps its own seat (D-129). The browser remembers the last one of all tabs, for a tab that is new.
 const read = (from: { get(key: string): string | null }): StoredSession | null => {
   try {
-    const raw = from.get(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as StoredSession) : null;
+    const s = JSON.parse(from.get(SESSION_KEY) ?? 'null') as Partial<StoredSession> | null;
+    // Without both there is no way back, and nobody waits for one.
+    return s && typeof s.token === 'string' && s.token && typeof s.code === 'string' ? { token: s.token, code: s.code } : null;
   } catch {
     return null;
   }

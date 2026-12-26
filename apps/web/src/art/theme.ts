@@ -26,7 +26,7 @@ export const PACKS: Partial<Record<LookId, Pack>> = { medieval: { codes: CODES, 
 const KEY = 'jg-look';
 const saved = (): LookId => {
   const v = storage.get(KEY);
-  return v && v in LOOKS ? (v as LookId) : 'medieval';
+  return v && Object.hasOwn(LOOKS, v) ? (v as LookId) : 'medieval';
 };
 let chosen: LookId = 'medieval';
 /** Screens that teach with the old kingdom's cards (the tutorial, the rules) keep its cast while they are open. */
