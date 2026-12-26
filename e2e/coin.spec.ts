@@ -59,29 +59,37 @@ async function sit(browser: Browser, seat: number, reducedMotion: 'reduce' | 'no
   return page;
 }
 const news = (page: Page) => page.locator('.coin-news');
-/** What the page has of the coin: is there anything in the upper part of its picture, where it only flies, and does it stand on the table? */
-const coin = (page: Page) => page.locator('.coin-air canvas').evaluate((c: HTMLCanvasElement) => {
-  const g = c.getContext('2d')!;
-  const solid = (y: number, h: number) => g.getImageData(0, y, c.width, h).data.some((v, i) => i % 4 === 3 && v > 120);
-  return { flies: solid(0, 80), lies: solid(125, 6) };
-});
+/** What is to be seen of the coin: is there anything of it in the upper part of its picture, where it only flies, and does it stand on the table? */
+type Seen = { stage: string; flies: boolean; lies: boolean };
 
 test('the coin flies when its button is double-clicked, and lies there as soon as the show is skipped', async ({ browser }) => {
   await tie(3, [0]);
   const page = await sit(browser, 0, 'no-preference');
-  // The answer of the server comes between the two clicks, as in a game against bots: the second one falls on the stage.
-  await page.getByRole('button', { name: 'Crown' }).click();
-  await expect(page.locator('.coin-stage.tossed')).toBeVisible();
-  await page.locator('.coin-stage').click({ position: { x: 60, y: 60 } });
-  await expect.poll(async () => (await coin(page)).flies).toBe(true);
-  await expect(page.locator('.coin-stage.tossed')).toBeVisible();
-  await page.waitForTimeout(100);
-  await page.keyboard.press('Space');
-  await expect(page.locator('.coin-stage.fell')).toBeVisible({ timeout: 500 });
-  for (let i = 0; i < 4; i++) {
-    expect(await coin(page)).toEqual({ flies: false, lies: true });
-    await page.waitForTimeout(100);
-  }
+  await page.getByRole('button', { name: 'Crown' }).waitFor();
+  // By the clock of the page, because all of it takes two seconds: what is seen 450 ms after the toss, and 60, 250 and 500 ms after the click that ends it.
+  const seen = await page.evaluate(async () => {
+    const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
+    const stage = () => document.querySelector<HTMLElement>('.coin-stage')!;
+    const look = () => {
+      const c = document.querySelector<HTMLCanvasElement>('.coin-air canvas')!;
+      const solid = (y: number, h: number) => c.getContext('2d')!.getImageData(0, y, c.width, h).data.some((v, i) => i % 4 === 3 && v > 120);
+      return { stage: stage().className.split(' ').at(-1)!, flies: solid(0, 80), lies: solid(125, 6) };
+    };
+    const tossed = new Promise<void>((done) => {
+      new MutationObserver((_, o) => { if (stage().matches('.tossed')) { o.disconnect(); done(); } }).observe(document.body, { subtree: true, childList: true, attributes: true });
+    });
+    document.querySelector<HTMLElement>('.coin-calls button')!.click();
+    await tossed;
+    await wait(100); // the second click of a double click: the button is gone, and it falls on the stage
+    stage().click();
+    await wait(350);
+    const all: Seen[] = [look()];
+    stage().click();
+    for (const ms of [60, 190, 250]) { await wait(ms); all.push(look()); }
+    return all;
+  });
+  const lying = { stage: 'fell', flies: false, lies: true };
+  expect(seen).toEqual([{ stage: 'tossed', flies: true, lies: false }, lying, lying, lying]);
 });
 
 test('its words are right for whoever sits anywhere: you come first', async ({ browser }) => {
