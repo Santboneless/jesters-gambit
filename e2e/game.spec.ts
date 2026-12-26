@@ -1486,6 +1486,15 @@ test('ranked play (R01): four people find each other, play, and see their new ra
   await ana.waitForTimeout(500);
   await shot(ana, 'result');
   await shot(ben, 'result-phone');
+  // Also on a phone on its side, where they stand beside the scores: whole names, and both buttons.
+  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 331 }]) {
+    await ana.setViewportSize(size);
+    const names = ana.getByRole('table', { name: 'New ratings' }).locator('tbody th');
+    await expect.poll(() => names.evaluateAll((ths) => ths.filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
+    for (const name of ['Find another match', 'Leave']) await expect(ana.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    await shot(ana, `result-${size.width}`);
+  }
+  await ana.setViewportSize({ width: 1280, height: 720 });
   const row = await ana.getByRole('table', { name: 'New ratings' }).getByRole('row', { name: /Ana/ }).textContent();
 
   // Back on the page: the new rating, the last match, and your own row on the ladder. Also after a refresh.

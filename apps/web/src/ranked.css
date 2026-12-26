@@ -27,7 +27,7 @@
 :is(.ladder, .ranked-outcome) .me th { font-weight: 700; }
 .ladder thead th { position: sticky; top: 0; background: var(--paper-light); }
 
-.ranked-outcome { display: grid; gap: 10px; justify-items: center; width: min(420px, 100%); margin: 0 auto; }
+.ranked-outcome { display: grid; gap: 10px; justify-items: center; width: 420px; max-width: 100%; margin: 0 auto; }
 .ranked-outcome .row { justify-content: center; }
 .ranked-banner { font-variant-numeric: tabular-nums; }
 .ranked-banner button { margin-left: 8px; min-height: 36px; padding: 4px 12px; }
@@ -43,6 +43,19 @@
     font-size: 11px; line-height: 14px; background: var(--paper-light); border: 2px solid var(--ink);
   }
   .table.game .arena.ring .seat .seat-tag.rating.bot svg { width: 13px; height: 13px; }
+}
+/* A phone on its side: the ratings stand beside the scores, and the names need a width of their own (they take what is left). */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .ranked-outcome { width: 260px; gap: 6px; }
+  .ranked-outcome table { font-size: 16px; }
+  .ranked-outcome :is(td, th) { padding: 4px 5px; }
+  .overlay-foot .ranked-outcome .row { flex-flow: row nowrap; gap: 6px; }
+  .overlay-foot .ranked-outcome button { font-size: 15px; padding: 6px 9px; }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 640px) {
+  .ranked-outcome { width: 190px; }
+  .ranked-outcome :is(td, th) { padding: 4px 3px; }
+  .overlay-foot .ranked-outcome button { font-size: 13px; padding: 6px; }
 }
 @media (max-width: 480px) {
   .ladder :is(td, th):nth-child(4) { display: none; } /* room for the name: the number of matches goes */

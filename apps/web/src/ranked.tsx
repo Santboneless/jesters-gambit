@@ -203,7 +203,7 @@ export function RankedOutcome({ results, players, me, onAgain, onLeave }: {
             {results.map((r) => (
               <tr key={r.playerId} className={r.playerId === me ? 'me' : ''}>
                 <td>{r.place}</td>
-                <th scope="row">{seat(r.playerId)?.bot && <><span className="badge bot">bot</span> </>}{seat(r.playerId)?.name}{r.absent && <span className="muted"> (left)</span>}</th>
+                <th scope="row">{seat(r.playerId)?.bot && <><span className="badge bot">bot</span> </>}{r.absent && <span className="muted">(left) </span>}{seat(r.playerId)?.name}</th>
                 <td>{r.after}</td>
                 <td>{seat(r.playerId)?.bot ? '–' : <Change by={r.after - r.before} />}</td>
               </tr>
