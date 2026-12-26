@@ -17,6 +17,8 @@ public sealed class Summon : Cover {
     readonly Card card;
     /// <summary>His second life, over the table.</summary>
     readonly bool rises;
+    /// <summary>The run that he ends, on the Road; without it he belongs to the story.</summary>
+    readonly Run? run;
     /// <summary>In ms: the flash that brings him, his first step out of his card, his words, and the end. The sounds are made for the same times (tools/entrances.mjs).</summary>
     readonly double flash, steps, speaks, ends;
     readonly double[] strikes;
@@ -27,8 +29,8 @@ public sealed class Summon : Cover {
     int struck;
     bool here, out_, covered;
 
-    public Summon(App app, Boss boss, bool rises = false) : base(app) {
-        (this.boss, this.rises, card) = (Theme.Dress(boss), rises, Story.CardOf(boss));
+    public Summon(App app, Boss boss, bool rises = false, Run? run = null) : base(app) {
+        (this.boss, this.rises, this.run, card) = (Theme.Dress(boss), rises, run, Story.CardOf(boss));
         (flash, steps, speaks, ends) = rises ? (750, 910, 1500, 4300) : (3300, 3720, 4900, double.MaxValue);
         strikes = rises ? [260, 560, 750, 780, 900] : [2100, 2650, 3000, 3200, 3300, 3330, 3420, 3600];
         Sound(rises ? "entrance/rise" : "entrance/wizard");
@@ -39,7 +41,7 @@ public sealed class Summon : Cover {
     protected override bool Waits => !rises && T >= speaks;
     protected override void Go() {
         // The night has fallen: whatever page called him goes. The table stays, there the battle goes on.
-        if (!rises && !covered && T >= 500) { covered = true; App.Under(new Story(App)); }
+        if (!rises && !covered && T >= 500) { covered = true; App.Under(run is null ? new Story(App) : new Meet(App, run)); }
         if (!out_ && T >= steps) {
             out_ = true;
             if (T < speaks) { App.Effects.Play(card, D.W / 2, D.H * .46f, Size, Ui.Now, "show"); App.Sound.Card(card, .5f, "show"); }
@@ -47,7 +49,7 @@ public sealed class Summon : Cover {
         if (T >= ends) App.Uncover();
     }
     protected override void Skip() { if (rises) App.Uncover(); else if (Waits) Face(); else Jump(speaks); }
-    void Face() { App.Save[SeenKey] = "1"; App.Go(new Meet(App, boss)); }
+    void Face() { App.Save[SeenKey] = "1"; App.Go(new Meet(App, boss, null, run)); }
     float Size => rises ? 1.35f : 1.5f;
 
     /// <summary>Where card i is: on a tilted ring that turns faster and faster and closes at the flash.</summary>

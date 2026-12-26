@@ -105,7 +105,7 @@ public sealed class DailyPanel(App app) {
     SavedDay? saved;
     /// <summary>Was its button pressed?</summary>
     public bool Show(Box b) {
-        var (d, now) = (app.Draw, app.Today());
+        var now = app.Today();
         // Read again only when midnight comes while this page is open.
         if (now != today) {
             var days = DailyDeal.Load(app);
@@ -113,14 +113,8 @@ public sealed class DailyPanel(App app) {
             saved = days.GetValueOrDefault(day);
         }
         var result = saved?.Result;
-        d.Sheet(b, Light);
-        float x = b.X + 19, w = d.Text("Daily deal", x, b.Y + 25, 28, Ink);
-        d.Text(Daily.Label(day), x + w + 12, b.Y + 27, 20, Muted);
-        var label = result is { } r ? $"Today: {r}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play today's deal";
-        float wide = Math.Max(280, app.Ui.Wide(label));
-        d.Para(result is not null ? "You have played it. You can play it again without a score; there are new cards tomorrow."
-            : day != now ? "Yesterday's game isn't finished yet. Today's deal comes after it."
-            : $"The same cards and bots for everybody, once a day: four rounds of {Daily.RoundsText(day)}, about 6 minutes.", x, b.Y + 46, b.W - wide - 19 * 3, 19, Ink, 1.05f);
-        return app.Ui.Button("daily", new(b.R - 19 - wide, b.Cy - 26, wide, 52), label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, size: 20);
+        return Solo.Small(app, b, "Daily deal", Daily.Label(day), result is not null ? "Played! New cards tomorrow."
+            : day != now ? "Yesterday's game isn't finished yet. Today's deal comes after it." : $"The same cards and bots for everybody, about 6 minutes: {Daily.RoundsText(day)}.",
+            "daily", result is { } r ? $"Today: {r}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play today's deal", result is null ? Desktop.Look.Gold : Desktop.Look.Wood);
     }
 }

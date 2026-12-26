@@ -38,13 +38,9 @@ public sealed class RoadPlay {
 
     // ---- words ----------------------------------------------------------------------------------------
     /// <summary>What starting over means.</summary>
-    public string Ending => $"This run ends here, with {(saved.Run is { } r && At.Battle.Won is not null ? r.Score : At.Score).Text(At.Run.Level)}. It still counts for your best. A new one begins: full life, no keepsakes, and the bosses in another order.";
-    /// <summary>The boss as the theme plays it. Its fire starts in another round here than in the story.</summary>
-    public static Boss Dressed(Boss b) => b.FierceFrom is not { } from ? b : b with { Twists = [.. b.Twists.Select(t => t with { Text = System.Text.RegularExpressions.Regex.Replace(t.Text, @"From round \d+", $"From round {from}") })] };
-    /// <summary>The further down the road, the harder they hit.</summary>
-    public static string? Harder(Boss b) => b.Might > 1 ? $"This far down the road, what {b.Name} scores costs you {b.Might.ToString(System.Globalization.CultureInfo.InvariantCulture)} times as much life." : null;
+    public string Ending => RoadWay.Ending(saved.Run is { } r && At.Battle.Won is not null ? r.Score : At.Score, At.Run.Level);
     public Tip[] Tips(Boss b) => [
-        new($"The Road: {b.Name}", [b.Strategy, .. Harder(b) is { } more ? [more] : (string[])[], "Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.",
+        new($"The Road: {b.Name}", [b.Strategy, .. RoadWay.Harder(b) is { } more ? [more] : (string[])[], "Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.",
             "If you both fall in the same round, the coin decides. If you leave, the run goes on where you left it."]),
         .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {Theme.Say(t.Title)}", t.Text)),
         .. At.Run.Kit.Length == 0 ? [] : (Tip[])[new("What you carry", [.. At.Run.Kit.Distinct().Select(id => Road.Of(id, Road.Many(At.Run.Kit, id))).Select(k => $"{{b {k.Name}{(k.Many > 1 ? $" ×{k.Many}" : "")}}}: {k.Text}")])],

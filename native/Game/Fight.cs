@@ -47,7 +47,7 @@ public sealed class Fight {
     /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
     public void Dress() {
         Boss = Theme.Dress(Boss);
-        if (road is not null) Boss = RoadPlay.Dressed(Boss);
+        if (road is not null) Boss = RoadWay.Dressed(Boss);
         Tips = road is not null ? road.Tips(Boss) : Words.Battle(Boss, Level);
         Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
     }
