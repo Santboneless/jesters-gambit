@@ -190,8 +190,8 @@ public sealed partial class SealedTable : IScreen {
         (was, now) = (now, ui.Now);
         for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
         Prepare();
-        float plate = v.Seats > 4 ? 236 : 256;
-        l = tutor is null ? Layout.For(v.Seats, d.W, d.H, false, plate, PlateH, 184) : Layout.For(v.Seats, d.W, d.H - CoachRoom, false, plate, PlateH, 90, 112); // his words have a row of their own
+        // The words need room for a sentence, the pool and the turn wheel. In a lesson the Jester's words have a row of their own; with narrower plates the cards are much bigger there.
+        l = tutor is null ? Layout.For(v.Seats, d.W, d.H, false, v.Seats > 4 ? 236 : 256, PlateH, 162) : Layout.For(v.Seats, d.W, d.H - CoachRoom, false, 200, PlateH, 40, 112);
         Bots(ms);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) { trick.Clear(); best = null; }
         flights.RemoveAll(f => now > f.At + FlyMs);
