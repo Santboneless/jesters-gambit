@@ -313,7 +313,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   const short = useShortScreen();
   const low = useLowWindow();
   const apart = short || (!!coach && !low) || (roundOver && !!error); // see table.tsx
-  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86, high: true });
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: 190, h: 64, phone: 86, high: 320 });
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   // Phones: 15 cards lie in two rows, so that all of them are in sight and wide enough for a finger. How many were dealt

@@ -894,7 +894,8 @@ button.mod-badge { min-height: 28px; box-shadow: none; cursor: help; }
 .side-bet .sb-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--plum-light); }
 .side-bet .sb-title .muted { font-weight: 400; font-size: 15px; }
 .sb-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.sb-q { font-size: 17px; margin-right: 4px; }
+.sb-q { font-size: 17px; margin-right: 4px; } .sb-who { white-space: pre-wrap; }
+.sb-short { display: none; } /* low.css: phones on their side */
 .bids { position: relative; }
 .bids-wait {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: 88vw; padding: 3px 12px 5px; font-size: 17px; line-height: 1.15; font-weight: 700; text-align: center;

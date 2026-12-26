@@ -150,9 +150,10 @@ export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: numbe
  * others sit side by side along the far edge, each with the card beside the plate, or below it where the columns are narrow;
  * in front of your hand there is one row with the turn wheel, your plate, your card and the words.
  * `talk`: somebody speaks in the words' place (lessons): your card moves to the left and leaves them the rest of the row.
- * `high`: a question comes that takes most of a phone's table (Sealed Fate): there the plates stay at its upper edge.
+ * `high`: a question comes that takes most of a phone's table (Sealed Fate, side bets): where that is lower than this, the plates
+ * stay at its upper edge.
  */
-export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean, high = false): Layout & { row: LowRow; plate: Size; slim: boolean } {
+export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean, high = 0): Layout & { row: LowRow; plate: Size; slim: boolean; /** The card lies beside its plate, not below it. */ beside: boolean } {
   const m = Math.max(1, n - 1);
   const col = w / m;
   const gap = 6 * t;
@@ -179,7 +180,7 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
   const rowH = Math.max(TILTED_H * mine, words);
   const far = stacked ? size.h + 4 + cardH : Math.max(size.h, cardH);
   const spare = Math.max(0, h - 2 - far - rim - gap - near - rowH);
-  const up = high && h < 320;
+  const up = h < high;
   const drop = up ? 4 * t : rim + Math.min(spare * 0.6, 44 * t);
   const others = Array.from({ length: m }, (_, i): Place => {
     const u = m === 1 ? 0 : (2 * i) / (m - 1) - 1;
@@ -202,7 +203,7 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
   const at = Math.max(0, left - gap); // the first column ends here
   const b = ((h + below) * 1.03 - size.h * 0.6) / 2;
   return {
-    places: [you, ...others], table: { x: w / 2, y: size.h * 0.6 + b, a: w * 0.72, b }, words: { bottom: near, w, wide: w }, plate: { w: size.w, h: size.h }, slim: thin,
+    places: [you, ...others], table: { x: w / 2, y: size.h * 0.6 + b, a: w * 0.72, b }, words: { bottom: near, w, wide: w }, plate: { w: size.w, h: size.h }, slim: thin, beside: !stacked,
     row: { h: rowH, plate: meW, wheel: !talk && wheel >= ROLL ? at : 0, me: cx + myW / 2 + gap - (!talk && wheel >= ROLL ? at : 0), meBidding: left + meW + gap + 2 - (!talk && wheel >= ROLL ? at : 0) },
   };
 }

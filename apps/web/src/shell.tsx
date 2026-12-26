@@ -86,7 +86,7 @@ export function seatSpots(ids: string[], meId: string | null): Map<string, Spot>
 /** CSS variables for a seat: its place at the table (useSeating) and its order in the chip strip (phones). */
 export function seatVars(spot: Spot | undefined, n: number, place?: Place): CSSProperties {
   if (!spot) return {};
-  return { '--k': spot.k === 0 ? n : spot.k, ...(place ? { '--x': `${place.x}px`, '--y': `${place.y}px` } : {}) } as CSSProperties;
+  return { '--k': spot.k === 0 ? n : spot.k, ...(place ? { '--x': `${place.x}px`, '--y': `${place.y}px`, '--card-x': `${place.cx - place.x}px`, '--card-y': `${place.cy - place.y}px` } : {}) } as CSSProperties;
 }
 
 /** Tables narrower than this (tablets) have smaller plates: the same as `max-width: 1100px` in styles.css. */
@@ -102,6 +102,8 @@ export type Seating = {
   vars?: CSSProperties;
   /** Low windows with many players: narrow plates without the shield. */
   slim?: boolean;
+  /** Low windows with few players: everybody's card lies beside their plate. */
+  beside?: boolean;
   /** Low windows: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
   wheelAway?: boolean;
 };
@@ -110,7 +112,7 @@ export type Seating = {
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
  * `low`: the flat layout for low windows; `talk` when somebody speaks there (lessons).
  */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number; /** Sealed Fate: the question is high, and what the others have must stay in sight above it. */ high?: boolean }): Seating {
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number; /** The question is high, and what the others have must stay in sight above it: where the table is lower than this, their plates go up. */ high?: number }): Seating {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;
@@ -135,7 +137,7 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     return () => ro.disconnect();
   }, [arena, spots.size, compact, apart, low]);
   // Worked out once for a window and a number of players, not for every card.
-  const { w: plateW, h: plateH, phone, high = false } = plate;
+  const { w: plateW, h: plateH, phone, high = 0 } = plate;
   const n = spots.size;
   const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone, high }) : null), [n, box, compact, low, plateW, plateH, phone, high]);
   if (!l) return { places: null, cards: null, table: null };
@@ -146,13 +148,13 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
 /** Cards smaller than this are hard to read: then the turn wheel goes. */
 const SMALLEST = 0.24;
 type Box = { w: number; h: number; below: number; /** The height kept for the words, with the turn wheel. */ words: number; /** The turn wheel's part of it. */ wheel: number; /** The strip of chips. */ chips: number; s: number };
-function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number; high: boolean }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean } {
+function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number; high: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean; beside?: boolean } {
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (low) {
     // The plates' text has a least size, so they can't get lower than two lines of it.
     const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(48, plate.h * s) }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk', plate.high);
     const px = (v: number) => `${v.toFixed(1)}px`;
-    return { places: l.places, cards: l.places, table: l.table, slim: l.slim, vars: vars(l.words, { '--words-w': '100%', '--words-wide': '100%', '--plate-me': px(l.row.plate), '--plate-w': px(l.plate.w), '--plate-h': px(l.plate.h), '--row-h': px(l.row.h), '--wheel-w': px(l.row.wheel), '--me-w': px(l.row.me), '--me-w-bidding': px(l.row.meBidding) }) };
+    return { places: l.places, cards: l.places, table: l.table, slim: l.slim, beside: l.beside, vars: vars(l.words, { '--words-w': '100%', '--words-wide': '100%', '--plate-me': px(l.row.plate), '--plate-w': px(l.plate.w), '--plate-h': px(l.plate.h), '--row-h': px(l.row.h), '--wheel-w': px(l.row.wheel), '--me-w': px(l.row.me), '--me-w-bidding': px(l.row.meBidding) }) };
   }
   if (!compact) {
     const t = textScale(s);

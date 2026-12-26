@@ -405,9 +405,9 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
   const more = open ? 24 : chaos || marked || view.teamScores ? 17 : 0;
   const seatW = n > 4 ? 212 : 244; // with room for long names where few sit
-  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20) });
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20), high: marked || blind ? 200 : 0 });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${seating.beside ? 'cards-beside' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
       style={{ '--seat-w': `${seatW}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -939,14 +939,14 @@ function SideBetPicker({ view, actor, bet, setBet, goal }: {
         <button className={`sb-btn ${bet ? (goal === null ? 'pointed' : '') : 'on'}`} aria-pressed={!bet} onClick={() => setBet(null)}>No bet</button>
         {others.map((p) => (
           <button key={p.id} className={`sb-btn ${bet?.target === p.id ? 'on' : goal?.target === p.id ? 'pointed' : ''}`} aria-pressed={bet?.target === p.id}
-            onClick={() => setBet({ target: p.id, tricks: null })}>
-            {p.name}
+            aria-label={p.name} onClick={() => setBet({ target: p.id, tricks: null })}>
+            <span className="sb-full">{p.name}</span><span className="sb-short">{shortName(p.name)}</span>
           </button>
         ))}
       </div>
       {target && (
         <div className="sb-row" key={target.id} ref={intoView}>
-          <span className="sb-q">{target.name} wins</span>
+          <span className="sb-q"><span className="sb-who">{target.name} </span>wins</span>
           {Array.from({ length: view.handSize + 1 }, (_, t) => (
             <button key={t} className={`sb-btn num ${bet?.tricks === t ? 'on' : goal?.target === target.id && goal.tricks === t ? 'pointed' : ''}`} aria-pressed={bet?.tricks === t}
               onClick={() => setBet({ target: target.id, tricks: t })}>

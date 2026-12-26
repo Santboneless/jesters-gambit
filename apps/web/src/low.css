@@ -67,6 +67,7 @@
   /* A panel has the whole width. It grows upwards, over the table: while it is there, no cards lie on it. */
   .table.game:not(.coach-end) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
     grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center;
+    max-height: 100%; /* as far as the top bar: what is higher scrolls (D-127) */
   }
   .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
   .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
@@ -158,6 +159,20 @@
   .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
   .side-bet .sb-row { grid-column: 2; }
+  /* What the others bid and hold stays in sight above the question: short names, and once somebody is chosen, only that one and the
+     numbers, in one line. "No bet" leads back to the others. */
+  .side-bet .sb-full { display: none; } .side-bet .sb-short { display: inline; }
+  .table.game:not(.has-coach) .side-bet { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 4px 6px; }
+  .table.game:not(.has-coach) .side-bet .sb-title { padding: 0 4px 0 0; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet):has(> .bids > :nth-child(12)) > :is(h2, .bids) { grid-column: 1 / -1; justify-self: center; } /* the bids in one line */
+  .table.game:not(.has-coach) .action-main:has(> .side-bet):has(> .bids > :nth-child(12)) > .bids { grid-row: 2; }
+  /* Half-blind: a second line of bids would lie on the small cards of the others. So the bids have the whole width, as a panel has;
+     your own plate, which only says that you are bidding, goes away until you have. */
+  .table.game:not(.has-coach):has(.seat-hidden) > .actionbar:has(.bids > :nth-child(9)) > .action-main.action-main {
+    grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center; max-height: 100%;
+  }
+  .table.game:not(.has-coach):has(.seat-hidden) > .actionbar:has(.bids > :nth-child(9)) > .wheel-slot, .table.game:not(.has-coach):has(.seat-hidden):has(> .actionbar .bids > :nth-child(9)) .seat.me { visibility: hidden; }
+  .side-bet:has(.num) .sb-btn:not(.num, .on, :first-child), .side-bet:has(.num) .sb-who { display: none; }
   /* The seals to choose: five in a row. */
   .xpredict, .side-bet, .de-panel { gap: 4px; }
   .side-bet, .de-panel { padding: 3px 8px 5px; border-width: 1px; }
@@ -168,6 +183,12 @@
   .action-aside, .actionbar .xpool-label, .seat .team-word { display: none; }
   .slim .seat:not(.me) .seat-extra:has(.chaos-marker ~ *, .team-badge) > .chaos-marker { display: none; } /* no room for a name; whose cards you play stands on your own plate */
   .table.game:not(.no-trick) .mod-hint { display: none; } /* your plate says whose cards you play */
+  /* Half-blind: the cards that somebody can't see lie where the card they play will lie later, so that their plate stays low;
+     where that is below the plate, they stay on it, without the words. */
+  .table.game:not(.has-banner, .has-coach) .arena.ring .seat .seat-hidden-label { display: none; }
+  .table.game.cards-beside:not(.has-banner, .has-coach) .arena.ring .seat .seat-hidden {
+    position: absolute; left: calc(50% + var(--card-x)); top: calc(50% + var(--card-y)); translate: -50% -50%; flex-wrap: nowrap; width: max-content; gap: 2px;
+  }
   .xcount { min-width: 22px; font-size: 18px; }
   .arena .xseat .xseat-seals .xmagician { font-size: 10px; padding: 0 2px; }
 }
@@ -184,9 +205,27 @@
 }
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
-  .de-help { display: none; } /* under Rules it says the same */
-  .actionbar .bids:not(.many) { gap: 3px; } /* eight bids in one line: a second one lies on the boss, or on what the others bid */
-  .actionbar .bids:not(.many) button.bid { min-width: 36px; padding-inline: 0; }
+  .de-help, .bids ~ .mod-hint, .mod-hint:has(~ .bids) { display: none; } /* under Rules it says the same */
+  .table.game:not(.has-coach) .de-panel:not(:has(> :is(.de-log, .sb-row))) { display: none; } /* nothing left in it */
+  .table.game:not(.coach-end) > .actionbar:has(.de-panel):not(:has(.de-log, .sb-row)) > .action-main.action-main {
+    grid-column: 2; justify-self: start; align-self: center; margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); text-align: left;
+  }
+  .table.game.cards-beside:not(.has-banner, .has-coach) .arena.ring .seat .seat-hidden { gap: 1px; } /* two times three between two plates */
+  .table.game:not(.has-banner, .has-coach, .cards-beside) .arena.ring .seat .seat-hidden { margin-top: -2px; gap: 1px; } /* on their side they are low enough for the question */
+  .table.game:not(.has-banner, .has-coach, .cards-beside) .arena.ring .seat .mcard { flex-direction: row; width: 28px; height: 17px; border-width: 1px; }
+  .actionbar .bids { gap: 3px; } /* eight bids beside the question, or sixteen below it, in one line: a second one lies on the boss, or on what the others bid */
+  .actionbar .bids button.bid.bid { min-width: 36px; padding-inline: 0; }
+  /* The lowest ones: the same without half-blind, there a second line lies on what the others bid. */
+  .table.game:not(.has-coach) > .actionbar:has(.bids > :nth-child(9)) > .action-main.action-main {
+    grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center; max-height: 100%;
+  }
+  .table.game:not(.has-coach) > .actionbar:has(.bids > :nth-child(9)) > .wheel-slot, .table.game:not(.has-coach):has(> .actionbar .bids > :nth-child(9)) .seat.me { visibility: hidden; }
+  .actionbar .bids.many { gap: 2px; } .actionbar .bids.many button.bid.bid { min-width: 35px; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet):has(> .bids > :nth-child(11)) > :is(h2, .bids) { grid-column: 1 / -1; justify-self: center; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet):has(> .bids > :nth-child(11)) > .bids { grid-row: 2; }
+  .table.game:not(.has-coach) > .actionbar.actionbar:has(.side-bet) { margin-bottom: 0; }
+  .table.game:not(.has-coach) > .actionbar:has(.side-bet) > .action-main.action-main { padding-block: 2px; }
+  .table.game:not(.has-coach) .side-bet { padding-block: 2px 3px; }
   .has-banner .arena .seat .seat-hidden-label { display: none; }
   .has-banner .arena .seat .seat-hidden { margin-top: -3px; gap: 2px; } .has-banner .arena .seat .seat-hidden .mcard { zoom: 0.72; }
   .has-banner .arena .seat:has(.seat-hidden) { padding-block: 1px 2px; }
