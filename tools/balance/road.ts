@@ -21,7 +21,7 @@ type Plan = { player: Player; road?: RoadLevel; /** Carried from the start, and 
 const TASTE: Partial<Record<KeepsakeId, number>> = {
   umbrella: 1.1, slippers: 1, coat: 1, purse: 0.8, beads: 0.9, basket: 0.8, hedgehog: 0.7, soup: 0.8, herbs: 0.7, salt: 0.6, cat: 0.6, bear: 0.6, plates: 0.6, magpie: 0.6, heart: 0.6, stone: 0.5, crown: 1.6, steady: 1.5, candle: 1.3, thumb: 1.2, bridge: 1, shell: 1, hourglass: 0.8, fingers: 0.6, vane: 0.6,
 };
-const taste = (run: Run, id: KeepsakeId) => (TASTE[id] ?? 0.4) * 0.9 ** howMany(run.kit, id);
+export const taste = (run: Run, id: KeepsakeId) => (TASTE[id] ?? 0.4) * 0.9 ** howMany(run.kit, id);
 
 /** What a bid and its tricks are worth with these keepsakes, more than by the points alone. */
 function extra(f: Fight): NonNullable<Persona['extra']> {
@@ -53,10 +53,11 @@ function worthOfBids(view: PlayerView, rng: () => number, bid?: number): number[
   return [all[mid - 1] ?? -Infinity, all[mid]!, all[mid + 1] ?? -Infinity];
 }
 
-function move(f: Fight, p: Player): RoadMove {
+/** What such a player does now. (The robot in e2e/robot/ plays by it too.) */
+export function move(f: Fight, p: Player): RoadMove {
   const { game } = f;
-  const cards = game.hands[YOU_ID]!;
   const view = roadView(getPlayerView(game, YOU_ID), game, f.run.kit, f.spied);
+  const cards = view.hand; // (not the face-down ones)
   const rng = createRng(roundSeed(f.run.seed + f.run.bosses, f.run.steps));
   if (game.phase === 'bidding') {
     if (canUse(f, 'spyglass')) return { type: 'power', id: 'spyglass', target: 'boss' };
