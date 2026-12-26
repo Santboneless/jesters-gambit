@@ -81,6 +81,23 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 331 }
   });
 }
 
+test('667 × 331: choosing one of six trumps covers neither the menu nor the others, and long names no card on the table', async ({ browser }) => {
+  const page = await open(browser, { width: 667, height: 331 });
+  const covered = async (what: RegExp) => (await faults(page)).filter((f) => f.kind === 'covered' && what.test(f.what) && /action-main|suit-btn/.test(f.by));
+  let game = newGame(5, { trumpRule: 'standard', extraSuits: ['white', 'black'], firstDealer: 0 });
+  for (let seed = 1; game.phase !== 'chooseTrump'; seed++) game = newGame(5, { trumpRule: 'standard', extraSuits: ['white', 'black'], firstDealer: 0, seed });
+  await show(page, game);
+  await expect(page.locator('.suit-btn')).toHaveCount(6);
+  expect((await covered(/^\.topbar|^\.pips/)).filter((f) => f.much > 0.1)).toEqual([]);
+  await page.locator('.topbar button').filter({ hasText: 'Menu' }).click({ trial: true, timeout: 5000 });
+  for (const players of [5, 9]) for (const { name, state } of moments(newGame(players), 4)) {
+    if (!name.includes('cards')) continue;
+    await show(page, state);
+    expect(await covered(/^\.trick figure/), `${players} players, ${name}`).toEqual([]);
+  }
+  await page.context().close();
+});
+
 test('nothing moves or changes its size during a round (D-085): eight plates in a large window, from the first bid to the last trick', async ({ browser }) => {
   const page = await open(browser, { width: 1920, height: 950 }, false);
   let first: [string, number[]][] | null = null;

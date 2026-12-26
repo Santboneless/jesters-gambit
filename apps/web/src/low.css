@@ -172,6 +172,13 @@
     grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center; max-height: 100%;
   }
   .table.game:not(.has-coach):has(.seat-hidden) > .actionbar:has(.bids > :nth-child(9)) > .wheel-slot, .table.game:not(.has-coach):has(.seat-hidden):has(> .actionbar .bids > :nth-child(9)) .seat.me { visibility: hidden; }
+  /* Choosing trump: up to six colours in one line. In the narrow place beside your plate they grew up to the menu and lay on it. */
+  .table.game:not(.has-coach) > .actionbar:has(.suit-btn) > .action-main.action-main {
+    grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center; max-height: 100%;
+  }
+  .table.game:not(.has-coach) > .actionbar:has(.suit-btn) > .wheel-slot, .table.game:not(.has-coach):has(> .actionbar .suit-btn) .seat.me { visibility: hidden; }
+  .table.game:not(.has-coach) .actionbar .row:has(> .suit-btn) { gap: 4px; }
+  .table.game:not(.has-coach) .actionbar .suit-btn.suit-btn { padding-inline: 8px; gap: 5px; }
   .side-bet:has(.num) .sb-btn:not(.num, .on, :first-child), .side-bet:has(.num) .sb-who { display: none; }
   /* The seals to choose: five in a row. */
   .xpredict, .side-bet, .de-panel { gap: 4px; }
@@ -213,6 +220,7 @@
   .table.game.cards-beside:not(.has-banner, .has-coach) .arena.ring .seat .seat-hidden { gap: 1px; } /* two times three between two plates */
   .table.game:not(.has-banner, .has-coach, .cards-beside) .arena.ring .seat .seat-hidden { margin-top: -2px; gap: 1px; } /* on their side they are low enough for the question */
   .table.game:not(.has-banner, .has-coach, .cards-beside) .arena.ring .seat .mcard { flex-direction: row; width: 28px; height: 17px; border-width: 1px; }
+  .table.game:not(.no-trick, .has-coach) .action-main > h2 { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; } /* a long name made a second line, over the cards on the right */
   .actionbar .bids { gap: 3px; } /* eight bids beside the question, or sixteen below it, in one line: a second one lies on the boss, or on what the others bid */
   .actionbar .bids button.bid.bid { min-width: 36px; padding-inline: 0; }
   /* The lowest ones: the same without half-blind, there a second line lies on what the others bid. */
