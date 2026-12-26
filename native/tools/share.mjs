@@ -68,8 +68,9 @@ const modes = MODE_LESSONS.filter((l) => l.mode !== 'extreme');
 writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(shared), modes: modes.map(shared), advice: ADVICE }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// Without the chapter about what isn't here, Sealed Fate, and with other words where only those of the browser are different.
-const guide = howToPlay(['extreme'], [
+// With other words where only those of the browser are different: Sealed Fate has a place of its own here, and isn't played online.
+const guide = howToPlay([], [
+  ["Play it against bots (in free play, under Additional game modes and options) or online (the host chooses it as the room's game).", 'Play it against bots: {b Sealed Fate} on the Solo page.'],
   ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
   ['The panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.', 'Below the button you read what is on.'],
   ['In solo, pick the size under {b Big table}; online, just have 7 to 12 players (or bots) in the room.', 'In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room.'],
@@ -78,6 +79,7 @@ const guide = howToPlay(['extreme'], [
   ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],
   ['{b Solo} on the home page.', '{b Free play} on the Solo page.'],
 ]);
+for (const c of guide.parts.flatMap((p) => p.chapters)) if (c.id === 'extreme') c.lessons = []; // they aren't in the C# version yet
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
 
 console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${modes.length} lessons, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);
