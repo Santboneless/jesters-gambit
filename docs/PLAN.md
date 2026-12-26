@@ -13,6 +13,8 @@ You don't have to write code to help. The biggest gap right now is **people play
 
 **What comes first (26 December):** polish. The features are there; now their rough edges: what looks weak, feels stiff, confuses. Everything has to work **on a computer** first; phones play **on their side** (D-141).
 
+**Several agents at once?** [SWARM.md](SWARM.md) is made for that: what to stress, look at and build right now, one job for each agent, with the text to copy.
+
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
 ## Where the game stands
@@ -23,7 +25,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (26 December): **four roads, five bosses, stacking keepsakes** on `road-levels` (D-162). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (26 December): **the C# version gets the Road, the weekly challenge, Sealed Fate, achievements and settings** on `native-road` (NEW-15, NEW-18, NEW-20, NEW-21); **clearer menus, settings, a new How to play** on `clear-menus`; **the table and its tips** on `fix-table-layout`. **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
