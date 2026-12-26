@@ -1105,11 +1105,13 @@ export class RoomManager {
   private settle(room: Room): boolean {
     const g = room.game;
     if (!room.ranked || room.ranked.results || !g || isExtreme(g) || g.phase !== 'gameOver') return false;
-    const place = places(room.seats.map((s) => ({ id: s.id, score: g.scores[s.id] ?? 0, absent: s.standIn })), gameWinner(g));
+    // The coin is luck, not play: whoever played all their cards and is gone while it is tossed was there to the end.
+    const absent = (s: Seat) => s.standIn && s.botRounds.includes(g.round);
+    const place = places(room.seats.map((s) => ({ id: s.id, score: g.scores[s.id] ?? 0, absent: absent(s) })), gameWinner(g));
     const { match, names, ratings } = room.ranked;
     const changes = this.ratings.record(match, this.now(), room.seats.map((s) => (s.bot ? { bot: ratings[s.id]!, place: place.get(s.id)! } : { id: s.rankId!, name: names[s.id]!, place: place.get(s.id)! })));
     room.ranked.results = room.seats
-      .map((s, i) => ({ playerId: s.id, place: place.get(s.id)!, absent: s.standIn, ...changes[i]! }))
+      .map((s, i) => ({ playerId: s.id, place: place.get(s.id)!, absent: absent(s), ...changes[i]! }))
       .sort((a, b) => a.place - b.place);
     this.log(`[${room.code}] ranked match rated`);
     return true;
