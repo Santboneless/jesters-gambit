@@ -247,6 +247,7 @@ public sealed partial class SealedTable : IScreen {
             var p = d.Pic($"{name}/{part.I}/{i}");
             d.Put(p, new(box.X + part.X * kx, box.Y + part.Y * ky, p.W * kx, p.H * ky));
         }
+        Honours.Cloth(d, name, box);
     }
 
     // ---- seals ----------------------------------------------------------------------------------------
