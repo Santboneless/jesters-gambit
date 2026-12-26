@@ -18,12 +18,12 @@ public static class Words {
     };
     static readonly Tip halfBlind = new("Half-blind bidding", "While you bid, half your cards (at most 3) are face down for you. The other players see them.", "You see the cards they can't see, under their seats.", "When the last bid is in, all cards turn over."),
         sideBets = new("Side bets", "With your bid you may bet on how many tricks one other player wins, or choose \"No bet\".", "Right: +10 points. Wrong: −10.", "The bets stay secret until the round ends."),
-        sword = new("Double-edged sword", "From round 3, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", "Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you."),
+        sword = new("Double-edged sword", "In rounds with 3 cards or more, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", "Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you."),
         chaos = new("Absolute chaos", "After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards.", "Bid hit exactly: the bidder and the player holding the cards both get 20 + 10 per trick.", "Too few tricks: the bidder loses 10 for each. Too many: the holder loses 10 for each."),
         doubled = new("Double points", "Every point won or lost in this round counts twice."),
         teams = new("Teams", "Your partner sits opposite you. Everyone bids and plays alone.", "At the end the scores of both partners are added; the best team wins."),
         noSum = new("Bids can't add up", "The last player to bid may not make all bids add up to the number of cards, so somebody always misses."),
-        wheel = new("The Jester's wheel", "Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.", "It can be half-blind bidding, side bets, the double-edged sword (from round 3), chaos, or double points.");
+        wheel = new("The Jester's wheel", "Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.", "It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), chaos, or double points.");
     static Tip Of(Wild w) => w switch { Wild.HalfBlind => halfBlind, Wild.SideBets => sideBets, Wild.DoubleEdge => sword, Wild.Chaos => chaos, _ => doubled };
 
     /// <summary>The special rules of this table. The wheel's rule of the round comes first and isn't listed twice.</summary>
