@@ -30,7 +30,9 @@ export function loadProgress(): Progress {
   } catch { /* unreadable: start afresh */ }
   return p;
 }
-export function record(p: Progress, id: BossId, level: Difficulty, stars: number): Progress {
+/** A battle is over: written down on top of what is there now, because another window may have fought in the meantime. */
+export function record(id: BossId, level: Difficulty, stars: number): Progress {
+  const p = loadProgress();
   const was = p[id] ?? { stars: {}, losses: 0 };
   const next = { ...p, [id]: { stars: { ...was.stars, [level]: Math.max(was.stars[level] ?? 0, stars) }, losses: was.losses + (stars ? 0 : 1) } };
   storage.set(KEY, JSON.stringify(next));
