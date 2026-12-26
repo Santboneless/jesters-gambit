@@ -155,7 +155,7 @@ public sealed partial class Table : IScreen {
         if (now < botAt || !thinking.IsCompleted) return;
         Do(seat, thinking.Result!);
     }
-    public bool Paused => menu != Menu.None || pinned || asks is not null;
+    public bool Paused => menu != Menu.None || pinned || asks is not null || deal is { Reading: true };
     /// <summary>A finished trick still lies there: nobody plays yet.</summary>
     bool Holding => done is not null && now < done.GoneAt;
     bool Sending => now - sentAt < 60 || Asking;
