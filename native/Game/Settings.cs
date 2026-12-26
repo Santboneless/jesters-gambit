@@ -59,6 +59,7 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
     readonly Picker picker = new(app);
     bool looked;
     string? last;
+    Group shown = at;
 
     public void Dressed() => table?.Dressed();
 
@@ -85,7 +86,7 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
             case Group.Keys: Bound(); break;
             default: Game(); break;
         }
-        if (at != Group.Keys) wants = null;
+        if (at != shown) (wants, said, shown) = (null, "", at);
         if (Ui.Button("back", new(X, Bottom - 44, table is null ? 84 : Ui.Wide("Resume game"), 44), table is null ? "Back" : "Resume game", table is null ? Desktop.Look.Wood : Desktop.Look.Gold) || (trial is null && !pad && Ui.Shut())) Then = Leave;
         Ui.First(Id(at));
         if (trial is not null) Trial();
