@@ -277,6 +277,26 @@ describe('ranked matches', () => {
     mgr.handle(again, { t: 'resume', token });
     assert.equal(again.last('game')!.turnEndsInMs, RANKED_WARN_MS);
   });
+  test('a line that comes and goes does not stop the clock: nobody waits longer than 75 s for a turn', () => {
+    // Every 9 s, and just before a bot would step in for them.
+    for (const [here, away] of [[8000, 1000], [1, STAND_IN_AFTER_MS - 1], [RANKED_TURN_MS - 1, STAND_IN_AFTER_MS - 1]] as const) {
+      const mgr = manager();
+      const cs = match(mgr);
+      let c = cs.find((x) => x.view.currentPlayer === x.me)!;
+      const other = cs.find((x) => x !== c)!;
+      const [slow, began] = [c.me, clock];
+      while (other.view.currentPlayer === slow && clock - began < 20 * RANKED_TURN_MS) {
+        pass(here);
+        mgr.disconnect(c);
+        pass(away);
+        const again = new FakeClient('x');
+        mgr.handle(again, { t: 'resume', token: c.last('joined')!.token });
+        c = again;
+      }
+      // Seen when they are back: up to one round of coming and going later.
+      assert.ok(clock - began <= RANKED_TURN_MS + RANKED_WARN_MS + STAND_IN_AFTER_MS + here + away, `${clock - began} ms`);
+    }
+  });
   test('a restart in the middle keeps the match ranked, and its end is rated once', () => {
     const book = new RatingBook();
     const mgr = manager(book);

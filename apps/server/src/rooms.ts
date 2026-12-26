@@ -160,6 +160,8 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** Ranked: whoever came back in this turn has had their moment to look at it. */
+  gaveTime?: boolean;
   /** When somebody came back to a table where nobody was: bots begin their pause then, so that there is something to see. */
   seenSince?: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
@@ -967,6 +969,7 @@ export class RoomManager {
     if (key === room.turnKey) return;
     room.turnKey = key;
     room.turnSince = this.now();
+    room.gaveTime = false;
   }
 
   /** What a page needs to count down: to the next round, and in a ranked match to the end of the turn. */
@@ -1134,9 +1137,13 @@ export class RoomManager {
     return true;
   }
 
-  /** Whoever comes back in the middle of their turn has a moment to look at it. */
+  /** Whoever comes back in the middle of their turn has a moment to look at it: once, or a page that is loaded again and again would stop the clock. */
   private giveTime(room: Room, seat: Seat): void {
-    if (room.ranked && room.game && actorOf(room.game) === seat.id) room.turnSince = Math.max(room.turnSince, this.now() - RANKED_TURN_MS + RANKED_WARN_MS);
+    if (!room.ranked || !room.game || room.gaveTime || actorOf(room.game) !== seat.id) return;
+    const since = this.now() - RANKED_TURN_MS + RANKED_WARN_MS;
+    if (since <= room.turnSince) return;
+    room.turnSince = since;
+    room.gaveTime = true;
   }
 
   /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */
