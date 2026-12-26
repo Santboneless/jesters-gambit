@@ -1,7 +1,7 @@
 // The achievements on this device (D-131). Which there are, and what proves one, is decided in the engine (achievements.ts);
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
-import { EXTRA_MODES, achieved, catchUp, readAchieved } from '@wizard/game-engine';
-import type { Achieved, AchievementId, Past } from '@wizard/game-engine';
+import { EXTRA_MODES, achieved, catchUp, readAchieved, witness } from '@wizard/game-engine';
+import type { Achieved, AchievementId, Past, Seen } from '@wizard/game-engine';
 import { mostInARun, walked } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { asWritten, withRest } from './newer.ts';
@@ -23,6 +23,8 @@ export function update(change: (a: Achieved) => Achieved): Achieved {
   storage.set(KEY, JSON.stringify(withRest(there, { ...after, modes: [...after.modes, ...newer] })));
   return after;
 }
+/** A game that ended without you at the table (online): the same look at it, and nothing is said. */
+export const lookBack = (seen: Seen): void => void update((a) => witness(a, seen, past()));
 /** With what older saves prove. */
 export const loadAchieved = (p: Past = past()): Achieved => update((a) => catchUp(a, p));
 

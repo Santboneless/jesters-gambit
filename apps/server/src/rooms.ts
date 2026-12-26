@@ -691,6 +691,7 @@ export class RoomManager {
       return sendError(client, 'NAME_TAKEN', `someone here is already called ${ctx.seat.name}: change your name first`);
     }
     ctx.seat.ready = ready;
+    delete ctx.seat.missed; // their line works, so they saw the end of the last game
     this.broadcastRoom(ctx.room);
   }
 
@@ -827,7 +828,8 @@ export class RoomManager {
     if (!ctx) return;
     this.clearRoundBreak(ctx.room);
     for (const s of ctx.room.seats) {
-      if (ctx.room.game && ctx.room.gameId && !s.bot && s.clients.size === 0) {
+      // For everybody, also those who seem to be here: a line that died is noticed late. Gone as soon as they are ready again.
+      if (ctx.room.game && ctx.room.gameId && !s.bot) {
         s.missed = { t: 'missed', view: viewOf(ctx.room.game, s.id), gameId: ctx.room.gameId, botRounds: s.botRounds };
       }
       s.standIn = false;
