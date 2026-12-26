@@ -82,9 +82,13 @@ test('the coin flies when its button is double-clicked, and lies there as soon a
     });
     document.querySelector<HTMLElement>('.coin-calls button')!.click();
     await tossed;
-    await wait(100); // the second click of a double click: the button is gone, and it falls on the stage
-    stage().click();
-    await wait(350);
+    // The second click of a double click, after 100 ms: the button is gone, and it falls on the stage. The page only gets to it 300 ms later,
+    // as on a slow computer: what counts is when it was clicked.
+    const second = new MouseEvent('click', { bubbles: true });
+    Object.defineProperty(second, 'timeStamp', { value: performance.now() + 100 });
+    await wait(400);
+    stage().dispatchEvent(second);
+    await wait(50);
     const all: Seen[] = [look()];
     stage().click();
     for (const ms of [60, 190, 250]) { await wait(ms); all.push(look()); }
