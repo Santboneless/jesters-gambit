@@ -18,6 +18,8 @@ on StatsPage
 shot 2-no-statistics
 key esc
 wait 300
+# (past the Road)
+key right
 key right
 key enter
 wait 200
@@ -45,6 +47,7 @@ wait 100
 key q
 # With a controller alone: free play, a line to type in that holds nobody, a round, the Menu.
 until story
+pad stick-right
 pad stick-right
 pad bottom
 until start

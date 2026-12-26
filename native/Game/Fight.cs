@@ -47,7 +47,7 @@ public sealed class Fight {
     /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
     public void Dress() {
         Boss = Theme.Dress(Boss);
-        if (road is not null) Boss = RoadPlay.Dressed(Boss);
+        if (road is not null) Boss = RoadWay.Dressed(Boss);
         Tips = road is not null ? road.Tips(Boss) : Words.Battle(Boss, Level);
         Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
     }
@@ -68,6 +68,7 @@ public sealed class Fight {
             if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
             if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now + 250); }
         }
+        else if (road is not null && t.Settled && t.Decided && (state.YourLife, state.BossLife, state.Won) != (seen.YourLife, seen.BossLife, seen.Won)) { seen = state; if (Over) Speak(Won ? "lose" : "win", now + 250); } // you have left it at that: a candle burns, or it is over
         if (Tossed && t.Decided && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 250); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;

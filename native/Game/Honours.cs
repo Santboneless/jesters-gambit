@@ -353,8 +353,6 @@ public sealed class HonoursPage : Page {
 
 public sealed partial class Table {
     // ---- what this game brings ------------------------------------------------------------------------
-    /// <summary>For a table with something of its own that counts, for example the weekly challenge: s => s with { Weekly = true }.</summary>
-    public Func<TableSeen, TableSeen>? Special { get; init; }
     /// <summary>What was looked at last.</summary>
     (int Round, Phase Phase, int Tricks, int Rounds, bool Over, bool Won) glance = (-1, 0, 0, 0, false, false);
     string? unbeaten;
@@ -371,9 +369,9 @@ public sealed partial class Table {
         var seen = new TableSeen(counter.Id, counter.Against, v) {
             Bots = fight is not null ? null : [.. g.Players.Where((p, s) => s != me && p.Bot).Select(p => bots(p.Id).Item1)],
             Battle = fight is null ? null : new(fight.Boss.Id, fight.Level, Over ? fight.Won ? Math.Max(1, fight.Stars) : 0 : null, road is { } r ? (r.At.Score.Bosses, r.At.Battle.You) : null),
-            Daily = deal is not null, Streak = deal is not null && Over ? Honours.StreakWith(app, deal.daily.Date) : null,
+            Daily = deal is not null and not WeeklyChallenge, Weekly = deal is WeeklyChallenge, Streak = deal is not null and not WeeklyChallenge && Over ? Honours.StreakWith(app, deal.daily.Date) : null,
         };
-        Honours.Look(app, Special?.Invoke(seen) ?? seen);
+        Honours.Look(app, seen);
     }
     /// <summary>The cards are gone and nobody has to do anything in a hurry: a note may come.</summary>
     public bool Rests => Results && !Tossing && now - scoresAt > 900;
@@ -492,4 +490,16 @@ public sealed partial class Table {
         then = null;
         act?.Invoke();
     }
+}
+
+public sealed partial class SealedTable {
+    readonly string game = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
+    int looked;
+    /// <summary>Looks at the table after every round; what is new comes as a note at the edge.</summary>
+    void Honour() {
+        if (v.History.Count == looked) return;
+        looked = v.History.Count;
+        Honours.Look(app, new SealedSeen(game, Opponents.Bots, Over, v.Winners.Contains(me), [.. v.History.Select(r => (r.Round, r.Doomsayer == me, r.Took[me].Coloured, r.Penalty[me]))]));
+    }
+    public bool Rests => Results && now - scoresAt > 900;
 }
