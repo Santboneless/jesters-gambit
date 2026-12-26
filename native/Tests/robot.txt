@@ -145,9 +145,9 @@ until call:*
 shot 18-coin
 click call:*
 wait 1300
-shot 18e-coin-turns
+shot 18-coin-2-turns
 wait 1300
-shot 18f-coin-fell
+shot 18-coin-3-fell
 key esc
 key q
 wait 100
