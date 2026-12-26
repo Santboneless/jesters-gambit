@@ -199,7 +199,7 @@ export const LESSONS: readonly Lesson[] = [
         instead: "You may play the 5, but Pip's 9 beats it. You want this trick: play the 12." },
       { say: 'Yours! Whoever wins a trick leads the next one.', next: 'Go on' },
       { you: { play: 'H5' }, say: 'You have your one trick. From now on you want to lose! Which card do you lead?',
-        instead: 'Nobody can beat a Dragon when you lead it. That would be a second trick, and you said 1. Lead the 5.' },
+        instead: 'Nobody here can beat your Dragon now. That would be a second trick, and you said 1. Lead the 5.' },
       pip({ play: 'C2' }), kay({ play: 'H10' }), kay({ play: 'D8' }),
       { you: { play: 'C13' }, say: "Sir Kay led Gold. You have none, so you may play anything. And a card that isn't the colour that was led can't win, not even a Dragon.", show: true },
       pip({ play: 'D3' }),

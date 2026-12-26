@@ -54,7 +54,7 @@
     {
      "you": {"play":"H5"},
      "say": "You have your one trick. From now on you want to lose! Which card do you lead?",
-     "instead": "Nobody can beat a Dragon when you lead it. That would be a second trick, and you said 1. Lead the 5."
+     "instead": "Nobody here can beat your Dragon now. That would be a second trick, and you said 1. Lead the 5."
     },
     {"by":"pip","move":{"play":"C2"}},
     {"by":"kay","move":{"play":"H10"}},
