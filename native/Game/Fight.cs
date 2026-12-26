@@ -68,6 +68,7 @@ public sealed class Fight {
             if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
             if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now + 250); }
         }
+        else if (road is not null && t.Settled && (state.YourLife, state.BossLife, state.Won) != (seen.YourLife, seen.BossLife, seen.Won)) { seen = state; if (Over) Speak(Won ? "lose" : "win", now + 250); } // you have left it at that: a candle burns, or it is over
         if (Tossed && t.Decided && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 250); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;

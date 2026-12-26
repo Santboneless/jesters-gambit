@@ -481,6 +481,14 @@ public sealed unsafe class App {
                     case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
                     case "seed": { uint s = uint.Parse(what); app.Seed = () => s++; break; }
+                    case "road": { // a fight on the Road: level, bosses beaten, life, what you carry, and the seed
+                        var q = what.Split(' ');
+                        string[] bag = q.Length > 3 && q[3] != "-" ? q[3].Split(',') : [];
+                        RoadWay.Keep(app, new Runs(new Run(1, Enum.Parse<Difficulty>(q[0], true), uint.Parse(q.Length > 4 ? q[4] : "7"), new(int.Parse(q[1]), 100 * int.Parse(q[1])), bag, int.Parse(q[1]) + 1, Math.Min(int.Parse(q[2]), Road.LifeWith(bag)), 0, 0, [], 0), Runs.Nothing.Best, null));
+                        app.Go(RoadWay.TableOf(app));
+                        Step(2);
+                        break;
+                    }
                     case "date": app.Today = () => what; break;
                     case "copied": if (!copied.StartsWith(what, StringComparison.Ordinal)) throw new InvalidOperationException($"copied was \"{copied}\""); Console.WriteLine($"copied: {copied}"); break;
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
@@ -519,7 +527,8 @@ public sealed unsafe class App {
             for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
-                if ((Find("again") ?? Find("lobby")) is not null) break;
+                if ((Find("again") ?? Find("lobby") ?? Find("on")) is not null) break;
+                if (Find("give-up") is { } end) { Click(end); continue; }
                 if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }

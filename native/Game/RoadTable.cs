@@ -145,8 +145,12 @@ public sealed partial class Table {
             if (lit) shown = (k, b);
             if (hit && can) then = () => { if (k.Needs is null) Mine(RoadMove.Power(k.Id, default, g.Players)); else asks = k.Id; };
         }
-        if (shown is { } s && !Paused) Keep(d, s.K, s.B);
+        // From one to the next it stays where it is, and only shows something else: also while the mouse is between two of them.
+        if (shown is { } s) (keeps, keptAt) = (s, now);
+        if (keeps is { } still0 && !Paused && now - keptAt < 140) Keep(d, still0.K, still0.B);
     }
+    (Keepsake K, Box B)? keeps;
+    double keptAt = -1e9;
     /// <summary>The thing in its room and what it does, over the tile that is pointed at.</summary>
     public static void Keep(Draw d, Keepsake k, Box at) {
         const float w = 340, pic = 120, size = 18;
@@ -254,7 +258,7 @@ public sealed partial class Table {
             if (said.Count > 0) Line($"{boss.Twists[0].Title}: {string.Join(" ", said)}", 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
-        if (b.LastChance) Line("That would be the end of your road. One thing is left to try.", 20, Red);
+        if (b.LastChance) Line(CandleLeft ? "Your life has run out. Another candle is burning, or you try something else." : "That would be the end of your road. One thing is left to try.", 20, Red);
         if (!undone && first.Deeds.Where(x => x.Id is not ("coin" or "hourglass")).ToArray() is { Length: > 0 } deeds) {
             // Each with what it did, in lines as long as there is room.
             static string Said(Deed x) => string.Join(" ", ((string[])[x.Hit > 0 ? $"+{x.Hit}" : "", x.Hurt > 0 ? $"−{x.Hurt}" : x.Hurt < 0 ? $"blocks {-x.Hurt}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
@@ -289,6 +293,7 @@ public sealed partial class Table {
         }
         return y - y0 + 6;
     }
+    bool CandleLeft => road!.At.Battle.Burnt < Road.Many(road.At.Run.Kit, "candle");
     void RoadNext(Flow f, bool over) {
         var b = road!.At.Battle;
         if (over) {
@@ -299,13 +304,13 @@ public sealed partial class Table {
         void Thing(string id, string press, string label, Action go) { float w = d.Width(label, 18) + 66; Press(f, press, label, go, w: w, inside: (q, c) => { Keeps.Tile(d, id, new(q.X + 6, q.Cy - 16, 32, 32)); d.Text(label, q.X + 48, q.Cy, 18, c); }); }
         if (b.MayToss) Thing("coin", "coin", $"Double or nothing: −{2 * b.Blows[^1].ToYou} or 0", () => { road.Betting = true; betSince = now; });
         if (b.MayUndo) Thing("hourglass", "hourglass", "It never happened", () => { After("hourglass"); app.Sound.Play("page"); });
-        if (b.LastChance) Press(f, "give-up", "Give up", () => After("take"), Desktop.Look.Paper);
+        if (b.LastChance) Press(f, "give-up", CandleLeft ? "Go on with the candle" : "Give up", () => After("take"), CandleLeft ? Desktop.Look.Gold : Desktop.Look.Paper);
         else Press(f, "next", "Next round", () => { if (road.At.Next() is { } next) Walk(next); }, Desktop.Look.Gold);
     }
 
     // ---- Double or Nothing ----------------------------------------------------------------------------
     /// <summary>Since when the coin waits, and when it was tossed; how far that was in the frame before; the last beat of the heart.</summary>
-    double betSince, betTossed, betWas, betBeat;
+    double betSince, betTossed, betWas, betBeat, betPace = 1250;
     Fall? bets;
     (int Hurt, int Nothing, int Keep, int Double) stake;
     const double BetFell = 1900;
@@ -318,9 +323,9 @@ public sealed partial class Table {
         if (tossed && at > 200 && at < down && (ui.Clicked || ui.Active && (ui.Pressed(Key.Space) || ui.Pressed(Key.Enter)))) { betTossed = now - down; (at, betWas) = (down, down - 1); }
         bool fell = tossed && at >= down, good = bets is { Result: CoinSide.Crown };
         bool Past(double ms) => betWas < ms && at >= ms;
-        // Before the toss a slow heart; while the coin rolls a faster one.
-        bool beats = !app.Calm && !fell && (!tossed || bets is { } r && at > r.Lands);
-        if (beats && now - betBeat > (tossed ? 620 : 1250)) { betBeat = now; app.Sound.Play("heart", 0, tossed ? .9 : .6); }
+        // Before the toss a slow heart; then one that beats faster and faster, and stands still when the coin does.
+        bool beats = !app.Calm && !fell && (!tossed || at < bets!.Value.Hangs - 120);
+        if (beats && now - betBeat > betPace) { betBeat = now; app.Sound.Play("heart", 0, !tossed ? .6 : at > bets!.Value.Lands ? 1 : .75); betPace = tossed ? Math.Max(430, Math.Min(betPace, 720) * .93) : 1250; }
         if (bets is { } f0) {
             if (!app.Calm && !fell) {
                 if (Past(260)) app.Sound.Play("coin-up");
