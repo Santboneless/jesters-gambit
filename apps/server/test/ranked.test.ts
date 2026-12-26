@@ -298,6 +298,26 @@ describe('ranked matches', () => {
     assert.deepEqual(second.map((r) => r.after).sort(), first.map((r) => r.after).sort());
     assert.ok(book.all().every((p) => p.games === 1));
   });
+  test('whoever left stays last when the server is restarted at the end, before or after the rating is saved', () => {
+    for (const rated of [false, true]) {
+      const book = new RatingBook();
+      let end = '';
+      const mgr = manager(book);
+      // The moment in which the last card is on the table and nothing is rated yet.
+      Object.assign(mgr, { onGameOver: () => (end = JSON.stringify(mgr.snapshot())) });
+      const [gone, ...rest] = match(mgr, 3) as [FakeClient, FakeClient, FakeClient];
+      mgr.handle(gone, { t: 'leave' });
+      playOut(mgr, rest);
+      const before = rest[0].room.ranked!.results!;
+      timers = [];
+      const next = manager(rated ? book : new RatingBook());
+      next.restore(JSON.parse(end));
+      const back = new FakeClient(rest[0].key.split('-')[0]!);
+      next.handle(back, { t: 'resume', token: rest[0].last('joined')!.token });
+      assert.deepEqual(back.room.ranked!.results, before);
+      assert.deepEqual([before.at(-1)!.playerId, before.at(-1)!.absent], [gone.me, true]);
+    }
+  });
   test('casual rooms have no time limit and no ratings', () => {
     const mgr = manager();
     const cs = [new FakeClient('a'), new FakeClient('b'), new FakeClient('c')];

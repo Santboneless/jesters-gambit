@@ -241,7 +241,7 @@ export type RoomSnapshot = {
   roundBreak: boolean;
   /** For how long nobody has been there. Not the time of day: the hours in which the server is off don't count. */
   emptyMs?: number;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null; standIn?: boolean }[];
   /** Missing in rooms saved before there was a chat. */
   chat?: ChatEntry[];
   ranked?: Ranked | null;
@@ -377,7 +377,7 @@ export class RoomManager {
       gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
       emptyMs: r.emptySince === null ? 0 : this.now() - r.emptySince,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId, standIn: s.standIn })),
       chat: r.chat,
       ranked: r.ranked,
     }));
@@ -412,7 +412,8 @@ export class RoomManager {
           botRounds: s.botRounds ?? [],
           clients: new Set<Client>(),
           disconnectedAt: s.bot ? null : t,
-          standIn: false,
+          // Or whoever had left a ranked match would no longer be last, if the server stops just before the end is rated.
+          standIn: s.standIn === true,
           chatTimes: [],
           rankId: s.rankId ?? null,
           misses: 0,
