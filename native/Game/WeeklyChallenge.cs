@@ -111,7 +111,7 @@ public sealed class WeeklyPanel(App app) {
     bool any;
     /// <summary>Was its button pressed?</summary>
     public bool Show(Box b) {
-        var (d, now) = (app.Draw, app.Today());
+        var now = app.Today();
         // Read again only when midnight comes while this page is open.
         if (now != today) {
             var weeks = WeeklyChallenge.Load(app);
@@ -119,16 +119,8 @@ public sealed class WeeklyPanel(App app) {
             saved = weeks.GetValueOrDefault(week);
         }
         var result = saved?.Result;
-        d.Sheet(b, Light);
-        float x = b.X + 19, w = d.Text("Weekly challenge", x, b.Y + 25, d.Fit("Weekly challenge", b.W - (any ? 38 : 96), 28), Ink);
-        if (!any) { var tag = new Box(x + w + 12, b.Y + 13, 46, 24); d.Sheet(tag, Crimson, 2, 0); d.Text("New", tag.Cx, tag.Cy, 17, Cream, .5f); }
-        var label = result is { } r ? $"Week: {r.ToString().Split(", ")[0]}" : saved?.Moves.Length > 0 ? "Weekly: go on" : "Play this week's";
-        bool low = b.W < 560;
-        float wide = low ? b.W - 38 : Math.Max(280, app.Ui.Wide(label)), room = low ? b.W - 38 : b.W - wide - 19 * 3;
-        var first = result is null ? "One game with odd rules, and only one try." : "Played! Other rules on Monday.";
-        float size = low ? 17.5f : 19, y = b.Y + (low ? 42 : 46); // side by side with the others its three lines stay clear of the button
-        y += d.Para(first, x, y, room, size, Ink, 1.05f);
-        d.Para($"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.", x, y, room, size, Crimson, 1.05f);
-        return app.Ui.Button("weekly", low ? new(x, b.B - 19 - 48, wide, 48) : new(b.R - 19 - wide, b.Cy - 26, wide, 52), label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, size: 20);
+        var label = result is { } r ? $"Week: {r.ToString().Split(", ")[0]}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play this week's";
+        var mix = $"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.";
+        return Solo.Small(app, b, "Weekly challenge", any ? null : "New", $"{(result is null ? "Odd rules, and only one try." : "Played! Other rules on Monday.")} {mix}", "weekly", label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood);
     }
 }

@@ -8,6 +8,8 @@ import * as engine from '../../packages/game-engine/src/index.ts';
 const web = new URL('../../apps/web/src/', import.meta.url);
 const SUITS = ['hearts', 'diamonds', 'clubs', 'spades', 'white', 'black'];
 const LETTERS = 'HDCSWB';
+/** The seals of Sealed Fate, in the order of SealedTable.Seal. */
+const SEALS = [...engine.EXTREME_COLOURS, 'white', 'black-seal'];
 
 const h = (type, props, ...children) => ({ type, props: { ...props, children } });
 const Fragment = ({ children }) => children;
@@ -88,6 +90,7 @@ function picture(shot) {
   if (is(div, 'prompt')) return { ask: text(one(div, (c) => c.type === 'h2', 'question')), bids: all(div, (c) => c.type === 'button').map(text) };
   if (is(div, 'seat-hidden')) return { unseen: find('MiniCard').map((c) => cardId(c.props.card)), label: text(kids(div)[0]) };
   if (is(div, 'bar')) return { bar: kids(div).map(text) };
+  if (is(div, 'xseals')) return { seals: find('Seal').map(({ props: { kind, n } }) => ({ kind: SEALS.indexOf(kind), n })) };
   const cards = find('Played');
   if (cards.length === 0) throw new Error(`an example nobody can draw: ${text(shot.props.caption)}`);
   return { played: cards.map(played) };

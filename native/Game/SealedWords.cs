@@ -59,19 +59,20 @@ public sealed partial class SealedTable {
         if (error is not null) { f.Break(); Say(f, error, 18, Red); }
 
         // They grow upwards. No card lies in front of you while you predict, but the plates have to stay in sight.
-        float cx = d.W / 2, bottom = asks ? PlateOf(me).Y - 30 : l.WordsY - 6, most = (trick.Count > 0 ? l.WordsW : l.WordsWide) - 40;
+        float cx = d.W / 2, bottom = asks ? PlateOf(me).Y - 26 : l.WordsY + 2, most = (trick.Count > 0 ? l.WordsW : l.WordsWide) - 40;
         if (asks) for (int k = 0; k < 2; k++) { float high = f.Size(most).H + 16; most = Free(bottom - high, bottom) - 40; }
         var (fw, fh) = f.Size(most);
         var b = new Box(cx - fw / 2 - 20, Math.Max(76, bottom - fh - 8), fw + 40, fh + 8);
         wordsTop = b.Y;
         Parts.Add(("words", b));
         float wheelY = b.Y - Desktop.Wheel.H - 2;
-        if (!asks && wheelY > l.Arena.Y + l.PlateH + 6 && herald is null) {
+        if (!(myMove && v.Phase != SealedPhase.Playing) && wheelY > l.Arena.Y + l.PlateH + 6 && herald is null) {
             wheel.Draw(d, cx, wheelY, [.. v.Players.Select(p => p.Name)], me, now, ms);
             if (wheel.Shown) Parts.Add(("wheel", new(cx - Desktop.Wheel.W / 2, wheelY, Desktop.Wheel.W, Desktop.Wheel.H)));
         }
         d.Sheet(b, myMove ? Paper : "#e4d3a8", 3, 4);
         f.Draw(cx, b.Y + 4, most);
+        if (asks) Aside();
     }
     /// <summary>How wide something in the middle can be between these heights without touching a plate.</summary>
     float Free(float top, float bottom) => Math.Min(860, Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.B + 8 > top && p.Y - 24 < bottom).Select(p => 2 * (Math.Abs(p.Cx - d.W / 2) - p.W / 2 - 12)).Append(d.W - 60).Min());
@@ -90,10 +91,10 @@ public sealed partial class SealedTable {
     }
     /// <summary>What lies in the pool, and how many black seals can still be taken. The numbers keep their places, whatever they are.</summary>
     void Pool(Flow f) {
-        const float h = 25, step = 46;
+        const float h = 25, step = 49;
         var see = Now;
         const string left = "Black seals left:";
-        float label = d.Width("Pool:", 17) + 9, mid = 5 * step + 8, side = d.Width(left, 17) + 8, w = label + mid + side + 40;
+        float label = d.Width("Pool:", 17) + 9, mid = 5 * step + 8, side = d.Width(left, 17) + 8, w = label + mid + side + 46;
         f.Add(w, 32, (x, y) => {
             float cy = y + 15;
             d.Text("Pool:", x, cy, 17, Muted);
@@ -120,24 +121,31 @@ public sealed partial class SealedTable {
             var name = Words.SuitName(SealedGame.Colours[c]);
             bool more = total < SealedGame.Cards && v.Sources([.. want.Select((n, k) => k == c ? n + 1 : n)]) is not null;
             if (more) moves.Add($"pick:more{c}");
-            f.Add(136, 74, (x, y) => {
-                float w = 30 + d.Width(name, 18), left = x + 68 - w / 2;
+            f.Add(130, 70, (x, y) => {
+                float w = 30 + d.Width(name, 18), left = x + 65 - w / 2;
                 Seal(d, c, 1, left, y + 13, 24);
                 d.Text(name, left + 30, y + 13, 18, Ink_(c));
-                if (ui.Button($"pick:less{c}", new(x + 4, y + 30, 44, 38), "−", Desktop.Look.Paper, want[c] > 0, 24)) then = () => want[c]--;
-                d.Text($"{want[c]}", x + 68, y + 49, 26, Ink, .5f);
-                if (ui.Button($"pick:more{c}", new(x + 88, y + 30, 44, 38), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
+                if (ui.Button($"pick:less{c}", new(x + 1, y + 28, 44, 37), "−", Desktop.Look.Paper, want[c] > 0, 24)) then = () => want[c]--;
+                d.Text($"{want[c]}", x + 65, y + 47, 26, Ink, .5f);
+                if (ui.Button($"pick:more{c}", new(x + 85, y + 28, 44, 37), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
             });
         }
         f.Break();
         const string none = "Take no seals (0 tricks)";
         Press(f, "take", total == 0 ? none : $"Take {Words.Count(total, "seal")}", () => Mine(new SealedMove.Predict([.. want])), Desktop.Look.Gold, !locked && v.Sources(want) is not null, w: ui.Wide(none));
         if (v.Doomsayer is null) Press(f, "doom", "Be the doomsayer", () => Mine(new SealedMove.Doom()), on: !locked);
-        foreach (var text in (string[])["One seal per trick you expect to win, in that trick's colour. No seals = you expect none.",
-            $"When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The doomsayer takes no seals and scores {v.Config.Start} minus the black seals the others take."]) {
-            f.Break();
-            f.Add(690, d.Height(text, 16, 690, 1.15f), (x, y) => d.Para(text, x, y, 690, 16, Muted, 1.15f, .5f));
-        }
+    }
+    /// <summary>What a prediction means, beside your plate: no card lies there yet.</summary>
+    void Aside() {
+        string[] texts = ["One seal per trick you expect to win, in that trick's colour. No seals = you expect none.",
+            $"When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The doomsayer takes no seals and scores {v.Config.Start} minus the black seals the others take."];
+        var mine = PlateOf(me);
+        float x = mine.R + 14, right = Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.X > x && p.B > mine.Y - 30).Select(p => p.X - 14).Append(d.W - 40).Min(), w = Math.Min(560, right - x), h = texts.Sum(t => d.Height(t, 15, w - 24, 1.15f)) + 18;
+        var b = new Box(x, mine.B - h + 6, w, h);
+        d.Sheet(b, "#e4d3a8", 2, 3);
+        Parts.Add(("explanation", b));
+        float y = b.Y + 7;
+        foreach (var t in texts) y += d.Para(t, b.X + 12, y, w - 24, 15, Muted, 1.15f) + 4;
     }
 
     // ---- the bar at the top ---------------------------------------------------------------------------
@@ -204,7 +212,7 @@ public sealed partial class SealedTable {
         while (cols == 2 && t.Tips[..half].Sum(Tall) < t.Tips[half..].Sum(Tall)) half++;
         Tip[][] split = cols == 1 ? [t.Tips] : [t.Tips[..half], t.Tips[half..]];
         float h = split.Max(s => s.Sum(Tall)) + 24, w = cols * col + (cols + 1) * 20;
-        var b = new Box(Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24), t.Above ? t.Y - h : t.Y, w, h);
+        var b = new Box(Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24), t.Above ? Math.Max(24, t.Y - h) : t.Y, w, h);
         d.Sheet(b, Light, 3, 4);
         for (int i = 0; i < cols; i++) {
             float x = b.X + 20 + i * (col + 20), y = b.Y + 14;
@@ -234,7 +242,7 @@ public sealed partial class SealedTable {
             ("Player", (s, x, y, show) => { if (show) d.Text(NameOf(s), x, y, 20, Ink); return d.Width(NameOf(s), 20); }, false),
             ("Took", (s, x, y, show) => Took(s, last.Took[s], x, y, show), false),
             ("Won", (s, x, y, show) => Number(last.Won[s], Ink, x, y, show), true),
-            ("Left", (s, x, y, show) => last.Doomsayer == s ? 0 : Row(d, last.Left[s], x, y, most, seal, show), false),
+            ("Left", (s, x, y, show) => last.Doomsayer == s ? show ? d.Text("–", x, y, 20, Muted) : 0 : Row(d, last.Left[s], x, y, most, seal, show), false),
             ("Points", (s, x, y, show) => Number(last.Penalty[s], last.Penalty[s] == 0 ? Green : Red, x, y, show), true),
             ("Total", (s, x, y, show) => Number(last.Totals[s], Ink, x, y, show), true)];
         float Number(int n, Color c, float x, float y, bool show) { if (show) d.Text($"{n}", x, y, 20, c); return d.Width($"{n}", 20); }
@@ -420,7 +428,7 @@ public sealed class SealedSetup(App app) : Page(app) {
         D.Para($"{cfg.Players} players: five colours of 1–{cfg.MaxRank} ({Words.SuitName(SealedGame.Trump)} is always trump), {SealedGame.Cards} cards each · {cfg.Rounds} rounds", X, y + 160, 408, 17, Muted, 1.2f);
         if (Ui.Tick("rule:doom", new(X, y + 218, 408, 84), "Doomsayer starts at 5", low ? "Easier: the doomsayer scores 5 minus the black seals the others took." : "Standard: 7 minus the black seals the others took.", low)) low = !low;
 
-        var box = new Box(right, y, 408, 420);
+        var box = new Box(right, y, 408, 456);
         D.Sheet(box, Light, 3, 0);
         float at = box.Y + 16;
         foreach (var rule in (string[])["{b Predict} how many tricks you'll win and in which colours: take one seal for each, in the colour of that trick.", "{b Play} 15 tricks. Follow the colour that was led if you can; otherwise play anything, Crimson trumps.",
