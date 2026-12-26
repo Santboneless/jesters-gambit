@@ -1,10 +1,11 @@
 // The whole server, with real connections and a real file.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { WebSocket } from 'ws';
+import { createConfig, createGame } from '@wizard/game-engine';
 import { WS_PATH } from '@wizard/shared-types';
 import type { ClientMessage, ServerMessage } from '@wizard/shared-types';
 import { STAND_IN_AFTER_MS } from '@wizard/shared-types';
@@ -80,6 +81,34 @@ test('one damaged room in the file: the server starts, the others are back, the 
 
   await (await start(dir)).close();
   assert.equal(aside().length, 1, 'the next start has nothing to put aside');
+});
+
+test('new ratings that can\'t be written just now are written as soon as it works, or when the server closes', async () => {
+  for (const closes of [false, true]) {
+    const dir = mkdtempSync(join(tmpdir(), 'jg-server-'));
+    const data = join(dir, 'data');
+    // A ranked match that has just ended; the server rates it when it starts.
+    const ids = ['a', 'b', 'c'];
+    const game = { ...createGame({ players: ids.map((id) => ({ id, name: id })), config: createConfig({ playerCount: 3 }), seed: 1 }), phase: 'gameOver', scores: { a: 30, b: 20, c: 10 } };
+    const seats = ids.map((id) => ({ id, name: id, token: `t-${id}`, bot: null, ready: true, recentActionIds: [], rankId: `rank-${id}` }));
+    const ranked = { match: 'm', names: { a: 'a', b: 'b', c: 'c' }, ratings: { a: 1200, b: 1200, c: 1200 }, results: null };
+    mkdirSync(join(data, 'ratings.json.tmp'), { recursive: true }); // in the way of every try to save
+    writeFileSync(join(data, 'rooms.json'), JSON.stringify({ version: 1, savedAt: '', rooms: [{ code: 'AAA2', hostId: '', status: 'inGame', settings: {}, game, roundBreak: false, seats, ranked }] }));
+    const file = join(data, 'ratings.json');
+    const logs: string[] = [];
+    const server = await start(dir, logs);
+    try {
+      await new Promise((r) => setTimeout(r, closes ? 50 : 1200));
+      assert.ok(!existsSync(file));
+      rmdirSync(join(data, 'ratings.json.tmp'));
+      if (!closes) for (let i = 0; i < 300 && !existsSync(file); i++) await new Promise((r) => setTimeout(r, 10));
+      if (!closes) assert.ok(existsSync(file));
+    } finally {
+      await server.close();
+    }
+    assert.deepEqual(JSON.parse(readFileSync(file, 'utf8')).players.map((p: { rating: number }) => p.rating), [1220, 1200, 1180]);
+    assert.equal(logs.filter((l) => l.includes('could not save ratings')).length, 1, 'said once, not every second');
+  }
 });
 
 test('a dead line is given up soon, a slow one is not, and the words that keep servers awake come as rarely as before (D-142)', async () => {

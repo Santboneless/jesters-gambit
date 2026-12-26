@@ -9,7 +9,7 @@ import type { GameState, PlayerView } from '@wizard/game-engine';
 import { MAX_RANKED_HISTORY, RANKED_BOTS_AFTER_MS, RANKED_ROUNDS, RANKED_TURN_MS, RANKED_WARN_MS, START_RATING, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { ANYONE_AFTER_MS, BOTS, FOURTH_AFTER_MS, MIN_RATING, RatingBook, botFor, expected, levelNow, pickTable, pickWithBots, places, rankId, rate } from '../src/ratings.ts';
-import { EMPTY_ROOM_TTL_MS, RoomManager, parseMessage } from '../src/rooms.ts';
+import { EMPTY_ROOM_TTL_MS, PLACE_KEPT_MS, RoomManager, parseMessage } from '../src/rooms.ts';
 import type { Client } from '../src/rooms.ts';
 import { loadRatings, saveRatings } from '../src/store.ts';
 
@@ -139,6 +139,25 @@ describe('Elo ratings', () => {
     writeFileSync(file, '{oops');
     assert.deepEqual(loadRatings(file), []);
     assert.ok(readdirSync(dir).some((f) => f.startsWith('ratings.json.bad-')));
+  });
+  test('one damaged entry in the ratings file costs nobody else their rating, and the file is kept as it was', () => {
+    const entry = (id: string) => ({ id, name: id, rating: 1300, best: 1310, games: 1, wins: 1, history: [{ match: 'm', at: 1, place: 1, of: 3, rating: 1300, change: 20 }] });
+    const damaged: unknown[] = [null, 7, {}, { ...entry('x'), rating: undefined }, { ...entry('x'), rating: 'many' }, { ...entry('x'), id: 5 }];
+    for (const bad of [...damaged, { ...entry('x'), history: undefined }, { ...entry('x'), history: [null] }]) {
+      const dir = mkdtempSync(join(tmpdir(), 'jg-ratings-'));
+      const file = join(dir, 'ratings.json');
+      const text = JSON.stringify({ version: 1, players: [entry('a'), bad, entry('b')] });
+      writeFileSync(file, text);
+      const logs: string[] = [];
+      const book = new RatingBook({ players: loadRatings(file, (m) => logs.push(m)) });
+      assert.deepEqual([book.ratingOf('a'), book.ratingOf('b')], [1300, 1300]);
+      // Only the history was damaged: the rating stays.
+      assert.equal(book.profile('x').rating, damaged.includes(bad) ? START_RATING : 1300);
+      assert.equal(book.top(9, null).rows.length, damaged.includes(bad) ? 2 : 3);
+      const aside = readdirSync(dir).filter((f) => f.startsWith('ratings.json.bad-'));
+      assert.deepEqual(aside.map((f) => readFileSync(join(dir, f), 'utf8')), [text]);
+      assert.match(logs.join(), /damaged ratings/);
+    }
   });
 });
 
@@ -301,6 +320,26 @@ describe('ranked matches', () => {
     mgr.handle(again, { t: 'resume', token });
     assert.equal(again.last('game')!.turnEndsInMs, RANKED_WARN_MS);
   });
+  test('a line that comes and goes does not stop the clock: nobody waits longer than 75 s for a turn', () => {
+    // Every 9 s, and just before a bot would step in for them.
+    for (const [here, away] of [[8000, 1000], [1, STAND_IN_AFTER_MS - 1], [RANKED_TURN_MS - 1, STAND_IN_AFTER_MS - 1]] as const) {
+      const mgr = manager();
+      const cs = match(mgr);
+      let c = cs.find((x) => x.view.currentPlayer === x.me)!;
+      const other = cs.find((x) => x !== c)!;
+      const [slow, began] = [c.me, clock];
+      while (other.view.currentPlayer === slow && clock - began < 20 * RANKED_TURN_MS) {
+        pass(here);
+        mgr.disconnect(c);
+        pass(away);
+        const again = new FakeClient('x');
+        mgr.handle(again, { t: 'resume', token: c.last('joined')!.token });
+        c = again;
+      }
+      // Seen when they are back: up to one round of coming and going later.
+      assert.ok(clock - began <= RANKED_TURN_MS + RANKED_WARN_MS + STAND_IN_AFTER_MS + here + away, `${clock - began} ms`);
+    }
+  });
   test('a restart in the middle keeps the match ranked, and its end is rated once', () => {
     const book = new RatingBook();
     const mgr = manager(book);
@@ -321,6 +360,26 @@ describe('ranked matches', () => {
     const second = finish(); // the server stopped before the room was saved again: the same end is played twice
     assert.deepEqual(second.map((r) => r.after).sort(), first.map((r) => r.after).sort());
     assert.ok(book.all().every((p) => p.games === 1));
+  });
+  test('whoever left stays last when the server is restarted at the end, before or after the rating is saved', () => {
+    for (const rated of [false, true]) {
+      const book = new RatingBook();
+      let end = '';
+      const mgr = manager(book);
+      // The moment in which the last card is on the table and nothing is rated yet.
+      Object.assign(mgr, { onGameOver: () => (end = JSON.stringify(mgr.snapshot())) });
+      const [gone, ...rest] = match(mgr, 3) as [FakeClient, FakeClient, FakeClient];
+      mgr.handle(gone, { t: 'leave' });
+      playOut(mgr, rest);
+      const before = rest[0].room.ranked!.results!;
+      timers = [];
+      const next = manager(rated ? book : new RatingBook());
+      next.restore(JSON.parse(end));
+      const back = new FakeClient(rest[0].key.split('-')[0]!);
+      next.handle(back, { t: 'resume', token: rest[0].last('joined')!.token });
+      assert.deepEqual(back.room.ranked!.results, before);
+      assert.deepEqual([before.at(-1)!.playerId, before.at(-1)!.absent], [gone.me, true]);
+    }
   });
   test('casual rooms have no time limit and no ratings', () => {
     const mgr = manager();
@@ -387,6 +446,31 @@ describe('bots at a ranked table (D-151)', () => {
     assert.equal(botsOf(a).length, 2);
     assert.deepEqual(botsOf(a).map((p) => a.room.ranked!.ratings[p.id]), [bot, bot]);
     assert.deepEqual([a, b].map((c) => a.room.ranked!.ratings[c.me]), [1250, 1000]);
+  });
+  test('a line that is lost while looking does not start the two minutes again; stopping, or staying away, does', () => {
+    const mgr = manager();
+    let c = new FakeClient('a');
+    queue(mgr, c);
+    // Lost every 50 s, and back after 5 s.
+    for (let i = 0; i < 2; i++) {
+      pass(50_000);
+      mgr.disconnect(c);
+      pass(5000);
+      c = new FakeClient('a');
+      queue(mgr, c);
+    }
+    assert.equal(c.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS - 110_000);
+    mgr.handle(c, { t: 'unqueue' });
+    queue(mgr, c);
+    assert.equal(c.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS);
+    mgr.disconnect(c);
+    pass(PLACE_KEPT_MS + 1);
+    mgr.sweep();
+    const late = new FakeClient('a');
+    queue(mgr, late);
+    assert.equal(late.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS);
+    pass(RANKED_BOTS_AFTER_MS);
+    assert.ok(late.last('joined'));
   });
   test('people come first: a third or fourth person means a table without bots', () => {
     for (const n of [3, 4]) {

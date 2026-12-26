@@ -107,6 +107,8 @@ export const MAX_CREATES = 10;
 export const CREATE_WINDOW_MS = 10 * 60_000;
 /** On a full server a game nobody is at keeps its room at least this long: they may be on their way back. */
 export const EMPTY_GAME_KEPT_MS = 5 * 60_000;
+/** Whoever looks for a ranked match again this soon after their line was lost goes on waiting where they were. */
+export const PLACE_KEPT_MS = 60_000;
 /** Error reports logged per connection; more are ignored. */
 export const MAX_REPORTS = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -160,6 +162,8 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** Ranked: whoever came back in this turn has had their moment to look at it. */
+  gaveTime?: boolean;
   /** When somebody came back to a table where nobody was: bots begin their pause then, so that there is something to see. */
   seenSince?: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
@@ -241,7 +245,7 @@ export type RoomSnapshot = {
   roundBreak: boolean;
   /** For how long nobody has been there. Not the time of day: the hours in which the server is off don't count. */
   emptyMs?: number;
-  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null }[];
+  seats: { id: string; name: string; token: string; bot: BotLevel | null; ready: boolean; recentActionIds: string[]; botRounds?: number[]; rankId?: string | null; standIn?: boolean }[];
   /** Missing in rooms saved before there was a chat. */
   chat?: ChatEntry[];
   ranked?: Ranked | null;
@@ -336,6 +340,8 @@ export class RoomManager {
   readonly ratings: RatingBook;
   /** Looking for a ranked match, by player in the rating book. */
   private queue = new Map<string, Waiting & { client: Client; name: string }>();
+  /** Whose line was lost while they were looking: since when they had been, and when it was lost. */
+  private lostPlaces = new Map<string, { since: number; at: number }>();
   private cancelMatching: (() => void) | null = null;
 
   constructor(
@@ -377,7 +383,7 @@ export class RoomManager {
       gameId: r.gameId,
       roundBreak: r.nextRoundAt !== null,
       emptyMs: r.emptySince === null ? 0 : this.now() - r.emptySince,
-      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId })),
+      seats: r.seats.map((s) => ({ id: s.id, name: s.name, token: s.token, bot: s.bot, ready: s.ready, recentActionIds: s.recentActionIds, botRounds: s.botRounds, rankId: s.rankId, standIn: s.standIn })),
       chat: r.chat,
       ranked: r.ranked,
     }));
@@ -412,7 +418,8 @@ export class RoomManager {
           botRounds: s.botRounds ?? [],
           clients: new Set<Client>(),
           disconnectedAt: s.bot ? null : t,
-          standIn: false,
+          // Or whoever had left a ranked match would no longer be last, if the server stops just before the end is rated.
+          standIn: s.standIn === true,
           chatTimes: [],
           rankId: s.rankId ?? null,
           misses: 0,
@@ -524,6 +531,7 @@ export class RoomManager {
   }
 
   disconnect(client: Client): void {
+    for (const w of this.queue.values()) if (w.client === client) this.lostPlaces.set(w.id, { since: w.since, at: this.now() });
     this.dequeue(client);
     const ctx = this.context(client);
     this.byClient.delete(client);
@@ -542,6 +550,7 @@ export class RoomManager {
   /** Call periodically: drops stale lobby seats and abandoned rooms. */
   sweep(): void {
     const t = this.now();
+    for (const [id, p] of this.lostPlaces) if (t - p.at > PLACE_KEPT_MS) this.lostPlaces.delete(id);
     for (const room of [...this.rooms.values()]) {
       if (room.status === 'lobby') {
         const stale = room.seats.filter((s) => s.disconnectedAt !== null && t - s.disconnectedAt > LOBBY_GRACE_MS);
@@ -968,6 +977,7 @@ export class RoomManager {
     if (key === room.turnKey) return;
     room.turnKey = key;
     room.turnSince = this.now();
+    room.gaveTime = false;
   }
 
   /** What a page needs to count down: to the next round, and in a ranked match to the end of the turn. */
@@ -1009,7 +1019,10 @@ export class RoomManager {
     const before = this.queue.get(id);
     if (before && before.client !== client) before.client.send({ t: 'queue', others: null });
     for (const [other, w] of this.queue) if (w.client === client) this.queue.delete(other);
-    this.queue.set(id, { id, client, name, rating: this.ratings.ratingOf(id), since: before?.since ?? this.now() });
+    const lost = this.lostPlaces.get(id);
+    this.lostPlaces.delete(id);
+    const kept = lost && this.now() - lost.at <= PLACE_KEPT_MS ? lost : null;
+    this.queue.set(id, { id, client, name, rating: this.ratings.ratingOf(id), since: before?.since ?? kept?.since ?? this.now() });
     this.queueChanged();
   }
 
@@ -1137,9 +1150,13 @@ export class RoomManager {
     return true;
   }
 
-  /** Whoever comes back in the middle of their turn has a moment to look at it. */
+  /** Whoever comes back in the middle of their turn has a moment to look at it: once, or a page that is loaded again and again would stop the clock. */
   private giveTime(room: Room, seat: Seat): void {
-    if (room.ranked && room.game && actorOf(room.game) === seat.id) room.turnSince = Math.max(room.turnSince, this.now() - RANKED_TURN_MS + RANKED_WARN_MS);
+    if (!room.ranked || !room.game || room.gaveTime || actorOf(room.game) !== seat.id) return;
+    const since = this.now() - RANKED_TURN_MS + RANKED_WARN_MS;
+    if (since <= room.turnSince) return;
+    room.turnSince = since;
+    room.gaveTime = true;
   }
 
   /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */
