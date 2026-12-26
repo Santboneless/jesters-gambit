@@ -139,6 +139,25 @@ describe('Elo ratings', () => {
     assert.deepEqual(loadRatings(file), []);
     assert.ok(readdirSync(dir).some((f) => f.startsWith('ratings.json.bad-')));
   });
+  test('one damaged entry in the ratings file costs nobody else their rating, and the file is kept as it was', () => {
+    const entry = (id: string) => ({ id, name: id, rating: 1300, best: 1310, games: 1, wins: 1, history: [{ match: 'm', at: 1, place: 1, of: 3, rating: 1300, change: 20 }] });
+    const damaged: unknown[] = [null, 7, {}, { ...entry('x'), rating: undefined }, { ...entry('x'), rating: 'many' }, { ...entry('x'), id: 5 }];
+    for (const bad of [...damaged, { ...entry('x'), history: undefined }, { ...entry('x'), history: [null] }]) {
+      const dir = mkdtempSync(join(tmpdir(), 'jg-ratings-'));
+      const file = join(dir, 'ratings.json');
+      const text = JSON.stringify({ version: 1, players: [entry('a'), bad, entry('b')] });
+      writeFileSync(file, text);
+      const logs: string[] = [];
+      const book = new RatingBook({ players: loadRatings(file, (m) => logs.push(m)) });
+      assert.deepEqual([book.ratingOf('a'), book.ratingOf('b')], [1300, 1300]);
+      // Only the history was damaged: the rating stays.
+      assert.equal(book.profile('x').rating, damaged.includes(bad) ? START_RATING : 1300);
+      assert.equal(book.top(9, null).rows.length, damaged.includes(bad) ? 2 : 3);
+      const aside = readdirSync(dir).filter((f) => f.startsWith('ratings.json.bad-'));
+      assert.deepEqual(aside.map((f) => readFileSync(join(dir, f), 'utf8')), [text]);
+      assert.match(logs.join(), /damaged ratings/);
+    }
+  });
 });
 
 describe('who plays with whom', () => {

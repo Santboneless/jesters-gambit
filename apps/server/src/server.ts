@@ -77,7 +77,17 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
   const webDist = resolve(options.webDist);
   const store = new FileStore(options.roomsFile, { log });
   const ratingsFile = options.ratingsFile ?? join(dirname(options.roomsFile), 'ratings.json');
-  const ratings = new RatingBook({ players: loadRatings(ratingsFile, log), save: () => saveRatings(ratingsFile, ratings.all(), log) });
+  const ratings = new RatingBook({ players: loadRatings(ratingsFile, log), save: () => saveBook() });
+  /** Everybody has seen the new ratings: if the file can't be written just now, again every second until it can. */
+  let unsaved: ReturnType<typeof setTimeout> | null = null;
+  const saveBook = () => {
+    const again = unsaved !== null;
+    if (unsaved) clearTimeout(unsaved);
+    unsaved = null;
+    if (saveRatings(ratingsFile, ratings.all(), again ? undefined : log)) return;
+    unsaved = setTimeout(saveBook, 1000);
+    unsaved.unref();
+  };
   /** A mistake in one room must not end the games of all the others: nobody else catches what a timer throws. */
   const guarded = (what: string, fn: () => void) => () => {
     try {
@@ -223,6 +233,8 @@ export function startServer(options: ServerOptions): Promise<GameServer> {
 
   const close = () => new Promise<void>((done) => {
     store.flush();
+    if (unsaved) saveBook();
+    if (unsaved) clearTimeout(unsaved);
     clearInterval(heartbeat);
     clearInterval(sweeper);
     for (const ws of wss.clients) ws.close(1001, 'server shutting down');
