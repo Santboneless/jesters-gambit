@@ -42,6 +42,8 @@ public sealed record Boss {
     public int Armour { get; init; }
     public int Stomps { get; init; }
     public bool Lulls { get; init; }
+    /// <summary>What the keepsake did that was out of play in a round.</summary>
+    public string Slept { get; init; } = "slept through this round";
     public double Might { get; init; } = 1;
     public bool MayTrump { get; init; } = true;
     public Suit[] Extra { get; init; } = [];

@@ -9,9 +9,10 @@ import {
   DIFFICULTIES, KEEPSAKE_IDS, ROAD, ROADS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId,
   getPlayerView, howMany, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
-import type { Boss, BossId, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
+import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
+import { asWritten, bag, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 
 /** How many bosses there are on this road, the last one included. */
@@ -153,7 +154,7 @@ export function yourMove(f: Fight, move: RoadMove): { ok: true; fight: Fight } |
   if (move.type === 'power') {
     const { type: _, id, ...choice } = move;
     if (!canUse(f, id)) return no("That can't be used now.");
-    const game = usePower(f.game, id, choice, f.run.kit);
+    const game = usePower(f.game, id, choice, f.run.kit, f.used.filter((u) => u.id === id && u.round === f.game.round).length);
     if (!game) return no("That can't be done.");
     next = step(f, game, { used: [...f.used, { id, round: game.round }], ...(id === 'spyglass' ? { spied: choice.target! } : {}) });
   } else if (move.type === 'coin' || move.type === 'hourglass' || move.type === 'take') {
@@ -177,6 +178,30 @@ export function atStake(f: Fight): { hurt: number; nothing: number; keep: number
   return { hurt: battleOf(f).blows.at(-1)!.toYou, nothing, keep, double };
 }
 
+/** What the last round did in the end, with what the coin made of it. `from`: your life when the fight began. */
+export type Told = { toBoss: number; toYou: number; mended: number; healed: number; deeds: readonly Deed[]; /** Every blow counted one and a half times. */ fierce: boolean };
+export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
+  const { blows, max } = battle;
+  const { round } = blows.at(-1)!;
+  const now = blows.filter((b) => b.round === round);
+  const first = now[0]!;
+  const before = blows.filter((b) => b.round < round);
+  const risen = before.some((b) => b.rose && !before.some((x) => x.round === b.round && x.after === 'undone'));
+  const after = now.at(-1)!.after;
+  const deeds = now.flatMap((b) => b.deeds).filter((d) => d.id !== 'coin' && d.id !== 'hourglass');
+  if (after === 'undone') return { toBoss: 0, toYou: 0, mended: 0, healed: 0, deeds: [], fierce: false };
+  const toYou = after === 'nothing' ? 0 : now.reduce((n, b) => n + b.toYou, 0);
+  // Life that finds no room is none; how much room there is depends on what the coin said.
+  const room = max.you - (before.at(-1)?.you ?? from) + toYou;
+  return {
+    toBoss: first.toBoss, toYou, mended: Math.min(deeds.reduce((n, d) => n + (d.heal ?? 0), 0), room),
+    // Without a wound there is nothing to drain.
+    healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds, fierce: risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom),
+  };
+}
+/** How many candles are still to burn, if your life runs out. */
+export const candlesLeft = (f: Fight): number => howMany(f.run.kit, 'candle') - battleOf(f).burnt;
+
 /** The fight as it was left. If something in it was damaged, it goes on from the last move that makes sense. */
 export function openFight(run: Run, yourName: string): Fight {
   let f = newFight(run, yourName);
@@ -199,7 +224,8 @@ export function openFight(run: Run, yourName: string): Fight {
 export function scoreOf(f: Fight): Score {
   const b = battleOf(f);
   // What the coin and the hourglass did to a round comes as a blow of its own; a round that never happened hurt nobody.
-  const damage = b.blows.reduce((n, x) => n + x.toBoss, 0);
+  const undone = new Set(b.blows.filter((x) => x.after === 'undone').map((x) => x.round));
+  const damage = b.blows.reduce((n, x) => n + (undone.has(x.round) ? 0 : x.toBoss), 0);
   return { bosses: f.run.bosses + (b.winner === 'you' ? 1 : 0), damage: f.run.damage + damage };
 }
 
@@ -229,6 +255,8 @@ export function withFight(saved: Saved, f: Fight): Saved {
 }
 
 const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+/** No clock goes further (the last day of `Date`), and after it there has to be room for the next run. */
+const isBegan = (v: unknown): v is number => whole(v) && v <= 8.64e15;
 const object = (v: unknown) => (typeof v === 'object' && v ? (v as Record<string, unknown>) : {});
 /** Before there were four roads there was one, with ten bosses: that counts as today's medium. */
 const readLevel = (v: unknown): RoadLevel => DIFFICULTIES.find((d) => d === v) ?? 'medium';
@@ -236,12 +264,15 @@ function readScore(v: unknown, level: RoadLevel): Score | null {
   const { bosses, damage } = object(v);
   return whole(bosses) && whole(damage) ? { bosses: Math.min(bosses, lengthOf(level)), damage } : null;
 }
+/** A run on a road that only a newer version knows. */
+const isNewer = (v: unknown): boolean => { const { level } = bag(v); return typeof level === 'string' && !(DIFFICULTIES as readonly string[]).includes(level); };
 function readRun(v: unknown): Run | null {
+  if (isNewer(v)) return null;
   const r = object(v);
   const old = r['level'] === undefined;
   const level = readLevel(r['level']);
   const score = readScore(r, level);
-  if (!score || !whole(r['began']) || !whole(r['seed'])) return null;
+  if (!score || !isBegan(r['began']) || !whole(r['seed'])) return null;
   // Nine of the ten were beaten: only the last one was left, and so it is here.
   if (score.bosses >= lengthOf(level)) { if (!old) return null; score.bosses = lengthOf(level) - 1; }
   const kit = (Array.isArray(r['kit']) ? r['kit'] : []).filter((k): k is KeepsakeId => (KEEPSAKE_IDS as readonly unknown[]).includes(k)).filter((k, i, all) => howMany(all.slice(0, i), k) < mostOf(k));
@@ -267,7 +298,7 @@ export function readRuns(raw: string | null): Saved {
     const score = readScore(object(all['best'])[d], d) ?? (d === 'medium' ? readScore(all['best'], d) : null);
     if (score) best[d] = score;
   }
-  return { run: readRun(all['run']), best, last: last && whole(began) ? { ...last, began, level: readLevel(level) } : null };
+  return { run: readRun(all['run']) ?? readRun(all['waiting']), best, last: last && isBegan(began) ? { ...last, began, level: readLevel(level) } : null };
 }
 
 /** "3 of 9 bosses, 412 damage" */
@@ -277,7 +308,14 @@ const KEY = 'jg-road';
 /** The boss run that was here before: its best counts for the achievements. */
 const OLD_KEY = 'jg-bossrun';
 export const loadRuns = (): Saved => readRuns(storage.get(KEY));
-export const saveRuns = (s: Saved): void => storage.set(KEY, JSON.stringify(s));
+/** With what a newer version knows (newer.ts). A run that only it can go on with waits until there is no other. */
+export function saveRuns(s: Saved): void {
+  const { waiting: before, ...there } = asWritten(KEY);
+  const waiting = [there['run'], before].find(isNewer);
+  // The best of the one old road stood where the four are now.
+  const { bosses: _, damage: __, ...best } = bag(there['best']);
+  storage.set(KEY, JSON.stringify({ ...withRest(there, s), best: withRest(best, s.best), ...(waiting ? { waiting } : {}) }));
+}
 /** The most bosses ever beaten in one run, also in the one that is on. */
 export function mostInARun(s: Saved = loadRuns()): number {
   let old: unknown = 0;

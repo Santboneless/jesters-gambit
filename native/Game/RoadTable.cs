@@ -234,11 +234,11 @@ public sealed partial class Table {
         var first = all[0];
         bool undone = last.After == Afterwards.Undone;
         var coin = all.FirstOrDefault(x => x.After is Afterwards.Double or Afterwards.Nothing);
-        int toYou = undone || coin?.After == Afterwards.Nothing ? 0 : all.Sum(x => x.ToYou), toBoss = undone ? 0 : first.ToBoss, mended = undone ? 0 : first.Mended;
+        var (toBoss, toYou, mended, healed, did, fierce) = road.At.LastRound();
         float y0 = y;
         var bits = new List<(string N, string Who, Color C)> { (toBoss > 0 ? $"−{toBoss}" : "0", boss.Name, toBoss > 0 ? Green : Ink), (toYou > 0 ? $"−{toYou}" : "0", "you", toYou > 0 ? Red : Ink) };
         if (mended > 0) bits.Add(($"+{mended}", "life", Green));
-        if (!undone && first.Healed > 0) bits.Add(($"+{first.Healed}", $"drained by {boss.Name}", Red));
+        if (healed > 0) bits.Add(($"+{healed}", $"drained by {boss.Name}", Red));
         if (!undone && first.Rose) bits.Add(($"{boss.Name} rises again!", "", Red));
         if (to is not null) {
             float all0 = bits.Sum(x => d.Width($"{x.N} {x.Who}", 22) + 22) - 22, at = cx - all0 / 2;
@@ -250,19 +250,20 @@ public sealed partial class Table {
             var said = new List<string>();
             if (first.Bounced > 0) said.Add($"{first.Bounced} of your damage bounced off.");
             if (first.Stomped > 0) said.Add($"{first.Stomped} of its damage came from its steps.");
-            if (first.Asleep is { } id) said.Add($"{Theme.Say(Road.Of(id).Name)} slept through this round.");
-            if (said.Count > 0) Line($"{boss.Twists[0].Title}: {string.Join(" ", said)}", 18, Muted);
+            if (first.Asleep is { } id) said.Add($"{Theme.Say(Road.Of(id).Name)} {boss.Slept}.");
+            if (fierce) said.Add("Every blow counted one and a half times, those of your keepsakes too.");
+            if (said.Count > 0) Line($"{(boss.Rises is null ? boss.Twists[0] : boss.Twists[^1]).Title}: {string.Join(" ", said)}", 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
-        if (b.LastChance) Line(CandleLeft ? "Your life has run out. Another candle is burning, or you try something else." : "That would be the end of your road. One thing is left to try.", 20, Red);
-        if (!undone && first.Deeds.Where(x => x.Id is not ("coin" or "hourglass")).ToArray() is { Length: > 0 } deeds) {
+        if (b.LastChance) Line(CandleLeft ? "Your life has run out, but a candle is left to burn." : "That would be the end of your road. One thing is left to try.", 20, Red);
+        if (did.Length > 0) {
             // Each with what it did, in lines as long as there is room.
             static string Said(Deed x) => string.Join(" ", ((string[])[x.Hit > 0 ? $"+{x.Hit}" : "", x.Hurt > 0 ? $"−{x.Hurt}" : x.Hurt < 0 ? $"blocks {-x.Hurt}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
             const float tile = 30, high = 38;
             float room = w == 0 ? 720 : w;
             var lines = new List<List<(Deed D, float W)>> { new() };
             float used = 0;
-            foreach (var x in deeds) {
+            foreach (var x in did) {
                 float wide = tile + 6 + d.Width(Said(x), 18) + 14;
                 if (used > 0 && used + wide > room) { lines.Add([]); used = 0; }
                 lines[^1].Add((x, wide));
@@ -289,7 +290,7 @@ public sealed partial class Table {
         }
         return y - y0 + 6;
     }
-    bool CandleLeft => road!.At.Battle.Burnt < Road.Many(road.At.Run.Kit, "candle");
+    bool CandleLeft => road!.At.CandlesLeft > 0;
     void RoadNext(Flow f, bool over) {
         var b = road!.At.Battle;
         if (over) {
@@ -300,7 +301,7 @@ public sealed partial class Table {
         void Thing(string id, string press, string label, Action go) { float w = d.Width(label, 18) + 66; Press(f, press, label, go, w: w, inside: (q, c) => { Keeps.Tile(d, id, new(q.X + 6, q.Cy - 16, 32, 32)); d.Text(label, q.X + 48, q.Cy, 18, c); }); }
         if (b.MayToss) Thing("coin", "coin", $"Double or nothing: −{2 * b.Blows[^1].ToYou} or 0", () => { road.Betting = true; betSince = now; });
         if (b.MayUndo) Thing("hourglass", "hourglass", "It never happened", () => { After("hourglass"); app.Sound.Play("page"); });
-        if (b.LastChance) Press(f, "give-up", CandleLeft ? "Go on with the candle" : "Give up", () => After("take"), CandleLeft ? Desktop.Look.Gold : Desktop.Look.Paper);
+        if (b.LastChance) Press(f, "give-up", CandleLeft ? "Let a candle burn" : "Give up", () => After("take"), CandleLeft ? Desktop.Look.Gold : Desktop.Look.Paper);
         else Press(f, "next", "Next round", () => { if (road.At.Next() is { } next) Walk(next); }, Desktop.Look.Gold);
     }
 
@@ -373,7 +374,7 @@ public sealed partial class Table {
             y += 74;
             d.Text(side == CoinSide.Crown ? "0" : $"−{2 * stake.Hurt}", x, y, 46, side == CoinSide.Crown ? "#9be38d" : "#ff8a75", .5f);
             int life = side == CoinSide.Crown ? stake.Nothing : stake.Double;
-            d.Text(life > 0 ? $"{life} life left" : "The end of your road", x, y + 38, 19, Cream, .5f);
+            d.Text(life > 0 ? $"{life} life left" : CandleLeft ? "A candle burns down" : "The end of your road", x, y + 38, 19, Cream, .5f);
             d.Put(Coin.Face(side), Box.Mid(x - 34, y + 76, 36, 36));
             d.Text(side == CoinSide.Crown ? "Crown" : "Cap", x - 8, y + 76, 19, Cream);
         }

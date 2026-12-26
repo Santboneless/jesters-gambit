@@ -166,7 +166,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
         key={battle}
         boss={bossAt(boss, level)}
         level={level}
-        onEnd={(stars) => setProgress((p) => record(p, boss.id, level, stars))}
+        onEnd={(stars) => setProgress(record(boss.id, level, stars))}
         onAgain={() => setBattle((n) => n + 1)}
         next={next}
         onList={() => meet(null)}
@@ -434,7 +434,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: drawn ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
   const by = drawn ? ', by the coin' : '';
-  const tips = road ? [...road.tips, ...battleTips(boss, level).slice(1)] : battleTips(boss, level);
+  // On the Road the boss's own rule comes first: on a phone there is room for little more, and a full bag is longer than any window.
+  const tips = road ? [...battleTips(boss, level).slice(1), ...road.tips] : battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);

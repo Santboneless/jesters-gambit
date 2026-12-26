@@ -518,7 +518,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
               sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a coin toss' : ''}` : 'Scores are in'}
               look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
-          {verdict?.note}
+          {view.phase !== 'duel' && verdict?.note}
           {verdict && <NewAchievements {...news} />}
           {endless && view.phase !== 'duel' && resultNote}
           <RoundSummary view={view}>
@@ -534,6 +534,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
 
       {toss?.open && (
         <Draw view={given} toss={toss} draw={drawText} hotseat={hotseat ?? false} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
+          {actor && !myTurn && offline?.has(actor) && <p>{nameOf(actor)} is offline. If they don't come back within {STAND_IN_AFTER_MS / 1000} s, a bot calls for them.</p>}
           {actor && !myTurn && late}
         </Draw>
       )}
@@ -558,7 +559,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
-          {actor && !myTurn && !holding && !endHolding && late}
+          {actor && !myTurn && !holding && !endHolding && !toss?.open && late}
           {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
               Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
@@ -663,7 +664,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
-        notBid={forbiddenBid} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
+        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
     </div>
   );
 }
@@ -834,13 +835,11 @@ function Draw({ view, toss, draw, hotseat, locked, onCall, children }: {
   const first = view.players.find((p) => p.id === duel.players[0]);
   const teams = view.teamScores !== null && first?.team != null;
   const score = teams ? view.teamScores![first!.team!]! : (first?.score ?? 0);
-  const last = made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
-  const winners = made && (made.call === made.result ? made.callers : made.others);
-  const named = winners && winners.length > 1 ? `${winners.slice(0, -1).map(name).join(', ')} and ${name(winners.at(-1)!)}` : winners ? name(winners[0]!) : '';
+  const last = !!made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
   const mine = !made && view.phase === 'duel' && (hotseat || callers[0] === view.you);
   return (
     <CoinDraw id={toss.at} title={draw ?? `Tie for first: ${score} points each`} callers={half(callers)} others={half(others)} toss={made} caller={callers.length ? name(callers[0]!) : ''}
-      last={last ? named : null} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
+      last={last} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
       {children}
     </CoinDraw>
   );

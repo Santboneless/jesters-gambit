@@ -47,6 +47,8 @@ export const storage = {
       unsaved.set(key, { value, was: read(key) });
     }
   },
+  /** Is it really written down? If not, it is gone with the page. */
+  keeps: (key: string): boolean => !unsaved.has(key),
   remove(key: string): void {
     if (file) {
       if (file.delete(key)) desktop!.save(key, null);

@@ -10,7 +10,7 @@ using static Draw;
 public static partial class RoadWay {
     const string Key = "jg-road", LevelKey = "jg-road-level";
     public static Runs Load(App app) => Runs.Read(app.Save[Key]);
-    public static void Keep(App app, Runs runs) => app.Save[Key] = runs.Text();
+    public static void Keep(App app, Runs runs) => app.Save[Key] = runs.Over(app.Save[Key]);
     /// <summary>The road chosen last on the first page.</summary>
     public static Difficulty? Chosen(App app) => Enum.TryParse<Difficulty>(app.Save[LevelKey], true, out var d) && Enum.IsDefined(d) ? d : null;
     public static void Choose(App app, Difficulty d) => app.Save[LevelKey] = d.ToString().ToLowerInvariant();
@@ -31,9 +31,11 @@ public static partial class RoadWay {
     /// <summary>As this theme plays it. Its fire starts in another round here than in the story.</summary>
     public static Boss Dressed(Boss b) {
         var c = Theme.Dress(b);
-        return b.FierceFrom is not { } from ? c : c with { Twists = [.. c.Twists.Select(t => t with { Text = FromRound().Replace(t.Text, $"From round {from}") })] };
+        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
+        return c with { Twists = [.. c.Twists.Select(t => t with { Text = Here(t.Text) })] };
     }
     [GeneratedRegex(@"From round \d+")] private static partial Regex FromRound();
+    [GeneratedRegex(@"costs you [\d.]+ life")] private static partial Regex CostsYou();
     /// <summary>The further down the road, the harder they hit.</summary>
     public static string? Harder(Boss b) => b.Might > 1 ? $"This far down the road, what {b.Name} scores costs you {b.Might.ToString(CultureInfo.InvariantCulture)} times as much life." : null;
     /// <summary>For the boss's page: what both have, and what it is about.</summary>

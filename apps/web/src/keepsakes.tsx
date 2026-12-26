@@ -30,21 +30,22 @@ export function Says({ what, tale }: { what: Keepsake; tale?: boolean }) {
     </>
   );
 }
-/** Under the mouse or behind a tap: the thing in its room, and what it does. */
-export const tipOf = (k: Keepsake, many = 1): RuleTip => ({
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Under the mouse or behind a tap: the thing in its room, and what it does. `now`: how it stands at the moment. */
+export const tipOf = (k: Keepsake, many = 1, now?: string): RuleTip => ({
   title: `${say(k.name)}${many > 1 ? ` ×${many}` : ''}${k.treasure ? ' (a treasure)' : ''}`,
   points: [],
-  more: <div className={`thing-tip ${k.kind}`}><InRoom what={k} /><p><Says what={k} tale />{usesOf(k, many) && <span className="uses">{usesOf(k, many)}</span>}</p></div>,
+  more: <div className={`thing-tip ${k.kind}`}><InRoom what={k} /><p><Says what={k} tale />{usesOf(k, many) && <span className="uses">{usesOf(k, many)}</span>}{now && <span className="uses">{capital(now)}</span>}</p></div>,
 });
 
-/** What stands at its lower corner: how long the string is, how many candles are left, and who sleeps. `off`: it does nothing now. */
-export type Marks = Partial<Record<KeepsakeId, { mark: string; off?: boolean }>>;
+/** What stands at its lower corner: how long the string is, how many candles are left, and who sleeps. `off`: it does nothing now. `says`: the same in words. */
+export type Marks = Partial<Record<KeepsakeId, { mark: string; says: string; off?: boolean }>>;
 export function marksOf(kit: Kit, { beads, burnt }: { beads: number; burnt: number }, asleep: KeepsakeId | null = null): Marks {
   const candles = howMany(kit, 'candle') - burnt;
   return {
-    ...(beads ? { beads: { mark: String(beads) } } : {}),
-    ...(burnt ? { candle: candles ? { mark: `${candles} left` } : { mark: 'out', off: true } } : {}),
-    ...(asleep ? { [asleep]: { mark: 'zzz', off: true } } : {}),
+    ...(beads ? { beads: { mark: String(beads), says: `${beads} on the string` } } : {}),
+    ...(burnt ? { candle: candles ? { mark: `${candles} left`, says: `${candles} left` } : { mark: 'out', says: 'burnt down', off: true } } : {}),
+    ...(asleep ? { [asleep]: { mark: 'zzz', says: 'does nothing in this round', off: true } } : {}),
   };
 }
 /** How many of it you have, at its upper corner. */
@@ -58,7 +59,7 @@ export function Carried({ kit, marks, leave = [], onPin }: { kit: Kit; marks: Ma
     <ul className="keeps" aria-label="What you carry">
       {all.map((k) => (
         <li key={k.id}>
-          <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}`} tips={[tipOf(k, k.many)]} {...(onPin ? { onPin } : {})}>
+          <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}${marks[k.id] ? `, ${marks[k.id]!.says}` : ''}`} tips={[tipOf(k, k.many, marks[k.id]?.says)]} {...(onPin ? { onPin } : {})}>
             <Thing id={k.id} />
             <Many n={k.many} />
             {marks[k.id] && <b className="keep-mark">{marks[k.id]!.mark}</b>}

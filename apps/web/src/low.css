@@ -185,8 +185,8 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
-  .has-banner .actionbar .bids:not(.many) { gap: 3px; } /* eight bids in one line: a second one lies on the boss */
-  .has-banner .actionbar .bids:not(.many) button.bid { min-width: 36px; padding-inline: 0; }
+  .actionbar .bids:not(.many) { gap: 3px; } /* eight bids in one line: a second one lies on the boss, or on what the others bid */
+  .actionbar .bids:not(.many) button.bid { min-width: 36px; padding-inline: 0; }
   .has-banner .arena .seat .seat-hidden-label { display: none; }
   .has-banner .arena .seat .seat-hidden { margin-top: -3px; gap: 2px; } .has-banner .arena .seat .seat-hidden .mcard { zoom: 0.72; }
   .has-banner .arena .seat:has(.seat-hidden) { padding-block: 1px 2px; }
