@@ -261,7 +261,7 @@ export function expected(w: Walk): Looks {
   if (place === 'round') return { ...table, result, buttons: [...b.can, b.lastChance ? 'take' : 'deal'] };
   const score = scoreOf(f);
   const won = b.winner === 'you';
-  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${run.life} life.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}` };
+  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${run.life} life${run.life > b.you ? ` (+${run.life - b.you} for the win)` : ''}.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}` };
 }
 /** The order of the seats, for whoever has to find a name. */
 export const seatsOf = (f: Fight): string[] => battlePlayers(bossOf(f.run)!, 'You').map((p) => p.id);

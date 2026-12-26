@@ -6,7 +6,7 @@ import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@play
 import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
 import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
-import { NOTHING, atStake, battleOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
+import { NOTHING, atStake, battleOf, biteOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
@@ -742,4 +742,39 @@ test('the words fit the table and the look: the fifth colour is called Onyx, and
     const after = await newPage(await profile(browser, { ...NOTHING, run: siren.run }, 1, {}, look));
     await expect(after.locator('.road-why')).toContainText(words);
   }
+});
+
+test('far down the road the results say why its points cost you more, and after a win where your new life comes from', async ({ browser }) => {
+  // The Hydra: a third of what its heads score, and that 1.6 times. On your turn to play the last card of a round in which they score.
+  const more = { kit: ['stone', 'magpie', 'herbs'] as KeepsakeId[], bosses: 8, level: 'challenge' as const };
+  const over = (f: Fight) => f.game.phase === 'roundOver' && !!biteOf(f);
+  const seed = seedFor((s) => roadOrder(s, 'challenge')[8] === 'hydra' && (() => { const f = playOut(ready(s, more), true, over).end; return over(f) && !battleOf(f).winner; })());
+  const { end } = playOut(ready(seed, more), true, over);
+  const { points, counts } = biteOf(end)!;
+  const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }));
+  await expect(page.locator('.road-why')).toHaveText(`A third of The Hydra's ${points} points counts as ${counts} this far down the road.`);
+  // A win gives a little back, and the page says how much.
+  const won = seedFor((s) => { const f = playOut(ready(s, { bosses: 1, life: 90 }), true).end; return !f.drawn && battleOf(f).winner === 'you'; });
+  const last = playOut(ready(won, { bosses: 1, life: 90 }), true);
+  const other = await newPage(await profile(browser, { ...NOTHING, run: last.before.run }));
+  await play(other, true);
+  await expect(other.locator('.run-result')).toContainText(`You go on with ${battleOf(last.end).you + ROAD.heal} life (+${ROAD.heal} for the win).`);
+});
+
+test('every page between the fights: the button that leads on is in sight, no treasure waits behind the last boss, and no label lies on another', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'purse', 'horn', 'beads', 'paper', 'magpie', 'word', 'folk', 'salt', 'cat', 'hedgehog', 'coat', 'soup', 'herbs', 'shell'];
+  // The first page on the smallest phone, with a best on every road.
+  const best = { easy: { bosses: 6, damage: 1204 }, medium: { bosses: 9, damage: 2987 }, hard: { bosses: 11, damage: 7421 }, challenge: { bosses: 15, damage: 21874 } };
+  const small = await newPage(await profile(browser, { ...NOTHING, best, last: { began: 1, level: 'challenge', bosses: 3, damage: 1 } }, 1, { viewport: { width: 667, height: 331 }, hasTouch: true }));
+  await expect(button(small, 'Set out')).toBeInViewport({ ratio: 1 });
+  // The Sorcerer, two rules and fifteen things in the bag, on the most ordinary laptop.
+  const page = await newPage(await profile(browser, { ...NOTHING, run: ready(2, { kit, bosses: 14, level: 'challenge' }) }, 1, { viewport: { width: 1366, height: 768 } }));
+  await expect(button(page, 'Fight')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.way .guards')).toHaveCount(4);
+  // Upright, something that is used three times a round.
+  const have: KeepsakeId[] = ['sleeve', 'sleeve'];
+  const seed = seedFor((s) => offerOf({ ...ready(s, { kit: have, bosses: 4 }), picked: 4 }).includes('sleeve'));
+  const upright = await newPage(await profile(browser, { ...NOTHING, run: { ...ready(seed, { kit: have, bosses: 4 }), picked: 4 } }, 1, { viewport: { width: 390, height: 844 }, hasTouch: true }));
+  const box = (sel: string) => upright.locator(`.offer[data-id=sleeve] ${sel}`).evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
+  expect((await box('.keep-many')).bottom).toBeLessThanOrEqual((await box('.uses')).top);
 });

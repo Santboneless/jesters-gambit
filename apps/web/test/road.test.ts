@@ -3,7 +3,7 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_ID, DIFFICULTIES, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
 import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
-import { NOTHING, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
+import { NOTHING, atStake, battleOf, better, biteOf, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
@@ -284,5 +284,36 @@ describe('the pictures of the keepsakes', () => {
     for (const [id, px] of Object.entries(THINGS)) assert.equal(size(px), THING * THING, id);
     for (const [id, px] of Object.entries(ROOMS)) assert.equal(size(px), ROOM.w * ROOM.h, id);
     for (const px of [...Object.values(THINGS), ...Object.values(ROOMS)]) assert.ok([...px.replace(/\d/g, '')].every((c) => CODES.includes(c)));
+  });
+});
+
+describe('the results explain themselves', () => {
+  /** Your loss as somebody adds it up who has only the page: your points in the list, the boss's, and the numbers beside the keepsakes. */
+  const added = (f: Fight, explained: boolean): number => {
+    const { result } = f.rounds.at(-1)!;
+    const now = battleOf(f).blows.at(-1)!;
+    const theirs = Object.entries(result.scoreDelta).filter(([id]) => id === BOSS_ID || id.startsWith('head')).reduce((n, [, d]) => n + Math.max(0, d), 0);
+    const steady = now.deeds.some((d) => d.id === 'steady');
+    const sum = (steady ? 0 : Math.max(0, -result.scoreDelta[YOU_ID]!)) + ((explained && biteOf(f)?.counts) || theirs) + (now.stomped ?? 0) + now.deeds.reduce((n, d) => n + (d.hurt ?? 0), 0);
+    const before = battleOf({ ...f, rounds: f.rounds.slice(0, -1) });
+    const { fierceFrom } = bossOf(f.run)!;
+    return Math.max(0, sum) * (before.risen || (fierceFrom && result.round >= fierceFrom) ? 1.5 : 1);
+  };
+  const kits: KeepsakeId[][] = [['stone', 'horn', 'paper', 'soup', 'coat', 'hedgehog'], ['purse', 'herbs', 'steady', 'bridge', 'magpie'], ['net', 'plates', 'lid', 'shell', 'coat', 'coat', 'cat']];
+  const ends = DIFFICULTIES.flatMap((level) => Array.from({ length: 24 }, (_, i) => tables({ ...everything(i, i % lengthOf(level), level), kit: kits[i % 3]! }, i % 2 === 0)).flat())
+    .filter((f, i, all) => f.rounds.length > (all[i - 1]?.rounds.length ?? 0) && f.rounds.length && !f.rounds.at(-1)!.coin && !f.rounds.at(-1)!.undone);
+  const off = (explained: boolean) => ends.filter((f) => Math.abs(added(f, explained) - battleOf(f).blows.at(-1)!.toYou) > 2);
+  test('every number of life you lose can be added up from what stands there, on every road', () => {
+    assert.ok(ends.length > 150, String(ends.length));
+    assert.deepEqual(off(true).map((f) => [bossOf(f.run)!.id, f.run.kit.join(), added(f, true), battleOf(f).blows.at(-1)!.toYou]), []);
+    assert.ok(off(false).length > 40, 'without the line about its points they do not');
+  });
+  test('the line about its points is only there when they count for something else than the list says', () => {
+    for (const f of ends) {
+      const might = bossOf(f.run)!.might ?? 1;
+      const bite = biteOf(f);
+      if (bite) assert.ok(bite.heads === 3 || (might > 1 && bite.counts > bite.points), JSON.stringify(bite));
+      else assert.ok(battleOf(f).blows.at(-1)!.toYou === 0 || might === 1 || Object.entries(f.rounds.at(-1)!.result.scoreDelta).every(([id, d]) => id !== BOSS_ID || d <= 0));
+    }
   });
 });
