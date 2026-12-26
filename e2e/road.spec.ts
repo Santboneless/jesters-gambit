@@ -3,8 +3,8 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
-import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
+import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
+import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { NOTHING, atStake, battleOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
@@ -569,4 +569,27 @@ test('found again a keepsake counts again, and Nerine sings one of them to sleep
   await expect(table.locator('.trump-chip .trump-pic')).toHaveCount(0);
   await expect(table.locator('.power[data-id="vane"]')).toBeDisabled();
   await expect(table.locator('.power[data-id="sleeve"] .keep-many')).toHaveText('×2');
+});
+
+// The five bosses of the Road (TEST-22): what their page says is what happens at the table. The rules themselves, round by
+// round in thousands of fights: tools/balance/bossrules.ts.
+/** This boss, wherever it stands on this road. */
+const against = (id: BossId, level: RoadLevel, kit: KeepsakeId[], also: (run: Run) => boolean = () => true): Run => {
+  const at = (seed: number) => ready(seed, { bosses: Math.max(0, roadOrder(seed, level).indexOf(id)), kit, level });
+  return at(seedFor((seed) => roadOrder(seed, level).includes(id) && also(at(seed))));
+};
+const yours = (f: Fight) => currentPlayerId(f.game) === YOU_ID;
+
+test("the Giant's page says what a step of his costs at this place of the road, in both looks", async ({ browser }) => {
+  const run = against('giant', 'challenge', []);
+  const boss = bossOf(run)!;
+  expect(boss.might).toBeGreaterThan(1);
+  const cost = `costs you ${Math.round(10 * boss.stomps! * boss.might!) / 10} life`;
+  for (const look of ['medieval', 'clockwork']) {
+    const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, {}, look));
+    await expect(page.locator('.boss-about')).toContainText(`Every trick he wins ${cost}, whatever he bid.`);
+    await button(page, 'Fight').click();
+    await page.locator('.mod-badge').first().click();
+    await expect(page.locator('.tip-pop')).toContainText(cost);
+  }
 });
