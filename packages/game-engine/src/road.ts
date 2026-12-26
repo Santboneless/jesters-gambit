@@ -450,7 +450,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
     strike('beads', W.beads * (m.beads + 1));
     if (m.even) strike('chair', W.chair);
     strike('snowball', W.snowball * m.beaten);
-    strike('bear', m.life / W.bear);
+    strike('bear', Math.floor(m.life / W.bear));
     if (m.bid === m.bossBid) strike('mirror', hit);
     if (m.life < m.max / 3) strike('rat', hit);
     strike('paper', hit / 2);

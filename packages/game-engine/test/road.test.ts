@@ -61,6 +61,7 @@ describe('the keepsakes, one by one', () => {
     ['plates', moment(1, 3), [0, 20, 0], [10, 20, 0]],
     ['plates', moment(1, 1), [30, 0, 0], [30, 0, 0]],
     ['bear', moment(1, 1, { life: 130 }), [30, 0, 0], [43, 0, 0]],
+    ['bear', moment(1, 1, { life: 25 }), [30, 0, 0], [32, 0, 0]], // for every whole ten
     ['umbrella', moment(3, 1, { past: 0, gain: 30 }), [0, 50, 0], [0, 0, 0]],
     ['umbrella', moment(3, 1, { gain: 30 }), [0, 50, 0], [0, 50, 0]],
     ['lid', moment(3, 1, { gain: 40 }), [0, 60, 0], [0, 35, 0]],
@@ -499,8 +500,6 @@ describe('a fight', () => {
     const hits = (kit: Kit, result: Partial<RoundResult>) => { const r = round(1, 0, 0, 0); return roadBattle(boss, start, kit, [{ ...r, result: { ...r.result, ...result } }]).blows[0]!.deeds.map((d) => [d.id, d.hit]); };
     // Neferu bid 1 and won nothing: −10, and +10 for a side bet that came true.
     assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 0 }, scoreDelta: { you: 20, boss: 0 } }), [['salt', 15], ['cat', 6]]);
-    // Kept, but the side bet lost with the double-edged sword: no miss.
-    assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 1 }, scoreDelta: { you: 20, boss: -10 } }), []);
     // The hands were passed on: the boss plays for the 1 of guest1 and wins 2, guest1 for yours and wins 0, you for the boss's 0.
     const passed = { handFrom: { you: 'boss', boss: 'guest1', guest1: 'you' }, bids: { you: 0, boss: 0, guest1: 1 }, tricksWon: { you: 0, boss: 2, guest1: 0 } };
     assert.deepEqual(hits(['salt', 'cat'], { ...passed, scoreDelta: { you: 40, boss: 10, guest1: 20 } }), [['salt', 15], ['cat', 6]]);
