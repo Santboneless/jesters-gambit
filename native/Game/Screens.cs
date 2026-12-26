@@ -178,7 +178,7 @@ public sealed class Solo(App app) : Page(app) {
         Choice(1, "The Road", b => {
             float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
             for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
-            if (never) { var q = new Box(b.R - 58, b.Y + 8, 50, 26); D.Sheet(q, Gold, 2, 2); D.Text("New", q.Cx, q.Cy, 18, Ink, .5f); }
+            if (never) Fresh(D, b.R - 54, b.Y + 8);
         }, "Up to 15 bosses, one life, and a keepsake before every fight.",
             road.Run is { } run ? $"On the way ({run.Level}): {run.Bosses} of {Road.Plan(run.Level).Bosses} bosses, {run.Life} life" : top is { } d ? $"Best ({d}): {road.Best[d].Bosses} of {Road.Plan(d).Bosses} bosses" : "No road is like the last one.",
             "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App));
@@ -218,6 +218,8 @@ public sealed class Solo(App app) : Page(app) {
         D.Para(note, x, y, room, 17, Muted, 1.08f);
         Press(id, new(x, b.B - 60, room, 46), label, go, Desktop.Look.Gold, 22);
     }
+    /// <summary>A small sign on what somebody hasn't tried yet.</summary>
+    static void Fresh(Draw d, float x, float y) { var q = new Box(x, y, 46, 24); d.Sheet(q, Crimson, 2, 0); d.Text("New", q.Cx, q.Cy, 17, Cream, .5f); }
     /// <summary>One of the smaller ones, in a column with its button at the bottom; alone in its row, with the button beside the words. `beside`: small, next to the title. Was the button pressed?</summary>
     public static bool Small(App app, Box b, string title, string? beside, string about, string id, string label, Look look) {
         var (d, ui) = (app.Draw, app.Ui);
@@ -226,7 +228,7 @@ public sealed class Solo(App app) : Page(app) {
         float w = b.W - 2 * pad, button = wide ? Math.Max(280, ui.Wide(label)) : w, room = wide ? w - button - pad : w;
         d.Sheet(b, Light);
         float x = b.X + pad, y = wide ? b.Cy - 42 : b.Y + 11, at = d.Text(title, x, y + 14, 28, Ink);
-        if (beside is not null) d.Text(beside, x + at + 12, y + 16, 20, Muted);
+        if (beside == "New") Fresh(d, x + at + 12, y + 2); else if (beside is not null) d.Text(beside, x + at + 12, y + 16, 20, Muted);
         float size = 19;
         while (!wide && size > 14 && d.Height(about, size, room, 1.05f) > b.B - 72 - y - 35) size -= .5f;
         d.Para(about, x, y + 35, room, size, Ink, 1.05f);

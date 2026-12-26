@@ -475,7 +475,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -606,6 +606,7 @@ public sealed unsafe class App {
                     case "wrong": app.Net.Say(what); Step(2); break;
                     case "say": Console.WriteLine(what.Replace("CODE", app.Net.Room?.Code)); break;
                     case "shot": Shot(Path.Combine(folder, what + ".bmp")); break;
+                    case "walk": Walk(what); break;
                     case "play": Play(what.Length > 0 ? int.Parse(what) : 99); break;
                     default: throw new InvalidOperationException($"the robot does not know \"{line}\"");
                 }
@@ -636,6 +637,23 @@ public sealed unsafe class App {
                 Act(Level.Hard, i);
             }
             tick = 1000 / 60.0;
+        }
+        /// <summary>The rest of a run on the Road, from a choice on: the first keepsake, the boss, the fight as a hard bot plays it, and on until the run is over. With a name it takes pictures.</summary>
+        void Walk(string shots) {
+            for (int n = 1; ; n++) {
+                void Take(string what) { if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{n:00}-{what}.bmp")); }
+                void Covered(string what) { for (bool first = true; app.Cover is not null; first = false) { Step(65); if (first) Take(what); app.Ui.KeyDown(Key.Space); Step(2); } }
+                var offer = Wait("take:*", 5000);
+                Step(60); Take("choose"); Click(offer);
+                Covered("enters");
+                var fight = Wait("fight", 5000);
+                Step(30); Take("boss"); Click(fight);
+                Covered("versus");
+                Play(99);
+                Step(60); Take("end");
+                Click(Wait("on", 5000));
+                if (Find("set") is not null) { Step(20); Take("over"); Console.WriteLine($"the run is over: {RoadWay.Load(app).Last?.Score}"); return; }
+            }
         }
         /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
         void Act(Level level, int i) {
