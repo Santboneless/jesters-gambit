@@ -149,7 +149,7 @@ export const BOSSES: readonly Boss[] = [
   {
     id: 'hydra', name: 'The Hydra', title: 'three heads, one life', card: 17,
     strategy: 'All three opponents are one beast. The heads help each other to their bids and share one life.',
-    twists: [{ title: 'Three heads', text: 'Every head bites with a third of its points, and every head that misses its bid bleeds for all of them.' }],
+    twists: [{ title: 'Three heads', text: 'Every head counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three.' }],
     heads: ['Left head', 'Right head'], bystanders: [], rounds: 10, life: { you: 220, boss: 125 },
     lifeAt: { easy: { you: 210, boss: 110 }, hard: { you: 200, boss: 140 }, challenge: { you: 170, boss: 155 } },
     options: {}, level: 'medium', bystanderLevel: 'medium', persona: { budget: 120 },

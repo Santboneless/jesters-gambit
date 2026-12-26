@@ -71,7 +71,7 @@ export const BOSSES: Record<StoryBossId, Costume> = {
   hydra: {
     name: 'The Triplets', title: 'three barrels, one fuse',
     strategy: 'All three opponents are one gun. The barrels help each other to their bids and share one life.',
-    twists: [{ title: 'Three barrels', text: 'Every barrel hits with a third of its points, and every barrel that misses its bid costs all of them life.' }],
+    twists: [{ title: 'Three barrels', text: 'Every barrel counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three.' }],
     heads: ['Left barrel', 'Right barrel'], headTag: 'BARREL',
     lines: {
       greet: ['Ready! Aim! No, I say when! No, ME!', 'Which one of us are you scared of? Say me!'],
