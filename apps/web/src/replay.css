@@ -14,7 +14,7 @@
 .modal.replay .table.game { --wheel-h: 0px; --line-h: calc(80px * var(--t, 1)); --more-h: 0px; }
 .replay .actionbar .action-main { flex-flow: column nowrap; justify-content: center; align-items: center; gap: 2px; text-align: center; text-wrap: balance; }
 .replay .action-main > :is(h2, p) { flex: none; max-width: 100%; }
-.replay .hand.dock { overflow: visible; align-items: center; }
+.replay .hand.dock { --head: 0px; overflow: visible; align-items: center; }
 @media (max-width: 699px) {
   .modal.replay { padding: var(--sp-1) 6px; border-width: 10px; }
   .modal.replay .table.game { --line-h: 92px; }

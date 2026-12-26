@@ -9,6 +9,7 @@ import { play } from './fx/audio.ts';
 import type { SampleName } from './fx/audio.ts';
 import { quake, scoreEffect, shake } from './fx/cardfx.ts';
 import { scoreTone } from './fx/synth.ts';
+import { landings } from './feel.ts';
 import { CARD_LAND_MS, TRICK_SAID_MS } from './shell.tsx';
 
 /** How long a finished trick stays on the table before it is swept to its winner. */
@@ -166,11 +167,13 @@ export function useCardLanding(cards: PlayedCard[], table: RefObject<HTMLElement
   }, [ids]); // eslint-disable-line react-hooks/exhaustive-deps
 }
 
-/** A new round: shuffle, then a few cards slide out. */
-export function dealSounds(round: number, cards: number): void {
+/** A new round: shuffle, then a tap as each of your cards lands (feel.ts); of many cards not every one. */
+export function dealSounds(round: number, deal: Parameters<typeof landings>[0]): void {
   if (round === 1) play('round-start', { delay: 1200 });
   play('shuffle');
-  for (let i = 0; i < Math.min(cards, 6); i++) play('deal', { delay: 650 + i * 110, rate: 0.95 + Math.random() * 0.1 });
+  const lands = landings(deal);
+  const taps = Math.min(lands.length, 6); // of many cards six, from the first to the last
+  for (let i = 0; i < taps; i++) play('deal', { delay: Math.max(0, lands[Math.round((i * (lands.length - 1)) / Math.max(1, taps - 1))]! - 60), rate: 0.95 + Math.random() * 0.1 });
 }
 
 /**

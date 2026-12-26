@@ -96,6 +96,19 @@ for (const [w, h] of [[1366, 768], [1366, 625], [1280, 585]] as const) {
   });
 }
 
+test('a name of one long word breaks in the results, and the totals stay in sight (side bets and the sword)', async ({ browser }) => {
+  const before = played({ playerCount: 4, firstDealer: 3, modifiers: { doubleEdge: true, sideBets: true } }, (s) => s.phase === 'roundOver');
+  const game: GameState = { ...before, players: before.players.map((p, i) => ({ ...p, name: ['W'.repeat(20), 'M'.repeat(20), 'Ana', 'Crusader Cole'][i]! })) };
+  for (const size of [[1366, 768], [1366, 625], [1024, 768], [844, 390], [667, 331], [390, 844]] as const) {
+    const page = await sit(browser, game, size);
+    const panel = (await page.locator('.overlay-panel').boundingBox())!;
+    for (const total of await boxes(page, '.overlay-panel .summary td:last-child')) expect(total.right, `${size}`).toBeLessThanOrEqual(panel.x + panel.width);
+    expect(await page.locator('.overlay-panel .summary-wrap').evaluate((e) => e.scrollWidth - e.clientWidth), `${size}`).toBeLessThanOrEqual(0);
+    // Names that fit stay in one line on a computer.
+    if (size[1] > 500 && size[0] > 1000) expect(await page.locator('.overlay-panel .summary td:first-child').filter({ hasText: 'Crusader Cole' }).evaluate((e) => { const r = document.createRange(); r.selectNodeContents(e.firstChild!); return r.getClientRects().length; })).toBe(1);
+  }
+});
+
 test('twelve players in six teams with every mode: on a small laptop the numbers are whole; on phones all teams are in the top bar', async ({ browser }) => {
   const game = played({ playerCount: 12, firstDealer: 11, modifiers: { chaos: true, doubleEdge: true, teams: true } }, (s) => s.round === 4 && s.phase === 'playing' && currentPlayerId(s) === 'p0');
   for (const size of [[1280, 585], [844, 390], [667, 331]] as const) {

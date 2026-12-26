@@ -10,15 +10,17 @@ import { BattleView, Meet, SecretEntrance, arrive, yourName } from './boss.tsx';
 import type { Arrival } from './boss.tsx';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { Carried, CoinButton, KINDS, Powers, Thing, isPower, marksOf, wordsOf } from './keepsakes.tsx';
-import { ROAD_LENGTH, battleOf, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startRun, wentOn, withFight, yourMove } from './road.ts';
-import type { Fight, RoadMove, Run, Saved } from './road.ts';
+import { ROAD_LENGTH, battleOf, begun, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from './road.ts';
+import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import type { OpenRules } from './rules.tsx';
 import { Tip } from './ruletips.tsx';
+import { ConfirmDialog } from './dialog.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
+import { KeyCap } from './keycaps.tsx';
 import { bossCard } from './story.ts';
 import { Spoken } from './spoken.tsx';
 import { WatchButton } from './watch.tsx';
@@ -26,6 +28,7 @@ import './road.css';
 
 const ELSEWHERE = 'This run went on in another window. This is how it stands now.';
 const LEVEL = 'medium';
+const OVER = { label: 'Start over', title: 'Start the Road over?' };
 /** On the first page of the rules of a fight, below how the boss plays. */
 const HOW: readonly string[] = [
   'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.',
@@ -55,8 +58,11 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
   const settled = useRef('');
 
   const { run } = saved;
+  /** "Start over?" on the pages between the fights; during one the Menu asks. */
+  const [asking, setAsking] = useState(false);
+  const canStartOver = !fight && !entering && !versus && !summon && !!run && begun(run);
   useEffect(() => { window.scrollTo(0, 0); }, [!fight, run?.bosses, run?.picked]);
-  useKeys({ Escape: () => (fight ? false : onBack()) });
+  useKeys({ Escape: () => (fight ? false : onBack()), r: () => (canStartOver ? setAsking(true) : false) });
 
   /** Played further in another window: that is how the run stands. True if this table is not up to date. */
   const catchUp = (f: Fight): boolean => {
@@ -116,6 +122,19 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     saveRuns(next);
     setSaved(next);
   };
+  /** This run ends as it stands, and the next one begins at once. */
+  const again = () => {
+    setAsking(false);
+    if (fight && !battleOf(fight).winner ? catchUp(fight) : !fight && !upToDate()) return setNote(ELSEWHERE);
+    play('page');
+    const there = loadRuns();
+    // (Where nothing can be saved, the run is only in this page.)
+    const next = startOver(there.run || !saved.run ? there : { ...saved, run: fight?.run ?? saved.run }, Date.now(), newSeed());
+    saveRuns(next);
+    setNote(null);
+    setSaved(next);
+    setFight(null);
+  };
   const take = (what: KeepsakeId | 'rest') => {
     const there = upToDate();
     if (!there?.run) return;
@@ -138,7 +157,9 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
 
   if (!fight) {
     if (!run) return <Start saved={saved} note={note} onStart={begin} onBack={onBack} />;
-    if (choosing(run)) return <Choose key={run.picked} run={run} note={note} first={!saved.last} onTake={take} onBack={onBack} />;
+    const more = begun(run) ? <button onClick={() => setAsking(true)} aria-keyshortcuts="R">Start over<KeyCap>R</KeyCap></button> : null;
+    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} />} confirmLabel={OVER.label} confirmKey="r" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
+    if (choosing(run)) return <><Choose key={`${run.began} ${run.picked}`} run={run} note={note} first={!saved.last} onTake={take} onBack={onBack} more={more} />{ask}</>;
     const boss = bossOf(run)!;
     const over = entering ? (
       <BossEntrance key={`enter-${entering.boss.id}`} boss={dressed(entering.boss)} card={bossCard(entering.boss)} from={null} line={entering.line} short={entering.short} onCover={() => {}} onDone={() => setEntering(null)} />
@@ -147,9 +168,9 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     ) : null;
     return (
       <>
-        {over}
+        {over}{ask}
         <Meet key={boss.id} boss={dressed(boss)} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})}
-          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. Whoever runs out first loses. A draw is settled with the dice.</> }}
+          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. Whoever runs out first loses. A draw is settled with the dice.</> }}
           onFight={() => (reducedMotion() ? toTable() : setVersus(boss))} onBack={onBack} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
@@ -158,15 +179,20 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     <>
       {versus && <Versus boss={dressed(versus)} card={bossCard(versus)} you={yourName()} onCover={() => {}} onDone={() => setVersus(null)} />}
       <RoadTable fight={fight} saved={saved} note={note} onAct={act} onPause={setPaused} onDeal={() => setFight(nextStep(fight) ?? fight)} onRules={onRules} onExit={onExit} onBack={onBack}
-        onGoOn={() => { setNote(null); setFight(null); }} />
+        onGoOn={() => { setNote(null); if (saved.run) setFight(null); else again(); }} onAgain={again} />
     </>
   );
 }
 
+/** What starting over means. */
+function Ending({ score }: { score: Score }) {
+  return <><p>This run ends here, with <b>{scoreText(score)}</b>. It still counts for your best.</p><p>A new one begins: full life, no keepsakes, and the bosses in another order.</p></>;
+}
+
 // ---- the table --------------------------------------------------------------------------------
-export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn, ...show }: {
+export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules, onExit, onBack, onGoOn, onAgain, ...show }: {
   fight: Fight; saved: Saved; note: string | null; onAct: (m: RoadMove) => void; onPause: (on: boolean) => void; onDeal: () => void;
-  onRules: OpenRules; onExit: () => void; onBack: () => void; onGoOn: () => void;
+  onRules: OpenRules; onExit: () => void; onBack: () => void; onGoOn: () => void; onAgain: () => void;
 } & Pick<Parameters<typeof BattleView>[0], 'coach' | 'foot' | 'example'>) {
   const { game, run } = fight;
   const plain = bossOf(run)!;
@@ -218,6 +244,8 @@ export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules,
       menu={{
         title: `The Road: ${boss.name}`,
         powers: run.kit.some(isPower),
+        onNewGame: onAgain,
+        again: saved.run || !battle.winner ? { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} />, always: true } : { ...OVER, label: 'New run', message: null },
         onMainMenu: onExit,
         ...(battle.winner ? {} : { leaveMessage: 'Your run is kept. Next time it goes on right here.' }),
         onOpenChange: hold('menu'),
@@ -351,7 +379,7 @@ function JesterSays({ text }: { text: string }) {
   );
 }
 
-export function Choose({ run, note, first: isFirst = false, onTake, onBack }: { /** Somebody's first road. */ first?: boolean; run: Run; note: string | null; onTake: (what: KeepsakeId | 'rest') => void; onBack: () => void }) {
+export function Choose({ run, note, first: isFirst = false, onTake, onBack, more }: { /** Somebody's first road. */ first?: boolean; /** One more button at the end. */ more?: ReactNode; run: Run; note: string | null; onTake: (what: KeepsakeId | 'rest') => void; onBack: () => void }) {
   const treasure = treasureAt(run.bosses);
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (usingKeyboard()) focusOn(first.current); }, []);
@@ -384,6 +412,7 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack }: { 
       <div className="row setup-actions">
         {rest > 0 && run.bosses > 0 && <button onClick={() => onTake('rest')}>Rest instead: {rest} life back</button>}
         <button onClick={onBack}>{run.bosses || run.picked ? 'Stop for today' : 'Back'}</button>
+        {more}
       </div>
     </div>
   );

@@ -102,7 +102,9 @@ type P = {
   back: boolean;
 };
 /** The characters out of their cards now: what is behind them is cut out along their outline. */
-let shows: { el: HTMLCanvasElement; until: number }[] = [];
+let shows: { el: HTMLCanvasElement; until: number; r?: DOMRect; seen?: number }[] = [];
+/** Where a character stands is looked up this often, in ms: every time costs the browser a whole layout (D-159). */
+const LOOK_EVERY = 45;
 let canvas: HTMLCanvasElement | null = null;
 let g2: CanvasRenderingContext2D | null = null;
 /** Screen pixels per grid pixel. */
@@ -199,8 +201,9 @@ function paint() {
   const t = performance.now();
   shows = shows.filter((q) => q.until > t && q.el.isConnected);
   g.globalCompositeOperation = 'destination-out';
-  for (const { el } of shows) {
-    const r = rectOf(el);
+  for (const q of shows) {
+    if (!q.r || t - q.seen! > LOOK_EVERY) Object.assign(q, { r: rectOf(q.el), seen: t });
+    const { el, r } = q as Required<typeof q>;
     g.drawImage(el, r.left / cell, r.top / cell, r.width / cell, r.height / cell);
   }
   g.globalCompositeOperation = 'source-over';

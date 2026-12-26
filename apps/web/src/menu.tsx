@@ -24,7 +24,7 @@ export type MenuOptions = {
   /** Solo only: start again with the same players and settings. */
   onNewGame?: () => void;
   /** Boss battles and lessons: what starting again is called there, and what it means. */
-  again?: { label: string; title: string; message: string };
+  again?: { label: string; title: string; message: ReactNode; /** Ask although this game is over: more is lost by it than this game (the Road). */ always?: boolean };
   onRules?: () => void;
   /** The tutorial: no scoreboard, and leaving goes back to where it was started. */
   lesson?: boolean;
@@ -112,7 +112,7 @@ export function GameMenu({ options, scoreboard, rules }: {
     close();
     options.onNewGame?.();
   };
-  const askAgain = options.onNewGame && (() => (over ? again() : go('new')));
+  const askAgain = options.onNewGame && (() => (over && !options.again?.always ? again() : go('new')));
   const exit = () => {
     close();
     options.onMainMenu();

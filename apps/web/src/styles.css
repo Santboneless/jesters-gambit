@@ -160,6 +160,7 @@ button {
   color: var(--cream); background: var(--wood); border: 3px solid var(--ink); border-radius: var(--radius);
   padding: var(--sp-2) 14px; box-shadow: var(--shadow-drop);
 }
+button { transition: background-color 0.12s, transform 0.07s, box-shadow 0.07s; }
 button:hover:not(:disabled) { background: var(--wood-hover); }
 button:active:not(:disabled) { transform: translateY(2px); box-shadow: var(--shadow-drop-s); }
 button.primary { background: var(--gold); color: var(--ink); }
@@ -211,6 +212,10 @@ label.check { display: flex; gap: 10px; align-items: center; font-weight: 400; }
 
 /* ---- home / lobby / practice setup ----------------------------------------------- */
 .setup { max-width: 660px; margin: 0 auto; display: grid; gap: 16px; }
+/* A new page glides in on its parchment (D-159). */
+.setup, .rules:not(.modal *) { animation: page-in 0.2s ease-out; }
+@keyframes page-in { from { opacity: 0; translate: 0 8px; } }
+@media (prefers-reduced-motion: reduce) { .setup, .rules:not(.modal *) { animation: none; } }
 .setup h1 { margin: 0; font-size: 40px; display: flex; align-items: center; flex-wrap: wrap; gap: 12px; }
 .showcase { display: flex; justify-content: center; gap: 12px; }
 .showcase .cardwrap { zoom: 0.55; }
@@ -324,7 +329,7 @@ button.try-lesson { min-height: 34px; padding: 2px 12px 3px; font-size: 17px; bo
   .setup-actions button:not(.primary) { min-height: 44px; padding: 4px 12px; font-size: 17px; }
   .setup-actions > p { margin: 0; flex: 1 1 100%; }
   /* The page before a battle: both in one row, so that the boss keeps the room. */
-  .boss-about .setup-actions .primary { flex: 1 1 0; }
+  .boss-about .setup-actions .primary { flex: 1 1 0; min-width: 120px; }
   /* Whatever gets focus scrolls clear of the sticky Start bar. */
   html:has(.setup-actions) { scroll-padding-bottom: 150px; }
 }
@@ -486,6 +491,9 @@ button.bid { min-width: 48px; font-size: 24px; }
 .summary { border-collapse: collapse; min-width: 280px; margin-inline: auto; }
 .summary th, .summary td { padding: 5px 12px; text-align: right; border-bottom: 2px solid var(--edge); }
 .summary th:first-child, .summary td:first-child { text-align: left; }
+.summary td:first-child { overflow-wrap: anywhere; min-width: 5.5em; } /* a name of one long word breaks, and doesn't push the totals out */
+@media (min-width: 1000px) { .summary td:first-child { min-width: 7.6em; } }
+.sb-name { display: inline-block; max-width: 8.5em; overflow: hidden; text-overflow: ellipsis; vertical-align: bottom; white-space: nowrap; }
 .pos { color: var(--green); font-weight: 700; }
 .neg { color: var(--red); font-weight: 700; }
 
@@ -609,9 +617,11 @@ button.bid { min-width: 48px; font-size: 24px; }
 @keyframes sweep {
   to { opacity: 0; transform: translateY(-140px) scale(0.55) rotate(8deg); }
 }
-@keyframes deal {
-  from { opacity: 0; transform: translateY(-260px) rotate(-14deg) scale(0.7); }
+@keyframes deal-open {
+  0% { opacity: 0; transform: perspective(700px) rotateY(-88deg); }
+  1% { opacity: 1; }
 }
+@keyframes deal-lie { 0% { opacity: 0; } 1% { opacity: 1; } }
 @keyframes flip-in {
   from { transform: perspective(600px) rotateY(90deg); filter: brightness(0.6); }
   to { transform: none; filter: none; }
@@ -635,7 +645,17 @@ button.bid { min-width: 48px; font-size: 24px; }
   50% { transform: scale(1.12); }
 }
 
-.hand.dealing .cardbtn { animation: deal 0.5s cubic-bezier(0.2, 0.8, 0.3, 1.1) backwards; animation-delay: calc(var(--i) * 70ms); }
+/* The deal (feel.ts, D-159): backs fly from the dealer to everybody, and each of your cards opens as its back lands (--at). */
+.deal-back { position: absolute; width: 0; height: 0; overflow: hidden; visibility: hidden; pointer-events: none; }
+.deal-air { position: fixed; inset: 0; z-index: calc(var(--z-herald) + 2); overflow: clip; pointer-events: none; }
+.deal-air.in-dialog { z-index: calc(var(--z-modal) + 1); }
+.deal-air > * { position: absolute; left: 0; top: 0; line-height: 0; will-change: transform; }
+.hand.dealing .cardbtn { animation: deal-open 0.26s cubic-bezier(0.2, 0.8, 0.3, 1.2) backwards; animation-delay: var(--at, calc(var(--i) * 70ms)); }
+.hand.dealing .cardbtn.facedown { animation-name: deal-lie; }
+/* What was just taken away (leaveBehind): a picture of it, going. */
+.leaving { pointer-events: none !important; }
+.leaving button:disabled { opacity: 1; }
+.leaving, .leaving *, .leaving *::before, .leaving *::after { animation: none !important; transition: none !important; }
 .trump-card, .trump-empty { animation: flip-in 0.6s ease-out 0.35s backwards; }
 .summary tbody tr { animation: row-in 0.3s ease-out backwards; animation-delay: calc(0.15s + var(--i) * 70ms); }
 .shield-frame { position: relative; }
@@ -1512,6 +1532,8 @@ h2.ribbon.made { background: #2f6b2f; }
 }
 .arena .trick .cardwrap { zoom: var(--cz, var(--trick-zoom)); }
 .trick-cards.placed figure { animation: card-in-depth 0.44s cubic-bezier(0.3, 0.1, 0.4, 1) backwards; transform-origin: 50% 60%; }
+/* Yours comes from exactly where it lay in your hand, as big as it was there (feel.ts). */
+.trick-cards.placed figure.from-hand { animation-name: card-from-hand; transform-origin: 50% 50%; }
 /* It stands on the table: its shadow lies there, and runs to meet it as it comes down. */
 .card-shadow { display: none; }
 .trick-cards.placed .card-shadow {
@@ -1525,6 +1547,13 @@ h2.ribbon.made { background: #2f6b2f; }
   68% { transform: perspective(800px) translate(calc(var(--fx) * 0.12), calc(var(--fy) * 0.08 - 26px)) scale(1.12) rotateX(-12deg); }
   88% { transform: perspective(800px) translateY(2px) scale(0.985) rotateX(3deg); }
   100% { transform: perspective(800px); }
+}
+@keyframes card-from-hand {
+  0% { transform: perspective(800px) translate(var(--fx), var(--fy)) scale(var(--fs)) rotate(0deg) rotateX(0deg); }
+  40% { transform: perspective(800px) translate(calc(var(--fx) * 0.45), calc(var(--fy) * 0.42 - 30px)) scale(calc(var(--fs) * 0.45 + 0.65)) rotate(-4deg) rotateX(14deg); }
+  70% { transform: perspective(800px) translate(calc(var(--fx) * 0.08), calc(var(--fy) * 0.06 - 24px)) scale(1.12) rotate(-1deg) rotateX(-12deg); }
+  88% { transform: perspective(800px) translate(0, 2px) scale(0.985) rotate(0deg) rotateX(3deg); }
+  100% { transform: perspective(800px) translate(0, 0) scale(1) rotate(0deg) rotateX(0deg); }
 }
 @keyframes shadow-in { from { opacity: 0; transform: translateY(26px) scale(1.5, 1.7); } }
 /* Whose card it is: beside its player's plate that is plain to see; the name is written on it only where there is no plate. */
@@ -1553,6 +1582,8 @@ h2.ribbon.made { background: #2f6b2f; }
 .actionbar h2.trick-note { color: var(--crimson-dark); }
 .next-trick { font-size: 18px; }
 .unsaid { visibility: hidden; } /* it has its place already, but the last card is still in the air */
+.action-main:has(> .trick-goes) { position: relative; }
+.trick-goes { position: absolute; inset: 0; display: grid; place-items: center; font-size: var(--fs-l, 24px); font-weight: 700; color: var(--muted); white-space: nowrap; }
 .table-note { color: var(--muted); }
 .away-short, .slim .away-word { display: none; }
 .slim .away-short { display: inline; }
@@ -1569,7 +1600,8 @@ h2.ribbon.made { background: #2f6b2f; }
   position: absolute; inset: 0; grid-column: 1; grid-row: 2 / 3; z-index: var(--z-overlay); display: grid; place-items: center; padding: var(--sp-2);
 }
 /* What lies behind it gets darker: the whole room (tablescene.css), so that no edge runs through it, and the plates. */
-.table.game:has(> .table-overlay) > .arena { filter: brightness(0.62) saturate(0.8); }
+.table.game > .arena { transition: filter 0.18s ease-out; }
+.table.game:has(> .table-overlay:not(.leaving)) > .arena { filter: brightness(0.62) saturate(0.8); }
 .table-overlay.whole { grid-row-end: -1; }
 .has-banner .table-overlay { grid-row-start: 3; }
 .has-banner .table-overlay:not(.whole) { grid-row-end: 4; }
@@ -1670,11 +1702,17 @@ h2.ribbon.made { background: #2f6b2f; }
 .hand.dock {
   --cw: calc(150px * var(--hand-zoom));
   display: flex; flex-wrap: nowrap; justify-content: safe center; align-items: flex-end; gap: 0;
-  padding: 18px var(--sp-2) var(--sp-1); min-height: calc(216px * var(--hand-zoom) + 28px);
+  --head: 0px; --lift: 18px; padding: calc(18px + var(--head)) var(--sp-2) var(--sp-1); margin-top: calc(-1 * var(--head)); min-height: calc(216px * var(--hand-zoom) + 28px + var(--head));
   overflow-x: auto; overflow-y: hidden; scroll-snap-type: x proximity; overscroll-behavior-x: contain;
   transition: filter 0.3s;
 }
-.hand.dock .cardbtn { zoom: 1; flex: none; position: relative; scroll-snap-align: start; border-radius: 6px; }
+/* With a mouse the cards rise higher than their row is (it cuts off what stands out): the row reaches up into the table,
+   where it neither shows nor catches a click. */
+@media (hover: hover) and (pointer: fine) {
+  .hand.dock { --head: 26px; --lift: 26px; pointer-events: none; }
+  .hand.dock > * { pointer-events: auto; }
+}
+.hand.dock .cardbtn { zoom: 1; flex: none; position: relative; scroll-snap-align: start; border-radius: 6px; transition: transform 0.17s cubic-bezier(0.2, 0.9, 0.3, 1.35), filter 0.15s; }
 .hand.dock .cardbtn > .pcard { zoom: var(--hand-zoom); }
 /* Overlap just enough for every card to fit; at most ~70% of a card is covered (55% on touch
    screens, so every card stays a fair target), beyond that the dock scrolls sideways. */
@@ -1685,12 +1723,17 @@ h2.ribbon.made { background: #2f6b2f; }
 }
 .hand.dock .cardbtn.illegal { opacity: 1; filter: saturate(0.3) brightness(0.72); }
 .hand.dock .cardbtn.legal { transform: translateY(-10px); }
-.hand.dock .cardbtn.legal:focus-visible { transform: translateY(-18px); z-index: 2; }
+.hand.dock .cardbtn.legal:focus-visible { transform: translateY(calc(-1 * var(--lift))); z-index: 2; }
 /* Not for fingers: after a tap, the card that moves up under it would stand out and cover its neighbours. */
-@media (hover: hover) { .hand.dock .cardbtn.legal:hover { transform: translateY(-18px); z-index: 2; } }
+@media (hover: hover) {
+  .hand.dock .cardbtn.legal:hover { transform: perspective(600px) translateY(calc(-1 * var(--lift))) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg)); z-index: 2; }
+  .hand.dock .cardbtn.legal:active { transform: perspective(600px) translateY(calc(-0.55 * var(--lift))); transition-duration: 0.05s; }
+  /* Not your turn: you may still look at your cards. */
+  .hand.dock:not(.dealing) .cardbtn:not(.legal):hover { transform: translateY(calc(-0.4 * var(--lift))); z-index: 2; }
+}
 .hand.dock .cardbtn:focus-visible { outline: 4px solid var(--focus); outline-offset: 3px; z-index: 3; box-shadow: 0 0 0 3px var(--paper-light), 0 0 0 9px var(--paper-light); border-radius: 4px; }
-.hand.dock.your-turn { background: radial-gradient(ellipse 46% 74% at 50% 100%, rgba(255, 214, 92, 0.42), transparent 72%); }
-@media (prefers-reduced-motion: reduce) { .hand.dock { transition: none; } }
+.hand.dock.your-turn { background: radial-gradient(ellipse 46% 74% at 50% 100%, rgba(255, 214, 92, 0.42), transparent 72%) 0 100% / 100% calc(100% - var(--head)) no-repeat; }
+@media (prefers-reduced-motion: reduce) { .hand.dock, .hand.dock .cardbtn, .table.game > .arena { transition: none; } }
 
 /* ---- 7–12 players on a big screen: smaller plaques, bids as numbers ---- */
 .game.many-players .arena .seat { width: 158px; padding: 3px 6px 4px 4px; gap: 1px 6px; }
@@ -1838,7 +1881,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .table.game:not(.no-trick, .has-coach) .action-main { row-gap: 1px; line-height: 1.3; }
   .table.game:not(.no-trick, .has-coach) .action-main > h2 { min-height: 24px; line-height: 24px; }
 
-  .hand.dock { padding-top: 14px; min-height: calc(216px * var(--hand-zoom) + 22px); }
+  .hand.dock { padding-top: calc(14px + var(--head)); min-height: calc(216px * var(--hand-zoom) + 22px + var(--head)); }
   .overlay-panel { padding: var(--sp-3) var(--sp-2); gap: var(--sp-2); }
   .overlay-panel .summary { font-size: 16px; min-width: 0; }
   .overlay-panel .summary th, .overlay-panel .summary td { padding: 4px 5px; }
@@ -1957,7 +2000,7 @@ h2.ribbon.made { background: #2f6b2f; }
   .xpick-name { font-size: 14px; }
   .actionbar .xpool { font-size: 14px; gap: 4px; }
   /* 15 cards on a phone: two rows, the one in front over the lower half of the other (--n: the cards in the longer row). */
-  .two-rows .hand.dock { flex-wrap: wrap; align-content: flex-end; padding-inline: 2px; overflow: hidden; min-height: calc(328px * var(--hand-zoom) + 22px); }
+  .two-rows .hand.dock { flex-wrap: wrap; align-content: flex-end; padding-inline: 2px; overflow: hidden; min-height: calc(328px * var(--hand-zoom) + 22px + var(--head)); }
   .two-rows .hand.dock .cardbtn + .cardbtn { margin-left: min(calc((100% - var(--n) * (var(--cw) + 1px)) / (var(--n) - 1)), 10px); }
   .two-rows .hand.dock .cardbtn { isolation: isolate; } /* the name on a card stays below the row in front */
   .two-rows .row-break { flex: 0 0 100%; }
@@ -2116,8 +2159,8 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   border: 3px solid var(--ink); border-right: none; border-top: none; transform: rotate(45deg);
 }
 /* While the results are open he speaks from his life bar, beside the panel: its sign can be wide ("Victory!" and who won how). */
-.table:has(> .table-overlay) .battle-say { left: auto; right: 0; top: calc(100% + 12px); }
-.table:has(> .table-overlay) .battle-say::before { left: auto; right: 40px; top: -10px; transform: rotate(135deg); }
+.table:has(> .table-overlay:not(.leaving)) .battle-say { left: auto; right: 0; top: calc(100% + 12px); }
+.table:has(> .table-overlay:not(.leaving)) .battle-say::before { left: auto; right: 40px; top: -10px; transform: rotate(135deg); }
 .battle-damage { margin: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 20px; font-size: 22px; }
 .battle-end { display: grid; justify-items: center; gap: var(--sp-3); }
 .battle-end .stars svg { width: 44px; height: 44px; }
@@ -2149,8 +2192,8 @@ button.battle-face { width: 72px; min-width: 0; height: 66px; min-height: 0; mar
   .life-hit { font-size: 24px; }
   .battle-say.greet { display: none; }
   /* The results lie right below the bars: there he speaks upwards, or his words would cover "Victory!". */
-  .table:has(> .table-overlay) .battle-say { left: 0; right: 0; top: auto; bottom: calc(100% + 10px); }
-  .table:has(> .table-overlay) .battle-say::before { left: calc(50% - 7px); right: auto; top: auto; bottom: -10px; transform: rotate(45deg); rotate: 180deg; }
+  .table:has(> .table-overlay:not(.leaving)) .battle-say { left: 0; right: 0; top: auto; bottom: calc(100% + 10px); }
+  .table:has(> .table-overlay:not(.leaving)) .battle-say::before { left: calc(50% - 7px); right: auto; top: auto; bottom: -10px; transform: rotate(45deg); rotate: 180deg; }
   .has-banner .arena { margin-top: 0; }
   .has-banner .arena.strip .seat:not(.me) { translate: none; }
   .has-banner .arena.ring .seat:not(.me) { translate: -50% calc(var(--plate-h) / -2); }

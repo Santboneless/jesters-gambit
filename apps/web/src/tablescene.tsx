@@ -13,35 +13,53 @@ import './tablescene.css';
 
 export type { TableLook } from './room.ts';
 
-/** Puts the moving parts over the picture; returns how to take them away. Their frames are painted now, later only swapped. */
+/** The moving parts wait until the table stands and the first cards fly, and then their frames are painted one by one (D-159): all at once they held a slow computer for a tenth of a second. */
+const LATER_MS = 700;
+const NEXT_MS = 30;
+
+/** Puts the moving parts over the picture; returns how to take them away. Their frames are painted once, later only swapped. */
 function enliven(layer: HTMLElement, s: ReturnType<typeof stageOf>, p: number, look: TableLook, emblem: typeof EMBLEM): () => void {
-  const parts = (look.room.live?.(s) ?? []).map((l) => {
+  type Playing = { due: number; step: (now: number) => number };
+  const playing: Playing[] = [];
+  const todo = (look.room.live?.(s) ?? []).flatMap((l) => {
     const x = Math.max(0, l.x - (l.x & 1)); // even, because light is worked out for two pixels at a time
     const y = Math.max(0, l.y);
     const box = { x, y, w: Math.min(s.W, l.x + l.w) - x, h: Math.min(s.H, l.y + l.h) - y };
-    if (box.w <= 0 || box.h <= 0) return null;
-    const el = document.createElement('canvas');
-    el.width = box.w;
-    el.height = box.h;
-    Object.assign(el.style, { left: `${x * p}px`, top: `${y * p}px`, width: `${box.w * p}px`, height: `${box.h * p}px` });
-    const g = el.getContext('2d')!;
-    const frames = Array.from({ length: l.frames }, (_, i) => paintScene(s, look, emblem, box, i / l.frames));
-    g.putImageData(frames[0]!, 0, 0);
-    layer.append(el);
-    let at = 0;
-    return { due: 0, step: (now: number) => {
-      at = (at + (l.jumpy ? 1 + Math.floor(Math.random() * (l.frames - 1)) : 1)) % l.frames;
-      g.putImageData(frames[at]!, 0, 0);
-      return now + l.ms * (l.jumpy ? 0.8 + Math.random() * 0.5 : 1);
-    } };
-  }).filter((x) => x !== null);
-  if (!parts.length) return () => layer.replaceChildren();
+    if (box.w <= 0 || box.h <= 0) return [];
+    const frames: ImageData[] = [];
+    /** All frames are there: it begins to move. */
+    const begin = () => {
+      const el = document.createElement('canvas');
+      el.width = box.w;
+      el.height = box.h;
+      Object.assign(el.style, { left: `${x * p}px`, top: `${y * p}px`, width: `${box.w * p}px`, height: `${box.h * p}px` });
+      const g = el.getContext('2d')!;
+      g.putImageData(frames[0]!, 0, 0);
+      layer.append(el);
+      let at = 0;
+      playing.push({ due: 0, step: (now) => {
+        at = (at + (l.jumpy ? 1 + Math.floor(Math.random() * (l.frames - 1)) : 1)) % l.frames;
+        g.putImageData(frames[at]!, 0, 0);
+        return now + l.ms * (l.jumpy ? 0.8 + Math.random() * 0.5 : 1);
+      } });
+    };
+    return Array.from({ length: l.frames }, (_, i) => () => {
+      frames.push(paintScene(s, look, emblem, box, i / l.frames));
+      if (frames.length === l.frames) begin();
+    });
+  });
+  if (!todo.length) return () => layer.replaceChildren();
+  const paintNext = () => {
+    todo.shift()?.();
+    if (todo.length) painting = window.setTimeout(paintNext, NEXT_MS);
+  };
+  let painting = window.setTimeout(paintNext, LATER_MS);
   const timer = setInterval(() => {
     if (document.hidden) return;
     const now = performance.now();
-    for (const q of parts) if (now >= q.due) q.due = q.step(now);
+    for (const q of playing) if (now >= q.due) q.due = q.step(now);
   }, 40);
-  return () => { clearInterval(timer); layer.replaceChildren(); };
+  return () => { clearTimeout(painting); clearInterval(timer); layer.replaceChildren(); };
 }
 
 /** `table` in px of the arena (tablelayout.ts). The picture fills the whole page inside its frame, also behind the top bar. */

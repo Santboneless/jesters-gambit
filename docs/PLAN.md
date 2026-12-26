@@ -1,6 +1,6 @@
 # The plan: what is open, and how you can help
 
-*Last updated: 25 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
+*Last updated: 26 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
 
 You don't have to write code to help. The biggest gap right now is **people playing**: computers have tested nearly everything, humans have not.
 
@@ -11,7 +11,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**What comes first (25 December):** every feature has to work **on a computer**, in the browser and in C#, before anything new is added. Phones play **on their side** (D-141).
+**What comes first (26 December):** polish. The features are there; now their rough edges: what looks weak, feels stiff, confuses. Everything has to work **on a computer** first; phones play **on their side** (D-141).
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
@@ -23,7 +23,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **menus, examples and lessons** on `better-menus` (D-158). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (26 December): **polish** on `polish` (D-159). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -34,6 +34,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *CI* > newest run on `main` > Artifacts > `Jesters-Gambit-Windows` | S |
 | **TEST-15** | **Chat, emotes and ranked play** | An evening online: do you notice a message, is a bubble ever in the way, are the voices that read messages aloud nice or a nuisance? A ranked match from the search to the new rating, with friends and against bots | 2 to 4 people, some with sound | S |
 | **TEST-16** | **The Road, and the other new reasons to play** | Two or three roads: which keepsakes do you always take, which never, and is there a pair that wins by itself? Did you want another go? Is a fight too long, does the difficulty rise as it should ([BALANCE.md](BALANCE.md) §9)? Then this week's challenge. Do the achievements please you or get in the way at the end of a game? | One person, an evening | S |
+| **TEST-17** | **Does it feel good?** | Play a few rounds with the mouse: is the deal too quick or too slow, does a card answer when you point at it, does anything stutter or stand still? And the cards themselves: which one do you like least? | One person, 20 min, best an old laptop | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
@@ -67,7 +68,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Much of it is done (D-129); what is left is real people and real lines* | M |
 | | **Tidy up** | | |
 | **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code | M |
-| **FIX-15** | Two small ones of the fuzz test | (1) Whoever comes back in the middle of a round is told "bet 10 on someone else's tricks" or "change a bid" (the Jester's wheel), although the cards are already being played: `herald` in `table.tsx`. (2) A name that is one word of 20 wide letters pushes *Total* out of the results, with side bets and the sword together | S |
+| **FIX-16** | The first look at the table | Opening a game holds a slow computer once for about 230 ms, just before the first deal. About 90 of them are the picture of the room (`paintScene` in `room.ts`), about 70 the first drawing of the table by React. Paint the room in pieces, or while the player is still choosing. Done when no single piece of work at the start takes longer than 80 ms | M |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
@@ -77,6 +78,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **NEW-18** | The Road in C# | `packages/game-engine/src/road.ts` with its tests, then the page (`roadpage.tsx`, `keepsakes.tsx`). The bots there already know a card that isn't in the deck (`Imagined.cs`). The Crown is left out of `bake.mjs` and `sounds.mjs` until then: take the two filters away, and give it a place in the other theme. Wait until TEST-16 says which keepsakes stay | L |
 | **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody, harder roads for those who have walked one, more keepsakes (`KEEPSAKES` in `road.ts`; measure with `tools/balance/road.ts each`) | M each |
 | **NEW-20** | The examples, the new lessons and the new Solo page in C# | Scenes and words are plain data (`SHOWCASES` in `packages/game-engine/src/showcases.ts`, `TRICK_LESSONS` and `BATTLE_LESSON` in `tutorial.ts`); `share.mjs` can write them as it does the other lessons. The hand is `tools/pixel-art/modes.mjs`. After TEST-4 and NEW-18 | L |
+| **NEW-21** | The small movements in C# | The deal, the card that flies from its place, the hand that closes up, the lean under the mouse (`feel.ts` in the browser, D-159). `dealPlan` there says who gets a card when | M |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 

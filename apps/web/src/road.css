@@ -79,7 +79,7 @@ button.power { position: relative; display: flex; align-items: center; gap: 4px;
 .power-name { width: min-content; min-width: 62px; line-height: 0.95; text-align: left; }
 .power .keycap { position: absolute; right: -5px; top: -9px; margin: 0; }
 .power:not(:disabled) { box-shadow: 0 0 0 3px var(--gold), var(--shadow-drop-s); }
-.table:has(> .table-overlay) > .beside-hand { visibility: hidden; }
+.table:has(> .table-overlay:not(.leaving)) > .beside-hand { visibility: hidden; }
 
 /* ---- a dialog of a power ---- */
 .modal.ask .modal-title { display: flex; align-items: center; justify-content: center; gap: 8px; }

@@ -218,7 +218,7 @@ Battles as in §11, one after the other, with one life for all of them. Always a
 4. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
 5. Keepsakes that you press yourself can be used once in a fight or once in a round, at the moment their text says. A saved run remembers what was used.
 6. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump.
-7. **Score:** bosses beaten, then all the damage you dealt. The best and the last run are kept in the browser.
+7. **Score:** bosses beaten, then all the damage you dealt. The best and the last run are kept in the browser. You can start over at any time (D-159): the run ends as it stands, and counts.
 
 The texts of all 32 keepsakes are in `KEEPSAKES` (`packages/game-engine/src/road.ts`), and what each is worth is in [BALANCE.md](BALANCE.md) §9.
 

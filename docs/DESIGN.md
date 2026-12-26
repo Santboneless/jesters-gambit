@@ -93,6 +93,11 @@ shake the table (`QUAKE`).
 what you hear (the Hydra's three bites, the Archer's string and then the arrow hitting something off to the right). See
 `tools/sounds/README.md`.
 
+**Faces and arms (D-159, the owner's eye).** People have small eyes and a small mouth: a few dark pixels under a brow say more than
+a white eye with a pupil, which soon looks like a doll. Arms start at a shoulder, bend at an elbow and end in a hand that does
+something; a fist that floats beside a head looks wrong. A limb that goes up in a move is a part of its own with its joint at the shoulder
+(`alt`), and what the hand holds follows the hand (the Peasant's fork in `moves.ts`).
+
 ## Boss battles (`boss.tsx`, D-070)
 
 Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
@@ -246,6 +251,15 @@ only explains. The bubble has a minimum height, so the table doesn't jump betwee
 characters (tested), about six lines on a phone. He points with gold: an outline that pulses on a card, an arrow at a bid or
 the trump chip. A move he doesn't accept shakes the bubble and turns it pink, and the text says why. While he talks, a finished
 trick stays on the table. The turn wheel and the prompt are only back in the last scene, where the player is on their own.
+
+## The small movements (D-159)
+
+All in `feel.ts`, all with the browser's own animations, so that React draws nothing in between, and none of it with less motion.
+`useDeal`: who gets a card when is `dealPlan` (a pure function; the sounds go by it, too). A copy of the card's back flies to each place
+in a layer over the page, stands up on its edge, and the real card opens (`--at` in `.hand.dealing`). `takeFrom` and `useFromHand`: the
+place where a card lay goes with it to the table. `useCloseUp`: cards slide from where they were. `leaveBehind`: what is taken off the
+page stays as a picture for a moment, `inert`, without names or roles. The row of your hand reaches 26 px up into the table (`--head`),
+because it scrolls and would cut off a card that rises; that strip lets every click through.
 
 ## Examples that play by themselves (D-158)
 
