@@ -178,6 +178,45 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
   works with the keyboard. While one is used, `html.pad` is set: thicker frames, buttons instead of keys (`<PadButton>`), and the
   hints at the lower right (`controllerhints.tsx`). Name buttons by their place, never by a letter, colour or brand.
 
+## Settings, and which key does what (D-170)
+
+One dialog (`prefs.tsx`), the same from the home page and from the Menu of a running game. Four pages: **General** (your name, animations,
+full screen), **Sound**, **Look** (theme, card back, tablecloth), **Keys**. What there is to set, its words and its place in the save are a
+list, `prefslist.ts`, so that the C# version can use the same; what only a program can do is a page of its own there, *Graphics*, between
+General and Sound. The dialog keeps its size, whatever page is open.
+
+**Animations:** `jg-motion` is `all` or `less`; missing means "as this device says". In code: `reducedMotion()` or `useCalm()`; in the styles:
+`:root.calm { … }`, never the browser's own media query, which knows nothing of the player's choice.
+
+**The keys.** Every shortcut is an action with a name (`keymap.ts`). Screens listen to actions (`useKeys({ scores: … })`), buttons show them
+(`<KeyCap of="scores" />`, `useShortcuts()` for titles and `aria-keyshortcuts`), so a key that somebody has changed is right everywhere.
+
+| Action | Usual key | What it does |
+|---|---|---|
+| `left` `right` `up` `down` | `arrowleft` `arrowright` `arrowup` `arrowdown` | Choose the one beside it |
+| `play` | `" "` (Space) | Play what is chosen, or go on |
+| `power` | `p` | The Road: from one keepsake that can be pressed to the next |
+| `chat` | `c` | The chat online, the emotes against bots |
+| `scores` | `s` | Scoreboard |
+| `rules` | `h` | Rules of this table |
+| `again` | `r` | New game, restart the battle, start over (asks; the same key again says yes) |
+| `leave` | `q` | Main menu (asks; the same key again says yes) |
+| `settings` | `o` | Settings |
+| `menuKeys` | `k` | Settings, at the keys |
+| `sound` | `m` | Sound on or off, everywhere |
+| `fullscreen` | `f` | Full screen, everywhere |
+| `calm` | none | Less motion on or off, everywhere |
+
+- **Saved** in `jg-keys` as a JSON object of the actions that differ from this table, for example `{"scores":"x","chat":"s"}`. The value is
+  `KeyboardEvent.key` in lower case (`" "`, `"arrowleft"`, `"pageup"`, `"ü"`); `""` means no key.
+- **Reading it:** what somebody chose goes before a usual key; no key does two things (the first in the table has it, the other one has none);
+  whatever is damaged or not allowed counts as not there.
+- **Always the same**, and never given to anything else: Esc (Menu, close, back), Enter (presses what is chosen), Tab, the digits (a bid or
+  a card), the arrows (they choose, also when `left` … are on other keys as well). The browser keeps the F keys. `?` opens the rules
+  as long as nothing else is on it.
+- **A key that is taken** changes places: the other action gets the old key, or none if the old one was an arrow. The page says so.
+- A controller presses actions, not keys (`pressKey('scores')`): what somebody does to their keyboard changes nothing there.
+
 ## The room (D-092, D-095)
 
 `tablescene.tsx` puts one canvas behind everything, painted once per window size and theme in big pixels, and small canvases for
