@@ -827,7 +827,8 @@ export class RoomManager {
     if (!ctx) return;
     this.clearRoundBreak(ctx.room);
     for (const s of ctx.room.seats) {
-      if (ctx.room.game && ctx.room.gameId && !s.bot && s.clients.size === 0) {
+      // For everybody, also those who seem to be here: a line that died is noticed late. Whoever saw the end counts nothing twice.
+      if (ctx.room.game && ctx.room.gameId && !s.bot) {
         s.missed = { t: 'missed', view: viewOf(ctx.room.game, s.id), gameId: ctx.room.gameId, botRounds: s.botRounds };
       }
       s.standIn = false;

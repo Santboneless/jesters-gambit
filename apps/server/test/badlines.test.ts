@@ -290,6 +290,20 @@ test('whoever is away at the end of a game gets it for their statistics, once', 
   assert.equal(ana.last('missed'), undefined);
 });
 
+test('whose line died without a word just before the end gets the game too', () => {
+  const { mgr, people } = table(3, 1);
+  const [ana, ben, cem] = people as [Page, Page, Page];
+  playUntil(mgr, people, (v) => v.phase === 'gameOver');
+  const { gameId } = ana.last('game')!;
+  // Nothing reached Cem any more, but the server finds that out only later: the host is quicker.
+  mgr.handle(ana, { t: 'backToLobby' });
+  mgr.disconnect(cem);
+  const again = back(mgr, cem.token);
+  assert.equal(again.last('missed')?.gameId, gameId);
+  assert.equal(back(mgr, cem.token).last('missed'), undefined);
+  assert.equal(ben.last('missed'), undefined);
+});
+
 // ---- 7: a killed server --------------------------------------------------------------------------
 test('a change is written at once when nothing was written just before, and many changes once', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'jg-store-')), 'rooms.json');
