@@ -318,6 +318,29 @@ test('with a candle left it is not the end: the words say so, and what it did st
   await expect(other.locator('.next-round-btn')).toBeVisible();
 });
 
+test('however long the road is, the page before a fight stays on its paper', async ({ browser }) => {
+  for (const [width, height] of [[1366, 768], [1366, 625], [1280, 720], [1024, 768], [844, 390]] as const) {
+    for (const level of ['medium', 'challenge'] as const) {
+      // Somebody's very first choice, a later one, and the boss's page.
+      for (const [picked, bosses] of [[0, 0], [2, 2], [1, 0]] as const) {
+        const run: Run = { ...startRun(NOTHING, 1, 7, level), picked, bosses, kit: picked ? ['salt'] : [] };
+        const ctx = await profile(browser, { ...NOTHING, run }, 1, { viewport: { width, height } });
+        const page = await newPage(ctx);
+        await expect(page.locator('.way')).toBeVisible();
+        const over = await page.locator('.setup').evaluate((box) => {
+          const { left, right } = box.getBoundingClientRect();
+          return [...box.querySelectorAll('.way li, .life-line, .offer, h1, .jester-says')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && (r.right > right + 1 || r.left < left - 1);
+          }).map((e) => e.className || e.tagName);
+        });
+        expect(over, `${level}, ${width} × ${height}, ${picked} taken`).toEqual([]);
+        await ctx.close();
+      }
+    }
+  }
+});
+
 test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
   const kit: KeepsakeId[] = ['coin'];
   const hit = (s: number) => { const { end } = playOut(ready(s, { kit, life: 150 }), false, (f) => battleOf(f).can.includes('coin')); return { end, tossed: yourMove(end, { type: 'coin' }) }; };
