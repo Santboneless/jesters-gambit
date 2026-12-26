@@ -1,12 +1,11 @@
 // Rules at hand while you play (D-076): hover, focus or tap a chip and its rules open next to it. The full, illustrated
 // rules stay in "How to play" (rules.tsx); here is only what you need to know now.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import { useId, useLayoutEffect, useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
 import { say } from './art/theme.ts';
-import { useKeys } from './keys.ts';
-import { mouseMoved } from './mouse.ts';
+import { useTipState } from './tipstate.ts';
 
 /** One rule in a pop-up: a title and short points. */
 export type RuleTip = { title: string; points: readonly ReactNode[]; /** Instead of points: a picture with its words. */ more?: ReactNode };
@@ -77,9 +76,43 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
   );
 }
 
+/** What opens next to a chip, a button or a thing, and when (tipstate.ts). */
+function usePop(tips: readonly RuleTip[], wide = false, onPin?: (open: boolean) => void) {
+  const chip = useRef<HTMLElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const state = useTipState((n) => !!chip.current?.contains(n) || !!pop.current?.contains(n), onPin);
+  const { open } = state;
+  // Under the chip, inside the window; above it if the chip is far down. In a list (`data-tips`) it stands beside the whole
+  // list, on the side where it fits: so it lies on none of the others, and stays at its height while you go from one to the next.
+  useLayoutEffect(() => {
+    const c = chip.current?.getBoundingClientRect();
+    const p = pop.current;
+    if (!open || !c || !p) return;
+    const w = p.offsetWidth;
+    p.style.left = `${Math.max(8, Math.min(c.left + c.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+    p.style.maxHeight = '';
+    const list = chip.current!.closest('[data-tips]')?.getBoundingClientRect();
+    const [over, under] = list ? [list.top - 16, window.innerHeight - list.bottom - 16] : [0, 0];
+    const beside = list && Math.max(over, under) >= p.offsetHeight ? list : c;
+    const above = beside === list ? under < p.offsetHeight : c.top > window.innerHeight * 0.6;
+    p.style.maxHeight = `${(above ? beside.top : window.innerHeight - beside.bottom) - 16}px`;
+    p.style.top = `${above ? beside.top - 8 - p.offsetHeight : beside.bottom + 8}px`;
+  });
+  return {
+    ...state, chip, id, over: state.chip,
+    note: open && createPortal(
+      <div ref={pop} id={id} role="note" className={`tip-pop ${wide ? 'wide' : ''} ${open.goesOn ? 'goes-on' : ''}`} {...state.pop}>
+        <TipList tips={tips} />
+      </div>,
+      document.body,
+    ),
+  };
+}
+
 /**
- * A chip whose rules open next to it: while the mouse is over it, or until the next click elsewhere once it was clicked
- * or tapped. `onPin`: it was opened (or closed) with a click; solo games pause meanwhile.
+ * A chip whose rules open next to it: while the mouse is over it or the keyboard is on it, or until the next click elsewhere
+ * once it was clicked or tapped. `onPin`: it was opened (or closed) with a click; solo games pause meanwhile.
  */
 export function Tip({ className, label, title, children, tips, wide, onPin }: {
   className: string;
@@ -91,73 +124,19 @@ export function Tip({ className, label, title, children, tips, wide, onPin }: {
   wide?: boolean;
   onPin?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState<'hover' | 'pinned' | null>(null);
-  const chip = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
-  const id = useId();
-  const pinned = open === 'pinned';
-  const pin = useRef(onPin);
-  pin.current = onPin;
-
-  const hover = (on: boolean) => (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse') return;
-    clearTimeout(timer.current);
-    // A moment to move the mouse from the chip into its pop-up.
-    timer.current = window.setTimeout(() => setOpen((o) => (o === 'pinned' ? o : on ? 'hover' : null)), on ? 120 : 160);
-  };
-  /** Only a mouse that moves opens it: a table that appears under a mouse at rest (after "Try it", "Start") doesn't. */
-  const moves = useRef(false);
-  const enter = hover(true);
-  const move = (e: React.PointerEvent) => {
-    if (moves.current || !mouseMoved()) return;
-    moves.current = true;
-    enter(e);
-  };
-  const leave = (e: React.PointerEvent) => { moves.current = false; hover(false)(e); };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (!pinned) return;
-    pin.current?.(true);
-    return () => pin.current?.(false);
-  }, [pinned]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!chip.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) setOpen(null);
-    };
-    const gone = () => setOpen(null);
-    document.addEventListener('pointerdown', away);
-    window.addEventListener('resize', gone);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      window.removeEventListener('resize', gone);
-    };
-  }, [open]);
-  useKeys({ Escape: () => setOpen(null) }, { on: !!open });
-  // Under the chip, inside the window; above it if the chip is far down.
-  useLayoutEffect(() => {
-    const c = chip.current?.getBoundingClientRect();
-    const p = pop.current;
-    if (!open || !c || !p) return;
-    const w = p.offsetWidth;
-    p.style.left = `${Math.max(8, Math.min(c.left + c.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
-    const above = c.top > window.innerHeight * 0.6;
-    p.style.maxHeight = `${(above ? c.top : window.innerHeight - c.bottom) - 16}px`;
-    p.style.top = `${above ? c.top - 8 - p.offsetHeight : c.bottom + 8}px`;
-  });
+  const { open, chip, id, over, toggle, note } = usePop(tips, wide, onPin);
   return (
     <>
-      <button ref={chip} type="button" className={`tip-chip ${className}`} aria-label={label} title={title} aria-expanded={!!open} aria-controls={open ? id : undefined}
-        onPointerMove={move} onPointerLeave={leave} onClick={() => { clearTimeout(timer.current); setOpen(pinned ? null : 'pinned'); }}>
+      <button ref={chip as RefObject<HTMLButtonElement | null>} type="button" className={`tip-chip ${className}`} aria-label={label} title={title} aria-expanded={!!open} aria-controls={open ? id : undefined} {...over} onClick={toggle}>
         {children}
       </button>
-      {open && createPortal(
-        <div ref={pop} id={id} role="note" className={`tip-pop ${wide ? 'wide' : ''}`} onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
-          <TipList tips={tips} />
-        </div>,
-        document.body,
-      )}
+      {note}
     </>
   );
+}
+
+/** The same around a button that does something itself: a click is for the button, and closes the words. */
+export function WithTip({ tips, children }: { tips: readonly RuleTip[]; children: ReactNode }) {
+  const { chip, over, close, note } = usePop(tips);
+  return <><span ref={chip} className="with-tip" {...over} onClick={close}>{children}</span>{note}</>;
 }

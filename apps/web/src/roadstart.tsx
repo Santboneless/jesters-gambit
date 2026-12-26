@@ -56,7 +56,7 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
           <li>Before every fight you choose <b>a keepsake</b>, a small rule that only you have. Found again, most of them <b>count twice</b>.</li>
           <li>Every third boss guards <b>a treasure</b>.</li>
         </ul>
-        <ul className="finds" aria-label="What there is to find">
+        <ul className="finds" aria-label="What there is to find" data-tips="">
           {KEEPSAKES.map((k) => <li key={k.id}><Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''}`} label={say(k.name)} tips={[tipOf(k)]}><Thing id={k.id} /></Tip></li>)}
         </ul>
         {note && <p role="status">{note}</p>}

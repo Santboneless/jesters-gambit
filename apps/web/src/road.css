@@ -199,7 +199,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer-name { font-size: 16px; padding: 0 4px 2px; } .offer-text { padding: 3px 6px 5px; } .offer .gain { font-size: 15px; } .offer .when { font-size: 13px; line-height: 1.12; } .offer .tale { display: none; }
   .offer-kind, .offer .uses { top: 2px; font-size: 10px; padding: 0 4px; } .offer-kind { left: 2px; } .offer .uses { right: 2px; }
   .powers { gap: 4px; }
-  .table.game .powers > button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
+  .table.game .powers button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
   .table.game > .beside-hand { --room: calc(50% - 560px * var(--hand-zoom, 0.5) + 4px); }
 }
 /* Upright: one under the other. */

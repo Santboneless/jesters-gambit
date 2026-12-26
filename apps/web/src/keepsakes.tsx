@@ -12,7 +12,7 @@ import { say } from './art/theme.ts';
 import { Modal } from './dialog.tsx';
 import { play } from './fx/audio.ts';
 import { KeyCap } from './keycaps.tsx';
-import { Tip } from './ruletips.tsx';
+import { Tip, WithTip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
 export const KINDS: Record<Keepsake['kind'], string> = { blade: 'Hits harder', shield: 'Protects you', heart: 'Life', eye: 'Cards' };
@@ -55,7 +55,7 @@ export function Carried({ kit, marks, leave = [], onPin }: { kit: Kit; marks: Ma
   const all = [...new Set(kit)].filter((k) => !leave.includes(k)).map((id) => ({ ...keepsake(id, howMany(kit, id)), many: howMany(kit, id) }));
   if (!all.length) return null;
   return (
-    <ul className="keeps" aria-label="What you carry">
+    <ul className="keeps" aria-label="What you carry" data-tips="">
       {all.map((k) => (
         <li key={k.id}>
           <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}`} tips={[tipOf(k, k.many)]} {...(onPin ? { onPin } : {})}>
@@ -86,14 +86,14 @@ export function Powers({ kit, game, names, canUse, left, onUse, onOpen }: {
   if (!powers.length) return null;
   const use = (id: KeepsakeId, choice: PowerChoice) => { setAsks(null); onUse(id, choice); };
   return (
-    <div className="powers" role="group" aria-label="What you can use">
+    <div className="powers" role="group" aria-label="What you can use" data-tips="">
       {powers.map((k, i) => (
-        <button key={k.id} data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} title={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
+        <WithTip key={k.id} tips={[tipOf(k, howMany(kit, k.id))]}><button data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} aria-description={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
           aria-label={`${say(k.name)}${left(k.id) ? '' : ', used'}`} onClick={() => { play('select'); if (k.needs) setAsks(k.id); else use(k.id, {}); }}>
           <span className="tile"><Thing id={k.id} /><Many n={left(k.id)} /></span>
           <span className="power-name">{say(k.name)}</span>
           {i === 0 && <KeyCap>P</KeyCap>}
-        </button>
+        </button></WithTip>
       ))}
       {asks && <Ask what={keepsake(asks)} game={game} names={names} onDone={(c) => use(asks, c)} onClose={() => setAsks(null)} />}
     </div>

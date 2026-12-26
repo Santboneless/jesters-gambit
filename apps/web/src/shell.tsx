@@ -9,6 +9,7 @@
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
 import { Tip } from './ruletips.tsx';
+import { useTipState } from './tipstate.ts';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
 import { leaveBehind, useFromHand } from './feel.ts';
@@ -383,23 +384,14 @@ export function TrumpChip({ suit, card, said = false, label, why, roundKey }: {
   why?: string | null;
   roundKey: string | number;
 }) {
-  const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
-  useKeys({ Escape: () => setOpen(false) }, { on: open });
-  useEffect(() => setOpen(false), [roundKey]);
+  const { open, close, toggle, chip } = useTipState((n) => !!ref.current?.contains(n));
+  useEffect(close, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = suit ? SUIT_NAME[suit] : (label ?? 'No trump');
   return (
-    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref}>
-      <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
-        style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
+    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref} {...chip}>
+      <button className="trump-chip" aria-expanded={!!open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
+        style={suit ? suitVars(suit) : undefined} onClick={toggle}>
         <span className="trump-chip-label" aria-hidden="true">Trump</span>
         {card && !said ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
         {suit && <SuitIcon suit={suit} size={18} />}
