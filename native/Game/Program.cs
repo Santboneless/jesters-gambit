@@ -145,7 +145,7 @@ public sealed unsafe class App {
         Show(was);
     }
     /// <summary>The usual sizes a window can have on this monitor.</summary>
-    public (int W, int H)[] Sizes { get { var room = Room(Monitor); return [.. ((int, int)[])[(1024, 640), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3200, 1800)].Where(s => s.Item1 <= room.W && s.Item2 <= room.H)]; } }
+    public (int W, int H)[] Sizes { get { var room = Room(Monitor); return [.. ((ValueTuple<int, int>[])[(1024, 640), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3200, 1800)]).Where(s => s.Item1 <= room.W && s.Item2 <= room.H)]; } }
 
     /// <summary>Showing a picture waits for the monitor.</summary>
     bool waits;
