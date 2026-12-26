@@ -28,3 +28,17 @@ describe('two windows', () => {
     assert.deepEqual(Object.entries(loadProgress()).map(([id, b]) => [id, b.stars.medium, b.losses]), [['goblin', 3, 1], ['witch', 0, 1]]);
   });
 });
+
+describe('no room left', () => {
+  test('days in a row from before D-122 are not thrown away before they are written down', async () => {
+    const day = { moves: [], steps: 0, result: { points: 90, hits: 5, rounds: 9 } };
+    keep('jg-daily', { '2026-11-01': day, '2026-11-02': day, '2026-11-03': day });
+    full = true;
+    const page = (n: number) => import(`../src/dailysaves.ts?full${n}`) as Promise<typeof import('../src/dailysaves.ts')>;
+    assert.equal((await page(1)).dailyStreak().best, 3);
+    assert.ok(box.has('jg-daily'), 'the only place where they are');
+    full = false;
+    assert.equal((await page(2)).dailyStreak().best, 3);
+    assert.deepEqual([kept('jg-daily-played'), box.has('jg-daily')], [{ '2026-11-01': 3 }, false]);
+  });
+});
