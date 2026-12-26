@@ -43,6 +43,18 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern nint SDL_CreateWindow([MarshalAs(UnmanagedType.LPUTF8Str)] string title, int x, int y, int w, int h, uint flags);
     [DllImport(L)] public static extern void SDL_SetWindowMinimumSize(nint win, int w, int h);
     [DllImport(L)] public static extern int SDL_GetDisplayUsableBounds(int display, Rect* area);
+    // For the Settings; the last two are younger than the rest of SDL2 and may be missing.
+    [DllImport(L)] public static extern int SDL_GetNumVideoDisplays();
+    [DllImport(L)] public static extern int SDL_GetWindowDisplayIndex(nint win);
+    [DllImport(L)] public static extern nint SDL_GetDisplayName(int display);
+    [DllImport(L)] public static extern int SDL_GetDisplayBounds(int display, Rect* area);
+    /// <summary>Format, width, height, pictures per second, and a pointer.</summary>
+    [DllImport(L)] public static extern int SDL_GetCurrentDisplayMode(int display, int* mode);
+    [DllImport(L)] public static extern void SDL_SetWindowBordered(nint win, int on);
+    [DllImport(L)] public static extern void SDL_SetWindowPosition(nint win, int x, int y);
+    [DllImport(L)] public static extern void SDL_RestoreWindow(nint win);
+    [DllImport(L)] public static extern int SDL_RenderSetVSync(nint r, int on);
+    [DllImport(L)] public static extern int SDL_OpenURL([MarshalAs(UnmanagedType.LPUTF8Str)] string url);
     [DllImport(L)] public static extern void SDL_SetWindowSize(nint win, int w, int h);
     [DllImport(L)] public static extern void SDL_GetWindowSize(nint win, int* w, int* h);
     [DllImport(L)] public static extern void SDL_SetWindowIcon(nint win, nint surface);

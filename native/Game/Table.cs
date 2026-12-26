@@ -38,9 +38,8 @@ public sealed partial class Table : IScreen {
     readonly Wheel wheel = new();
     SideBet? bet;
     int? betOn, swordAt;
-    enum Menu { None, Main, Scores, Keys, Theme, Again, Leave, End }
+    enum Menu { None, Main, Scores, Keys, Again, Leave, End }
     Menu menu;
-    readonly Picker picker;
     (string Id, Tip[] Tips, float Cx, float Y)? tip;
     bool pinned;
     readonly List<string> moves = [];
@@ -51,7 +50,6 @@ public sealed partial class Table : IScreen {
     public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, Tutor? tutor = null, Net? net = null, RoadPlay? road = null) {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor, this.net) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor, net);
         this.road = road;
-        picker = new(app);
         now = ui.Now;
         coin = new(d);
         me = net?.Game?.You ?? Array.FindIndex(game.Players, p => p.Id == Battle.You);
@@ -104,7 +102,7 @@ public sealed partial class Table : IScreen {
         if (was is not null && g.Tricks.Count > was.Tricks.Count && !round) {
             bool end = g.Phase != Phase.Playing;
             var t = g.Tricks[^1];
-            int hold = Math.Max(end ? EndHold : TrickHold, Land - 60 + (app.Calm ? 0 : ShowMs(t.Cards[^1].Card)) + 80);
+            int hold = Math.Max((int)((end ? EndHold : TrickHold) * app.Prefs.Stay), Land - 60 + (app.Calm ? 0 : ShowMs(t.Cards[^1].Card)) + 80);
             done = new(t.Winner, Words.WhyWon(t.Cards, g.Trump.Suit), now + SaidAfter, now + hold, now + hold + (app.Calm ? 0 : SweepMs));
             if (t.Winner == me) app.Sound.Play("trick-won", hold - 300); // as the last character goes back in
             if (tutor is null) app.Sound.Play("sweep", hold, .7);
@@ -116,8 +114,9 @@ public sealed partial class Table : IScreen {
     /// <summary>How long a bot waits before it moves, so that people can follow (botDelay in shared-types).</summary>
     double Pause() => g.Phase switch {
         Phase.Duel => 700 + (g.Duel!.Tosses.Length > 0 ? 3700 : 4000),
-        Phase.Playing => 1100 + (g.Table.Count == 0 && g.Tricks.Count > 0 ? 2000 : 0), Phase.AdjustBids => 900,
-        _ => (g.Phase == Phase.Bidding ? 900 : 1000) + (g.Bids.All(b => b is null) ? 2400 : 0),
+        // After a trick they wait for its cards to go. How fast they think, and how long the cards stay, is chosen in the Settings.
+        Phase.Playing => 1100 * app.Prefs.Pace + (g.Table.Count == 0 && g.Tricks.Count > 0 ? Math.Max(500 + TrickHold * app.Prefs.Stay, app.Prefs.Stay < 1 && done is not null ? done.GoneAt - now : 0) : 0), Phase.AdjustBids => 900 * app.Prefs.Pace,
+        _ => (g.Phase == Phase.Bidding ? 900 : 1000) * app.Prefs.Pace + (g.Bids.All(b => b is null) ? 2400 : 0),
     };
     bool Over => fight?.Over ?? g.Phase == Phase.GameOver;
 
@@ -288,7 +287,7 @@ public sealed partial class Table : IScreen {
 
     void Shake() {
         double t = (now - shakeAt) / (strong ? 520 : 380);
-        if (app.Calm || t is < 0 or > 1) return;
+        if (app.Calm || !app.Prefs.Shake || t is < 0 or > 1) return;
         float k = (float)(1 - t) * (strong ? 9 : 5);
         (d.Dx, d.Dy) = (MathF.Sin((float)t * 40) * k, MathF.Cos((float)t * 53) * k * .7f);
     }

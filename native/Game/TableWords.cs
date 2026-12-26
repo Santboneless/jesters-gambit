@@ -465,12 +465,12 @@ public sealed partial class Table {
         if (!ui.Active) return;
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
-        if (tutor is null && ui.Pressed('s')) Open(Menu.Scores);
-        if (ui.Pressed('k')) Open(Menu.Keys);
-        if (road is not null && ui.Pressed('p') && PowerKey() is { } power) ui.Choose(power);
-        if (MayAgain && ui.Pressed('r')) Open(AsksAgain ? Menu.Again : Menu.None, again);
-        if (ui.Pressed('q')) Leave();
-        if (ui.Pressed('h')) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", AllRules(), d.W - 190, 76)); }
+        if (tutor is null && ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
+        if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
+        if (road is not null && ui.Pressed(Cmd.Power) && PowerKey() is { } power) ui.Choose(power);
+        if (MayAgain && ui.Pressed(Cmd.Again)) Open(AsksAgain ? Menu.Again : Menu.None, again);
+        if (ui.Pressed(Cmd.Leave)) Leave();
+        if (ui.Pressed(Cmd.Rules)) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", AllRules(), d.W - 190, 76)); }
         // A number chooses a bid or a card, Space or Enter plays it. Two digits typed quickly are one number.
         for (char c = '0'; c <= '9'; c++) {
             if (!ui.Pressed(c) && !ui.Pressed(0x40000059 + (c == '0' ? 9 : c - '1'))) continue;
@@ -504,35 +504,34 @@ public sealed partial class Table {
                 float y = b.Y + 24;
                 bool Line(string id, string label, string key, Desktop.Look look = Desktop.Look.Wood) { y += 54; return ui.Button(id, new(b.X, y - 54, b.W, 44), label, look, key: key.Length > 0 ? key : null); }
                 if (Line("resume", "Resume game", "Esc", Desktop.Look.Gold)) then = close;
-                if (MayAgain && Line("again", restart, "R")) then = () => Open(AsksAgain ? Menu.Again : Menu.None, again);
+                if (MayAgain && Line("again", restart, Shortcut.Cap(Cmd.Again))) then = () => Open(AsksAgain ? Menu.Again : Menu.None, again);
                 if (end && Line("end", "End the game for everybody", "")) then = () => Open(Menu.End);
-                if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
+                if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", Shortcut.Cap(Cmd.Leave))) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("theme", "icon/theme", "Theme", () => menu = Menu.Theme), ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", ui.Pad ? "Controller" : "Keyboard", () => menu = Menu.Keys) };
+                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); }) };
                 if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return)); })));
                 float w = (b.W - 8 * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++) {
                     var (id, icon, label, go) = tiles[i];
-                    if (ui.Button(id, new(b.X + i * (w + 8), y, w, 76), "", Desktop.Look.Paper, inside: (q, _) => { if (id == "keys" && ui.Pad) app.Controller.Four(Controller.Side.Bottom, q.Cx, q.Y + 26, 1.2f); else if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, id == "theme" ? 24 : 26), 1, id == "theme" ? White : Ink); d.Text(label, q.Cx, q.B - 18, d.Fit(label, q.W - 14, 17), Ink, .5f); })) then = go;
+                    if (ui.Button(id, new(b.X + i * (w + 8), y, w, 76), "", Desktop.Look.Paper, inside: (q, _) => { if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else SettingsPage.Gear(d, q.Cx, q.Y + 26, Ink); d.Text(label, q.Cx, q.B - 18, d.Fit(label, q.W - 14, 17), Ink, .5f); })) then = go;
                 }
                 app.CalmSwitch(b.X, y + 104);
                 ui.First("resume");
                 if (ui.Shut()) then = close;
-                if (MayAgain && ui.Pressed('r')) then = () => Open(AsksAgain ? Menu.Again : Menu.None, again);
-                if (ui.Pressed('q')) then = Leave;
-                if (tutor is null && ui.Pressed('s')) then = () => Open(Menu.Scores);
-                if (ui.Pressed('k')) then = () => Open(Menu.Keys);
+                if (MayAgain && ui.Pressed(Cmd.Again)) then = () => Open(AsksAgain ? Menu.Again : Menu.None, again);
+                if (ui.Pressed(Cmd.Leave)) then = Leave;
+                if (tutor is null && ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
+                if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
                 break;
             }
-            case Menu.Theme: picker.Show(close, () => menu = Menu.Main); break;
             case Menu.Scores: Sheet(close); break;
             case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null); break;
-            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, 'r', again, close); break;
-            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, 'r', again, close); break;
+            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Shortcut.Of(Cmd.Again), again, close); break;
+            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Shortcut.Of(Cmd.Again), again, close); break;
             case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
-            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", 'q', net.Leave, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", 'q', app.Home, close); break;
+            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Shortcut.Of(Cmd.Leave), net.Leave, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
         }
     }
 
@@ -581,6 +580,6 @@ public sealed partial class Table {
         }
         if (ui.Button("resume", Box.Mid(b.Cx, b.B - 12, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
         ui.First("resume");
-        if (ui.Shut() || ui.Pressed('s')) then = close;
+        if (ui.Shut() || ui.Pressed(Cmd.Scores)) then = close;
     }
 }

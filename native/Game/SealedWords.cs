@@ -293,11 +293,11 @@ public sealed partial class SealedTable {
         if (!ui.Active) return;
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
-        if (ui.Pressed('s')) Open(Menu.Scores);
-        if (ui.Pressed('k')) Open(Menu.Keys);
-        if (ui.Pressed('r')) Again();
-        if (ui.Pressed('q')) Leave();
-        if (ui.Pressed('h')) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", Rules_(v.Config.Start), d.W - 190, 76, false)); }
+        if (ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
+        if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
+        if (ui.Pressed(Cmd.Again)) Again();
+        if (ui.Pressed(Cmd.Leave)) Leave();
+        if (ui.Pressed(Cmd.Rules)) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", Rules_(v.Config.Start), d.W - 190, 76, false)); }
         // A number chooses a colour to take a seal of, a card, or the seal to give back; Space or Enter does it. Two digits typed quickly are one number.
         for (char c = '0'; c <= '9'; c++) {
             if (!ui.Pressed(c) && !ui.Pressed(0x40000059 + (c == '0' ? 9 : c - '1'))) continue;
@@ -312,9 +312,8 @@ public sealed partial class SealedTable {
     }
 
     // ---- the menu -------------------------------------------------------------------------------------
-    enum Menu { None, Main, Scores, Keys, Theme, Again, Leave }
+    enum Menu { None, Main, Scores, Keys, Again, Leave }
     Menu menu;
-    readonly Picker picker;
     void Open(Menu m) { (pinned, tip) = (false, null); menu = m; }
     /// <summary>Both ask first while the game goes on.</summary>
     void Again() { if (Over) again(); else Open(Menu.Again); }
@@ -328,36 +327,34 @@ public sealed partial class SealedTable {
                 var b = ui.Panel(430, 428, "Menu");
                 d.Text("Sealed Fate, solo vs bots", b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
-                foreach (var (id, label, key, go) in ((string, string, string, Action)[])[("resume", "Resume game", "Esc", close), ("again", "New game", "R", Again), ("leave", "Main menu", "Q", Leave)]) {
+                foreach (var (id, label, key, go) in ((string, string, string, Action)[])[("resume", "Resume game", "Esc", close), ("again", "New game", Shortcut.Cap(Cmd.Again), Again), ("leave", "Main menu", Shortcut.Cap(Cmd.Leave), Leave)]) {
                     if (ui.Button(id, new(b.X, y, b.W, 44), label, id == "resume" ? Desktop.Look.Gold : Desktop.Look.Wood, key: key)) then = go;
                     y += 54;
                 }
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                (string Id, string Icon, string Label, Action Go)[] tiles = [("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); }), ("theme", "icon/theme", "Theme", () => menu = Menu.Theme),
-                    ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", ui.Pad ? "Controller" : "Keyboard", () => menu = Menu.Keys)];
+                (string Id, string Icon, string Label, Action Go)[] tiles = [("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); }), ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); })];
                 float w = (b.W - 8 * (tiles.Length - 1)) / tiles.Length;
                 for (int i = 0; i < tiles.Length; i++) {
                     var (id, icon, label, go) = tiles[i];
                     if (ui.Button(id, new(b.X + i * (w + 8), y, w, 76), "", Desktop.Look.Paper, inside: (q, _) => {
-                        if (id == "keys" && ui.Pad) app.Controller.Four(Controller.Side.Bottom, q.Cx, q.Y + 26, 1.2f); else if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else d.Put(icon, Box.Mid(q.Cx, q.Y + 26, 26, id == "theme" ? 24 : 26), 1, id == "theme" ? Draw.White : Ink);
+                        if (icon == "?") d.Text(icon, q.Cx, q.Y + 27, 34, Ink, .5f); else SettingsPage.Gear(d, q.Cx, q.Y + 26, Ink);
                         d.Text(label, q.Cx, q.B - 18, d.Fit(label, q.W - 14, 17), Ink, .5f);
                     })) then = go;
                 }
                 app.CalmSwitch(b.X, y + 104);
                 ui.First("resume");
                 if (ui.Shut()) then = close;
-                if (ui.Pressed('r')) then = Again;
-                if (ui.Pressed('q')) then = Leave;
-                if (ui.Pressed('s')) then = () => Open(Menu.Scores);
-                if (ui.Pressed('k')) then = () => Open(Menu.Keys);
+                if (ui.Pressed(Cmd.Again)) then = Again;
+                if (ui.Pressed(Cmd.Leave)) then = Leave;
+                if (ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
+                if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
                 break;
             }
-            case Menu.Theme: picker.Show(close, () => menu = Menu.Main); break;
             case Menu.Scores: Sheet(close); break;
             case Menu.Keys: app.KeyList("New game", close, false); break;
-            case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", 'r', again, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", 'q', app.Home, close); break;
+            case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", Shortcut.Of(Cmd.Again), again, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
         }
     }
 
@@ -395,7 +392,7 @@ public sealed partial class SealedTable {
         }
         if (ui.Button("resume", Box.Mid(b.Cx, b.B - 12, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
         ui.First("resume");
-        if (ui.Shut() || ui.Pressed('s')) then = close;
+        if (ui.Shut() || ui.Pressed(Cmd.Scores)) then = close;
     }
 }
 

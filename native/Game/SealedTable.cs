@@ -53,7 +53,6 @@ public sealed partial class SealedTable : IScreen {
     /// <summary>`again`: starts the same game afresh.</summary>
     public SealedTable(App app, SealedGame game, Action again) {
         (this.app, d, ui, this.again) = (app, app.Draw, app.Ui, again);
-        picker = new(app);
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
         pointsWere = new int[game.Seats];
         Take(game);
@@ -85,14 +84,14 @@ public sealed partial class SealedTable : IScreen {
             app.Sound.Play("shuffle");
             for (int i = 0; i < 6; i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
             herald = ($"Round {v.Round}", $"{SealedGame.Cards} cards each", now, 1700);
-            botAt = now + 2600;
+            botAt = now + 1700 + 900 * app.Prefs.Pace;
             return;
         }
         if (!ReferenceEquals(v.LastTrick, old.LastTrick)) {
             // A trick is complete. Its winner may have to choose a seal: until then the cards stay, the choice is about them.
             var t = v.LastTrick!;
             bool end = v.Turn is null, choosing = v.Phase == SealedPhase.GiveBack;
-            int hold = Math.Max(end ? EndHold : TrickHold, Land - 60 + (app.Calm ? 0 : ShowMs(t.Cards[^1].Card)) + 80);
+            int hold = Math.Max((int)((end ? EndHold : TrickHold) * app.Prefs.Stay), Land - 60 + (app.Calm ? 0 : ShowMs(t.Cards[^1].Card)) + 80);
             before = old;
             Ends(new(t.Winner, now + SaidAfter, choosing ? double.PositiveInfinity : now + hold));
             if (t.Winner == me) app.Sound.Play("trick-won", hold - 300);
@@ -101,7 +100,7 @@ public sealed partial class SealedTable : IScreen {
             Changed(old, now);
             Ends(done! with { SweepAt = Math.Max(now + FlyMs + 250, done.SaidAt + 500) });
         } else if (old.Phase == SealedPhase.Predict) Changed(old, now);
-        botAt = v.Phase switch { SealedPhase.Predict => now + 900, SealedPhase.GiveBack => done!.SaidAt + 1100, _ => Math.Max(now + 1100, done is null || trick.Count == 0 ? 0 : done.GoneAt + 700) };
+        botAt = v.Phase switch { SealedPhase.Predict => now + 900 * app.Prefs.Pace, SealedPhase.GiveBack => done!.SaidAt + 1100 * app.Prefs.Pace, _ => Math.Max(now + 1100 * app.Prefs.Pace, done is null || trick.Count == 0 ? 0 : done.GoneAt + 700 * app.Prefs.Pace) };
     }
     void Ends(Finished f) {
         done = f;
@@ -230,7 +229,7 @@ public sealed partial class SealedTable : IScreen {
     }
     void Shake() {
         double t = (now - shakeAt) / (strong ? 520 : 380);
-        if (app.Calm || t is < 0 or > 1) return;
+        if (app.Calm || !app.Prefs.Shake || t is < 0 or > 1) return;
         float k = (float)(1 - t) * (strong ? 9 : 5);
         (d.Dx, d.Dy) = (MathF.Sin((float)t * 40) * k, MathF.Cos((float)t * 53) * k * .7f);
     }
