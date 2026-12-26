@@ -129,6 +129,7 @@ public sealed class Fight {
         d.Sheet(face, "#2a2030", 3, 0);
         d.Portrait(Story.CardOf(Boss), face.Grow(-3));
         // What it says, beside its seat.
+        if (road is { Betting: true }) return; // the coin has the stage
         double since = now - sayAt;
         if (since < 0 || (since > 4600 && !Over)) return;
         const float size = 19;
