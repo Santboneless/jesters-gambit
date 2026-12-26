@@ -47,8 +47,8 @@ function plays(a: Table | null, b: Table, n: Names, won: (id: string) => string,
   return out;
 }
 
-/** What has happened between two views; without one before (a new game, or the page was loaded again), how things stand. */
-export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = false): string {
+/** What has happened between two views; without one before (a new game, or the page was loaded again), how things stand. `draw`: a battle has no first place. */
+export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = false, draw = ''): string {
   const out: string[] = [];
   const old = a?.round === b.round ? a : null;
   const trump = b.trump.eachTrickLead ? "Each trick's first colour is trump." : b.trump.suit ? `Trump: ${n.suit[b.trump.suit]}.` : 'No trump.';
@@ -56,7 +56,10 @@ export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = fa
     if (old) out.push(...plays(old, b, n, trickWon(b)));
     if (b.duel && (b.phase === 'duel' || old?.phase === 'duel')) {
       const verbs = (ids: string[]) => (ids.length > 1 || ids[0] === b.you ? 'are' : 'is');
-      if (old?.phase !== 'duel') out.push(`A tie for first place between ${and(b.duel.players.map((id) => within(b, id)))}: the coin decides.`);
+      if (old?.phase !== 'duel') {
+        const all = and(b.duel.players.map((id) => within(b, id)));
+        out.push(draw ? `${draw} between ${all}.` : `A tie for first place between ${all}: the coin decides.`);
+      }
       else for (const t of b.duel.tosses.slice(old.duel!.tosses.length)) {
         const lost = t.call === t.result ? t.others : t.callers;
         out.push(`${who(b, t.callers[0]!)} ${verb(who(b, t.callers[0]!), 'calls', 'call')} ${t.call}, and it is ${t.result}: ${and(lost.map((id) => within(b, id)))} ${verbs(lost)} out.`);

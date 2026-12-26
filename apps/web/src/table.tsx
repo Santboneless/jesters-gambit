@@ -518,7 +518,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
               sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a coin toss' : ''}` : 'Scores are in'}
               look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
-          {verdict?.note}
+          {view.phase !== 'duel' && verdict?.note}
           {verdict && <NewAchievements {...news} />}
           {endless && view.phase !== 'duel' && resultNote}
           <RoundSummary view={view}>
@@ -663,7 +663,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
-        notBid={forbiddenBid} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
+        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
     </div>
   );
 }

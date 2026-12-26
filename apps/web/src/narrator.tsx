@@ -21,7 +21,7 @@ const KEPT = 12;
  * `ready`: you can make your move now (nothing is being dealt or held any more). `ended`: the results are on the screen.
  * `quiet`: somebody explains the table (lessons), so only what happens is said, not what to do. `notBid`: not allowed.
  */
-export function Narrator({ view, ready, ended, quiet = false, replay = false, notBid = null, verdict, more = '' }: {
+export function Narrator({ view, ready, ended, quiet = false, replay = false, notBid = null, draw, verdict, more = '' }: {
   view: PlayerView | ExtremeView;
   ready: boolean;
   ended: boolean;
@@ -29,6 +29,8 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
   /** A trick is shown again: your own card is said too, because you didn't just press it. */
   replay?: boolean;
   notBid?: number | null;
+  /** A battle that ended in a draw: what the coin decides there, instead of first place. */
+  draw?: string | undefined;
   verdict?: { title: string; sub: string } | null;
   /** Said with the results: a boss's life, new achievements. */
   more?: string;
@@ -36,8 +38,8 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
   const [lines, setLines] = useState<{ id: number; text: string }[]>([]);
   const id = useRef(0);
   const say = useRef((text: string) => { if (text) setLines((all) => [...all.slice(1 - KEPT), { id: ++id.current, text }]); }).current;
-  const now = useRef({ view, notBid, verdict, more });
-  now.current = { view, notBid, verdict, more };
+  const now = useRef({ view, notBid, draw, verdict, more });
+  now.current = { view, notBid, draw, verdict, more };
   const at = view.kind === 'extreme'
     ? `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${view.players.map((p) => p.tricksWon).join()}`
     : `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${view.players.map((p) => p.tricksWon).join()}|${view.adjust?.index ?? ''}|${view.duel?.tosses.length ?? ''}`;
@@ -48,7 +50,7 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
     const t = setTimeout(() => {
       const [a, b] = [before.current, now.current.view];
       before.current = b;
-      say(b.kind === 'extreme' ? sealsHappened(a as ExtremeView | null, b, names()) : happened(a as PlayerView | null, b, names(), replay));
+      say(b.kind === 'extreme' ? sealsHappened(a as ExtremeView | null, b, names()) : happened(a as PlayerView | null, b, names(), replay, now.current.draw));
     }, before.current ? 0 : AFTER_FOCUS_MS);
     return () => clearTimeout(t);
   }, [at, say, replay]);
