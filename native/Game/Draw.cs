@@ -171,7 +171,9 @@ public sealed unsafe partial class Draw(nint r) {
     /// <summary>A small picture; made smaller than it is, it is smoothed, so that no row of it disappears.</summary>
     public void Put(string name, Box b, double a = 1, Color? tone = null, double turn = 0) {
         var p = Pic(name);
-        SDL_SetTextureScaleMode(p.T, b.W * zoom * K < p.W ? 1 : 0);
+        int mode = b.W * zoom * K < p.W ? 1 : 0, was;
+        SDL_GetTextureScaleMode(p.T, &was);
+        if (was != mode) { SDL_RenderFlush(R); SDL_SetTextureScaleMode(p.T, mode); } // the same picture small and large at once: what waits to be drawn keeps its own way
         Put(p, b, a, tone, turn);
     }
     /// <summary>A pattern, `size` units to a tile.</summary>

@@ -257,7 +257,7 @@ public sealed class RoadChoose : RoadPage {
     void Offers(Box all, bool treasure) {
         float gap = treasure ? 30 : 22, w = (all.W - 2 * gap - (treasure ? 12 : 0)) / 3, name = 42, pad = 11;
         // As much room for the thing as the words leave; one size for all three.
-        float big = 26, words = offer.Max(o => Words(o, 0, 0, w - 32, big, false)) + 2 * pad, tall = Math.Min(all.H - 6, words + name + 48 * 4.4f), room = tall - words - name;
+        float big = 26, words = offer.Max(o => Words(o, 0, 0, w - 32, big, false)) + 2 * pad, tall = Math.Min(all.H - 6, words + name + 48 * 4.8f), room = tall - words - name;
         if (room < 48 * 2) { big = 22; words = offer.Max(o => Words(o, 0, 0, w - 32, big, false)) + 2 * pad; room = tall - words - name; }
         double now = Ui.Now - start;
         string? on = null;
