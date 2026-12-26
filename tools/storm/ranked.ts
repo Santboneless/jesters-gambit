@@ -292,12 +292,13 @@ async function storm(): Promise<void> {
   let finish = false;
   const NAMES = ['Sam', 'sam', 'Sam 2', 'Ana', 'Ana', 'Ben', 'A name of 20 letters', '👩‍👩‍👧‍👦 Kim', 'Bot', 'Gnome Gus'];
 
-  /** Matches that nobody saw end: read from the server's own file, once their people are free again. */
-  const fromFile = (code: string) => {
-    const r = server.file('rooms')?.rooms.find((x: Any) => x.code === code);
-    if (!r?.ranked?.results) return;
+  /** Matches that nobody saw end, read from the server's own file: all that are over, oldest first, before anything newer is worked out. */
+  const fromFile = (except = '') => {
+    for (const r of server.file('rooms')?.rooms ?? []) if (r.ranked?.results && r.gameId !== except && !ledger.matches.has(r.gameId)) enter(r);
+  };
+  const enter = (r: Any) => {
     const table = r.seats.map((s: Any): Finish => ({ id: s.id, key: keys.get(s.id) ?? null, bot: s.bot ? r.ranked.ratings[s.id] : null, score: r.game.scores[s.id], absent: absent(s.id, s.standIn) }));
-    for (const s of table) if (must.has(s.id) && must.get(s.id) !== s.absent) ledger.fault(`${code}: ${s.id} should ${must.get(s.id) ? '' : 'not '}be last for being away`);
+    for (const s of table) if (must.has(s.id) && must.get(s.id) !== s.absent) ledger.fault(`${r.code}: ${s.id} should ${must.get(s.id) ? '' : 'not '}be last for being away`);
     ledger.settle(r.gameId, table, r.game.duel?.winner ?? null, r.ranked.results);
   };
 
@@ -310,8 +311,6 @@ async function storm(): Promise<void> {
     let stepAt = { key: '', at: 0, who: '' };
     line.heard.push((m) => {
       if (m.t === 'joined') {
-        // The match before this one ended without them: into the ledger with it, before the next one is.
-        if (!codes.has(m.code)) for (const c of codes) fromFile(c);
         keys.set(m.playerId, line.key);
         codes.add(m.code);
       }
@@ -322,6 +321,7 @@ async function storm(): Promise<void> {
         if (stepAt.key !== m.step) stepAt = { key: m.step, at: t, who: `${line.code} ${m.step}` };
       }
       if (m.t === 'room' && m.room.ranked?.results && line.over) {
+        if (!ledger.matches.has(line.game!.gameId)) fromFile(line.game!.gameId);
         const standIn = new Set(m.room.players.filter((p: Any) => absent(p.id, standIns.get(p.id) ?? false)).map((p: Any) => p.id as string));
         for (const p of m.room.players) if (must.has(p.id) && must.get(p.id) !== standIn.has(p.id)) ledger.fault(`${line.code}: ${p.name} should ${must.get(p.id) ? '' : 'not '}be last for being away`);
         ledger.settle(line.game!.gameId, finishOf(line, keys, standIn), line.view!.duel?.winner ?? null, m.room.ranked.results);
@@ -413,7 +413,13 @@ async function storm(): Promise<void> {
 
       // 3. What the server says about them now.
       if (line.token) { line.send({ t: 'leave' }); await line.until(() => line.token === null, 10_000); line.token = null; }
-      for (const c of codes) fromFile(c);
+      // "Over" is on the disk a moment before "rated", and a file that is being read can't be replaced: up to ten seconds.
+      for (let i = 0; i < 100; i++) {
+        const mine = (server.file('rooms')?.rooms ?? []).filter((x: Any) => codes.has(x.code));
+        if (mine.every((x: Any) => x.ranked?.results || x.game?.phase !== 'gameOver')) break;
+        await new Promise((r) => setTimeout(r, 100));
+      }
+      fromFile();
       codes.clear();
       await back();
       const r = await line.rank();
@@ -453,7 +459,7 @@ async function storm(): Promise<void> {
   await server.kill();
 
   const top = (xs: number[]) => (xs.length ? Math.round(Math.max(...xs) / 1000) : 0);
-  const errors = server.log.match(/error (in|handling)[^\n]*|bot move failed[^\n]*|damaged[^\n]*|could not[^\n]*/g) ?? [];
+  const errors = server.log.match(/error (in|handling)[^\n]*|bot move failed[^\n]*|damaged[^\n]*|could not (?!save rooms)[^\n]*/g) ?? [];
   console.log(JSON.stringify({
     matches: ledger.matches.size, withBots: ledger.withBots, withSomebodyAbsent: ledger.absents, withSharedPlaces: ledger.ties, awayOnlyForTheCoin: onlyTheCoin, restarts, seconds: Math.round((Date.now() - started) / 1000), kinds,
     sums: { matches: ledger.sums.length, largest: Math.max(0, ...ledger.sums.map((s) => Math.abs(s.sum))), tooLarge: ledger.sums.filter((s) => Math.abs(s.sum) > s.allowed).length },
