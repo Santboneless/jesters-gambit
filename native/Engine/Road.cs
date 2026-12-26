@@ -329,7 +329,8 @@ public sealed partial class Game {
         if ((Lowest(hand.Where(c => !Hidden[YourSeat].Contains(c)), Trump.Suit) ?? Lowest(hand, Trump.Suit)) is not { } low) return this; // nothing but Sorcerers: there is no low card
         var g = Copy();
         // Without a trump: the colour you hold most of (of two, the one with the higher cards).
-        var suit = Trump.Suit ?? hand.Where(c => c.IsNumber && c != low).GroupBy(c => c.Suit).Select(s => ((Suit?)s.Key, Sum: s.Sum(c => 100 + c.Rank))).DefaultIfEmpty((null, 0)).MaxBy(s => s.Sum).Item1 ?? (low.IsNumber ? low.Suit : Suit.Hearts);
+        Suit suit = Trump.Suit ?? (low.IsNumber ? low.Suit : Suit.Hearts);
+        if (Trump.Suit is null && hand.Any(c => c.IsNumber && c != low)) suit = hand.Where(c => c.IsNumber && c != low).GroupBy(c => c.Suit).MaxBy(s => s.Sum(c => 100 + c.Rank))!.Key;
         g.Hands[YourSeat] = [.. hand.Select(c => c == low ? Card.Crown(suit, Config.Deck.MaxRank + 1) : c)];
         if (Trump.Suit is null) g.Trump = Trump with { Suit = suit, LeadColour = false };
         g.Unhide();
