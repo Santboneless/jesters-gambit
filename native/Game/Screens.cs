@@ -151,6 +151,7 @@ public sealed class Solo(App app) : Page(app) {
     readonly Picker picker = new(app);
     bool themes;
     readonly DailyPanel daily = new(app);
+    readonly WeeklyPanel weekly = new(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     protected override void Inside() {
         Head("Solo", "You against computer players, whenever you like.");
@@ -160,7 +161,8 @@ public sealed class Solo(App app) : Page(app) {
         var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
         Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
         Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
-        if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
+        if (daily.Show(new(X, Top + 398, Wide, 90))) Then = () => DailyDeal.Open(App);
+        if (weekly.Show(new(X, Top + 496, Wide, 90))) Then = () => WeeklyChallenge.Open(App);
         Ui.First("story");
         if (Ui.Button("stats", new(X + Wide - 160, Top, 160, 44), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
@@ -172,13 +174,13 @@ public sealed class Solo(App app) : Page(app) {
         if (themes) picker.Show(() => themes = false);
     }
     void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
-        var b = new Box(x, Top + 84, 408, 384);
+        var b = new Box(x, Top + 76, 408, 314);
         D.Sheet(b, Light);
         D.Text(name, x + 19, b.Y + 35, 28, Ink);
-        D.Fan(cards, b.Cx, b.Y + 124, .53f);
-        D.Para(about, x + 19, b.Y + 198, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 266, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
-        Press(id, new(x + 19, b.B - 70, 370, 52), label, go, Desktop.Look.Gold, 22);
+        D.Fan(cards, b.Cx, b.Y + 98, .36f);
+        D.Para(about, x + 19, b.Y + 149, 370, 20, Ink, 1.05f);
+        D.Para(note, x + 19, b.Y + 213, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
+        Press(id, new(x + 19, b.B - 63, 370, 50), label, go, Desktop.Look.Gold, 22);
     }
 }
 

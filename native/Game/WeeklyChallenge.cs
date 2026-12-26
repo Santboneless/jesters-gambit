@@ -69,7 +69,7 @@ public sealed class WeeklyChallenge : DailyDeal {
 
     // ---- the result -----------------------------------------------------------------------------------
     const float line = 23, sheet = 4 * line + 14;
-    public override float EndRoom => (counts ? 0 : 28) + (Result is null ? 0 : sheet + 6) + (daily.Date == Weekly.MondayOf(app.Today()) ? 0 : 52);
+    public override float EndRoom => (counts ? 0 : 28) + (Result is null ? 0 : sheet + 12);
     Game? first;
     /// <summary>The game that counted: after one for fun, the text is still about that.</summary>
     Game Counted => first ??= counts ? daily.Game : Weekly.Resume(daily.Date, app.Save.Name, Kept.GetValueOrDefault(daily.Date)).Game;
@@ -82,7 +82,7 @@ public sealed class WeeklyChallenge : DailyDeal {
             var lines = text.Split('\n');
             lines[^1] = Weekly.Bids(r);
             float marks = known is null ? 0 : known.History.Count * 21 + 5, w = Math.Max(lines.SkipLast(1).Max(l => d.Width(l, 19)), marks + d.Width(lines[^1], 19)) + 34;
-            f.Add(w, sheet, (x, y) => {
+            f.Add(w, sheet + 6, (x, y) => {
                 d.Fill(x, y, w, sheet, Light);
                 d.Fill(x, y, 6, sheet, Gold);
                 for (int i = 0; i < lines.Length; i++) d.Text(lines[i], x + 20 + (i == lines.Length - 1 ? marks : 0), y + 7 + (i + .5f) * line, 19, Ink);
