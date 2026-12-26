@@ -161,7 +161,7 @@
   .side-bet .sb-row { grid-column: 2; }
   /* What the others bid and hold stays in sight above the question: short names, and once somebody is chosen, only that one and the
      numbers, in one line. "No bet" leads back to the others. */
-  .side-bet .sb-full { display: none; } .side-bet .sb-short { display: inline; }
+  .bet-target > span { display: none; } .bet-target::after { content: attr(data-short); }
   .table.game:not(.has-coach) .side-bet { display: flex; flex-flow: row wrap; justify-content: center; align-items: center; gap: 4px 6px; }
   .table.game:not(.has-coach) .side-bet .sb-title { padding: 0 4px 0 0; }
   .table.game:not(.has-coach) .action-main:has(> .side-bet):has(> .bids > :nth-child(12)) > :is(h2, .bids) { grid-column: 1 / -1; justify-self: center; } /* the bids in one line */

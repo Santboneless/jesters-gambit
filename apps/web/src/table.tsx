@@ -940,7 +940,7 @@ function SideBetPicker({ view, actor, bet, setBet, goal }: {
         {others.map((p) => (
           <button key={p.id} className={`sb-btn ${bet?.target === p.id ? 'on' : goal?.target === p.id ? 'pointed' : ''}`} aria-pressed={bet?.target === p.id}
             aria-label={p.name} onClick={() => setBet({ target: p.id, tricks: null })}>
-            <span className="sb-full">{p.name}</span><span className="sb-short">{shortName(p.name)}</span>
+            <span className="bet-target" data-short={shortName(p.name)}><span>{p.name}</span></span>
           </button>
         ))}
       </div>
