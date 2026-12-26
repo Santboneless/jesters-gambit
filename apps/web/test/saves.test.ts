@@ -17,6 +17,9 @@ const keep = (key: string, value: unknown) => void box.set(key, JSON.stringify(v
 beforeEach(() => { box.clear(); full = false; });
 
 const { loadProgress, record } = await import('../src/story.ts');
+const { NOTHING, giveUp, loadRuns, readRuns, saveRuns, startOver, startRun } = await import('../src/road.ts');
+const { countNow, clearStats, loadStats } = await import('../src/stats.ts');
+const { update } = await import('../src/achieved.ts');
 
 describe('two windows', () => {
   test('story mode: what was fought in the other one stays', () => {
@@ -61,4 +64,55 @@ describe('damaged', () => {
       assert.equal(chosenLook(), 'medieval', bad);
     }
   });
+});
+
+describe('from a newer version, opened by this one', () => {
+  test('story mode: its bosses and its difficulties stay', () => {
+    keep('jg-bosses', { goblin: { stars: { easy: 2, nightmare: 3 }, losses: 1, met: true }, vampire: { stars: { hard: 1 }, losses: 4 } });
+    record('goblin', 'easy', 3);
+    record('witch', 'easy', 0);
+    const all = kept('jg-bosses') as Record<string, { stars: Record<string, number>; losses: number }>;
+    assert.deepEqual([all['goblin']!.stars['easy'], all['goblin']!.stars['nightmare'], all['witch']!.losses], [3, 3, 1]);
+    assert.deepEqual(all['vampire'], { stars: { hard: 1 }, losses: 4 });
+    assert.deepEqual(Object.keys(loadProgress()), ['goblin', 'witch']);
+  });
+  test('statistics and achievements: what it counts stays', () => {
+    keep('jg-stats', { bots: { games: 2, wins: 1, bids: [], bestRound: 30, bestGame: 60 }, ghosts: { games: 7 }, row: 1, longestRow: 1, counted: [] });
+    countNow({ id: 'g', against: 'bots', you: 'you', config: {}, won: true, history: [{ round: 1, dealer: 'x', trumpSuit: null, bids: { you: 1, x: 0 }, tricksWon: { you: 1, x: 0 }, scoreDelta: { you: 30, x: 20 }, totals: { you: 30, x: 20 } }] });
+    assert.equal(loadStats().bots.games, 3);
+    clearStats();
+    assert.deepEqual([loadStats().bots.games, (kept('jg-stats') as Record<string, unknown>)['ghosts']], [0, { games: 7 }]);
+    keep('jg-achievements', { have: { later: 'g9' }, modes: ['chess', 'chaos'], shown: 4 });
+    update((a) => ({ have: { ...a.have, win: 'g' }, modes: ['teams', ...a.modes] }));
+    assert.deepEqual(kept('jg-achievements'), { have: { later: 'g9', win: 'g' }, modes: ['teams', 'chaos', 'chess'], shown: 4 });
+  });
+  test('the Road: its best stays, and a run on a road that is not known here waits', () => {
+    const theirs = { ...startRun(NOTHING, 5, 9, 'easy'), level: 'endless', bosses: 21 };
+    keep('jg-road', { run: theirs, best: { easy: { bosses: 2, damage: 9 }, endless: { bosses: 30, damage: 1 } }, last: null });
+    assert.equal(loadRuns().run, null, 'not taken for another road');
+    // A run of this version comes, goes on and ends in between.
+    saveRuns({ ...loadRuns(), run: startRun(loadRuns(), 6, 1, 'easy') });
+    saveRuns(startOver(loadRuns(), 7, 2, 'hard'));
+    saveRuns(giveUp(loadRuns()));
+    assert.deepEqual(kept('jg-road'), { run: null, best: { easy: { bosses: 2, damage: 9 }, endless: { bosses: 30, damage: 1 } }, last: null, waiting: theirs });
+    // As the newer version will find it, which knows that road: it goes on, and doesn't wait any more.
+    const known = { ...theirs, level: 'hard', bosses: 3, picked: 3 };
+    keep('jg-road', { ...(kept('jg-road') as object), waiting: known });
+    assert.deepEqual(loadRuns().run, known);
+    saveRuns(loadRuns());
+    assert.deepEqual([(kept('jg-road') as { run: unknown }).run, 'waiting' in (kept('jg-road') as object)], [known, false]);
+  });
+  test('what was saved before there were four roads is written anew, not kept beside it', () => {
+    keep('jg-road', { run: null, best: { bosses: 4, damage: 500 }, last: null });
+    saveRuns(loadRuns());
+    assert.deepEqual(kept('jg-road'), { run: null, best: { medium: { bosses: 4, damage: 500 } }, last: null });
+  });
+});
+
+test('a run whose number was damaged leaves room for the next one', () => {
+  for (const began of [Number.MAX_SAFE_INTEGER, 1e300, -1]) {
+    const saved = readRuns(JSON.stringify({ ...NOTHING, run: { ...startRun(NOTHING, 1, 1, 'easy'), began }, last: { bosses: 1, damage: 5, began, level: 'easy' } }));
+    const next = startOver(saved, 1_766_700_000_000, 2, 'easy');
+    assert.deepEqual(readRuns(JSON.stringify(next)).run, next.run, String(began));
+  }
 });

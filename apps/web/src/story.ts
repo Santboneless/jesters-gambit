@@ -2,6 +2,7 @@
 // Apart from the screens, because the solo page shows it too and must not load the whole mode for that (D-107).
 import { BOSSES, DIFFICULTIES } from '@wizard/game-engine';
 import type { Boss, BossId, Card, Difficulty } from '@wizard/game-engine';
+import { asWritten, bag, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 
 /** After this many lost battles against a boss the next one opens anyway: nobody gets stuck. */
@@ -35,7 +36,9 @@ export function record(id: BossId, level: Difficulty, stars: number): Progress {
   const p = loadProgress();
   const was = p[id] ?? { stars: {}, losses: 0 };
   const next = { ...p, [id]: { stars: { ...was.stars, [level]: Math.max(was.stars[level] ?? 0, stars) }, losses: was.losses + (stars ? 0 : 1) } };
-  storage.set(KEY, JSON.stringify(next));
+  const there = asWritten(KEY);
+  const whole = Object.entries(next).map(([boss, r]) => { const was = bag(there[boss]); return [boss, withRest(was, { ...r, stars: withRest(was['stars'], r.stars) })]; });
+  storage.set(KEY, JSON.stringify(withRest(there, Object.fromEntries(whole) as object)));
   return next;
 }
 /** Beaten at any difficulty. */

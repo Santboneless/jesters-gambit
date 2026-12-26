@@ -12,6 +12,7 @@ import {
 import type { Boss, BossId, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
+import { asWritten, bag, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 
 /** How many bosses there are on this road, the last one included. */
@@ -229,6 +230,8 @@ export function withFight(saved: Saved, f: Fight): Saved {
 }
 
 const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
+/** No clock goes further (the last day of `Date`), and after it there has to be room for the next run. */
+const isBegan = (v: unknown): v is number => whole(v) && v <= 8.64e15;
 const object = (v: unknown) => (typeof v === 'object' && v ? (v as Record<string, unknown>) : {});
 /** Before there were four roads there was one, with ten bosses: that counts as today's medium. */
 const readLevel = (v: unknown): RoadLevel => DIFFICULTIES.find((d) => d === v) ?? 'medium';
@@ -236,12 +239,15 @@ function readScore(v: unknown, level: RoadLevel): Score | null {
   const { bosses, damage } = object(v);
   return whole(bosses) && whole(damage) ? { bosses: Math.min(bosses, lengthOf(level)), damage } : null;
 }
+/** A run on a road that only a newer version knows. */
+const isNewer = (v: unknown): boolean => { const { level } = bag(v); return typeof level === 'string' && !(DIFFICULTIES as readonly string[]).includes(level); };
 function readRun(v: unknown): Run | null {
+  if (isNewer(v)) return null;
   const r = object(v);
   const old = r['level'] === undefined;
   const level = readLevel(r['level']);
   const score = readScore(r, level);
-  if (!score || !whole(r['began']) || !whole(r['seed'])) return null;
+  if (!score || !isBegan(r['began']) || !whole(r['seed'])) return null;
   // Nine of the ten were beaten: only the last one was left, and so it is here.
   if (score.bosses >= lengthOf(level)) { if (!old) return null; score.bosses = lengthOf(level) - 1; }
   const kit = (Array.isArray(r['kit']) ? r['kit'] : []).filter((k): k is KeepsakeId => (KEEPSAKE_IDS as readonly unknown[]).includes(k)).filter((k, i, all) => howMany(all.slice(0, i), k) < mostOf(k));
@@ -267,7 +273,7 @@ export function readRuns(raw: string | null): Saved {
     const score = readScore(object(all['best'])[d], d) ?? (d === 'medium' ? readScore(all['best'], d) : null);
     if (score) best[d] = score;
   }
-  return { run: readRun(all['run']), best, last: last && whole(began) ? { ...last, began, level: readLevel(level) } : null };
+  return { run: readRun(all['run']) ?? readRun(all['waiting']), best, last: last && isBegan(began) ? { ...last, began, level: readLevel(level) } : null };
 }
 
 /** "3 of 9 bosses, 412 damage" */
@@ -277,7 +283,14 @@ const KEY = 'jg-road';
 /** The boss run that was here before: its best counts for the achievements. */
 const OLD_KEY = 'jg-bossrun';
 export const loadRuns = (): Saved => readRuns(storage.get(KEY));
-export const saveRuns = (s: Saved): void => storage.set(KEY, JSON.stringify(s));
+/** With what a newer version knows (newer.ts). A run that only it can go on with waits until there is no other. */
+export function saveRuns(s: Saved): void {
+  const { waiting: before, ...there } = asWritten(KEY);
+  const waiting = [there['run'], before].find(isNewer);
+  // The best of the one old road stood where the four are now.
+  const { bosses: _, damage: __, ...best } = bag(there['best']);
+  storage.set(KEY, JSON.stringify({ ...withRest(there, s), best: withRest(best, s.best), ...(waiting ? { waiting } : {}) }));
+}
 /** The most bosses ever beaten in one run, also in the one that is on. */
 export function mostInARun(s: Saved = loadRuns()): number {
   let old: unknown = 0;
