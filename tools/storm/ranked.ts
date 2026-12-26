@@ -115,7 +115,7 @@ export class Ledger {
       if (told && this.matches.get(match) !== told) this.fault(`${match}: told two different results: ${this.matches.get(match)} and ${told}`);
       return;
     }
-    // Better: a bot was playing for the other at the end, more points, or the same as the best and the coin.
+    // Better: a bot played for the other in the last round and still does at the end, more points, or the same as the best and the coin.
     const better = (a: Finish, b: Finish) => {
       if (a === b) return false;
       if (a.absent !== b.absent) return !a.absent;
@@ -275,9 +275,16 @@ async function storm(): Promise<void> {
   const standIns = new Map<string, boolean>();
   /** What must be so at the end, whatever the server says: who left for good before the last round, and who never moved away. */
   const must = new Map<string, boolean>();
-  /** Went away only when the last card had been played and a coin was tossed: whether that counts as leaving is the server's business. */
+  /** A bot took over when the last card had been played and only the coin was left: they count as away only if a bot had also played for them in the last round. */
   const coinOnly = new Set<string>();
-  const absent = (id: string, standIn: boolean, told: Any[]) => (coinOnly.has(id) ? told.find((x) => x.playerId === id)!.absent as boolean : standIn);
+  let onlyTheCoin = 0;
+  const absent = (id: string, standIn: boolean) => {
+    if (!standIn || !coinOnly.has(id)) return standIn;
+    const r = server.file('rooms')?.rooms.find((x: Any) => x.seats.some((s: Any) => s.id === id));
+    const played = r.seats.find((s: Any) => s.id === id).botRounds.includes(10);
+    if (!played) onlyTheCoin += 1;
+    return played;
+  };
   const kinds: Record<string, number> = {};
   const waits: { ms: number; cuts: number; all: number }[] = [];
   const turns: { ms: number; what: string }[] = [];
@@ -289,8 +296,8 @@ async function storm(): Promise<void> {
   const fromFile = (code: string) => {
     const r = server.file('rooms')?.rooms.find((x: Any) => x.code === code);
     if (!r?.ranked?.results) return;
-    const table = r.seats.map((s: Any): Finish => ({ id: s.id, key: keys.get(s.id) ?? null, bot: s.bot ? r.ranked.ratings[s.id] : null, score: r.game.scores[s.id], absent: absent(s.id, s.standIn, r.ranked.results) }));
-    for (const s of r.seats) if (must.has(s.id) && must.get(s.id) !== s.standIn) ledger.fault(`${code}: ${s.name} should ${must.get(s.id) ? '' : 'not '}be last for being away`);
+    const table = r.seats.map((s: Any): Finish => ({ id: s.id, key: keys.get(s.id) ?? null, bot: s.bot ? r.ranked.ratings[s.id] : null, score: r.game.scores[s.id], absent: absent(s.id, s.standIn) }));
+    for (const s of table) if (must.has(s.id) && must.get(s.id) !== s.absent) ledger.fault(`${code}: ${s.id} should ${must.get(s.id) ? '' : 'not '}be last for being away`);
     ledger.settle(r.gameId, table, r.game.duel?.winner ?? null, r.ranked.results);
   };
 
@@ -315,7 +322,7 @@ async function storm(): Promise<void> {
         if (stepAt.key !== m.step) stepAt = { key: m.step, at: t, who: `${line.code} ${m.step}` };
       }
       if (m.t === 'room' && m.room.ranked?.results && line.over) {
-        const standIn = new Set(m.room.players.filter((p: Any) => absent(p.id, standIns.get(p.id) ?? false, m.room.ranked.results)).map((p: Any) => p.id as string));
+        const standIn = new Set(m.room.players.filter((p: Any) => absent(p.id, standIns.get(p.id) ?? false)).map((p: Any) => p.id as string));
         for (const p of m.room.players) if (must.has(p.id) && must.get(p.id) !== standIn.has(p.id)) ledger.fault(`${line.code}: ${p.name} should ${must.get(p.id) ? '' : 'not '}be last for being away`);
         ledger.settle(line.game!.gameId, finishOf(line, keys, standIn), line.view!.duel?.winner ?? null, m.room.ranked.results);
       }
@@ -448,7 +455,7 @@ async function storm(): Promise<void> {
   const top = (xs: number[]) => (xs.length ? Math.round(Math.max(...xs) / 1000) : 0);
   const errors = server.log.match(/error (in|handling)[^\n]*|bot move failed[^\n]*|damaged[^\n]*|could not[^\n]*/g) ?? [];
   console.log(JSON.stringify({
-    matches: ledger.matches.size, withBots: ledger.withBots, withSomebodyAbsent: ledger.absents, withSharedPlaces: ledger.ties, restarts, seconds: Math.round((Date.now() - started) / 1000), kinds,
+    matches: ledger.matches.size, withBots: ledger.withBots, withSomebodyAbsent: ledger.absents, withSharedPlaces: ledger.ties, awayOnlyForTheCoin: onlyTheCoin, restarts, seconds: Math.round((Date.now() - started) / 1000), kinds,
     sums: { matches: ledger.sums.length, largest: Math.max(0, ...ledger.sums.map((s) => Math.abs(s.sum))), tooLarge: ledger.sums.filter((s) => Math.abs(s.sum) > s.allowed).length },
     queue: { waits: waits.length, longestS: top(waits.map((w) => w.ms)), longestWithBreaksS: top(waits.map((w) => w.all)) },
     turn: { over20s: turns.length, over60s: turns.filter((t) => t.ms > 60_000).length, longestS: top(turns.map((t) => t.ms)), what: turns.sort((a, b) => b.ms - a.ms).slice(0, 5).map((t) => `${Math.round(t.ms / 1000)} s ${t.what}`) },
