@@ -313,7 +313,7 @@ public sealed partial class Table : IScreen {
 
     void Seat(int s) {
         var p = l.Places[Order(s)];
-        bool active = g.Turn == s && !Results && g.Phase != Phase.Duel, small = g.Seats > 6;
+        bool active = g.Turn == s && !(replay is { } r && laid == r.Cards.Length) && !Results && g.Phase != Phase.Duel, small = g.Seats > 6;
         var b = Box.Mid(l.Arena.X + p.X, l.Arena.Y + p.Y, l.PlateW, l.PlateH);
         Color back = s == me ? "#fff6dd" : Light;
         using var beat_ = d.With(1, s == me ? Beat() : 1, b.Cx, b.Cy);
