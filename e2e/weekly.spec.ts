@@ -217,3 +217,32 @@ for (const look of ['medieval', 'clockwork']) {
     }
   });
 }
+
+/** A week that has come to your bid in the last round, as it is saved. */
+function lastBid(monday: string): string {
+  let d = newWeekly(monday, 'You');
+  while (d.game.round < 5 || currentPlayerId(d.game) !== YOU) {
+    if (currentPlayerId(d.game) !== YOU) { d = nextStep(d)!; continue; }
+    const r = yourMove(d, chooseBotMove(getPlayerView(d.game, YOU), 'easy', { rng: createRng(d.steps) })!);
+    if (!r.ok) throw new Error(r.error.message);
+    d = r.daily;
+  }
+  return JSON.stringify(withGame({}, d));
+}
+
+test('the last round on a small phone: eight bids in one line, and what the others bid stays in sight', async ({ browser }) => {
+  const monday = weekWith('big deck');
+  for (const look of ['medieval', 'clockwork']) {
+    const page = await openPage(browser, evening(monday, 1), { viewport: { width: 667, height: 331 }, hasTouch: true }, look);
+    await page.addInitScript((game) => localStorage.setItem('jg-weekly', game), lastBid(monday));
+    await page.goto(`${server.url}/#weekly`);
+    await expect(page.locator('.round')).toContainText('Round 5');
+    const bids = page.locator('.prompt button.bid');
+    await expect(bids).toHaveCount(8);
+    expect(new Set(await bids.evaluateAll((all) => all.map((b) => Math.round(b.getBoundingClientRect().top)))).size, 'lines of bids').toBe(1);
+    expect(await page.locator('.seat:not(.me) .seat-stats').evaluateAll((all) => all.filter((e) => {
+      const r = e.getBoundingClientRect();
+      return document.elementFromPoint(r.left + 8, r.top + r.height / 2)?.closest('.actionbar');
+    }).map((e) => e.textContent)), 'under the question').toEqual([]);
+  }
+});
