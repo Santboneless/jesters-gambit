@@ -126,8 +126,9 @@ public sealed class WeeklyPanel(App app) {
         bool low = b.W < 560;
         float wide = low ? b.W - 38 : Math.Max(280, app.Ui.Wide(label)), room = low ? b.W - 38 : b.W - wide - 19 * 3;
         var first = result is null ? "One game with odd rules, and only one try." : "Played! Other rules on Monday.";
-        float y = b.Y + 46 + d.Para(first, x, b.Y + 46, room, 19, Ink, 1.05f);
-        d.Para($"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.", x, y, room, 19, Crimson, 1.05f);
+        float size = low ? 17.5f : 19, y = b.Y + (low ? 42 : 46); // side by side with the others its three lines stay clear of the button
+        y += d.Para(first, x, y, room, size, Ink, 1.05f);
+        d.Para($"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.", x, y, room, size, Crimson, 1.05f);
         return app.Ui.Button("weekly", low ? new(x, b.B - 19 - 48, wide, 48) : new(b.R - 19 - wide, b.Cy - 26, wide, 52), label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, size: 20);
     }
 }

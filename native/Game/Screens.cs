@@ -180,7 +180,7 @@ public sealed class Solo(App app) : Page(app) {
         Choice(1, "The Road", b => {
             float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
             for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
-            if (never) { var q = new Box(b.R - 58, b.Y + 8, 50, 26); D.Sheet(q, Gold, 2, 2); D.Text("New", q.Cx, q.Cy, 18, Ink, .5f); }
+            if (never) { var q = new Box(b.R - 58, b.Y + 8, 50, 26); D.Sheet(q, Crimson, 2, 0); D.Text("New", q.Cx, q.Cy, 17, Cream, .5f); }
         }, "Up to 15 bosses, one life, and a keepsake before every fight.",
             road.Run is { } run ? $"On the way ({run.Level}): {run.Bosses} of {Road.Plan(run.Level).Bosses} bosses, {run.Life} life" : top is { } d ? $"Best ({d}): {road.Best[d].Bosses} of {Road.Plan(d).Bosses} bosses" : "No road is like the last one.",
             "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App));
