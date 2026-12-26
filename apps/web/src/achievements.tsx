@@ -1,5 +1,5 @@
-// The achievements on the screen (D-131): what a game brought, with its results, and the list on the statistics page. What
-// they are and when you get one: achievements.ts in the engine; where they are kept: achieved.ts.
+// The achievements on the screen (D-131): what a game brought, with its results. The list of all of them is a page of its own
+// (achievementspage.tsx). What they are and when you get one: achievements.ts in the engine; where they are kept: achieved.ts.
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, achieved, isHidden, wayTo, witness } from '@wizard/game-engine';
 import type { Achievement, AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wizard/game-engine';
@@ -44,14 +44,7 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
 
 const all: readonly Achievement[] = ACHIEVEMENTS;
 const byId = (id: AchievementId) => all.find((x) => x.id === id)!;
-const Sign = ({ rows, faded }: { rows: Grid; faded?: boolean }) => <Sprite rows={rows} className="sign" {...(faded ? { palette: FADED } : {})} />;
-/** Not yours yet: the sign as if pressed into the parchment. */
-const FADED = Object.fromEntries(Object.entries(PALETTE).map(([k, hex]) => {
-  const [r, g, b] = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
-  return [k, mix('#9c8456', '#eddcb0', (0.3 * r + 0.6 * g + 0.1 * b) / 255)];
-}));
-
-/** Room for this many beside the results; the rest is on the statistics page. */
+/** Room for this many beside the results; the rest is on the page of the achievements. */
 const SHOWN = 3;
 /** After a game, with its results: quiet, and only if there is something new. */
 export function NewAchievements({ ids, covers }: News) {
@@ -63,10 +56,10 @@ export function NewAchievements({ ids, covers }: News) {
       {ids.length > 0 && <h3>{title}</h3>}
       {ids.length > 0 && <ul>
         {ids.slice(0, SHOWN).map(byId).map((x) => (
-          <li key={x.id}><Sign rows={SIGNS[x.id]} /><span><b>{x.name}</b><span className="sr-only">. </span><small>{say(x.how)}</small></span></li>
+          <li key={x.id}><Sprite rows={SIGNS[x.id]} className="sign" /><span><b>{x.name}</b><span className="sr-only">. </span><small>{say(x.how)}</small></span></li>
         ))}
       </ul>}
-      {more > 0 && <p className="muted small">and {more} more, on the page <i>Statistics</i></p>}
+      {more > 0 && <p className="muted small">and {more} more, on the page <i>Achievements</i></p>}
       {covers.length > 0 && <p className="small new-covers">New under <i>Theme</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{c.kind === 'back' ? 'card back' : 'tablecloth'} <b>“{c.name}”</b></span>)}</p>}
     </section>
   );
@@ -78,40 +71,4 @@ export function newsWords({ ids, covers }: News): string {
     ids.length ? `New ${ids.length > 1 ? 'achievements' : 'achievement'}: ${ids.map((id) => byId(id).name).join(', ')}.` : '',
     covers.length ? `New under Theme: ${covers.map((c) => c.name).join(', ')}.` : '',
   ].filter(Boolean).join(' ');
-}
-
-const TICK: Grid = ['.......KK', '......KGK', 'KK...KGK.', 'KGK.KGK..', '.KGKGK...', '..KGK....', '...K.....'];
-
-/** On the statistics page: all of them, yours and those still to come. */
-export function AchievementList() {
-  const [[mine, before]] = useState(() => { const p = past(); return [loadAchieved(p), p] as const; });
-  const have = new Set(achieved(mine));
-  return (
-    <section className="achievements" aria-labelledby="achievements">
-      <h2 id="achievements">Achievements <span className="muted">{have.size} of {all.length}</span></h2>
-      <ul>
-        {all.map((x) => {
-          const yours = have.has(x.id);
-          const hidden = isHidden(x, mine);
-          const way = yours ? null : wayTo(x.id, mine, before);
-          return (
-            <li key={x.id} className={yours ? 'yours' : ''} data-id={x.id}>
-              <Sign rows={SIGNS[hidden ? 'hidden' : x.id]} faded={!yours} />
-              <div>
-                <h3>{hidden ? 'Still a secret' : x.name}{yours && <Sprite rows={TICK} className="tick" label="yours" />}</h3>
-                <p>{say(hidden ? x.hint! : x.how)}</p>
-                {way && (
-                  <p className="way">
-                    <span className="stats-bar" aria-hidden="true"><span style={{ width: `${(way.done / way.of) * 100}%` }} /></span>
-                    <span>{way.done} of {way.of}</span>
-                  </p>
-                )}
-                {way?.left && way.done > 0 && <p className="left">Still to play: {way.left.join(', ')}</p>}
-              </div>
-            </li>
-          );
-        })}
-      </ul>
-    </section>
-  );
 }

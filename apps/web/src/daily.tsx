@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
@@ -151,7 +151,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
           again: { label: 'Play again', title: 'Start this deal again?', message: "The same cards from round 1. It doesn't count, and your result stays." },
           onNewGame: again,
         }),
-        onRules: () => onRules('base'),
+        onRules: () => onRules('glance'),
         onMainMenu: onExit,
         ...(over ? {} : { leaveMessage: counts ? 'Your game is kept. Next time it goes on right here.' : "This game doesn't count, and it can't be continued." }),
         onOpenChange: setPaused,

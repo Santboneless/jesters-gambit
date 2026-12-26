@@ -2,6 +2,7 @@
 // Outside a game it sits in the top-right corner, in a game in the top bar (menu.tsx; the corner is hidden then).
 import { useEffect, useRef, useState } from 'react';
 import { useKeys } from '../keys.ts';
+import { useShortcuts } from '../keymap.ts';
 import { getSoundSettings, play, setSoundSettings, useAudioReady, useBands, useSoundSettings } from './audio.ts';
 
 /** 24×24 pixel speaker; `waves` = 0 (muted, with a cross), 1 or 2. */
@@ -16,7 +17,7 @@ function Speaker({ waves }: { waves: 0 | 1 | 2 }) {
   );
 }
 
-/** Sound and music off, or on again (the M key). */
+/** Sound and music off, or on again (a key does that, too). */
 export function toggleSound(): void {
   const { muted, volume } = getSoundSettings();
   const off = muted || volume === 0;
@@ -30,6 +31,7 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
   const ready = useAudioReady();
   const [open, setOpen] = useState(false);
   const box = useRef<HTMLDivElement>(null);
+  const { title } = useShortcuts();
   useEffect(() => {
     if (!open) return;
     const close = (e: PointerEvent) => {
@@ -49,7 +51,7 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
         className={`${inBar ? 'tool' : 'sound-btn'} ${ready ? '' : 'waiting'}`}
         aria-label="Sound and music settings"
         aria-expanded={open}
-        title={off ? 'Sound is off (M turns it on)' : 'Sound and music (M turns them off)'}
+        title={title(off ? 'Sound is off' : 'Sound and music', 'sound')}
         onClick={() => setOpen((o) => !o)}
       >
         <Speaker waves={waves} />
@@ -60,13 +62,16 @@ export function SoundControl({ inBar = false }: { inBar?: boolean }) {
   );
 }
 
-/** The Sound and Music rows under the speaker button, and who plays the music where a theme has more than one band. */
-export function SoundPanel() {
+/** Under the speaker button. */
+const SoundPanel = () => <div className="sound-panel"><Volumes /></div>;
+
+/** The Sound and Music rows, and who plays the music where a theme has more than one band: under the speaker and in Settings. */
+export function Volumes() {
   const { muted, volume, music, musicVolume } = useSoundSettings();
   const { bands, playing } = useBands();
   const off = muted || volume === 0;
   return (
-    <div className="sound-panel">
+    <>
       <div className="sound-row">
         <label className="sound-label sound-music">
           <input
@@ -125,7 +130,8 @@ export function SoundPanel() {
           ))}
         </div>
       )}
-      {muted && music && <p className="sound-note">Music is silent while Sound is off.</p>}
-    </div>
+      {/* (In Settings it always has its room, so that nothing moves when you switch the sound off.) */}
+      <p className={`sound-note ${muted && music ? '' : 'off'}`}>Music is silent while Sound is off.</p>
+    </>
   );
 }

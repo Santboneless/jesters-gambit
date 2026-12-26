@@ -26,4 +26,4 @@
 .tower-right .tower-cog { left: -14%; top: 58%; animation-direction: reverse; }
 .tower-right .tower-cog.two { width: 30%; left: 17%; top: 53.4%; animation-direction: normal; animation-duration: 8s; }
 @keyframes cog-turn { to { transform: rotate(360deg); } }
-@media (prefers-reduced-motion: reduce) { .tower-cog { animation: none; } }
+:root.calm { .tower-cog { animation: none; } }

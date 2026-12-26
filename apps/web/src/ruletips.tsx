@@ -5,7 +5,9 @@ import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
 import { say } from './art/theme.ts';
+import { modeName } from './modes.ts';
 import { useTipState } from './tipstate.ts';
+import { WILD_INFO } from './wildinfo.ts';
 
 /** One rule in a pop-up: a title and short points. */
 export type RuleTip = { title: string; points: readonly ReactNode[]; /** Instead of points: a picture with its words. */ more?: ReactNode };
@@ -19,7 +21,7 @@ const WHEEL_RULES: Record<WildRule, RuleTip> = {
 };
 const TEAMS_TIP: RuleTip = { title: 'Teams', points: ['Your partner sits opposite you. Everyone bids and plays alone.', 'At the end the scores of both partners are added; the best team wins.'] };
 const NO_SUM_TIP: RuleTip = { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of cards, so somebody always misses.'] };
-const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), chaos, or double points.'] };
+const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), absolute chaos, or double points.'] };
 
 /** The normal game in a few lines, as this table plays it. */
 function basics(view: PlayerView): RuleTip[] {
@@ -45,14 +47,13 @@ export type Badge = { label: string; tips: readonly RuleTip[] };
 export function ruleBadges(view: PlayerView): Badge[] {
   const m = view.config.modifiers;
   const on = (r: 'halfBlind' | 'sideBets' | 'doubleEdge' | 'chaos') => view.wild !== r && !!m?.[r];
-  const names = { halfBlind: 'Half-blind', sideBets: 'Side bets', doubleEdge: 'Sword', chaos: 'Chaos', doublePoints: 'Double points' };
   return [
-    ...(m?.wild ? [{ label: view.wild ? `Wheel: ${names[view.wild]}` : "Jester's wheel", tips: view.wild ? [WHEEL_RULES[view.wild], WHEEL_TIP] : [WHEEL_TIP] }] : []),
-    ...(on('chaos') ? [{ label: 'Chaos', tips: [WHEEL_RULES.chaos] }] : []),
-    ...(on('doubleEdge') ? [{ label: 'Double edge', tips: [WHEEL_RULES.doubleEdge] }] : []),
-    ...(on('sideBets') ? [{ label: 'Side bets', tips: [WHEEL_RULES.sideBets] }] : []),
-    ...(m?.teams ? [{ label: 'Teams', tips: [TEAMS_TIP] }] : []),
-    ...(on('halfBlind') ? [{ label: 'Half-blind', tips: [WHEEL_RULES.halfBlind] }] : []),
+    ...(m?.wild ? [{ label: view.wild ? `Wheel: ${WILD_INFO[view.wild].name}` : modeName('wheel'), tips: view.wild ? [WHEEL_RULES[view.wild], WHEEL_TIP] : [WHEEL_TIP] }] : []),
+    ...(on('chaos') ? [{ label: modeName('chaos'), tips: [WHEEL_RULES.chaos] }] : []),
+    ...(on('doubleEdge') ? [{ label: modeName('sword'), tips: [WHEEL_RULES.doubleEdge] }] : []),
+    ...(on('sideBets') ? [{ label: modeName('sidebets'), tips: [WHEEL_RULES.sideBets] }] : []),
+    ...(m?.teams ? [{ label: modeName('teams'), tips: [TEAMS_TIP] }] : []),
+    ...(on('halfBlind') ? [{ label: modeName('halfblind'), tips: [WHEEL_RULES.halfBlind] }] : []),
   ];
 }
 

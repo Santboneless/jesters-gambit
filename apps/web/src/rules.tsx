@@ -1,28 +1,12 @@
-// "How to play": an illustrated rules guide. Every example is drawn with the real game
-// components (cards, shields, trump panel), so it always matches what players see in a game.
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode } from 'react';
-import { BATTLE_LESSON, DIFFICULTIES, KEEPSAKES, LESSONS, MODE_LESSONS, ROADS, TRICK_LESSONS, WORTH, mostOf } from '@wizard/game-engine';
-import type { Card, Lesson, ModeId, ShowId, Suit } from '@wizard/game-engine';
-import { rectOf } from './rect.ts';
+// The long rules, in words and examples. NOT a part of the browser version any more: there "How to play" (howto.tsx) shows
+// the game instead of explaining it (D-171). The C# version still builds its own page from this file
+// (native/tools/words.mjs calls `Rules` and only notes down what it returns). Once it has the new page, this file can go.
+import type { ReactNode } from 'react';
+import { LESSONS, MODE_LESSONS } from '@wizard/game-engine';
+import type { Card, Lesson, Suit } from '@wizard/game-engine';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
-import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
 import { MiniCard, PixelCard, SPECIAL_LETTERS, figureName } from './art/PixelCard.tsx';
 import { Seal } from './extreme.tsx';
-import { play } from './fx/audio.ts';
-import { TutorialGame } from './tutorial.tsx';
-import { lessonsDone } from './lessons.ts';
-import { KINDS, Says, usesOf } from './keepsakes.tsx';
-import { Thing } from './art/thing.tsx';
-import { LEVEL_NAME } from './levelname.ts';
-import { ModeSign } from './modesign.tsx';
-import { WatchButton } from './watch.tsx';
-import { reducedMotion } from './art/motion.ts';
-import { hasKeys, useKeys } from './keys.ts';
-import { ControllerList } from './controllerhints.tsx';
-import { KeyList } from './keycaps.tsx';
-import { CoinFace } from './cointoss.tsx';
-import './rules.css';
 
 let uid = 0;
 const n = (suit: Suit, rank: number): Card => ({ id: `r${uid++}-${suit}${rank}`, kind: 'number', suit, rank });
@@ -102,14 +86,6 @@ const CHAPTERS = [
   ['keyboard', 'Keyboard'],
 ] as const;
 
-/** What there is to play besides a normal game (D-158). In the browser only, so share.mjs leaves this part out. */
-const WAY_CHAPTERS = [
-  ['story', 'Story mode'],
-  ['road', 'The Road'],
-  ['deals', 'Daily and weekly'],
-  ['ranked', 'Ranked play'],
-] as const;
-
 const EXP_CHAPTERS = [
   ['about', 'How they work'],
   ['wheel', "The Jester's wheel"],
@@ -125,230 +101,47 @@ const EXP_CHAPTERS = [
   ['extreme', 'Sealed Fate'],
 ] as const;
 
-type Chapter = (typeof CHAPTERS)[number][0] | (typeof WAY_CHAPTERS)[number][0] | (typeof EXP_CHAPTERS)[number][0];
-/** Where the page opens: at the tutorial, at the rules, at the additional modes, or at one chapter. */
-export type RulesPage = 'tutorial' | 'base' | 'options' | Chapter;
-/** Opens it; with a lesson: straight at the table, and closing the lesson closes everything. */
-export type OpenRules = (page?: RulesPage, lesson?: string) => void;
-
 /** The lesson that teaches a chapter of the rules at the table (the modes have their own, `MODE_LESSONS`). */
 const LESSON_OF: Partial<Record<string, string>> = { goal: 'goal', cards: 'specials', trump: 'trump', bidding: 'yours', playing: 'follow', winning: 'afterwizard' };
 /** What a button for a lesson shows. */
 type LessonLabel = Pick<Lesson, 'id' | 'title' | 'about'>;
-const lessonsFor = (chapter: string): readonly LessonLabel[] => {
-  if (chapter === 'story') return [BATTLE_LESSON];
+export const lessonsFor = (chapter: string): readonly LessonLabel[] => {
   const base = LESSONS.find((l) => l.id === LESSON_OF[chapter]);
   return base ? [base] : MODE_LESSONS.filter((l) => l.mode === chapter);
 };
-/** Where the page is again after a lesson that an example has led to. */
-const chapterOf = (lesson: string): string => (lesson === BATTLE_LESSON.id ? 'story' : (MODE_LESSONS.find((l) => l.id === lesson)?.mode ?? 'tutorial'));
-/** The example that shows a chapter (showcase.tsx). */
-const showFor = (chapter: string): ShowId | null => (chapter === 'goal' ? 'round' : chapter === 'story' || chapter === 'road' ? chapter : (MODE_LESSONS.find((l) => l.mode === chapter)?.mode ?? null));
-/** Starts a lesson from inside the page. */
-const Play = createContext<(lesson: string, from: string) => void>(() => {});
-
-const topOf = (id: string) => { const e = document.getElementById(id); return e ? rectOf(e).top : undefined; };
-/** The chapter at the top of the window. It scrolls with the window, or with the parchment over a running game. */
-function useChapterInView(on: boolean, places: readonly string[]): string {
-  const [here, setHere] = useState(places[0]!);
-  useEffect(() => {
-    if (!on) return;
-    let raf = 0;
-    const look = () => {
-      raf = 0;
-      let last = places[0]!;
-      for (const id of places) {
-        // The head of a part belongs to its first chapter.
-        const top = topOf(`rules-${id === 'goal' ? 'base' : id === 'story' ? 'ways' : id === 'about' ? 'options' : id}`);
-        if (top !== undefined && top < window.innerHeight * 0.3) last = id;
-      }
-      // At the very end the last chapter is the one, however short it is.
-      const end = topOf('rules-end');
-      setHere(end !== undefined && end < window.innerHeight ? places.at(-1)! : last);
-    };
-    const later = () => { raf ||= requestAnimationFrame(look); };
-    look();
-    window.addEventListener('scroll', later, { capture: true, passive: true });
-    window.addEventListener('resize', later);
-    return () => { cancelAnimationFrame(raf); window.removeEventListener('scroll', later, true); window.removeEventListener('resize', later); };
-  }, [on]); // eslint-disable-line react-hooks/exhaustive-deps
-  return here;
-}
-
-const GROUPS = [
-  { title: 'Tutorial', items: [['tutorial', 'Seven lessons'], ['tricks', 'Tricks of the trade']] },
-  { title: 'The rules', items: CHAPTERS.filter(([id]) => id !== 'keyboard' || hasKeys) },
-  { title: 'Ways to play', items: WAY_CHAPTERS },
+export const GROUPS = [
+  { title: 'The rules', items: CHAPTERS },
   { title: 'Additional modes', items: EXP_CHAPTERS },
 ] as const;
-const PLACES: string[] = GROUPS.flatMap((g) => g.items.map(([id]) => id));
 
-/**
- * "How to play" (D-093): one long page to scroll through, the lessons first, then the rules, then the additional modes,
- * and buttons on the left that jump to every chapter. `lesson`: starts with this lesson, and closing it closes everything.
- */
-export function Rules({ onClose, page = 'tutorial', lesson: first, ask, onPlay }: { onClose: () => void; page?: RulesPage; lesson?: string; /** An example leads to this lesson, from the chapter that is on the screen. */ ask?: { lesson: string; n: number }; /** After the tutorial: a first game. */ onPlay?: () => void }) {
-  useClassicLook();
-  /** The lesson at the table; null: the page. */
-  const [lesson, setLesson] = useState<string | null>(first ?? null);
-  /** Where the page opens (again after a lesson). */
-  const [at, setAt] = useState<string>(page);
-  /** Phones: the list of chapters is open. */
-  const [list, setList] = useState(false);
-  const top = useRef<HTMLDivElement>(null);
-  const nav = useRef<HTMLElement>(null);
-  const here = useChapterInView(lesson === null, PLACES);
-  // A lesson is a table with a menu of its own. Whatever is open: the screen below (a lobby, a game) gets no keys.
-  useKeys({ Escape: () => (lesson !== null ? false : list ? setList(false) : onClose()) }, { cover: true });
-  useLayoutEffect(() => {
-    if (lesson !== null) return;
-    top.current?.focus({ preventScroll: true });
-    const el = at === 'tutorial' ? top.current : document.getElementById(`rules-${at}`);
-    el?.scrollIntoView({ block: 'start' });
-    if (at === 'tutorial') window.scrollTo({ top: 0 });
-  }, [lesson]); // eslint-disable-line react-hooks/exhaustive-deps
-  // The list on the left scrolls by itself on low windows: the chapter you read stays in sight.
-  useEffect(() => {
-    const box = nav.current;
-    const b = box?.querySelector<HTMLElement>('[aria-current]');
-    if (!box || !b) return;
-    if (b.offsetTop < box.scrollTop + 40) box.scrollTop = b.offsetTop - 60;
-    else if (b.offsetTop + b.offsetHeight > box.scrollTop + box.clientHeight - 40) box.scrollTop = b.offsetTop + b.offsetHeight - box.clientHeight + 60;
-  }, [here]);
+/** Places that the C# version fills by itself. */
+function KeyList() { return null; }
+function Section({ children }: { id: string; n: number; title: string; children: ReactNode }) { return children; }
 
-  const jump = (id: string) => {
-    setList(false);
-    const el = id === 'tutorial' ? top.current : document.getElementById(`rules-${id}`);
-    el?.scrollIntoView({ behavior: reducedMotion() ? 'auto' : 'smooth', block: 'start' });
-  };
-  const start = (id: string, from: string) => {
-    play('page');
-    setAt(from);
-    setLesson(id);
-  };
-
-  useEffect(() => { if (ask) start(ask.lesson, chapterOf(ask.lesson)); }, [ask?.n]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  if (lesson !== null) return <TutorialGame id={lesson} onLesson={setLesson} onClose={first ? onClose : () => setLesson(null)} {...(onPlay ? { onPlay } : {})} />;
-
-  const names = new Map<string, string>(GROUPS.flatMap((g) => g.items.map(([id, name]) => [id, id === 'tutorial' ? 'Tutorial' : name] as const)));
+export function Rules(_: { onClose: () => void }) {
   return (
-    <Play.Provider value={start}>
-      <div className="rules guide" ref={top} tabIndex={-1} aria-labelledby="rules-title">
-        <div className="guide-bar">
-          <button className="guide-list" aria-expanded={list} aria-controls="guide-nav" onClick={() => setList(!list)}><span aria-hidden="true">☰</span> {names.get(here)}</button>
-          <button className="primary" onClick={onClose}>Back</button>
-        </div>
-        {list && <div className="guide-veil" onClick={() => setList(false)} />}
-        <nav className={`guide-nav ${list ? 'open' : ''}`} id="guide-nav" aria-label="Chapters" ref={nav}>
-          <button className="primary guide-back" onClick={onClose}>Back</button>
-          {GROUPS.map((g) => (
-            <div key={g.title} className="guide-group">
-              <h2>{g.title}</h2>
-              {g.items.map(([id, name], i) => (
-                <button key={id} aria-current={here === id ? 'true' : undefined} onClick={() => jump(id)}>
-                  {g.items.length > 1 && <span className="guide-n" aria-hidden="true">{i + 1}</span>}{name}
-                </button>
-              ))}
-            </div>
-          ))}
-        </nav>
-        <div className="guide-main">
-          <h1 id="rules-title">How to play</h1>
-          <section id="rules-tutorial" className="guide-lessons" aria-label="Tutorial"><Lessons onPlay={(id) => start(id, 'tutorial')} /></section>
-          <section id="rules-tricks" className="guide-lessons browser-only" aria-labelledby="tricks-title"><Tricks onPlay={(id) => start(id, 'tricks')} /></section>
+    <div className="guide-main">
+      <h1 id="rules-title">How to play</h1>
+      <section className="guide-lessons">
+        <p className="rules-lead">
+          Learn it at the table: {LESSONS.length} short scenes with real cards. The Jester deals and explains, you play.
+        </p>
+      </section>
 
-          <h2 className="guide-part" id="rules-base">The rules</h2>
-          <p className="rules-lead">
-            A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right
-            and you score; miss and you lose points.
-          </p>
-          {chosenLook() !== 'medieval' && (
-            <p className="look-note">
-              The rules are explained with the cards of The Old Kingdom. In your theme the Sorcerer ({SPECIAL_LETTERS.wizard}) is
-              the <b>{specialName('wizard', chosenLook())}</b> and the Jester ({SPECIAL_LETTERS.jester}) is the <b>{specialName('jester', chosenLook())}</b>.
-            </p>
-          )}
-          <BaseRules />
-
-          <div className="guide-ways browser-only">
-            <h2 className="guide-part" id="rules-ways">Ways to play</h2>
-            <p className="rules-lead">A normal game with friends or against bots is only the beginning.</p>
-            <WayRules />
-          </div>
-
-          <h2 className="guide-part" id="rules-options">Additional modes</h2>
-          <p className="rules-lead">
-            Extra rules, bigger tables, changes to the base rules and a different game. They are all off unless you switch
-            them on, so read this part when your table wants to try something new.
-          </p>
-          <ModeLessons onPlay={(id) => start(id, 'options')} />
-          <OptionRules />
-          <div className="rules-foot" id="rules-end"><button className="primary" onClick={onClose}>Back</button></div>
-        </div>
-      </div>
-    </Play.Provider>
-  );
-}
-
-function LessonButton({ lesson, mark, done, next, mode, onPlay }: { lesson: LessonLabel; mark: string; done: boolean; next?: boolean; /** It has an example, too. */ mode?: ModeId; onPlay: (id: string) => void }) {
-  return (
-    <li className={mode ? 'with-show' : ''}>
-      <button className={`lesson ${done ? 'done' : ''} ${next ? 'next' : ''}`} onClick={() => onPlay(lesson.id)}>
-        {mode ? <ModeSign id={mode} className={done ? 'done' : ''} /> : <span className="rules-num" aria-hidden="true">{done ? '✓' : mark}</span>}
-        <span className="lesson-text"><b>{lesson.title}</b><span>{lesson.about}</span></span>
-        {done && <span className="sr-only">done</span>}
-      </button>
-      {mode && <WatchButton id={mode} of={lesson.title} />}
-    </li>
-  );
-}
-
-/** The seven lessons, and which one is next. */
-function Lessons({ onPlay }: { onPlay: (lesson: string) => void }) {
-  const [done] = useState(lessonsDone);
-  const next = LESSONS.findIndex((l) => !done.has(l.id));
-  const start = Math.max(0, next);
-  const some = LESSONS.some((l) => done.has(l.id));
-  return (
-    <>
+      <h2 className="guide-part" id="rules-base">The rules</h2>
       <p className="rules-lead">
-        Learn it at the table: {LESSONS.length} short scenes with real cards. The Jester deals and explains, you play.
+        A trick-taking game for 3 to 12 players. Each round you predict exactly how many tricks you will win. Guess right
+        and you score; miss and you lose points.
       </p>
-      <div className="tutorial-start">
-        <button className="primary" onClick={() => onPlay(LESSONS[start]!.id)}>
-          {!some ? 'Start the tutorial' : next < 0 ? 'Play it again from the start' : `Go on with lesson ${start + 1}`}
-        </button>
-        <WatchButton id="round" className="big">Watch a round first</WatchButton>
-        <span className="muted">{next < 0 ? 'You know the game!' : 'Five minutes to play, half a minute to watch.'}</span>
-      </div>
-      <ol className="lesson-list">
-        {LESSONS.map((l, i) => <LessonButton key={l.id} lesson={l} mark={`${i + 1}`} done={done.has(l.id)} next={i === next} onPlay={onPlay} />)}
-      </ol>
-    </>
-  );
-}
+      <BaseRules />
 
-/** For those who know the rules and want to win. */
-function Tricks({ onPlay }: { onPlay: (lesson: string) => void }) {
-  const [done] = useState(lessonsDone);
-  return (
-    <>
-      <h2 id="tricks-title">Tricks of the trade</h2>
-      <p className="rules-lead">You know the rules, and still your bids go wrong? Three short scenes about playing well, and one about your first boss.</p>
-      <ul className="lesson-list">{[...TRICK_LESSONS, BATTLE_LESSON].map((l) => <LessonButton key={l.id} lesson={l} mark="▶" done={done.has(l.id)} onPlay={onPlay} />)}</ul>
-    </>
-  );
-}
-
-/** One lesson for each additional mode: also in the mode's chapter. */
-function ModeLessons({ onPlay }: { onPlay: (lesson: string) => void }) {
-  const [done] = useState(lessonsDone);
-  if (!MODE_LESSONS.length) return null;
-  return (
-    <ul className="lesson-list" aria-label="Lessons for the additional modes">
-      {MODE_LESSONS.map((l, i) => <LessonButton key={l.id} lesson={l} mark="▶" done={done.has(l.id)} onPlay={onPlay} {...(MODE_LESSONS[i - 1]?.mode === l.mode ? {} : { mode: l.mode })} />)}
-    </ul>
+      <h2 className="guide-part" id="rules-options">Additional modes</h2>
+      <p className="rules-lead">
+        Extra rules, bigger tables, changes to the base rules and a different game. They are all off unless you switch
+        them on, so read this part when your table wants to try something new.
+      </p>
+      <OptionRules />
+    </div>
   );
 }
 
@@ -562,7 +355,6 @@ function BaseRules() {
           If two players share the highest total at the end, a <b>coin</b> decides. One of them calls <b>crown</b> or <b>cap</b> (you, if the other is a bot), the
           other has the other side, and one toss settles it.
         </p>
-        <p className="coin-sides browser-only" aria-hidden="true"><span><CoinFace side="crown" /> Crown</span><span><CoinFace side="cap" /> Cap</span></p>
         <p>
           More than two? They stand in <b>two halves</b>, drawn by lot. One of them calls for their half, and the half that is
           wrong is out. So it goes on until one is left. The players of a team always stand together.
@@ -576,102 +368,21 @@ function BaseRules() {
           <li>Lost connection or refreshed the page? You come straight back to your seat and your cards. If you are away for 15 seconds on your turn, a <b>medium bot</b> plays for you until you return.</li>
           <li>Somebody doesn't move for half a minute? The host can let a bot play for them until they are back.</li>
           <li>Switched device? Join the room again with the <b>same name</b> to take your seat back.</li>
-          <li className="browser-only"><b>Chat</b> and send emotes in the lobby and at the table (the Chat button, top right). Everyone in the room can read it. Under Options you turn off the reading aloud or the emote sounds, or mute a player.</li>
-          <li className="browser-only"><b>Ranked play</b> (home page) finds two or three others with a rating near yours, for ten rounds with the usual rules. After two minutes without them, <b>bots</b> of about your strength take the empty seats; the match counts all the same. Finishing ahead of someone raises your rating and lowers theirs, more so if theirs was higher. A turn lasts 45 seconds, then a bot moves for you; whoever has left by the end is placed last.</li>
           <li>Want to play alone, or try the rules first? <b>Solo</b> on the home page.</li>
           <li>In a game, the buttons at the top right open the <b>scoreboard</b>, the <b>sound</b>, the <b>rules</b> of this table and the <b>Menu</b>, which has the way out.</li>
           <li>Lost track of whose turn it is? Every time the turn passes, a small <b>turn wheel</b> turns up above the prompt: the player before on the left, whose turn it is under the pointer, the next player on the right.</li>
         </ul>
       </Section>
 
-      {hasKeys && (
-        <Section id="keyboard" n={11} title="Keyboard">
-          <p>
-            Everything works with the keyboard too. At the table a number or an arrow <b>chooses</b> a bid or a card, and
-            <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
-          </p>
-          <KeyList again="Restart the battle, or a new game" />
-          <p>
-            <b>With a controller</b> it is the same: choosing plays nothing yet. The buttons are named by where they are, because
-            every maker writes something else on them.
-          </p>
-          <ControllerList />
-        </Section>
-      )}
-    </>
-  );
-}
-
-function Section({ id, n: num, title, children }: { id: string; n: number; title: string; children: ReactNode }) {
-  const start = useContext(Play);
-  const lessons = lessonsFor(id);
-  const show = showFor(id);
-  return (
-    <section id={`rules-${id}`} className="rules-section" style={{ '--n': num } as CSSProperties}>
-      <h3>
-        <span className="rules-num">{num}</span> <span>{title}</span>
-        {lessons.map((l, i) => (
-          <button key={l.id} className="try-it" title={`${l.title}: ${l.about}`} onClick={() => start(l.id, id)}>
-            Try it{lessons.length > 1 ? ` (${i + 1})` : ''}
-          </button>
-        ))}
-        {show && <WatchButton id={show} of={title} className={lessons.length ? '' : 'alone'} />}
-      </h3>
-      {children}
-    </section>
-  );
-}
-
-/** Story mode, the Road, the deals and ranked play. */
-function WayRules() {
-  return (
-    <>
-      <Section id="story" n={1} title="Story mode">
-        <p>Nine bosses guard the way to the Jester's table. A battle is a normal game, but <b>points are blows</b>: what you score hurts the boss, what you lose hurts you, and the other way round.</p>
-        <ul className="rules-list">
-          <li>Whoever runs out of life first loses. After the last round the one with the greater share of life left wins, and a coin toss settles a draw.</li>
-          <li>Every boss has a <b>habit</b> and most have a <b>rule</b> of their own. Both are on the page before the battle, and behind the boss's face during it.</li>
-          <li>Four difficulties, and up to three stars for each: the more life you have left, the more stars.</li>
-          <li>Three lost battles open the next boss anyway: nobody gets stuck.</li>
-        </ul>
-      </Section>
-
-      <Section id="road" n={2} title="The Road">
-        <p>Boss after boss, others and in another order every time, with <b>one life</b> for all of them. Before every fight you choose one of three <b>keepsakes</b>: small rules that only you have, until the road ends.</p>
-        <ul className="rules-list">
-          <li><b>Four roads:</b> {DIFFICULTIES.map((d) => `${LEVEL_NAME[d]} with ${ROADS[d].bosses} bosses`).join(', ')}. Five of them live on the Road only. The longer the road, the better they play, and the harder the last ones hit.</li>
-          <li>Fights are short: rounds of 3, 4, 5, 6 and then 7 cards. After a win you get 20 life back.</li>
-          <li>Most keepsakes can be <b>found again</b>, and then all of them count: three Big Hearts are {3 * WORTH.heart} life more. One that you press can be pressed once more.</li>
-          <li>Instead of a keepsake you can <b>rest</b>: 50 life back.</li>
-          <li>After every third boss the three are <b>treasures</b>, rare and strong.</li>
-          <li>Most keepsakes work by themselves. Some are buttons beside your hand, and you decide when to press them.</li>
-          <li>Your road is kept after every move. Your score: the bosses you have beaten, then the damage you did, on each road for itself.</li>
-        </ul>
-        <details className="all-finds">
-          <summary>All {KEEPSAKES.length} keepsakes</summary>
-          <ul>
-            {KEEPSAKES.map((k) => (
-              <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}>
-                <span className="tile"><Thing id={k.id} /></span>
-                <span><b>{k.name}</b> <span className="muted small">{k.treasure ? 'A treasure' : KINDS[k.kind]}{usesOf(k) ? `, ${usesOf(k)!.toLowerCase()}` : ''}{mostOf(k.id) > 1 ? `, up to ${mostOf(k.id)}` : ''}</span><br /><Says what={k} /></span>
-              </li>
-            ))}
-          </ul>
-        </details>
-      </Section>
-
-      <Section id="deals" n={3} title="Daily deal and weekly challenge">
-        <ul className="rules-list">
-          <li><b>Daily deal:</b> the same cards against the same bots for everybody, new every day. Four rounds, about six minutes. It counts once, so compare your result with your friends'.</li>
-          <li><b>Weekly challenge:</b> one game of five rounds a week, with odd rules made from the additional modes. They are explained before the first card.</li>
-          <li>Both are kept after every move: stop, and go on later.</li>
-        </ul>
-      </Section>
-
-      <Section id="ranked" n={4} title="Ranked play">
+      <Section id="keyboard" n={11} title="Keyboard">
         <p>
-          Online, against people with a rating near yours: three or four at a table, ten rounds with the usual rules. Finishing ahead of somebody
-          raises your rating, finishing behind them lowers it. Nobody there? After two minutes, bots of about your strength take the empty seats.
+          Everything works with the keyboard too. At the table a number or an arrow <b>chooses</b> a bid or a card, and
+          <b> Space plays it</b>: nothing is played before that. On the other pages the arrows go from button to button.
+        </p>
+        <KeyList />
+        <p>
+          <b>With a controller</b> it is the same: choosing plays nothing yet. The buttons are named by where they are, because
+          every maker writes something else on them.
         </p>
       </Section>
     </>

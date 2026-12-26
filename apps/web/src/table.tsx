@@ -24,6 +24,7 @@ import { GameMenu } from './menu.tsx';
 import { choose, useKeys, usingKeyboard } from './keys.ts';
 import { Sheet } from './scores.tsx';
 import { Spoken } from './spoken.tsx';
+import { modeName } from './modes.ts';
 import { WILD_INFO } from './wildinfo.ts';
 import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
@@ -240,7 +241,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   useEffect(() => {
     if (!passed) return;
     const id = ++heraldId.current;
-    setHerald({ id, title: 'Chaos!', sub: 'Every hand passes to the left' });
+    setHerald({ id, title: `${modeName('chaos')}!`, sub: 'Every hand passes to the left' });
     play('shuffle');
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [passed, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -561,7 +562,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
           {actor && !myTurn && !holding && !endHolding && late}
           {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
-              Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
+              {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
             </p>
           )}
           {error && <p className="error" role="alert">{error}</p>}
@@ -619,7 +620,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
           )}
           {view.phase === 'playing' && me?.holdsHandOf && (
             <p className="mod-hint chaos-hint">
-              Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
+              {hotseat ? `${me.name} plays` : "You're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
             </p>
           )}
         </div>

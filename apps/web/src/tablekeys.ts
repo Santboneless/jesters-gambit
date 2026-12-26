@@ -70,7 +70,7 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
     Space: press,
     Enter: press,
     // The Road: from one thing you can use to the next.
-    p: () => {
+    power: () => {
       const powers = all('.power');
       const at = chosen();
       return powers.length ? choose(powers[(at ? powers.indexOf(at) + 1 : 0) % powers.length]) : false;

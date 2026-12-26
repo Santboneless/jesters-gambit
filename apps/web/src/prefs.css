@@ -1,0 +1,66 @@
+/* Settings (prefs.tsx, D-170): the pages on the left, one of them on the right. The dialog has the same size whatever is open,
+   so that nothing moves when you go from one page to the next. */
+.modal.prefs { width: min(860px, 100%); height: min(620px, calc((100 * var(--vh) - 32px) / var(--page, 1))); overflow: hidden; grid-template: auto minmax(0, 1fr) auto / 158px minmax(0, 1fr); gap: 12px 20px; }
+.prefs > .modal-title, .prefs > .modal-actions { grid-column: 1 / -1; }
+.prefs-tabs { display: grid; align-content: start; gap: 8px; }
+.prefs-tabs button { text-align: left; padding: 8px 14px 10px; background: var(--paper-light); color: var(--ink); }
+.prefs-tabs button:hover:not(:disabled) { background: #fff6dd; }
+.prefs-tabs button[aria-selected=true], .prefs-tabs button[aria-selected=true]:hover { background: var(--plum); color: var(--gold); }
+.prefs-page { overflow-y: auto; overscroll-behavior: contain; display: grid; align-content: start; gap: 18px; padding: 4px 10px 10px 6px; scroll-padding: 14px; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; }
+.prefs h3 { margin: 0; font-size: 23px; line-height: 1.15; }
+.prefs-page p { margin: 0; font-size: 18px; line-height: 1.3; }
+
+.pref { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 2px solid var(--edge); }
+.pref:last-child { border-bottom: none; }
+.pref > input { width: min(340px, 100%); }
+.pref-ways { display: flex; flex-wrap: wrap; gap: 8px; }
+.pref-ways button, .prefs .looks button { box-shadow: 0 3px 0 var(--ink); }
+.pref-ways button { min-width: 92px; padding: 6px 14px 8px; font-size: 19px; background: var(--paper-light); color: var(--ink); }
+.pref-ways button:hover:not(:disabled) { background: #fff6dd; }
+.pref-ways button.on, .pref-ways button.on:hover:not(:disabled) { background: var(--gold); }
+
+.prefs .sound-row, .prefs .sound-bands { grid-template-columns: 120px minmax(0, 300px) 3.2em; font-size: 21px; min-height: 44px; }
+.prefs .sound-row input[type=range] { width: 100%; }
+.prefs .sound-bands { grid-template-columns: 120px minmax(0, 1fr); }
+.prefs .sound-note { font-size: 17px; }
+.prefs .sound-note.off { display: block; visibility: hidden; }
+.pref-ticks { display: grid; gap: 4px; padding-top: 14px; border-top: 2px solid var(--edge); font-size: 20px; }
+.pref-ticks .check { display: flex; align-items: center; gap: 10px; min-height: 44px; cursor: pointer; }
+
+.prefs .looks { grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: -8px; }
+.prefs .look .card-fan { min-height: 120px; }
+.prefs .look .card-fan .cardwrap { zoom: 0.46; }
+.prefs .look .card-fan .cardwrap:first-child { translate: 26px 8px; }
+.prefs .look .card-fan .cardwrap:last-child { translate: -26px 8px; }
+.prefs .look-about { font-size: 17px; line-height: 1.2; }
+
+/* ---- keys: a line each, in two columns ---- */
+.keys-said { padding: 5px 12px 7px; min-height: 2.6em; display: flex; align-items: center; background: var(--paper-light); border-left: 6px solid var(--edge); }
+.keys-said.waits { border-color: var(--gold); }
+.keys-list { list-style: none; margin: -6px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
+.keys-list button { width: 100%; min-height: 36px; padding: 2px 8px 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-size: 18px; font-weight: 400; background: transparent; color: var(--ink); border: 2px solid transparent; border-bottom-color: var(--edge); box-shadow: none; }
+.keys-list button:hover:not(:disabled) { background: var(--paper-light); }
+.keys-list button:active:not(:disabled) { transform: none; }
+.keys-list button.waits, .keys-list button.waits:hover { background: var(--gold); border-color: var(--ink); }
+.keys-list kbd { flex: none; min-width: 2.6em; }
+.keys-always { font-size: 17px; }
+.keys-always + button { justify-self: start; font-size: 18px; min-height: 40px; padding: 4px 14px 6px; }
+
+@media (max-height: 520px) {
+  .modal.prefs { gap: 8px 16px; padding: 10px 14px 10px; grid-template-columns: 120px minmax(0, 1fr); }
+  .prefs > .modal-title { font-size: 24px; line-height: 1; }
+  .prefs-tabs { gap: 6px; } .prefs-tabs button { font-size: 19px; padding: 4px 10px 6px; min-height: 42px; }
+  .prefs-page { gap: 12px; } .pref { padding-bottom: 12px; }
+  .prefs > .modal-actions button { min-height: 40px; padding-block: 4px; }
+  .prefs .look .card-fan { min-height: 92px; } .prefs .look .card-fan .cardwrap { zoom: 0.36; }
+  .prefs .look .card-fan .cardwrap:first-child { translate: 20px 6px; } .prefs .look .card-fan .cardwrap:last-child { translate: -20px 6px; }
+}
+/* Narrow: the pages in a row above. */
+@media (max-width: 640px) {
+  .modal.prefs { grid-template: auto auto minmax(0, 1fr) auto / minmax(0, 1fr); gap: 10px; }
+  .prefs-tabs { grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 4px; }
+  .prefs-tabs button { padding: 6px 2px 8px; text-align: center; font-size: 17px; }
+  .prefs .looks, .keys-list { grid-template-columns: minmax(0, 1fr); }
+  .prefs .sound-row { grid-template-columns: 92px minmax(0, 1fr) 3em; font-size: 19px; }
+  .pref-ways button { flex: 1 1 auto; }
+}

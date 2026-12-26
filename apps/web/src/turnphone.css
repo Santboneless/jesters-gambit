@@ -13,4 +13,4 @@
 .turn-phone button { margin-top: 8px; font-size: 24px; padding: 10px 24px; }
 .turn-phone-it { transform-origin: 48px 48px; rotate: -90deg; animation: turn-phone 3.2s ease-in-out infinite; }
 @keyframes turn-phone { 0%, 22% { rotate: 0deg; } 48%, 100% { rotate: -90deg; } }
-@media (prefers-reduced-motion: reduce) { .turn-phone-it { animation: none; } }
+:root.calm { .turn-phone-it { animation: none; } }

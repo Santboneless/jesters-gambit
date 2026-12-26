@@ -4,7 +4,7 @@ import { useLayoutEffect, useRef, useState } from 'react';
 import { EMBLEM } from './art/data.ts';
 import { useCloth } from './art/cover.ts';
 import { PACKS, useFrame } from './art/theme.ts';
-import { reducedMotion } from './art/motion.ts';
+import { useCalm } from './art/motion.ts';
 import { OLD_TABLE } from './oldhall.ts';
 import { paintScene, stageOf } from './room.ts';
 import type { TableLook } from './room.ts';
@@ -68,6 +68,7 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
   const layer = useRef<HTMLSpanElement>(null);
   const look = useFrame();
   const cloth = useCloth();
+  const calm = useCalm();
   const [box, setBox] = useState<{ left: number; top: number; w: number; h: number } | null>(null);
   const [size, setSize] = useState(0);
   useLayoutEffect(() => {
@@ -99,9 +100,9 @@ export function TableScene({ table, arena }: { table: Ellipse | null; arena: Rea
     c.height = H;
     Object.assign(c.style, { width: `${W * p}px`, height: `${H * p}px` });
     c.getContext('2d')!.putImageData(paintScene(s, what, emblem), 0, 0);
-    if (!layer.current || reducedMotion()) return;
+    if (!layer.current || calm) return;
     return enliven(layer.current, s, p, what, emblem);
-  }, [table?.x, table?.y, table?.a, table?.b, look, cloth, size]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [table?.x, table?.y, table?.a, table?.b, look, cloth, size, calm]); // eslint-disable-line react-hooks/exhaustive-deps
   return (
     <div className="table-scene" aria-hidden="true" style={box ? { left: box.left, top: box.top, width: box.w, height: box.h } : { width: 0, height: 0 }}>
       <canvas ref={ref} />

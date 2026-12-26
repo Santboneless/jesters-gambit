@@ -6,6 +6,7 @@ import type { ChatEntry, ClientMessage, Emote, ServerMessage } from '@wizard/sha
 import { chatPrefs, followMuted, isMuted, useChatPrefs } from './chatprefs.ts';
 import { play, useSoundSettings } from './fx/audio.ts';
 import { hushSpeech, speak } from './fx/speech.ts';
+import { useShortcuts } from './keymap.ts';
 import { fromController, useKeys } from './keys.ts';
 import { tabStorage } from './platform.ts';
 
@@ -221,9 +222,10 @@ export const byKey = { last: false };
 export function ChatButton({ chat }: { chat: Chat }) {
   const { unread, open } = chat;
   const toggle = (key: boolean) => { byKey.last = key; chat.setOpen(!open); };
-  useKeys({ c: () => toggle(!fromController()) });
+  useKeys({ chat: () => toggle(!fromController()) });
+  const { title, aria } = useShortcuts();
   return (
-    <button className="tool chat-btn" title="Chat (C)" aria-keyshortcuts="C" aria-expanded={open} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} onClick={() => toggle(false)}>
+    <button className="tool chat-btn" title={title('Chat', 'chat')} {...aria('chat')} aria-expanded={open} aria-label={unread ? `Chat, ${unread} new` : 'Chat'} onClick={() => toggle(false)}>
       <ChatIcon /><span className="chat-label">Chat</span>
       {unread > 0 && <span className="chat-unread" aria-hidden="true">{unread > 9 ? '9+' : unread}</span>}
     </button>

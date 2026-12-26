@@ -55,7 +55,11 @@
 }
 @media (max-height: 350px) { .example .xpool { display: none; } }
 @media (max-height: 520px) { .show-hand { width: 44px; height: 44px; margin-left: -10px; } .show-foot button { min-height: 38px; padding: 2px 12px; font-size: 17px; } }
-@media (prefers-reduced-motion: reduce) {
+:root.calm {
   .show-hand, .show-hand > svg { transition: none; }
   :is(.look-lives .battle-bar, .look-bids .bid-meter) { animation: none; }
 }
+/* The lesson of the Road: here it is your hand. */
+:is(button.offer, button.power, .modal.ask button).press-me { outline: 5px solid var(--gold); outline-offset: 2px; animation: press-me 0.7s ease-in-out infinite alternate; }
+@keyframes press-me { to { outline-offset: 5px; } }
+:root.calm { :is(button.offer, button.power, .modal.ask button).press-me { animation: none; } }

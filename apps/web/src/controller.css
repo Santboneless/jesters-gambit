@@ -5,13 +5,12 @@ html.pad :is(button, select, input, a):focus { outline: 5px solid var(--focus); 
 html.pad .cardbtn:focus { outline: 7px solid var(--focus); outline-offset: 6px; }
 html.pad .hand.dock .cardbtn:focus { outline: 5px solid var(--focus); outline-offset: 2px; z-index: 3; }
 html.pad .hand.dock .cardbtn.legal:focus { transform: translateY(calc(-1 * var(--lift))); }
-html.pad :is(.rule-toggle, .deck-row .chip):has(input:focus) { outline: 5px solid var(--focus); outline-offset: 2px; }
-html.pad :is(.rule-toggle, .deck-row .chip) input:focus { outline: none; box-shadow: none; }
+html.pad :is(.rule-toggle, .game-setup .chip):has(input:focus) { outline: 5px solid var(--focus); outline-offset: 2px; }
+html.pad :is(.rule-toggle, .game-setup .chip) input:focus { outline: none; box-shadow: none; }
 
 /* On the buttons: the controller's button instead of the key. */
 .keycap.for-pad, html.pad .keycap:not(.for-pad) { display: none; }
 html.pad .keycap.for-pad { display: inline-block; }
-html.pad button.for-keys { display: grid; }
 .pad-list dt { white-space: normal; }
 .pad-four { vertical-align: middle; }
 .pad-four path { fill: none; stroke: currentColor; stroke-width: 1; }
@@ -32,5 +31,4 @@ body:has(.setup.home):not(:has(.modal, .rules, .sound-ctl.open)) .pad-back { dis
   .pad-hints { right: 4px; bottom: 4px; gap: 10px; padding: 2px 8px; font-size: 15px; }
   .pad-hints kbd { font-size: 13px; line-height: 17px; }
   .pad-hints .pad-more { display: none; }
-  html.pad button.for-keys { font-size: 13px; }
 }

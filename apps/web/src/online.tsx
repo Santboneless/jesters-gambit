@@ -1,12 +1,14 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
-import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
+import { GameConnection, firstServer, loadName, loadSession, onNameSaved, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop, storage } from './platform.ts';
-import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { SEALED } from './modes.ts';
+import { GameFacts, GameLength, OptionFields, OptionsPanel, Problem, SealedOptions, activeOptions, problemOf } from './settings.tsx';
+import { LessonButton, WatchButton } from './watch.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
@@ -22,7 +24,8 @@ import { HOME_SIGNS } from './art/homesigns.ts';
 import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
-import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
+import { THEME_COLOURS } from './lookpicker.tsx';
+import { COG_COLOURS, COG_ICON, CUP_ICON, ICON_COLOURS } from './menuicons.ts';
 import { rankKey } from './rankkey.ts';
 import type { Ranking } from './ranked.tsx';
 import { play } from './fx/audio.ts';
@@ -60,7 +63,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRules: OpenRules; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
+export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => void; onRules: OpenRules; onSettings: () => void; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
   /** The server to talk to. The program may have none yet (D-097): then the home page asks for one. */
   const [server, setServer] = useState<GameServer | null>(firstServer);
   /** What to do as soon as the new server answers. */
@@ -277,7 +280,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
             {({ RankedPage }) => <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error} onPlay={findMatch} onStop={stopLooking} onBack={leaveRanked} />}
           </Later>
         ) : (
-          <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
+          <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} onSettings={onSettings}
             server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
@@ -294,7 +297,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   const over = view?.phase === 'gameOver';
   const menu: MenuOptions = {
     title: room.ranked ? 'Ranked match' : `Online game · room ${room.code}`,
-    onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'base'),
+    onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'glance'),
     onMainMenu: () => send({ t: 'leave' }),
     beside: { label: 'Chat', button: <ChatButton chat={chat} /> },
     ...(over
@@ -381,7 +384,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   );
 }
 
-function Home({ onRanked, send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {
+function Home({ onRanked, send, error, connected, waking, onSolo, onRules, onSettings, server, onServer, onOpenTable }: {
   onRanked: () => void;
   send: (m: ClientMessage) => void;
   error: string | null;
@@ -390,17 +393,18 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
   waking: boolean;
   onSolo: () => void;
   onRules: OpenRules;
+  onSettings: () => void;
   server: GameServer | null;
   onServer: (s: GameServer | null, first?: ClientMessage) => void;
   onOpenTable: (name: string) => Promise<void>;
 }) {
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
+  useEffect(() => onNameSaved(setName), []);
   const [code, setCode] = useState(roomFromUrl);
   /** They came with an invite link: a name and one button (D-143). Everything else is one click away. */
   const [invited, setInvited] = useState(() => roomFromUrl().length === 4);
   const seat = seatElsewhere();
-  const [theme, setTheme] = useState(false);
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);
   useEffect(() => {
@@ -541,15 +545,19 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={26} smooth /> How to play
         </button>
-        {!invited && <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
-          <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
-        </button>}
-        {!invited && <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
-          <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
-        </button>}
+        {!invited && <>
+          <button className="rules-btn" onClick={() => (location.hash = 'achievements')}>
+            <Sprite rows={CUP_ICON} palette={ICON_COLOURS} size={26} smooth /> Achievements
+          </button>
+          <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
+            <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
+          </button>
+          <button className="rules-btn" aria-haspopup="dialog" onClick={onSettings}>
+            <Sprite rows={COG_ICON} palette={COG_COLOURS} size={26} smooth /> Settings
+          </button>
+        </>}
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
-      {theme && <LookPicker onClose={() => setTheme(false)} />}
     </div>
   );
 }
@@ -582,10 +590,11 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   };
   const link = `${server.link}?room=${room.code}`;
   const n = room.players.length;
-  const canStart = n >= MIN_PLAYERS && notReady.length === 0 && !clash;
-  // Rooms saved by an older server may miss newer settings.
+    // Rooms saved by an older server may miss newer settings.
   const s = { ...DEFAULT_SETTINGS, ...room.settings };
   const update = (patch: Partial<GameSettings>) => send({ t: 'settings', settings: { ...s, ...patch } });
+  const problem = problemOf(s, n);
+  const canStart = !problem && notReady.length === 0 && !clash;
 
   const copy = async () => {
     try {
@@ -598,7 +607,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   };
 
   return (
-    <div className="setup setup-wide lobby">
+    <div className="setup setup-wide roomy game-setup lobby">
       <header className="setup-head">
         <h1>Room <span className="room-code">{room.code}</span></h1>
         <div className="invite">
@@ -607,7 +616,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         </div>
         {server.own && <p className="muted small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
       </header>
-      <LobbyTip onLearn={() => onRules('tutorial', 'goal')} />
+      <LobbyTip onLearn={() => onRules('start', 'goal')} />
 
       <div className="setup-cols">
       {/* Your name and "I'm ready" first: the one thing everyone in the room has to do. */}
@@ -662,57 +671,34 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         )}
         {isHost && <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>}
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
-        {n > 6 && <p className="muted small">{n} players: the bigger deck for big tables is used (up to {MAX_PLAYERS} players).</p>}
       </section>
       </div>
 
       <div className="setup-col">
-      <section className="panel">
-        <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
-        {s.game !== 'extreme' && (
-          <BaseRules>
-            <GameLength settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
-            <DeckInfo playerCount={n} settings={s} />
-          </BaseRules>
-        )}
-        <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
-          <div className="deck-row" role="radiogroup" aria-label="Game">
-            <span className="deck-label">Game</span>
-            {([['classic', 'Classic'], ['extreme', 'Sealed Fate (3–5 players)']] as const).map(([value, label]) => (
-              <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
-                <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
-                {label}
-              </label>
-            ))}
-          </div>
-          {s.game === 'extreme' ? (
-            <>
-              <p className="muted">
-                Predict your tricks by colour with seals; every trick you win lets you give one back; seals left cost
-                points, and the fewest points win. Crimson is always trump.
-              </p>
-              <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
-                <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
-                <span className="rule-text">
-                  <b>Doomsayer starts at 5</b>
-                  <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
-                </span>
-              </label>
-            </>
-          ) : (
-            <>
-              <p className="muted small">Big tables: with 7 to 12 players in the room, the game uses the expanded deck.</p>
-              <OptionFields settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
-            </>
-          )}
-        </OptionsPanel>
-        {s.game === 'extreme' && (
-          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Sealed Fate needs 3 to 5 players.'}</p>
-        )}
+      <section className="panel" aria-labelledby="lobby-game">
+        <h2 id="lobby-game">The game {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
+        <div className="game-kind" role="radiogroup" aria-label="Game">
+          {([['classic', "Jester's Gambit"], ['extreme', SEALED.name]] as const).map(([value, label]) => (
+            <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
+              <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
+              <b>{label}</b>
+            </label>
+          ))}
+        </div>
+        <GameLength settings={s} playerCount={n} onChange={isHost ? update : undefined} />
+        <GameFacts playerCount={n} settings={s} />
       </section>
       <Soon part={PARTS.chat}>{({ LobbyChat }) => <LobbyChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
       </div>
       </div>
+      <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'}>
+        {s.game === 'extreme' ? (
+          <div className="opts">
+            <SealedOptions five={s.magicianStart5} onChange={isHost ? (v) => update({ magicianStart5: v }) : undefined} />
+            <div className="row opt-learn"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of={SEALED.name}>Play the lesson</LessonButton></div>
+          </div>
+        ) : <OptionFields settings={s} playerCount={n} onChange={isHost ? update : undefined} />}
+      </OptionsPanel>
 
       {error && <p className="error">{error}</p>}
       <div className="row setup-actions">
@@ -732,6 +718,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         )}
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>
+        <Problem>{n >= MIN_PLAYERS && problem}</Problem>
       </div>
       {copyBox && (
         <Modal title="Copy the invite link" onClose={() => setCopyBox(false)}>

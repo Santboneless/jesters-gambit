@@ -7,6 +7,7 @@ import { Bubble, ChatPanel, EmoteButtons, EmoteOptions } from './chat.tsx';
 import { bubbleMs, focusChatButton } from './chatstate.tsx';
 import { chatPrefs, setChatPrefs, useChatPrefs } from './chatprefs.ts';
 import { EmoteDeck } from './emotedeck.tsx';
+import { useShortcuts } from './keymap.ts';
 import { useKeys } from './keys.ts';
 
 /** What a bot may answer to each emote. */
@@ -49,7 +50,8 @@ export function SoloEmotes({ players, you }: { players: readonly { id: string; n
   /** The answers still to come: a new emote of yours replaces them, so many quick ones don't start a storm. */
   const answers = useRef<ReturnType<typeof setTimeout>[]>([]);
   useEffect(() => () => timers.current.forEach(clearTimeout), []);
-  useKeys({ c: () => setOpen((o) => !o) });
+  useKeys({ chat: () => setOpen((o) => !o) });
+  const { title, aria } = useShortcuts();
 
   const later = (fn: () => void, ms: number) => {
     const t = setTimeout(() => {
@@ -84,7 +86,7 @@ export function SoloEmotes({ players, you }: { players: readonly { id: string; n
 
   return (
     <>
-      <button className="tool chat-btn" title="Emotes (C)" aria-label="Emotes" aria-keyshortcuts="C" aria-expanded={open} onClick={() => setOpen(!open)}><FaceIcon /></button>
+      <button className="tool chat-btn" title={title('Emotes', 'chat')} aria-label="Emotes" {...aria('chat')} aria-expanded={open} onClick={() => setOpen(!open)}><FaceIcon /></button>
       {createPortal(
         <>
           {open && <Panel onReact={react} onClose={close} />}

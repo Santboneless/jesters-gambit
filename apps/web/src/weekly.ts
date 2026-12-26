@@ -38,20 +38,20 @@ export const mix = (name: string, ...parts: Part[]): Mix => ({
  */
 export const MIXES: readonly Mix[] = [
   mix("the Jester's wheel", WHEEL),
-  mix('half-blind and side bets', BLIND, BETS),
-  mix('chaos', CHAOS),
+  mix('half-blind bidding and side bets', BLIND, BETS),
+  mix('absolute chaos', CHAOS),
   mix('big deck', BIG),
   mix('the double-edged sword', SWORD),
   mix('six colours and side bets', SIX, BETS),
   mix("bids can't add up", NO_SUM),
-  mix('side bets and chaos', BETS, CHAOS),
-  mix('half-blind, small deck', SMALL, BLIND),
-  mix('big deck and chaos', BIG, CHAOS),
-  mix('side bets and sword', BETS, SWORD),
-  mix('small deck and chaos', SMALL, CHAOS),
-  mix('half-blind and sword', BLIND, SWORD),
+  mix('side bets and absolute chaos', BETS, CHAOS),
+  mix('half-blind bidding, small deck', SMALL, BLIND),
+  mix('big deck and absolute chaos', BIG, CHAOS),
+  mix('side bets and the double-edged sword', BETS, SWORD),
+  mix('small deck and absolute chaos', SMALL, CHAOS),
+  mix('half-blind bidding and the double-edged sword', BLIND, SWORD),
   mix('side bets', BETS),
-  mix('six colours and sword', SIX, SWORD),
+  mix('six colours and the double-edged sword', SIX, SWORD),
 ];
 
 /** Five rounds, 3 to 7 cards, 25 in all: the biggest last, as on every day (D-122), the others in one of 24 orders. */
@@ -90,6 +90,6 @@ export function showsOf({ rules }: Mix): ShowId[] {
   const m = rules.modifiers;
   return [m?.wild && 'wheel', m?.halfBlind && 'halfblind', m?.sideBets && 'sidebets', m?.doubleEdge && 'sword', m?.chaos && 'chaos', rules.extraSuits && 'big'].filter((x): x is ShowId => !!x);
 }
-/** "Side bets and chaos" */
+/** "Side bets and absolute chaos" */
 export const mixTitle = (m: Mix): string => m.name[0]!.toUpperCase() + m.name.slice(1);
 export const weekCards = (monday: string): string => cardsText(handsOf(monday));

@@ -14,6 +14,7 @@
 // The slots are shares of the wheel's width, so the same holds on a 320 px phone. See D-054.
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
+import { reducedMotion } from './art/motion.ts';
 
 const STEP_DEG = 24; // the rim's spokes: how far the rim turns per seat (decoration)
 const SPIN_MS = 220;
@@ -38,7 +39,6 @@ const CHIP_X = 2 * (7 + 3) + 2;
 
 type Seat = { id: string; name: string };
 
-const reducedMotion = () => window.matchMedia?.('(prefers-reduced-motion: reduce)').matches ?? false;
 const easeOut = (t: number) => 1 - (1 - t) ** 3;
 const lerp = (a: number, b: number, t: number) => a + (b - a) * t;
 
