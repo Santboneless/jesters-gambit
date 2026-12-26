@@ -17,6 +17,15 @@ function ball(x: number, y: number, phase: number): Tracks {
   return { x: (t) => (16 + 22 * Math.cos(a(t)) - x) * w(t), y: (t) => (4 + 19 * Math.sin(a(t)) - y) * w(t), s: (t) => 0.25 * w(t) };
 }
 
+/** The Peasant's raised arm: how far it is stretched, and turned. */
+const UP = { from: 0.24, to: 0.9, sy: k('0 -.5, .24 -.5, .4 .08!, .5 -.16, .62 .08, .72 -.12, .82 -.1, .9 -.5, 1 -.5'), r: k('.24 4, .3 8, .4 3!, .5 7, .62 3, .72 7, .82 7, .9 4') };
+/** His fork keeps its length and goes where that hand goes: from 5.2 above the shoulder to 17.2 times the stretch. */
+const fork = (across: boolean) => (t: number) => {
+  if (t < UP.from || t >= UP.to) return 0;
+  const a = (UP.r(t) * Math.PI) / 180;
+  return (5.2 - 17.2 * (1 + UP.sy(t))) * (across ? -Math.sin(a) : Math.cos(a));
+};
+
 export const MOVES: Record<string, Move> = {
   // Gnome: doffs his hat, and there is not much under it
   1: { ms: 1400, pop: 1.36, hit: 0.34, parts: {
@@ -29,10 +38,11 @@ export const MOVES: Record<string, Move> = {
     coin: { y: add(k('.16 2.5, .22 -1, .24 0'), toss(0.22, 0.62, 30), k('.6 0, .64 2, .7 0')), sx: flips(0.22, 0.62, 5), s: k('.22 0, .42 .5, .62 0') },
     toss: { y: k('.14 3, .22 -4!, .34 0, .58 -1, .63 3, .72 0'), r: k('.22 4, .34 0') }, head: { r: k('.24 0, .4 -11, .56 -4, .64 7, .8 5'), y: shake(0.8, 0.62, 0.9) },
     earL: { b: osc(4, 22) }, earR: { b: osc(4, -22) }, laugh: { on: [[0.64, 0.9]] }, sack: { s: k('.62 0, .68 .08, .76 0') } } },
-  // Peasant: the village has had enough
+  // Peasant: stands there quite calmly, until the village has had enough: fork and fist go up
   3: { ms: 1400, pop: 1.36, hit: 0.4, smear: ['fork'], parts: {
-    fork: { y: k('.24 5, .4 -13!, .5 -9, .62 -13, .72 -9, .88 0'), r: k('.24 5, .4 -7!, .7 -6, .88 0') }, fist: { y: k('.24 3, .42 -9!, .52 -5, .64 -9, .74 -5, .88 0'), s: k('.24 0, .42 .3!, .8 .25') },
-    shout: { on: [[0.28, 0.82]] }, head: { r: osc(3, 5), y: k('.24 1.6, .4 -2!, .8 -1') }, hat: { y: k('.24 0, .44 -5^, .56 0, .66 -3, .74 0'), r: k('.44 8, .7 0') }, all: { x: shake(0.7, 0.3, 0.75) } } },
+    arm: { off: [[UP.from, UP.to]] }, hip: { off: [[UP.from, UP.to]] }, thrust: { on: [[UP.from, UP.to]], sy: UP.sy, r: UP.r }, fork: { x: fork(true), y: fork(false), r: (t) => (t < UP.from || t >= UP.to ? 0 : UP.r(t)) },
+    fist: { on: [[UP.from, UP.to]], sy: k('0 -.5, .24 -.5, .42 .08!, .52 -.16, .64 .08, .74 -.12, .82 -.1, .9 -.5, 1 -.5'), r: k('.24 -8, .3 -12, .42 -5!, .52 -10, .64 -5, .74 -10, .82 -10, .9 -12') },
+    shout: { on: [[0.3, 0.82]] }, head: { r: osc(3, 5), y: k('.24 1.6, .4 -1.6!, .8 -.8') }, hat: { y: k('.24 0, .44 -5^, .56 0, .66 -3, .74 0'), r: k('.44 8, .7 0') }, all: { x: shake(0.7, 0.3, 0.75), y: k('.22 1.4, .4 -2!, .54 0, .64 -1, .8 0') } } },
   // Archer: draws, holds his breath, lets fly
   4: { ms: 1500, pop: 1.38, hit: 0.46, parts: {
     draw: { x: k('.2 0, .38 -3.4, .455 -3.4, .47 3!, .55 -2, .72 0') }, arrow: { x: k('.2 0, .38 -3.4, .455 -3.4, .47 0!, .6 90, .86 -9, .97 0'), off: [[0.59, 0.86]] }, drawn: { off: [[0.462, 0.9]], sx: k('.2 0, .38 .34, .455 .34, .47 0') },
@@ -77,7 +87,7 @@ export const MOVES: Record<string, Move> = {
     cushion: { sy: k('.18 0, .24 .1, .54 0, .58 -.24!, .72 0'), sx: k('.54 0, .58 .1!, .72 0') }, laugh: { on: [[0.56, 0.9]] }, rays: { on: [[0.56, 0.9]], r: k('.56 0, .9 26'), s: k('.56 -.5, .64 .15!, .84 .05, .9 -.6') } } },
   // Dragon: coils back, opens its jaws, and the fire comes
   13: { ms: 1800, pop: 1.40, hit: 0.42, parts: {
-    neck: { b: k('.3 -30, .36 -30, .44 14!, .6 9, .74 14, .92 0'), r: k('.3 -4, .44 5!, .76 4') }, head: { r: k('.3 -15, .36 -15, .44 -6!, .6 -12, .74 -5, .92 0') }, jaw: { r: k('.28 -7, .36 -9, .43 25!, .78 23, .88 0') }, burn: { on: [[0.24, 0.86]] },
+    neck: { b: k('.3 -30, .36 -30, .44 14!, .6 9, .74 14, .92 0'), r: k('.3 -4, .44 5!, .76 4') }, head: { r: k('.3 -15, .36 -15, .44 -6!, .6 -12, .74 -5, .92 0') }, jaw: { r: k('.28 7, .36 7, .43 42!, .78 40, .88 0') }, burn: { on: [[0.24, 0.86]] },
     wingF: { r: add(k('.3 16, .44 -18!, .6 8, .76 -10'), osc(2, 4)), sx: k('.44 .15!, .8 .05') }, wingB: { r: add(k('.3 -14, .44 16!, .6 -8, .76 9'), osc(2, 3)) }, tail: { b: osc(2.5, 34) }, claw: { y: k('.3 -3, .44 1!, .6 0'), r: k('.3 -9, .44 5!') }, all: { x: add(k('.32 -3, .44 1.6!, .76 1'), shake(0.9, 0.43, 0.8)), y: k('.32 -2, .44 0') } } },
   // Griffin: wings crack open, talons first
   14: { ms: 1500, pop: 1.42, hit: 0.48, parts: {
