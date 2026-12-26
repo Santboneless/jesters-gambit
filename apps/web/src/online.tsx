@@ -12,7 +12,7 @@ import type { MenuOptions } from './menu.tsx';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { ChatButton, useChat } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
-import type { BotLevel } from '@wizard/game-engine';
+import type { BotLevel, PlayedGame } from '@wizard/game-engine';
 import { BotHasYourSeat, LetABotPlay, RemovePerson } from './idle.tsx';
 import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
@@ -269,10 +269,10 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   const against = room?.players.some((p) => !p.bot && p.id !== me) ? 'people' : 'bots';
   /** For the achievements (D-131). */
   const record = room && game ? { ...game, against, bots: room.players.flatMap((p) => p.bot ?? []) } as const : null;
-  useStats(room && game && view?.kind === 'classic' && view.you ? {
+  const played = room && game && view?.kind === 'classic' && view.you ? {
     id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history, against,
     won: view.phase === 'gameOver' ? view.winner === view.you : null,
-  } : null);
+  } as const : null;
 
   if (!room || !me) {
     return (
@@ -360,6 +360,8 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
         )}
         <Later part={PARTS.table} note={SEAT}>
           {({ GameTable }) => (
+            <>
+            <Counted game={played} />
             <GameTable
               view={view}
               onAction={act}
@@ -374,6 +376,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
               late={late}
               gameOverExtra={afterGame}
             />
+            </>
           )}
         </Later>
         <Soon part={PARTS.chat}>{({ TableChat }) => <TableChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
@@ -387,6 +390,15 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
       <Lobby room={room} me={me} isHost={isHost} send={send} error={error} onRules={onRules} server={server!} chat={chat} />
     </>
   );
+}
+
+/**
+ * For your statistics. Only together with the table: it brings the achievements, and what they find in the numbers when they are
+ * loaded counts as old. After a reload at the end of a game that was the game itself, and its results said nothing.
+ */
+function Counted({ game }: { game: PlayedGame | null }) {
+  useStats(game);
+  return null;
 }
 
 function Home({ onRanked, send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {

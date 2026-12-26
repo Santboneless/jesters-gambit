@@ -198,6 +198,11 @@ test('online with a friend: both get it, each on their own device', async ({ bro
   await autoplay(ben);
   for (const p of [ana, ben]) await expect(notice(p)).toContainText(nameOf('start'), { timeout: 180_000 });
   for (const p of [ana, ben]) expect(Object.keys((await kept(p)).have)).toEqual(expect.arrayContaining(['start', 'friends']));
+  // Ben was away at the very end, and comes back while the results are still there: they say it to him now.
+  await ben.evaluate(() => { localStorage.removeItem('jg-achievements'); localStorage.removeItem('jg-stats'); });
+  await ben.reload();
+  await expect(notice(ben)).toContainText(nameOf('start'));
+  await expect.poll(() => ben.evaluate(() => (JSON.parse(localStorage.getItem('jg-stats') ?? 'null') as { people: { games: number } } | null)?.people.games)).toBe(1);
 });
 
 test('the list with the keyboard and with a controller: it scrolls to its end, and Back is reached', async ({ browser }) => {
