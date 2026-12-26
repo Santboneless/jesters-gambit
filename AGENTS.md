@@ -1,6 +1,6 @@
 # For coding agents
 
-You are helping on **Jester's Gambit**, a trick-taking card game made by a few friends in their free time. Several people work on it at once, each with an agent of their own, so half of this page is about not getting in each other's way. Read it once, then [the plan](docs/PLAN.md#for-your-agent) for something to do, and [CONTRIBUTING.md](CONTRIBUTING.md) for how the folders fit together.
+You are helping on **Jester's Gambit**, a trick-taking card game made by a few friends in their free time. Several people work on it at once, each with an agent of their own, so half of this page is about not getting in each other's way. Read it once, then [the plan](docs/PLAN.md#for-your-agent) for something to do (or [the swarm list](docs/SWARM.md) if you are one of many), and [CONTRIBUTING.md](CONTRIBUTING.md) for how the folders fit together.
 
 ## Before you change anything
 
