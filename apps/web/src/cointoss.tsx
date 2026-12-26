@@ -118,9 +118,8 @@ function Coin({ fall, id, skip, onSide, onBeat, onLand, onFell }: {
       g.globalAlpha = 1;
     };
     const step = () => {
-      let t = performance.now() - begin;
+      const t = performance.now() - begin;
       if (!f) waited.current = t / 1100;
-      if (f && !ended && now.current.skip) t = Math.max(t, fell);
       const at = f && now.current.skip && !ended ? fell : t;
       while (plan.length && plan[0]![0] <= at) { const [, what] = plan.shift()!; if (!now.current.skip) what(); }
       if (f && !ended) {
@@ -131,7 +130,7 @@ function Coin({ fall, id, skip, onSide, onBeat, onLand, onFell }: {
       draw(f ? (ended ? t - late : t) : t);
       frame = requestAnimationFrame(step);
     };
-    /** After it was skipped, the knock and the sparks begin then. */
+    /** So much later than planned it lay there; less than nothing if it was skipped. The knock and the sparks begin then. */
     let late = 0;
     const layer = Object.assign(document.createElement('canvas'), { width: W, height: H }).getContext('2d')!;
     // A window in the background draws nothing; the coin falls there all the same.
@@ -180,12 +179,16 @@ function Between({ left, right, near, fell, ...coin }: Omit<Parameters<typeof Co
   );
 }
 
+/** The second click of a double click on the button that tossed it comes within this time, and doesn't end the show. */
+const TWICE_MS = 350;
 /** Space, Enter or a click: the show is over. */
 function useSkip(on: boolean): [boolean, () => void] {
   const [skip, setSkip] = useState(false);
-  useEffect(() => { if (!on) setSkip(false); }, [on]);
-  useKeys({ Space: () => setSkip(true), Enter: () => setSkip(true) }, { on });
-  return [skip && on, () => { if (on) setSkip(true); }];
+  const since = useRef(0);
+  useLayoutEffect(() => { if (on) since.current = performance.now(); else setSkip(false); }, [on]);
+  const end = () => { if (on && performance.now() - since.current >= TWICE_MS) setSkip(true); };
+  useKeys({ Space: end, Enter: end }, { on });
+  return [skip && on, end];
 }
 
 // ---- a draw -------------------------------------------------------------------------------------------
