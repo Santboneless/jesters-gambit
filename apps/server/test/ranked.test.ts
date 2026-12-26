@@ -8,7 +8,7 @@ import type { PlayerView } from '@wizard/game-engine';
 import { MAX_RANKED_HISTORY, RANKED_BOTS_AFTER_MS, RANKED_ROUNDS, RANKED_TURN_MS, RANKED_WARN_MS, START_RATING, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { ANYONE_AFTER_MS, BOTS, FOURTH_AFTER_MS, MIN_RATING, RatingBook, botFor, expected, levelNow, pickTable, pickWithBots, places, rankId, rate } from '../src/ratings.ts';
-import { EMPTY_ROOM_TTL_MS, RoomManager, parseMessage } from '../src/rooms.ts';
+import { EMPTY_ROOM_TTL_MS, PLACE_KEPT_MS, RoomManager, parseMessage } from '../src/rooms.ts';
 import type { Client } from '../src/rooms.ts';
 import { loadRatings, saveRatings } from '../src/store.ts';
 
@@ -422,6 +422,31 @@ describe('bots at a ranked table (D-151)', () => {
     assert.equal(botsOf(a).length, 2);
     assert.deepEqual(botsOf(a).map((p) => a.room.ranked!.ratings[p.id]), [bot, bot]);
     assert.deepEqual([a, b].map((c) => a.room.ranked!.ratings[c.me]), [1250, 1000]);
+  });
+  test('a line that is lost while looking does not start the two minutes again; stopping, or staying away, does', () => {
+    const mgr = manager();
+    let c = new FakeClient('a');
+    queue(mgr, c);
+    // Lost every 50 s, and back after 5 s.
+    for (let i = 0; i < 2; i++) {
+      pass(50_000);
+      mgr.disconnect(c);
+      pass(5000);
+      c = new FakeClient('a');
+      queue(mgr, c);
+    }
+    assert.equal(c.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS - 110_000);
+    mgr.handle(c, { t: 'unqueue' });
+    queue(mgr, c);
+    assert.equal(c.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS);
+    mgr.disconnect(c);
+    pass(PLACE_KEPT_MS + 1);
+    mgr.sweep();
+    const late = new FakeClient('a');
+    queue(mgr, late);
+    assert.equal(late.last('queue')!.bots!.inMs, RANKED_BOTS_AFTER_MS);
+    pass(RANKED_BOTS_AFTER_MS);
+    assert.ok(late.last('joined'));
   });
   test('people come first: a third or fourth person means a table without bots', () => {
     for (const n of [3, 4]) {

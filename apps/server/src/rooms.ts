@@ -107,6 +107,8 @@ export const MAX_CREATES = 10;
 export const CREATE_WINDOW_MS = 10 * 60_000;
 /** On a full server a game nobody is at keeps its room at least this long: they may be on their way back. */
 export const EMPTY_GAME_KEPT_MS = 5 * 60_000;
+/** Whoever looks for a ranked match again this soon after their line was lost goes on waiting where they were. */
+export const PLACE_KEPT_MS = 60_000;
 /** Error reports logged per connection; more are ignored. */
 export const MAX_REPORTS = 5;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
@@ -338,6 +340,8 @@ export class RoomManager {
   readonly ratings: RatingBook;
   /** Looking for a ranked match, by player in the rating book. */
   private queue = new Map<string, Waiting & { client: Client; name: string }>();
+  /** Whose line was lost while they were looking: since when they had been, and when it was lost. */
+  private lostPlaces = new Map<string, { since: number; at: number }>();
   private cancelMatching: (() => void) | null = null;
 
   constructor(
@@ -527,6 +531,7 @@ export class RoomManager {
   }
 
   disconnect(client: Client): void {
+    for (const w of this.queue.values()) if (w.client === client) this.lostPlaces.set(w.id, { since: w.since, at: this.now() });
     this.dequeue(client);
     const ctx = this.context(client);
     this.byClient.delete(client);
@@ -545,6 +550,7 @@ export class RoomManager {
   /** Call periodically: drops stale lobby seats and abandoned rooms. */
   sweep(): void {
     const t = this.now();
+    for (const [id, p] of this.lostPlaces) if (t - p.at > PLACE_KEPT_MS) this.lostPlaces.delete(id);
     for (const room of [...this.rooms.values()]) {
       if (room.status === 'lobby') {
         const stale = room.seats.filter((s) => s.disconnectedAt !== null && t - s.disconnectedAt > LOBBY_GRACE_MS);
@@ -1011,7 +1017,10 @@ export class RoomManager {
     const before = this.queue.get(id);
     if (before && before.client !== client) before.client.send({ t: 'queue', others: null });
     for (const [other, w] of this.queue) if (w.client === client) this.queue.delete(other);
-    this.queue.set(id, { id, client, name, rating: this.ratings.ratingOf(id), since: before?.since ?? this.now() });
+    const lost = this.lostPlaces.get(id);
+    this.lostPlaces.delete(id);
+    const kept = lost && this.now() - lost.at <= PLACE_KEPT_MS ? lost : null;
+    this.queue.set(id, { id, client, name, rating: this.ratings.ratingOf(id), since: before?.since ?? kept?.since ?? this.now() });
     this.queueChanged();
   }
 
