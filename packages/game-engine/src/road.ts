@@ -173,7 +173,8 @@ const AT_THE_END: BossId = 'wizard';
 /**
  * Who stands where on this road. The list is cut into as many pieces as there are places, and one of each piece is there:
  * so a short road has other bosses every time, and the simple ones still come first. Within a stretch of three they are
- * shuffled; who waits at the end is always the same.
+ * shuffled, but not on the shortest road, where a stretch is half of the way and a beginner would meet the Hydra first.
+ * Who waits at the end is always the same.
  */
 export function roadOrder(seed: number, level: RoadLevel): BossId[] {
   const rng = createRng(roundSeed(seed, 0x20ad));
@@ -181,7 +182,7 @@ export function roadOrder(seed: number, level: RoadLevel): BossId[] {
   const cut = (i: number) => Math.round((i * ON_THE_ROAD.length) / places);
   const there = Array.from({ length: places }, (_, i) => shuffle(ON_THE_ROAD.slice(cut(i), cut(i + 1)), rng)[0]!);
   const order: BossId[] = [];
-  for (let i = 0; i < places; i += STRETCH) order.push(...shuffle(there.slice(i, i + STRETCH), rng));
+  for (let i = 0; i < places; i += STRETCH) order.push(...(level === 'easy' ? there.slice(i, i + STRETCH) : shuffle(there.slice(i, i + STRETCH), rng)));
   return [...order, AT_THE_END];
 }
 /** Does a treasure wait here? After the third boss, the sixth, the ninth and the twelfth. */

@@ -47,6 +47,7 @@ async function newPage(ctx: BrowserContext, hash = '#road'): Promise<Page> {
 function choice(f: Fight, well: boolean): ClassicClientAction {
   const v = roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied);
   if (v.phase === 'adjustBids') return { type: 'skipAdjust' };
+  if (v.phase === 'duel') return { type: 'callCoin', side: 'crown' };
   if (well) {
     const move = chooseBotMove(v, 'hard', { rng: createRng(f.run.steps), seen: cardsPlayedThisRound(f.game) })!;
     return move.type === 'bid' ? { type: 'bid', bid: move.bid } : move; // no side bets: they take more than one click
@@ -416,8 +417,10 @@ for (const older of [false, true]) test(`where nothing can be saved, a run still
     if (move.type === 'bid') await page.locator('.prompt').getByRole('button', { name: String(move.bid), exact: true }).click();
     else if (move.type === 'play') {
       const i = sortHand(getPlayerView(f.game, YOU_ID).hand).findIndex((c) => c.id === move.cardId);
-      await expect(page.locator('.hand .cardbtn')).toHaveCount(getPlayerView(f.game, YOU_ID).hand.length);
-      await page.locator('.hand .cardbtn').nth(i).click();
+      // Buttons only: under Vesper's gaze some cards lie face down until the last bid is in, and those are no buttons yet.
+      const cards = page.locator('.hand button.cardbtn');
+      await expect(cards).toHaveCount(getPlayerView(f.game, YOU_ID).hand.length);
+      await cards.nth(i).click();
     } else if (move.type === 'skipAdjust') await page.getByRole('button', { name: /^Decline/ }).click();
     const r = yourMove(f, move);
     if (!r.ok) throw new Error(r.error.message);

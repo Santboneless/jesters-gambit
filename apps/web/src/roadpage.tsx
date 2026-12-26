@@ -379,6 +379,7 @@ function Head({ run, note }: { run: Run; note: string | null }) {
 function firstTime(run: Run): string | null {
   if (!run.bosses) return 'Your first road! Take one of these with you. It is yours until the road ends, and the three are different every time.';
   if (treasureAt(run.bosses)) return run.bosses === 3 ? 'The third boss guards a treasure. These three are rare, and stronger than anything you have found so far.' : null;
+  if (offerOf(run).some((id) => run.kit.includes(id))) return 'One of these you have already! Take it again, and both of them count.';
   if (run.bosses === 1) return 'One down! You get only a little life back after a win. So look for something that hurts them, but look after yourself, too.';
   if (run.bosses === 2 && offerOf(run).some(isPower)) return 'Some keepsakes do nothing by themselves: you use them. They become buttons beside your hand, for the right moment.';
   return run.bosses === 2 ? 'Look at what you carry already. Two keepsakes that fit together are worth more than two good ones.' : null;

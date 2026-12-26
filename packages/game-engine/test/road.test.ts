@@ -135,6 +135,7 @@ describe('the road', () => {
         assert.equal(o.at(-1), 'wizard');
         assert.deepEqual(o, roadOrder(seed, level));
         assert.ok(!o.slice(0, 3).some((id) => ['jester', 'siren', 'lich', 'dragon'].includes(id)), 'nobody that mean among the first three');
+        if (level === 'easy') assert.ok(['goblin', 'queen', 'witch'].includes(o[0]!), 'one of the three simplest is the very first');
         orders.add(o.join());
         for (const id of o) met.add(id);
         early += o.indexOf('goblin') >= 0 ? 1 : 0;

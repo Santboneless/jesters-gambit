@@ -470,7 +470,7 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in the them
   await page.getByRole('button', { name: 'Set out' }).click();
   await page.locator('.offer').first().click();
   await page.getByRole('button', { name: 'Fight' }).click();
-  await playUntil(page, '.next-round-btn');
+  await playUntil(page, '.road-result'); // (the first boss of a road can fall in the first round)
   await keep();
   await freeGame(page, { rounds: 1 });
   await playUntil(page, '.overlay-foot button:not(.next-round-btn)', '.new-achievements');
