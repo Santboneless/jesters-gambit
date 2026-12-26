@@ -42,3 +42,23 @@ describe('no room left', () => {
     assert.deepEqual([kept('jg-daily-played'), box.has('jg-daily')], [{ '2026-11-01': 3 }, false]);
   });
 });
+
+describe('damaged', () => {
+  test('a seat that leads nowhere is none: nobody waits for a game that never comes', async () => {
+    const { loadSession } = await import('../src/connection.ts');
+    for (const bad of ['', '{', '5', 'true', '"x"', '[]', '{}', '[null]', '{"token":5,"code":"ABCD"}', '{"token":"","code":"ABCD"}', '{"token":"t"}']) {
+      box.set('wizard.session', bad);
+      assert.equal(loadSession(), null, bad);
+    }
+    keep('wizard.session', { token: 't', code: 'ABCD' });
+    assert.deepEqual(loadSession(), { token: 't', code: 'ABCD' });
+  });
+  test('a theme that there is not gives the first one', async () => {
+    const { chosenLook, restoreLook } = await import('../src/art/theme.ts');
+    for (const bad of ['', 'nobody', 'constructor', '__proto__', 'toString']) {
+      box.set('jg-look', bad);
+      await restoreLook();
+      assert.equal(chosenLook(), 'medieval', bad);
+    }
+  });
+});
