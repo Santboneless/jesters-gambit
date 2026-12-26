@@ -12,7 +12,7 @@ import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { HAND } from './art/modesigns.ts';
 import { reducedMotion } from './art/motion.ts';
 import { Sprite } from './art/Pixel.tsx';
-import { activeLook, inCostume, say } from './art/theme.ts';
+import { activeLook, inCostume, say, sayCards } from './art/theme.ts';
 import { BattleView } from './boss.tsx';
 import { aboutBoss } from './bossname.ts';
 import { Modal } from './dialog.tsx';
@@ -228,7 +228,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
     : ['.example button.pointed'];
 
   const coach: Coach = {
-    id: `${words?.n ?? 'start'}`, text: say(aboutBoss(show.boss, words?.beat.say ?? '')), label: 'Example',
+    id: `${words?.n ?? 'start'}`, text: sayCards(aboutBoss(show.boss, words?.beat.say ?? '')), label: 'Example',
     // A trick he talks about stays on the table.
     holds: !!words && !words.beat.on && !pressing && !!beat,
     ...(goal ? { point: goal } : {}), ...(words?.beat.at ? { look: words.beat.at } : {}),

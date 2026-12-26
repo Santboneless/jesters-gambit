@@ -50,10 +50,18 @@ for (const look of ['medieval', 'clockwork']) {
     const errors: string[] = [];
     page.on('pageerror', (e) => errors.push(e.message));
     const before = await kept(page);
+    const words: string[] = [];
     for (const { id, title } of SHOWCASES) {
       await test.step(id, async () => {
         await watch(page, id);
+        await page.evaluate(() => {
+          const all = ((window as unknown as { __said: Set<string> }).__said = new Set());
+          const hear = () => { const now = document.querySelector('.coach-say .sr-only')?.textContent; if (now) all.add(now); };
+          hear();
+          new MutationObserver(hear).observe(document.body, { childList: true, subtree: true, characterData: true });
+        });
         await ended(page);
+        words.push(...(await page.evaluate(() => [...(window as unknown as { __said: Set<string> }).__said])));
         await expect(player(page).locator('.overlay-panel'), title).toBeVisible();
         await expect(player(page).getByRole('progressbar')).toHaveAttribute('aria-valuenow', String((await player(page).locator('.show-line i').count())));
         await button(page, 'Close').first().click();
@@ -62,6 +70,11 @@ for (const look of ['medieval', 'clockwork']) {
     }
     expect(await kept(page)).toEqual(before);
     expect(errors).toEqual([]);
+    // He calls the cards by the names they have on this table ("the Jester's wheel" is the name of the mode).
+    expect(words.length).toBeGreaterThan(40);
+    const named = words.filter((w) => /\b(Dragon|King|Golem|Sorcerer|Jester)s?\b(?!'s wheel)/.test(w));
+    if (look === 'medieval') expect(named.length).toBeGreaterThan(5);
+    else expect(named).toEqual([]);
   });
 }
 
