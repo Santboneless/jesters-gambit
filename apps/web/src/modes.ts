@@ -21,7 +21,7 @@ export const TWISTS: readonly Twist[] = [
   { id: 'chaos', name: 'Absolute chaos', line: 'You bid, and then every hand moves on: somebody else has to play your cards.', on: () => 'everybody scores twice', set: { chaos: true } },
   { id: 'sword', name: 'Double-edged sword', line: "Change somebody's bid after they have made it. Yours moves twice as far.", on: () => 'from round 3 on', set: { doubleEdge: true } },
   { id: 'teams', name: 'Teams', line: 'Two against two. Your partner sits opposite you, and your points are added up.', on: (n) => (n % 2 ? 'needs an even number' : `${n / 2} teams of two`), set: { teams: true } },
-  { id: 'big', name: 'Big table', line: 'Seven to twelve players, a bigger deck, and cards above the Dragon.', on: (n) => `${n} players`, set: { extraColours: 1 }, seats: 8 },
+  { id: 'big', name: 'Big table', line: 'Seven to twelve players, a bigger deck, and cards above the Dragon.', on: (n) => `${n} players`, set: {}, seats: 8 },
 ];
 export const twist = (id: ShowId): Twist | undefined => TWISTS.find((t) => t.id === id);
 export const SEALED = { id: 'extreme', name: 'Sealed Fate', line: 'A game of its own: seals instead of bids, and the fewest points win.' } as const;

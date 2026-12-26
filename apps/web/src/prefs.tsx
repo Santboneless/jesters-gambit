@@ -145,7 +145,7 @@ function KeysPage() {
           </li>
         ))}
       </ul>
-      <p className="keys-always muted">Always the same: <kbd>Esc</kbd> Menu, close, back · <kbd>1</kbd> to <kbd>9</kbd> a bid or a card · arrows and <kbd>Enter</kbd> choose and press</p>
+      <p className="keys-always muted">Always the same: <kbd>Esc</kbd> Menu or back, <kbd>1</kbd> to <kbd>9</kbd> a bid or a card, <kbd>Enter</kbd> press it.</p>
       <button disabled={!Object.keys(changed(map)).length} onClick={() => { setKeymap(USUAL); setSaid('All keys are as usual again.'); }}>Back to the usual keys</button>
     </>
   );

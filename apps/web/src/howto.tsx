@@ -8,7 +8,7 @@ import type { Card, Lesson, ModeId, ShowId, Suit } from '@wizard/game-engine';
 import { MiniCard, PixelCard, SPECIAL_LETTERS } from './art/PixelCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import type { SignId } from './art/modesigns.ts';
-import { chosenLook, specialName, useClassicLook } from './art/theme.ts';
+import { chosenLook, say, specialName, useClassicLook } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import { useKeys } from './keys.ts';
 import { Later, PARTS } from './later.tsx';
@@ -31,7 +31,6 @@ const PLACES = [['start', 'The game'], ['modes', 'The modes'], ['bosses', 'Bosse
 
 /** `lesson`: starts with this lesson, and closing it closes everything. */
 export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: { onClose: () => void; page?: HowPlace; lesson?: string; /** An example that was opened from here leads to this lesson. */ ask?: { lesson: string; n: number }; /** Where nothing else is waiting: a first game after the tutorial. */ onPlay?: () => void }) {
-  useClassicLook();
   /** The lesson at the table; null: the page. */
   const [lesson, setLesson] = useState<string | null>(first ?? null);
   /** The button that was pressed for it: there the page is again afterwards. */
@@ -62,7 +61,7 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
     const close = first ? onClose : () => setLesson(null);
     // The Road is learned in its own example, with your own hands.
     if (lesson === YOURS) return <Later part={PARTS.show} onBack={close}>{({ ShowPlayer }) => <ShowPlayer id={YOURS} mine onClose={close} />}</Later>;
-    return <TutorialGame id={lesson} onLesson={setLesson} onClose={close} {...(onPlay ? { onPlay } : {})} />;
+    return <InOldClothes><TutorialGame id={lesson} onLesson={setLesson} onClose={close} {...(onPlay ? { onPlay } : {})} /></InOldClothes>;
   }
   return (
     <Learn.Provider value={start}>
@@ -93,6 +92,11 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
   );
 }
 
+/** The lessons are written for the cards of the Old Kingdom, whatever theme somebody wears. The page speaks of their own. */
+function InOldClothes({ children }: { children: ReactNode }) {
+  useClassicLook();
+  return children;
+}
 const Tick = () => <span className="how-done"><span aria-hidden="true">✓</span><span className="sr-only">done</span></span>;
 
 /** The game in three pictures, the two doors, and the lessons one by one. */
@@ -136,7 +140,7 @@ function Lessons({ title, list, done, next = -1, numbered = false }: { title: st
       <ul className={`how-lessons ${numbered ? 'seven' : ''}`}>
         {list.map((l, i) => (
           <li key={l.id}><LessonButton id={l.id} of={l.title} className={i === next ? 'next' : ''} plain>
-            {numbered && <span className="how-n" aria-hidden="true">{i + 1}</span>}<span>{l.title}</span>{done.has(l.id) && <Tick />}
+            {numbered && <span className="how-n" aria-hidden="true">{i + 1}</span>}<span>{say(l.title)}</span>{done.has(l.id) && <Tick />}
           </LessonButton></li>
         ))}
       </ul>
@@ -151,7 +155,7 @@ function Tile({ id, lesson = id, name, line }: { id: Exclude<ShowId, 'round'> & 
     <li className="how-tile" id={`how-${id}`}>
       <ModeSign id={id} />
       <h3>{name}{done.has(lesson) && <Tick />}</h3>
-      <p>{line}</p>
+      <p>{say(line)}</p>
       <div className="how-ways"><WatchButton id={id} of={name} /><LessonButton id={lesson} of={name}>Play</LessonButton></div>
     </li>
   );
@@ -168,18 +172,18 @@ function Glance() {
           <ul>
             <li>The colour that was led</li>
             <li>Trump, at any time</li>
-            <li>A Sorcerer or a Jester, always</li>
+            <li>{say('A Sorcerer or a Jester, always')}</li>
             <li>None of these? Anything</li>
           </ul>
         </div>
         <div>
           <h3>Who wins the trick</h3>
           <ol>
-            <li>The first Sorcerer</li>
+            <li>{say('The first Sorcerer')}</li>
             <li>The highest trump</li>
             <li>The highest card of the colour that was led</li>
           </ol>
-          <p className="muted">A Jester never does, unless there is nothing else.</p>
+          <p className="muted">{say('A Jester never does, unless there is nothing else.')}</p>
         </div>
         <div>
           <h3>Points</h3>

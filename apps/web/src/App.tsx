@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { Online } from './online.tsx';
 import { Later, PARTS, fetchEarly } from './later.tsx';
 import { Intro, introWanted } from './intro.tsx';
@@ -64,6 +64,9 @@ export function App() {
     onHash(); // it may have changed since the page was drawn, before anybody listened
     return () => window.removeEventListener('hashchange', onHash);
   }, []);
+
+  // Another page begins at its top, wherever the one before was scrolled to.
+  useLayoutEffect(() => { window.scrollTo(0, 0); }, [mode]);
 
   // The browser's back button closes an example, or the rules.
   useEffect(() => {

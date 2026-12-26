@@ -59,7 +59,8 @@ export const Problem = ({ children }: { children: ReactNode }) => <p className="
 
 /** A rough length, to the nearest 5 minutes. */
 const minutes = (players: number, rounds: number): number => Math.max(5, Math.round(gameMinutes(players, rounds) / 5) * 5);
-const lengthOf = (players: number, rounds: number): string => `${rounds} ${rounds === 1 ? 'round' : 'rounds'} · about ${minutes(players, rounds)} min`;
+/** "15 rounds · about 35 min"; in narrow windows always on two lines. */
+const Length = ({ rounds, more }: { rounds: number; more: string }) => <span className="length-desc"><span>{rounds} {rounds === 1 ? 'round' : 'rounds'}</span><span className="mid"> · </span><span>{more}</span></span>;
 
 /** Sealed Fate by the number of players, as in the engine's createExtremeConfig: that would bring the whole game to the first page (D-107). */
 const SEALED_TABLE: Partial<Record<number, { rounds: number; maxRank: number }>> = { 3: { rounds: 6, maxRank: 9 }, 4: { rounds: 4, maxRank: 12 }, 5: { rounds: 5, maxRank: 15 } };
@@ -76,7 +77,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & Count
         return (
           <label key={label} className={`chip ${on ? 'on' : ''}`}>
             <input type="radio" name={name} checked={on} disabled={!onChange || extreme || (short && lengths?.short === lengths?.full)} onChange={() => onChange?.({ short, rounds: null })} />
-            <span><b>{label}</b><span className="length-desc">{rounds ? (extreme ? `${rounds} rounds of 15 cards` : lengthOf(playerCount, rounds)) : '–'}</span></span>
+            <span><b>{label}</b>{rounds ? <Length rounds={rounds} more={extreme ? '15 cards each' : `about ${minutes(playerCount, rounds)} min`} /> : <span className="length-desc"><span>–</span><span className="mid"> </span><span>–</span></span>}</span>
           </label>
         );
       })}
@@ -89,16 +90,16 @@ export function GameFacts({ playerCount, settings: s }: Count & { settings: Game
   let facts: [name: string, value: string | number][];
   if (s.game === 'extreme') {
     const c = SEALED_TABLE[playerCount];
-    facts = [['Rounds', c?.rounds ?? '–'], ['Cards each', 15], ['Cards', c ? 5 * c.maxRank : '–'], ['Colours', 5], ['Numbers', c ? `1 to ${c.maxRank}` : '–'], [say('Sorcerers and Jesters'), 'none']];
+    facts = [['Rounds', c?.rounds ?? '–'], ['Cards each', 15], ['Cards', c ? 5 * c.maxRank : '–'], ['Colours', c ? `5, from 1 to ${c.maxRank}` : 5], ['Trump', 'Crimson'], ['Points', 'the fewest win']];
   } else {
     const c = orNull(() => configOf({ ...s, teams: false }, playerCount));
     facts = [
       ['Rounds', c?.rounds ?? '–'],
       ['Time', c ? `about ${minutes(playerCount, c.rounds)} min` : '–'],
       ['Cards', c?.deckSize ?? '–'],
-      ['Colours', c ? 4 + (c.deck.extraSuits?.length ?? 0) : '–'],
-      ['Numbers', c ? `1 to ${c.deck.maxRank}` : '–'],
-      [say('Sorcerers and Jesters'), c ? `${c.deck.wizards} and ${c.deck.jesters}` : '–'],
+      ['Colours', c ? `${4 + (c.deck.extraSuits?.length ?? 0)}, from 1 to ${c.deck.maxRank}` : '–'],
+      [say('Sorcerers'), c?.deck.wizards ?? '–'],
+      [say('Jesters'), c?.deck.jesters ?? '–'],
     ];
   }
   return <dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
@@ -244,7 +245,7 @@ export function OptionFields({ settings: s, onChange, onPlayers, playerCount, wi
       </fieldset>
       <fieldset className="opts opt-rows">
         <legend>Deck and length</legend>
-        <OptionRow label="Extra colours" note="Pearl is white, Onyx black">
+        <OptionRow label="Extra colours" note="up to 2">
           {(id) => (
             <select id={id} value={s.extraColours} disabled={!onChange} onChange={(e) => onChange?.({ extraColours: Number(e.target.value) })}>
               {['None', 'Pearl', 'Pearl & Onyx'].map((name, n) => <option key={name} value={n}>{name}</option>)}
@@ -260,7 +261,7 @@ export function OptionFields({ settings: s, onChange, onPlayers, playerCount, wi
               onChange={(n) => onChange?.(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
           )}
         </OptionRow>
-        <OptionRow label="Special cards" note="with 12 players">
+        <OptionRow label="Special cards" note="12 players">
           {(id) => (
             <select id={id} value={playerCount === 12 ? s.preset : 'balanced'} disabled={!onChange || playerCount !== 12} onChange={(e) => onChange?.({ preset: e.target.value as GameSettings['preset'] })}>
               {([['balanced', 'As usual (6 and 6)'], ['proportional', 'More (8 and 8)'], ['conservative', 'Fewer (4 and 4)']] as const).map(([value, name]) => <option key={value} value={value}>{name}</option>)}

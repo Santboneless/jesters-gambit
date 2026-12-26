@@ -25,6 +25,7 @@ import { BOT_DELAY, DEFAULT_SETTINGS, MAX_NAME_LENGTH } from '@wizard/shared-typ
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { CardBack, PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
+import { SEALED } from './modes.ts';
 import { GameFacts, SealedOptions } from './settings.tsx';
 import { LessonButton, WatchButton } from './watch.tsx';
 import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx';
@@ -143,7 +144,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
     <div className="setup setup-wide roomy game-setup">
       <header className="setup-head">
         <h1>Sealed Fate</h1>
-        <p className="muted">Predict the tricks you will win by their colour, with seals. Every trick you win gives one back, and the fewest points win.</p>
+        <p className="muted">{SEALED.line}</p>
       </header>
       <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of="Sealed Fate">Play the lesson</LessonButton></div>
       <div className="setup-cols">

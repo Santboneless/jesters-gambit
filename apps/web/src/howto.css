@@ -66,6 +66,7 @@ button.watch.how-door.go:hover:not(:disabled) { background: var(--gold-light); }
   .how-steps p { padding: 7px 14px 10px; font-size: 19px; }
   .how-picture { height: 100px; } .how-picture .cardwrap { zoom: 0.34; } .how-picture .cardwrap.won { zoom: 0.41; }
 }
+@media (max-width: 1099px) { .how-head { padding-right: 44px; } } /* the speaker */
 @media (max-width: 1000px) { .how-lessons.seven { grid-template-columns: repeat(4, minmax(0, 1fr)); } .how-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   .how-lessons.seven, .how-tiles, .how-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }

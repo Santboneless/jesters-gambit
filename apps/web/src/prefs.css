@@ -12,7 +12,7 @@
 
 .pref { display: grid; gap: 8px; padding-bottom: 18px; border-bottom: 2px solid var(--edge); }
 .pref:last-child { border-bottom: none; }
-.pref > input { width: min(340px, 100%); }
+.prefs .pref > input { width: min(340px, 100%); }
 .pref-ways { display: flex; flex-wrap: wrap; gap: 8px; }
 .pref-ways button, .prefs .looks button { box-shadow: 0 3px 0 var(--ink); }
 .pref-ways button { min-width: 92px; padding: 6px 14px 8px; font-size: 19px; background: var(--paper-light); color: var(--ink); }
@@ -22,6 +22,7 @@
 .prefs .sound-row, .prefs .sound-bands { grid-template-columns: 120px minmax(0, 300px) 3.2em; font-size: 21px; min-height: 44px; }
 .prefs .sound-row input[type=range] { width: 100%; }
 .prefs .sound-bands { grid-template-columns: 120px minmax(0, 1fr); }
+.prefs .sound-label { gap: 10px; }
 .prefs .sound-note { font-size: 17px; }
 .prefs .sound-note.off { display: block; visibility: hidden; }
 .pref-ticks { display: grid; gap: 4px; padding-top: 14px; border-top: 2px solid var(--edge); font-size: 20px; }
@@ -35,10 +36,10 @@
 .prefs .look-about { font-size: 17px; line-height: 1.2; }
 
 /* ---- keys: a line each, in two columns ---- */
-.keys-said { padding: 5px 12px 7px; min-height: 2.6em; display: flex; align-items: center; background: var(--paper-light); border-left: 6px solid var(--edge); }
+.keys-said { padding: 3px 12px 5px; min-height: 2.6em; display: flex; align-items: center; background: var(--paper-light); border-left: 6px solid var(--edge); }
 .keys-said.waits { border-color: var(--gold); }
-.keys-list { list-style: none; margin: -6px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 4px 18px; }
-.keys-list button { width: 100%; min-height: 36px; padding: 2px 8px 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-size: 18px; font-weight: 400; background: transparent; color: var(--ink); border: 2px solid transparent; border-bottom-color: var(--edge); box-shadow: none; }
+.keys-list { list-style: none; margin: -6px 0; padding: 0; display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 2px 18px; }
+.keys-list button { width: 100%; min-height: 33px; padding: 2px 8px 4px 10px; display: flex; align-items: center; justify-content: space-between; gap: 10px; text-align: left; font-size: 18px; font-weight: 400; background: transparent; color: var(--ink); border: 2px solid transparent; border-bottom-color: var(--edge); box-shadow: none; }
 .keys-list button:hover:not(:disabled) { background: var(--paper-light); }
 .keys-list button:active:not(:disabled) { transform: none; }
 .keys-list button.waits, .keys-list button.waits:hover { background: var(--gold); border-color: var(--ink); }

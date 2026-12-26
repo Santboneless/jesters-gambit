@@ -29,14 +29,17 @@
 .twists h2 { margin: 0; font-size: 25px; }
 .twists ul { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: var(--sp-2); }
 .twists .with-tip { display: block; height: 100%; }
-button.twist { width: 100%; height: 100%; min-height: 0; display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 2px 8px; padding: 6px 6px 8px; font-size: 16px; line-height: 1.1; white-space: normal; text-align: left; color: var(--ink); background: var(--paper-light); }
+button.twist { width: 100%; height: 100%; min-height: 0; display: grid; justify-items: center; align-content: start; gap: 1px 8px; padding: 4px 4px 7px; font-size: 17px; line-height: 1.05; white-space: normal; text-align: center; color: var(--ink); background: var(--paper-light); }
 button.twist b { text-wrap: balance; }
+.twist i { font-style: normal; white-space: nowrap; } /* no line breaks after the hyphen of "Double-edged" */
 button.twist:hover:not(:disabled), button.twist:focus-visible { background: #fff6dd; }
 .twist .mode-sign { width: 48px; height: 48px; }
 .tip-rule p { margin: 0; font-size: calc(19px * var(--page, 1)); line-height: 1.3; }
 /* What it is stands on the page or comes when you point at it. A finger can't point: there it stands in the tile. */
 .twist-line { display: none; }
 @media (hover: none) {
+  button.twist { grid-template: auto 1fr / auto minmax(0, 1fr); justify-items: start; padding: 5px 8px 8px; text-align: left; }
+  .twist .mode-sign { grid-row: 1 / 3; }
   .twist-line { display: block; grid-column: 2; font-size: 16px; line-height: 1.15; font-weight: 400; color: var(--muted); }
   .twists ul { grid-template-columns: repeat(auto-fill, minmax(min(100%, 250px), 1fr)); }
 }
@@ -51,9 +54,9 @@ button.twist:hover:not(:disabled), button.twist:focus-visible { background: #fff
   .solo-menu .choice > p { font-size: 17px; line-height: 1.2; }
   .solo-big > .panel.choice { padding: 0 var(--sp-3) 10px; gap: 5px; }
   .solo-big h2, .solo-small > header h2, .twists h2 { font-size: 23px; }
-  .solo-scene { height: 96px; margin-inline: calc(-1 * var(--sp-3)); box-shadow: inset 0 -18px 0 #1c2b23, inset 0 -21px 0 var(--ink); }
+  .solo-scene { height: 86px; margin-inline: calc(-1 * var(--sp-3)); box-shadow: inset 0 -18px 0 #1c2b23, inset 0 -21px 0 var(--ink); }
   .solo-scene .card-fan .cardwrap { zoom: 0.38; }
-  .solo-finds { padding-bottom: 6px; } .solo-finds > .thing { width: 46px; height: 46px; } .solo-finds > .thing:nth-child(3) { width: 78px; height: 78px; margin-bottom: 4px; }
+  .solo-finds { padding-bottom: 5px; } .solo-finds > .thing { width: 44px; height: 44px; } .solo-finds > .thing:nth-child(3) { width: 74px; height: 74px; margin-bottom: 0; }
   .solo-more > .panel.choice.solo-small { padding: 8px var(--sp-3) 10px; gap: 5px; }
   .solo-small .mode-sign { width: 34px; height: 34px; }
   .solo-menu button.watch { min-height: 30px; padding: 1px 9px 2px; font-size: 16px; }
