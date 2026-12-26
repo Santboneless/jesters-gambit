@@ -608,3 +608,19 @@ test('against the Kraken five colours can be trump, and all of them are in sight
     for (const b of [...await colours.all(), button(page, 'Not now')]) await expect(b).toBeInViewport({ ratio: 1 });
   }
 });
+
+test('which keepsake sleeps is said in words too, and the rule of the boss comes before a full bag', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'purse', 'soup', 'coat', 'net', 'herbs'];
+  const { run } = playOut(against('siren', 'challenge', kit), true, yours).end;
+  const name = keepsake(sleeping(openFight(run, 'You'))!).name;
+  const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }));
+  const asleep = page.getByRole('button', { name: `${name}, does nothing in this round`, exact: true });
+  await expect(asleep).toHaveCount(1);
+  await asleep.click();
+  await expect(page.locator('.tip-pop')).toContainText('Does nothing in this round');
+  expect(await page.locator('.tip-pop').evaluate((t) => t.scrollWidth - t.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Nerine: rules of this battle' }).click();
+  await expect(page.locator('.tip-pop h3')).toHaveText(['Boss rule: Lullaby', 'The Road: Nerine', 'What you carry']);
+  await expect(page.locator('.tip-pop').getByText('In every round her song puts one of your keepsakes to sleep.')).toBeInViewport({ ratio: 1 });
+});
