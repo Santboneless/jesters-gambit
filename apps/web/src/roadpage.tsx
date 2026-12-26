@@ -190,7 +190,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
       <>
         {over}{ask}
         <Meet key={boss.id} boss={dressed(boss)} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})}
-          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. {harder(dressed(boss)) ?? 'Whoever runs out first loses.'} A draw is settled with the coin.</> }}
+          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. {run.bosses ? '' : `Points you score hurt ${dressed(boss).name}, points you lose hurt you. `}{harder(dressed(boss)) ?? 'Whoever runs out first loses.'} A draw is settled with the coin.</> }}
           onFight={() => (reducedMotion() ? toTable() : setVersus(boss))} onBack={onBack} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
@@ -356,7 +356,7 @@ function Way({ run }: { run: Run }) {
         const beaten = i < run.bosses;
         const b = dressed(bossById(id));
         return (
-          <li key={id} className={`${beaten ? 'beaten' : i === run.bosses ? 'here' : ''} ${treasureAt(i + 1) ? 'guards' : ''}`}>
+          <li key={id} className={`${beaten ? 'beaten' : i === run.bosses ? 'here' : ''} ${treasureAt(i + 1) && i + 1 < order.length ? 'guards' : ''}`}>
             {beaten || (i === run.bosses && !choosing(run)) ? <img src={faceURL(bossCard(bossById(id)))} alt={b.name} title={b.name} draggable={false} /> : <span aria-hidden="true">?</span>}
           </li>
         );

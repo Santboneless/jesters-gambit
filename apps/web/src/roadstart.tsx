@@ -1,7 +1,7 @@
 // The first page of the Road (D-157): which of the four roads (D-162), what it is about, and what there is to find.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { DIFFICULTIES, KEEPSAKES } from '@wizard/game-engine';
+import { DIFFICULTIES, KEEPSAKES, ROAD } from '@wizard/game-engine';
 import type { RoadLevel } from '@wizard/game-engine';
 import { LEVELS } from './boss.tsx';
 import { tipOf } from './keepsakes.tsx';
@@ -52,7 +52,8 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
         </div>
         <p className="road-about">{ABOUT[level]}{best && <span className="muted"> Your best: <b>{scoreText(best, level)}</b>.</span>}</p>
         <ul className="road-how">
-          <li>Your life has to last for all of them: a win gives only a little back.</li>
+          <li>Points you score hurt the boss. Points you lose, and points it scores, hurt you.</li>
+          <li>Your life has to last for all of them: a win gives only {ROAD.heal} back.</li>
           <li>Before every fight you choose <b>a keepsake</b>, a small rule that only you have. Found again, most of them <b>count twice</b>.</li>
           <li>Every third boss guards <b>a treasure</b>.</li>
         </ul>
