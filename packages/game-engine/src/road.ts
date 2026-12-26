@@ -392,6 +392,9 @@ export function yourRound(r: RoundResult): { bid: number; won: number } {
   return { bid: r.bids[r.handFrom?.[YOU_ID] ?? YOU_ID] ?? 0, won: r.tricksWon[YOU_ID] ?? 0 };
 }
 
+/** Did they miss the bid they played for? (Their points don't say it: a side bet or somebody else's cards count there, too.) */
+const missedBid = (r: RoundResult, id: PlayerId): boolean => (r.bids[r.handFrom?.[id] ?? id] ?? 0) !== (r.tricksWon[id] ?? 0);
+
 type Moment = {
   bid: number; won: number; bossBid: number; bossMissed: boolean;
   /** Everybody at the table but you who missed their bid. */
@@ -492,7 +495,7 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     const share = 1 / Math.max(1, sides.length);
     const factor = boss.fierceFrom !== undefined && r.round >= boss.fierceFrom ? 1.5 : b.risen ? boss.rises!.factor : 1;
     const o = roadRound(awake, {
-      bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: sides.some((d) => d < 0), others: Object.entries(r.scoreDelta).filter(([id, d]) => id !== YOU_ID && d < 0).length,
+      bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: Object.keys(r.bids).some((id) => isBossSide(id) && missedBid(r, id)), others: Object.keys(r.bids).filter((id) => id !== YOU_ID && missedBid(r, id)).length,
       small: mine.filter((c) => c.kind === 'number' && c.rank <= 6).length, crown: mine.some(isCrown),
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,

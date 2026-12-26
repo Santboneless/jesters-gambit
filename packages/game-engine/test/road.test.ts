@@ -475,6 +475,16 @@ describe('a fight', () => {
     const seed = Array.from({ length: 200 }, (_, i) => i).find((x) => asleep(siren, x, 1, ['net', 'stone']) === 'net' && asleep(siren, x, 2, ['net', 'stone']) === 'stone')!;
     assert.deepEqual(net(seed), [20, 0]);
   });
+  test('Pinch of Salt and Black Cat: whoever misses the bid they play for, whatever their points say', () => {
+    const hits = (kit: Kit, result: Partial<RoundResult>) => { const r = round(1, 0, 0, 0); return roadBattle(boss, start, kit, [{ ...r, result: { ...r.result, ...result } }]).blows[0]!.deeds.map((d) => [d.id, d.hit]); };
+    // Neferu bid 1 and won nothing: −10, and +10 for a side bet that came true.
+    assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 0 }, scoreDelta: { you: 20, boss: 0 } }), [['salt', 15], ['cat', 6]]);
+    // Kept, but the side bet lost with the double-edged sword: no miss.
+    assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 1 }, scoreDelta: { you: 20, boss: -10 } }), []);
+    // The hands were passed on: the boss plays for the 1 of guest1 and wins 2, guest1 for yours and wins 0, you for the boss's 0.
+    const passed = { handFrom: { you: 'boss', boss: 'guest1', guest1: 'you' }, bids: { you: 0, boss: 0, guest1: 1 }, tricksWon: { you: 0, boss: 2, guest1: 0 } };
+    assert.deepEqual(hits(['salt', 'cat'], { ...passed, scoreDelta: { you: 40, boss: 10, guest1: 20 } }), [['salt', 15], ['cat', 6]]);
+  });
   test('both fall: the coin, as in the story', () => {
     const b = roadBattle(boss, { ...start, life: 20 }, [], [round(1, 4, 4, 100)]);
     assert.deepEqual([b.draw, b.winner], [true, null]);
