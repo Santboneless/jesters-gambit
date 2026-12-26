@@ -136,21 +136,29 @@ test('without colours: cards you may play stand higher, teams have letters, tric
   await expect(async () => expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5)).toPass({ timeout: 3_000 });
   for (const label of await page.locator('.hand .illegal').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')))) expect(label).toMatch(/\(cannot be played now\)$/);
   expect(await page.locator('.seat .team-badge').allTextContents()).toEqual(expect.arrayContaining(['Team A', 'Team B']));
-  for (const forcedColors of ['none', 'active'] as const) {
+  // A bid that is still open, one that is met, and the broken ones, whose plate is darker.
+  const seat = page.locator('.seat:has(.pip.won)').first();
+  for (const forcedColors of ['none', 'active'] as const) for (const stake of ['open', 'exact', 'short', 'over'] as const) {
     await page.emulateMedia({ forcedColors, reducedMotion: 'reduce' });
+    await seat.evaluate((e, stake) => { for (const c of [...e.classList]) if (c.startsWith('stake-')) e.classList.remove(c); e.classList.add(`stake-${stake}`); }, stake);
     const png = await picture(page);
     const [won, need] = await page.evaluate(async (png) => {
       const at = await window.pictureOf(png);
+      // The light in the middle of a patch: a crack that runs through it changes nothing.
+      const light = (x: number, y: number, w: number, h: number) => {
+        const px = at(x, y, w, h);
+        return Array.from({ length: px.length / 4 }, (_, i) => window.lightOf([px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!])).sort((a, b) => a - b)[px.length >> 3]!;
+      };
       return ['.pip.won', '.pip.need'].map((s) => {
         const e = document.querySelector(s)!;
         const r = e.getBoundingClientRect();
         const plate = e.closest('.seat')!.getBoundingClientRect();
-        // The middle of the square against the plate it stands on.
-        return window.ratioOf(window.lightOf([...at(r.left + r.width / 2, r.top + r.height / 2)].slice(0, 3)), window.lightOf([...at(plate.right - 12, plate.bottom - 12)].slice(0, 3)));
+        // The square inside its frame, against the plate it stands on.
+        return window.ratioOf(light(r.left + 3, r.top + 3, r.width - 6, r.height - 6), light(plate.right - 60, plate.bottom - 24, 48, 14));
       });
     }, png) as [number, number];
-    expect(won, `high contrast ${forcedColors}: a trick that is won`).toBeGreaterThan(1.35);
-    expect(need, `high contrast ${forcedColors}: one that is still to come`).toBeLessThan(1.2);
+    expect(won, `high contrast ${forcedColors}, bid ${stake}: a trick that is won`).toBeGreaterThan(1.35);
+    expect(need, `high contrast ${forcedColors}, bid ${stake}: one that is still to come`).toBeLessThan(1.2);
   }
 });
 
