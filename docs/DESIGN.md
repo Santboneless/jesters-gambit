@@ -261,6 +261,15 @@ place where a card lay goes with it to the table. `useCloseUp`: cards slide from
 page stays as a picture for a moment, `inert`, without names or roles. The row of your hand reaches 26 px up into the table (`--head`),
 because it scrolls and would cut off a card that rises; that strip lets every click through.
 
+## The keepsakes (D-160)
+
+`art/thing.tsx` (`Thing`, `InRoom`) and `art/thing.css`; drawn by `tools/pixel-art/keepsakes.py`. A thing is 44×44 pixels and ends on its
+picture, with its ink line all around, because it also stands in front of a room. Rooms are 136×48: the middle 88 are always seen, the rest
+only on wide cards. `--px` says how large a pixel is there; whole numbers look best (half ones only on phones, whose screens are finer).
+Small, it lies on a tile in the dark colour of its kind (`--deep`), at 44 px wherever there is room, which is one to one.
+Words: `gain` has at most 26 characters (tested), so that it fits on one line; `when` goes on in the same sentence if it can.
+A new keepsake needs an entry in `KEEPSAKES`, its rule in `roadRound`, and a drawing.
+
 ## Examples that play by themselves (D-158)
 
 `showcases.ts` in the engine is a list of scenes: the cards everybody has, and one beat after the other, either words of the Jester

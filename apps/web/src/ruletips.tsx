@@ -9,7 +9,7 @@ import { useKeys } from './keys.ts';
 import { mouseMoved } from './mouse.ts';
 
 /** One rule in a pop-up: a title and short points. */
-export type RuleTip = { title: string; points: readonly ReactNode[] };
+export type RuleTip = { title: string; points: readonly ReactNode[]; /** Instead of points: a picture with its words. */ more?: ReactNode };
 
 const WHEEL_RULES: Record<WildRule, RuleTip> = {
   halfBlind: { title: 'Half-blind bidding', points: ['While you bid, half your cards (at most 3) are face down for you. The other players see them.', "You see the cards they can't see, under their seats.", 'When the last bid is in, all cards turn over.'] },
@@ -69,7 +69,8 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
       {tips.map((t) => (
         <section key={t.title} className="tip-rule">
           <h3>{t.title}</h3>
-          <ul>{t.points.map((p, i) => <li key={i}>{typeof p === 'string' ? say(p) : p}</li>)}</ul>
+          {t.points.length > 0 && <ul>{t.points.map((p, i) => <li key={i}>{typeof p === 'string' ? say(p) : p}</li>)}</ul>}
+          {t.more}
         </section>
       ))}
     </>

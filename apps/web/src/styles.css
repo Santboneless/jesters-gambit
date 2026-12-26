@@ -955,6 +955,7 @@ button.sb-btn.num { min-width: 40px; }
 @media (max-width: 640px) {
   .sb-cell, .chaos-cell small { display: none !important; }
   .row-notes { display: grid; gap: 1px; font-size: 0.78em; line-height: 1.2; color: var(--muted); }
+  .row-notes .sb-name { max-width: min(8.5em, 20vw); } /* the longest thing in this column: it must not push the totals out */
   .summary { width: 100%; }
   .summary td:first-child { overflow-wrap: anywhere; min-width: 5.5em; width: 99%; }
   /* Sealed Fate has six columns: the seals take two lines before a number goes out of sight. */

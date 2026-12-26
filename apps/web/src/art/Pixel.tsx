@@ -89,7 +89,7 @@ type SpriteProps = {
 };
 
 /** Twice as wide as what is seen of it, in the sprite's pixels. */
-const RIM = 3;
+const RIM = 3.8;
 
 export function Sprite({ rows, size, palette = PALETTE, smooth, rim, label, className, style }: SpriteProps) {
   const paths = useMemo(() => toPaths(rows), [rows]);

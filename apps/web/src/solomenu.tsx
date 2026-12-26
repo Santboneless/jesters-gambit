@@ -9,8 +9,7 @@ import { bossCard, storySoFar } from './story.ts';
 import { RoadPanel } from './roadpanel.tsx';
 import { CardFan } from './cardfan.tsx';
 import { DailyPanel, WeeklyPanel } from './dailypanel.tsx';
-import { THINGS } from './art/keepsakes.ts';
-import { Sprite } from './art/Pixel.tsx';
+import { Thing } from './art/thing.tsx';
 import { inCostume, say } from './art/theme.ts';
 import { Modal } from './dialog.tsx';
 import { useKeys } from './keys.ts';
@@ -62,7 +61,7 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
           <p className="muted small choice-note">{secret ? 'All nine beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
           <button className="primary" onClick={onStory}>{beaten === 0 ? 'Start the story' : 'Continue the story'}</button>
         </section>
-        <RoadPanel onPlay={onRoad} head={(name) => <Scene id="solo-road" show="road" of="the Road" name={name}><span className="solo-finds">{FINDS.map((id) => <Sprite key={id} rows={THINGS[id]} />)}</span></Scene>} />
+        <RoadPanel onPlay={onRoad} head={(name) => <Scene id="solo-road" show="road" of="the Road" name={name}><span className="solo-finds">{FINDS.map((id) => <Thing key={id} id={id} />)}</span></Scene>} />
         <section className="panel choice" aria-labelledby="solo-free">
           <Scene id="solo-free" show="round" of="a round of the game" name="Free play"><CardFan cards={FREE_CARDS} /></Scene>
           <p>A normal game against bots: you choose how many and how strong.</p>

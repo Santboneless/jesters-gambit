@@ -32,7 +32,12 @@ export type Keepsake = {
   id: KeepsakeId;
   name: string;
   kind: KeepsakeKind;
-  text: string;
+  /** What it gives you, in a few words: the big line. */
+  gain: string;
+  /** When, and what else there is to know. Goes on from `gain` if it starts with a small letter (`keepsakeText`). */
+  when: string;
+  /** Only for fun. */
+  tale: string;
   /** Rare and strong: only after the bosses that end a stretch of the road. */
   treasure?: boolean;
   /** You use it yourself, at this moment, once in every fight or in every round. (The coin: whenever you are hit.) */
@@ -57,39 +62,42 @@ export const ROAD = {
 const MORE_LIFE = 40;
 const CANDLE_LIFE = 75;
 export const KEEPSAKES: readonly Keepsake[] = [
-  { id: 'purse', kind: 'blade', name: 'Empty Purse', text: 'A kept bid of 0 hits for 20 more.' },
-  { id: 'horn', kind: 'blade', name: 'War Horn', text: 'A kept bid hits for 8 more for every trick you bid.' },
-  { id: 'beads', kind: 'blade', name: 'String of Beads', text: 'Every kept bid is a bead, and every bead makes your kept bids hit for 6 more. A missed bid breaks the string.' },
-  { id: 'paper', kind: 'blade', name: 'Paper Sword', text: 'Kept bids hit half as hard again. Missed ones hurt half as much again.' },
-  { id: 'magpie', kind: 'blade', name: 'Magpie', text: 'Every trick you win hits for 5, whether you keep your bid or not.' },
-  { id: 'word', kind: 'blade', name: 'Last Word', text: 'If you win the last trick of a round, it hits for 15.' },
-  { id: 'folk', kind: 'blade', name: 'Small Folk', text: 'Every trick you win with a 1 to 6 hits for 15.' },
-  { id: 'salt', kind: 'blade', name: 'Pinch of Salt', text: 'When the boss misses its bid, that hurts it for 15 more.' },
-  { id: 'rattle', kind: 'blade', name: "Fool's Rattle", text: 'Every Jester you play hits for 15.' },
-  { id: 'rat', kind: 'blade', name: 'Cornered Rat', text: 'With less than a third of your life left, your kept bids hit twice as hard.' },
-  { id: 'mirror', kind: 'blade', name: 'Hand Mirror', text: 'Bid the same as the boss and keep it: that hits twice as hard.' },
-  { id: 'snowball', kind: 'blade', name: 'Snowball', text: 'For every boss you have beaten, your kept bids hit for 3 more.' },
-  { id: 'net', kind: 'shield', name: 'Safety Net', text: "The first bid you miss in a fight doesn't hurt." },
-  { id: 'hedgehog', kind: 'shield', name: 'Hedgehog', text: 'A third of what hits you hits the boss too.' },
-  { id: 'coat', kind: 'shield', name: 'Thick Coat', text: 'Every round you are hit for 7 less.' },
-  { id: 'coin', kind: 'shield', name: 'Double or Nothing', text: 'When you are hit you may toss a coin: twice the damage, or none at all.', use: 'afterRound' },
-  { id: 'heart', kind: 'heart', name: 'Big Heart', text: `${MORE_LIFE} more life, now and for the rest of the road. You may find more than one.` },
-  { id: 'soup', kind: 'heart', name: 'Warm Soup', text: 'Every kept bid gives you 8 life back.' },
-  { id: 'basket', kind: 'heart', name: 'Full Basket', text: `After every win you get ${ROAD.basket} more life back.` },
-  { id: 'slippers', kind: 'heart', name: 'Soft Slippers', text: 'A round without a single trick gives you 15 life back.' },
-  { id: 'chair', kind: 'eye', name: "Dealer's Chair", text: 'You always bid last. If all bids then add up to the number of cards, your kept bid hits for 15 more.' },
-  { id: 'hat', kind: 'eye', name: 'Pointed Hat', text: 'You see who holds a Sorcerer, and every Sorcerer you play hits for 15.' },
-  { id: 'spyglass', kind: 'eye', name: 'Spyglass', text: 'Once in every fight: choose an opponent, and see all their cards until the fight is over.', use: 'any', per: 'fight', needs: 'player' },
-  { id: 'sleeve', kind: 'eye', name: 'Wide Sleeve', text: 'Once in every round, before you bid: swap one of your cards for the top card of the deck.', use: 'beforeBid', per: 'round', needs: 'card' },
-  { id: 'thoughts', kind: 'eye', name: 'Second Thoughts', text: 'Once in every round, when all bids are in and before your first card: change your bid by one.', use: 'afterBids', per: 'round', needs: 'oneMoreOrLess' },
-  { id: 'sand', kind: 'eye', name: 'Handful of Sand', text: 'Once in every round, before you bid: all cards are dealt again.', use: 'beforeBid', per: 'round' },
-  { id: 'crown', kind: 'eye', treasure: true, name: 'The Crown', text: 'In every round your lowest card becomes the Crown, the highest trump of all. Only a Sorcerer beats it. The trick it wins hits for 20.' },
-  { id: 'steady', kind: 'shield', treasure: true, name: 'Steady Hand', text: "One trick too many or too few doesn't hurt you, and still hits half as hard as a kept bid." },
-  { id: 'candle', kind: 'heart', treasure: true, name: 'Second Candle', text: `The first time your life runs out, you go on with ${CANDLE_LIFE}. Then it has burnt down.` },
-  { id: 'hourglass', kind: 'shield', treasure: true, name: 'Cracked Hourglass', text: 'Once in every fight, after a round: it never happened. Nobody is hurt.', use: 'afterRound', per: 'fight' },
-  { id: 'thumb', kind: 'blade', treasure: true, name: "Giant's Thumb", text: 'Every boss begins the fight with a third less life.' },
-  { id: 'fingers', kind: 'eye', treasure: true, name: 'Quick Fingers', text: 'Once in every round, before you bid: slip the boss one of your cards and take its best one.', use: 'beforeBid', per: 'round', needs: 'card' },
+  { id: 'purse', kind: 'blade', name: 'Empty Purse', gain: '+20 damage', when: 'when you bid 0 and keep it.', tale: 'Nothing in it. That is the point.' },
+  { id: 'horn', kind: 'blade', name: 'War Horn', gain: '+8 damage per trick bid', when: 'when you keep your bid.', tale: 'The louder the promise, the harder the blow.' },
+  { id: 'beads', kind: 'blade', name: 'String of Beads', gain: '+6 damage per bead', when: 'Every bid you keep adds a bead, and hits with all of them. A missed bid breaks the string.', tale: 'Do not sneeze.' },
+  { id: 'paper', kind: 'blade', name: 'Paper Sword', gain: '+50% damage', when: 'when you keep your bid. But a missed bid hurts you 50% more, too.', tale: 'Sharp on both sides, like any paper.' },
+  { id: 'magpie', kind: 'blade', name: 'Magpie', gain: '+5 damage per trick', when: 'you win, even if you miss your bid.', tale: 'She likes shiny things. Tricks are shiny.' },
+  { id: 'word', kind: 'blade', name: 'Last Word', gain: '+15 damage', when: 'when you win the last trick of a round.', tale: 'Somebody has to have it.' },
+  { id: 'folk', kind: 'blade', name: 'Small Folk', gain: '+15 damage', when: 'for every trick you win with a 1 to 6.', tale: 'Nobody ever looks down. Big mistake.' },
+  { id: 'salt', kind: 'blade', name: 'Pinch of Salt', gain: '+15 damage', when: 'when the boss misses its bid.', tale: 'Goes straight into the wound.' },
+  { id: 'rattle', kind: 'blade', name: "Fool's Rattle", gain: '+15 damage', when: 'for every Jester you play.', tale: 'He would like it back, please.' },
+  { id: 'rat', kind: 'blade', name: 'Cornered Rat', gain: 'Double damage', when: 'when you keep your bid with less than a third of your life left.', tale: 'Small, grey, and out of patience.' },
+  { id: 'mirror', kind: 'blade', name: 'Hand Mirror', gain: 'Double damage', when: 'when you bid the same as the boss and keep it.', tale: 'Bosses hate being copied.' },
+  { id: 'snowball', kind: 'blade', name: 'Snowball', gain: '+3 damage per boss', when: 'you have beaten, when you keep your bid.', tale: 'It started very small.' },
+  { id: 'net', kind: 'shield', name: 'Safety Net', gain: 'First miss is free', when: "In every fight, the first bid you miss doesn't hurt you.", tale: 'Knitted by somebody who fell a lot.' },
+  { id: 'hedgehog', kind: 'shield', name: 'Hedgehog', gain: 'Hits back', when: 'The boss takes a third of whatever hurts you.', tale: 'He means it kindly.' },
+  { id: 'coat', kind: 'shield', name: 'Thick Coat', gain: '7 less damage to you', when: 'in every round that hurts you.', tale: 'Smells of sheep. Works like a wall.' },
+  { id: 'coin', kind: 'shield', name: 'Double or Nothing', gain: 'Twice the damage, or none', when: 'When you are hit, you may toss the coin.', tale: 'The coin has no favourites.', use: 'afterRound' },
+  { id: 'heart', kind: 'heart', name: 'Big Heart', gain: `+${MORE_LIFE} life`, when: 'now, and for the rest of the road. You may find more than one.', tale: 'Beats for two.' },
+  { id: 'soup', kind: 'heart', name: 'Warm Soup', gain: '+8 life', when: 'every time you keep your bid.', tale: 'Cures everything but bad bids.' },
+  { id: 'basket', kind: 'heart', name: 'Full Basket', gain: `+${ROAD.basket} life`, when: 'after every fight you win.', tale: 'Bread, apples, and something still warm.' },
+  { id: 'slippers', kind: 'heart', name: 'Soft Slippers', gain: '+15 life', when: 'for every round without a single trick.', tale: 'For heroes who would rather stay in.' },
+  { id: 'chair', kind: 'eye', name: "Dealer's Chair", gain: 'You always bid last', when: 'If all bids then add up to the number of cards, your kept bid does 15 more damage.', tale: 'Still warm from the last dealer.' },
+  { id: 'hat', kind: 'eye', name: 'Pointed Hat', gain: 'See every Sorcerer', when: 'You see who holds one. And +15 damage for each one you play.', tale: 'Slightly singed at the top.' },
+  { id: 'spyglass', kind: 'eye', name: 'Spyglass', gain: 'See a whole hand', when: 'Choose an opponent, and see all their cards until the fight is over.', tale: 'Rude, but useful.', use: 'any', per: 'fight', needs: 'player' },
+  { id: 'sleeve', kind: 'eye', name: 'Wide Sleeve', gain: 'Swap a card', when: 'Before you bid: one of your cards for the top card of the deck.', tale: 'There is always room for one more.', use: 'beforeBid', per: 'round', needs: 'card' },
+  { id: 'thoughts', kind: 'eye', name: 'Second Thoughts', gain: 'Change your bid by 1', when: 'When all bids are in, and before your first card.', tale: 'On the other hand...', use: 'afterBids', per: 'round', needs: 'oneMoreOrLess' },
+  { id: 'sand', kind: 'eye', name: 'Handful of Sand', gain: 'Deal again', when: 'Before you bid: everybody gets new cards.', tale: 'Look, over there!', use: 'beforeBid', per: 'round' },
+  { id: 'crown', kind: 'eye', treasure: true, name: 'The Crown', gain: 'The highest trump of all', when: 'In every round your lowest card turns into the Crown. Only a Sorcerer beats it, and the trick it wins does 20 more damage.', tale: 'That heavy, it must be real.' },
+  { id: 'steady', kind: 'shield', treasure: true, name: 'Steady Hand', gain: 'Off by one is fine', when: "One trick too many or too few doesn't hurt you, and still hits half as hard as a kept bid.", tale: 'The thread goes in at the first try.' },
+  { id: 'candle', kind: 'heart', treasure: true, name: 'Second Candle', gain: 'One more life', when: `The first time your life runs out, you go on with ${CANDLE_LIFE}. Then it has burnt down.`, tale: 'Somebody left a light on for you.' },
+  { id: 'hourglass', kind: 'shield', treasure: true, name: 'Cracked Hourglass', gain: 'Undo a round', when: 'After a round: it never happened. Nobody is hurt.', tale: 'Some of the sand runs upwards.', use: 'afterRound', per: 'fight' },
+  { id: 'thumb', kind: 'blade', treasure: true, name: "Giant's Thumb", gain: 'A third less boss life', when: 'Every boss begins the fight with a third of its life gone.', tale: 'Better not ask where the rest of him is.' },
+  { id: 'fingers', kind: 'eye', treasure: true, name: 'Quick Fingers', gain: 'Rob the boss', when: 'Before you bid: slip it one of your cards, and take its best one.', tale: 'It was like that when I got here.', use: 'beforeBid', per: 'round', needs: 'card' },
 ];
+/** All of it in one go, for tips, buttons and screen readers: "+20 damage when you bid 0 and keep it." */
+export const keepsakeText = ({ gain, when, per }: Keepsake): string =>
+  `${gain}${/^[a-z]/.test(when) ? ' ' : '. '}${when}${per ? ` Once in every ${per}.` : ''}`;
 export const keepsake = (id: KeepsakeId): Keepsake => KEEPSAKES.find((k) => k.id === id)!;
 /** What you carry. Big Heart may be in it more than once. */
 export type Kit = readonly KeepsakeId[];

@@ -6,6 +6,8 @@ import type { KeepsakeId } from '@wizard/game-engine';
 import { ROAD_LENGTH, battleOf, better, bossOf, canUse, choose, choosing, fightId, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
+import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
+
 const NOTHING: Saved = { run: null, best: null, last: null };
 const reload = (s: Saved): Saved => readRuns(JSON.stringify(s));
 const begin = (seed: number): Run => { const r = startRun(NOTHING, 1000, seed); return choose(r, offerOf(r)[0]!); };
@@ -210,5 +212,18 @@ describe('what is saved', () => {
     assert.ok(better({ bosses: 2, damage: 11 }, { bosses: 2, damage: 10 }));
     assert.ok(!better({ bosses: 2, damage: 10 }, { bosses: 2, damage: 10 }));
     assert.equal(scoreText({ bosses: 1, damage: 40 }), '1 boss, 40 damage');
+  });
+});
+
+describe('the pictures of the keepsakes', () => {
+  /** How many pixels a run-length string stands for. */
+  const size = (px: string) => [...px.matchAll(/(\d*)(\D)/g)].reduce((n, [, run]) => n + Number(run || 1), 0);
+  test('one for each, whole, and only in colours there are', () => {
+    assert.deepEqual(Object.keys(THINGS).sort(), KEEPSAKES.map((k) => k.id).sort());
+    assert.deepEqual(Object.keys(ROOMS).sort(), [...new Set(KEEPSAKES.map((k) => k.kind)), 'treasure'].sort());
+    assert.equal([...CODES].length, COLOURS.length + 1);
+    for (const [id, px] of Object.entries(THINGS)) assert.equal(size(px), THING * THING, id);
+    for (const [id, px] of Object.entries(ROOMS)) assert.equal(size(px), ROOM.w * ROOM.h, id);
+    for (const px of [...Object.values(THINGS), ...Object.values(ROOMS)]) assert.ok([...px.replace(/\d/g, '')].every((c) => CODES.includes(c)));
   });
 });

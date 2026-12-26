@@ -28,8 +28,6 @@
 .all-finds summary:hover { background: #fff6dd; }
 .all-finds ul { list-style: none; margin: 0; padding: 4px 14px 14px; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 320px), 1fr)); gap: 10px 20px; }
 .all-finds li { display: flex; gap: 10px; align-items: flex-start; font-size: 17px; line-height: 1.25; }
-.all-finds .thing { flex: none; width: 44px; height: 44px; }
-.all-finds .treasure .thing { outline: 3px solid var(--gold); outline-offset: 2px; background: #fff3cf; }
 
 .guide-bar { display: none; }
 .guide-nav { position: sticky; top: 8px; max-height: calc((100 * var(--dvh) - 32px) / var(--page, 1)); overflow-y: auto; scrollbar-width: thin; scrollbar-color: var(--edge) transparent; display: grid; gap: 9px; padding: 2px 4px 6px 2px; }
