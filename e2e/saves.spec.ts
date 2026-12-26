@@ -1,7 +1,7 @@
 // All that a browser keeps, seen from outside: whatever is damaged in it, every page opens. And the pages that show it: with
 // everything on them, the way back is in sight (D-140). How each part reads its own saves: apps/web/test.
 import { expect, test } from '@playwright/test';
-import type { Browser, Page } from '@playwright/test';
+import type { Browser, Locator, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -26,30 +26,85 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
-const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
+const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2',
+  'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met'];
 const DAMAGED = [
-  '{', 'null', '[null]', '5',
+  '{', 'null', '[null]', '5', 'constructor',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
   '{"goblin":5,"witch":null,"hydra":{"stars":null}}',
   '{"2026-12-01":{"moves":[{"type":"bid","bid":99},{"type":"?"}],"steps":1e9},"2026-11-30":{"moves":5},"2026-13-45":3}',
   '{"run":{"bosses":2,"damage":5,"began":3,"seed":7,"kit":["purse","purse","?"],"picked":9,"life":-3,"moves":[{"at":0,"move":{"type":"power","id":"crown"}}],"steps":1e12},"best":5,"last":{"bosses":-1}}',
   '{"bots":null,"people":{"bids":[null,[1]]},"row":-4,"longestRow":"x","counted":null}',
 ];
-test('damaged saves: every page still opens, and a run and a deal can be played', async ({ browser }) => {
-  const page = await openPage(browser);
+/** Every page, and what stands on it if it isn't empty. */
+const PAGES = (page: Page): [hash: string, sign: Locator][] => [
+  ['', page.getByRole('button', { name: 'Play solo' })],
+  ['#solo', page.getByRole('heading', { name: /^Daily deal/ })],
+  ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
+  ['#story', page.locator('.boss-tile').first()],
+  ['#daily', page.locator('.round')],
+  ['#weekly', page.locator('.round')],
+  ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))],
+];
+async function allOpen(page: Page, why: string) {
+  for (const [hash, sign] of PAGES(page)) {
+    await page.goto('about:blank');
+    await page.goto(`${server.url}/${hash}`);
+    await expect(sign, `${hash} with ${why}`).toBeVisible();
+  }
+}
+/** What goes wrong in the page. */
+function errorsOf(page: Page): string[] {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  return errors;
+}
+
+test('damaged saves: every page still opens, and a run and a deal can be played', async ({ browser }) => {
+  const page = await openPage(browser);
+  const errors = errorsOf(page);
   await page.goto(server.url);
   for (const bad of DAMAGED) {
     await page.evaluate(([keys, bad]) => { for (const k of keys) localStorage.setItem(k, bad); }, [KEYS, bad] as const);
-    for (const [hash, sign] of [['', page.getByRole('button', { name: 'Play solo' })], ['#solo', page.getByRole('heading', { name: /^Daily deal/ })], ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
-      ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#weekly', page.locator('.round')], ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))]] as const) {
-      await page.goto('about:blank');
-      await page.goto(`${server.url}/${hash}`);
-      await expect(sign, `${hash} with ${bad}`).toBeVisible();
-    }
+    await allOpen(page, bad);
   }
   expect(errors).toEqual([]);
+});
+
+test('where nothing may be saved at all, every page opens', async ({ browser }) => {
+  const page = await openPage(browser);
+  const errors = errorsOf(page);
+  await page.addInitScript(() => {
+    for (const name of ['localStorage', 'sessionStorage']) Object.defineProperty(window, name, { get() { throw new DOMException('blocked', 'SecurityError'); } });
+  });
+  // Nobody can be remembered here, so the title page comes every time.
+  await page.goto(server.url);
+  await expect(page.getByRole('button').first()).toBeVisible();
+  for (const [hash, sign] of PAGES(page).slice(1)) {
+    await page.goto('about:blank');
+    await page.goto(`${server.url}/${hash}`);
+    await expect(sign, hash).toBeVisible();
+  }
+  expect(errors).toEqual([]);
+});
+
+test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
+  const page = await openPage(browser);
+  await page.goto(`${server.url}/#story`);
+  await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
+  await page.getByRole('button', { name: /^Grik/ }).click();
+  await page.getByRole('button', { name: 'Fight', exact: true }).click();
+  await expect(page.locator('.round')).toBeVisible();
+  // Meanwhile, in the other window.
+  await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: { hard: 3 }, losses: 5 }, witch: { stars: { easy: 2 }, losses: 0 } })));
+  await page.evaluate(() => {
+    const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
+    setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
+  });
+  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 60_000 });
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
+  expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
+  expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);
 });
 
 const OLD = {
