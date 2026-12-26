@@ -30,7 +30,7 @@ function Pick({ level, on, best, onPick }: { level: RoadLevel; on: boolean; best
       aria-label={`${LEVELS[level].name}, ${length} bosses${best ? `. Your best: ${scoreText(best, level)}` : ''}`}>
       <span className="road-pick-name">{LEVELS[level].name}</span>
       <span className="road-pick-count">{length} bosses</span>
-      <span className="pips" style={{ '--n': length } as CSSProperties} aria-hidden="true">{Array.from({ length }, (_, i) => <i key={i} className={i < far ? 'done' : ''} />)}</span>
+      <span className="road-pips" style={{ '--n': length } as CSSProperties} aria-hidden="true">{Array.from({ length }, (_, i) => <i key={i} className={i < far ? 'done' : ''} />)}</span>
     </button>
   );
 }
