@@ -282,6 +282,21 @@ describe('what you use yourself', () => {
     const later = playOn(boss, s, [], (x) => x.phase === 'playing');
     for (const id of ['sleeve', 'fingers', 'sand'] as const) assert.ok(!powerFits(later, id));
   });
+  test('two sleeves bring two new cards, two handfuls of sand two new deals', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { s } = yourBid('goblin', [], seed);
+      const [a, b] = s.hands[YOU_ID]!;
+      const top = s.stock.filter((c) => c.id !== s.trump.card?.id);
+      const one = usePower(s, 'sleeve', { cardId: a!.id }, [])!;
+      const two = usePower(one, 'sleeve', { cardId: b!.id }, [], 1)!;
+      assert.deepEqual(two.hands[YOU_ID]!.slice(0, 2), [top[0], top[1]]);
+      assert.deepEqual(two.stock.slice(-2), [a, b], 'yours lie under the deck');
+      assert.equal(count(two), count(s));
+      const first = usePower(s, 'sand', {}, [])!;
+      const again = playOn(table('goblin', [], seed).boss, first, [], (x) => currentPlayerId(x) === YOU_ID);
+      assert.notDeepEqual(usePower(again, 'sand', {}, [], 1)!.hands, first.hands);
+    }
+  });
   test('the Crown itself can not be swapped away', () => {
     const { s } = yourBid('goblin', ['crown', 'sleeve'], 5);
     assert.equal(usePower(s, 'sleeve', { cardId: 'crown' }, ['crown']), null);

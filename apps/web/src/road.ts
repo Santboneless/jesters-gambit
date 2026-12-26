@@ -153,7 +153,7 @@ export function yourMove(f: Fight, move: RoadMove): { ok: true; fight: Fight } |
   if (move.type === 'power') {
     const { type: _, id, ...choice } = move;
     if (!canUse(f, id)) return no("That can't be used now.");
-    const game = usePower(f.game, id, choice, f.run.kit);
+    const game = usePower(f.game, id, choice, f.run.kit, f.used.filter((u) => u.id === id && u.round === f.game.round).length);
     if (!game) return no("That can't be done.");
     next = step(f, game, { used: [...f.used, { id, round: game.round }], ...(id === 'spyglass' ? { spied: choice.target! } : {}) });
   } else if (move.type === 'coin' || move.type === 'hourglass' || move.type === 'take') {

@@ -291,8 +291,8 @@ export function powerFits(s: GameState, id: KeepsakeId): boolean {
   }
 }
 
-/** The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing: `roadView`.) */
-export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit: Kit): GameState | null {
+/** The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing: `roadView`.) `before`: how often it was used in this round already. */
+export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit: Kit, before = 0): GameState | null {
   if (!powerFits(s, id)) return null;
   const next = clone(s);
   const hand = next.hands[YOU_ID]!;
@@ -303,7 +303,10 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
       // The card that shows trump stays where it is.
       const from = next.stock.findIndex((c) => c.id !== next.trump.card?.id);
       if (at < 0 || from < 0 || isCrown(hand[at]!)) return null;
-      [hand[at], next.stock[from]] = [next.stock[from]!, hand[at]!];
+      // Yours goes under the deck, or a second sleeve would only bring it back.
+      const [top] = next.stock.splice(from, 1);
+      next.stock.push(hand[at]!);
+      hand[at] = top!;
       return unhide(next);
     }
     case 'fingers': {
@@ -320,8 +323,10 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
       return next;
     }
     case 'sand': {
-      // The same round with another seed; the seed of the fight stays, so that the rounds after it are as they were.
-      const r = applyAction({ ...next, phase: 'roundOver', round: next.round - 1, dealerIndex: (next.dealerIndex - 1 + next.players.length) % next.players.length, seed: roundSeed(next.seed, 0x5a4d) }, { type: 'startNextRound' });
+      // The same round with another seed, and a second handful with yet another one; the seed of the fight stays, so that the rounds after it are as they were.
+      let seed = roundSeed(next.seed, 0x5a4d);
+      for (let i = 0; i < before; i++) seed = roundSeed(seed, 0x5a4d);
+      const r = applyAction({ ...next, phase: 'roundOver', round: next.round - 1, dealerIndex: (next.dealerIndex - 1 + next.players.length) % next.players.length, seed }, { type: 'startNextRound' });
       // The wheel has been spun for this round: it doesn't turn again.
       return r.ok ? dealt({ ...r.state, seed: next.seed, wild: next.wild ?? null, hidden: r.state.hidden ?? {} }, kit) : null;
     }
