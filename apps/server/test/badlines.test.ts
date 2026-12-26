@@ -301,7 +301,10 @@ test('whose line died without a word just before the end gets the game too', () 
   const again = back(mgr, cem.token);
   assert.equal(again.last('missed')?.gameId, gameId);
   assert.equal(back(mgr, cem.token).last('missed'), undefined);
-  assert.equal(ben.last('missed'), undefined);
+  // Ben is there and goes on: the last game is over for them, also if they come back later.
+  mgr.handle(ben, { t: 'ready', ready: true });
+  mgr.disconnect(ben);
+  assert.equal(back(mgr, ben.token).last('missed'), undefined);
 });
 
 // ---- 7: a killed server --------------------------------------------------------------------------
