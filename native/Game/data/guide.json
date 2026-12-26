@@ -522,6 +522,44 @@
        "numbered": true
       }
      ]
+    },
+    {
+     "id": "extreme",
+     "name": "Sealed Fate",
+     "title": "Sealed Fate",
+     "lessons": [],
+     "blocks": [
+      {
+       "p": "A {b different game} for 3 to 5 players. Play it against bots: {b Sealed Fate} on the Solo page. You predict how many tricks you win {b and in which colours}, and the {b fewest penalty points} win."
+      },
+      {
+       "list": [
+        "{b Cards:} five colours of 1–9 (3 players), 1–12 (4) or 1–15 (5), no Sorcerers or Jesters; everyone gets 15 cards. {0 Crimson} is always trump.",
+        "{b Rounds:} as many as players (6 with 3 players).",
+        "{b Predict:} in turn, take one seal for every trick you expect to win, in that trick's colour (pool: 5 Crimson, 3 of each other colour). No seals means you expect none. Or become the {b doomsayer} (one per round): no seals, and you hope that the others fail.",
+        "{b Empty pool:} the seal is taken from the player holding the most of that colour, who gets a {b white seal} (a joker) instead.",
+        "{b Play:} follow the colour if you can; otherwise play anything, Crimson trumps.",
+        "{b Give back:} win a trick, return one seal of the led colour (a Crimson that trumped: Crimson or the led colour; a white seal fits any trick). No fitting seal: you take a {b black seal} (at most 6 per round)."
+       ]
+      },
+      {
+       "shots": [{"caption":"Seals: coloured, white (joker) and black (penalty).","seals":[{"kind":0,"n":2},{"kind":1,"n":1},{"kind":5,"n":1},{"kind":6,"n":1}]}]
+      },
+      {
+       "table": [
+        ["Left at the end of a round","Penalty"],
+        ["each coloured seal","2"],
+        ["each black seal","3"],
+        ["each white seal","4"],
+        ["the doomsayer","7 minus the black seals the others took (never below 0; easier variant: 5)"]
+       ],
+       "head": true
+      },
+      {
+       "p": "Example: you take 2 Crimson and 1 Gold. You win a Crimson trick and a Gold trick and give back one of each; one Crimson seal is left: 2 penalty points. Had you also won an Azure trick with no Azure seal, you would take a black seal: 2 + 3 = 5.",
+       "quiet": true
+      }
+     ]
     }
    ]
   }
