@@ -317,6 +317,21 @@ test('the coin as everybody sees it: it falls the way it was decided, a reload i
   }
 });
 
+test('a drawn fight: it is called a draw, also aloud, and nothing on the page tells how it ends before the coin lies', async ({ browser }) => {
+  const drawn = (s: number) => playOut(ready(s, { life: 10 }), true, (f) => f.drawn).end;
+  const { run } = drawn(seedFor((s) => { const f = drawn(s); return f.drawn && !battleOf(f).winner; }));
+  const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { reducedMotion: 'no-preference' }));
+  await button(page, 'Crown').waitFor({ timeout: 30_000 });
+  await expect(page.getByRole('log')).toContainText('A draw! The coin decides between you and ');
+  await expect(page.getByRole('log')).not.toContainText('first place');
+  await setSpeed(page, 1);
+  await button(page, 'Crown').click();
+  await expect(page.locator('.coin-stage.tossed')).toBeVisible();
+  await expect(page.locator('.battle-end')).toHaveCount(0);
+  await expect(page.locator('.battle-end')).toBeVisible();
+  await expect(page.locator('.ribbon')).toContainText('by the coin');
+});
+
 test('one life: a reload before the last card ends the same way, and a second window can not play on', async ({ browser }) => {
   const before = playOut(ready(SEED + 1, { life: 20 }), false).before.run;
   const best = { medium: { bosses: 4, damage: 500 } };
