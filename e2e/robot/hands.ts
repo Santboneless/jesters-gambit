@@ -43,8 +43,9 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
     return crown ? `The Crown (${crown[1]})` : (/^\w+ \d+(?=,)/.exec(l)?.[0] ?? 'special');
   };
   const keeps = all('ul.keeps .keep').map((e) => {
-    const [name, many] = label(e).split(' ×');
-    return `${names[name!] ?? name}${many ? ` ×${many}` : ''}${$('.keep-mark', e) ? ` ${text($('.keep-mark', e))}` : ''}`;
+    const [what, says] = label(e).split(', ');
+    const [name, many] = what!.split(' ×');
+    return `${names[name!] ?? name}${many ? ` ×${many}` : ''}${$('.keep-mark', e) ? ` ${text($('.keep-mark', e))}` : ''}${says ? ` (${says})` : ''}`;
   });
   const way = $('ol.way');
   const path = { beaten: all('.beaten', way ?? document).length, bosses: way?.children.length ?? 0 };

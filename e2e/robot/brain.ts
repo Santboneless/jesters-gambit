@@ -215,7 +215,9 @@ const keeps = (run: Run, marks: { beads: number; burnt: number }, asleep: Keepsa
   [...new Set(run.kit)].filter((id) => !table || !keepsake(id).use || keepsake(id).use === 'afterRound').map((id) => {
     const many = howMany(run.kit, id);
     const left = many - marks.burnt;
-    const mark = id === asleep ? 'zzz' : id === 'beads' && marks.beads ? String(marks.beads) : id === 'candle' && marks.burnt ? (left ? `${left} left` : 'out') : '';
+    // What stands at its corner, and the same in words for whoever hears the page.
+    const mark = id === asleep ? 'zzz (does nothing in this round)' : id === 'beads' && marks.beads ? `${marks.beads} (${marks.beads} on the string)`
+      : id === 'candle' && marks.burnt ? (left ? `${left} left (${left} left)` : 'out (burnt down)') : '';
     return `${id}${many > 1 ? ` ×${many}` : ''}${mark ? ` ${mark}` : ''}`;
   });
 
