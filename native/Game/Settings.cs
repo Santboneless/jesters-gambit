@@ -157,7 +157,7 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
     void Looks() {
         looked = true;
         picker.Show(Left, box.Y + 22, box.W - 48);
-        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 22 + Picker.High + 28, 17, Muted, .5f);
+        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 22 + Picker.High + 26, 17, Muted, .5f);
         Honours.Pick(App, new(Left, box.B - 12 - Honours.PickerHeight, box.W - 48, Honours.PickerHeight));
     }
 
