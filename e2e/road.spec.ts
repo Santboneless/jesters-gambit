@@ -267,6 +267,34 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
   expect((await kept(page)).run).toBeNull();
 });
 
+test('after the coin the results still add up to both lives: what was not lost feeds nobody, and what fits in again counts', async ({ browser }) => {
+  // The Lich drains what your missed bid costs you: nothing, if the coin says so.
+  const nearLich = { kit: ['coin'] as KeepsakeId[], bosses: 6, life: 150 };
+  // Herbs with all your life left: after the double more of them fits in.
+  const healthy = { kit: ['coin', 'herbs', 'herbs', 'herbs'] as KeepsakeId[], life: 150 };
+  const at = (s: number, more: Partial<Run>) => {
+    const { end } = playOut(ready(s, more), false, (f) => f.rounds.length > 0);
+    const tossed = battleOf(end).can.includes('coin') ? yourMove(end, { type: 'coin' }) : null;
+    return { end, after: tossed?.ok ? tossed.fight : null };
+  };
+  const fell = (s: number, more: Partial<Run>, how: 'double' | 'nothing') => { const { after } = at(s, more); return after?.rounds.length === 1 && after.rounds[0]!.coin === how ? battleOf(after) : null; };
+  const drained = seedFor((s) => bossOf(ready(s, nearLich))!.id === 'lich' && !!fell(s, nearLich, 'nothing')?.blows[0]!.healed);
+  const mended = seedFor((s) => { const b = fell(s, healthy, 'double'); return !!b && b.blows[0]!.mended < 12 && b.you > 0 && b.you - 150 + 2 * b.blows[0]!.toYou === 12; });
+  for (const [seed, more] of [[drained, nearLich], [mended, healthy]] as const) {
+    const { end, after } = at(seed, more);
+    const b = battleOf(after!);
+    const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }));
+    if (more === nearLich) await expect(page.locator('.battle-damage')).toContainText('drained');
+    await button(page, /^Double or nothing/).click();
+    await button(page, 'Toss the coin').click();
+    await expect(page.locator('.coin-says')).toBeVisible();
+    await expect(page.locator('.life.you .life-num')).toContainText(`${b.you} / `);
+    await expect(page.locator('.life.boss .life-num')).toContainText(`${b.boss} / `);
+    if (more === nearLich) await expect(page.locator('.battle-damage')).not.toContainText('drained');
+    else await expect(page.locator('.battle-damage')).toContainText('+12 life');
+  }
+});
+
 test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
   const kit: KeepsakeId[] = ['coin'];
   const hit = (s: number) => { const { end } = playOut(ready(s, { kit, life: 150 }), false, (f) => battleOf(f).can.includes('coin')); return { end, tossed: yourMove(end, { type: 'coin' }) }; };

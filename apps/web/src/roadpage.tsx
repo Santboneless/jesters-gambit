@@ -254,7 +254,7 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
           { title: `The Road: ${boss.name}`, points: [boss.strategy, ...[harder(boss) ?? []].flat(), ...HOW] },
           ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}{k.many > 1 && ` ×${k.many}`}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
-        result: last ? <Result battle={battle} boss={boss} /> : null,
+        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} /> : null,
         next: (
           <div className="row center road-next">
             {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{2 * last!.toYou} or 0</span></button>}
@@ -295,8 +295,8 @@ function Bet({ fight, boss, fall, onToss, onClose }: { fight: Fight; boss: Boss;
   return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
 }
 
-/** What the last round did to both sides, and what your keepsakes had to do with it. */
-function Result({ battle, boss }: { battle: RoadBattle; boss: Boss }) {
+/** What the last round did to both sides, and what your keepsakes had to do with it. `from`: the life you came to the fight with. */
+function Result({ battle, boss, from }: { battle: RoadBattle; boss: Boss; from: number }) {
   const now = battle.blows.at(-1)!;
   const all = battle.blows.filter((b) => b.round === now.round);
   const first = all[0]!;
@@ -304,14 +304,18 @@ function Result({ battle, boss }: { battle: RoadBattle; boss: Boss }) {
   const coin = all.find((b) => b.after === 'double' || b.after === 'nothing');
   const toYou = undone || coin?.after === 'nothing' ? 0 : all.reduce((n, b) => n + b.toYou, 0);
   const toBoss = undone ? 0 : first.toBoss;
-  const mended = undone ? 0 : first.mended;
+  // With the coin something else may fit into your life again, and what doesn't hurt you feeds nobody.
+  const before = battle.blows[battle.blows.indexOf(first) - 1]?.you ?? from;
+  const up = now.you > 0 && !now.deeds.some((d) => d.id === 'candle');
+  const mended = undone ? 0 : coin && up ? now.you - before + toYou : first.mended;
+  const healed = undone || coin?.after === 'nothing' ? 0 : all.reduce((n, b) => n + b.healed, 0);
   return (
     <div className="road-result">
       <p className="battle-damage">
         <span><b className={toBoss ? 'pos' : ''}>{toBoss ? `−${toBoss}` : 0}</b> {boss.name}</span>
         <span><b className={toYou ? 'neg' : ''}>{toYou ? `−${toYou}` : 0}</b> you</span>
         {mended > 0 && <span><b className="pos">+{mended}</b> life</span>}
-        {!undone && first.healed > 0 && <span><b className="neg">+{first.healed}</b> drained by {boss.name}</span>}
+        {healed > 0 && <span><b className="neg">+{healed}</b> drained by {boss.name}</span>}
         {!undone && first.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
       </p>
       {!undone && <Why blows={first} boss={boss} />}
