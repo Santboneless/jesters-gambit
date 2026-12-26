@@ -9,7 +9,7 @@ import {
   DIFFICULTIES, KEEPSAKE_IDS, ROAD, ROADS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId,
   getPlayerView, howMany, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
-import type { Boss, BossId, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
+import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { storage } from './platform.ts';
@@ -176,6 +176,30 @@ export function atStake(f: Fight): { hurt: number; nothing: number; keep: number
   const [nothing, keep, double] = ([{ coin: 'nothing' }, {}, { coin: 'double' }] as const).map((way) => battleOf({ ...f, rounds: [...f.rounds.slice(0, -1), { ...last, ...way }] }).you) as [number, number, number];
   return { hurt: battleOf(f).blows.at(-1)!.toYou, nothing, keep, double };
 }
+
+/** What the last round did in the end, with what the coin made of it. `from`: your life when the fight began. */
+export type Told = { toBoss: number; toYou: number; mended: number; healed: number; deeds: readonly Deed[]; /** Every blow counted one and a half times. */ fierce: boolean };
+export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
+  const { blows, max } = battle;
+  const { round } = blows.at(-1)!;
+  const now = blows.filter((b) => b.round === round);
+  const first = now[0]!;
+  const before = blows.filter((b) => b.round < round);
+  const risen = before.some((b) => b.rose && !before.some((x) => x.round === b.round && x.after === 'undone'));
+  const after = now.at(-1)!.after;
+  const deeds = now.flatMap((b) => b.deeds).filter((d) => d.id !== 'coin' && d.id !== 'hourglass');
+  if (after === 'undone') return { toBoss: 0, toYou: 0, mended: 0, healed: 0, deeds: [], fierce: false };
+  const toYou = after === 'nothing' ? 0 : now.reduce((n, b) => n + b.toYou, 0);
+  // Life that finds no room is none; how much room there is depends on what the coin said.
+  const room = max.you - (before.at(-1)?.you ?? from) + toYou;
+  return {
+    toBoss: first.toBoss, toYou, mended: Math.min(deeds.reduce((n, d) => n + (d.heal ?? 0), 0), room),
+    // Without a wound there is nothing to drain.
+    healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds, fierce: risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom),
+  };
+}
+/** How many candles are still to burn, if your life runs out. */
+export const candlesLeft = (f: Fight): number => howMany(f.run.kit, 'candle') - battleOf(f).burnt;
 
 /** The fight as it was left. If something in it was damaged, it goes on from the last move that makes sense. */
 export function openFight(run: Run, yourName: string): Fight {

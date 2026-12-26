@@ -267,6 +267,29 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
   expect((await kept(page)).run).toBeNull();
 });
 
+test('with a candle left it is not the end: the words say so, and what it did stands there, also after the coin', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['coin', 'candle'];
+  const hit = (s: number) => playOut(ready(s, { kit, life: 12 }), false, (f) => battleOf(f).lastChance).end;
+  const run = hit(seedFor((s) => {
+    const end = hit(s);
+    const r = battleOf(end).lastChance && yourMove(end, { type: 'coin' });
+    return !!r && r.ok && r.fight.rounds.at(-1)!.coin === 'double';
+  })).run;
+  const page = await newPage(await profile(browser, { ...NOTHING, run }));
+  await expect(page.locator('.last-chance')).toContainText('a candle is left to burn');
+  await expect(button(page, 'Give up')).toHaveCount(0);
+  await button(page, /^Double or nothing/).click();
+  const stage = page.getByRole('dialog', { name: 'Double or nothing' });
+  await expect(stage).not.toContainText('The end of your road');
+  await stage.getByRole('button', { name: 'Toss the coin' }).click();
+  await expect(page.locator('.deeds')).toContainText('you go on with 75', { timeout: 20_000 });
+  await expect(page.locator('.life.you .life-num')).toContainText('75');
+  const other = await newPage(await profile(browser, { ...NOTHING, run }));
+  await button(other, 'Let a candle burn').click();
+  await expect(other.locator('.deeds')).toContainText('you go on with 75');
+  await expect(other.locator('.next-round-btn')).toBeVisible();
+});
+
 test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
   const kit: KeepsakeId[] = ['coin'];
   const hit = (s: number) => { const { end } = playOut(ready(s, { kit, life: 150 }), false, (f) => battleOf(f).can.includes('coin')); return { end, tossed: yourMove(end, { type: 'coin' }) }; };
