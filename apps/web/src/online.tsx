@@ -238,6 +238,13 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   useEffect(() => {
     if (onRankedPage) conn.current?.send({ t: 'ranking', key: rankKey(server!.origin) });
   }, [onRankedPage]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A match that goes on without you ends some time: then there is nothing to go back to, and a new rating.
+  const awaited = onRankedPage && !!ranking?.inMatch;
+  useEffect(() => {
+    if (!awaited) return;
+    const t = setInterval(() => conn.current?.send({ t: 'ranking', key: rankKey(server!.origin) }), 3000);
+    return () => clearInterval(t);
+  }, [awaited]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Cold start (B4): free hosts put the server to sleep, and waking it takes up to a minute. Until the
   // first connection, a slow start reads as "waking up", not as a lost connection; the connection keeps

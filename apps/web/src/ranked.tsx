@@ -1,6 +1,6 @@
 // Ranked play (R01): your rating and the ladder, looking for a match, the clock in a ranked match and what it did to the
 // ratings. The server does the matching and the rating (apps/server/src/ratings.ts).
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { PointerEvent } from 'react';
 import { MIN_PLAYERS, RANKED_BOTS_AFTER_MS, RANKED_MISSES, RANKED_ROUNDS, RANKED_WARN_MS } from '@wizard/shared-types';
 import type { RankedMatch, RankedResult, RoomPlayer, ServerMessage } from '@wizard/shared-types';
@@ -32,6 +32,9 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
 }) {
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   const looking = others !== null;
+  /** After "Stop looking" the keyboard is on the button that starts again, not nowhere. */
+  const looked = useRef(false);
+  if (looking) looked.current = true;
   useKeys({ Escape: () => (looking ? onStop() : onBack()) });
   const play = () => {
     if (!name.trim() || !connected || looking) return;
@@ -65,7 +68,7 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
                   Your name
                   <input value={name} maxLength={20} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && play()} placeholder="e.g. Sam" />
                 </label>
-                <button className="primary" disabled={!name.trim() || !connected} onClick={play}>{ranking?.inMatch ? 'Back to your match' : 'Find a match'}</button>
+                <button className="primary" autoFocus={looked.current} disabled={!name.trim() || !connected} onClick={play}>{ranking?.inMatch ? 'Back to your match' : 'Find a match'}</button>
                 <p className="muted small">
                   {!connected ? 'Connecting to the server…'
                     : ranking?.inMatch ? 'A bot plays for you until you are back. If you stay away, you are placed last.'
