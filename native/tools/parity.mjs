@@ -6,6 +6,7 @@ import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, B
 import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
+import { honourLines } from './honours.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -155,3 +156,5 @@ if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.
 if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.log(line);
 // The weekly challenge (D-137): more than a year of it.
 if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
+// The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
+if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
