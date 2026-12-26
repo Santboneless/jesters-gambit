@@ -102,6 +102,11 @@ describe('the keepsakes, one by one', () => {
   for (const [id, m, without, with_] of cases) {
     test(`${keepsake(id).name}: bid ${m.bid}, won ${m.won}`, () => assert.deepEqual(both(id, m), [without, with_]));
   }
+  test('Steady Hand under chaos: half a kept bid, and no more for a miss that has cost you nothing', () => {
+    // Your own bid was worth 30 to you in other hands. One too few cost the one whose cards you had, one too many cost you 10.
+    const hit = (won: number, yours: number) => roadRound(['steady'], moment(2, won, { yours, passed: true })).hit;
+    assert.deepEqual([hit(1, 30), hit(3, 30 - 10)], [30 + 20, 30 + 20]);
+  });
   test('several together: added first, then doubled, then what everybody loses', () => {
     // Kept 0 (20) + purse 20 + first bead 6 = 46, cornered: 92, paper: 138; the boss missed by one: + 10 + 15.
     const o = roadRound(['purse', 'beads', 'rat', 'paper', 'salt'], moment(0, 0, { life: 10, bossMissed: true, loss: 10 }));

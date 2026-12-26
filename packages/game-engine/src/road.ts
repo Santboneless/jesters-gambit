@@ -405,6 +405,8 @@ type Moment = {
   even: boolean;
   /** What the round is worth to you by the card game, and what the boss's side makes and loses. */
   yours: number; doubled: boolean; gain: number; loss: number;
+  /** Under chaos you play for somebody else's bid: too few tricks cost them their points, not you. */
+  passed?: boolean;
   /** What the boss's steps cost you, and how much every blow counts. */
   stomp: number; factor: number;
   life: number; max: number; beads: number;
@@ -424,7 +426,9 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   let yours = m.yours;
   if (near) {
     const half = (scoreForRound(m.bid, m.bid) / 2) * (m.doubled ? 2 : 1);
-    yours += half - scoreForRound(m.bid, m.won) * (m.doubled ? 2 : 1);
+    // What the missed bid has cost you comes back.
+    if (!(m.passed && m.won < m.bid)) yours -= scoreForRound(m.bid, m.won) * (m.doubled ? 2 : 1);
+    yours += half;
     deeds.push({ id: 'steady', hit: half });
   }
   let hit = Math.max(0, yours);
@@ -499,7 +503,7 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
       small: mine.filter((c) => c.kind === 'number' && c.rank <= 6).length, crown: mine.some(isCrown),
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,
-      yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints',
+      yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
       gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss: sides.reduce((a, d) => a + Math.max(0, -d), 0) * share,
       stomp, factor, life: b.you, max: max.you, beads: b.beads, past: i, missed, beaten: start.beaten,
     });
