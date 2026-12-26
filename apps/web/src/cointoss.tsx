@@ -218,11 +218,19 @@ export function useTosses(duel: { tosses: readonly Toss[]; winner: string | null
 }
 
 export type Half = readonly { id: string; name: string }[];
+const isYou = (p: Half[number]) => p.name === 'You';
+const many = (half: Half) => half.length > 1 || half.some(isYou);
+/** "You, Ana and Ben": you come first, and also when there are too many to name them all. */
+function together(half: Half): string {
+  const all = [...half.filter(isYou), ...half.filter((p) => !isYou(p))].map((p) => p.name);
+  if (all.length > 3) return all[0] === 'You' ? `You and ${all.length - 1} others` : `${all.length} players`;
+  return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
+}
 /** `toss`: the one that is in the air or has just come down. Without it somebody has to call. */
 export function CoinDraw({ id, title, callers, others, toss, caller, last, what, prompt, onCall, locked, onDone, children }: {
   id: number; title: string; callers: Half; others: Half; toss: Toss | null; caller: string;
-  /** This toss decided it: who has won. */
-  last: string | null;
+  /** This toss decided it. */
+  last: boolean;
   /** What they win. */
   what: string;
   /** You (or whoever has the device) may call now. */
@@ -240,12 +248,10 @@ export function CoinDraw({ id, title, callers, others, toss, caller, last, what,
   const other: CoinSide | null = toss && (toss.call === 'crown' ? 'cap' : 'crown');
   const said = toss && toss.call === 'crown' ? 'left' : 'right'; // the callers stand on the left, whatever they call
   const near = !toss || !side ? null : side === toss.call ? 'left' : 'right';
-  const list = (half: Half) => { const all = half.map((p) => p.name); return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`; };
-  const lost = toss && toss.result === toss.call ? others : callers;
-  const are = (half: Half) => (half.length > 1 || half[0]?.name === 'You' ? 'are' : 'is');
+  const [won, lost] = toss && toss.result === toss.call ? [callers, others] : [others, callers];
   const news = !toss ? (prompt ?? `${caller} calls the coin…`)
     : !fell ? `${caller} ${caller === 'You' ? 'call' : 'calls'}: ${SIDE_NAME[toss.call]}!`
-    : last ? `${SIDE_NAME[toss.result]}! ${last} ${last === 'You' || / and |^You /.test(last) ? 'win' : 'wins'} the ${what}.` : `${SIDE_NAME[toss.result]}! ${lost.length > 3 ? `${lost.length} players` : list(lost)} ${are(lost)} out.`;
+    : last ? `${SIDE_NAME[toss.result]}! ${together(won)} ${many(won) ? 'win' : 'wins'} the ${what}.` : `${SIDE_NAME[toss.result]}! ${together(lost)} ${many(lost) ? 'are' : 'is'} out.`;
   const half = (people: Half, face: CoinSide | null) => (
     <>
       <span className="coin-side" data-side={face ?? ''}>{face ? <><CoinFace side={face} /><b>{SIDE_NAME[face]}</b></> : <i>?</i>}</span>
@@ -257,7 +263,7 @@ export function CoinDraw({ id, title, callers, others, toss, caller, last, what,
       <h3 className="coin-title">{title}</h3>
       <Between left={half(callers, toss?.call ?? null)} right={half(others, other)} near={near} fell={fell} skip={skip}
         id={toss ? id : -1 - id} fall={toss && { result: toss.result, long: false, way: (callers.length * 7 + id * 3 + title.length) % 4 }} onSide={setSide}
-        onFell={() => { setFell(true); play(last ? (last === 'You' || last.startsWith('You ') ? 'round-good' : 'chip') : 'chip', { delay: 120 }); later(onDone, FELL_MS); }} />
+        onFell={() => { setFell(true); play(last && won.some(isYou) ? 'round-good' : 'chip', { delay: 120 }); later(onDone, FELL_MS); }} />
       {/* Read out by the narrator, once the coin lies. */}
       <p className="coin-news" aria-hidden="true">{news}</p>
       <div className="row center coin-calls" role="group" aria-label="Call the coin">

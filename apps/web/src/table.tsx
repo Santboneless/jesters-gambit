@@ -534,6 +534,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
 
       {toss?.open && (
         <Draw view={given} toss={toss} draw={drawText} hotseat={hotseat ?? false} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
+          {actor && !myTurn && offline?.has(actor) && <p>{nameOf(actor)} is offline. If they don't come back within {STAND_IN_AFTER_MS / 1000} s, a bot calls for them.</p>}
           {actor && !myTurn && late}
         </Draw>
       )}
@@ -834,13 +835,11 @@ function Draw({ view, toss, draw, hotseat, locked, onCall, children }: {
   const first = view.players.find((p) => p.id === duel.players[0]);
   const teams = view.teamScores !== null && first?.team != null;
   const score = teams ? view.teamScores![first!.team!]! : (first?.score ?? 0);
-  const last = made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
-  const winners = made && (made.call === made.result ? made.callers : made.others);
-  const named = winners && winners.length > 1 ? `${winners.slice(0, -1).map(name).join(', ')} and ${name(winners.at(-1)!)}` : winners ? name(winners[0]!) : '';
+  const last = !!made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
   const mine = !made && view.phase === 'duel' && (hotseat || callers[0] === view.you);
   return (
     <CoinDraw id={toss.at} title={draw ?? `Tie for first: ${score} points each`} callers={half(callers)} others={half(others)} toss={made} caller={callers.length ? name(callers[0]!) : ''}
-      last={last ? named : null} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
+      last={last} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
       {children}
     </CoinDraw>
   );

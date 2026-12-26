@@ -1,4 +1,5 @@
-// The coin (D-161) in the page, found by TEST-23: skipping its show, a double click on its buttons. How it falls: apps/web/test/coin.test.ts; that every name has its place: crowded.spec.ts and phones.spec.ts;
+// The coin (D-161) in the page, found by TEST-23: skipping its show, a double click on its buttons, and its words for whoever sits
+// anywhere at the table. How it falls: apps/web/test/coin.test.ts; that every name has its place: crowded.spec.ts and phones.spec.ts;
 // Double or Nothing: road.spec.ts.
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
@@ -57,6 +58,7 @@ async function sit(browser: Browser, seat: number, reducedMotion: 'reduce' | 'no
   await page.goto(server.url);
   return page;
 }
+const news = (page: Page) => page.locator('.coin-news');
 /** What the page has of the coin: is there anything in the upper part of its picture, where it only flies, and does it stand on the table? */
 const coin = (page: Page) => page.locator('.coin-air canvas').evaluate((c: HTMLCanvasElement) => {
   const g = c.getContext('2d')!;
@@ -80,4 +82,32 @@ test('the coin flies when its button is double-clicked, and lies there as soon a
     expect(await coin(page)).toEqual({ flies: false, lies: true });
     await page.waitForTimeout(100);
   }
+});
+
+test('its words are right for whoever sits anywhere: you come first', async ({ browser }) => {
+  // Ana and Ben stand together, and Ana's call is wrong.
+  await tie(4, [0, 1], false, (g) => {
+    const { callers, result } = must(g, { type: 'callCoin', playerId: 'p0', side: 'crown' }).duel!.tosses[0]!;
+    return callers.join() === 'p0,p1' && result === 'cap';
+  });
+  const [ana, ben] = [await sit(browser, 0), await sit(browser, 1)];
+  await expect(news(ben)).toHaveText('Ana calls the coin…');
+  await ana.getByRole('button', { name: 'Crown' }).click();
+  await Promise.all([
+    expect(news(ana)).toHaveText('Cap! You and Ben are out.'),
+    expect(news(ben)).toHaveText('Cap! You and Ana are out.'),
+  ]);
+});
+
+test('whoever has to call is offline: the others read what happens next', async ({ browser }) => {
+  await tie(4, [0, 1], true);
+  const page = await sit(browser, 1);
+  await expect(news(page)).toHaveText('Ana calls the coin…');
+  const note = page.locator('.coin-calls');
+  await expect(note).toHaveText("Ana is offline. If they don't come back within 15 s, a bot calls for them.");
+  const ana = await sit(browser, 0);
+  await expect(note).toHaveText('');
+  await ana.getByRole('button', { name: 'Cap' }).click();
+  // Teams stand together, and yours is Ben and Dora.
+  await expect(news(page)).toHaveText(/! (You and Dora|Ana and Cem) win the game\.$/);
 });
