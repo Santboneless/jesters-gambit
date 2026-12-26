@@ -43,6 +43,8 @@ public sealed unsafe partial class Draw(nint r) {
     public float H { get; private set; } = 768;
     /// <summary>Less motion (D-111): nothing shakes, flies or flickers. Whatever moves on the screen asks here.</summary>
     public bool Calm;
+    /// <summary>How much of what the characters throw about is shown, 0 to 1.</summary>
+    public float Flying = 1;
     /// <summary>Everything is moved by this much (the table shakes).</summary>
     public float Dx, Dy;
     float zoom = 1, zx, zy, alpha = 1;

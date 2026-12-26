@@ -260,10 +260,8 @@ public static class Honours {
 public sealed class HonoursPage : Page {
     readonly Achieved mine;
     readonly Past past;
-    readonly Picker picker;
-    bool picking;
     float pos, want, tall;
-    public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); picker = new(app); }
+    public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); }
     protected override float Breadth => Math.Min(D.W - 180, 1240);
 
     protected override void Inside() {
@@ -276,7 +274,7 @@ public sealed class HonoursPage : Page {
         D.Text(count, left + w + 28, Top + 15, 20, Ink);
         var lead = "What good, brave or funny play can bring. Some bring a card back as well.";
         D.Text(lead, left, Top + 50, 19, Muted);
-        Press("covers", new(right - 150, Top - 4, 150, 44), "Card backs", () => picking = true, Desktop.Look.Paper);
+        Press("covers", new(right - 150, Top - 4, 150, 44), "Card backs", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
 
         var view = new Box(left, Top + 72, right - left, Bottom - 58 - (Top + 72));
         const int across = 3;
@@ -301,7 +299,6 @@ public sealed class HonoursPage : Page {
         Press("back", new(left, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
         Ui.First("back");
-        if (picking) picker.Show(() => picking = false);
     }
     /// <summary>The arrows scroll as long as there is more to see; then they choose a button, as on the other pages.</summary>
     void Keys(float far) {

@@ -150,8 +150,6 @@ public sealed class Title(App app) : IScreen {
 /// <summary>All games against the computer (solomenu.tsx): story mode, the Road and free play, each with a picture; below them the smaller ones.</summary>
 public sealed class Solo(App app) : Page(app) {
     protected override float Full => RoadPage.Broad(D);
-    readonly Picker picker = new(app);
-    bool themes;
     readonly DailyPanel daily = new(app);
     readonly WeeklyPanel weekly = new(app);
     readonly Runs road = RoadWay.Load(app);
@@ -196,11 +194,8 @@ public sealed class Solo(App app) : Page(app) {
         Ui.First("story");
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
         Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
-        Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
-        Press("theme", new(X + 532, Bottom - 44, 124, 44), "", () => themes = true, Desktop.Look.Paper, inside: (q, c) => { D.Put("icon/theme", Box.Mid(q.X + 28, q.Cy, 26, 24)); D.Text("Theme", q.X + 48, q.Cy, 20, c); });
-        App.CalmSwitch(X + 674, Bottom - 22);
+        Press("settings", new(X + 328, Bottom - 44, 150, 44), "", () => App.Go(new SettingsPage(App)), inside: (q, c) => { SettingsPage.Gear(D, q.X + 28, q.Cy, c); D.Text("Settings", q.X + 50, q.Cy, 20, c); });
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
-        if (themes) picker.Show(() => themes = false);
     }
     const float Tall = 310;
     /// <summary>One of the big three: its picture on a small stage, what it is, how it stands, and the way in.</summary>
@@ -556,12 +551,12 @@ public sealed class Meet : Page {
         if (run is not null) {
             Press("fight", new(x, Bottom - 44, 130, 44), "Fight", () => Entrance.Fight(App, run), Desktop.Look.Gold, 22);
             Press("back", new(x + 144, Bottom - 44, 160, 44), "Stop for today", App.Home);
-            if (Ui.Button("over", new(x + 318, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: "R") || Ui.Pressed('r')) asking = true;
+            if (Ui.Button("over", new(x + 318, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again)) asking = true;
             Ui.First("fight");
             if (Ui.Pressed(Key.Esc)) Then = App.Home;
             Alive();
             if (pointed.Now(tip) is { } keep) Keeps.Popup(D, keep.What, keep.At);
-            if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, 'r', () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
+            if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Shortcut.Of(Cmd.Again), () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
             return;
         }
         App.Levels(x, Bottom - 122);

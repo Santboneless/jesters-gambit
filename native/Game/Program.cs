@@ -11,6 +11,8 @@ public sealed unsafe class App {
     public readonly Ui Ui;
     public readonly Controller Controller;
     public readonly Save Save;
+    /// <summary>What was chosen in the Settings.</summary>
+    public readonly Prefs Prefs;
     public readonly Particles Particles;
     public readonly Effects Effects;
     public readonly Sound Sound;
@@ -22,7 +24,8 @@ public sealed unsafe class App {
     bool running = true, hidden;
     int pictures;
     double changedAt = -1e9;
-    public bool FullScreen { get; private set; }
+    /// <summary>The game fills the monitor.</summary>
+    public bool FullScreen => Shape != Shape.Window;
     /// <summary>The seed of the next game; the test robot fixes it.</summary>
     public Func<uint> Seed = () => (uint)Random.Shared.NextInt64(1L << 32);
     /// <summary>The player's own date, for the daily deal; the test robot sets it.</summary>
@@ -43,14 +46,18 @@ public sealed unsafe class App {
     /// <summary>`size`: of the window; without it, as it was last time, or most of the screen.</summary>
     App((int W, int H)? size, bool full, bool wait) {
         Save = new();
+        Prefs = new(Save);
+        Shortcut.Load(Save);
         SDL_SetHint("SDL_WINDOWS_DPI_AWARENESS", "permonitorv2");
         SDL_SetHint("SDL_RENDER_DRIVER", OperatingSystem.IsWindows() ? "direct3d11" : "");
         SDL_SetHint("SDL_RENDER_BATCHING", "1");
         if (SDL_Init(0x20) != 0 || TTF_Init() != 0) throw new InvalidOperationException($"SDL did not start: {System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SDL_GetError())}");
-        var (w, h) = size ?? Sized(ref full);
-        window = SDL_CreateWindow("Jester's Gambit", 0x2FFF0000, 0x2FFF0000, w, h, 0x20 | 0x2000); // may be resized, all pixels of the screen
+        var start = full ? Shape.Full : Shape.Window;
+        int on = Prefs.Monitor < Monitors ? Prefs.Monitor : 0;
+        var (w, h) = framed = size ?? Sized(on, ref start);
+        window = SDL_CreateWindow("Jester's Gambit", Centred | on, Centred | on, w, h, 0x20 | 0x2000); // may be resized, all pixels of the screen
         SDL_SetWindowMinimumSize(window, 800, 500);
-        var r = SDL_CreateRenderer(window, -1, wait ? 0x2u | 0x4 | 0x8 : 0x2 | 0x8); // on the graphics card, in step with the monitor
+        var r = SDL_CreateRenderer(window, -1, wait && Prefs.InStep ? 0x2u | 0x4 | 0x8 : 0x2 | 0x8); // on the graphics card, in step with the monitor
         if (r == 0) r = SDL_CreateRenderer(window, -1, 0x1 | 0x8);
         if (r == 0) throw new InvalidOperationException("no way to draw on this computer");
         SDL_SetRenderDrawBlendMode(r, 1);
@@ -58,7 +65,9 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true); // unpacking the art took far more than what is left of it
         Draw = new(r);
         // As it was chosen here, or else as the computer is set; the robot always begins with everything moving.
-        Draw.Calm = Save[CalmKey] is { } chosen ? chosen == "on" : wait && LessMotion();
+        lessHere = wait && LessMotion();
+        Draw.Calm = CalmAs ?? lessHere;
+        Draw.Flying = Prefs.Flying;
         Ui = new(Draw);
         Controller = new(Ui, Draw);
         Particles = new(Draw);
@@ -70,31 +79,101 @@ public sealed unsafe class App {
         var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
         SDL_StartTextInput();
-        if (full) ToggleFull();
+        waits = Waits();
+        Show(start);
         screen = new Title(this);
     }
 
     const string WindowKey = "native-window";
-    (int, int) Sized(ref bool full) {
-        Rect area;
-        if (SDL_GetDisplayUsableBounds(0, &area) != 0) area = new(0, 0, 1366, 768);
+    /// <summary>As large as last time, or most of this monitor.</summary>
+    (int, int) Sized(int on, ref Shape start) {
+        var area = Room(on);
         var was = (Save[WindowKey] ?? "").Split(' ');
-        if (was.Length == 3 && int.TryParse(was[0], out int w) && int.TryParse(was[1], out int h)) { full |= was[2] == "full"; return (Math.Clamp(w, 800, Math.Max(800, area.W)), Math.Clamp(h, 500, Math.Max(500, area.H))); }
+        if (was.Length == 3 && int.TryParse(was[0], out int w) && int.TryParse(was[1], out int h)) { if (start == Shape.Window) start = was[2] switch { "full" => Shape.Full, "borderless" => Shape.Borderless, _ => Shape.Window }; return (Math.Clamp(w, 800, Math.Max(800, area.W)), Math.Clamp(h, 500, Math.Max(500, area.H))); }
         h = (int)Math.Min(area.H * .86, area.W * .86 * 9 / 16);
         return (Math.Max(800, h * 16 / 9), Math.Max(500, h));
     }
-    void RememberWindow() {
-        int w, h;
-        SDL_GetWindowSize(window, &w, &h);
-        var was = (Save[WindowKey] ?? "").Split(' ');
-        Save[WindowKey] = FullScreen ? was.Length == 3 ? $"{was[0]} {was[1]} full" : "1366 768 full" : $"{w} {h} window";
+    /// <summary>The next start is like this.</summary>
+    public void RememberWindow() {
+        var (w, h) = Framed;
+        Save[WindowKey] = $"{w} {h} {Shape.ToString().ToLowerInvariant()}";
     }
+
+    // ---- the window (Settings) ------------------------------------------------------------------------
+    const int Centred = 0x2FFF0000;
+    /// <summary>In a frame, over the whole monitor, or a window without a frame that is as large as the monitor.</summary>
+    public Shape Shape { get; private set; }
+    /// <summary>What F leads to, and back.</summary>
+    Shape large = Shape.Full;
+    (int W, int H) framed;
+    /// <summary>The size of the window when it has a frame.</summary>
+    public (int W, int H) Framed { get { if (Shape == Shape.Window) { int w, h; SDL_GetWindowSize(window, &w, &h); framed = (w, h); } return framed; } }
+    public static int Monitors => Math.Max(1, SDL_GetNumVideoDisplays());
+    /// <summary>Which one the window is on.</summary>
+    public int Monitor => Math.Max(0, SDL_GetWindowDisplayIndex(window));
+    /// <summary>The part of a monitor that is free for windows.</summary>
+    static Rect Room(int on) { Rect area; return SDL_GetDisplayUsableBounds(on, &area) == 0 ? area : new(0, 0, 1366, 768); }
+    /// <summary>What a monitor is called, and how many pixels it has.</summary>
+    public static (string Name, int W, int H) About(int monitor) { Rect all = new(0, 0, 0, 0); SDL_GetDisplayBounds(monitor, &all); return (System.Runtime.InteropServices.Marshal.PtrToStringUTF8(SDL_GetDisplayName(monitor)) ?? "", all.W, all.H); }
+    public void Show(Shape to) {
+        if (to == Shape) return;
+        int on = Monitor;
+        var (w, h) = Framed;
+        if (Shape == Shape.Full) SDL_SetWindowFullscreen(window, 0);
+        if (to == Shape.Full) { if (SDL_SetWindowFullscreen(window, 0x1001) != 0) return; }
+        else {
+            SDL_RestoreWindow(window); // one that fills the screen because of a double click on its title can't be moved
+            SDL_SetWindowBordered(window, to == Shape.Window ? 1 : 0);
+        }
+        if (to == Shape.Borderless) { Rect all; if (SDL_GetDisplayBounds(on, &all) == 0) { SDL_SetWindowPosition(window, all.X, all.Y); SDL_SetWindowSize(window, all.W, all.H); } }
+        Shape = to;
+        if (to == Shape.Window) Resize(w, h, on); else large = to;
+    }
+    /// <summary>The window gets this size, in the middle of the monitor.</summary>
+    public void Resize(int w, int h, int? on = null) {
+        int at = on ?? Monitor;
+        framed = (w, h);
+        SDL_RestoreWindow(window);
+        SDL_SetWindowSize(window, w, h);
+        SDL_SetWindowPosition(window, Centred | at, Centred | at);
+    }
+    public void MoveTo(int monitor) {
+        var was = Shape;
+        Show(Shape.Window);
+        var (w, h) = Framed;
+        var room = Room(monitor);
+        Resize(Math.Clamp(w, 800, Math.Max(800, room.W)), Math.Clamp(h, 500, Math.Max(500, room.H)), monitor);
+        Show(was);
+    }
+    /// <summary>The usual sizes a window can have on this monitor.</summary>
+    public (int W, int H)[] Sizes { get { var room = Room(Monitor); return [.. ((ValueTuple<int, int>[])[(1024, 640), (1280, 720), (1366, 768), (1600, 900), (1920, 1080), (2560, 1440), (3200, 1800)]).Where(s => s.Item1 <= room.W && s.Item2 <= room.H)]; } }
+
+    /// <summary>Showing a picture waits for the monitor.</summary>
+    bool waits;
+    bool Waits() { var info = stackalloc byte[128]; new Span<byte>(info, 128).Clear(); SDL_GetRendererInfo(Draw.R, info); return (*(uint*)(info + sizeof(nint)) & 4) != 0; }
+    /// <summary>How the game is drawn here: "direct3d11".</summary>
+    public string Drawn { get { var info = stackalloc byte[128]; new Span<byte>(info, 128).Clear(); return SDL_GetRendererInfo(Draw.R, info) == 0 ? System.Runtime.InteropServices.Marshal.PtrToStringUTF8(*(nint*)info) ?? "" : ""; } }
+    /// <summary>In step with the monitor or not, from now on if this computer can change it at once. Whether it is so now.</summary>
+    public bool InStep(bool on) {
+        Prefs.InStep = on;
+        try { SDL_RenderSetVSync(Draw.R, on ? 1 : 0); } catch (EntryPointNotFoundException) { }
+        return (waits = Waits()) == on;
+    }
+    public bool IsInStep => waits;
+    /// <summary>Pictures per second of this monitor.</summary>
+    int Beat() { var mode = stackalloc int[8]; return SDL_GetCurrentDisplayMode(Monitor, mode) == 0 && mode[3] > 0 ? mode[3] : 60; }
 
     const string CalmKey = "native-calm";
     /// <summary>Less motion (D-111).</summary>
     public bool Calm {
         get => Draw.Calm;
-        set { Draw.Calm = value; Save[CalmKey] = value ? "on" : "off"; Effects.Stop(); Particles.Clear(); }
+        set => CalmAs = value;
+    }
+    bool lessHere;
+    /// <summary>As it was chosen, or null: as this computer is set.</summary>
+    public bool? CalmAs {
+        get => Save[CalmKey] switch { "on" => true, "off" => false, _ => null };
+        set { Save[CalmKey] = value is { } on ? on ? "on" : "off" : null; Draw.Calm = value ?? lessHere; Effects.Stop(); Particles.Clear(); }
     }
     /// <summary>The switch for it.</summary>
     public void CalmSwitch(float x, float cy) { if (Ui.Check("calm", x, cy, "Less motion", Calm)) Calm = !Calm; }
@@ -162,14 +241,16 @@ public sealed unsafe class App {
     }
     bool called;
     public void Quit() => running = false;
-    public void ToggleFull() { FullScreen = !FullScreen; SDL_SetWindowFullscreen(window, FullScreen ? 0x1001u : 0); }
+    public void ToggleFull() => Show(FullScreen ? Shape.Window : large);
+    /// <summary>Opens a folder; the test robot doesn't.</summary>
+    public Func<string, bool> Open = folder => SDL_OpenURL(new Uri(folder).AbsoluteUri) == 0;
 
     // ---- sound ----------------------------------------------------------------------------------------
     /// <summary>What a button sounds like.</summary>
     void Pressed(string id) {
         bool Is(params string[] names) => names.Any(n => id.StartsWith(n, StringComparison.Ordinal));
-        if (Is("card", "sound", "volume", "look:")) return;
-        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:") ? "select" : Is("mod:", "rule:", "level:", "length:", "calm") ? "toggle" : Is("theme", "rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
+        if (Is("card", "sound", "volume", "loud", "look:")) return;
+        Sound.Play(Is("bid:", "suit:", "side:", "tricks:", "sword:", "by:", "pick:", "at:", "set:") ? "select" : Is("mod:", "rule:", "level:", "length:", "calm") ? "toggle" : Is("group:", "rules", "trump", "badge:", "menu", "scores", "more", "keys") ? "page" : "click");
     }
     bool soundOpen;
     Box speaker;
@@ -231,23 +312,23 @@ public sealed unsafe class App {
         Draw.Text(Words.About(at), x, y + 56, 17, Muted);
     }
     /// <summary>A question before something is lost.</summary>
-    public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") {
+    public void Ask(string title, string text, string yes, int key, Action go, Action no, string stay = "Keep playing") {
         var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
-        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: key.ToString().ToUpperInvariant()) || Ui.Pressed(key)) { no(); Then(go); }
+        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: Shortcut.Cap(key)) || Ui.Pressed(key)) { no(); Then(go); }
         if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
     public static (string[] Keys, string Does)[] Shortcuts(string again, bool lesson = false) => [
-        (["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), (["R"], $"{again} (press twice)"), (["Q"], lesson ? "Leave the lesson" : "Main menu (press twice)"),
-        (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[(["S"], "Scoreboard")], (["H"], "Rules of this table"), (["M"], "Sound on or off"), (["F"], "Full screen"), (["K"], "This list")];
+        (["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), ([Shortcut.Cap(Cmd.Again)], $"{again} (press twice)"), ([Shortcut.Cap(Cmd.Leave)], lesson ? "Leave the lesson" : "Main menu (press twice)"),
+        (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[([Shortcut.Cap(Cmd.Scores)], "Scoreboard")], ([Shortcut.Cap(Cmd.Rules)], "Rules of this table"), ([Shortcut.Cap(Cmd.Sound)], "Sound on or off"), ([Shortcut.Cap(Cmd.FullScreen)], "Full screen"), ([Shortcut.Cap(Cmd.Keys)], "This list")];
     /// <summary>The list of them. Without `again` this game can't be started again (the daily deal).</summary>
     public void KeyList(string? again, Action close, bool lesson) {
         if (Ui.Pad) { Controller.List(close, lesson); return; }
         var rows = Shortcuts(again ?? "", lesson);
-        if (again is null) rows = [.. rows.Where(r => r.Keys[0] != "R")];
+        if (again is null) rows = [.. rows.Where(r => r.Keys[0] != Shortcut.Cap(Cmd.Again))];
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
         float y = b.Y + 18;
         foreach (var (keys, does) in rows) {
@@ -256,7 +337,7 @@ public sealed unsafe class App {
             Draw.Text(does, b.X + 190, y, 19, Ink);
             y += 34;
         }
-        if (Ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed('k')) close();
+        if (Ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed(Cmd.Keys)) close();
         Ui.First("resume");
     }
     /// <summary>After this frame.</summary>
@@ -276,6 +357,7 @@ public sealed unsafe class App {
                     if (key == Key.F11 || (key == Key.Enter && alt)) { if (!again) ToggleFull(); break; }
                     if (key == Key.F4 && alt) { running = false; break; }
                     if (key == 0x40000058) key = Key.Enter; // on the number pad
+                    if (*(int*)(e + 16) is >= 30 and <= 39 and var place) key = '0' + (place - 29) % 10; // the row of digits: on a French keyboard they need Shift, the key counts and not the sign
                     if (key == 'v' && (mod & 0xC0) != 0) { Ui.TextIn(Paste()); break; }
                     if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
                     break;
@@ -315,8 +397,9 @@ public sealed unsafe class App {
         // A new screen comes out of the dark.
         double dark = 1 - (now - changedAt) / 180;
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
-        if (Ui.Pressed('f')) ToggleFull();
-        if (Ui.Pressed('m')) Sound.Toggle();
+        if (Ui.Pressed(Cmd.FullScreen)) ToggleFull();
+        if (Ui.Pressed(Cmd.Sound)) Sound.Toggle();
+        Counted(now);
         Ui.End();
         // A little tidying every few seconds takes a fraction of a millisecond; left alone, .NET lets some 100 MB pile up first.
         if (++pictures % 400 == 0) GC.Collect(pictures % 4000 == 0 ? 1 : 0);
@@ -325,10 +408,30 @@ public sealed unsafe class App {
         go?.Invoke();
     }
 
+    // Pictures per second, in the corner if that was chosen.
+    int counted, perSecond;
+    double countedFrom;
+    void Counted(double now) {
+        counted++;
+        if (now - countedFrom >= 500) { perSecond = (int)Math.Round(counted * 1000 / (now - countedFrom)); (counted, countedFrom) = (0, now); }
+        if (!Prefs.Count) return;
+        var text = $"{perSecond}";
+        float w = Draw.Width(text, 14, Face.Small) + 12;
+        Draw.Fill(0, 0, w, 17, Black);
+        Draw.Text(text, 6, 8.5f, 14, "#b9e27f", 0, Face.Small);
+    }
+    /// <summary>Until the next picture is due. `took`: this one, ms.</summary>
+    void Pace(Stopwatch clock, double took) {
+        int most = Prefs.Most;
+        if (most == 0 && Prefs.InStep && !waits) most = 120; // it can't keep step here: that many are enough
+        if (most == 0 || (waits && most >= Beat())) { if (took < 2) Thread.Sleep(1); return; }
+        double time = clock.Elapsed.TotalMilliseconds;
+        due = Math.Max(due + 1000.0 / most, time - 1000.0 / most);
+        for (double left = due - time; left > 0; left = due - clock.Elapsed.TotalMilliseconds) if (left > 1.5) Thread.Sleep((int)(left - .5)); else Thread.SpinWait(40);
+    }
+    double due;
+
     void Run(double benchmark) {
-        var info = stackalloc byte[128];
-        SDL_GetRendererInfo(Draw.R, info);
-        bool waits = (*(uint*)(info + sizeof(nint)) & 4) != 0; // showing a picture waits for the monitor
         var clock = Stopwatch.StartNew();
         double last = 0, work = 0;
         var frames = new List<double>();
@@ -344,11 +447,9 @@ public sealed unsafe class App {
             SDL_RenderPresent(Draw.R);
             if (benchmark > 0 && frames.Count == 0) Console.WriteLine($"the first picture {(DateTime.Now - Process.GetCurrentProcess().StartTime).TotalMilliseconds:0} ms after the start");
             if (benchmark > 0 && now > benchmark * 1000) break;
-            // If it doesn't, some 120 pictures a second are enough.
-            double took = clock.Elapsed.TotalMilliseconds - now;
-            if (!waits && took < 7) Thread.Sleep((int)(8 - took)); else if (took < 2) Thread.Sleep(1);
+            Pace(clock, clock.Elapsed.TotalMilliseconds - now);
         }
-        if (benchmark <= 0) { RememberWindow(); return; }
+        if (benchmark <= 0) { (screen as SettingsPage)?.Settle(); RememberWindow(); return; }
         frames.Sort();
         var p = Process.GetCurrentProcess();
         Console.WriteLine($"{frames.Count} pictures, half of them within {frames[frames.Count / 2]:0.0} ms, 95 % within {frames[(int)(frames.Count * .95)]:0.0} ms; own work {work / frames.Count:0.0} ms each; {p.WorkingSet64 / 1048576} MB; {Sound.Heard:0.0} s of sound");
@@ -455,6 +556,7 @@ public sealed unsafe class App {
             var clock = Stopwatch.StartNew();
             app.Copy = text => { copied = text; return true; };
             app.Paste = () => copied;
+            app.Open = _ => true;
             foreach (var line in script.Split((char[])['\n', ';'], StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)) {
                 if (line.StartsWith('#')) continue;
                 var w = line.Split(' ', 2, StringSplitOptions.None);
@@ -465,7 +567,7 @@ public sealed unsafe class App {
                     case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
-                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => Shortcut.Named(what) is > 0 and var named ? named : what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;

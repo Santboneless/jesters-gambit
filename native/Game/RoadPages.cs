@@ -246,11 +246,11 @@ public sealed class RoadChoose : RoadPage {
         // On the first page of a run nothing has happened yet: back to the four roads.
         void Leave() { if (run.Begun) { App.Home(); return; } RoadWay.Keep(App, saved.GiveUp()); RoadWay.Go(App); }
         Next("back", run.Begun ? "Stop for today" : "Back", Leave);
-        if (run.Begun && (Ui.Button("over", new(x, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: "R") || Ui.Pressed('r'))) asking = true;
+        if (run.Begun && (Ui.Button("over", new(x, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again))) asking = true;
         if (pointed.Now(run.Kit.Length == 0 ? null : RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, X + 2, Bottom - 104, Full - 4, 46)) is { } tip) Keeps.Popup(D, tip.What, tip.At);
         if (offer.Length > 0) Ui.First($"take:{offer[0].What.Id}", atOnce: false);
         if (Ui.Pressed(Key.Esc)) Then = Leave;
-        if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, 'r', () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
+        if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Shortcut.Of(Cmd.Again), () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
     }
 
     /// <summary>The three, laid before you one after the other; each thing lands on its ledge.</summary>
