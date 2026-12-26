@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Option* "Bids can't add up" (`forbidBidSumEqualsHandSize`): the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online, the next round is dealt automatically 6 seconds after the last card; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
+5. **Score**, then the next round starts. Online, the next round is dealt automatically 6 seconds after the last card; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by a coin toss (§8).
 
 ## 3. Playing a card
 
@@ -103,18 +103,19 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 - **Solo mode:** "Play solo" on the home page, then **Free play**: you against 2–11 bots of one level, played in your browser. **Daily deal:** the same game against the same 3 medium bots for everybody on the same date; it counts once a day (D-109), and days in a row are counted (D-130). Four rounds with different numbers of cards (3 to 8, the most at the end, 19 to 21 in all), which come from the date; no trump in the last one, as always (D-122). **Weekly challenge:** the same once a week, from Monday to Sunday, with one or two of the additional modes and options: five rounds of 3 to 7 cards (D-137).
 - Bots only know what a player in their seat would know (their own hand, the table, the bids; hard bots also remember the cards played earlier in the round). See D-024.
 
-## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
+## 8. Ties for first place: the coin toss (Q5; D-161, 2026-12-26)
 
-Built (F06, 3 Nov). If two or more players share the highest total at the end:
+If two or more players share the highest total at the end, a coin decides. It has a **crown** on one side and a **cap** (the fool's cap) on the other.
 
-1. A 20-sided die (d20) is rolled for the tied players.
-2. Before each roll, every tied player guesses a number from 1 to 20, one after another. **A number already taken this roll cannot be chosen** by another tied player.
-3. The die is rolled (by the server). The player whose number comes up **wins the game**. If nobody guessed it, the duel goes on with another roll.
-4. **The first guesser changes every roll** (rotating through the tied players), so nobody always gets first pick.
+1. **Two players:** one of them calls crown or cap, the other has the other side. One toss, and it is decided.
+2. **More than two:** they stand in two halves, drawn by lot (of an odd number one half is smaller). One of a half calls for all of them; the half that is wrong is out. Then the next toss, until one is left. Twelve players need four tosses at most.
+3. **Who calls:** of all who are still in, the first by seat, people before bots. He calls for the half he stands in.
+4. **Teams** always stand together, so two tied teams need one toss.
 
-- **The duel only decides the winner** (D-031). With 3+ tied players the others stay tied on points; the final list shows the winner first.
-- The first roll starts with the tied player in the lowest seat. Bots guess a random free number. The die has its own random stream from the secret game seed, so it can't be predicted and doesn't change any deal.
-- With 2 tied players a duel takes about 10 rolls on average; each roll animates for about 1.5 s.
+- **The toss only decides the winner** (D-031). The others who tied stay tied on points; the final list shows the winner first.
+- Everybody has the same chance, whoever calls and whatever is called (tested with thousands of ties between 2, 3 and 5).
+- The coin and the lots have random streams of their own from the secret game seed: they can't be predicted, and they change no deal. Bots call at random.
+- Until 26 December it was a 20-sided die: everybody guessed a number, until one of them came up. With two players that took about ten rolls.
 
 ## 9. Additional game modes (off by default)
 
@@ -131,7 +132,7 @@ Optional rules ticked under **Additional game modes and options** (free play and
 1. Even player counts only (the game won't start otherwise). You play with the player sitting **opposite** you: seat *i* with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6).
 2. Everyone still bids, plays and scores alone; partners can't see each other's cards (with half-blind, you see your partner's hidden cards like everyone else's).
 3. The **team total** (sum of the partners' scores) decides: the highest team wins.
-4. If two or more teams tie for first, **all players of those teams** play the dice duel (§8); the team of the player whose number comes up wins.
+4. If two or more teams tie for first, the coin decides (§8): the players of a team stand together, and the half that is wrong is out.
 
 **Side bets (EX5, built 2026-11-04).**
 1. With your bid you may also bet how many tricks **one other player** wins this round, or choose "No bet".
@@ -189,7 +190,7 @@ A separate game. Its rules follow a published card game by Stefan Dorra; its nam
 Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards).
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
-2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **dice duel** of §8 (D-074).
+2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **coin toss** of §8, and you call.
 3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the other two players help the boss. **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
 4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
 5. Bosses never see more than a player in their seat would.
@@ -230,5 +231,5 @@ The texts of all 32 keepsakes are in `KEEPSAKES` (`packages/game-engine/src/road
 | Q2 | "Last trick" review button? | **No, only the trick on the table.** Remembering played cards is part of the challenge (D-019). |
 | Q3 | Expanded mode: ranks 1–27 as numbers or bands? | **Deferred** to the expanded-deck phase (X01–X02). |
 | Q4 | Disconnect mid-game? | After 15 s on their turn, a **medium bot stands in** until they reconnect; bots can also be added to rooms, and there is a solo mode (§7, D-020, D-024; built 1 Nov). |
-| Q5 | Ties in the final score? | **Dice duel** for first place (§8, D-021). |
+| Q5 | Ties in the final score? | A **coin toss** for first place (§8, D-161; before that a dice duel, D-021). |
 | Q6 | Project name? | **Jester's Gambit** (chosen 1 Nov, D-023). A trademark/domain check and the rights review still come before any public launch. |

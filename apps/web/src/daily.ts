@@ -6,7 +6,7 @@
 // move come from the date and the place in the game, never from a stream that runs on, so it makes no difference how long
 // anybody thinks, how often a bot is asked, or whether the page was loaded again in between.
 import { applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, createRng, currentPlayerId, getPlayerView, roundSeed, shuffle } from '@wizard/game-engine';
-import type { BotLevel, ConfigOptions, EngineError, GameState, RoundResult } from '@wizard/game-engine';
+import type { BotLevel, CoinSide, ConfigOptions, EngineError, GameState, Player, RoundResult } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BOT_NAMES } from './botnames.ts';
@@ -24,7 +24,7 @@ const ORDERS = [[1, 0, 2], [0, 2, 1], [2, 0, 1], [1, 2, 0], [0, 1, 2], [2, 1, 0]
 const MIXES = SIZES.flatMap((s) => ORDERS.map((order): readonly number[] => [...order.map((i) => s[i]), s[3]]));
 
 /**
- * One of your moves, as it is saved: a bid or a number for the die, or the id of a card. The weekly challenge (weekly.ts) has
+ * One of your moves, as it is saved: a bid, the id of a card, or the side of the coin you called. The weekly challenge (weekly.ts) has
  * more of them: a bid with a side bet is "2 bot1 3", a bid you changed "bot1 -1", and "-" is a change you did without.
  */
 type Move = number | string;
@@ -75,7 +75,7 @@ export function newTable(kind: 'daily' | 'weekly', date: string, yourName: strin
   const seed = seedFrom(`${kind} ${date}`);
   // Who sits where and who deals first, from dice of their own.
   const rng = createRng(seedFrom(`${kind} table ${date}`));
-  const players = shuffle(BOT_NAMES, rng).slice(0, PLAYERS - 1).map((name, i) => ({ id: `bot${i + 1}`, name }));
+  const players = shuffle(BOT_NAMES, rng).slice(0, PLAYERS - 1).map((name, i): Player => ({ id: `bot${i + 1}`, name, bot: true }));
   players.splice(Math.floor(rng() * PLAYERS), 0, { id: YOU, name: yourName });
   const config = createConfig({ ...rules, playerCount: PLAYERS, firstDealer: Math.floor(rng() * PLAYERS) });
   return { date, dice: `${kind} dice ${date}`, game: createGame({ players, config, seed }), moves: [], steps: 0 };
@@ -104,7 +104,7 @@ function asMove(a: ClientAction): Move {
   switch (a.type) {
     case 'bid': return a.sideBet ? `${a.bid} ${a.sideBet.target} ${a.sideBet.tricks}` : a.bid;
     case 'play': return a.cardId;
-    case 'duelGuess': return a.guess;
+    case 'callCoin': return a.side;
     case 'adjustBid': return `${a.target} ${a.delta}`;
     case 'skipAdjust': return '-';
     case 'chooseTrump': return a.suit; // no day and no week asks for it
@@ -117,7 +117,7 @@ function asAction(game: GameState, move: Move): ClientAction {
   return game.phase === 'bidding' ? (c === undefined ? { type: 'bid', bid: move as number } // as it is: what isn't a number is damaged, here and in C#
       : { type: 'bid', bid: a === '' ? NaN : Number(a), sideBet: { target: b, tricks: Number(c) } })
     : game.phase === 'adjustBids' ? (move === '-' ? { type: 'skipAdjust' } : { type: 'adjustBid', target: a, delta: Number(b) })
-    : game.phase === 'duel' ? { type: 'duelGuess', guess: move as number }
+    : game.phase === 'duel' ? { type: 'callCoin', side: move as CoinSide }
     : { type: 'play', cardId: move as string };
 }
 

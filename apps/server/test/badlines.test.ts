@@ -56,7 +56,7 @@ const act = (mgr: RoomManager, p: Page, action: object, more: object = {}) => mg
 const move = (v: PlayerView) => {
   if (v.phase === 'bidding') return { type: 'bid', bid: 0 };
   if (v.phase === 'chooseTrump') return { type: 'chooseTrump', suit: 'clubs' };
-  if (v.phase === 'duel') return { type: 'duelGuess', guess: [...Array(20).keys()].map((n) => n + 1).find((n) => !Object.values(v.duel!.guesses).includes(n)) };
+  if (v.phase === 'duel') return { type: 'callCoin', side: 'crown' };
   return { type: 'play', cardId: v.legalCardIds[0] };
 };
 /** Everybody plays (bots for those who are away) until this is so. */

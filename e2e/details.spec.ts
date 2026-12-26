@@ -89,7 +89,7 @@ const startGame = async (page: Page) => {
 const playUntil = (page: Page, selector: string) => page.waitForFunction((selector) => {
   if (document.querySelector(selector)) return true;
   const on = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-  (on('.duel-picks button') ?? on('.next-round-btn') ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
+  (on('.coin-calls button') ?? on('.next-round-btn') ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
   return false;
 }, selector, { polling: 40, timeout: 100_000 });
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
@@ -119,8 +119,7 @@ test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated
     const covered = await page.evaluate(() => {
       const [say, sign] = ['.battle-say', '.overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
       if (!sign) return 'no sign';
-      // After a dice duel he has spoken while the die was still rolling.
-      if (!say) return document.querySelector('.ribbon-sub')?.textContent?.includes('by the dice') ? false : 'no words';
+      if (!say) return 'no words';
       return say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top;
     });
     expect.soft(covered, `${look} ${size}`).toBe(false);

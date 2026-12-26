@@ -6,7 +6,7 @@ import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@play
 import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
 import type { KeepsakeId } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
-import { battleOf, choose, nextStep, offerOf, openFight, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
+import { atStake, battleOf, choose, nextStep, offerOf, openFight, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
@@ -77,15 +77,15 @@ const ready = (seed: number, more: Partial<Run> = {}): Run => { const r = startR
 const seedFor = (is: (seed: number) => boolean): number => Array.from({ length: 400 }, (_, i) => i + 1).find(is)!;
 /** The first choice, always the first of the three. */
 const setOut = (seed: number): Run => { const r = startRun(NOTHING, 1, seed); return choose(r, offerOf(r)[0]!); };
-/** The first fight is won by playing well, the second lost by playing badly, both without dice and without anything to use. */
+/** The first fight is won by playing well, the second lost by playing badly, both without a coin toss and without anything to use. */
 const SEED = seedFor((seed) => {
   if (keepsake(offerOf(startRun(NOTHING, 1, seed))[0]!).use) return false;
   const first = playOut(setOut(seed), true).end;
-  if (first.dice || battleOf(first).winner !== 'you') return false;
+  if (first.drawn || battleOf(first).winner !== 'you') return false;
   const next = withFight(NOTHING, first).run!;
   if (keepsake(offerOf(next)[1]!).use) return false;
   const second = playOut(choose(next, offerOf(next)[1]!), false).end;
-  return !second.dice && battleOf(second).winner === 'boss';
+  return !second.drawn && battleOf(second).winner === 'boss';
 });
 
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-road') ?? 'null') as Saved);
@@ -219,7 +219,7 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
   const kit: KeepsakeId[] = ['coin', 'hourglass'];
   // Badly played with little life: this round would be the last.
   const run = ready(seedFor((s) => battleOf(playOut(ready(s, { kit, life: 12 }), false, (f) => battleOf(f).lastChance).end).lastChance), { kit, life: 12 });
-  const { before } = playOut(run, false, (f) => battleOf(f).lastChance);
+  const { before, end } = playOut(run, false, (f) => battleOf(f).lastChance);
   const saved: Saved = { ...NOTHING, run: before.run };
   const last = async () => {
     const page = await newPage(await profile(browser, saved));
@@ -236,6 +236,16 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
 
   const coin = await last();
   await button(coin, /^Double or nothing/).click();
+  // What is at stake, and a way back.
+  const stage = coin.getByRole('dialog', { name: 'Double or nothing' });
+  await expect(stage.locator('.bet-sum')).toHaveText(['0', `−${2 * atStake(end).hurt}`]);
+  await expect(stage).toContainText('The end of your road');
+  await stage.getByRole('button', { name: 'Not yet' }).click();
+  await expect(stage).toHaveCount(0);
+  expect((await kept(coin)).run!.moves).toHaveLength(end.run.moves.length);
+  await button(coin, /^Double or nothing/).click();
+  await stage.getByRole('button', { name: 'Toss the coin' }).click();
+  await expect(coin.locator('.coin-stage')).toHaveCount(0, { timeout: 20_000 });
   const says = coin.locator('.coin-says');
   const f = openFight((await kept(coin)).run ?? before.run, 'You');
   if (f.rounds.at(-1)?.coin === 'nothing') await expect(says).toContainText('Nothing!');
@@ -245,6 +255,33 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
   await button(page, 'Give up').click();
   await expect(page.locator('.run-result')).toContainText('Your road ends here');
   expect((await kept(page)).run).toBeNull();
+});
+
+test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['coin'];
+  const hit = (s: number) => { const { end } = playOut(ready(s, { kit, life: 150 }), false, (f) => battleOf(f).can.includes('coin')); return { end, tossed: yourMove(end, { type: 'coin' }) }; };
+  for (const fall of ['nothing', 'double'] as const) {
+    const { end } = hit(seedFor((s) => { const { end, tossed } = hit(s); return battleOf(end).can.includes('coin') && tossed.ok && tossed.fight.rounds.at(-1)!.coin === fall; }));
+    const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }, 1, { reducedMotion: 'no-preference' }));
+    await button(page, /^Double or nothing/).click();
+    await setSpeed(page, 1);
+    await page.getByRole('button', { name: 'Toss the coin' }).click();
+    await expect(page.locator('.coin-stage.tossed')).toBeVisible();
+    // Behind the stage nothing gives it away: the life bar still shows what it was.
+    expect(await page.locator('.life.you .life-num').textContent()).toContain(String(battleOf(end).you));
+    if (fall === 'double') {
+      await page.reload();
+      await expect(page.locator('.coin-says')).toContainText('Double.');
+      await expect(page.locator('.coin-stage')).toHaveCount(0);
+      continue;
+    }
+    await page.waitForTimeout(400);
+    await page.keyboard.press('Space');
+    await expect(page.locator('.coin-stage.fell.good .coin-title')).toHaveText('Nothing!', { timeout: 1_500 });
+    await expect(page.locator('.coin-half.won')).toContainText('Crown');
+    await expect(page.locator('.coin-says')).toContainText('Nothing!');
+    await expect(page.locator('.life.you .life-num')).toContainText(String(atStake(end).nothing));
+  }
 });
 
 test('one life: a reload before the last card ends the same way, and a second window can not play on', async ({ browser }) => {
@@ -280,7 +317,7 @@ for (const look of ['medieval', 'clockwork']) {
     // Eleven things in the bag, four of them to use: more than anybody has after two bosses.
     const kit: KeepsakeId[] = ['heart', 'purse', 'soup', 'net', 'beads', 'salt', 'hat', 'spyglass', 'sleeve', 'thoughts', 'sand'];
     const more = { kit, bosses: 2, damage: 300 };
-    const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.dice && f.rounds.length < 5 && battleOf(f).winner === 'you'; });
+    const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && f.rounds.length < 5 && battleOf(f).winner === 'you'; });
     const { before } = playOut(ready(seed, more), true);
     const ctx = await profile(browser, { ...NOTHING, run: { ...before.run, moves: [], steps: 0 } }, 1, { viewport: { width: 320, height: 568 }, hasTouch: true }, look);
     const page = await newPage(ctx, '#solo');
@@ -390,7 +427,7 @@ for (const older of [false, true]) test(`where nothing can be saved, a run still
 
 test('by keyboard, with the entrances: a key skips each of them, P goes from one thing you can use to the next', async ({ browser }) => {
   const kit: KeepsakeId[] = ['sand', 'sleeve'];
-  const seed = seedFor((s) => { const f = playOut(ready(s, { kit }), true).end; return !f.dice && battleOf(f).winner === 'you'; });
+  const seed = seedFor((s) => { const f = playOut(ready(s, { kit }), true).end; return !f.drawn && battleOf(f).winner === 'you'; });
   const { before } = playOut(ready(seed, { kit }), true);
   const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
   await page.locator('.hand .cardbtn.legal').first().waitFor();
@@ -466,7 +503,7 @@ test('start over (D-159): from the page before a fight, from the Menu during one
 test('after the nine somebody else is waiting, and beating them all is the end of the Road', async ({ browser }) => {
   const wins = (bosses: number) => {
     const more = { bosses, damage: 900, kit: ['heart', 'crown', 'beads', 'purse', 'salt', 'thumb'] as KeepsakeId[] };
-    return playOut(ready(seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.dice && battleOf(f).winner === 'you'; }), more), true).before.run;
+    return playOut(ready(seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && battleOf(f).winner === 'you'; }), more), true).before.run;
   };
   const page = await newPage(await profile(browser, { ...NOTHING, run: wins(8) }));
   await play(page, true);

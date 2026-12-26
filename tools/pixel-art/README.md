@@ -13,9 +13,10 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
-| `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, d20, bot and dealer badges, castle tower |
+| `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, bot and dealer badges, castle tower |
 | `kit.mjs` | The shapes and materials of `kit32.py` in JavaScript, for the files that end in `.mjs`: they run without installing anything |
 | `covers.mjs` | The card backs that players earn (48×70) and the emblems of the tablecloths (32×32, D-133): `node tools/pixel-art/covers.mjs [sheet.html]` writes `apps/web/src/art/covers.ts`. A cloth's colours and weave are in `apps/web/src/covers.ts` |
+| `coin.py` | The two sides of the coin (56×56, D-161), with the same kit; how it turns is `apps/web/src/coin.ts` |
 | `keepsakes.py` | The keepsakes of the Road (44×44) and the five rooms they stand in (136×48, D-160), with the kit of the characters: `python3 tools/pixel-art/keepsakes.py [sheet.png [names…]]` writes `apps/web/src/art/keepsakes.ts`, and sheets to look at (`ZOOM=8` for large ones) |
 | `crownsign.mjs` | The Crown alone, 20×20, for the corner of its card: writes `apps/web/src/art/crownsign.ts` |
 | `modes.mjs` | The signs of the modes (24×24) and the hand of the examples (D-158): writes `apps/web/src/art/modesigns.ts` and, for the home page, `homesigns.ts` |

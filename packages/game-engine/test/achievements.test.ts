@@ -47,7 +47,7 @@ function ended(rounds: RoundResult[], modifiers: Partial<Modifiers> = {}, more: 
 /** Won with 100 to 60 and 50. One bid of four was wrong. */
 const WON = history([0, 0, 20, 20], [1, 1, 30, 30], [2, 1, 40, 40], [3, 3, 60, 50]);
 const LOST = history([0, 0, 20, 20], [1, 1, 30, 30], [2, 1, 40, 40], [3, 3, 200, 50]);
-const DUEL = { players: ['p0', 'p1'], order: ['p0', 'p1'], guesses: {}, rolls: [], winner: 'p0' };
+const DUEL = { players: ['p0', 'p1'], callers: [], others: [], tosses: [], winner: 'p0' };
 
 /** Sealed Fate, one round: what p0 took, and what was left of it. */
 function sealed(took: number, left: number, doomsayer: string | null = null): ExtremeState {

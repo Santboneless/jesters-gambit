@@ -7,7 +7,7 @@
 
 import { createConfig } from './config.ts';
 import type { ConfigOptions } from './config.ts';
-import { applyAction, createGame } from './game.ts';
+import { applyAction, createGame, withDuel } from './game.ts';
 import type { BotLevel, Persona } from './bot.ts';
 import type { ActionResult, GameState, Modifiers, PlayerId, RoundResult } from './types.ts';
 
@@ -297,14 +297,14 @@ export type Battle = {
   blows: Blows[];
   /** Null while it goes on. */
   winner: 'you' | 'boss' | null;
-  /** Neither side is ahead at the end: a dice duel decides (`battleDuel`). */
+  /** Neither side is ahead at the end: the coin decides (`battleDuel`). */
   draw: boolean;
   /** It has risen again (`rises`). */
   risen: boolean;
 };
 
-/** The state of a battle after these rounds. `dice`: who won the dice duel after a draw. */
-export function battleState(boss: Boss, history: readonly RoundResult[], dice: PlayerId | null = null): Battle {
+/** The state of a battle after these rounds. `coin`: who won the toss after a draw. */
+export function battleState(boss: Boss, history: readonly RoundResult[], coin: PlayerId | null = null): Battle {
   const max = { ...boss.life };
   const b: Battle = { you: max.you, boss: max.boss, max, blows: [], winner: null, draw: false, risen: false };
   for (const r of history) {
@@ -338,7 +338,7 @@ export function battleState(boss: Boss, history: readonly RoundResult[], dice: P
     if (lead) b.winner = lead > 0 ? 'you' : 'boss';
     else b.draw = true;
   }
-  if (b.draw && dice) b.winner = dice === YOU_ID ? 'you' : 'boss';
+  if (b.draw && coin) b.winner = coin === YOU_ID ? 'you' : 'boss';
   return b;
 }
 
@@ -349,11 +349,8 @@ export function nextBattleRound(boss: Boss, state: GameState): ActionResult {
   return applyAction(on ? { ...state, config: { ...state.config, modifiers: { ...state.config.modifiers!, ...extra } } } : state, { type: 'startNextRound' });
 }
 
-/** A draw: the game goes on as a dice duel between you and the boss, with the usual rules (RULES.md §8). You guess first. */
-export function battleDuel(state: GameState): GameState {
-  const pair = [YOU_ID, BOSS_ID];
-  return { ...state, phase: 'duel', turnIndex: state.players.findIndex((p) => p.id === YOU_ID), duel: { players: pair, order: pair, guesses: {}, rolls: [], winner: null } };
-}
+/** A draw: you and the boss toss the coin for it (RULES.md §8), and you call. */
+export const battleDuel = (state: GameState): GameState => withDuel(state, [YOU_ID, BOSS_ID]);
 
 /** One star for winning, two with a third of your life left, three with two thirds. */
 export function battleStars(b: Battle): 0 | 1 | 2 | 3 {

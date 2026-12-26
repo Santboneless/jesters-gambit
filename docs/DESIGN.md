@@ -30,14 +30,14 @@ nothing stands above what it could stand beside (`lowLayout()` in `tablelayout.t
 The wheel is there if it has 205 px. In lessons your card moves to the left and the Jester has the rest of the row.
 
 - **Round summary / game over** is an overlay over the arena only (`TableOverlay`), so the top bar and its
-  Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows (except during the dice duel, which lives there).
+  Menu stay usable (it lies over action bar and empty hand too). The action bar hides while it shows.
   What there is to read goes into it as children and scrolls; buttons go into `foot` and are always in sight (D-127).
 - **A panel in the action bar** (side bets, sword, seals) may grow as far as the top bar. When it needs more, `useBarOverflow()` sets
   `tight` (it takes the turn wheel's room and your card's), and then only the panel scrolls (D-127). After changes to any of this:
   `REACH=all npx playwright test -c e2e --project=chromium reach`; it plays every mode with 3 to 12 players in five windows.
 - **Turn wheel** (D-054): centred directly above the prompt, in its own row of the action bar (74 px,
   kept while turns are played, so nothing jumps); it only exists while someone has to bid, play, choose
-  trump or adjust bids, so it never shows over a summary or the duel. See "Turn wheel" below.
+  trump or adjust bids, so it never shows over a summary or the coin. See "Turn wheel" below.
 - **Hand dock**: cards are scaled with `--hand-zoom` (phones: × `--hand-boost`, up to 1.6 with five
   cards or fewer, never wider than the row; at least 64 px wide) and overlap just enough to fit:
   `margin-left: clamp(-cw × max-overlap, (100% − n × cw) / (n − 1), 10px)` with `cw = 150px × zoom` and
@@ -45,8 +45,7 @@ The wheel is there if it has 205 px. In lessons your card moves to the left and 
   cards are darkened (not transparent, since they overlap). The dock glows gold on your move.
 - **Sealed Fate in narrow windows** (`.two-rows`, D-106): 15 cards in two rows, the front one over the lower half of the other,
   no scrolling. The dock keeps the height of two rows for the whole round; the turn wheel gives up its room on phones up to 780 px high.
-- **Dice duel** (D-128): the action bar takes the room it needs, up to the whole window below the top bar. The numbers never scroll and never
-  leave the window; the names above them do. On phones hand and results are hidden meanwhile, and so are plates that would be cut in half.
+- **The coin** (D-161) has a stage of its own over the whole table; the bar at the top stays. See "The coin" below.
 - **The connection banner** floats over the game instead of pushing it down.
 - **End of a round**: the last trick is held until its last character is back in the card (1.7–2.3 s) ("Ana wins the trick · Round 3 results in a moment…")
   and swept like any other, then the summary pops in opaque (only the backdrop fades). After a reload it
@@ -269,6 +268,23 @@ only on wide cards. `--px` says how large a pixel is there; whole numbers look b
 Small, it lies on a tile in the dark colour of its kind (`--deep`), at 44 px wherever there is room, which is one to one.
 Words: `gain` has at most 26 characters (tested), so that it fits on one line; `when` goes on in the same sentence if it can.
 A new keepsake needs an entry in `KEEPSAKES`, its rule in `roadRound`, and a drawing.
+
+## The coin (D-161)
+
+One coin decides everything that chance decides: draws (`CoinDraw` in `cointoss.tsx`, over the table) and Double or Nothing on the Road (`CoinBet`, over
+everything). Crown on one side, fool's cap on the other: 56×56 pixels, `tools/pixel-art/coin.py`, `art/coin.ts`.
+
+- **How it moves is a function of time** (`coin.ts`), so tests look at every moment of it: up in the air, down on its edge, spinning slower and
+  slower like the last clicks of a wheel of fortune, trembling on its edge, and over to the next side or back to the one before. `way` (0 to 3)
+  only says how it gets there; nobody can tell from it. It is painted pixel by pixel, a millisecond a picture.
+- **Two speeds.** A draw: 2.1 seconds, then 1.5 to see who is out. Double or Nothing: 5 seconds with a heart that beats faster until the coin stands
+  still. What is at stake stands on both sides, and the side that is up grows, but only once the coin is slow enough to follow.
+- **Nothing flickers** (D-102): turning over it stays below three times a second; what is faster is a blur as long as one half turn. A test
+  measures how bright every picture is.
+- **How it falls was decided before,** and is written down as soon as it is tossed. A reload in the middle changes nothing. Behind the stage the
+  table waits with everything that would give it away: the life bars, the boss's last word, the game-over sign. Click, Space or Enter end the show.
+- *Less motion:* no flight; after 0.7 seconds the side that is up lies there.
+- In C#: `Coin.cs`, the same motion; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
 
 ## Examples that play by themselves (D-158)
 

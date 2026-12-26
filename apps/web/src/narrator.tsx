@@ -40,7 +40,7 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
   now.current = { view, notBid, verdict, more };
   const at = view.kind === 'extreme'
     ? `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${view.players.map((p) => p.tricksWon).join()}`
-    : `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${view.players.map((p) => p.tricksWon).join()}|${view.adjust?.index ?? ''}|${view.duel?.rolls.length ?? ''}`;
+    : `${view.round}|${view.phase}|${view.currentPlayer}|${view.currentTrick.length}|${view.players.map((p) => p.tricksWon).join()}|${view.adjust?.index ?? ''}|${view.duel?.tosses.length ?? ''}`;
 
   // What happened. The first words come a moment after the empty list: a reader only notices what is added to it.
   const before = useRef<PlayerView | ExtremeView | null>(null);

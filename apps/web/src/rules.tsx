@@ -20,6 +20,7 @@ import { reducedMotion } from './art/motion.ts';
 import { hasKeys, useKeys } from './keys.ts';
 import { ControllerList } from './controllerhints.tsx';
 import { KeyList } from './keycaps.tsx';
+import { CoinFace } from './cointoss.tsx';
 import './rules.css';
 
 let uid = 0;
@@ -95,7 +96,7 @@ const CHAPTERS = [
   ['playing', 'Playing a trick'],
   ['winning', 'Who wins a trick'],
   ['scoring', 'Scoring'],
-  ['ties', 'Ties: the dice duel'],
+  ['ties', 'Ties: the coin toss'],
   ['online', 'Playing online'],
   ['keyboard', 'Keyboard'],
 ] as const;
@@ -555,11 +556,15 @@ function BaseRules() {
         </Shot>
       </Section>
 
-      <Section id="ties" n={9} title="Ties: the dice duel">
+      <Section id="ties" n={9} title="Ties: the coin toss">
         <p>
-          If two or more players share the highest total at the end, they settle it with a <b>20-sided die</b>. One after
-          another they each pick a different number from 1 to 20, then the die is rolled: the player whose number comes up
-          <b> wins the game</b>. Nobody picked it? Everyone picks again, and the first to pick changes every roll.
+          If two players share the highest total at the end, a <b>coin</b> decides. One of them calls <b>crown</b> or <b>cap</b> (you, if the other is a bot), the
+          other has the other side, and one toss settles it.
+        </p>
+        <p className="coin-sides browser-only" aria-hidden="true"><span><CoinFace side="crown" /> Crown</span><span><CoinFace side="cap" /> Cap</span></p>
+        <p>
+          More than two? They stand in <b>two halves</b>, drawn by lot. One of them calls for their half, and the half that is
+          wrong is out. So it goes on until one is left. The players of a team always stand together.
         </p>
       </Section>
 
@@ -623,7 +628,7 @@ function WayRules() {
       <Section id="story" n={1} title="Story mode">
         <p>Nine bosses guard the way to the Jester's table. A battle is a normal game, but <b>points are blows</b>: what you score hurts the boss, what you lose hurts you, and the other way round.</p>
         <ul className="rules-list">
-          <li>Whoever runs out of life first loses. After the last round the one with the greater share of life left wins, and the dice settle a draw.</li>
+          <li>Whoever runs out of life first loses. After the last round the one with the greater share of life left wins, and a coin toss settles a draw.</li>
           <li>Every boss has a <b>habit</b> and most have a <b>rule</b> of their own. Both are on the page before the battle, and behind the boss's face during it.</li>
           <li>Four difficulties, and up to three stars for each: the more life you have left, the more stars.</li>
           <li>Three lost battles open the next boss anyway: nobody gets stuck.</li>
@@ -815,7 +820,7 @@ function OptionRules() {
         </table>
         <p className="muted">
           Example: Ana 120 and Cleo 40 make Team A 160; Ben 90 and Dan 80 make Team B 170. Team B wins, even though Ana
-          has the best score. A tie between teams goes to the dice duel, with all players of the tied teams.
+          has the best score. A tie between teams is settled by a coin toss, with all players of the tied teams.
         </p>
       </Section>
 

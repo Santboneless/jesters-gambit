@@ -60,7 +60,7 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
         var rng = new Rng(SeedFrom($"daily table {date}"));
         string[] names = [.. Names];
         rng.Shuffle(names);
-        var seats = names.Take(Players - 1).Select((name, i) => new Player($"bot{i + 1}", name)).ToList();
+        var seats = names.Take(Players - 1).Select((name, i) => new Player($"bot{i + 1}", name, true)).ToList();
         seats.Insert((int)Math.Floor(rng.Next() * Players), new(Battle.You, yourName));
         var config = new Setup { Players = Players, Hands = RoundsOf(date), FirstDealer = (int)Math.Floor(rng.Next() * Players) }.Build();
         return new(date, Game.Start(seats, config, SeedFrom($"daily {date}")), [], 0);
@@ -70,7 +70,7 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
     /// <summary>The place in the game: changes with every turn (turnKey in shared-types, letter by letter). The base rules never change bids, so its last part stays empty.</summary>
     static string Place(Game g) {
         var phase = g.Phase switch { Phase.ChooseTrump => "chooseTrump", Phase.Bidding => "bidding", Phase.AdjustBids => "adjustBids", Phase.Playing => "playing", Phase.RoundOver => "roundOver", Phase.Duel => "duel", _ => "gameOver" };
-        var duel = g.Duel is { } d ? $"{d.Rolls.Length}:{d.Guesses.Count(x => x is not null)}" : "";
+        var duel = g.Duel is { } d ? $"{d.Tosses.Length}" : "";
         return $"{g.Round}|{phase}|{(g.Turn is { } t ? g.Players[t].Id : "null")}|{g.Tricks.Count}|{g.Table.Count}|{duel}|";
     }
     /// <summary>What the bot whose turn it is does, with the dice of this date and this place in the game.</summary>
@@ -79,7 +79,7 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
     /// <summary>One move further. `yours`: the move, if it was yours.</summary>
     public Daily After(Game next, Move? yours = null) => this with {
         Game = next, Steps = Steps + 1,
-        Moves = yours switch { null => Moves, Move.Bid m => [.. Moves, new(m.Tricks)], Move.Play m => [.. Moves, new(0, m.Card.Id)], Move.Guess m => [.. Moves, new(m.Number)], _ => throw new ArgumentException("the base rules ask for nothing else") },
+        Moves = yours switch { null => Moves, Move.Bid m => [.. Moves, new(m.Tricks)], Move.Play m => [.. Moves, new(0, m.Card.Id)], Move.Call m => [.. Moves, new(0, m.Side == CoinSide.Crown ? "crown" : "cap")], _ => throw new ArgumentException("the base rules ask for nothing else") },
     };
     /// <summary>The game's next step if it isn't yours: a bot's move, or the next deal. Null when it is your turn or the game is over.</summary>
     public Daily? Next() {
@@ -91,10 +91,8 @@ public sealed record Daily(string Date, Game Game, SavedMove[] Moves, long Steps
 
     /// <summary>A saved move as a move again, or null if it can't be one here. The rules refuse whatever else doesn't fit.</summary>
     static Move? Read(Game g, SavedMove m) {
-        if (g.Phase is Phase.Bidding or Phase.Duel) {
-            if (m.Card is not null || !double.IsInteger(m.Number) || Math.Abs(m.Number) > 1000) return null;
-            return g.Phase == Phase.Bidding ? new Move.Bid((int)m.Number) : new Move.Guess((int)m.Number);
-        }
+        if (g.Phase == Phase.Bidding) return m.Card is not null || !double.IsInteger(m.Number) || Math.Abs(m.Number) > 1000 ? null : new Move.Bid((int)m.Number);
+        if (g.Phase == Phase.Duel) return m.Card switch { "crown" => new Move.Call(CoinSide.Crown), "cap" => new Move.Call(CoinSide.Cap), _ => null };
         foreach (var c in g.Hands[You(g)]) if (c.Id == m.Card) return new Move.Play(c);
         return null;
     }

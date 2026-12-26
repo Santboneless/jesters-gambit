@@ -16,6 +16,8 @@ const cards = (n: number) => `${n} ${n === 1 ? 'card' : 'cards'}`;
 const points = (n: number) => `${n} ${Math.abs(n) === 1 ? 'point' : 'points'}`;
 const and = (all: readonly string[]) => (all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`);
 const who = (t: Table, id: string | null) => (id !== null && id === t.you ? 'You' : (t.players.find((p) => p.id === id)?.name ?? ''));
+/** The same in the middle of a sentence. */
+const within = (t: Table, id: string): string => (id === t.you ? 'you' : who(t, id));
 /** Somebody who is called "You" is talked to as well. */
 const verb = (name: string, one: string, you: string) => (name === 'You' ? you : one);
 
@@ -52,7 +54,14 @@ export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = fa
   const trump = b.trump.eachTrickLead ? "Each trick's first colour is trump." : b.trump.suit ? `Trump: ${n.suit[b.trump.suit]}.` : 'No trump.';
   if (b.phase === 'roundOver' || b.phase === 'gameOver' || b.phase === 'duel') {
     if (old) out.push(...plays(old, b, n, trickWon(b)));
-    if (b.phase === 'duel' && old?.phase !== 'duel') out.push(`A tie for first place: ${and(b.duel!.players.map((id) => who(b, id)))} each pick a number, and a die with 20 sides decides.`);
+    if (b.duel && (b.phase === 'duel' || old?.phase === 'duel')) {
+      const verbs = (ids: string[]) => (ids.length > 1 || ids[0] === b.you ? 'are' : 'is');
+      if (old?.phase !== 'duel') out.push(`A tie for first place between ${and(b.duel.players.map((id) => within(b, id)))}: the coin decides.`);
+      else for (const t of b.duel.tosses.slice(old.duel!.tosses.length)) {
+        const lost = t.call === t.result ? t.others : t.callers;
+        out.push(`${who(b, t.callers[0]!)} ${verb(who(b, t.callers[0]!), 'calls', 'call')} ${t.call}, and it is ${t.result}: ${and(lost.map((id) => within(b, id)))} ${verbs(lost)} out.`);
+      }
+    }
     return out.join(' ');
   }
   if (!old) {
@@ -97,7 +106,7 @@ export function yourTurn(v: PlayerView, n: Names, notBid: number | null): string
       return `Your turn: how many tricks, 0 to ${v.handSize}?${before.length ? ` The others bid ${before.reduce((sum, p) => sum + p.bid!, 0)} so far.` : ''}${notBid !== null && notBid >= 0 && notBid <= v.handSize ? ` ${notBid} is not allowed.` : ''}`;
     }
     case 'adjustBids': return `Your turn: change another player's bid, or decline. Your bid: ${v.players.find((p) => p.id === v.you)?.bid}.`;
-    case 'duel': return 'Your turn: pick a number for the die.';
+    case 'duel': return 'Your turn: call the coin, crown or cap.';
     default: return mayPlay(v, v.trump.suit, ledSuit(v.currentTrick, v.config.colourAfterWizardLead ?? true), n);
   }
 }
@@ -137,7 +146,7 @@ export function result(v: PlayerView, verdict?: { title: string; sub: string } |
 
 /** For somebody who takes long (a person, not a bot). */
 export function waitingFor(v: PlayerView | ExtremeView): string {
-  const does: Record<string, string> = { chooseTrump: 'choose trump', bidding: 'bid', duel: 'guess', adjustBids: 'decide on the double-edged sword', predict: 'predict', returnSeal: 'give back a seal' };
+  const does: Record<string, string> = { chooseTrump: 'choose trump', bidding: 'bid', duel: 'call the coin', adjustBids: 'decide on the double-edged sword', predict: 'predict', returnSeal: 'give back a seal' };
   return v.currentPlayer ? `Waiting for ${who(v, v.currentPlayer)} to ${does[v.phase] ?? 'play'}.` : '';
 }
 

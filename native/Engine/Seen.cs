@@ -78,9 +78,9 @@ public sealed partial class Game {
         }
         Duel? duel = null;
         if (Maybe(view, "duel") is { } d) {
-            int[] Order(string name) => [.. d.GetProperty(name).EnumerateArray().Select(SeatOf)];
-            int?[] Guesses(JsonElement of) => By(of.GetProperty("guesses"), e => e.GetInt32());
-            duel = new(Order("players"), Order("order"), Guesses(d), [.. d.GetProperty("rolls").EnumerateArray().Select(r => new Roll(Guesses(r), Number(r, "result"), SeatIn(r, "winner")))], SeatIn(d, "winner"));
+            int[] Seats(JsonElement of, string name) => [.. of.GetProperty(name).EnumerateArray().Select(SeatOf)];
+            CoinSide SideIn(JsonElement of, string name) => of.GetProperty(name).GetString() switch { "crown" => CoinSide.Crown, "cap" => CoinSide.Cap, var x => throw new FormatException($"a coin with a side called {x}") };
+            duel = new(Seats(d, "players"), Seats(d, "callers"), Seats(d, "others"), [.. d.GetProperty("tosses").EnumerateArray().Select(t => new Toss(Seats(t, "callers"), Seats(t, "others"), SideIn(t, "call"), SideIn(t, "result")))], SeatIn(d, "winner"));
         }
         var history = view.GetProperty("history").EnumerateArray().Select(r => new RoundResult {
             Round = Number(r, "round"), Dealer = SeatOf(r.GetProperty("dealer")), Trump = Maybe(r, "trumpSuit") is { } s ? Named<Suit>(SuitNames, s) : null, Wild = Maybe(r, "wild") is { } x ? Named<Wild>(wilds, x) : null,
@@ -129,20 +129,23 @@ public sealed partial class Game {
             : g.History.Any(r => Off(r.Bids.Concat(r.Won).Concat((r.OriginalBids ?? []).OfType<int>()), Setup.MaxRounds) || Off(r.Delta.Concat(r.Totals), points, -points)
                 || (r.SideBets ?? []).Any(b => b is { } x && (Off([x.Bet.Tricks], Setup.MaxRounds) || Off([x.Points], points, -points)))) ? "a result that can't be"
             : g.History.Any(r => r.HandFrom is null != r.Chaos is null || Twice(r.HandFrom ?? [])) || Twice(g.HandFrom ?? []) ? "whose hands were played?"
-            : Dice(g) is { } dice ? dice
+            : Coin(g) is { } coin ? coin
             : Twice(g.Table.Select(p => p.Seat)) || g.Tricks.Any(t => Twice(t.Cards.Select(p => p.Seat))) ? "two cards from one player"
             : g.Phase is Phase.AdjustBids or Phase.Playing && g.Bids.Any(b => b is null) ? "a bid is missing"
             : g.Config.Has(Mods.Teams) && n % 2 != 0 ? "teams of different size"
             : g.Table.Count >= n || g.Tricks.Any(t => t.Cards.Length != 0 && t.Cards.Length != n) || g.Tricks is [.., { Cards.Length: 0 }] ? "a trick with too many cards or too few" : null;
     }
-    /// <summary>What is wrong with the dice after a tie, or null.</summary>
-    static string? Dice(Game g) {
-        if (g.Duel is not { } d) return g.Phase == Phase.Duel ? "a duel without dice" : null;
-        if (g.Phase is not (Phase.Duel or Phase.GameOver)) return "dice in the middle of the game";
-        bool Bad(IEnumerable<int?> guesses) => guesses.Any(x => x is < 1 or > Engine.Duel.Die);
-        return d.Players.Length < 2 || d.Players.Distinct().Count() != d.Players.Length || d.Order.Distinct().Count() != d.Order.Length || d.Order.Except(d.Players).Any() ? "who rolls the dice?"
-            : d.Rolls.Length > 1000 || Bad(d.Guesses) || d.Rolls.Any(r => r.Result is < 1 or > Engine.Duel.Die || Bad(r.Guesses)) ? "no such dice"
-            : d.Winner is null != (g.Phase == Phase.Duel) || (d.Rolls.Length > 0 ? d.Rolls[^1].Winner : null) != d.Winner || d.Rolls.SkipLast(1).Any(r => r.Winner is not null) ? "who has won the dice?" : null;
+    /// <summary>What is wrong with the coin after a tie, or null.</summary>
+    static string? Coin(Game g) {
+        if (g.Duel is not { } d) return g.Phase == Phase.Duel ? "a tie without a coin" : null;
+        if (g.Phase is not (Phase.Duel or Phase.GameOver)) return "a coin in the middle of the game";
+        // Who is still in: every toss is between two halves of them, and the one that was wrong is out.
+        IEnumerable<int> left = d.Players;
+        bool Halves(int[] a, int[] b) => a.Length > 0 && b.Length > 0 && a.Concat(b).Order().SequenceEqual(left.Order());
+        if (d.Players.Length < 2 || d.Players.Distinct().Count() != d.Players.Length) return "who tosses the coin?";
+        foreach (var t in d.Tosses) { if (!Halves(t.Callers, t.Others)) return "a toss between nobody"; left = t.Left; }
+        // One that was settled before there was a coin has a winner and no tosses.
+        return g.Phase == Phase.Duel ? d.Winner is not null || !Halves(d.Callers, d.Others) ? "who calls the coin?" : null : d.Winner is not { } w || !left.Contains(w) ? "who has won the toss?" : null;
     }
     internal static Mods ReadMods(JsonElement of) {
         Mods all = 0;

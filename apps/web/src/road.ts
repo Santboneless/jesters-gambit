@@ -82,8 +82,8 @@ export const fightId = (run: Run): string => `road-${run.began}-${run.bosses}`;
 export type Fight = {
   readonly run: Run;
   readonly game: GameState;
-  /** The fight was a draw, and you and the boss roll for it (the card game may have a duel of its own: not that). */
-  readonly dice: boolean;
+  /** The fight was a draw, and you and the boss toss the coin for it (the card game may have a tie of its own: not that). */
+  readonly drawn: boolean;
   readonly rounds: readonly RoadRound[];
   /** What has been used in this fight, and in which round. */
   readonly used: readonly { id: KeepsakeId; round: number }[];
@@ -94,26 +94,26 @@ const seedOf = (run: Run) => roundSeed(run.seed, run.bosses);
 
 function newFight(run: Run, yourName: string): Fight {
   const boss = bossOf(run)!;
-  return { run: { ...run, moves: [], steps: 0 }, game: createRoadFight(boss, battlePlayers(boss, yourName), seedOf(run), run.kit), dice: false, rounds: [], used: [], spied: null };
+  return { run: { ...run, moves: [], steps: 0 }, game: createRoadFight(boss, battlePlayers(boss, yourName), seedOf(run), run.kit), drawn: false, rounds: [], used: [], spied: null };
 }
 export function battleOf(f: Fight): RoadBattle {
   const { life, beads, burnt, bosses } = f.run;
-  return roadBattle(bossOf(f.run)!, { life, beads, burnt, beaten: bosses }, f.run.kit, f.rounds, f.dice ? (f.game.duel?.winner ?? null) : null);
+  return roadBattle(bossOf(f.run)!, { life, beads, burnt, beaten: bosses }, f.run.kit, f.rounds, f.drawn ? (f.game.duel?.winner ?? null) : null);
 }
 
 /** The fight with this as its table now. */
 export function step(f: Fight, game: GameState, more: Partial<Fight> = {}): Fight {
   // A round has just ended: what its keepsakes need to know is on the table now, and gone with the next deal.
-  const rounds = !f.dice && game.history.length > f.rounds.length ? [...f.rounds, { result: game.history.at(-1)!, tricks: game.completedTricks }] : f.rounds;
+  const rounds = !f.drawn && game.history.length > f.rounds.length ? [...f.rounds, { result: game.history.at(-1)!, tricks: game.completedTricks }] : f.rounds;
   return { ...f, game, rounds, run: { ...f.run, steps: f.run.steps + 1 }, ...more };
 }
-/** The next step if it isn't yours: a bot's move, the next deal, or the dice after a draw. Null when it is your turn or the fight is over. */
+/** The next step if it isn't yours: a bot's move, the next deal, or the coin after a draw. Null when it is your turn or the fight is over. */
 export function nextStep(f: Fight): Fight | null {
   const { game, run } = f;
   const boss = bossOf(run)!;
   const battle = battleOf(f);
   if (battle.winner || battle.lastChance) return null;
-  if (battle.draw && !f.dice) return step(f, battleDuel(game), { dice: true });
+  if (battle.draw && !f.drawn) return step(f, battleDuel(game), { drawn: true });
   const id = currentPlayerId(game);
   if (id === YOU_ID) return null;
   if (!id) {
@@ -156,6 +156,13 @@ export function yourMove(f: Fight, move: RoadMove): { ok: true; fight: Fight } |
     next = step(f, r.state);
   }
   return { ok: true, fight: { ...next, run: { ...next.run, moves: [...f.run.moves, { at: f.run.steps, move }] } } };
+}
+
+/** What is left of your life if the coin says nothing, if you keep what you got, and if it says double. */
+export function atStake(f: Fight): { hurt: number; nothing: number; keep: number; double: number } {
+  const last = f.rounds.at(-1)!;
+  const [nothing, keep, double] = ([{ coin: 'nothing' }, {}, { coin: 'double' }] as const).map((way) => battleOf({ ...f, rounds: [...f.rounds.slice(0, -1), { ...last, ...way }] }).you) as [number, number, number];
+  return { hurt: battleOf(f).blows.at(-1)!.toYou, nothing, keep, double };
 }
 
 /** The fight as it was left. If something in it was damaged, it goes on from the last move that makes sense. */

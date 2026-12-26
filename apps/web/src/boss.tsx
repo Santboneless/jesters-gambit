@@ -232,7 +232,7 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
       boss.strategy,
       `Points you score hurt ${boss.name}; points you lose hurt you. It works the same the other way round.`,
       `Whoever runs out of life first loses. After ${boss.rounds} rounds the one with the greater share of life left wins.`,
-      'If you both fall in the same round, or are exactly even at the end, it is a draw: a dice duel between the two of you decides.',
+      'If you both fall in the same round, or are exactly even at the end, it is a draw: the coin decides between the two of you.',
       ...(boss.ganged && !boss.heads.length ? ['Challenge: the other two players help the boss and play against you.'] : []),
     ] },
     ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] })),
@@ -273,7 +273,7 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
         <p className="boss-quote">{line}</p>
         <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
         {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}
-        <p><b>Life</b>{run?.life ?? <>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the dice.</>}</p>
+        <p><b>Life</b>{run?.life ?? <>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the coin.</>}</p>
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         {onLevel && <LevelPicker level={level} onChange={onLevel} />}
         <div className="row setup-actions">
@@ -308,13 +308,13 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const [game, setGame] = useState(() => newBattle(boss));
   const [error, setError] = useState<string | null>(null);
   const [paused, setPaused] = useState(false);
-  /** The dice duel after a draw, once it has begun (the card game may have a tie of its own: that one doesn't count). */
-  const [dice, setDice] = useState(false);
-  const battle = battleState(boss, game.history, dice ? (game.duel?.winner ?? null) : null);
+  /** The coin toss after a draw, once it has begun (the card game may have a tie of its own: that one doesn't count). */
+  const [drawn, setDrawn] = useState(false);
+  const battle = battleState(boss, game.history, drawn ? (game.duel?.winner ?? null) : null);
   const over = battle.winner !== null;
-  // A draw: you and the boss roll for it.
-  if (battle.draw && !dice) {
-    setDice(true);
+  // A draw: you and the boss toss the coin for it.
+  if (battle.draw && !drawn) {
+    setDrawn(true);
     setGame(battleDuel(game));
   }
 
@@ -356,7 +356,7 @@ function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRule
   const won = battle.winner === 'you';
   return (
     <BattleView
-      {...{ boss, level, id, game, dice, error, onRules }}
+      {...{ boss, level, id, game, drawn, error, onRules }}
       onAction={act}
       onNextRound={nextRound}
       menu={{
@@ -396,13 +396,13 @@ export type RoadParts = {
 };
 
 /** The table of a battle as it stands, for the story and for the Road, which keep their battles in their own ways. */
-export function BattleView({ boss, level, id, game, dice, error, onAction, onNextRound, menu, note, end, run, road, onRules, coach, disabled, foot, example }: {
+export function BattleView({ boss, level, id, game, drawn, error, onAction, onNextRound, menu, note, end, run, road, onRules, coach, disabled, foot, example }: {
   boss: Boss; level: Difficulty;
   /** Of this battle, for the statistics. */
   id: string;
   game: GameState;
-  /** You and the boss roll for a draw. */
-  dice: boolean;
+  /** You and the boss toss the coin for a draw. */
+  drawn: boolean;
   error: string | null;
   onAction: (a: ClientAction) => void; onNextRound: () => void;
   menu: Omit<MenuOptions, 'onRules' | 'onOpenChange'> & { onOpenChange: (open: boolean) => void };
@@ -419,8 +419,8 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
   foot?: ReactNode;
   example?: ReactNode;
 }) {
-  const diceWinner = dice ? (game.duel?.winner ?? null) : null;
-  const battle = road?.battle ?? battleState(boss, game.history, diceWinner);
+  const coin = drawn ? (game.duel?.winner ?? null) : null;
+  const battle = road?.battle ?? battleState(boss, game.history, coin);
   const over = battle.winner !== null;
   useStats(coach ? null : { id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
 
@@ -429,10 +429,10 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
   const plain = getPlayerView(game, YOU_ID);
   const seen = road ? road.see(plain) : plain;
   const full = { ...seen, players: seen.players.map((p) => ({ ...p, name: cast[p.id] ?? p.name })) };
-  // A battle ends when it is decided, whatever the card game would still do (more rounds, a dice duel for the points).
-  const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: dice ? full.duel : null, currentPlayer: null } : full;
+  // A battle ends when it is decided, whatever the card game would still do (more rounds, a coin toss for the points).
+  const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: drawn ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
-  const by = dice ? ', by the dice' : '';
+  const by = drawn ? ', by the coin' : '';
   const tips = road ? [...road.tips, ...battleTips(boss, level).slice(1)] : battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
@@ -449,10 +449,10 @@ export function BattleView({ boss, level, id, game, dice, error, onAction, onNex
       record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{ ...menu, onRules: () => onRules('base'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
-      banner={(settled) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} dice={diceWinner} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
+      banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}
-      drawText={`A draw! You and ${boss.name} each pick a number, and the d20 decides. Whoever's number comes up wins the battle.`}
+      drawText="A draw! The coin decides"
       {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: (won || note) && <div className="battle-end">{won && <Stars n={battleStars(battle)} />}{note}</div> } } : {})}
       aloud={`Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`}
       resultNote={road?.result ?? <Damage battle={battle} boss={boss} />}
@@ -502,8 +502,8 @@ function remark(battle: Battle, blows: readonly Blows[], history: readonly Round
  * Both life bars above the table, the boss's face between them, right above its seat. It speaks from there: at the start
  * and after every round. `history`: the rounds whose result may be seen by now. `from`: the life you came with.
  */
-function BattleBar({ boss, yourName, battle, from, history, dice, tips, onRise, onPin }: {
-  boss: Boss; yourName: string; battle: Battle; from: number; history: readonly RoundResult[]; dice: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
+function BattleBar({ boss, yourName, battle, from, history, coin, tips, onRise, onPin }: {
+  boss: Boss; yourName: string; battle: Battle; from: number; history: readonly RoundResult[]; coin: string | null; tips: readonly RuleTip[]; onRise: () => void; onPin: (open: boolean) => void;
 }) {
   const blows = battle.blows.filter((b) => b.round <= history.length);
   // How many blows the bars show. It only ever goes up, so no blow is shown twice.
@@ -535,8 +535,8 @@ function BattleBar({ boss, yourName, battle, from, history, dice, tips, onRise, 
   const at = blows[shown - 1];
   const b = { you: at?.you ?? from, boss: at?.boss ?? battle.max.boss, max: battle.max, risen: battle.risen && blows.slice(0, shown).some((x) => x.rose) };
   const ended = battle.winner !== null && shown === battle.blows.length;
-  // The dice have decided: the last word.
-  useEffect(() => { if (dice) setSay({ id: -1, text: pick(boss.lines[dice === YOU_ID ? 'lose' : 'win']) }); }, [dice]); // eslint-disable-line react-hooks/exhaustive-deps
+  // The coin has decided: the last word.
+  useEffect(() => { if (coin) setSay({ id: -1, text: pick(boss.lines[coin === YOU_ID ? 'lose' : 'win']) }); }, [coin]); // eslint-disable-line react-hooks/exhaustive-deps
   useEffect(() => {
     if (!say) return;
     const t = setTimeout(() => setSay(null), reducedMotion() ? 6000 : 4600);

@@ -12,7 +12,7 @@ import type { DailyResult } from './daily.ts';
 export const linkFrom = (page: { protocol: string; hostname: string; origin: string }): string | null =>
   page.protocol === 'https:' && page.hostname !== 'localhost' ? page.origin : null;
 
-/** 1 to 4. With as many points as somebody else you share the place, unless a dice duel decided the game. */
+/** 1 to 4. With as many points as somebody else you share the place, unless the coin decided the game. */
 export function placeOf(game: GameState): number {
   const mine = game.scores[YOU] ?? 0;
   const winner = gameWinner(game);

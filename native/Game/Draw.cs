@@ -147,6 +147,12 @@ public sealed unsafe partial class Draw(nint r) {
         SDL_SetTextureScaleMode(t, smooth ? 1 : 0);
         return new(t, p.W, p.H);
     }
+    /// <summary>A picture that is painted anew all the time; `px` is what it shows now.</summary>
+    public Picture Live(string name, int w, int h, int[] px) {
+        if (!pictures.TryGetValue(name, out var p)) p = pictures[name] = Texture(new(w, h, px), often: true);
+        else fixed (int* q = px) SDL_UpdateTexture(p.T, null, q, w * 4);
+        return p;
+    }
     void Tone(nint t, double a, Color? c) {
         SDL_SetTextureAlphaMod(t, (byte)Math.Clamp(255 * a * alpha * (c?.A ?? 255) / 255.0, 0, 255));
         SDL_SetTextureColorMod(t, c?.R ?? 255, c?.G ?? 255, c?.B ?? 255);

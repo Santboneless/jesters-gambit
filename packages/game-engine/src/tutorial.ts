@@ -145,7 +145,7 @@ export function lessonMove<G extends LessonGame>(g: G, playerId: PlayerId, m: Le
 }
 type Without<T> = T extends unknown ? Omit<T, 'playerId'> : never;
 /** What the learner did at the table, as a lesson has it. */
-export function moveOf(a: Without<Exclude<Action, { type: 'startNextRound' | 'chooseTrump' | 'duelGuess' }>> | ExtremeBotMove): LessonMove {
+export function moveOf(a: Without<Exclude<Action, { type: 'startNextRound' | 'chooseTrump' | 'callCoin' }>> | ExtremeBotMove): LessonMove {
   switch (a.type) {
     case 'bid': return { bid: a.bid, ...(a.sideBet ? { bet: a.sideBet } : {}) };
     case 'play': return { play: a.cardId };

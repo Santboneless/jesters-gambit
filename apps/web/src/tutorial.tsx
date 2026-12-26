@@ -117,7 +117,7 @@ function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { le
       if (r.ok) setGame(r.state);
       return;
     }
-    if (!yours || a.type === 'startNextRound' || a.type === 'chooseTrump' || a.type === 'duelGuess') return;
+    if (!yours || a.type === 'startNextRound' || a.type === 'chooseTrump' || a.type === 'callCoin') return;
     const m = moveOf(a);
     if (goodMoves(game, yours).some((good) => sameMove(good, m))) move(YOU, m);
     else setWrong({ move: m, n: (wrong?.n ?? 0) + 1 });
@@ -160,7 +160,7 @@ function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { le
     return (
       <Later part={PARTS.story} onBack={onClose}>
         {(m) => (
-          <m.BattleView boss={boss} level="medium" id="lesson" game={game} dice={false} error={null} onAction={act} onNextRound={() => {}} disabled={!yours}
+          <m.BattleView boss={boss} level="medium" id="lesson" game={game} drawn={false} error={null} onAction={act} onNextRound={() => {}} disabled={!yours}
             coach={coach} foot={<></>} end={null} onRules={() => {}} menu={{ ...menu, onOpenChange: setPaused }} />
         )}
       </Later>

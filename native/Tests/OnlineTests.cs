@@ -23,7 +23,7 @@ static class OnlineTests {
             v.You, c.Players, c.Expanded, c.Preset, c.Deck.MaxRank, c.Deck.Wizards, c.Deck.Jesters, Join(c.Deck.Suits), c.Rounds, Join(c.Hands), v.Cards, c.ForbidEvenBids, c.TrumpRule, c.MayTrump, c.ColourAfterWizard, c.FirstDealer, c.Mods, v.Mods, v.Wild,
             Join(v.Players.Select(p => $"{p.Id} {p.Name}")), v.Phase, v.Round, v.Dealer, v.Turn, v.Trump, Join(v.Table), v.LastTrick is { } t ? $"{Join(t.Cards)} {t.Winner}" : "-", Join(v.Hand), v.HiddenCount, Join(v.OthersHidden.Select(h => Join(h)), "/"), Join(v.HandCounts),
             Join(v.Bids), Join(v.PlayBids), Join(v.Won), Join(v.Scores), Join(v.HandFrom), v.MySideBet, Join(v.OriginalBids), v.Adjusting, v.Adjusting ? Join(v.Changes) : "", Join(v.Legal), Join(v.History.Select(Result), "\n"),
-            v.Duel is { } d ? Join<string>([Join(d.Players), Join(d.Order), Join(d.Guesses), Join(d.Rolls.Select(r => $"{Join(r.Guesses)} {r.Result} {r.Winner}")), $"{d.Winner}"], ";") : "-", v.Winner, Join(v.TeamScores), v.WinningTeam,
+            v.Duel is { } d ? Join<string>([Join(d.Players), Join(d.Callers), Join(d.Others), Join(d.Tosses.Select(t => $"{Join(t.Callers)} {Join(t.Others)} {t.Call} {t.Result}")), $"{d.Winner}"], ";") : "-", v.Winner, Join(v.TeamScores), v.WinningTeam,
         ], "|");
     }
     /// <summary>A recorded message, "seat json", and the game as C# has played it itself: what is different, or null.</summary>
@@ -56,7 +56,7 @@ static class OnlineTests {
         static bool Set(JsonNode? of, string name, JsonNode? to) { if (of is not JsonObject o) return false; o[name] = to; return true; }
         (string What, Func<JsonObject, bool> Change)[] never = [
             ("two billion cards that lie face down", v => Set(v, "hiddenCount", 2_000_000_000)), ("fewer cards than none", v => Set(v, "hiddenCount", -1)),
-            ("a winner of the dice who never rolled", v => v["duel"] is JsonObject d && d["winner"] is not null && Set(d, "rolls", new JsonArray())),
+            ("a winner of the coin who was wrong", v => v["duel"] is JsonObject d && d["winner"] is not null && d["tosses"]!.AsArray()[^1] is JsonObject t && Set(d, "winner", $"{t[$"{t["call"]}" == $"{t["result"]}" ? "others" : "callers"]![0]}")),
             ("the end after a tie without a winner", v => $"{v["phase"]}" == "gameOver" && v["duel"] is JsonObject d && Set(d, "winner", null)),
             ("chaos without whose hands", v => Last(v) is { } r && r["chaos"] is not null && r.Remove("handFrom")), ("whose hands without chaos", v => Last(v) is { } r && r["chaos"] is not null && r.Remove("chaos")),
             ("two billion tricks", v => Set(v["players"]![0], "tricksWon", 2_000_000_000)), ("bids that can't be added up", v => Set(v["players"]![0], "bid", 2_000_000_000)), ("points beyond counting", v => Set(v["players"]![0], "score", -2_000_000_000)),
@@ -128,10 +128,10 @@ static class OnlineTests {
         if (g.Phase == Phase.AdjustBids) _ = g.Bids[you]!.Value;
         if (g.Phase == Phase.GameOver) _ = (g.Players[g.Winner!.Value], g.WinningTeam);
         if (g.Duel is { } d) {
-            That(ended, "dice in the middle of a round");
+            That(ended, "a coin in the middle of a round");
             _ = g.TeamOf(d.Players[0]);
-            if (d.Winner is not null) _ = d.Rolls[^1].Guesses;
-            Few(d.Players.Length + (long)d.Order.Length, "players at the dice");
+            if (d.Winner is null) _ = g.Players[d.Callers[0]];
+            Few(d.Players.Length + d.Tosses.Length, "players at the coin");
         }
     }
 
@@ -145,7 +145,7 @@ static class OnlineTests {
                 (Wire.Start(), """{"t":"start"}"""), (Wire.BackToLobby(), """{"t":"backToLobby"}"""), (Wire.Pong(), """{"t":"pong"}"""),
                 (Wire.Act("1", new Move.Bid(2), p), """{"t":"action","actionId":"1","action":{"type":"bid","bid":2}}"""), (Wire.Act("2", new Move.Bid(0, new(1, 3)), p), """{"t":"action","actionId":"2","action":{"type":"bid","bid":0,"sideBet":{"target":"y2","tricks":3}}}"""),
                 (Wire.Act("3", new Move.Play(Card.Parse("H13")), p), """{"t":"action","actionId":"3","action":{"type":"play","cardId":"H13"}}"""), (Wire.Act("4", new Move.ChooseTrump(Suit.White), p), """{"t":"action","actionId":"4","action":{"type":"chooseTrump","suit":"white"}}"""),
-                (Wire.Act("5", new Move.Adjust(0, -1), p), """{"t":"action","actionId":"5","action":{"type":"adjustBid","target":"x1","delta":-1}}"""), (Wire.Act("6", new Move.SkipAdjust(), p), """{"t":"action","actionId":"6","action":{"type":"skipAdjust"}}"""), (Wire.Act("7", new Move.Guess(20), p), """{"t":"action","actionId":"7","action":{"type":"duelGuess","guess":20}}"""),
+                (Wire.Act("5", new Move.Adjust(0, -1), p), """{"t":"action","actionId":"5","action":{"type":"adjustBid","target":"x1","delta":-1}}"""), (Wire.Act("6", new Move.SkipAdjust(), p), """{"t":"action","actionId":"6","action":{"type":"skipAdjust"}}"""), (Wire.Act("7", new Move.Call(CoinSide.Cap), p), """{"t":"action","actionId":"7","action":{"type":"callCoin","side":"cap"}}"""),
                 (Wire.Act("8", new Move.Bid(2), p, "3|bidding"), """{"t":"action","actionId":"8","action":{"type":"bid","bid":2},"step":"3|bidding"}"""),
             ]) That(Text(made) == asked, $"{Text(made)} instead of {asked}");
         }),
@@ -288,7 +288,7 @@ static class OnlineTests {
             }
             if (!Plays || Line.Line != Engine.Line.Open || Now is not { Game: { } game, You: var you, Step: { } step } || game.Turn != you) return;
             var v = new View(game, you);
-            var at = $"{v.Round} {v.Phase} {Join(v.Bids)} {Join(v.Won)} {v.Table.Count} {v.Changes.Count} {v.Duel?.Rolls.Length} {Join(v.Duel?.Guesses)}";
+            var at = $"{v.Round} {v.Phase} {Join(v.Bids)} {Join(v.Won)} {v.Table.Count} {v.Changes.Count} {v.Duel?.Tosses.Length}";
             if (at == moved) return;
             moved = at;
             int n = Interlocked.Increment(ref moves);

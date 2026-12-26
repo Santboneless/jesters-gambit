@@ -73,7 +73,7 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
     const seal = on('.extreme .action-main > .row button'); // Sealed Fate: give one back
     if (!ended && Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1]) < untilRound) {
       const sword = [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline');
-      (on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal ?? on('.next-round-btn') ?? on('.duel-picks button') ?? sword ?? on('.xpredict .primary') ?? on('.prompt button.bid'))?.click();
+      (on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal ?? on('.next-round-btn') ?? on('.coin-calls button') ?? sword ?? on('.xpredict .primary') ?? on('.prompt button.bid'))?.click();
       return false;
     }
     const card = on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal;
@@ -82,8 +82,8 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
       card.click();
       return false;
     }
-    if (document.querySelector('.table-overlay, .duel')) {
-      on('.duel-picks button')?.click(); // a tie: the first number that is free
+    if (document.querySelector('.table-overlay, .coin-stage')) {
+      on('.coin-calls button')?.click(); // a tie: crown
       return document.querySelector('.next-round-btn') ? 'results' : document.querySelector('.overlay-foot button') ? 'over' : false;
     }
     return on('.prompt button.bid') ? 'bid' : on('.xpredict .primary') ? 'predict' : on('.de-panel button') ? 'sword' : false;
@@ -236,7 +236,7 @@ test('a boss battle: the bid panel, the damage and the verdict', async ({ browse
 });
 
 test('online: the host gets back to the lobby', async ({ browser }) => {
-  test.setTimeout(240_000); // dice duels in real time: with one card each, the totals are often level
+  test.setTimeout(240_000); // coin tosses in real time: with one card each, the totals are often level
   // The server keeps real time. With a fast clock the page takes 2 s of silence for a dead line (D-129) and connects again,
   // and each time the bot that is up starts to think anew: sometimes nobody ever bid.
   const page = await openPage(browser, 1);

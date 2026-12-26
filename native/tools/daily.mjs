@@ -3,23 +3,21 @@
 import { chooseBotMove, createRng, getPlayerView, roundSeed } from '../../packages/game-engine/src/index.ts';
 import { YOU, dayToPlay, localDay, newDaily, nextStep, readDays, resultLine, resultOf, resumeDaily, withGame, yourMove } from '../../apps/web/src/daily.ts';
 
-/** With the simple player this day ends in a dice duel between you and a bot (apps/web/test/daily.test.ts). */
+/** With the simple player this day ends in a coin toss between you and a bot (apps/web/test/daily.test.ts). */
 const TIE = '2027-02-04';
 const EVE = '2026-12-24';
 
-/** How you play. simple: a fair share of the tricks, the first card allowed, the lowest number left for the die. */
+/** How you play. simple: a fair share of the tricks, the first card allowed, always the crown. */
 const PLAYERS = {
   simple(v) {
-    const taken = Object.values(v.duel?.guesses ?? {});
     return v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.handSize / 4) }
-      : v.phase === 'duel' ? { type: 'duelGuess', guess: [1, 2, 3, 4].find((n) => !taken.includes(n)) }
+      : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' }
       : { type: 'play', cardId: v.legalCardIds[0] };
   },
   any(v, dice) {
     const one = (list) => list[Math.floor(dice() * list.length)];
-    const taken = Object.values(v.duel?.guesses ?? {});
     return v.phase === 'bidding' ? { type: 'bid', bid: Math.floor(dice() * (v.handSize + 1)) }
-      : v.phase === 'duel' ? { type: 'duelGuess', guess: one(Array.from({ length: 20 }, (_, i) => i + 1).filter((n) => !taken.includes(n))) }
+      : v.phase === 'duel' ? { type: 'callCoin', side: one(['crown', 'cap']) }
       : { type: 'play', cardId: one(v.legalCardIds) };
   },
   hard: (v, dice) => chooseBotMove(v, 'hard', { rng: dice }),
@@ -51,11 +49,11 @@ export function* dailyLines({ describe, hash, moveCode }) {
       d = r.daily;
     }
     if (d.game.duel?.players.includes(YOU)) duels++;
-    if (date === TIE && !d.game.duel?.players.includes(YOU)) throw new Error(`${TIE} no longer ends in a dice duel with you: pick another day`);
+    if (date === TIE && !d.game.duel?.players.includes(YOU)) throw new Error(`${TIE} no longer ends in a coin toss with you: pick another day`);
     words.push(hash(resultLine(date, resultOf(d.game))));
     yield words.join(' ');
   }
-  if (duels === 0) throw new Error('no dice duel was recorded');
+  if (duels === 0) throw new Error('no coin toss was recorded');
 
   // Saved data, whole and damaged: what is read, whose turn it is on the next day, and how far the game gets with it.
   let d = newDaily(EVE, 'Ana');

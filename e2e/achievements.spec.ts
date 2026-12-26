@@ -59,7 +59,7 @@ const autoplay = (page: Page, high = false) => page.evaluate((high) => {
   window.setInterval(() => {
     const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
     const none = [...document.querySelectorAll<HTMLButtonElement>('.prompt button')].find((b) => /^Take no seals/.test(b.textContent ?? '') && !b.disabled);
-    (pick('.next-round-btn') ?? pick('.duel-picks button') ?? none ?? (high ? [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid:enabled')].at(-1) : pick('.prompt button.bid')) ?? pick('.cardbtn.legal') ?? pick('.prompt .sb-btn') ?? pick('.suit-btn'))?.click();
+    (pick('.next-round-btn') ?? pick('.coin-calls button') ?? none ?? (high ? [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid:enabled')].at(-1) : pick('.prompt button.bid')) ?? pick('.cardbtn.legal') ?? pick('.prompt .sb-btn') ?? pick('.suit-btn'))?.click();
   }, 200);
 }, high);
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? '{"have":{},"modes":[]}') as Achieved);
@@ -193,7 +193,7 @@ test('online with a friend: both get it, each on their own device', async ({ bro
   await ana.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
   for (const p of [ana, ben]) await p.getByRole('button', { name: "I'm ready" }).click();
   await ana.getByRole('button', { name: 'Start game with 3 players' }).click();
-  // Different bids, so that hardly ever two are level: a dice duel takes as long as luck wants.
+  // Different bids, so that hardly ever two are level.
   await autoplay(ana, true);
   await autoplay(ben);
   for (const p of [ana, ben]) await expect(notice(p)).toContainText(nameOf('start'), { timeout: 180_000 });

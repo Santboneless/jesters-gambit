@@ -1,4 +1,4 @@
-// Small and low windows (D-141, D-128): the dice duel can be played, and nothing lies over the cards on the table, neither in
+// Small and low windows (D-141, D-128): the coin can be tossed, and nothing lies over the cards on the table, neither in
 // the additional modes nor in the lessons. Phones lie on their side and are played with a finger; what is higher than wide is a
 // narrow window on a computer, with a mouse.
 import { expect, test } from '@playwright/test';
@@ -91,48 +91,38 @@ const coveredCards = (page: Page) => page.evaluate(() => {
 const step = (page: Page, again = false, card = true) => page.evaluate(([again, card]) => {
   const all = [...document.querySelectorAll<HTMLButtonElement>('button:enabled')];
   const named = (name: RegExp) => all.find((b) => name.test(b.textContent ?? ''));
-  if (document.querySelector('.duel')?.checkVisibility({ visibilityProperty: true })) return;
+  if (document.querySelector('.coin-stage')) return;
   (named(/^Next round/) ?? (again ? named(/^Play again$/) : undefined) ?? named(/^Decline$/) ?? all.find((b) => b.matches(`.prompt .bids .bid, .suit-btn${card ? ', .hand .cardbtn.legal' : ''}`)))?.click();
 }, [again, card] as const);
 
-for (const [w, h, look, setup] of [
-  [320, 568, 'medieval', {}],
-  [844, 390, 'clockwork', {}],
-  [390, 844, 'medieval', {}],
-  [320, 568, 'clockwork', { players: 12, modes: [/^Teams/] }],
-  [844, 390, 'medieval', { players: 12, modes: [/^Teams/] }],
-  [667, 331, 'medieval', {}],
-  [667, 331, 'clockwork', { players: 12, modes: [/^Teams/] }],
-  [1280, 585, 'medieval', {}],
-  [1280, 585, 'clockwork', { players: 12, modes: [/^Teams/] }],
-] as [number, number, Look, Setup][]) {
-  test(`dice duel in a small window at ${w}x${h}${setup.players ? `, ${setup.players} players in teams` : ''}: all 20 numbers in reach, played to its end (D-128)`, async ({ browser }) => {
+for (const [w, h, look] of [
+  [320, 568, 'medieval'],
+  [844, 390, 'clockwork'],
+  [390, 844, 'medieval'],
+  [667, 331, 'medieval'],
+  [1280, 585, 'clockwork'],
+] as [number, number, Look][]) {
+  // Twelve players, and teams: crowded.spec.ts.
+  test(`coin toss in a small window at ${w}x${h}: both sides in reach, to its end (D-161)`, async ({ browser }) => {
     const page = await phone(browser, w, h, look);
-    await startGame(page, { ...setup, rounds: 1 });
-    // Games of one round, until one ends in a tie that you are part of.
-    const number = page.locator('.duel-picks button:enabled').first();
+    await startGame(page, { rounds: 1 });
+    // Games of one round, until one ends in a tie in which you call.
+    const call = page.locator('.coin-calls button:enabled').first();
     await expect(async () => {
       await step(page, true);
-      expect(await number.count()).toBe(1);
+      expect(await call.count()).toBe(1);
     }).toPass({ timeout: 90_000, intervals: [30] });
-    await expect(page.locator('.duel-picks button')).toHaveCount(20);
-    expect(await unreachable(page, '.duel-picks button')).toEqual([]);
-    expect(await unreachable(page, '.actionbar h2')).toEqual([]);
+    await expect(page.locator('.coin-calls button')).toHaveText(['Crown', 'Cap']);
+    expect(await unreachable(page, '.coin-calls button')).toEqual([]);
+    expect(await unreachable(page, '.coin-title')).toEqual([]);
     if (w > h) expect(await unreachable(page, '.topbar .menu-btn')).toEqual([]);
-    // A long name gets shorter; it doesn't push the die or the guesses out of the panel.
-    expect(await page.evaluate(() => {
-      for (const n of document.querySelectorAll('.duel-name')) n.textContent = 'Nell the Necromancer';
-      const box = document.querySelector('.duel')!.getBoundingClientRect();
-      return [...document.querySelectorAll('.duel .d20, .duel-guesses li')].filter((e) => e.checkVisibility())
-        .map((e) => e.getBoundingClientRect()).filter((r) => r.left < box.left || r.right > box.right).length;
-    })).toBe(0);
-    // Guess until somebody has the number.
+    // One toss, and it is decided.
     const over = page.locator('.ribbon', { hasText: 'Game over' });
     await expect(async () => {
-      if (await number.count()) await press(number, { timeout: 1_000 }).catch(() => {}); // the turn may just have passed
+      if (await call.count()) await press(call, { timeout: 1_000 }).catch(() => {});
       await expect(over).toBeVisible({ timeout: 50 });
-    }).toPass({ timeout: 60_000, intervals: [20] });
-    await expect(over).toContainText('after a dice duel');
+    }).toPass({ timeout: 30_000, intervals: [20] });
+    await expect(over).toContainText('after a coin toss');
   });
 }
 

@@ -42,7 +42,7 @@ function randomSeed(): number {
 const FIRST = { bots: 2, rounds: 5, level: 'easy' } as const;
 function firstGame(): Solo {
   const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-  const players = [{ id: YOU, name: loadName() || 'You' }, ...names.slice(0, FIRST.bots).map((name, i) => ({ id: `bot${i + 1}`, name }))];
+  const players = [{ id: YOU, name: loadName() || 'You' }, ...names.slice(0, FIRST.bots).map((name, i) => ({ id: `bot${i + 1}`, name, bot: true as const }))];
   const config = createConfig({ playerCount: players.length, ...deckOptions({ ...DEFAULT_SETTINGS, rounds: FIRST.rounds }), firstDealer: FIRST.bots });
   return { id: newGameId(), players, config, game: createGame({ players, config, seed: randomSeed() }), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
 }
@@ -154,9 +154,9 @@ function SoloSetup({ onStart, onBack, onRules, preset }: { onStart: (s: Solo) =>
     try {
       const me = name.trim().slice(0, MAX_NAME_LENGTH) || 'You';
       const names = [...BOT_NAMES].sort(() => Math.random() - 0.5).slice(0, botCount);
-      const botPlayers = names.map((n, i) => ({ id: `bot${i + 1}`, name: n }));
+      const botPlayers = names.map((n, i) => ({ id: `bot${i + 1}`, name: n, bot: true as const }));
       // You sit at a random seat among the bots.
-      const seats = [...botPlayers];
+      const seats: GameState['players'] = [...botPlayers];
       seats.splice(Math.floor(Math.random() * count), 0, { id: YOU, name: me });
       const config = createConfig({
         playerCount: count,

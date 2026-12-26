@@ -9,12 +9,13 @@ import { createDeck, deckSuits } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { countTrickWins } from './metrics.ts';
 import { legalPlays, scoreForRound, trickWinnerIndex } from './rules.ts';
-import { DUEL_DIE, WILD_RULES } from './types.ts';
+import { COIN_SIDES, WILD_RULES } from './types.ts';
 import type { PlayerView } from './view.ts';
 import type {
   Action,
   Card,
   ActionResult,
+  CoinSide,
   EngineError,
   ErrorCode,
   GameConfig,
@@ -179,8 +180,8 @@ export function applyAction(state: GameState, action: Action): ActionResult {
       return placeBid(state, action.playerId, action.bid, action.sideBet ?? null);
     case 'play':
       return playCard(state, action.playerId, action.cardId);
-    case 'duelGuess':
-      return duelGuess(state, action.playerId, action.guess);
+    case 'callCoin':
+      return callCoin(state, action.playerId, action.side);
     case 'adjustBid':
       return adjustBid(state, action.playerId, action.target, action.delta);
     case 'skipAdjust':
@@ -340,19 +341,37 @@ function finishRound(s: GameState): void {
     s.phase = 'roundOver';
     return;
   }
-  // Teams: the best team total wins; tied teams send all their players to the dice duel.
+  // Teams: the best team total wins; tied teams send all their players to the coin.
   const totals = s.config.modifiers?.teams ? teamTotals(s) : null;
   const scoreOf = (seat: number) => (totals ? totals[teamOfSeat(seat, s.players.length)]! : (s.scores[s.players[seat]!.id] ?? 0));
   const best = Math.max(...s.players.map((_, seat) => scoreOf(seat)));
-  const tied = s.players.filter((_, seat) => scoreOf(seat) === best).map((p) => p.id);
+  const leaders = s.players.filter((_, seat) => scoreOf(seat) === best);
+  const tied = [...leaders.filter((p) => !p.bot), ...leaders.filter((p) => p.bot)].map((p) => p.id);
   const tiedSides = totals ? totals.filter((t) => t === best).length : tied.length;
   if (tiedSides < 2) {
     s.phase = 'gameOver';
     return;
   }
-  s.duel = { players: tied, order: tied, guesses: {}, rolls: [], winner: null };
-  s.phase = 'duel';
-  s.turnIndex = seatOf(s, tied[0] as PlayerId);
+  Object.assign(s, withDuel(s, tied));
+}
+
+/** This table, where these players toss the coin for it. */
+export function withDuel(s: GameState, players: PlayerId[]): GameState {
+  const halves = halvesOf(s, players, 0);
+  return { ...s, phase: 'duel', duel: { players, ...halves, tosses: [], winner: null }, turnIndex: seatOf(s, halves.callers[0]!) };
+}
+
+/**
+ * Who stands with whom at the next toss. Two just face each other. More are split by lot into two halves (of an odd number one is
+ * smaller), and the half of the first in the list calls. The players of a team always stand together.
+ */
+function halvesOf(s: GameState, left: readonly PlayerId[], tosses: number): { callers: PlayerId[]; others: PlayerId[] } {
+  const team = (id: PlayerId) => teamOfSeat(seatOf(s, id), s.players.length);
+  const sides: PlayerId[][] = s.config.modifiers?.teams && left.length > 2 ? [...new Set(left.map(team))].map((t) => left.filter((id) => team(id) === t)) : left.map((id) => [id]);
+  const lots = sides.length > 2 ? shuffle(sides, createRng(roundSeed(roundSeed(s.seed, 0x1075), tosses + 1))) : sides;
+  const half = new Set(lots.slice(0, Math.floor(lots.length / 2)).flat());
+  const [a, b] = [left.filter((id) => half.has(id)), left.filter((id) => !half.has(id))];
+  return half.has(left[0]!) ? { callers: a, others: b } : { callers: b, others: a };
 }
 
 /**
@@ -391,36 +410,27 @@ export function winningTeam(state: GameState): number | null {
   return totals.indexOf(Math.max(...totals));
 }
 
-function duelGuess(state: GameState, playerId: PlayerId, guess: unknown): ActionResult {
-  if (state.phase !== 'duel' || !state.duel) return fail('WRONG_PHASE', 'there is no dice duel');
+function callCoin(state: GameState, playerId: PlayerId, call: unknown): ActionResult {
+  if (state.phase !== 'duel' || !state.duel) return fail('WRONG_PHASE', 'there is no coin to call');
   const err = checkTurn(state, playerId);
   if (err) return { ok: false, error: err };
-  if (typeof guess !== 'number' || !Number.isInteger(guess) || guess < 1 || guess > DUEL_DIE) {
-    return fail('INVALID_GUESS', `guess a whole number from 1 to ${DUEL_DIE}`);
-  }
-  if (Object.values(state.duel.guesses).includes(guess)) return fail('GUESS_TAKEN', `${guess} is already taken`);
+  if (!COIN_SIDES.includes(call as CoinSide)) return fail('INVALID_CALL', 'call crown or cap');
 
   const s = clone(state);
   const duel = s.duel as NonNullable<GameState['duel']>;
-  duel.guesses[playerId] = guess;
-  const done = Object.keys(duel.guesses).length;
-  if (done < duel.order.length) {
-    s.turnIndex = seatOf(s, duel.order[done] as PlayerId);
-    return { ok: true, state: s };
-  }
-
-  // Everyone has guessed: roll. The die uses its own stream, so the deals stay unchanged.
-  const result = Math.floor(createRng(roundSeed(roundSeed(s.seed, 0xd1ce), duel.rolls.length + 1))() * DUEL_DIE) + 1;
-  const winner = duel.order.find((id) => duel.guesses[id] === result) ?? null;
-  duel.rolls.push({ guesses: duel.guesses, result, winner });
-  duel.guesses = {};
-  if (winner) {
-    duel.winner = winner;
+  const { callers, others } = duel;
+  // The coin has a stream of its own, so the deals stay as they are.
+  const result = COIN_SIDES[createRng(roundSeed(roundSeed(s.seed, 0xc014), duel.tosses.length + 1))() < 0.5 ? 0 : 1]!;
+  duel.tosses.push({ callers, others, call: call as CoinSide, result });
+  const left = call === result ? callers : others;
+  // One player, or one team, is left.
+  if (left.length === 1 || (s.config.modifiers?.teams && new Set(left.map((id) => teamOfSeat(seatOf(s, id), s.players.length))).size === 1)) {
+    Object.assign(duel, { callers: [], others: [], winner: left[0]! });
     s.phase = 'gameOver';
     return { ok: true, state: s };
   }
-  duel.order = [...duel.order.slice(1), duel.order[0] as PlayerId];
-  s.turnIndex = seatOf(s, duel.order[0] as PlayerId);
+  Object.assign(duel, halvesOf(s, left, duel.tosses.length));
+  s.turnIndex = seatOf(s, duel.callers[0]!);
   return { ok: true, state: s };
 }
 

@@ -484,7 +484,7 @@ public sealed unsafe class App {
                     case "date": app.Today = () => what; break;
                     case "copied": if (!copied.StartsWith(what, StringComparison.Ordinal)) throw new InvalidOperationException($"copied was \"{copied}\""); Console.WriteLine($"copied: {copied}"); break;
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
-                    case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats)])); Step(); break;
+                    case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats).OrderBy(s => t.Game.Players[s].Bot)])); Step(); break;
                     case "show": Show(what); break;
                     case "memory": Memory(); break;
                     case "record": app.Sound.Record(what.Length > 0); tape = what; break;
@@ -528,7 +528,7 @@ public sealed unsafe class App {
         /// <summary>Your move as a bot would make it; if it isn't your turn, some time passes.</summary>
         void Act(Level level, int i) {
             var v = new View(((Table)app.screen).Game, ((Table)app.screen).Me);
-            var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Guess m => $"pick:{m.Number}", Move m => "sword:none", _ => "" };
+            var id = Bot.Choose(v, level, new Rng((uint)i).Next) switch { Move.Play m => $"card:{m.Card}", Move.Bid m => $"bid:{m.Tricks}", Move.ChooseTrump m => $"suit:{m.Suit}", Move.Call m => $"call:{m.Side}", Move m => "sword:none", _ => "" };
             if (id != "" && Find(id) is { } b) Click(b); else Step(2);
         }
         /// <summary>Plays the lesson at the table as the Jester asks, with the mouse, up to its last button.</summary>

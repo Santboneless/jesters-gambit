@@ -14,8 +14,8 @@
 
 import { createDeck, deckSuits } from './deck.ts';
 import { legalPlays, ledSuit, trickWinnerIndex } from './rules.ts';
-import type { Card, GameState, PlayedCard, PlayerId, SideBet, Suit } from './types.ts';
-import { DUEL_DIE } from './types.ts';
+import type { Card, CoinSide, GameState, PlayedCard, PlayerId, SideBet, Suit } from './types.ts';
+import { COIN_SIDES } from './types.ts';
 import { ownShift, scoreSideBet, viewAdjustError as adjustRefused } from './game.ts';
 import { Imagined } from './sim.ts';
 import type { Utility } from './sim.ts';
@@ -29,7 +29,7 @@ export type BotMove =
   | { type: 'chooseTrump'; suit: Suit }
   | { type: 'bid'; bid: number; sideBet?: SideBet }
   | { type: 'play'; cardId: string }
-  | { type: 'duelGuess'; guess: number }
+  | { type: 'callCoin'; side: CoinSide }
   | { type: 'adjustBid'; target: PlayerId; delta: number }
   | { type: 'skipAdjust' };
 
@@ -88,12 +88,8 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
     }
     case 'adjustBids':
       return chooseAdjust(view, level, ctx, rng, opts.persona ?? {});
-    case 'duel': {
-      // Pure luck: any free number.
-      const taken = new Set(Object.values(view.duel?.guesses ?? {}));
-      const free = Array.from({ length: DUEL_DIE }, (_, i) => i + 1).filter((g) => !taken.has(g));
-      return { type: 'duelGuess', guess: free[Math.floor(rng() * free.length)] as number };
-    }
+    case 'duel':
+      return { type: 'callCoin', side: COIN_SIDES[rng() < 0.5 ? 0 : 1]! }; // pure luck
     default:
       return null;
   }

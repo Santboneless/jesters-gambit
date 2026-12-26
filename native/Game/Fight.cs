@@ -11,13 +11,13 @@ public sealed class Fight {
     public Badge[] Badges { get; private set; } = [];
     readonly App app;
     Battle state;
-    /// <summary>A draw: you and the boss roll for it.</summary>
-    public bool Dicing { get; private set; }
+    /// <summary>A draw: you and the boss toss the coin for it.</summary>
+    public bool Drawn { get; private set; }
     public bool Over => state.Won is not null;
     public bool Won => state.Won == true;
     public string Title => TitleOf(Boss, Level);
     public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
-    public bool Diced => Dicing && Over;
+    public bool Tossed => Drawn && Over;
     public int Stars => state.Stars;
     bool written;
 
@@ -48,8 +48,8 @@ public sealed class Fight {
 
     public void Update(Table t) {
         var g = t.Game;
-        state = new(Boss, g.Players, g.History, Dicing ? g.Duel?.Winner : null);
-        if (state.Draw && !Dicing && t.Settled) { Dicing = true; t.Swap(Battle.Dice(g)); return; }
+        state = new(Boss, g.Players, g.History, Drawn ? g.Duel?.Winner : null);
+        if (state.Draw && !Drawn && t.Settled) { Drawn = true; t.Swap(Battle.Toss(g)); return; }
         if (Over && !written) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
         double now = app.Ui.Now;
         if (t.Settled && g.History.Count > shown) {
@@ -60,7 +60,7 @@ public sealed class Fight {
             if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
             Speak(Remark(before, seen, g.History[^1], g.Players), now + 250);
         }
-        if (Diced && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 1500); }
+        if (Tossed && t.Decided && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 250); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;
         if (since < 0) return;

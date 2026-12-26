@@ -3,7 +3,7 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { applyAction, applyExtremeAction, createConfig, createExtremeConfig, createExtremeGame, createGame, currentPlayerId, extremeCurrentPlayer, legalPlaysInState } from '@wizard/game-engine';
+import { applyAction, applyExtremeAction, createConfig, createExtremeConfig, createExtremeGame, createGame, currentPlayerId, extremeCurrentPlayer, legalPlaysInState, withDuel } from '@wizard/game-engine';
 import type { Action, ConfigOptions, ExtremeState, GameState } from '@wizard/game-engine';
 import { DEFAULT_SETTINGS } from '@wizard/shared-types';
 import { startServer } from './server.ts';
@@ -148,23 +148,42 @@ for (const [w, h] of [[844, 390], [667, 331], [568, 320], [1280, 585]] as const)
   });
 }
 
-for (const [w, h] of [[1366, 768], [1366, 625], [1920, 950], [1024, 700]] as const) {
-  for (const tied of [2, 12]) {
-    test(`the dice duel at ${w} x ${h} between ${tied}: one panel without an empty half, all numbers in sight`, w === 1366 && h === 625 && tied === 2 ? { tag: '@quick' } : {}, async ({ browser }) => {
-      const s = played({ playerCount: tied === 2 ? 4 : 12, rounds: 2 }, (x) => x.phase === 'gameOver' || x.phase === 'duel');
-      const players = s.players.slice(0, tied).map((p) => p.id);
+for (const [w, h, ties] of [
+  [1366, 768, [12]], [1366, 625, [2, 12, 'teams']], [1920, 950, [2]], [1024, 700, [12]], [844, 390, ['teams']], [667, 331, [2, 12]], [390, 844, ['teams']], [320, 568, [2, 12]],
+] as const) {
+  for (const tied of ties) {
+    test(`the coin toss at ${w} x ${h} between ${tied}: every name in its place, and quickly over`, w === 1366 && h === 625 && tied === 2 ? { tag: '@quick' } : {}, async ({ browser }) => {
+      const teams = tied === 'teams';
+      let s = played({ playerCount: tied === 2 ? 4 : 12, rounds: 2, ...(teams ? { modifiers: { teams: true } } : {}) }, (x) => x.phase === 'gameOver' || x.phase === 'duel');
+      const players = s.players.slice(0, tied === 2 ? 2 : 12).map((p) => p.id);
       for (const p of s.players) s.scores[p.id] = s.history.at(-1)!.totals[p.id] = players.includes(p.id) ? 60 : 10;
-      Object.assign(s, { phase: 'duel', turnIndex: 0, duel: { players, order: players, guesses: {}, rolls: [], winner: null } } satisfies Partial<GameState>);
+      s = withDuel(s, players);
       const page = await sit(browser, s, [w, h]);
-      const [[panel], [question], [duel]] = [await boxes(page, '.action-main'), await boxes(page, '.action-main > h2'), await boxes(page, '.duel')];
-      expect(question!.bottom).toBeLessThanOrEqual(duel!.y + 1);
-      // The dice, the names and the numbers stand in the middle of the panel.
-      expect(Math.abs((duel!.x + duel!.right) / 2 - (panel!.x + panel!.right) / 2)).toBeLessThan(3);
-      expect((panel!.right - panel!.x) - (duel!.right - duel!.x)).toBeLessThan(80);
-      const picks = page.locator('.duel-picks button');
-      await expect(picks).toHaveCount(20);
-      for (const b of await picks.all()) await expect(b).toBeInViewport({ ratio: 1 });
-      await expect(page.locator('.duel-guesses li').first()).toBeInViewport({ ratio: 1 });
+      const calls = page.locator('.coin-calls button');
+      await expect(calls).toHaveText(['Crown', 'Cap']);
+      for (const b of await calls.all()) await expect(b).toBeInViewport({ ratio: 0.995 });
+      await expect(page.locator('.coin-title')).toBeInViewport({ ratio: 0.995 });
+      await expect(page.locator('.coin-half li')).toHaveCount(players.length);
+      // No name leaves the stage, lies on the table with the coin, or on what is said above and below it; long ones get shorter.
+      for (const long of [false, true]) {
+        expect(await page.evaluate((long) => {
+          const names = [...document.querySelectorAll<HTMLElement>('.coin-half li')];
+          if (long) for (const n of names) n.textContent = 'Nell the Necromancer';
+          const [stage, ...rest] = ['.coin-stage', '.coin-title', '.coin-table', '.coin-news', '.coin-calls'].map((q) => document.querySelector(q)!.getBoundingClientRect()) as [DOMRect, ...DOMRect[]];
+          const over = (a: DOMRect, b: DOMRect) => Math.min(a.right, b.right) - Math.max(a.left, b.left) > 1 && Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top) > 1;
+          return names.filter((n) => { const r = n.getBoundingClientRect(); return r.left < stage.left - 1 || r.right > stage.right + 1 || rest.some((x) => over(r, x)); }).map((n) => n.textContent);
+        }, long)).toEqual([]);
+      }
+      const [[stage], [table]] = [await boxes(page, '.coin-stage'), await boxes(page, '.coin-table')];
+      expect(Math.abs((table!.x + table!.right) / 2 - (stage!.x + stage!.right) / 2)).toBeLessThan(3);
+      // One toss halves them: twelve need four at most. Whoever is out has nothing to call any more.
+      const over = page.locator('.ribbon', { hasText: 'Game over' });
+      await expect(async () => {
+        await calls.first().click({ timeout: 200 }).catch(() => {});
+        await expect(over).toBeVisible({ timeout: 100 });
+      }).toPass({ timeout: 45_000, intervals: [50] });
+      await expect(over).toContainText('after a coin toss');
+      await expect(page.locator('.coin-stage')).toHaveCount(0);
     });
   }
 }

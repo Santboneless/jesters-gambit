@@ -59,10 +59,12 @@ static class RuleTests {
             g = New(mods: Mods.SideBets);
             Refused(g, g.Turn!.Value, new Move.Bid(0, new(g.Turn.Value, 0)), "another player");
         }),
-        ("a number is guessed only once", () => {
-            var g = New().WithDuel(0, 2).Apply(0, new Move.Guess(7));
-            Refused(g, 2, new Move.Guess(7), "already taken");
-            Refused(g, 2, new Move.Guess(21), "1 to 20");
+        ("a tie of two is one toss, and only the first of them calls", () => {
+            var g = New().WithDuel(0, 2);
+            Refused(g, 2, new Move.Call(CoinSide.Crown), "not your turn");
+            var (crown, cap) = (g.Apply(0, new Move.Call(CoinSide.Crown)), g.Apply(0, new Move.Call(CoinSide.Cap)));
+            That(crown.Phase == Phase.GameOver && cap.Phase == Phase.GameOver && crown.Winner != cap.Winner, "one toss, and the call counts");
+            That(crown.Duel!.Tosses[0].Result == cap.Duel!.Tosses[0].Result, "the coin falls as it falls");
         }),
         ("a move never changes the table before it", () => {
             var g = Until(New(mods: Mods.Chaos | Mods.DoubleEdge | Mods.HalfBlind | Mods.SideBets), x => x.Phase == Phase.Playing && x.Round == 5);

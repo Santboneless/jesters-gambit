@@ -73,10 +73,9 @@ const move = (mgr: RoomManager, cs: FakeClient[]): boolean => {
   const c = cs.find((x) => x.view.currentPlayer === x.me);
   if (!c) return false;
   const v = c.view;
-  const free = [1, 2, 3, 4, 5, 6].find((g) => !Object.values(v.duel?.guesses ?? {}).includes(g))!;
   const action = v.phase === 'chooseTrump' ? { type: 'chooseTrump', suit: 'hearts' }
     : v.phase === 'bidding' ? { type: 'bid', bid: 0 }
-    : v.phase === 'duel' ? { type: 'duelGuess', guess: free }
+    : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' }
     : { type: 'play', cardId: v.legalCardIds[0]! };
   mgr.handle(c, { t: 'action', actionId: `r${++aid}`, action });
   return true;
@@ -105,7 +104,7 @@ describe('Elo ratings', () => {
     assert.deepEqual(rate([{ rating: 1200, games: 0, place: 1 }, { rating: 1200, games: 10, place: 2 }]), [1220, 1188]);
     assert.equal(rate([{ rating: MIN_RATING, games: 0, place: 2 }, { rating: MIN_RATING, games: 0, place: 1 }])[0], MIN_RATING);
   });
-  test('places: by score, the dice duel breaks the tie for first, and whoever left is behind everybody', () => {
+  test('places: by score, the coin breaks the tie for first, and whoever left is behind everybody', () => {
     const at = (rows: [string, number, boolean?][], first: string | null) => Object.fromEntries(places(rows.map(([id, score, absent = false]) => ({ id, score, absent })), first));
     assert.deepEqual(at([['a', 50], ['b', 90], ['c', 50], ['d', -10]], 'b'), { a: 2, b: 1, c: 2, d: 4 });
     assert.deepEqual(at([['a', 90], ['b', 90], ['c', 10]], 'b'), { a: 2, b: 1, c: 3 });

@@ -1,0 +1,67 @@
+/* The stage the coin is tossed on (cointoss.tsx, D-161). --px: how large one of the coin's pixels is, measured there. */
+.coin-face { display: block; width: 56px; height: 56px; image-rendering: pixelated; }
+.coin-sides { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px 36px; font-weight: 700; } .coin-sides > span { display: inline-flex; align-items: center; gap: 10px; }
+.coin-stage {
+  --px: 3px; --light: #fff2cf; --ground: #120c18;
+  position: relative; isolation: isolate; overflow: clip; display: grid; grid-template-rows: auto minmax(0, 1fr) auto auto; justify-items: center; gap: clamp(4px, 1.4cqh, 14px); padding: clamp(8px, 2.6cqh, 28px) 12px clamp(8px, 3cqh, 30px);
+  color: var(--light); background: radial-gradient(ellipse 60% 62% at 50% 62%, #4a3142 0, #2a1b2c 46%, var(--ground) 100%); cursor: default;
+}
+.coin-title { margin: 0; font-size: clamp(20px, 5.4cqh, 42px); line-height: 1.1; letter-spacing: 0.03em; text-align: center; color: var(--light); text-shadow: 0 3px 0 var(--ground); z-index: 0; }
+.coin-row { width: 100%; min-height: 0; display: grid; grid-template-columns: minmax(0, 300px) calc(150 * var(--px)) minmax(0, 300px); justify-content: center; align-items: end; column-gap: 8px; }
+/* The coin flies as high as it likes, over the title, but its table is always here. */
+.coin-air { position: relative; align-self: end; height: calc(60 * var(--px)); margin-bottom: calc(8 * var(--px)); z-index: 1; pointer-events: none; }
+.coin-air canvas { position: absolute; left: 50%; bottom: 0; width: calc(132 * var(--px)); height: calc(168 * var(--px)); margin-left: calc(-66 * var(--px)); image-rendering: pixelated; }
+.coin-table { position: absolute; left: 50%; bottom: calc(-8 * var(--px)); width: calc(150 * var(--px)); height: calc(34 * var(--px)); max-width: none; margin-left: calc(-75 * var(--px)); image-rendering: pixelated; }
+.coin-half { position: relative; z-index: 2; min-width: 0; max-height: 100%; display: grid; justify-items: center; align-content: center; gap: clamp(2px, 1.2cqh, 12px); transition: opacity 0.18s, transform 0.18s; }
+.coin-stage.tossed .coin-half { opacity: 0.62; }
+.coin-stage.tossed .coin-half.near { opacity: 1; transform: scale(1.06); }
+.coin-half.won { transform: scale(1.1); }
+.coin-half.lost { opacity: 0.34; }
+.coin-side { display: grid; justify-items: center; gap: 2px; font-size: clamp(14px, 2.7cqh, 20px); min-height: calc(56px + 1.3em); align-content: end; }
+.coin-side i { display: grid; place-items: center; width: 56px; height: 56px; border: 3px dashed #8b7560; border-radius: 50%; font: inherit; font-size: 26px; color: #c8bb9b; }
+.coin-side i::after { content: ''; }
+.coin-half ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px 18px; min-width: 0; max-width: 100%; font-size: clamp(17px, 4.4cqh, 32px); font-weight: 700; line-height: 1.15; text-align: center; }
+.coin-half ul.many { grid-template-columns: repeat(2, minmax(0, auto)); font-size: clamp(14px, 3cqh, 21px); }
+.coin-half li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coin-half.won li { color: #ffd95e; }
+.coin-half.lost li { text-decoration: line-through; text-decoration-thickness: 2px; }
+.coin-news { margin: 0; min-height: 1.3em; font-size: clamp(16px, 3.7cqh, 26px); font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 2px 0 var(--ground); }
+.coin-calls { min-height: 54px; align-items: center; gap: 14px; }
+.coin-calls > button { display: inline-flex; align-items: center; justify-content: center; gap: 10px; min-height: 48px; padding-inline: 20px; font-size: clamp(18px, 3.4cqh, 24px); }
+.coin-calls .coin-face { width: 40px; height: 40px; margin-block: -2px; image-rendering: auto; }
+
+/* A draw: over the whole table, the bar at the top stays. */
+.coin-stage.draw { position: absolute; inset: calc(-0.6 * var(--sp-2)) -7px -7px; grid-column: 1 / -1; grid-row: 2 / -1; z-index: calc(var(--z-overlay) + 2); container-type: size; animation: coin-in 0.28s ease-out; }
+@keyframes coin-in { from { opacity: 0; } }
+
+/* Double or nothing: over everything. */
+.modal-backdrop:has(> .coin-bet) { padding: 0; background: var(--ink); }
+.modal.coin-bet { zoom: 1; width: 100%; height: 100%; max-height: none; padding: 0; gap: 0; border: none; box-shadow: none; background: none; overflow: hidden; container-type: size; }
+.coin-stage.bet { height: 100%; }
+.coin-stage.bet .coin-title { font-size: clamp(24px, 8cqh, 62px); }
+.coin-stage.bet.fell .coin-title { animation: coin-stamp 0.34s cubic-bezier(0.2, 1.7, 0.5, 1); }
+.coin-stage.good .coin-title { color: #8fe08a; } .coin-stage.bad .coin-title { color: #ff8b6e; }
+@keyframes coin-stamp { from { transform: scale(1.7); opacity: 0; } }
+.bet-who { display: grid; place-items: center; width: 17cqh; height: 17cqh; min-width: 52px; min-height: 52px; background: #1c111f; border: 4px solid #0b0710; outline: 2px solid #8b5a2b; }
+.bet-who img { width: 100%; height: 100%; object-fit: contain; image-rendering: pixelated; }
+.bet-sum { font-size: clamp(34px, 13cqh, 100px); line-height: 1; text-shadow: 0 4px 0 var(--ground); }
+.bet-sum.good { color: #8fe08a; } .bet-sum.bad { color: #ff8b6e; }
+.bet-life { font-size: clamp(15px, 3.4cqh, 26px); line-height: 1.15; text-align: center; }
+.bet-side { display: flex; align-items: center; gap: 8px; font-size: clamp(15px, 3cqh, 22px); font-weight: 700; }
+.bet-side .coin-face { width: 28px; height: 28px; image-rendering: auto; }
+/* The edges close in with every beat of the heart. */
+.coin-dread { position: absolute; inset: 0; z-index: -1; opacity: 0.25; pointer-events: none; background: radial-gradient(ellipse 72% 78% at 50% 56%, transparent 52%, #7d1420 118%); }
+.coin-stage.good .coin-dread { display: none; }
+/* Little room: everything a size smaller. */
+@container (max-height: 300px) {
+  .coin-side { font-size: 13px; min-height: 0; gap: 0; } .coin-side .coin-face, .coin-side i { width: 38px; height: 38px; }
+  .coin-half ul { font-size: 16px; } .coin-half ul.many { font-size: 13px; gap: 0 10px; }
+  .coin-title { font-size: 18px; } .coin-news { font-size: 15px; }
+  .coin-calls { min-height: 42px; } .coin-calls > button { min-height: 40px; padding-block: 2px; font-size: 17px; } .coin-calls .coin-face { width: 30px; height: 30px; }
+}
+/* Higher than wide: the two sides stand above the coin. */
+@container (max-aspect-ratio: 1/1) {
+  .coin-row { grid-template: minmax(0, auto) auto / minmax(0, 1fr) minmax(0, 1fr); gap: 10px; }
+  .coin-row > .coin-half { grid-row: 1; } .coin-row > .coin-air { grid-area: 2 / 1 / auto / span 2; width: calc(150 * var(--px)); justify-self: center; }
+}
+@media (prefers-reduced-motion: reduce) { .coin-stage.draw, .coin-stage.bet.fell .coin-title { animation: none; } .coin-half { transition: none; } }

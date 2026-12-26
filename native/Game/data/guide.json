@@ -209,12 +209,15 @@
     },
     {
      "id": "ties",
-     "name": "Ties: the dice duel",
-     "title": "Ties: the dice duel",
+     "name": "Ties: the coin toss",
+     "title": "Ties: the coin toss",
      "lessons": [],
      "blocks": [
       {
-       "p": "If two or more players share the highest total at the end, they settle it with a {b 20-sided die}. One after another they each pick a different number from 1 to 20, then the die is rolled: the player whose number comes up {b wins the game}. Nobody picked it? Everyone picks again, and the first to pick changes every roll."
+       "p": "If two players share the highest total at the end, a {b coin} decides. One of them calls {b crown} or {b cap} (you, if the other is a bot), the other has the other side, and one toss settles it."
+      },
+      {
+       "p": "More than two? They stand in {b two halves}, drawn by lot. One of them calls for their half, and the half that is wrong is out. So it goes on until one is left. The players of a team always stand together."
       }
      ]
     },
@@ -401,7 +404,7 @@
       },
       {"table":[["Players","Teams"],["4","seats 1 & 3, 2 & 4"],["6","1 & 4, 2 & 5, 3 & 6"]],"head":true},
       {
-       "p": "Example: Ana 120 and Cleo 40 make Team A 160; Ben 90 and Dan 80 make Team B 170. Team B wins, even though Ana has the best score. A tie between teams goes to the dice duel, with all players of the tied teams.",
+       "p": "Example: Ana 120 and Cleo 40 make Team A 160; Ben 90 and Dan 80 make Team B 170. Team B wins, even though Ana has the best score. A tie between teams is settled by a coin toss, with all players of the tied teams.",
        "quiet": true
       }
      ]

@@ -54,22 +54,22 @@
   .arena .xseat .xseat-seals .xmagician { font-size: 11px; padding: 0 4px; }
 
   /* ---- your row: turn wheel, plate, card, words ---- */
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar {
+  .table.game:not(.coach-end) > .actionbar.actionbar {
     min-height: var(--row-h); margin-bottom: 5px; padding: 0; align-content: end; pointer-events: none;
     grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), 1fr); gap: 0;
   }
   .actionbar.actionbar > .wheel-slot { grid-column: 1; grid-row: 1; align-self: center; height: calc(74px * var(--t)); overflow: hidden; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main {
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main {
     grid-column: 2; grid-row: 1; align-self: center; justify-self: start; width: fit-content; margin-left: var(--me-w); max-width: calc(100% - var(--me-w)); max-height: none;
     padding: calc(3px * var(--t)) calc(12px * var(--t)); gap: calc(3px * var(--t)) calc(14px * var(--t)); justify-content: flex-start; text-align: left; pointer-events: auto;
   }
-  .table.game.no-trick:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
+  .table.game.no-trick:not(.coach-end) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
   /* A panel has the whole width. It grows upwards, over the table: while it is there, no cards lie on it. */
-  .table.game:not(.coach-end, .has-duel) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
+  .table.game:not(.coach-end) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
     grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center;
   }
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
+  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
+  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
   .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .wheel-slot { visibility: hidden; }
   /* Sealed Fate: what the others have must stay in sight above the question. So the pool stands beside it, and all of it lies as low as it can. */
   .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { flex-flow: row wrap; align-items: center; gap: calc(3px * var(--t)) 16px; }
@@ -148,16 +148,16 @@
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 16px; }
   .action-main > :is(h2, .follow-note) { min-height: 0; }
   .follow-note { font-size: 14px; padding-block: 1px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
   .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
   /* The bids share their line with the question, which stays in sight: two short lines, even over only two bids. */
   .bids-wait { width: max(100%, 108px); padding: 2px 4px 3px; font-size: 13px; line-height: 1.1; text-wrap: balance; }
   /* The bids stand beside the question, and the panel has the rest. */
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
-  .table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
+  .table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
+  .table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
+  .table.game:not(.has-coach) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
   .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
   .side-bet .sb-row { grid-column: 2; }
@@ -208,7 +208,7 @@
   .many-players .overlay-panel .summary { font-size: 12.5px; }
   .many-players .overlay-panel .summary :is(th, td) { line-height: 1.1; padding-block: 0; border-bottom-width: 1px; }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
   .follow-note { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding-inline: 6px; }
   .prompt p.coach-say { font-size: 14px; line-height: 1.2; padding: 3px 9px; }
   .coach-face { width: 40px; height: 40px; }

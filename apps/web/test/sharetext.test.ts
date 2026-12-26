@@ -11,11 +11,10 @@ function finished(date: string): GameState {
   let d = newDaily(date, 'Ana');
   while (d.game.phase !== 'gameOver') {
     const v = getPlayerView(d.game, YOU);
-    const taken = Object.values(v.duel?.guesses ?? {});
     const next = nextStep(d);
     if (next) { d = next; continue; }
     const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.handSize / 4) }
-      : v.phase === 'duel' ? { type: 'duelGuess', guess: [1, 2, 3, 4].find((n) => !taken.includes(n))! }
+      : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' }
       : { type: 'play', cardId: v.legalCardIds[0]! });
     assert.ok(r.ok);
     d = r.daily;
@@ -71,14 +70,14 @@ describe('the text', () => {
   });
 });
 
-test('the place: shared with equal points, and first or second after a dice duel', () => {
+test('the place: shared with equal points, and first or second after a coin toss', () => {
   assert.equal(placeOf(scored(50, 40, 30, -10)), 1);
   assert.equal(placeOf(scored(30, 40, 50, -10)), 3);
   assert.equal(placeOf(scored(-20, 40, 50, -10)), 4);
   assert.equal(placeOf(scored(30, 30, 50, 30)), 2);
   const game = finished('2027-02-04');
   const duel = game.duel!;
-  assert.ok(duel.players.includes(YOU), 'this day no longer ends in a dice duel with you: pick another one');
+  assert.ok(duel.players.includes(YOU), 'this day no longer ends in a coin toss with you: pick another one');
   assert.equal(placeOf({ ...game, duel: { ...duel, winner: YOU } }), 1);
   assert.equal(placeOf({ ...game, duel: { ...duel, winner: duel.players.find((p) => p !== YOU)! } }), 2);
 });

@@ -23,7 +23,7 @@ describe('boss battles', () => {
     assert.equal(b.blows.length, 1);
     assert.equal(battleStars(b), 3);
   });
-  test('if both fall in the same round it is a draw, and the dice duel decides', () => {
+  test('if both fall in the same round it is a draw, and the coin decides', () => {
     const boss = { ...bossById('goblin'), life: { you: 100, boss: 100 } };
     const history = [round(1, { you: 30, boss: -10 }), round(2, { you: 200, boss: 200 }), round(3, { you: 90, boss: 0 })];
     const b = battleState(boss, history);
@@ -32,21 +32,16 @@ describe('boss battles', () => {
     assert.equal(battleStars(battleState(boss, history, YOU_ID)), 1);
     assert.equal(battleState(boss, history, BOSS_ID).winner, 'boss');
   });
-  test('exactly even after the last round is a draw as well; the duel is between you and the boss, whatever the points say', () => {
+  test('exactly even after the last round is a draw as well; you and the boss toss for it once, whatever the points say, and you call', () => {
     const boss = { ...bossById('goblin'), rounds: 1, life: { you: 100, boss: 200 } };
     assert.equal(battleState(boss, [round(1, { you: 40, boss: 20 })]).draw, true);
-    let s = battleDuel({ ...createBattle(boss, 'Sam', 5), phase: 'roundOver' });
-    const rng = createRng(3);
-    let rolls = 0;
-    while (s.phase === 'duel') {
-      const id = currentPlayerId(s)!;
-      assert.ok(id === YOU_ID || id === BOSS_ID);
-      const r = applyAction(s, { ...chooseBotMove(getPlayerView(s, id), 'easy', { rng })!, playerId: id });
-      assert.ok(r.ok);
-      s = r.state;
-      assert.ok(++rolls < 2000);
-    }
-    assert.ok(s.duel!.winner === YOU_ID || s.duel!.winner === BOSS_ID);
+    const s = battleDuel({ ...createBattle(boss, 'Sam', 5), phase: 'roundOver' });
+    assert.equal(currentPlayerId(s), YOU_ID);
+    const r = applyAction(s, { type: 'callCoin', playerId: YOU_ID, side: 'crown' });
+    assert.ok(r.ok);
+    const { state } = r;
+    assert.equal(state.phase, 'gameOver');
+    assert.equal(state.duel!.winner, state.duel!.tosses[0]!.result === 'crown' ? YOU_ID : BOSS_ID);
   });
   test('the Sorcerer rises once, with 60% of his life; after that every blow counts one and a half times', () => {
     const wizard = { ...bossById('wizard'), life: { you: 500, boss: 100 } };

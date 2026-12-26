@@ -56,7 +56,7 @@ async function autoplay(page: Page, untilRound = 99) {
     w.__auto = window.setInterval(() => {
       if (Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1] ?? 0) >= stopAt) return clearInterval(w.__auto);
       const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-      const next = pick('.next-round-btn') ?? pick('.duel-picks button');
+      const next = pick('.next-round-btn') ?? pick('.coin-calls button');
       if (next) return next.click();
       const bet = document.querySelector('.side-bet .num') ? null : pick('.side-bet .sb-btn:nth-child(2)');
       if (bet) return bet.click();

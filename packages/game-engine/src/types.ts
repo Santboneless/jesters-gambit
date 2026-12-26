@@ -19,7 +19,8 @@ export type Card = NumberCard | WizardCard | JesterCard;
 
 export type PlayerId = string;
 
-export type Player = { id: PlayerId; name: string };
+/** `bot`: nobody sits there. The rules ask only for one thing: in a tie, people call the coin before bots do (D-161). */
+export type Player = { id: PlayerId; name: string; bot?: true };
 
 export type GameMode = 'original' | 'expanded';
 
@@ -155,24 +156,24 @@ export type RoundResult = {
   trickWins?: { wizard: number; trump: number; lead: number; jester: number };
 };
 
-/** Faces of the die used in the tie-break duel. */
-export const DUEL_DIE = 20;
+/** The two sides of the coin: a crown, and a fool's cap. */
+export const COIN_SIDES = ['crown', 'cap'] as const;
+export type CoinSide = (typeof COIN_SIDES)[number];
 
-/** One roll of the duel: the guesses before it, the number that came up, and who guessed it. */
-export type DuelRoll = { guesses: Record<PlayerId, number>; result: number; winner: PlayerId | null };
+/** One toss: who stood together, what the first of `callers` called for all of them, and how the coin fell. */
+export type Toss = { callers: PlayerId[]; others: PlayerId[]; call: CoinSide; result: CoinSide };
 
 /**
- * Tie-break for first place (RULES.md §8, D-021): the tied players each guess a different number,
- * then a d20 is rolled; whoever guessed it wins the game, otherwise everyone guesses again.
+ * Tie-break for first place (RULES.md §8, D-161): the tied players stand in two halves, one of them calls a side of the
+ * coin for theirs, and the half that is wrong is out, until one is left. Two players: one toss.
  */
 export type DuelState = {
-  /** The tied leaders, in seat order. */
+  /** The tied leaders: people before bots, and else in seat order. */
   players: PlayerId[];
-  /** Guessing order for the current roll; it rotates by one player every roll. */
-  order: PlayerId[];
-  /** Guesses for the current roll so far. Public: a taken number cannot be picked again. */
-  guesses: Record<PlayerId, number>;
-  rolls: DuelRoll[];
+  /** Whom the next toss is about. The first of the callers calls. Both are empty once it is decided. */
+  callers: PlayerId[];
+  others: PlayerId[];
+  tosses: Toss[];
   winner: PlayerId | null;
 };
 
@@ -225,7 +226,7 @@ export type Action =
   | { type: 'chooseTrump'; playerId: PlayerId; suit: Suit }
   | { type: 'bid'; playerId: PlayerId; bid: number; sideBet?: SideBet | null }
   | { type: 'play'; playerId: PlayerId; cardId: string }
-  | { type: 'duelGuess'; playerId: PlayerId; guess: number }
+  | { type: 'callCoin'; playerId: PlayerId; side: CoinSide }
   | { type: 'adjustBid'; playerId: PlayerId; target: PlayerId; delta: number }
   | { type: 'skipAdjust'; playerId: PlayerId }
   | { type: 'startNextRound' };
@@ -239,12 +240,11 @@ export type ErrorCode =
   | 'BID_SUM_FORBIDDEN'
   | 'CARD_NOT_IN_HAND'
   | 'MUST_FOLLOW_SUIT'
-  | 'INVALID_GUESS'
+  | 'INVALID_CALL'
   | 'INVALID_SIDE_BET'
   | 'INVALID_ADJUST'
   | 'INVALID_PREDICTION'
   | 'INVALID_SEAL'
-  | 'GUESS_TAKEN'
   | 'INVALID_ACTION';
 
 export type EngineError = { code: ErrorCode; message: string };
