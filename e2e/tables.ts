@@ -142,7 +142,7 @@ export async function show(page: Page, state: AnyState, { fresh = true, bots = t
   } };
   const game: ServerMessage = { t: 'game', view: isFate(state) ? getExtremeView(state, you) : getPlayerView(state, you), gameId: 'look', step: String(Math.random()), ...(state.phase === 'roundOver' ? { nextRoundInMs: 6000 } : {}) };
   await page.evaluate(async ([fresh, msgs]) => {
-    const push = (window as unknown as { __push: (m: unknown[]) => void }).__push;
+    const push = (window as unknown as { __push: (m: readonly unknown[]) => void }).__push;
     if (fresh) {
       push([{ t: 'game', view: null }]);
       await new Promise((r) => requestAnimationFrame(() => requestAnimationFrame(r)));
