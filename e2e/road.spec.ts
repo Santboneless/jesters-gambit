@@ -3,8 +3,8 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadView, sortHand } from '@wizard/game-engine';
-import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
+import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
+import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { NOTHING, atStake, battleOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
@@ -592,4 +592,69 @@ test('found again a keepsake counts again, and Nerine sings one of them to sleep
   await expect(table.locator('.trump-chip .trump-pic')).toHaveCount(0);
   await expect(table.locator('.power[data-id="vane"]')).toBeDisabled();
   await expect(table.locator('.power[data-id="sleeve"] .keep-many')).toHaveText('×2');
+});
+
+// The five bosses of the Road (TEST-22): what their page says is what happens at the table. The rules themselves, round by
+// round in thousands of fights: tools/balance/bossrules.ts.
+/** This boss, wherever it stands on this road. */
+const against = (id: BossId, level: RoadLevel, kit: KeepsakeId[], also: (run: Run) => boolean = () => true): Run => {
+  const at = (seed: number) => ready(seed, { bosses: Math.max(0, roadOrder(seed, level).indexOf(id)), kit, level });
+  return at(seedFor((seed) => roadOrder(seed, level).includes(id) && also(at(seed))));
+};
+const yours = (f: Fight) => currentPlayerId(f.game) === YOU_ID;
+
+test("the Giant's page says what a step of his costs at this place of the road, in both looks", async ({ browser }) => {
+  const run = against('giant', 'challenge', []);
+  const boss = bossOf(run)!;
+  expect(boss.might).toBeGreaterThan(1);
+  const cost = `costs you ${Math.round(10 * boss.stomps! * boss.might!) / 10} life`;
+  for (const look of ['medieval', 'clockwork']) {
+    const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, {}, look));
+    await expect(page.locator('.boss-about')).toContainText(`Every trick he wins ${cost}, whatever he bid.`);
+    await button(page, 'Fight').click();
+    await page.locator('.mod-badge').first().click();
+    await expect(page.locator('.tip-pop')).toContainText(cost);
+  }
+});
+
+test('against the Kraken five colours can be trump, and all of them are in sight, on a phone too', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['vane'];
+  // A round without a trump: then there are five to choose from.
+  const { run } = playOut(against('kraken', 'hard', kit, (r) => { const f = playOut(r, true, yours).end; return f.game.phase === 'bidding' && !f.game.trump.suit; }), true, yours).end;
+  for (const [width, height, touch] of [[844, 390, true], [667, 331, true], [1366, 625, false]] as const) {
+    const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width, height }, hasTouch: touch, isMobile: touch }));
+    await page.locator('.power[data-id="vane"]').click();
+    const colours = page.locator('.ask-suits button');
+    await expect(colours).toHaveText(['Crimson', 'Gold', 'Verdant', 'Azure', 'Onyx'].map((name) => new RegExp(name)), { ignoreCase: true });
+    const dialog = page.locator('.modal.ask');
+    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+    for (const b of [...await colours.all(), button(page, 'Not now')]) await expect(b).toBeInViewport({ ratio: 1 });
+  }
+});
+
+test('which keepsake sleeps is said in words too, and the rule of the boss comes before a full bag', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'purse', 'soup', 'coat', 'net', 'herbs'];
+  const { run } = playOut(against('siren', 'challenge', kit), true, yours).end;
+  const name = keepsake(sleeping(openFight(run, 'You'))!).name;
+  const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }));
+  const asleep = page.getByRole('button', { name: `${name}, does nothing in this round`, exact: true });
+  await expect(asleep).toHaveCount(1);
+  await asleep.click();
+  await expect(page.locator('.tip-pop')).toContainText('Does nothing in this round');
+  expect(await page.locator('.tip-pop').evaluate((t) => t.scrollWidth - t.clientWidth)).toBeLessThanOrEqual(0);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Nerine: rules of this battle' }).click();
+  await expect(page.locator('.tip-pop h3')).toHaveText(['Boss rule: Lullaby', 'The Road: Nerine', 'What you carry']);
+  await expect(page.locator('.tip-pop').getByText('In every round her song puts one of your keepsakes to sleep.')).toBeInViewport({ ratio: 1 });
+});
+
+test('the words fit the table and the look: the fifth colour is called Onyx, and what the Magnet takes has not slept', async ({ browser }) => {
+  const kraken = against('kraken', 'hard', []);
+  const siren = playOut(against('siren', 'challenge', ['stone']), true, (f) => f.game.phase === 'roundOver').end;
+  for (const [look, words] of [['medieval', 'Whetstone slept through this round.'], ['clockwork', 'Whetstone was stuck to him in this round.']] as const) {
+    const before = await newPage(await profile(browser, { ...NOTHING, run: kraken }, 1, {}, look));
+    await expect(before.locator('.boss-about')).toContainText('the deck has a fifth colour, Onyx, which is black.');
+    const after = await newPage(await profile(browser, { ...NOTHING, run: siren.run }, 1, {}, look));
+    await expect(after.locator('.road-why')).toContainText(words);
+  }
 });

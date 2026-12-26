@@ -16,7 +16,7 @@ import { atStake, battleOf, begun, bossOf, canUse, candlesLeft, choose, choosing
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
-import { inCostume, say } from './art/theme.ts';
+import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
 import type { OpenRules } from './rules.tsx';
 import { ConfirmDialog } from './dialog.tsx';
@@ -44,10 +44,14 @@ function reopen(saved: Saved): Fight | null {
   return f;
 }
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
-/** As this look plays it. Its fire starts in another round here than in the story. */
+/** As this look plays it, with the numbers of this place: its fire starts in another round than in the story, and its steps hurt more further down the road. */
 function dressed(b: Boss): Boss {
   const c = inCostume(b);
-  return b.fierceFrom ? { ...c, twists: c.twists.map((t) => ({ ...t, text: t.text.replace(/From round \d+/, `From round ${b.fierceFrom}`) })) } : c;
+  const here = (text: string) => {
+    if (b.fierceFrom) return text.replace(/From round \d+/, `From round ${b.fierceFrom}`);
+    return b.stomps ? text.replace(/costs you \d+ life/, `costs you ${Math.round(10 * b.stomps * (b.might ?? 1)) / 10} life`) : text;
+  };
+  return { ...c, twists: c.twists.map((t) => ({ ...t, text: here(t.text) })) };
 }
 /** The further down the road, the harder they hit. */
 const harder = ({ name, might }: Boss): string | null => (might ? `This far down the road, what ${name} scores costs you ${might} times as much life.` : null);
@@ -322,7 +326,7 @@ function Result({ battle, boss, from, candle }: { battle: RoadBattle; boss: Boss
 /** What the boss's own rules had to do with it. */
 function Why({ blows: { bounced, stomped, asleep }, boss, fierce }: { blows: RoadBlows; boss: Boss; fierce: boolean }) {
   const said = [
-    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} slept through this round.`,
+    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} ${PACKS[chosenLook()]?.bosses?.[boss.id]?.slept ?? 'slept through this round'}.`,
     fierce && 'Every blow counted one and a half times, those of your keepsakes too.',
   ].filter(Boolean).join(' ');
   return said ? <p className="road-why"><b>{(boss.rises ? boss.twists.at(-1) : boss.twists[0])!.title}:</b> {said}</p> : null;
