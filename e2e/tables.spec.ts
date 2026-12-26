@@ -18,8 +18,8 @@ test.beforeEach(async ({}, info) => {
 });
 test.afterEach(() => server.stop());
 
-async function open(browser: Browser, viewport: { width: number; height: number }) {
-  const ctx = await browser.newContext({ viewport, hasTouch: true, isMobile: true, reducedMotion: 'reduce' });
+async function open(browser: Browser, viewport: { width: number; height: number }, touch = true) {
+  const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
   await ctx.addInitScript(() => {
     localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
     localStorage.setItem('jg-met-jester', '1');
@@ -80,3 +80,20 @@ for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 331 }
     await page.context().close();
   });
 }
+
+test('nothing moves or changes its size during a round (D-085): eight plates in a large window, from the first bid to the last trick', async ({ browser }) => {
+  const page = await open(browser, { width: 1920, height: 950 }, false);
+  let first: [string, number[]][] | null = null;
+  for (const { name, state } of moments(newGame(8), 4)) {
+    if (name === 'results') continue; // they lie over it
+    await show(page, state, { fresh: !first });
+    const now = await page.locator('.arena, .hand, .seat').evaluateAll((all) => all.map((e): [string, number[]] => {
+      const r = e.getBoundingClientRect();
+      return [`${e.classList[0]} ${e.classList.contains('seat') ? e.querySelector('.seat-name-text')!.textContent : ''}`, [r.x, r.y, r.width, r.height]];
+    }));
+    first ??= now;
+    expect(now.map(([who]) => who)).toEqual(first.map(([who]) => who));
+    now.forEach(([who, at], i) => at.forEach((v, k) => expect(Math.abs(v - first![i]![1][k]!), `${name}: ${who}, ${['x', 'y', 'width', 'height'][k]}`).toBeLessThanOrEqual(1)));
+  }
+  await page.context().close();
+});

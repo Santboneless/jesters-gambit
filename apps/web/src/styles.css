@@ -1460,7 +1460,7 @@ h2.ribbon.made { background: #2f6b2f; }
 }
 .pips-num { font-weight: 700; color: var(--ink); display: none; }
 .pips.many .pips-num { display: inline; }
-.pips-wait { font-style: italic; }
+.pips-wait { font-style: italic; line-height: 1; } /* no higher than the bid that comes: the plate keeps its size (D-085) */
 
 /* the trick: each card beside its player's plate (places from tablelayout.ts), as big as it is near */
 .arena .trick { position: absolute; inset: 0; z-index: 5; pointer-events: none; } /* in front of plates and words: cards fly over them */

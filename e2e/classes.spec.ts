@@ -41,7 +41,9 @@ async function moved(page: Page): Promise<string[]> {
     const first = document.querySelector('link[rel=stylesheet], style')!;
     const found: string[] = [];
     const has = [...document.querySelectorAll<HTMLLinkElement>('link[rel=stylesheet]')].map((l) => l.href.split('/').at(-1));
-    for (const { name, css } of sheets) if (!has.includes(name)) for (const where of ['before', 'after'] as const) {
+    const others = sheets.filter((x) => !has.includes(x.name));
+    /** Everything that is different with these sheets there. */
+    const compare = (name: string, css: string, where: 'before' | 'after') => {
       const sheet = document.createElement('style');
       sheet.textContent = css;
       if (where === 'after') document.head.append(sheet);
@@ -57,6 +59,12 @@ async function moved(page: Page): Promise<string[]> {
         if (why.length) found.push(`${who} (in ${e.parentElement!.className || e.parentElement!.tagName}): ${why.slice(0, 4).map((p) => `${p}: ${old?.[p]} > ${style?.[p]}`).join('; ')} (${name.replace(/-.*/, '')}, ${where})`);
       }));
       sheet.remove();
+    };
+    // All at once is quick; only if that changes something, one after the other, to say which one it was.
+    for (const where of ['before', 'after'] as const) {
+      const before = found.length;
+      compare('all of them', others.map((x) => x.css).join('\n'), where);
+      if (found.length > before) for (const { name, css } of others) compare(name, css, where);
     }
     quiet.remove();
     return [...new Set(found)];
