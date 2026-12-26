@@ -49,6 +49,15 @@ describe('how it falls', () => {
     }
   });
 
+  test('there is nothing but the coin: no square behind it while it waits, and none when it lies there', () => {
+    const [w, h] = [80, 168];
+    for (const [f, t] of [[null, 0], [all[0]!, 0], [all[0]!, fallenAt(all[0]!) + 3000]] as const) {
+      const img = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } as unknown as ImageData;
+      drawCoin(img, w / 2, h - 12, f, t);
+      for (const [x, y] of [[w / 2 - 24, h - 14], [w / 2 + 24, h - 14], [2, 2], [w - 3, h - 3]] as const) assert.equal(img.data[(y * w + x) * 4 + 3], 0, `${f && name(f)} at ${t}: ${x}, ${y}`);
+    }
+  });
+
   test('it does not flicker (D-102): how bright the picture is goes up and down less than three times a second', () => {
     const [w, h, step] = [80, 168, 1000 / 60];
     for (const f of all.filter((x) => x.from === 2.5)) {
