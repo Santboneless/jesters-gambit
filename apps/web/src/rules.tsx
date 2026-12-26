@@ -12,7 +12,8 @@ import { Seal } from './extreme.tsx';
 import { play } from './fx/audio.ts';
 import { TutorialGame } from './tutorial.tsx';
 import { lessonsDone } from './lessons.ts';
-import { KINDS, Thing, wordsOf } from './keepsakes.tsx';
+import { KINDS, Says, usesOf } from './keepsakes.tsx';
+import { Thing } from './art/thing.tsx';
 import { ModeSign } from './modesign.tsx';
 import { WatchButton } from './watch.tsx';
 import { reducedMotion } from './art/motion.ts';
@@ -642,7 +643,10 @@ function WayRules() {
           <summary>All {KEEPSAKES.length} keepsakes</summary>
           <ul>
             {KEEPSAKES.map((k) => (
-              <li key={k.id} className={k.treasure ? 'treasure' : ''}><Thing id={k.id} /><span><b>{k.name}</b> <span className="muted">{KINDS[k.kind]}{k.treasure ? ', a treasure' : ''}</span><br />{wordsOf(k)}</span></li>
+              <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}>
+                <span className="tile"><Thing id={k.id} /></span>
+                <span><b>{k.name}</b> <span className="muted small">{k.treasure ? 'A treasure' : KINDS[k.kind]}{usesOf(k) ? `, ${usesOf(k)!.toLowerCase()}` : ''}</span><br /><Says what={k} /></span>
+              </li>
             ))}
           </ul>
         </details>

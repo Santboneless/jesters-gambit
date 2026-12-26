@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, KEEPSAKES, KEEPSAKE_IDS, ROAD, YOU_ID, applyAction, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, getPlayerView, isCrown, keepsake, legalPlaysInState,
+  BOSSES, BOSS_ID, KEEPSAKES, KEEPSAKE_IDS, ROAD, YOU_ID, applyAction, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, getPlayerView, isCrown, keepsake, keepsakeText, legalPlaysInState,
   lifeWith, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
 import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadRound, RoundResult } from '../src/index.ts';
@@ -22,7 +22,12 @@ describe('the keepsakes, one by one', () => {
   test('there are as many as ids, each with a name of its own and a sentence', () => {
     assert.deepEqual(KEEPSAKES.map((k) => k.id), [...KEEPSAKE_IDS]);
     assert.equal(new Set(KEEPSAKES.map((k) => k.name)).size, KEEPSAKES.length);
-    for (const k of KEEPSAKES) assert.match(k.text, /^[A-Z\d].*\.$/, k.id);
+    for (const k of KEEPSAKES) {
+      assert.match(k.gain, /^[+A-Z\d][^.]*$/, k.id);
+      assert.ok(k.gain.length <= 26, `${k.id}: the big line has to fit on its card`);
+      assert.match(keepsakeText(k), /^[+A-Z\d].*[.!]$/, k.id);
+      assert.match(k.tale, /^[A-Z].*[.!]$/, k.id);
+    }
     assert.equal(KEEPSAKES.filter((k) => k.treasure).length, 6);
   });
   const cases: [KeepsakeId, M, number[], number[]][] = [

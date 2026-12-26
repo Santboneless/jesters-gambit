@@ -17,8 +17,8 @@
 .solo-scene .card-fan { min-height: 0; height: 100%; }
 .solo-scene .card-fan .cardwrap { zoom: 0.5; }
 .solo-finds { height: 100%; display: flex; align-items: flex-end; justify-content: center; gap: 6px; padding-bottom: 10px; }
-.solo-finds > svg { width: 60px; height: 60px; }
-.solo-finds > svg:nth-child(3) { width: 100px; height: 100px; margin: 0 4px 6px; }
+.solo-finds > .thing { width: 60px; height: 60px; }
+.solo-finds > .thing:nth-child(3) { width: 88px; height: 88px; margin: 0 4px 2px; image-rendering: pixelated; }
 .choice > header { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .choice > header h2 { flex: 1 1 auto; min-width: 0; line-height: 1.05; }
 .road-stand > span { display: block; }
@@ -58,7 +58,7 @@ button.twist:hover:not(:disabled) { background: #fff6dd; }
   .solo-big h2, .solo-small > header h2, .twists h2 { font-size: 23px; }
   .solo-scene { height: 96px; margin-inline: calc(-1 * var(--sp-3)); box-shadow: inset 0 -18px 0 #1c2b23, inset 0 -21px 0 var(--ink); }
   .solo-scene .card-fan .cardwrap { zoom: 0.38; }
-  .solo-finds { padding-bottom: 6px; } .solo-finds > svg { width: 46px; height: 46px; } .solo-finds > svg:nth-child(3) { width: 78px; height: 78px; margin-bottom: 4px; }
+  .solo-finds { padding-bottom: 6px; } .solo-finds > .thing { width: 46px; height: 46px; } .solo-finds > .thing:nth-child(3) { width: 78px; height: 78px; margin-bottom: 4px; }
   .solo-more > .panel.choice.solo-small { padding: 8px var(--sp-3) 10px; gap: 5px; }
   .solo-small .mode-sign { width: 34px; height: 34px; }
   .solo-menu button.watch { min-height: 30px; padding: 1px 9px 2px; font-size: 16px; }
@@ -91,7 +91,7 @@ button.twist:hover:not(:disabled) { background: #fff6dd; }
 @media (min-height: 860px) and (min-aspect-ratio: 5/4) {
   .solo-scene { height: 132px; }
   .solo-scene .card-fan .cardwrap { zoom: 0.52; }
-  .solo-finds > svg { width: 58px; height: 58px; } .solo-finds > svg:nth-child(3) { width: 104px; height: 104px; }
+  .solo-finds > .thing { width: 58px; height: 58px; } .solo-finds > .thing:nth-child(3) { width: 104px; height: 104px; }
 }
 @media (max-height: 520px) {
   .modal.twist-card { width: min(620px, 100%); grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 6px 18px; padding: 14px 18px; align-items: center; }

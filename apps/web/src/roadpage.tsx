@@ -1,7 +1,7 @@
 // The Road (D-157) on the screen: choose a keepsake, meet the boss, fight it at the table, and on. Bosses, entrances and the
 // table are those of story mode (boss.tsx); how a run goes and is kept: road.ts; the keepsakes: keepsakes.tsx.
 import { useEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { KEEPSAKES, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, keepsake, lifeWith, roadOrder, roadView, treasureAt } from '@wizard/game-engine';
 import type { Boss, BossId, Deed, KeepsakeId, PowerChoice, RoadBattle, RoadBlows } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
@@ -9,7 +9,8 @@ import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BattleView, Meet, SecretEntrance, arrive, yourName } from './boss.tsx';
 import type { Arrival } from './boss.tsx';
 import { BossEntrance, Versus } from './bossentrance.tsx';
-import { Carried, CoinButton, KINDS, Powers, Thing, isPower, marksOf, wordsOf } from './keepsakes.tsx';
+import { Carried, CoinButton, KINDS, Powers, Says, isPower, marksOf, tipOf, usesOf, wordsOf } from './keepsakes.tsx';
+import { InRoom, Thing } from './art/thing.tsx';
 import { ROAD_LENGTH, battleOf, begun, bossOf, canUse, choose, choosing, fightId, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, startOver, startRun, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { reducedMotion } from './art/motion.ts';
@@ -228,7 +229,7 @@ export function RoadTable({ fight, saved, note, onAct, onPause, onDeal, onRules,
         },
         tips: [
           { title: `The Road: ${boss.name}`, points: [boss.strategy, ...HOW] },
-          ...(kit.length ? [{ title: 'What you carry', points: kit.map((k) => `${say(k.name)}: ${wordsOf(k)}`) }] : []),
+          ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
         result: last ? <Result battle={battle} boss={boss} /> : null,
         next: (
@@ -297,7 +298,7 @@ function Deeds({ blows }: { blows: RoadBlows }) {
   if (!deeds.length) return null;
   return (
     <ul className="deeds" aria-label="Your keepsakes">
-      {deeds.map((d) => <li key={d.id} title={say(keepsake(d.id).name)}><Thing id={d.id} label={say(keepsake(d.id).name)} />{did(d)}</li>)}
+      {deeds.map((d) => <li key={d.id} className={keepsake(d.id).kind} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
     </ul>
   );
 }
@@ -352,7 +353,7 @@ function Start({ saved, note, onStart, onBack }: { saved: Saved; note: string | 
           <li>Every third boss guards <b>a treasure</b>.</li>
         </ul>
         <ul className="finds" aria-label="What there is to find">
-          {KEEPSAKES.map((k) => <li key={k.id}><Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''}`} label={say(k.name)} tips={[{ title: `${say(k.name)}${k.treasure ? ' (a treasure)' : ''}`, points: [wordsOf(k)] }]}><Thing id={k.id} /></Tip></li>)}
+          {KEEPSAKES.map((k) => <li key={k.id}><Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''}`} label={say(k.name)} tips={[tipOf(k)]}><Thing id={k.id} /></Tip></li>)}
         </ul>
         {(saved.best || saved.last) && <p className="muted road-scores">{saved.best && <span>Best: <b>{scoreText(saved.best)}</b></span>}{saved.last && <span>Last: {scoreText(saved.last)}</span>}</p>}
         {note && <p role="status">{note}</p>}
@@ -399,11 +400,13 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
         {offerOf(run).map((id, i) => {
           const k = keepsake(id);
           return (
-            <button key={id} data-id={id} className={`offer ${k.kind} ${k.treasure ? 'treasure' : ''}`} {...(i === 0 ? { ref: first } : {})} onClick={() => onTake(id)}>
-              <Thing id={id} />
+            <button key={id} data-id={id} className={`offer ${k.kind} ${k.treasure ? 'treasure' : ''}`} style={{ '--i': i } as CSSProperties} {...(i === 0 ? { ref: first } : {})} onClick={() => onTake(id)}>
+              <InRoom what={k}>
+                <span className="offer-kind">{KINDS[k.kind]}</span>
+                {usesOf(k) && <span className="uses">{usesOf(k)}</span>}
+              </InRoom>
               <span className="offer-name">{say(k.name)}</span>
-              <span className="offer-kind">{KINDS[k.kind]}{k.use ? ' · you use it' : ''}</span>
-              <span className="offer-text">{wordsOf(k)}</span>
+              <span className="offer-text"><Says what={k} tale /></span>
             </button>
           );
         })}

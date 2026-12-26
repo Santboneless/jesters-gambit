@@ -120,7 +120,9 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   await expect(offers(page)).toHaveCount(3);
   await expect(button(page, /^Rest instead/)).toHaveCount(0); // nobody is tired yet
   const [first] = offerOf(startRun(NOTHING, 1, SEED));
-  await expect(offers(page).first()).toContainText(keepsake(first!).name);
+  const { name, gain, when, tale } = keepsake(first!);
+  for (const words of [name, gain, when, tale]) await expect(offers(page).first()).toContainText(words);
+  expect(await offers(page).locator('.thing').evaluateAll((all) => all.map((i) => (i as HTMLImageElement).naturalWidth))).toEqual([44, 44, 44]);
   await offers(page).first().click();
   await expect(bag(page).getByRole('button', { name: keepsake(first!).name })).toBeVisible();
   await button(page, 'Fight').click();

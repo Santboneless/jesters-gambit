@@ -25,9 +25,12 @@ async function table(browser: Browser, { quiet = false, width = 1366, height = 7
     sessionStorage.setItem('jg-entered', '1');
     // The deal, looked at in every frame: how many are in the air, and how many of your cards have opened.
     const seen: { air: number; open: number; at: number }[] = [];
-    Object.assign(window, { seen });
+    /** When each of your cards is to open, in ms after the deal begins: exact, however few frames a busy computer finds the time for. */
+    const plan: number[] = [];
+    Object.assign(window, { seen, plan });
     const look = () => {
       const hand = [...document.querySelectorAll('.hand.dock .cardbtn')];
+      if (!seen.length) plan.push(...hand.flatMap((c) => c.getAnimations().map((a) => Number(a.effect!.getComputedTiming().delay))));
       if (hand.length) seen.push({ air: document.querySelectorAll('.deal-air > *').length, open: hand.filter((c) => getComputedStyle(c).opacity === '1').length, at: performance.now() });
       requestAnimationFrame(look);
     };
@@ -56,10 +59,12 @@ for (const [width, height] of [[1366, 768], [844, 390]] as const) {
     const cards = await hand(page).count();
     expect(all[0]!.open, 'not there before they are dealt').toBe(0);
     expect(Math.max(...all.map((s) => s.air))).toBeGreaterThanOrEqual(cards);
-    // Each number of open cards from 0 to all of them, and never one less than before. (A slow computer may skip some.)
+    // One after the other, a good moment apart, and never one less open than before.
+    const plan = await page.evaluate(() => (window as unknown as { plan: number[] }).plan);
+    expect(plan).toHaveLength(cards);
+    for (const [i, at] of plan.entries()) if (i) expect(at - plan[i - 1]!, JSON.stringify(plan)).toBeGreaterThan(80);
     const steps = all.map((s) => s.open).filter((n, i, a) => n !== a[i - 1]);
     expect(steps).toEqual([...steps].sort((a, b) => a - b));
-    expect(steps.length).toBeGreaterThan(2);
     expect(steps.at(-1)).toBe(cards);
     expect(all.at(-1)!.air).toBe(0);
     await expect(page.locator('.deal-air')).toHaveCount(0);
