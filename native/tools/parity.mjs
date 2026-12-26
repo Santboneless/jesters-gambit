@@ -5,6 +5,7 @@ import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
+import { honourLines } from './honours.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -152,3 +153,5 @@ if (views) closeSync(views);
 if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);
 // The Road (D-157): whole runs.
 if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.log(line);
+// The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
+if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
