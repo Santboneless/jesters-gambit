@@ -267,6 +267,34 @@ test('after a round: the coin and the hourglass can turn the last one, and givin
   expect((await kept(page)).run).toBeNull();
 });
 
+test('after the coin the results still add up to both lives: what was not lost feeds nobody, and what fits in again counts', async ({ browser }) => {
+  // The Lich drains what your missed bid costs you: nothing, if the coin says so.
+  const nearLich = { kit: ['coin'] as KeepsakeId[], bosses: 6, life: 150 };
+  // Herbs with all your life left: after the double more of them fits in.
+  const healthy = { kit: ['coin', 'herbs', 'herbs', 'herbs'] as KeepsakeId[], life: 150 };
+  const at = (s: number, more: Partial<Run>) => {
+    const { end } = playOut(ready(s, more), false, (f) => f.rounds.length > 0);
+    const tossed = battleOf(end).can.includes('coin') ? yourMove(end, { type: 'coin' }) : null;
+    return { end, after: tossed?.ok ? tossed.fight : null };
+  };
+  const fell = (s: number, more: Partial<Run>, how: 'double' | 'nothing') => { const { after } = at(s, more); return after?.rounds.length === 1 && after.rounds[0]!.coin === how ? battleOf(after) : null; };
+  const drained = seedFor((s) => bossOf(ready(s, nearLich))!.id === 'lich' && !!fell(s, nearLich, 'nothing')?.blows[0]!.healed);
+  const mended = seedFor((s) => { const b = fell(s, healthy, 'double'); return !!b && b.blows[0]!.mended < 12 && b.you > 0 && b.you - 150 + 2 * b.blows[0]!.toYou === 12; });
+  for (const [seed, more] of [[drained, nearLich], [mended, healthy]] as const) {
+    const { end, after } = at(seed, more);
+    const b = battleOf(after!);
+    const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }));
+    if (more === nearLich) await expect(page.locator('.battle-damage')).toContainText('drained');
+    await button(page, /^Double or nothing/).click();
+    await button(page, 'Toss the coin').click();
+    await expect(page.locator('.coin-says')).toBeVisible();
+    await expect(page.locator('.life.you .life-num')).toContainText(`${b.you} / `);
+    await expect(page.locator('.life.boss .life-num')).toContainText(`${b.boss} / `);
+    if (more === nearLich) await expect(page.locator('.battle-damage')).not.toContainText('drained');
+    else await expect(page.locator('.battle-damage')).toContainText('+12 life');
+  }
+});
+
 test('with a candle left it is not the end: the words say so, and what it did stands there, also after the coin', async ({ browser }) => {
   const kit: KeepsakeId[] = ['coin', 'candle'];
   const hit = (s: number) => playOut(ready(s, { kit, life: 12 }), false, (f) => battleOf(f).lastChance).end;
@@ -288,6 +316,48 @@ test('with a candle left it is not the end: the words say so, and what it did st
   await button(other, 'Let a candle burn').click();
   await expect(other.locator('.deeds')).toContainText('you go on with 75');
   await expect(other.locator('.next-round-btn')).toBeVisible();
+});
+
+test('however long the road is, the page before a fight stays on its paper', async ({ browser }) => {
+  for (const [width, height] of [[1366, 768], [1366, 625], [1280, 720], [1024, 768], [844, 390]] as const) {
+    for (const level of ['medium', 'challenge'] as const) {
+      // Somebody's very first choice, a later one, and the boss's page.
+      for (const [picked, bosses] of [[0, 0], [2, 2], [1, 0]] as const) {
+        const run: Run = { ...startRun(NOTHING, 1, 7, level), picked, bosses, kit: picked ? ['salt'] : [] };
+        const ctx = await profile(browser, { ...NOTHING, run }, 1, { viewport: { width, height } });
+        const page = await newPage(ctx);
+        await expect(page.locator('.way')).toBeVisible();
+        const over = await page.locator('.setup').evaluate((box) => {
+          const { left, right } = box.getBoundingClientRect();
+          return [...box.querySelectorAll('.way li, .life-line, .offer, h1, .jester-says')].filter((e) => {
+            const r = e.getBoundingClientRect();
+            return r.width > 0 && (r.right > right + 1 || r.left < left - 1);
+          }).map((e) => e.className || e.tagName);
+        });
+        expect(over, `${level}, ${width} × ${height}, ${picked} taken`).toEqual([]);
+        await ctx.close();
+      }
+    }
+  }
+});
+
+test('an offer that rises under the mouse stays up, also with the mouse on its lowest edge', async ({ browser }) => {
+  const page = await newPage(await profile(browser, { ...NOTHING, run: startRun(NOTHING, 1, 7, 'easy') }, 1, { reducedMotion: 'no-preference' }));
+  const offer = page.locator('button.offer').first();
+  await expect(offer).toBeVisible();
+  await offer.evaluate(async (e) => { await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)); });
+  const { x, y, width, height } = (await offer.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height - 2);
+  // It rises once: from then on it is in the same place in every picture.
+  const places = await offer.evaluate(async (e) => {
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      await new Promise(requestAnimationFrame);
+      seen.push(Math.round(e.getBoundingClientRect().top));
+    }
+    return seen;
+  });
+  expect([...new Set(places.slice(5))]).toEqual([Math.round(y - 5)]);
 });
 
 test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
