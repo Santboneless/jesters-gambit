@@ -79,8 +79,8 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [resuming, setResuming] = useState(() => loadSession() !== null && !seatElsewhere());
-  /** Other people are in the room. */
-  const people = useRef(false);
+  /** How good the bots in the room are. */
+  const levels = useRef<Record<string, BotLevel>>({});
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Ranked play (R01).
@@ -119,7 +119,7 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
           break;
         case 'room':
           setRoom(msg.room);
-          people.current = msg.room.players.filter((p) => !p.bot).length > 1;
+          levels.current = Object.fromEntries(msg.room.players.flatMap((p) => (p.bot ? [[p.id, p.bot]] : [])));
           setRanked(!!msg.room.ranked); // where to go when it is over
           break;
         case 'game':
@@ -151,12 +151,20 @@ export function Online({ onSolo, onRules, onRoom }: { onSolo: () => void; onRule
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
           else showError(msg.message, msg.code === 'REMOVED');
           break;
-        case 'missed':
-          if (msg.view.kind === 'classic' && msg.view.you) {
-            countNow({ id: msg.gameId, botRounds: msg.botRounds, you: msg.view.you, config: msg.view.config, history: msg.view.history,
-              against: people.current ? 'people' : 'bots', won: msg.view.phase === 'gameOver' ? msg.view.winner === msg.view.you : null });
-          }
+        case 'missed': {
+          const { view, gameId: id, botRounds } = msg;
+          const you = view.you;
+          if (!you) break;
+          // Who sat there then: they may have left the room by now.
+          const others = view.players.filter((p) => p.id !== you);
+          const against = others.some((p) => !p.bot) ? 'people' : 'bots';
+          const bots = others.flatMap((p) => (p.bot && levels.current[p.id]) || []);
+          // Loaded only for this: the first page is there without it (D-107). Before the numbers: what the table finds in them when it is loaded counts as old.
+          void import('./achieved.ts').then((m) => m.lookBack({ id, botRounds, against, bots, view })).catch(() => {}).then(() => {
+            if (view.kind === 'classic') countNow({ id, botRounds, you, config: view.config, history: view.history, against, won: view.phase === 'gameOver' ? view.winner === you : null });
+          });
           break;
+        }
         case 'ping':
           break;
       }
