@@ -23,10 +23,10 @@
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); width: 100%; }
 .three:has(.treasure) { gap: 22px; padding-inline: 6px; } /* their frames are wider */
 button.offer {
-  display: grid; grid-template-rows: auto auto 1fr; align-content: start; min-height: 0; padding: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto auto 1fr; align-content: start; min-height: 0; padding: 0;
   background: var(--paper-light); color: var(--ink); text-align: center; white-space: normal; font-weight: 400;
 }
-.offer .thing-room { --px: 3px; }
+.offer .thing-room { --px: 3px; overflow: hidden; }
 .offer .keep-many { left: 6px; top: auto; bottom: 6px; padding: 1px 8px 2px; font-size: 22px; line-height: 1.1; border-width: 2px; }
 .offer .again { font-size: 15px; line-height: 1.1; color: var(--muted); }
 .offer-kind, .offer .uses { position: absolute; top: 6px; }
@@ -41,6 +41,8 @@ button.offer {
 button.offer.treasure { background: #fff3cf; box-shadow: 0 0 0 3px var(--gold), 0 0 0 6px var(--ink), var(--shadow-drop-s); }
 .offer.treasure .offer-name { background: linear-gradient(#ffe27a, #f0b93a); color: var(--ink); }
 button.offer:hover, button.offer:focus-visible { translate: 0 -5px; }
+/* What it leaves below it still belongs to it: with the mouse there it would fall, rise and fall for ever. */
+button.offer:is(:hover, :focus-visible)::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 9px; }
 button.offer:hover:not(:disabled) { background: #fff6dd; }
 /* They are laid before you one after the other, and each thing lands on its ledge; under the mouse it hops. */
 @media (prefers-reduced-motion: no-preference) {

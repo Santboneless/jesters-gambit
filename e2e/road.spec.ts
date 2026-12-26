@@ -341,6 +341,25 @@ test('however long the road is, the page before a fight stays on its paper', asy
   }
 });
 
+test('an offer that rises under the mouse stays up, also with the mouse on its lowest edge', async ({ browser }) => {
+  const page = await newPage(await profile(browser, { ...NOTHING, run: startRun(NOTHING, 1, 7, 'easy') }, 1, { reducedMotion: 'no-preference' }));
+  const offer = page.locator('button.offer').first();
+  await expect(offer).toBeVisible();
+  await offer.evaluate(async (e) => { await Promise.all(e.getAnimations({ subtree: true }).map((a) => a.finished)); });
+  const { x, y, width, height } = (await offer.boundingBox())!;
+  await page.mouse.move(x + width / 2, y + height - 2);
+  // It rises once: from then on it is in the same place in every picture.
+  const places = await offer.evaluate(async (e) => {
+    const seen: number[] = [];
+    for (let i = 0; i < 30; i++) {
+      await new Promise(requestAnimationFrame);
+      seen.push(Math.round(e.getBoundingClientRect().top));
+    }
+    return seen;
+  });
+  expect([...new Set(places.slice(5))]).toEqual([Math.round(y - 5)]);
+});
+
 test('the coin as everybody sees it: it falls the way it was decided, a reload in the air changes nothing, and Space ends the show', async ({ browser }) => {
   const kit: KeepsakeId[] = ['coin'];
   const hit = (s: number) => { const { end } = playOut(ready(s, { kit, life: 150 }), false, (f) => battleOf(f).can.includes('coin')); return { end, tossed: yourMove(end, { type: 'coin' }) }; };
