@@ -189,27 +189,47 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 - By the numbers alone only two stay out: *six colours and half-blind* (two bids in five come true: guessing) and *half-blind and chaos* (good play pays least). *Chaos and the sword*, the wheel with anything else (75 to 77 %) and three modes at once (80 %) are no trouble for bots; they are left out because people would have to keep too much in mind. In *teams* a medium partner carries even the easy bot to 34 % (a fair share is 50 % there), and your own points don't decide who wins.
 - Measured once in real time, with animations: *side bets and sword*, the longest kind, took 243 seconds and 39 clicks with a player who never thinks. With 6 to 10 seconds for each click that makes 8 to 10 minutes. Nobody has played one yet.
 
-## 9. The Road: how far does one come, and what is a keepsake worth? (25 Dec 2026)
+## 9. The Road: how far does one come, and what is a keepsake worth? (26 Dec 2026)
 
-`node tools/balance/road.ts far [runs]` plays whole roads (D-157), with one of the three keepsakes picked by chance, and now and then a rest when life is low. 200 runs each. The first three play as if they had nothing in their bag; the one that *knows* thinks of its keepsakes when it bids and plays:
+`node tools/balance/road.ts far [runs]` plays whole roads (D-157, D-162). 200 runs each. The *medium* and the *hard* bot play as if they had nothing in their bag and take one of the three keepsakes by chance; the one that *knows* thinks of its keepsakes when it bids and plays; the *wise* one also takes what is worth most (`TASTE`, from the list below), and rather another one of what it has than something weak.
 
-| You | Bosses on average | at least 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | the whole Road |
-|---|---|---|---|---|---|---|---|---|---|---|---|
-| easy bot | 3.5 | 92 % | 76 % | 61 % | 47 % | 33 % | 18 % | 13 % | 8 % | 5 % | 4 % |
-| medium bot | 5.7 | 98 % | 94 % | 85 % | 75 % | 60 % | 48 % | 38 % | 32 % | 23 % | 16 % |
-| hard bot | 6.0 | 97 % | 95 % | 87 % | 73 % | 59 % | 54 % | 45 % | 37 % | 31 % | 20 % |
-| medium, knows | 6.3 | | | | | | | | | | 20 % |
-| medium, never takes any | 2.8 | | | | | | | | | | 0 % |
+**The whole road, of 100 runs:**
 
-- A fight takes three rounds, a road that ends about where most do 90 to 130 clicks, the whole Road about 200 (a good half hour).
-- Even the bot that knows picks by chance. A person who builds on what they have should come further. **Not measured:** people.
+| You | Easy, 6 bosses | Medium, 9 | Hard, 12 | Challenge, 15 |
+|---|---|---|---|---|
+| medium bot | 50 | 21 | 6 | 1 |
+| hard bot | 56 | 23 | 10 | 4 |
+| medium, knows | 62 | 30 | 11 | 3 |
+| medium, knows and is wise | 73 | 48 | 26 | 13 |
 
-**What one keepsake is worth** (`… each 150`): bosses more than with nothing at all, for a medium bot that knows, has this one from the first fight on, and never finds another. With nothing it beats 3.0. The numbers are good to about ±0.2.
+**How far the wise one gets** (at least so many bosses, of 100 runs):
 
-- **Ordinary:** Soft Slippers +1.1, Thick Coat +1.0, Empty Purse +0.9, String of Beads +0.9, Full Basket +0.9, Hedgehog +0.8, Warm Soup +0.8, Pinch of Salt +0.7, Magpie +0.6, Big Heart +0.6, Paper Sword +0.5, Hand Mirror +0.5, Double or Nothing +0.5, Dealer's Chair +0.5, Last Word +0.4, Small Folk +0.4, Fool's Rattle +0.4, Safety Net +0.4, War Horn +0.3, Cornered Rat +0.3, Snowball +0.3, Pointed Hat +0.3, Second Thoughts +0.3, Spyglass +0.2, Wide Sleeve +0.2, Handful of Sand +0.2.
-- **Treasures:** The Crown +1.6, Steady Hand +1.5, Second Candle +1.3, Giant's Thumb +1.2, Cracked Hourglass +0.8, Quick Fingers +0.6.
-- The ones that show you cards or let you change them come last here, because a bot makes little of what it sees. That is why the Pointed Hat and the Dealer's Chair do something else besides. Watch what people pick (TEST-16).
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Easy | 100 | 97 | 94 | 92 | 88 | 73 | | | | | | | | | |
+| Medium | 99 | 95 | 92 | 87 | 84 | 81 | 78 | 74 | 48 | | | | | | |
+| Hard | 100 | 96 | 88 | 86 | 81 | 74 | 70 | 66 | 60 | 50 | 40 | 26 | | | |
+| Challenge | 98 | 93 | 86 | 80 | 70 | 63 | 60 | 57 | 54 | 50 | 45 | 38 | 32 | 25 | 13 |
 
-**Two together** (`… pairs 100`), bosses more than with nothing: String of Beads and Steady Hand +2.9, The Crown and Last Word +2.4, The Crown and War Horn +2.1, Hedgehog and Warm Soup +1.9, Empty Purse and Soft Slippers +1.9, String of Beads and Warm Soup +1.8, Empty Purse and Hand Mirror +1.7. Not one of them wins the Road by itself.
+- A fight takes two to three rounds, against the last boss four. The whole road is about 80 clicks on Easy, 120 on Medium, 160 to 190 on Hard and 200 on Challenge, about 10, 15, 25 and 30 minutes.
+- The last boss is the hurdle on every road: one of three who come to him doesn't get past.
+- A person who builds on what they have should do better than the wise bot, which only looks at one keepsake at a time. **Not measured:** people.
 
-**What was changed because of the numbers:** Steady Hand gave +3.8 when a bid that is off by one counted as kept, so now it doesn't hurt and hits half as hard. The Crown was worth nothing (a bot simply bid one more), so its trick hits for 20. The bosses begin with about a third of their life in the story and end with half as much again, because your bag fills on the way.
+**Who ends the most runs** (`… bosses 300`, all four roads together; for how often each is met, in %): Wanda 3, Grik 4, Queen Maud 5, Sir Cole 6, Little Dot 7, the Hydra 9, Vesper and Mortimer 10, Old Clod 11, Neferu and Bertram 14, Nerine 15, Ignara 16, the Jester 19, the Sorcerer 35. (Those further back are met later, too: part of it is the place.)
+
+**What one keepsake is worth** (`… each 200`, on the medium road): bosses more than with nothing at all, for a medium bot that knows, has this one from the first fight on, and never finds another. With nothing it beats 3.2. The numbers are good to about ±0.2.
+
+- **Ordinary:** Old Umbrella +1.2, Thick Coat +1.0, Hedgehog, Full Basket and Soft Slippers +0.9, String of Beads, Pinch of Salt and Dealer's Chair +0.8, Empty Purse, Magpie, Black Cat, Double or Nothing and Warm Soup +0.7, Paper Sword, Stack of Plates, Bear Hug, Big Heart and Bunch of Herbs +0.6, Odd Sock +0.5, Whetstone, Early Bird, Last Word, Small Folk, Fool's Rattle, Hand Mirror, Safety Net, Pot Lid, Pointed Hat, Spyglass, Wide Sleeve and Second Thoughts +0.4, War Horn, Cornered Rat and Snowball +0.3, Handful of Sand +0.2, Keyhole +0.1.
+- **Treasures:** The Crown +1.9, Steady Hand +1.5, Second Candle +1.3, Giant's Thumb +1.0, Drawbridge +0.9, Cracked Hourglass +0.8, Quick Fingers +0.6, Echo Shell 0 (alone it has nothing to repeat; with a String of Beads +0.4 on top), Weathercock −0.1.
+- The ones that show you cards or let you change them come last here, because a bot makes little of what it sees. Watch what people pick (TEST-16).
+
+**As many of one as there can be** (`… more 200`): Big Heart × 6 +2.6, Whetstone × 5 +2.3, String of Beads × 3 and Second Candle × 2 +2.2, Warm Soup × 3 +2.1, Black Cat × 3, Thick Coat × 2 and Bunch of Herbs × 3 +2.0, Soft Slippers × 3 +1.8, Empty Purse × 3 and Full Basket × 3 +1.7, Magpie × 3 +1.6, Pinch of Salt × 3, Stack of Plates × 3 and Cracked Hourglass × 2 +1.5, Early Bird, Last Word, Odd Sock and Snowball × 3 +1.1, Paper Sword × 2 +1.0, War Horn × 3 +0.9, Small Folk and Fool's Rattle × 3 +0.8, Safety Net × 3 +0.7, Keyhole × 3 +0.4, Wide Sleeve × 3 +0.3, Handful of Sand × 2 +0.2. No stack wins the road by itself (String of Beads × 3 from the first fight on: 5 of 100).
+
+**Two together** (`… pairs 150`): String of Beads and Steady Hand +2.7, The Crown and Last Word +2.4, Drawbridge and Thick Coat +2.1, The Crown and War Horn +2.0, Hedgehog and Warm Soup +1.8, String of Beads and Warm Soup +1.7, Empty Purse and Soft Slippers +1.5, Big Heart and Bear Hug +1.4.
+
+**What was changed because of the numbers:**
+
+- Steady Hand gave +3.8 when a bid that is off by one counted as kept, so now it doesn't hurt and hits half as hard. The Crown was worth nothing (a bot simply bid one more), so its trick hits for 20.
+- **The bosses hit harder further on** (`might`). With growing life alone the last fights of a road with 15 bosses took five to six rounds, cost no more per round than the first ones, and a heart was worth nothing.
+- **The start is gentle, the growth even.** With 0.4 times the life of the story at the start half of all runs on the long roads ended before the sixth boss, and whoever got past him walked on to the end.
+- A second Old Umbrella made two rounds safe, which is most of a fight (+2.3 for two): there is only one. Three Stacks of Plates at 15 each hit harder than a kept bid: now 10. Black Cat 8 → 6, Bunch of Herbs 5 → 4, War Horn 8 → 10, Old Clod's skin 10 → 6.

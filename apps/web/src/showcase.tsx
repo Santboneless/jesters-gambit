@@ -20,7 +20,7 @@ import { ExtremeTable } from './extreme.tsx';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { ready } from './keys.ts';
 import { rectOf } from './rect.ts';
-import { battleOf, choose, openFight, startRun, step, withFight, yourMove } from './road.ts';
+import { NOTHING, battleOf, choose, openFight, startRun, step, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved } from './road.ts';
 import { Choose, RoadTable } from './roadpage.tsx';
 import { bodyClass, useGameScreen } from './shell.tsx';
@@ -31,15 +31,14 @@ import './showcase.css';
 
 // ---- how things stand after some of the beats: pure, so that one can jump back and forth ------------------
 type Now = { game: LessonGame; /** The Road: on the page before the fight there is no fight yet. */ run?: Run; fight?: Fight };
-const NOTHING: Saved = { run: null, best: null, last: null };
 
 /** A run on which this fight and this choice really come next. */
 function roadRun(show: Showcase): Run {
   const { beaten, life, kit } = show.road!;
   const takes = show.beats.flatMap((b) => ('take' in b ? [b.take] : []));
   let seed = 1;
-  while (roadOrder(seed)[beaten] !== show.boss || !takes.every((id) => roadOffer(seed, beaten, kit).includes(id))) seed++;
-  return { ...startRun(NOTHING, 1, seed), bosses: beaten, picked: beaten, kit, life, damage: 96 };
+  while (roadOrder(seed, 'medium')[beaten] !== show.boss || !takes.every((id) => roadOffer(seed, beaten, kit).includes(id))) seed++;
+  return { ...startRun(NOTHING, 1, seed, 'medium'), bosses: beaten, picked: beaten, kit, life, damage: 96 };
 }
 function begin(show: Showcase): Now {
   const game = startLesson(show);

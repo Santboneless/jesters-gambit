@@ -2,7 +2,7 @@
 // components (cards, shields, trump panel), so it always matches what players see in a game.
 import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { BATTLE_LESSON, KEEPSAKES, LESSONS, MODE_LESSONS, TRICK_LESSONS } from '@wizard/game-engine';
+import { BATTLE_LESSON, DIFFICULTIES, KEEPSAKES, LESSONS, MODE_LESSONS, ROADS, TRICK_LESSONS, WORTH, mostOf } from '@wizard/game-engine';
 import type { Card, Lesson, ModeId, ShowId, Suit } from '@wizard/game-engine';
 import { rectOf } from './rect.ts';
 import { ScoreShield, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
@@ -14,6 +14,7 @@ import { TutorialGame } from './tutorial.tsx';
 import { lessonsDone } from './lessons.ts';
 import { KINDS, Says, usesOf } from './keepsakes.tsx';
 import { Thing } from './art/thing.tsx';
+import { LEVEL_NAME } from './levelname.ts';
 import { ModeSign } from './modesign.tsx';
 import { WatchButton } from './watch.tsx';
 import { reducedMotion } from './art/motion.ts';
@@ -636,13 +637,15 @@ function WayRules() {
       </Section>
 
       <Section id="road" n={2} title="The Road">
-        <p>All bosses in one go, in another order every time, with <b>one life</b> for all of them. Before every fight you choose one of three <b>keepsakes</b>: small rules that only you have, until the road ends.</p>
+        <p>Boss after boss, others and in another order every time, with <b>one life</b> for all of them. Before every fight you choose one of three <b>keepsakes</b>: small rules that only you have, until the road ends.</p>
         <ul className="rules-list">
+          <li><b>Four roads:</b> {DIFFICULTIES.map((d) => `${LEVEL_NAME[d]} with ${ROADS[d].bosses} bosses`).join(', ')}. Five of them live on the Road only. The longer the road, the better they play, and the harder the last ones hit.</li>
           <li>Fights are short: rounds of 3, 4, 5, 6 and then 7 cards. After a win you get 20 life back.</li>
+          <li>Most keepsakes can be <b>found again</b>, and then all of them count: three Big Hearts are {3 * WORTH.heart} life more. One that you press can be pressed once more.</li>
           <li>Instead of a keepsake you can <b>rest</b>: 50 life back.</li>
           <li>After every third boss the three are <b>treasures</b>, rare and strong.</li>
           <li>Most keepsakes work by themselves. Some are buttons beside your hand, and you decide when to press them.</li>
-          <li>Your road is kept after every move. Your score: the bosses you have beaten, then the damage you did.</li>
+          <li>Your road is kept after every move. Your score: the bosses you have beaten, then the damage you did, on each road for itself.</li>
         </ul>
         <details className="all-finds">
           <summary>All {KEEPSAKES.length} keepsakes</summary>
@@ -650,7 +653,7 @@ function WayRules() {
             {KEEPSAKES.map((k) => (
               <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}>
                 <span className="tile"><Thing id={k.id} /></span>
-                <span><b>{k.name}</b> <span className="muted small">{k.treasure ? 'A treasure' : KINDS[k.kind]}{usesOf(k) ? `, ${usesOf(k)!.toLowerCase()}` : ''}</span><br /><Says what={k} /></span>
+                <span><b>{k.name}</b> <span className="muted small">{k.treasure ? 'A treasure' : KINDS[k.kind]}{usesOf(k) ? `, ${usesOf(k)!.toLowerCase()}` : ''}{mostOf(k.id) > 1 ? `, up to ${mostOf(k.id)}` : ''}</span><br /><Says what={k} /></span>
               </li>
             ))}
           </ul>

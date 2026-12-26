@@ -108,6 +108,8 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   run: { earns: { table: seen(ended(WON), battle('crusader', 'medium', 1, { beaten: 3, life: 90 })), before: past({ run: 2 }) }, misses: { table: seen(ended(WON), battle('witch', 'medium', 1, { beaten: 2, life: 90 })), before: past({ story: beatenAll(), run: 2 }) } },
   close: { earns: { table: seen(ended(WON), battle('goblin', 'medium', 1, { beaten: 1, life: 10 })) }, misses: { table: seen(ended(LOST), battle('goblin', 'medium', 0, { beaten: 0, life: 0 })) } },
   road: { earns: { table: seen(ended(WON), battle('jester', 'medium', 1, { beaten: 9, life: 40 })) }, misses: { table: seen(ended(WON), battle('jester', 'medium', 1)), before: past({ story: beatenAll(), run: 8 }) } },
+  walked: { earns: { table: seen(ended(WON), battle('wizard', 'easy', 1, { beaten: 6, life: 40 })) }, misses: { table: seen(ended(WON), battle('lich', 'medium', 1, { beaten: 8, life: 40 })), before: past({ run: 8 }) } },
+  fifteen: { earns: { table: seen(ended(WON), battle('wizard', 'challenge', 1, { beaten: 15, life: 40 })) }, misses: { table: seen(ended(WON), battle('wizard', 'hard', 1, { beaten: 12, life: 40 })), before: past({ walked: ['easy', 'medium'] }) } },
   daily: { earns: { table: seen(ended(WON), { daily: { streak: { now: 1, best: 1 } } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 1, best: 1 } } }) } },
   odd: { earns: { table: seen(ended(WON), { weekly: true }) }, misses: { table: seen(ended(LOST), { weekly: true }) } },
   week: { earns: { table: seen(ended(LOST), { daily: { streak: { now: 7, best: 7 } } }), before: past({ streak: { now: 6, best: 6 } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 6, best: 6 } } }) } },

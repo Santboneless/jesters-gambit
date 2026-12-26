@@ -81,13 +81,13 @@ export const SHOWCASES: readonly Showcase[] = [
     ],
   },
   {
-    id: 'road', title: 'The Road', about: 'One life for ten bosses, and a keepsake before every fight', boss: 'witch',
+    id: 'road', title: 'The Road', about: 'One life for all the bosses, and a keepsake before every fight', boss: 'witch',
     road: { beaten: 1, life: 128, kit: ['spyglass'] },
     scene: { dealer: 0, turnUp: 'S6', rules: { forbidBidSumEqualsHandSize: true, hands: ROAD_HANDS },
       players: [{ id: 'you', name: 'You' }, { id: 'guest1', name: 'Archer Ash' }, { id: 'boss', name: 'Wanda' }, { id: 'guest2', name: 'Troll Tor' }],
       hands: { you: ['Z1', 'S13', 'S12'], guest1: ['S11', 'H9', 'D8'], boss: ['S10', 'D3', 'C4'], guest2: ['H2', 'C5', 'D9'] } },
     beats: [
-      say('One life has to last for ten bosses. But before every fight you choose one of three keepsakes.'),
+      say('One life has to last for all the bosses. But before every fight you choose one of three keepsakes.'),
       say('The War Horn hits harder with every trick you bid. That could be fun.'),
       { take: 'horn' },
       say('Some of them you press yourself. The Spyglass shows you all the cards of one opponent.'),
@@ -99,7 +99,7 @@ export const SHOWCASES: readonly Showcase[] = [
       ...moves(['you', { play: 'S13' }], ['guest1', { play: 'S11' }], ['boss', { play: 'S10' }], ['guest2', { play: 'C5' }]),
       say('Two!', on),
       ...moves(['you', { play: 'Z1' }], ['guest1', { play: 'D8' }], ['boss', { play: 'C4' }], ['guest2', { play: 'D9' }]),
-      say('50 points, and the Horn adds 24: that is the end of Wanda. On to the next boss, with the life you have left!'),
+      say('50 points, and the Horn adds 30: that is the end of Wanda. On to the next boss, with the life you have left!'),
     ],
   },
   fromLesson('wheel', 'A new special rule in every round', {

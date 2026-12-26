@@ -69,6 +69,14 @@ const SIGNS = {
   run: (a) => { a.p(re(2, 3, 16, 15), 'bone', { dark: 1 }); for (const x of [4.6, 8.6, 12.6]) a.f(ln(1.9, [x + 0.8, 5.4], [x - 0.2, 12.8]), 'R'); a.p(re(1, 1, 17, 3), 'brown', { dark: 1 }); a.p(re(1, 15, 17, 17), 'brown', { dark: 1 }); },
   close: (a) => { const heart = po([9, 16.6], [1.6, 8.6], [2, 4], [5.6, 2], [9, 4.6], [12.4, 2], [16, 4], [16.4, 8.6]); a.p(heart, 'dark', { dark: 1 }); a.f(less(heart, re(0, 0, 18, 13)), 'R'); a.f(less(heart, re(0, 0, 18, 12), re(0, 13, 18, 18)), 'O'); a.t(4, 5, 'WW', 'W.'); },
   road: (a) => { a.p(po([5, 2], [11.6, 2], [11.4, 9], [16.4, 11.4], [16.6, 14.6], [4.4, 14.6]), 'brown'); a.p(re(3, 14, 17, 17), 'dark', { dark: 1 }); a.p(re(4, 1, 13, 4), 'gold', { dark: 1 }); a.t(9, 6, 'YY', '..', 'YY', '..', '.YY'); },
+  walked: (a) => { // up the hill, and there is a flag
+    a.p(less(el(9, 17, 8.6, 9), re(0, 17, 18, 18)), 'green', { dark: 1 }); a.f(po([5, 17], [10.6, 17], [9.4, 14], [11.4, 11.6], [9.6, 9], [8.6, 9], [8.8, 11.6], [6.4, 14]), 'E');
+    a.p(re(8, 0, 10, 10), 'brown', { dark: 0, light: 0 }); a.p(po([10, 1], [16.6, 3.6], [10, 6.4]), 'red', { dark: 1 });
+  },
+  fifteen: (a) => { // a milestone
+    a.p(re(1, 14, 17, 17), 'green', { dark: 1 }); a.p(po([3, 15], [3, 6], [5, 2.6], [9, 1], [13, 2.6], [15, 6], [15, 15]), 'stone', { dark: 1 });
+    a.t(5, 5, '.F.FFF', 'FF.F..', '.F.FF.', '.F...F', '.F...F', 'FFFFF.');
+  },
   daily: (a) => { for (let i = 0; i < 8; i++) { const w = (i * Math.PI) / 4; a.p(ln(1.5, [9 + 6 * Math.cos(w), 9 + 6 * Math.sin(w)], [9 + 7.4 * Math.cos(w), 9 + 7.4 * Math.sin(w)]), 'fire', { dark: 0, light: 0 }); } a.p(el(9, 9, 4.7, 4.7), 'gold', { dark: 1 }); a.t(7, 7, 'K..K', 'K..K', '....', 'K..K', '.KK.'); },
   week: (a) => { a.p(less(el(13.4, 10.4, 3.4, 3.8), el(13.4, 10.4, 1.7, 2)), 'brown', { dark: 0 }); a.p(re(3, 5, 13, 16), 'brown', { dark: 1 }); a.f(re(3, 13, 13, 14), 'M'); a.f(re(3, 8, 13, 9), 'M'); a.p(po([2.4, 7], [2.4, 4], [4.6, 2.2], [7, 3], [9.4, 1.6], [12, 2.6], [13.6, 4.4], [13.4, 6.6], [11.4, 6.4], [10, 8.8], [8.6, 6.6], [6, 6.8]), 'white', { dark: 1 }); },
   odd: (a) => { // three of a kind, and one that isn't

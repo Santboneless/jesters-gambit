@@ -787,12 +787,13 @@ function NextRoundCountdown({ round, at }: { round: number; at: number | null })
 function ClassicTrump({ view }: { view: PlayerView }) {
   const t = view.trump;
   const why =
-    t.card?.kind === 'wizard' ? say(t.suit ? 'Sorcerer turned up · dealer chose' : 'Sorcerer turned up')
+    t.decidedBy === 'you' ? 'The wind has turned: you chose this colour'
+    : t.card?.kind === 'wizard' ? say(t.suit ? 'Sorcerer turned up · dealer chose' : 'Sorcerer turned up')
     : t.card?.kind === 'jester' ? say('Jester turned up')
     : !t.card ? 'Last round · no card turned up'
     : null;
   return (
-    <TrumpChip suit={t.suit} card={t.card} label={t.eachTrickLead ? 'Lead colour' : 'No trump'}
+    <TrumpChip suit={t.suit} card={t.card} said={t.decidedBy === 'you'} label={t.eachTrickLead ? 'Lead colour' : 'No trump'}
       why={t.eachTrickLead ? `${why ? `${why} · ` : ''}each trick's lead colour is trump` : why} roundKey={view.round} />
   );
 }

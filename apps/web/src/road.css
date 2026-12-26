@@ -27,13 +27,16 @@ button.offer {
   background: var(--paper-light); color: var(--ink); text-align: center; white-space: normal; font-weight: 400;
 }
 .offer .thing-room { --px: 3px; }
+.offer .keep-many { left: 6px; top: auto; bottom: 6px; padding: 1px 8px 2px; font-size: 22px; line-height: 1.1; border-width: 2px; }
+.offer .again { font-size: 15px; line-height: 1.1; color: var(--muted); }
 .offer-kind, .offer .uses { position: absolute; top: 6px; }
 .offer-kind { left: 6px; padding: 2px 8px 3px; font-size: 14px; font-weight: 700; line-height: 1.2; background: var(--ink); color: var(--cream); }
 .offer .uses { right: 6px; }
 .offer-name { padding: 4px 8px 7px; font-size: 25px; font-weight: 700; line-height: 1.1; background: var(--deep); color: #fff3d2; border-block: 3px solid var(--ink); }
-.offer-text { display: grid; grid-template-rows: auto auto 1fr; gap: 5px; padding: 10px 14px 13px; line-height: 1.25; }
+.offer-text { display: grid; align-content: start; grid-template-rows: auto auto 1fr; gap: 5px; padding: 10px 14px 13px; line-height: 1.25; }
 .offer .gain { font-size: 23px; line-height: 1.1; }
 .offer .when { font-size: 18px; }
+.offer-text:has(.again) { grid-template-rows: auto auto auto 1fr; }
 .offer .tale { align-self: end; padding-top: 4px; font-size: 16px; }
 button.offer.treasure { background: #fff3cf; box-shadow: 0 0 0 3px var(--gold), 0 0 0 6px var(--ink), var(--shadow-drop-s); }
 .offer.treasure .offer-name { background: linear-gradient(#ffe27a, #f0b93a); color: var(--ink); }
@@ -60,12 +63,12 @@ button.offer:hover:not(:disabled) { background: #fff6dd; }
   .jester-says .coach-say::before, .jester-says .coach-say::after { display: none; }
   .life-line { white-space: nowrap; }
 }
-.road-start-panel { display: grid; gap: var(--sp-3); }
-.finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; margin: 0; padding: 0; list-style: none; }
-.road-scores { display: flex; flex-wrap: wrap; gap: 4px 20px; margin: 0; }
-.road-how { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 .run-head { display: grid; gap: var(--sp-2); padding-bottom: var(--sp-2); border-bottom: 3px solid var(--gold); }
 .run-head .way { justify-content: flex-start; }
+.run-head .keeps { justify-content: flex-start; }
+.run-head button.tip-chip.keep { width: 40px; height: 40px; } .run-head .keep .thing { width: 36px; height: 36px; }
+/* The longer roads, beside the boss's card: still in one line. */
+.run-head .way:is(.n12, .n15) { gap: 5px; } .run-head .way:is(.n12, .n15) li { width: 36px; height: 33px; font-size: 17px; border-width: 1px; }
 .run-result { margin: 0; text-align: center; }
 .run-result .muted { display: block; }
 
@@ -76,7 +79,9 @@ button.tip-chip.keep {
 }
 button.tip-chip.keep:hover { filter: brightness(1.15); }
 .keep.spent .thing, .power.spent .thing { filter: grayscale(1); opacity: 0.45; }
-.keep-mark { position: absolute; right: -4px; bottom: -4px; min-width: 18px; padding: 0 3px; font-size: 14px; line-height: 17px; text-align: center; background: var(--ink); color: var(--cream); }
+.keep-mark { position: absolute; right: -4px; bottom: -4px; min-width: 18px; padding: 0 3px; font-size: 14px; line-height: 17px; text-align: center; white-space: nowrap; background: var(--ink); color: var(--cream); }
+/* How many of it there are. */
+.keep-many { position: absolute; left: -4px; top: -4px; min-width: 18px; padding: 0 3px; font-size: 14px; line-height: 17px; text-align: center; background: var(--gold); color: var(--ink); border: 1px solid var(--ink); }
 
 /* At the table: left and right of the hand, which is never more than seven cards wide here. They take no room of their own. */
 .table.game > .beside-hand { grid-row: -2; align-self: end; height: 0; position: relative; z-index: calc(var(--z-hand) + 1); --room: calc(50% - 560px * var(--hand-zoom, 0.5) - 14px); }
@@ -99,9 +104,12 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 .ask-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ask-cards .cardbtn > .pcard { zoom: 0.6; }
 .ask-cards .cardbtn:disabled { opacity: 0.45; }
+.ask-suits button { display: inline-flex; align-items: center; gap: 7px; }
+.ask-cards span.cardbtn { cursor: default; }
 
 /* ---- after a round ---- */
 .road-result { display: grid; justify-items: center; gap: 6px; }
+.road-why { margin: 0; font-size: 17px; }
 .coin-says, .last-chance { margin: 0; font-weight: 700; font-size: 20px; }
 .last-chance { color: var(--red); }
 .deeds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 18px; }
@@ -132,6 +140,9 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .way { flex-wrap: nowrap; }
   .way li { width: 34px; height: 31px; font-size: 16px; }
   .life-line-bar { width: 120px; }
+  .road-choose .setup-head h1, .life-line { white-space: nowrap; }
+  .road-choose .way:is(.n12, .n15) { gap: 4px; } .road-choose .way:is(.n12, .n15) li { width: 28px; height: 26px; font-size: 14px; border-width: 1px; }
+  .road-choose .way.n15 + .life-line .life-line-bar { width: 60px; }
   .offer .thing-room { --px: 2px; }
   .road-choose:not(:has(.jester-says, .treasure)) .offer .thing-room { --px: 3px; }
   .offer-name { font-size: 22px; padding: 2px 8px 5px; }
@@ -143,12 +154,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .life-line-bar { display: none; }
   .life-line b { font-size: 18px; }
   .road-choose .setup-head h1 { font-size: 20px; }
-  .road-choose .setup-head, .road-start .setup-head { padding-right: 40px; }
-  .road-start { gap: 8px; }
-  .road-start-panel { grid-template-columns: 1fr minmax(0, 1.15fr); padding: 8px 12px; gap: 6px 14px; }
-  .road-how { font-size: 16px; line-height: 1.2; }
-  .road-scores { grid-column: 1 / -1; font-size: 15px; }
-  .finds { gap: 3px; }
+  .road-choose .setup-head { padding-right: 40px; }
   .three { gap: 8px; }
   .road-choose .three .offer .thing-room { --px: 2px; }
   .offer-kind, .offer .uses { top: 4px; font-size: 11px; padding: 0 5px 1px; } .offer-kind { left: 4px; } .offer .uses { right: 4px; border-width: 1px; }
@@ -165,6 +171,23 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .deeds .tile { width: 24px; height: 24px; border-width: 1px; } .deeds .thing, .after-round .thing { width: 21px; height: 21px; }
   .coin-says, .last-chance { font-size: 15px; }
   .ask-cards .cardbtn > .pcard { zoom: 0.42; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .run-head { gap: 4px; }
+  .run-head .way li, .run-head .way:is(.n12, .n15) li { width: 24px; height: 22px; font-size: 13px; }
+  .run-head .way:is(.n12, .n15) { gap: 4px; }
+  .run-head button.tip-chip.keep { width: 28px; height: 28px; } .run-head .keep .thing { width: 25px; height: 25px; }
+  .keep-many { left: -3px; top: -3px; min-width: 13px; padding: 0 2px; font-size: 11px; line-height: 12px; }
+  .offer .keep-many { left: 4px; bottom: 4px; padding: 0 5px 1px; font-size: 15px; border-width: 1px; }
+  .offer .again { font-size: 12px; } .road-why { font-size: 14px; }
+  .modal.ask .thing-room { display: none; } .ask-suits { flex-wrap: nowrap; gap: 6px; }
+}
+/* The longest roads on a phone: the way and the life side by side, however short the line. */
+@media (max-width: 760px) and (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .road-choose .setup-head:has(.n12, .n15) { gap: 4px 8px; }
+  .road-choose .setup-head:has(.n12, .n15) h1 { font-size: 16px; }
+  .road-choose .way:is(.n12, .n15) { gap: 3px; } .road-choose .way:is(.n12, .n15) li { width: 21px; height: 20px; font-size: 12px; }
+  .road-choose .setup-head:has(.n12, .n15) .life-line { font-size: 14px; } .road-choose .setup-head:has(.n12, .n15) .life-line b { font-size: 15px; }
 }
 @media (max-height: 420px) and (min-aspect-ratio: 13/10) {
   .road-choose:has(.jester-says) .three .offer .thing-room { --px: 1.5px; }
@@ -187,8 +210,8 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer-kind { left: 0; right: 0; top: 0; font-size: 13px; text-align: center; } .offer .uses { top: auto; bottom: 0; right: 0; left: 0; font-size: 12px; text-align: center; border-width: 2px 0 0; }
   .offer-name { font-size: 20px; padding: 3px 10px 5px; border-top: 0; }
   .offer-text { padding: 6px 10px 9px; gap: 2px; } .offer .gain { font-size: 18px; } .offer .when { font-size: 16px; } .offer .tale { font-size: 14px; }
-  .way { gap: 5px; }
-  .way li { width: 25px; height: 23px; font-size: 13px; border-width: 1px; }
+  .way, .run-head .way:is(.n12, .n15) { gap: 5px; }
+  .way li, .run-head .way:is(.n12, .n15) li { width: 25px; height: 23px; font-size: 13px; border-width: 1px; }
 }
 /* The smallest phones: the first of the three has to be in sight. */
 @media (max-width: 640px) and (max-height: 640px) and (max-aspect-ratio: 13/10) {

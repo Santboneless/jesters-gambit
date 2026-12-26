@@ -373,9 +373,11 @@ function ModeBadges({ badges }: { badges: readonly Badge[] }) {
  * Trump at the top left: a small picture of the turned-up card and the name of its colour (D-083). Hover, focus or tap shows the whole card and why
  * it is trump.
  */
-export function TrumpChip({ suit, card, label, why, roundKey }: {
+export function TrumpChip({ suit, card, said = false, label, why, roundKey }: {
   suit: Suit | null;
   card: Card | null;
+  /** Somebody said the colour, whatever the card was: then the card would only mislead. */
+  said?: boolean;
   /** Shown instead of a suit name, e.g. "No trump". */
   label?: string;
   why?: string | null;
@@ -399,7 +401,7 @@ export function TrumpChip({ suit, card, label, why, roundKey }: {
       <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
         style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
         <span className="trump-chip-label" aria-hidden="true">Trump</span>
-        {card ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
+        {card && !said ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
         {suit && <SuitIcon suit={suit} size={18} />}
         <span className="trump-name">{name}</span>
       </button>

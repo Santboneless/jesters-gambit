@@ -2,15 +2,15 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, KEEPSAKES, KEEPSAKE_IDS, ROAD, YOU_ID, applyAction, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, getPlayerView, isCrown, keepsake, keepsakeText, legalPlaysInState,
-  lifeWith, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, tossCoin, treasureAt, trickWinnerIndex, usePower,
+  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
+  lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
 import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadRound, RoundResult } from '../src/index.ts';
 
 type M = Parameters<typeof roadRound>[1];
 const moment = (bid: number, won: number, more: Partial<M> = {}): M => ({
-  bid, won, bossBid: 9, bossMissed: false, small: 0, jesters: 0, sorcerers: 0, last: false, crown: false, even: false,
-  yours: scoreForRound(bid, won), doubled: false, gain: 0, loss: 0, life: 100, max: 150, beads: 0, missed: 0, beaten: 0, ...more,
+  bid, won, bossBid: 9, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: false,
+  yours: scoreForRound(bid, won), doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: 100, max: 150, beads: 0, past: 1, missed: 0, beaten: 0, ...more,
 });
 /** What the round comes to with this keepsake, and without any. */
 const both = (id: KeepsakeId, m: M) => {
@@ -22,19 +22,53 @@ describe('the keepsakes, one by one', () => {
   test('there are as many as ids, each with a name of its own and a sentence', () => {
     assert.deepEqual(KEEPSAKES.map((k) => k.id), [...KEEPSAKE_IDS]);
     assert.equal(new Set(KEEPSAKES.map((k) => k.name)).size, KEEPSAKES.length);
-    for (const k of KEEPSAKES) {
-      assert.match(k.gain, /^[+A-Z\d][^.]*$/, k.id);
-      assert.ok(k.gain.length <= 26, `${k.id}: the big line has to fit on its card`);
-      assert.match(keepsakeText(k), /^[+A-Z\d].*[.!]$/, k.id);
-      assert.match(k.tale, /^[A-Z].*[.!]$/, k.id);
+    // Also in the words for two, three and more of them.
+    for (const id of KEEPSAKE_IDS) {
+      for (let many = 1; many <= mostOf(id); many++) {
+        const k = keepsake(id, many);
+        assert.match(k.gain, /^[+A-Z\d][^.{]*$/, id);
+        assert.ok(k.gain.length <= 26, `${id}: the big line has to fit on its card`);
+        assert.match(keepsakeText(k, many), /^[+A-Z\d][^{]*[.!?]$/, id);
+        assert.match(k.tale, /^[A-Z].*[.!?]$/, id);
+        assert.ok(many === 1 || k.per || keepsakeText(k, many) !== keepsakeText(keepsake(id, many - 1), many - 1), `${id}: one more says more`);
+      }
     }
-    assert.equal(KEEPSAKES.filter((k) => k.treasure).length, 6);
+    assert.equal(KEEPSAKES.filter((k) => k.treasure).length, 9);
+  });
+  test('found again they count again, and say so', () => {
+    assert.equal(keepsake('purse', 3).gain, '+60 damage');
+    assert.equal(keepsakeText(keepsake('net', 2), 2), "First 2 misses are free. In every fight, the first 2 bids you miss don't hurt you.");
+    assert.match(keepsakeText(keepsake('sleeve', 2), 2), /Twice in every round\.$/);
+    const hit = (kit: Kit, m: M) => roadRound(kit, m).hit;
+    assert.equal(hit(['stone', 'stone', 'stone'], moment(1, 1)), 30 + 24);
+    assert.equal(hit(['beads', 'beads'], moment(1, 1, { beads: 2 })), 30 + 36);
+    assert.equal(hit(['paper', 'paper'], moment(2, 2)), 80);
+    assert.equal(roadRound(['coat', 'coat'], moment(1, 2, { gain: 30 })).hurt, 26);
+    assert.equal(roadRound(['net', 'net'], moment(3, 1, { missed: 1 })).hurt, 0);
+    assert.equal(roadRound(['herbs', 'soup', 'herbs', 'soup'], moment(1, 1)).heal, 24);
   });
   const cases: [KeepsakeId, M, number[], number[]][] = [
     // [hits, hurts, heals] without, and with it
     ['purse', moment(0, 0), [20, 0, 0], [40, 0, 0]],
     ['purse', moment(1, 1), [30, 0, 0], [30, 0, 0]],
-    ['horn', moment(3, 3), [50, 0, 0], [74, 0, 0]],
+    ['horn', moment(3, 3), [50, 0, 0], [80, 0, 0]],
+    ['stone', moment(2, 2), [40, 0, 0], [48, 0, 0]],
+    ['stone', moment(2, 1), [0, 10, 0], [0, 10, 0]],
+    ['sock', moment(3, 3), [50, 0, 0], [65, 0, 0]],
+    ['sock', moment(2, 2), [40, 0, 0], [40, 0, 0]],
+    ['bird', moment(1, 2, { first: true }), [0, 10, 0], [12, 10, 0]],
+    ['cat', moment(1, 1, { others: 2 }), [30, 0, 0], [42, 0, 0]],
+    ['plates', moment(1, 3), [0, 20, 0], [10, 20, 0]],
+    ['plates', moment(1, 1), [30, 0, 0], [30, 0, 0]],
+    ['bear', moment(1, 1, { life: 130 }), [30, 0, 0], [43, 0, 0]],
+    ['umbrella', moment(3, 1, { past: 0, gain: 30 }), [0, 50, 0], [0, 0, 0]],
+    ['umbrella', moment(3, 1, { gain: 30 }), [0, 50, 0], [0, 50, 0]],
+    ['lid', moment(3, 1, { gain: 40 }), [0, 60, 0], [0, 35, 0]],
+    ['lid', moment(1, 1, { gain: 30 }), [30, 30, 0], [30, 30, 0]],
+    ['lid', moment(1, 1, { gain: 40, factor: 1.25 }), [30, 40, 0], [30, 28, 0]], // the blow counts 1.25 times: 35 again
+    ['bridge', moment(1, 1, { gain: 30, stomp: 12 }), [30, 42, 0], [30, 21, 0]],
+    ['bridge', moment(1, 0, { gain: 30 }), [0, 40, 0], [0, 40, 0]],
+    ['herbs', moment(1, 0), [0, 10, 0], [0, 10, 4]],
     ['beads', moment(1, 1, { beads: 4 }), [30, 0, 0], [60, 0, 0]],
     ['beads', moment(1, 2, { beads: 4 }), [0, 10, 0], [0, 10, 0]],
     ['paper', moment(2, 2), [40, 0, 0], [60, 0, 0]],
@@ -75,6 +109,10 @@ describe('the keepsakes, one by one', () => {
     // Every deed says its own part, and they add up.
     assert.equal(o.deeds.reduce((n, d) => n + (d.hit ?? 0), 0), 163 - 20 - 10);
   });
+  test('the Echo Shell: half of what the others hit for, once more', () => {
+    assert.deepEqual(both('shell', moment(1, 1)), [[30, 0, 0], [30, 0, 0]]); // nothing of its own
+    assert.equal(roadRound(['shell', 'purse', 'beads'], moment(0, 0)).hit, 20 + 26 + 13);
+  });
   test('a bid that is off by one with a Steady Hand is no bead, but breaks no string either', () => {
     const { kept, near } = roadRound(['steady', 'beads'], moment(2, 3, { beads: 3 }));
     assert.deepEqual([kept, near], [false, true]);
@@ -82,40 +120,70 @@ describe('the keepsakes, one by one', () => {
 });
 
 describe('the road', () => {
-  test('every boss once, in stretches of three, the last one always at the end', () => {
-    const three = (i: number) => BOSSES.slice(i, i + 3).map((b) => b.id).sort();
-    const orders = new Set<string>();
-    for (let seed = 0; seed < 60; seed++) {
-      const o = roadOrder(seed);
-      for (const i of [0, 3, 6]) assert.deepEqual(o.slice(i, i + 3).sort(), three(i));
-      assert.equal(o[9], 'wizard');
-      assert.deepEqual(o, roadOrder(seed));
-      orders.add(o.join());
+  test('four roads: 6, 9, 12 and 15 bosses, each boss once, the simple ones first and the last one always at the end', () => {
+    assert.deepEqual(DIFFICULTIES.map((d) => ROADS[d].bosses), [6, 9, 12, 15]);
+    const everybody = [...BOSSES, ...ROAD_BOSSES].map((b) => b.id).sort();
+    for (const level of DIFFICULTIES) {
+      const { bosses } = ROADS[level];
+      const orders = new Set<string>();
+      const met = new Set<BossId>();
+      let [early, late] = [0, 0];
+      for (let seed = 0; seed < 150; seed++) {
+        const o = roadOrder(seed, level);
+        assert.equal(o.length, bosses);
+        assert.equal(new Set(o).size, bosses);
+        assert.equal(o.at(-1), 'wizard');
+        assert.deepEqual(o, roadOrder(seed, level));
+        assert.ok(!o.slice(0, 3).some((id) => ['jester', 'siren', 'lich', 'dragon'].includes(id)), 'nobody that mean among the first three');
+        if (level === 'easy') assert.ok(['goblin', 'queen', 'witch'].includes(o[0]!), 'one of the three simplest is the very first');
+        orders.add(o.join());
+        for (const id of o) met.add(id);
+        early += o.indexOf('goblin') >= 0 ? 1 : 0;
+        late += o.indexOf('jester') >= 0 ? 1 : 0;
+      }
+      assert.ok(orders.size > 60, level);
+      assert.deepEqual([...met].sort(), everybody, `${level}: everybody can be met on it`);
+      if (level === 'challenge') assert.deepEqual([early, late], [150, 150]);
     }
-    assert.ok(orders.size > 30);
   });
-  test('three different ones to choose from, never one you have, except a heart; treasures after every third boss', () => {
-    for (let seed = 0; seed < 40; seed++) {
+  test('three different ones to choose from, only such that count; treasures after every third boss', () => {
+    let again = 0;
+    for (let seed = 0; seed < 60; seed++) {
       const kit: KeepsakeId[] = ['heart'];
-      for (let beaten = 0; beaten < 10; beaten++) {
+      for (let beaten = 0; beaten < 15; beaten++) {
         const offer = roadOffer(seed, beaten, kit);
         assert.equal(new Set(offer).size, 3);
         for (const id of offer) {
           assert.equal(!!keepsake(id).treasure, treasureAt(beaten));
-          assert.ok(id === 'heart' || !kit.includes(id));
+          assert.ok(howMany(kit, id) < mostOf(id), `${id} is full`);
+          if (kit.includes(id)) again++;
         }
         kit.push(offer[seed % 3]!);
       }
+      assert.ok(KEEPSAKE_IDS.every((id) => howMany(kit, id) <= mostOf(id)));
     }
+    assert.ok(again > 400, `what you have comes again now and then: ${again} of 2700`);
   });
-  test('the bosses grow, and a heart is 40 life', () => {
+  test('the bosses grow, on a harder road further, and hit harder in the end; a heart is 40 life', () => {
     assert.equal(lifeWith(['heart', 'purse', 'heart']), ROAD.life + 80);
-    const life = (n: number, kit: Kit = []) => roadBoss('goblin', n, kit).life.boss;
-    for (let i = 1; i < 10; i++) assert.ok(life(i) > life(i - 1));
-    assert.equal(life(6), 150);
-    assert.equal(life(6, ['thumb']), 100);
+    for (const level of DIFFICULTIES) {
+      const plan = ROADS[level];
+      const life = (n: number, kit: Kit = []) => roadBoss('goblin', n, kit, level).life.boss;
+      for (let i = 1; i < plan.bosses; i++) {
+        assert.ok(life(i) >= life(i - 1) && strengthAt(plan, i) > strengthAt(plan, i - 1));
+        assert.ok(mightAt(plan, i) >= mightAt(plan, i - 1));
+      }
+      assert.ok(Math.abs(life(plan.bosses - 1) - 150 * plan.to) <= 2.5);
+      assert.ok(Math.abs(life(5, ['thumb']) - life(5) * (2 / 3)) <= 5);
+      assert.equal(roadBoss('goblin', 0, [], level).might, undefined);
+      assert.equal(roadBoss('goblin', plan.bosses - 1, [], level).might ?? 1, plan.might);
+    }
+    const last = DIFFICULTIES.map((d) => ROADS[d].to * ROADS[d].might);
+    assert.deepEqual(last, [...last].sort((a, b) => a - b));
+    // Everybody plays as in the story at this difficulty.
+    assert.equal(roadBoss('goblin', 0, [], 'challenge').ganged, true);
     // The Dragon's fire starts with five cards, as in the story, and her page says so.
-    const dragon = roadBoss('dragon', 7, []);
+    const dragon = roadBoss('dragon', 7, [], 'medium');
     assert.equal(dragon.fierceFrom, 3);
     assert.match(dragon.twists[0]!.text, /From round 3 on/);
   });
@@ -123,7 +191,7 @@ describe('the road', () => {
 
 // ---- at the table -----------------------------------------------------------------------------
 const table = (id: BossId, kit: Kit, seed: number, beaten = 0) => {
-  const boss = roadBoss(id, beaten, kit);
+  const boss = roadBoss(id, beaten, kit, 'medium');
   return { boss, game: createRoadFight(boss, battlePlayers(boss, 'Ana'), seed, kit) };
 };
 /** Plays on until `stop`. You play as a medium bot. */
@@ -150,8 +218,8 @@ function playOn(boss: Boss, s: GameState, kit: Kit, stop: (s: GameState) => bool
 
 describe('the Crown', () => {
   test('takes the place of your lowest card in every round, is the highest trump, and only a Sorcerer beats it', () => {
-    for (const id of BOSSES.map((b) => b.id)) {
-      for (let seed = 0; seed < 6; seed++) {
+    for (const id of [...BOSSES, ...ROAD_BOSSES].map((b) => b.id)) {
+      for (let seed = 0; seed < 4; seed++) {
         const plain = table(id, [], seed);
         const { boss, game } = table(id, ['crown'], seed);
         const check = (s: GameState) => {
@@ -214,6 +282,38 @@ describe('what you use yourself', () => {
     assert.equal(usePower(s, 'sleeve', { cardId: 'crown' }, ['crown']), null);
     assert.equal(usePower(s, 'fingers', { cardId: 'crown' }, ['crown']), null);
   });
+  test('the Weathercock: any other colour is trump, the Crown changes with it, and the bids that were made stay', () => {
+    const { boss, s } = yourBid('kraken', ['vane', 'crown'], 4);
+    const suits = deckSuits(s.config.deck);
+    assert.equal(suits.length, 5);
+    assert.equal(usePower(s, 'vane', { suit: s.trump.suit! }, []), null);
+    assert.equal(usePower(s, 'vane', {}, []), null);
+    for (const suit of suits.filter((x) => x !== s.trump.suit)) {
+      const now = usePower(s, 'vane', { suit }, ['vane', 'crown'])!;
+      assert.equal(now.trump.suit, suit);
+      assert.deepEqual(now.bids, s.bids);
+      const crown = now.hands[YOU_ID]!.find(isCrown)!;
+      assert.ok(crown.kind === 'number' && crown.suit === suit);
+      assert.equal(count(now), count(s));
+      playOn(boss, now, ['crown'], (x) => x.phase === 'roundOver');
+    }
+    // Four colours at every other table.
+    assert.equal(usePower(yourBid('goblin', [], 4).s, 'vane', { suit: 'black' }, []), null);
+  });
+  test("the Keyhole shows the boss's best card, two of them the two best, and nobody else's", () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { s } = yourBid('goblin', [], seed);
+      const plain = getPlayerView(s, YOU_ID);
+      const one = roadView(plain, s, ['keyhole'], null).othersHidden;
+      const two = roadView(plain, s, ['keyhole', 'keyhole'], null).othersHidden;
+      assert.deepEqual(Object.keys(one), [BOSS_ID]);
+      assert.deepEqual([one[BOSS_ID]!.length, two[BOSS_ID]!.length], [1, 2]);
+      assert.ok(two[BOSS_ID]!.some((c) => c.id === one[BOSS_ID]![0]!.id));
+      // It is the one Quick Fingers would take.
+      const out = s.hands[YOU_ID]!.find((c) => c.kind === 'number')!;
+      assert.ok(usePower(s, 'fingers', { cardId: out.id }, [])!.hands[YOU_ID]!.some((c) => c.id === one[BOSS_ID]![0]!.id));
+    }
+  });
   test('Second Thoughts: one more or one less, before your first card, and never out of bounds', () => {
     const { boss, s } = yourBid('goblin', [], 8);
     assert.ok(!powerFits(s, 'thoughts'));
@@ -227,7 +327,7 @@ describe('what you use yourself', () => {
     assert.ok(!powerFits(next, 'thoughts'));
   });
   test('Handful of Sand: new cards for everybody, the same round, the same dealer, no bids; the rounds after it stay', () => {
-    for (const id of BOSSES.map((b) => b.id)) {
+    for (const id of [...BOSSES, ...ROAD_BOSSES].map((b) => b.id)) {
       const { boss, s } = yourBid(id, ['sand', 'crown'], 11);
       const again = usePower(s, 'sand', {}, ['sand', 'crown'])!;
       assert.equal(again.round, s.round);
@@ -265,9 +365,10 @@ describe('what you use yourself', () => {
 });
 
 describe('a fight', () => {
-  const boss = roadBoss('goblin', 0, []);
-  const lich = roadBoss('lich', 7, []);
-  const start = { life: 100, beads: 0, burnt: false, beaten: 0 };
+  const at = (id: BossId, beaten: number) => { const { might, ...b } = roadBoss(id, beaten, [], 'medium'); return b; };
+  const boss = at('goblin', 0);
+  const lich = at('lich', 7);
+  const start = { life: 100, beads: 0, burnt: 0, beaten: 0, seed: 1 };
   /** You bid and win this, the boss makes these points. */
   const round = (n: number, bid: number, won: number, theirs: number, more: Partial<RoadRound> = {}): RoadRound => ({
     result: { round: n, dealer: YOU_ID, trumpSuit: null, bids: { you: bid, boss: 1 }, tricksWon: { you: won, boss: 0 }, scoreDelta: { you: scoreForRound(bid, won), boss: theirs, guest1: 40 }, totals: {} } as RoundResult,
@@ -306,24 +407,33 @@ describe('a fight', () => {
     // Also a round in which you would have fallen, and even one in which the boss would have.
     assert.equal(roadBattle(boss, start, kit, [round(1, 3, 0, 200)]).lastChance, true);
   });
+  test('two hourglasses undo two rounds, and two candles are two more lives', () => {
+    const kit: Kit = ['hourglass', 'hourglass'];
+    const undone = [round(1, 3, 0, 40, { undone: true }), round(2, 1, 0, 10)];
+    assert.deepEqual(roadBattle(boss, start, kit, undone).can, ['hourglass']);
+    assert.deepEqual(roadBattle(boss, start, kit, [undone[0]!, { ...undone[1]!, undone: true }, round(3, 1, 0, 10)]).can, []);
+    const b = roadBattle(boss, start, ['candle', 'candle'], [round(1, 3, 0, 200), round(2, 3, 0, 200)]);
+    assert.deepEqual([b.you, b.burnt, b.winner], [75, 2, null]);
+    assert.equal(roadBattle(boss, start, ['candle', 'candle'], [round(1, 3, 0, 200), round(2, 3, 0, 200), round(3, 3, 0, 200)]).winner, 'boss');
+  });
   test('the candle burns once on the whole road', () => {
     const b = roadBattle(boss, start, ['candle'], [round(1, 3, 0, 200)]);
-    assert.deepEqual([b.you, b.burnt, b.winner], [75, true, null]);
+    assert.deepEqual([b.you, b.burnt, b.winner], [75, 1, null]);
     assert.equal(last(b.blows).you, 75);
-    assert.equal(roadBattle(boss, { ...start, burnt: true }, ['candle'], [round(1, 3, 0, 200)]).winner, 'boss');
+    assert.equal(roadBattle(boss, { ...start, burnt: 1 }, ['candle'], [round(1, 3, 0, 200)]).winner, 'boss');
     // With a coin in your pocket it isn't lit before you have decided.
     const c = roadBattle(boss, start, ['candle', 'coin'], [round(1, 3, 0, 200)]);
-    assert.deepEqual([c.you, c.burnt, c.lastChance], [0, false, true]);
+    assert.deepEqual([c.you, c.burnt, c.lastChance], [0, 0, true]);
     assert.equal(roadBattle(boss, start, ['candle', 'coin'], [round(1, 3, 0, 200, { taken: true })]).you, 75);
   });
   test('the string of beads grows from round to round, and goes with you to the next fight', () => {
-    const b = roadBattle(roadBoss('goblin', 9, []), { ...start, beads: 2 }, ['beads'], [round(1, 0, 0, 0), round(2, 0, 0, 0)]);
+    const b = roadBattle({ ...boss, life: { ...boss.life, boss: 300 } }, { ...start, beads: 2 }, ['beads'], [round(1, 0, 0, 0), round(2, 0, 0, 0)]);
     assert.deepEqual(b.blows.map((x) => x.toBoss), [20 + 18, 20 + 24]);
     assert.equal(b.beads, 4);
     assert.equal(roadBattle(boss, { ...start, beads: 2 }, ['beads'], [round(1, 2, 0, 0)]).beads, 0);
   });
   test('the Safety Net is there for the first missed bid, not for the first round', () => {
-    const b = roadBattle(roadBoss('goblin', 9, []), start, ['net'], [round(1, 0, 0, 0), round(2, 2, 0, 0), round(3, 2, 0, 0)]);
+    const b = roadBattle({ ...boss, life: { ...boss.life, boss: 300 } }, start, ['net'], [round(1, 0, 0, 0), round(2, 2, 0, 0), round(3, 2, 0, 0)]);
     assert.deepEqual(b.blows.map((x) => x.toYou), [0, 0, 20]);
   });
   test('Mortimer heals what your missed bid costs you: with a net nothing', () => {
@@ -335,7 +445,37 @@ describe('a fight', () => {
     const b = roadBattle(boss, { ...start, life: 147 }, ['soup'], [round(1, 0, 0, 0)]);
     assert.deepEqual([b.you, b.blows[0]!.mended], [150, 3]);
   });
-  test('both fall: the dice, as in the story', () => {
+  test('Old Clod: the first 6 of your damage bounce off, and nothing bounces off when nothing hits', () => {
+    const golem = at('golem', 5);
+    const b = roadBattle(golem, start, [], [round(1, 0, 0, 0), round(2, 2, 0, 0)]);
+    assert.deepEqual(b.blows.map((x) => [x.toBoss, x.bounced]), [[14, 6], [0, undefined]]);
+  });
+  test('Bertram: every trick he wins costs you 6, also when he misses his bid', () => {
+    const steps = (n: number, won: number, theirs: number) => { const r = round(n, 0, 0, theirs); return { ...r, result: { ...r.result, tricksWon: { you: 0, boss: won } } }; };
+    const b = roadBattle(at('giant', 5), start, [], [steps(1, 2, 40), steps(2, 3, -10)]);
+    assert.deepEqual(b.blows.map((x) => [x.toYou, x.stomped]), [[52, 12], [18, 18]]);
+  });
+  test('far down the road what the boss scores costs you more, your own missed bid does not', () => {
+    const far = { ...boss, might: 1.5 };
+    assert.deepEqual(roadBattle(far, start, [], [round(1, 1, 0, 30)]).blows[0]!.toYou, 10 + 45);
+  });
+  test('Nerine sings one of your keepsakes to sleep, another one in every round, and never one that would take life or cards away', () => {
+    const siren = at('siren', 6);
+    const kit: Kit = ['heart', 'crown', 'coin', 'candle', 'basket', 'thumb', 'purse', 'purse', 'beads', 'net'];
+    const slept = new Set(Array.from({ length: 60 }, (_, i) => asleep(siren, i, 1 + (i % 5), kit)));
+    assert.deepEqual([...slept].sort(), ['beads', 'net', 'purse']);
+    assert.equal(asleep(siren, 1, 1, ['heart', 'coin']), null);
+    assert.equal(asleep(boss, 1, 1, kit), null);
+    const seedFor = (id: KeepsakeId, bag: Kit) => Array.from({ length: 200 }, (_, i) => i).find((x) => asleep(siren, x, 1, bag) === id)!;
+    // Both purses sleep. A string that sleeps doesn't break, and a net that sleeps is there for the next miss.
+    const purse = roadBattle(siren, { ...start, seed: seedFor('purse', ['purse', 'purse', 'stone']) }, ['purse', 'purse', 'stone'], [round(1, 0, 0, 0)]);
+    assert.deepEqual([purse.blows[0]!.toBoss, purse.blows[0]!.asleep], [28, 'purse']);
+    assert.equal(roadBattle(siren, { ...start, beads: 4, seed: seedFor('beads', ['beads']) }, ['beads'], [round(1, 2, 0, 0)]).beads, 4);
+    const net = (seed: number) => roadBattle(siren, { ...start, seed }, ['net', 'stone'], [round(1, 2, 0, 0), round(2, 2, 0, 0)]).blows.map((x) => x.toYou);
+    const seed = Array.from({ length: 200 }, (_, i) => i).find((x) => asleep(siren, x, 1, ['net', 'stone']) === 'net' && asleep(siren, x, 2, ['net', 'stone']) === 'stone')!;
+    assert.deepEqual(net(seed), [20, 0]);
+  });
+  test('both fall: the coin, as in the story', () => {
     const b = roadBattle(boss, { ...start, life: 20 }, [], [round(1, 4, 4, 100)]);
     assert.deepEqual([b.draw, b.winner], [true, null]);
     assert.equal(roadBattle(boss, { ...start, life: 20 }, [], [round(1, 4, 4, 100)], YOU_ID).winner, 'you');

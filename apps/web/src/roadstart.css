@@ -1,0 +1,45 @@
+/* The first page of the Road (roadstart.tsx): the four roads, what it is about, and what there is to find. */
+.road-start-panel { display: grid; gap: var(--sp-3); }
+.roads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+button.road-pick {
+  --lit: #2f8f45;
+  display: grid; gap: 5px; min-height: 0; padding: 8px 12px 11px; text-align: left; white-space: normal;
+}
+.road-pick.medium { --lit: #24549c; } .road-pick.hard { --lit: #b3281c; } .road-pick.challenge { --lit: #6a46a8; }
+.road-pick-name { font-size: 24px; line-height: 1; }
+.road-pick-count { font-size: 17px; font-weight: 400; line-height: 1; white-space: nowrap; }
+/* One for every boss, filled as far as you have been. */
+.pips { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; }
+.pips i { height: 9px; background: rgb(0 0 0 / 0.16); border: 1px solid rgb(0 0 0 / 0.5); }
+.pips .done { background: var(--lit); }
+.road-pick.on .pips i { background: rgb(0 0 0 / 0.34); border-color: rgb(0 0 0 / 0.6); }
+.road-pick.on .pips .done { background: var(--gold); }
+.road-about { margin: 0; min-height: 1.3em; }
+.finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
+.finds button.tip-chip.keep { width: 42px; height: 42px; } .finds .thing { width: 36px; height: 36px; }
+.road-how { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
+
+@media (max-height: 760px) and (min-aspect-ratio: 13/10) {
+  .road-start { gap: 12px; }
+  .road-start-panel { gap: 10px; }
+  .finds { gap: 4px; }
+  .finds button.tip-chip.keep { width: 34px; height: 34px; } .finds .thing { width: 30px; height: 30px; }
+  .road-how { gap: 3px; }
+}
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .road-start { gap: 8px; }
+  .road-start .setup-head { padding-right: 40px; }
+  .road-start-panel { grid-template-columns: 1fr minmax(0, 1.15fr); padding: 8px 12px; gap: 6px 14px; }
+  .roads, .road-about { grid-column: 1 / -1; } .roads { gap: 6px; }
+  button.road-pick { padding: 4px 8px 6px; gap: 2px; } .road-pick-name { font-size: 18px; } .road-pick-count { font-size: 14px; } .pips { gap: 2px; } .pips i { height: 6px; }
+  .road-about { font-size: 15px; line-height: 1.2; }
+  .road-how { font-size: 15px; line-height: 1.15; gap: 2px; }
+  .finds { gap: 3px; }
+  .finds button.tip-chip.keep { width: 25px; height: 25px; } .finds .thing { width: 22px; height: 22px; }
+}
+/* Upright phones: two and two. */
+@media (max-width: 640px) and (max-aspect-ratio: 13/10) {
+  .roads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  button.road-pick { padding: 7px 9px 9px; } .road-pick-name { font-size: 20px; } .road-pick-count { font-size: 15px; }
+  .finds { gap: 4px; }
+}

@@ -267,7 +267,11 @@ picture, with its ink line all around, because it also stands in front of a room
 only on wide cards. `--px` says how large a pixel is there; whole numbers look best (half ones only on phones, whose screens are finer).
 Small, it lies on a tile in the dark colour of its kind (`--deep`), at 44 px wherever there is room, which is one to one.
 Words: `gain` has at most 26 characters (tested), so that it fits on one line; `when` goes on in the same sentence if it can.
-A new keepsake needs an entry in `KEEPSAKES`, its rule in `roadRound`, and a drawing.
+A new keepsake needs an entry in `WRITTEN` (its numbers in `WORTH`), its rule in `roadRound`, and a drawing. One that can be there more than once has `most`, and its words count along: `{20}` in `gain` or `when` is multiplied by how many there are. `more` has other words from the second one on.
+
+**How many (D-162):** gold at the upper left corner, ×2, everywhere (`Many`): on the tiles, on the buttons (how often it can still be pressed) and large in the picture of the choice, where the words say what all of them do together with the new one (*With the two you have: +60 damage*). The lower right corner is for how it stands: beads on the string, candles left, *zzz* for one that sleeps; what does nothing now is grey.
+
+**The four roads** on the start page are four tiles side by side (two and two on upright phones), in the colours of the four difficulties, each with one small square for every boss: filled as far as you have been.
 
 ## The coin (D-161)
 

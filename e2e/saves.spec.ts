@@ -26,7 +26,7 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
-const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
+const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2'];
 const DAMAGED = [
   '{', 'null', '[null]', '5',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
@@ -67,7 +67,7 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     if (height !== 768) return;
     // All four ways to play as well, with everything that can stand in their panels.
     await page.goto(`${server.url}/#solo`);
-    await expect(page.getByText('Last: 2 bosses, 180 damage')).toBeVisible();
+    await expect(page.getByText('Best (Medium): 4 of 9 bosses')).toBeVisible();
     for (const name of ['Continue the story', 'Set up a game', 'Set out', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
   });
 }

@@ -6,16 +6,16 @@
 // cards, the bots' dice, the coin and what you may choose from, and your moves in the fight that is on. Played again they
 // lead to the same table, so a reload can neither change the cards nor undo anything.
 import {
-  KEEPSAKE_IDS, ROAD, YOU_ID, afterWin, applyAction, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId,
-  getPlayerView, keepsake, lifeWith, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roundSeed, tossCoin, usePower,
+  DIFFICULTIES, KEEPSAKE_IDS, ROAD, ROADS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId,
+  getPlayerView, howMany, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
-import type { Boss, BossId, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadRound } from '@wizard/game-engine';
+import type { Boss, BossId, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { storage } from './platform.ts';
 
-/** How many bosses there are, the last one included. */
-export const ROAD_LENGTH = roadOrder(0).length;
+/** How many bosses there are on this road, the last one included. */
+export const lengthOf = (level: RoadLevel): number => ROADS[level].bosses;
 
 /** Bosses first, then the damage you did on the way. */
 export type Score = { bosses: number; damage: number };
@@ -24,6 +24,8 @@ export type RoadMove = ClientAction | ({ type: 'power'; id: KeepsakeId } & Power
 export type Run = Score & {
   /** When it began: a later run has a higher number, always. */
   began: number;
+  /** Which of the four roads (D-162). */
+  level: RoadLevel;
   seed: number;
   /** What you carry, in the order you found it. */
   kit: readonly KeepsakeId[];
@@ -32,32 +34,38 @@ export type Run = Score & {
   /** As you come to the next fight, or came to the one that is on. */
   life: number;
   beads: number;
-  burnt: boolean;
+  burnt: number;
   /** The fight that is on: your moves, each with how many steps (yours, the bots', the dealer's) were made before it, and all steps. */
   moves: readonly { at: number; move: RoadMove }[];
   steps: number;
 };
 /** `last`: the run that ended last; what began before it is over too. */
-export type Saved = { run: Run | null; best: Score | null; last: (Score & { began: number }) | null };
+export type Saved = { run: Run | null; /** On each of the four roads. */ best: Partial<Record<RoadLevel, Score>>; last: (Score & { began: number; level: RoadLevel }) | null };
+export const NOTHING: Saved = { run: null, best: {}, last: null };
 
-export const better = (a: Score, b: Score | null): boolean => !b || a.bosses > b.bosses || (a.bosses === b.bosses && a.damage > b.damage);
+export const better = (a: Score, b: Score | null | undefined): boolean => !b || a.bosses > b.bosses || (a.bosses === b.bosses && a.damage > b.damage);
 
-export function startRun(saved: Saved, now: number, seed: number): Run {
-  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), seed, bosses: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: false, moves: [], steps: 0 };
+export function startRun(saved: Saved, now: number, seed: number, level: RoadLevel): Run {
+  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), level, seed, bosses: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: 0, moves: [], steps: 0 };
+}
+/** A run is over with this score: it is the last one, and perhaps the best on its road. */
+function ended(saved: Saved, { began, level }: Run, score: Score): Saved {
+  return { run: null, last: { ...score, began, level }, best: better(score, saved.best[level]) ? { ...saved.best, [level]: score } : saved.best };
 }
 /** Has anything happened yet that would be lost? */
 export const begun = (run: Run): boolean => run.picked > 0;
 /** The score as it stands, with the fight that is on. */
 const standing = (run: Run): Score => (run.steps ? scoreOf(openFight(run, '')) : { bosses: run.bosses, damage: run.damage });
-/**
- * Enough of this run (D-159, the owner's wish): it ends as it stands and counts like one that was lost, and a new one begins.
- * One without a single hit leaves no trace.
- */
-export function startOver(saved: Saved, now: number, seed: number): Saved {
+/** Enough of this run: it ends as it stands and counts like one that was lost. One without a single hit leaves no trace. */
+export function giveUp(saved: Saved): Saved {
   const { run } = saved;
   const score = run && standing(run);
-  const ended: Saved = run && score && (score.bosses || score.damage) ? { run: null, last: { ...score, began: run.began }, best: better(score, saved.best) ? score : saved.best } : { ...saved, run: null };
-  return { ...ended, run: startRun(ended, Math.max(now, (run?.began ?? 0) + 1), seed) };
+  return run && score && (score.bosses || score.damage) ? ended(saved, run, score) : { ...saved, run: null };
+}
+/** The same, and a new one begins at once (D-159, the owner's wish), on the same road. */
+export function startOver(saved: Saved, now: number, seed: number, level: RoadLevel): Saved {
+  const over = giveUp(saved);
+  return { ...over, run: startRun(over, Math.max(now, (saved.run?.began ?? 0) + 1), seed, level) };
 }
 /** Before every fight there is something to choose, before the first one too. */
 export const choosing = (run: Run): boolean => run.picked <= run.bosses;
@@ -70,10 +78,10 @@ export function choose(run: Run, what: KeepsakeId | 'rest'): Run {
   return { ...run, kit, picked: run.picked + 1, life: Math.min(lifeWith(kit), run.life + more) };
 }
 
-const bossIdOf = (run: Run): BossId | undefined => roadOrder(run.seed)[run.bosses];
+const bossIdOf = (run: Run): BossId | undefined => roadOrder(run.seed, run.level)[run.bosses];
 export function bossOf(run: Run): Boss | undefined {
   const id = bossIdOf(run);
-  return id && roadBoss(id, run.bosses, run.kit);
+  return id && roadBoss(id, run.bosses, run.kit, run.level);
 }
 /** For the statistics and the achievements: the same fight after a reload. */
 export const fightId = (run: Run): string => `road-${run.began}-${run.bosses}`;
@@ -98,7 +106,7 @@ function newFight(run: Run, yourName: string): Fight {
 }
 export function battleOf(f: Fight): RoadBattle {
   const { life, beads, burnt, bosses } = f.run;
-  return roadBattle(bossOf(f.run)!, { life, beads, burnt, beaten: bosses }, f.run.kit, f.rounds, f.drawn ? (f.game.duel?.winner ?? null) : null);
+  return roadBattle(bossOf(f.run)!, { life, beads, burnt, beaten: bosses, seed: seedOf(f.run) }, f.run.kit, f.rounds, f.drawn ? (f.game.duel?.winner ?? null) : null);
 }
 
 /** The fight with this as its table now. */
@@ -131,9 +139,13 @@ export function nextStep(f: Fight): Fight | null {
 /** Can this keepsake be used right now? */
 export function canUse(f: Fight, id: KeepsakeId): boolean {
   if (id === 'coin' || id === 'hourglass') return battleOf(f).can.includes(id);
-  const spent = f.used.some((u) => u.id === id && (keepsake(id).per === 'fight' || u.round === f.game.round));
-  return f.run.kit.includes(id) && !spent && !battleOf(f).winner && powerFits(f.game, id);
+  return usesLeft(f, id) > 0 && !battleOf(f).winner && powerFits(f.game, id);
 }
+/** How often you can still use it in this round, or in this fight: once for every one you have. */
+export const usesLeft = (f: Fight, id: KeepsakeId): number =>
+  howMany(f.run.kit, id) - f.used.filter((u) => u.id === id && (keepsake(id).per === 'fight' || u.round === f.game.round)).length;
+/** The keepsake that sleeps in this round, if the boss sings (`asleep`). */
+export const sleeping = (f: Fight): KeepsakeId | null => asleep(bossOf(f.run)!, seedOf(f.run), f.game.round, f.run.kit);
 
 const no = (message: string): { ok: false; error: EngineError } => ({ ok: false, error: { code: 'INVALID_ACTION', message } });
 export function yourMove(f: Fight, move: RoadMove): { ok: true; fight: Fight } | { ok: false; error: EngineError } {
@@ -210,43 +222,56 @@ export function withFight(saved: Saved, f: Fight): Saved {
   const b = battleOf(f);
   if (!b.winner) return { ...saved, run: f.run };
   const score = scoreOf(f);
-  if (b.winner === 'you' && score.bosses < ROAD_LENGTH) {
+  if (b.winner === 'you' && score.bosses < lengthOf(f.run.level)) {
     return { ...saved, run: { ...f.run, ...score, life: afterWin(b, f.run.kit), beads: b.beads, burnt: b.burnt, moves: [], steps: 0 } };
   }
-  return { run: null, last: { ...score, began: f.run.began }, best: better(score, saved.best) ? score : saved.best };
+  return ended(saved, f.run, score);
 }
 
 const whole = (v: unknown): v is number => Number.isSafeInteger(v) && (v as number) >= 0;
 const object = (v: unknown) => (typeof v === 'object' && v ? (v as Record<string, unknown>) : {});
-function readScore(v: unknown): Score | null {
+/** Before there were four roads there was one, with ten bosses: that counts as today's medium. */
+const readLevel = (v: unknown): RoadLevel => DIFFICULTIES.find((d) => d === v) ?? 'medium';
+function readScore(v: unknown, level: RoadLevel): Score | null {
   const { bosses, damage } = object(v);
-  return whole(bosses) && whole(damage) ? { bosses: Math.min(bosses, ROAD_LENGTH), damage } : null;
+  return whole(bosses) && whole(damage) ? { bosses: Math.min(bosses, lengthOf(level)), damage } : null;
 }
 function readRun(v: unknown): Run | null {
   const r = object(v);
-  const score = readScore(r);
-  if (!score || score.bosses >= ROAD_LENGTH || !whole(r['began']) || !whole(r['seed'])) return null;
-  const kit = (Array.isArray(r['kit']) ? r['kit'] : []).filter((k): k is KeepsakeId => (KEEPSAKE_IDS as readonly unknown[]).includes(k)).filter((k, i, all) => k === 'heart' || all.indexOf(k) === i);
-  const list: unknown[] = Array.isArray(r['moves']) ? r['moves'] : [];
+  const old = r['level'] === undefined;
+  const level = readLevel(r['level']);
+  const score = readScore(r, level);
+  if (!score || !whole(r['began']) || !whole(r['seed'])) return null;
+  // Nine of the ten were beaten: only the last one was left, and so it is here.
+  if (score.bosses >= lengthOf(level)) { if (!old) return null; score.bosses = lengthOf(level) - 1; }
+  const kit = (Array.isArray(r['kit']) ? r['kit'] : []).filter((k): k is KeepsakeId => (KEEPSAKE_IDS as readonly unknown[]).includes(k)).filter((k, i, all) => howMany(all.slice(0, i), k) < mostOf(k));
+  // On the old road somebody else stood here: the fight that was on begins again, with everything you brought.
+  const list: unknown[] = Array.isArray(r['moves']) && !old ? r['moves'] : [];
   const bad = list.findIndex((m) => !whole(object(m)['at']) || typeof object(object(m)['move'])['type'] !== 'string');
   const life = whole(r['life']) ? r['life'] : lifeWith(kit);
   return {
-    ...score, began: r['began'], seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
-    life: Math.min(lifeWith(kit), Math.max(1, life)), beads: whole(r['beads']) ? r['beads'] : 0, burnt: r['burnt'] === true,
-    moves: (bad < 0 ? list : list.slice(0, bad)) as Run['moves'], steps: whole(r['steps']) ? r['steps'] : 0,
+    ...score, began: r['began'], level, seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
+    life: Math.min(lifeWith(kit), Math.max(1, life)), beads: whole(r['beads']) ? r['beads'] : 0, burnt: Math.min(howMany(kit, 'candle'), whole(r['burnt']) ? r['burnt'] : r['burnt'] === true ? 1 : 0),
+    moves: (bad < 0 ? list : list.slice(0, bad)) as Run['moves'], steps: whole(r['steps']) && !old ? r['steps'] : 0,
   };
 }
 /** Reads what was saved, leaving out what is damaged. */
 export function readRuns(raw: string | null): Saved {
   let all: Record<string, unknown> = {};
   try { all = object(JSON.parse(raw ?? '{}')); } catch { /* unreadable: start afresh */ }
-  const last = readScore(all['last']);
-  const lastBegan = object(all['last'])['began'];
-  return { run: readRun(all['run']), best: readScore(all['best']), last: last && whole(lastBegan) ? { ...last, began: lastBegan } : null };
+  const { began, level } = object(all['last']);
+  const last = readScore(all['last'], readLevel(level));
+  const best: Saved['best'] = {};
+  for (const d of DIFFICULTIES) {
+    // The best of the old road stood here by itself.
+    const score = readScore(object(all['best'])[d], d) ?? (d === 'medium' ? readScore(all['best'], d) : null);
+    if (score) best[d] = score;
+  }
+  return { run: readRun(all['run']), best, last: last && whole(began) ? { ...last, began, level: readLevel(level) } : null };
 }
 
-/** "3 bosses, 412 damage" */
-export const scoreText = (s: Score): string => `${s.bosses} ${s.bosses === 1 ? 'boss' : 'bosses'}, ${s.damage} damage`;
+/** "3 of 9 bosses, 412 damage" */
+export const scoreText = (s: Score, level: RoadLevel): string => `${s.bosses} of ${lengthOf(level)} bosses, ${s.damage} damage`;
 
 const KEY = 'jg-road';
 /** The boss run that was here before: its best counts for the achievements. */
@@ -257,5 +282,17 @@ export const saveRuns = (s: Saved): void => storage.set(KEY, JSON.stringify(s));
 export function mostInARun(s: Saved = loadRuns()): number {
   let old: unknown = 0;
   try { old = object(object(JSON.parse(storage.get(OLD_KEY) ?? '{}'))['best'])['bosses']; } catch { /* nothing to count */ }
-  return Math.max(s.best?.bosses ?? 0, s.run?.bosses ?? 0, whole(old) ? Math.min(old, ROAD_LENGTH) : 0);
+  return Math.max(...Object.values(s.best).map((b) => b.bosses), s.run?.bosses ?? 0, whole(old) ? Math.min(old, lengthOf('medium')) : 0);
+}
+/** The roads that were walked to the end. */
+export const walked = (s: Saved = loadRuns()): RoadLevel[] => DIFFICULTIES.filter((d) => s.best[d]?.bosses === lengthOf(d));
+
+// ---- which road next ---------------------------------------------------------------------------
+const LEVEL_KEY = 'jg-road-level';
+export const saveLevel = (level: RoadLevel): void => storage.set(LEVEL_KEY, level);
+/** The road that is already ticked: the one you chose last, or the next one if you have just walked it to the end. The first time the shortest. */
+export function suggested(s: Saved, chosen: string | null = storage.get(LEVEL_KEY)): RoadLevel {
+  const { last } = s;
+  if (last && last.bosses === lengthOf(last.level)) return DIFFICULTIES[DIFFICULTIES.indexOf(last.level) + 1] ?? last.level;
+  return DIFFICULTIES.find((d) => d === chosen) ?? last?.level ?? DIFFICULTIES.findLast((d) => s.best[d]) ?? 'easy';
 }

@@ -115,9 +115,6 @@
   .boss-card .cardwrap { zoom: 0.8; }
   /* Fight stays in sight below a long rule, or below how you stand on the Road. */
   .boss-meet .setup-actions { position: sticky; bottom: 0; z-index: 5; justify-self: stretch; padding: 6px 0; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
-  .run-head ul { grid-area: 1 / 2; align-self: start; }
-  .run-head:has(ul) { grid-template-columns: auto minmax(0, 1fr); column-gap: 14px; }
-  .run-head img { width: 26px; height: 24px; }
   .boss-quote { justify-self: start; }
   .boss-quote::before { left: -11px; top: 14px; border: 3px solid var(--ink); border-right: none; border-top: none; }
   .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }

@@ -211,17 +211,29 @@ Short games against one opponent with a character of its own, at a normal table 
 
 ## 12. The Road (Play solo → The Road, built 2026-12-25, D-157)
 
-Battles as in §11, one after the other, with one life for all of them. Always at medium, against three opponents.
+Battles as in §11, one after the other, with one life for all of them, against three opponents.
 
-1. **Ten bosses:** the nine of the story, three by three in another order on every road, and the Sorcerer at the end. You begin with 150 life and get 20 back after every win. If your life runs out, the road ends.
-2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a third of their life in the story and end with half as much again.
-3. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After the third, the sixth and the ninth boss the three are **treasures**: rare and strong.
-4. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
-5. Keepsakes that you press yourself can be used once in a fight or once in a round, at the moment their text says. A saved run remembers what was used.
-6. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump.
-7. **Score:** bosses beaten, then all the damage you dealt. The best and the last run are kept in the browser. You can start over at any time (D-159): the run ends as it stands, and counts.
+1. **Four roads** (D-162): *Easy* with 6 bosses, *Medium* with 9, *Hard* with 12, *Challenge* with 15. The bosses play as they do in the story at this difficulty. Who stands where is another matter every time: the simple ones first, shuffled three by three (not on *Easy*, where the very first is always one of the three simplest), and always the Sorcerer at the end. Only on *Challenge* you meet all fifteen. You begin with 150 life and get 20 back after every win. If your life runs out, the road ends.
+2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a quarter of their life in the story; the last one has 0.7 times as much as there on *Easy*, 1.05 times on *Medium*, 1.7 times on *Hard* and 2.2 times on *Challenge*.
+3. **The further, the harder they hit:** what a boss scores costs you more and more life, up to 1.2 times on *Medium*, 1.6 times on *Hard* and twice as much on *Challenge*. Your own missed bids always cost what they cost.
+4. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After every third boss the three are **treasures**: rare and strong.
+5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up; what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
+6. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
+7. Keepsakes that you press yourself can be used once in a fight or once in a round for each one you have, at the moment their text says. A saved run remembers what was used.
+8. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump. **The Weathercock** makes another colour trump before you bid; bids that are made already stay, and the Crown changes with it.
+9. **Score:** bosses beaten, then all the damage you dealt. The best on each road and the last run are kept in the browser. You can start over at any time (D-159): the run ends as it stands, and counts.
 
-The texts of all 32 keepsakes are in `KEEPSAKES` (`packages/game-engine/src/road.ts`), and what each is worth is in [BALANCE.md](BALANCE.md) §9.
+**Five bosses live on the Road only:**
+
+| Boss | Rule |
+|---|---|
+| Queen Maud | Whoever has the colour that was led must follow it; no trump instead. (Sorcerers and Jesters as always.) |
+| Old Clod, the Golem | In every round the first 6 of your damage bounce off |
+| Little Dot, the Kraken | The deck has a fifth colour, black |
+| Bertram, the Giant | Every trick he wins costs you 6 life, whatever he bid |
+| Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing. Never one that would take away life, a boss's lost third or what you see or press |
+
+The texts of all 45 keepsakes are in `packages/game-engine/src/road.ts`, and what each is worth is in [BALANCE.md](BALANCE.md) §9.
 
 ## Decided questions
 

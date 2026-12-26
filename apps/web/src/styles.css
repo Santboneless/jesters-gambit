@@ -2114,7 +2114,7 @@ button.rules-chip > span[aria-hidden] { font-weight: 700; }
 .level-picker p { margin: 0; }
 .level-row { display: flex; flex-wrap: wrap; gap: 8px; }
 button.level { background: var(--paper-light); color: var(--ink); min-height: 40px; padding: 6px 16px; }
-button.level.on { color: #fff8e6; background: #2f8f45; }
+button.level.on { color: #fff8e6; background: #277a3a; }
 button.level.medium.on { background: #24549c; }
 button.level.hard.on { background: #b3281c; }
 button.level.challenge.on { background: #442b74; color: var(--gold); }

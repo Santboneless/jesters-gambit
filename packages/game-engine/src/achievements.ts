@@ -8,6 +8,8 @@
 
 import { BOSSES } from './boss.ts';
 import type { BossId, Difficulty } from './boss.ts';
+import { ROADS } from './road.ts';
+import type { RoadLevel } from './road.ts';
 import type { BotLevel } from './bot.ts';
 import type { ExtremeView } from './extreme.ts';
 import { OPPONENTS, countGame } from './stats.ts';
@@ -57,6 +59,8 @@ export const ACHIEVEMENTS = [
   { id: 'run', name: 'Just one more', how: 'Beat 3 bosses on one Road.' },
   { id: 'close', name: 'All according to plan', how: 'On the Road, win a fight with 10 life or less left.' },
   { id: 'road', name: 'No time to sit down', how: 'Beat nine bosses on one Road.' },
+  { id: 'walked', name: 'Are we there yet?', how: 'Walk a Road to its end, past the last boss.' },
+  { id: 'fifteen', name: 'All of them', how: 'Walk the longest Road to its end: all fifteen bosses, on Challenge.' },
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
   { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
@@ -106,8 +110,9 @@ export type Past = {
   streak: { now: number; best: number };
   /** The daily deals that are still known. */
   days: readonly { hits: number; rounds: number }[];
-  /** The most bosses beaten on one Road. */
+  /** The most bosses beaten on one Road, and the Roads that were walked to the end (D-162). */
   run?: number;
+  walked?: readonly RoadLevel[];
 };
 
 const beaten = (past: Past, id: BossId) => Object.values(past.story[id]?.stars ?? {}).some((n) => n > 0);
@@ -129,6 +134,8 @@ export function proven(past: Past): AchievementId[] {
     stars: BOSSES.some((b) => (past.story[b.id]?.stars.hard ?? 0) >= 3 || (past.story[b.id]?.stars.challenge ?? 0) >= 3),
     run: (past.run ?? 0) >= RUN,
     road: (past.run ?? 0) >= NINE.length,
+    walked: !!past.walked?.length,
+    fifteen: !!past.walked?.includes('challenge'),
     week: past.streak.best >= WEEK,
     friends: stats.people.games > 0,
     rival: stats.people.wins > 0,
@@ -234,7 +241,8 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   add('rival', won && seen.against === 'people');
 
   const stars = battle?.stars && !battle.run ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
-  const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, battle?.run?.beaten ?? 0) };
+  const road = battle?.run;
+  const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, road?.beaten ?? 0), walked: road && road.beaten === ROADS[battle!.level].bosses ? [...(past.walked ?? []), battle!.level] : past.walked ?? [] };
   const next = put(a, [...got, ...proven(now)], seen.id, over && !battle ? modes : []);
   return next.modes.length === MODE_IDS.length ? put(next, ['modes'], seen.id) : next;
 }
