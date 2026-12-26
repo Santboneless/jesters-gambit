@@ -68,7 +68,7 @@ public static class Art {
     public static string Key(Card c) => c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ when c.IsCrown => "crown", _ => c.Rank.ToString() };
     public static string Name(Card c) => Of(c).Name;
     /// <summary>"Crimson 13, Dragon"</summary>
-    public static string FullName(Card c) => c.IsNumber ? $"{Of(c.Suit).Name} {c.Rank}, {Name(c)}" : Name(c);
+    public static string FullName(Card c) => c.IsCrown ? "The Crown" : c.IsNumber ? $"{Of(c.Suit).Name} {c.Rank}, {Name(c)}" : Name(c);
 
     /// <summary>Reads what is shared and one theme, side by side if they are two files.</summary>
     public static Pack Load(string look) {

@@ -15,14 +15,14 @@ public sealed class Fight {
     public bool Drawn { get; private set; }
     public bool Over => state.Won is not null;
     public bool Won => state.Won == true;
-    public string Title => TitleOf(Boss, Level);
+    public string Title => road is not null ? $"The Road: {Boss.Name}" : TitleOf(Boss, Level);
     public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
     public bool Tossed => Drawn && Over;
     public int Stars => state.Stars;
     bool written;
 
     // What the bars show: so many rounds, and the numbers of the last blow.
-    int shown;
+    int shown, heard;
     double blowAt = -1e9;
     bool rose;
     readonly Life you, his;
@@ -30,17 +30,25 @@ public sealed class Fight {
     double sayAt;
     Battle seen;
 
-    public Fight(App app, Boss boss, Difficulty level) {
-        (this.app, Boss, Level) = (app, boss, level);
+    /// <summary>A fight on the Road goes by rules of its own (RoadTable.cs): it knows how it stands.</summary>
+    readonly RoadPlay? road;
+    Battle Now(Game g) => road?.At.Battle.Shown ?? new(Boss, g.Players, g.History, Drawn ? g.Duel?.Winner : null);
+    /// <summary>What is over so far: rounds, or on the Road blows (the coin and the hourglass come after one).</summary>
+    int Past(Game g) => road?.At.Battle.Blows.Count ?? g.History.Count;
+
+    public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null) {
+        (this.app, Boss, Level, this.road) = (app, boss, level, road);
         Dress();
-        seen = state = new(boss, Battle.Players(boss, app.Save.Name), []);
-        (you, his) = (new(boss.Life.You), new(boss.Life.Boss));
+        seen = state = road?.At.Battle.Shown ?? new(boss, Battle.Players(boss, app.Save.Name), []);
+        (shown, Drawn, rose) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false, state.Risen);
+        (you, his) = (new(boss.Life.You, state.YourLife), new(boss.Life.Boss, state.BossLife));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }
     /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
     public void Dress() {
         Boss = Theme.Dress(Boss);
-        Tips = Words.Battle(Boss, Level);
+        if (road is not null) Boss = RoadPlay.Dressed(Boss);
+        Tips = road is not null ? road.Tips(Boss) : Words.Battle(Boss, Level);
         Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
     }
     string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
@@ -48,23 +56,23 @@ public sealed class Fight {
 
     public void Update(Table t) {
         var g = t.Game;
-        state = new(Boss, g.Players, g.History, Drawn ? g.Duel?.Winner : null);
-        if (state.Draw && !Drawn && t.Settled) { Drawn = true; t.Swap(Battle.Toss(g)); return; }
-        if (Over && !written) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
+        state = Now(g);
+        if (state.Draw && !Drawn && t.Settled) { Drawn = true; if (road is not null) t.Walk(road.At.Next()!); else t.Swap(Battle.Toss(g)); return; }
+        if (Over && !written && road is null) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
         double now = app.Ui.Now;
-        if (t.Settled && g.History.Count > shown) {
-            var before = new Battle(Boss, g.Players, [.. g.History.Take(shown)]);
-            shown = g.History.Count;
-            seen = new(Boss, g.Players, g.History);
+        if (t.Settled && Past(g) > shown) {
+            var before = seen;
+            shown = Past(g);
+            seen = Now(g);
             blowAt = now + 250;
             if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
-            Speak(Remark(before, seen, g.History[^1], g.Players), now + 250);
+            if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now + 250); }
         }
         if (Tossed && t.Decided && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 250); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;
         if (since < 0) return;
-        bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400;
+        bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400 && blowAt > 0;
         if (fallen && since >= 900 && !rose) { rose = true; Summon.Rise(app, Boss); }
         var (yours, bosses) = Bars();
         Move(you, seen.YourLife, yours, false);
@@ -75,10 +83,10 @@ public sealed class Fight {
         }
     }
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
-    sealed class Life(int most) {
+    sealed class Life(int most, float at) {
         public const double Ms = 700;
         public readonly int Most = most;
-        float from = most, to = most;
+        float from = at, to = at;
         double since = -1e9;
         public float At(double now) => from + (to - from) * (float)Math.Clamp((now - since) / Ms, 0, 1);
         public bool Set(float goal, double now, bool atOnce) {
@@ -107,13 +115,13 @@ public sealed class Fight {
         var d = app.Draw;
         double now = app.Ui.Now;
         var b = new Box(28, 91, d.W - 56, 48);
-        bool fierce = !Over && (seen.Risen || shown + 1 >= Boss.FierceFrom);
+        bool fierce = !Over && (seen.Risen || (road is null ? shown : t.Settled ? t.Game.Round : t.Game.Round - 1) + (road is null ? 1 : 0) >= Boss.FierceFrom);
         t.Parts.Add(("life", b.Grow(8)));
         d.Sheet(b.Grow(8), fierce ? "#f6d3b8" : Light, 3, 4);
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
         double t1 = (now - blowAt) / 1900;
-        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, 0, t1);
+        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
         Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
         var face = Box.Mid(b.Cx, b.Cy, 72, 66);

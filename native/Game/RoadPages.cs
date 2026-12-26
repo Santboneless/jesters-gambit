@@ -18,5 +18,5 @@ public static class RoadWay {
         app.Go(new Solo(app)); // (the pages come here)
     }
     /// <summary>The table of the fight that is on, or that begins.</summary>
-    public static Table TableOf(App app) => throw new NotImplementedException();
+    public static Table TableOf(App app) => RoadPlay.Open(app);
 }

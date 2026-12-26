@@ -66,6 +66,7 @@ public static class Words {
         var best = trick[Engine.Rules.Winner(trick, trump)].Card;
         if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? Theme.Say("The first Sorcerer wins") : Theme.Say("A Sorcerer always wins");
         if (best.Kind == Kind.Jester) return Theme.Say("Only Jesters: the first one wins");
+        if (best.IsCrown) return "The Crown wins: no trump is higher";
         bool more = trick.Count(p => p.Card.Is(best.Suit)) > 1;
         if (best.Suit == trump) return more ? "The highest trump wins" : "The only trump wins";
         return more ? $"The highest {SuitName(best.Suit)} wins" : $"Nobody else played {SuitName(best.Suit)}";
