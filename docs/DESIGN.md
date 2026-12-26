@@ -93,6 +93,11 @@ shake the table (`QUAKE`).
 what you hear (the Hydra's three bites, the Archer's string and then the arrow hitting something off to the right). See
 `tools/sounds/README.md`.
 
+**Faces and arms (D-159, the owner's eye).** People have small eyes and a small mouth: a few dark pixels under a brow say more than
+a white eye with a pupil, which soon looks like a doll. Arms start at a shoulder, bend at an elbow and end in a hand that does
+something; a fist that floats beside a head looks wrong. A limb that goes up in a move is a part of its own with its joint at the shoulder
+(`alt`), and what the hand holds follows the hand (the Peasant's fork in `moves.ts`).
+
 ## Boss battles (`boss.tsx`, D-070)
 
 Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
