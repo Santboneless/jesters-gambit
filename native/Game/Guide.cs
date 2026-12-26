@@ -39,12 +39,12 @@ public sealed class Guide : Page {
         (this.back, start, done) = (back, at, app.Save.Lessons());
         var guide = text.Value.RootElement;
         // The lessons first.
-        var first = new Chunk(Tutorial, "Seven lessons", 0, [Title(Str(guide, "title"), 44), Words(Str(guide, "lessons"), quiet: false), Begin(), LessonList(Lessons.Base, Tutorial)]);
+        var first = new Chunk(Tutorial, "Seven lessons", 0, [Title(Str(guide, "title"), 44), Words(Str(guide, "lessons"), quiet: false), Begin(), LessonList(Named(Lessons.Base), Tutorial)]);
         chunks.Add(first);
         groups.Add(("Tutorial", [first]));
         foreach (var part in guide.GetProperty("parts").EnumerateArray()) {
             bool modes = groups.Count == 2;
-            chunks.Add(new(null, "", 0, [Title(Str(part, "title"), 36, line: true), Words(Str(part, "lead"), quiet: false), .. modes ? [LessonList(Lessons.Modes, null)] : Theme.Worn != Theme.Old ? [Words(Other(), quiet: true)] : (Block[])[]]));
+            chunks.Add(new(null, "", 0, [Title(Str(part, "title"), 36, line: true), Words(Str(part, "lead"), quiet: false), .. modes ? [LessonList([.. Named(Lessons.Modes), .. SealedLessons.All.Select(l => (l.Id, l.Title, l.About, (string?)SealedSetup.Chapter))], null)] : Theme.Worn != Theme.Old ? [Words(Other(), quiet: true)] : (Block[])[]]));
             var items = part.GetProperty("chapters").EnumerateArray().Select((c, i) => new Chunk(Str(c, "id"), Str(c, "name"), i + 1,
                 [Head(Str(c, "id"), i + 1, Str(c, "title"), [.. c.GetProperty("lessons").EnumerateArray().Select(l => l.GetString()!)]), .. c.GetProperty("blocks").EnumerateArray().Select(Read)])).ToArray();
             chunks.AddRange(items);
@@ -200,10 +200,11 @@ public sealed class Guide : Page {
         return 78;
     };
     /// <summary>One button for each lesson, in two columns. `from`: the chapter it comes back to; null: its own.</summary>
-    Block LessonList(IReadOnlyList<Lesson> all, string? from) => (x, y, w, show) => {
+    static (string Id, string Title, string About, string? Mode)[] Named(IEnumerable<Lesson> all) => [.. all.Select(l => (l.Id, l.Title, l.About, l.Mode))];
+    Block LessonList((string Id, string Title, string About, string? Mode)[] all, string? from) => (x, y, w, show) => {
         float col = (w - 8 - 14) / 2;
         const float h = 66;
-        for (int i = 0; i < all.Count; i++) {
+        for (int i = 0; i < all.Length; i++) {
             var l = all[i];
             int n = i;
             bool over = done.Contains(l.Id);
@@ -215,7 +216,7 @@ public sealed class Guide : Page {
                 D.Text(l.About, b.X + 62, b.Y + 46, D.Fit(l.About, b.W - 72, 16), Muted);
             });
         }
-        return (all.Count + 1) / 2 * (h + 12) + 14;
+        return (all.Length + 1) / 2 * (h + 12) + 14;
     };
     void Triangle(float cx, float cy, Color c) => D.Triangles([(cx - 5, cy - 8, c), (cx - 5, cy + 8, c), (cx + 8, cy, c)]);
 

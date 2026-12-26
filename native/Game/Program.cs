@@ -469,7 +469,7 @@ public sealed unsafe class App {
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
-                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, Lessons.ById(what).Mode ?? "tutorial"))); Step(); break;
+                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "tutorial"))); Step(); break;
                     case "learn": Learn(what); break;
                     case "tap": app.Ui.MouseMove((int)(app.Draw.W / 2 * app.Draw.K), (int)(app.Draw.H / 2 * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2); break;
                     case "beaten":
@@ -533,6 +533,7 @@ public sealed unsafe class App {
         }
         /// <summary>Plays the lesson at the table as the Jester asks, with the mouse, up to its last button.</summary>
         void Learn(string shots) {
+            if (app.screen is SealedTable s) { Taught(s, shots); return; }
             var table = (Table)app.screen;
             var t = table.Tutor!;
             int n = 0;
@@ -550,6 +551,18 @@ public sealed unsafe class App {
                 if (t.Next is not null) { Click(Wait("coach", 5000)); continue; }
                 var was = t.At;
                 while (t.At == was) Click(Wait(table.Wanted(), 5000)); // a bet takes more than one click
+            }
+        }
+        /// <summary>The same at the table of Sealed Fate.</summary>
+        void Taught(SealedTable table, string shots) {
+            var t = table.Tutor!;
+            for (int n = 0, i = 0; app.screen == table; i++) {
+                if (i > 100_000) throw new InvalidOperationException($"the lesson \"{t.Lesson.Id}\" never ended; he says: {t.Words}");
+                if ((!t.Asks && t.Next is null) || !t.Finished) { Step(); continue; }
+                Step(30);
+                if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{t.Lesson.Id}-{++n:00}.bmp"));
+                if (t.Next is not null) { Click(Wait("coach", 5000)); continue; }
+                for (int was = t.At; t.At == was;) Click(Wait(table.Wanted(() => 0)!, 5000)); // seals take more than one click
             }
         }
         string folder = ".";

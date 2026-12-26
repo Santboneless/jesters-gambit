@@ -9,6 +9,7 @@ static class SealedTests {
     public static readonly (string, Action)[] All = [
         ("Sealed Fate: 3 to 5 players, 15 cards each, all of them dealt, five colours", Deals), ("Sealed Fate: a colour runs out, and another player gets a white seal", Taken), ("Sealed Fate: one doomsayer a round, without seals", Doom),
         ("Sealed Fate: which seal goes back, and what is left costs points", GoesBack), ("Sealed Fate: nobody predicts, so all six black seals are taken", Blacks), ("Sealed Fate: a player sees no card but their own", OwnCards), ("Sealed Fate: random games end, and the fewest points win", Whole),
+        ("Sealed Fate: two lessons, every move is allowed, every other one gets an answer, and the points are what he says", Taught),
     ];
     static void That(bool ok, string what) { if (!ok) throw new Exception(what); }
     static void Refused(Action go, string what) { try { go(); } catch (RuleException) { return; } throw new Exception($"{what} was allowed"); }
@@ -94,6 +95,34 @@ static class SealedTests {
             }
             That(g.History.Count == g.Config.Rounds && Enumerable.Range(0, n).All(s => g.Points[s] == g.History.Sum(r => r.Penalty[s])), "the points add up");
             That(g.Winners.Length > 0 && g.Winners.All(s => g.Points[s] == g.Points.Min()), "the fewest win");
+        }
+    }
+
+    static void Taught() {
+        That(string.Join(' ', SealedLessons.All.Select(l => l.Id)) == "extreme extreme-2" && SealedLessons.After(SealedLessons.All[0]) == SealedLessons.All[1] && SealedLessons.After(SealedLessons.All[1]) is null, "the second follows the first");
+        int[][] ends = [[0, 3, 2], [0, 2, 7]];
+        foreach (var (l, points) in SealedLessons.All.Zip(ends)) {
+            var g = l.Scene;
+            foreach (var step in l.Steps) switch (step) {
+                case SealedStep.Theirs t: g = g.Apply(t.Seat, t.Move); break;
+                case SealedStep.Yours y: {
+                    That(g.Turn == 0 && y.Text.Length is > 10 and <= 200, $"your turn: {y.Text}");
+                    IEnumerable<SealedMove> all = g.Phase switch {
+                        SealedPhase.Predict => Enumerable.Range(0, 1024).Select(n => (SealedMove)new SealedMove.Predict(n & 3, n >> 2 & 3, n >> 4 & 3, n >> 6 & 3, n >> 8 & 3)).Prepend(new SealedMove.Doom()), SealedPhase.GiveBack => g.Options.Select(o => new SealedMove.GiveBack(o)), _ => g.Legal(0).Select(c => new SealedMove.Play(c)),
+                    };
+                    int others = 0;
+                    foreach (var m in all.Where(m => !m.Equals(y.Move))) {
+                        try { g.Apply(0, m); } catch (RuleException) { continue; }
+                        others++;
+                        That(y.Answer(m).Length is > 14 and <= 150, $"he says \"{y.Answer(m)}\" to {m}");
+                    }
+                    That(others == 0 || y.Instead is not null, $"no answer: {y.Text}");
+                    g = g.Apply(0, y.Move);
+                    break;
+                }
+            }
+            That(g.Phase == SealedPhase.RoundOver && g.Points.SequenceEqual(points), $"{l.Id}: {string.Join(' ', g.Points)}");
+            That(l.Steps[^1] is SealedStep.Say, "it ends with a word and a button");
         }
     }
 

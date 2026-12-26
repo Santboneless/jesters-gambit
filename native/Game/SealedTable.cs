@@ -51,8 +51,8 @@ public sealed partial class SealedTable : IScreen {
     public readonly List<(string Id, Box B)> Parts = [];
 
     /// <summary>`again`: starts the same game afresh.</summary>
-    public SealedTable(App app, SealedGame game, Action again) {
-        (this.app, d, ui, this.again) = (app, app.Draw, app.Ui, again);
+    public SealedTable(App app, SealedGame game, Action again, SealedTutor? tutor = null) {
+        (this.app, d, ui, this.again, this.tutor) = (app, app.Draw, app.Ui, again, tutor);
         picker = new(app);
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
         pointsWere = new int[game.Seats];
@@ -63,6 +63,8 @@ public sealed partial class SealedTable : IScreen {
     public bool Over => v.Phase == SealedPhase.GameOver;
     /// <summary>The rules are open.</summary>
     public bool Reading => pinned;
+    /// <summary>With the cards of the old theme, as every lesson.</summary>
+    public bool Teaches => tutor is not null;
     public void Dressed() { toDo.Clear(); Paint(); }
     /// <summary>Back from another page: the others don't play before you have seen the table again.</summary>
     public void Return() { botAt = Math.Max(botAt, ui.Now + 900); app.Go(this); }
@@ -84,7 +86,7 @@ public sealed partial class SealedTable : IScreen {
             if (v.Round == 1) app.Sound.Play("round-start", 1200);
             app.Sound.Play("shuffle");
             for (int i = 0; i < 6; i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
-            herald = ($"Round {v.Round}", $"{SealedGame.Cards} cards each", now, 1700);
+            herald = tutor is not null ? null : ($"Round {v.Round}", $"{SealedGame.Cards} cards each", now, 1700);
             botAt = now + 2600;
             return;
         }
@@ -136,11 +138,12 @@ public sealed partial class SealedTable : IScreen {
     }
     void Bots(double ms) {
         if (Paused) { botAt += ms; return; }
+        if (tutor is not null) { HoldTrick(); tutor.Update(this, ms); return; } // the lesson says who plays what
         if (v.Turn is not { } seat || seat == me) return;
         if (thinking is null) { var its = new SealedView(g, seat); thinking = Task.Run(() => SealedBot.Choose(its, Random.Shared.NextDouble)); }
         if (now >= botAt && thinking.IsCompleted) Do(seat, thinking.Result!);
     }
-    bool Paused => menu != Menu.None || pinned;
+    public bool Paused => menu != Menu.None || pinned;
     /// <summary>A finished trick still lies there. While you choose a seal for it, it does, and it is your turn.</summary>
     bool Holding => done is not null && now < done.GoneAt;
     bool Said => done is null || now >= done.SaidAt;
@@ -150,14 +153,18 @@ public sealed partial class SealedTable : IScreen {
     /// <summary>What counts on the plates and in the pool now.</summary>
     SealedView Now => !Said && before is not null ? before : v;
 
-    void Do(int seat, SealedMove m) {
+    public void Do(int seat, SealedMove m) {
         SealedGame next;
         try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
         if (m is SealedMove.Play p) Throw(seat, p.Card);
         if (seat == me) sentAt = now;
         Take(next);
     }
-    void Mine(SealedMove m) { if (now - sentAt >= 60) Do(me, m); }
+    void Mine(SealedMove m) {
+        if (now - sentAt < 60 || tutor?.Takes(m) == false) return;
+        Do(me, m);
+        tutor?.Move(this);
+    }
     /// <summary>A card on its way to the table; its character comes out where it lands.</summary>
     void Throw(int seat, Card card) {
         var place = l.Places[Order(seat)];
@@ -184,7 +191,7 @@ public sealed partial class SealedTable : IScreen {
         for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
         Prepare();
         float plate = v.Seats > 4 ? 236 : 256;
-        l = Layout.For(v.Seats, d.W, d.H, false, plate, PlateH, 184);
+        l = tutor is null ? Layout.For(v.Seats, d.W, d.H, false, plate, PlateH, 184) : Layout.For(v.Seats, d.W, d.H - CoachRoom, false, plate, PlateH, 90, 112); // his words have a row of their own
         Bots(ms);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) { trick.Clear(); best = null; }
         flights.RemoveAll(f => now > f.At + FlyMs);
@@ -192,7 +199,8 @@ public sealed partial class SealedTable : IScreen {
         Parts.Clear();
         poolAt.Clear();
         bool wasMine = myMove;
-        myMove = v.Turn == me && !Announcing && (v.Phase == SealedPhase.GiveBack ? Said : !Holding);
+        goal = Goal(tutor?.Goal());
+        myMove = v.Turn == me && !Announcing && (tutor?.Asks ?? true) && (v.Phase == SealedPhase.GiveBack ? Said : !Holding);
         if (myMove && !wasMine) app.Sound.Play("turn");
         if (was < scoresAt && now >= scoresAt) Scored();
 
@@ -204,6 +212,7 @@ public sealed partial class SealedTable : IScreen {
         Fly();
         Herald();
         if (Results) { d.Fill(16, 16, d.W - 32, d.H - 32, new(10, 7, 16, 130)); Summary(); }
+        if (tutor is not null) Coach();
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         TopBar();
         app.Particles.Show(false);
@@ -319,8 +328,9 @@ public sealed partial class SealedTable : IScreen {
         float bump = t is > 0 and < 1 ? 1 + .06f * MathF.Abs(MathF.Sin((float)now / 90)) : 1;
         Table.Shield(d, Box.Mid(b.X + 29, b.Y + 32, 40 * bump, 44 * bump), points);
         float x = b.X + 57, right = b.R - 9;
-        var won = see.Phase == SealedPhase.Predict && !see.Ready[s] ? "predicting…" : $"won {see.Won[s]}";
-        float ww = d.Width(won, 14);
+        bool predicts = see.Phase == SealedPhase.Predict && !see.Ready[s];
+        var won = predicts ? "" : $"won {see.Won[s]}";
+        float ww = d.Width("won 15", 14); // the name keeps its size
         d.Text(won, right, b.Y + 19, 14, Muted, 1);
         bool dealer = v.Dealer == s, bot = v.Players[s].Bot;
         float room = right - ww - 8 - x - (dealer ? 23 : 0) - (bot ? 21 : 0);
@@ -331,7 +341,9 @@ public sealed partial class SealedTable : IScreen {
             float w = d.Width("Doomsayer", 13, Face.Bold) + 18;
             d.Sheet(new(x, b.B - 32, w, 23), "#1d1622", 1, 0, Gold);
             d.Text("Doomsayer", x + 9, b.B - 20.5f, 13, Gold, 0, Face.Bold);
-        } else if (see.Ready[s] || see.Seals[s].Count > 0) Row(d, see.Seals[s], x, b.B - 20, right - x, 24);
+        } else if (predicts) d.Text("predicting…", x, b.B - 20, 14, Muted);
+        else Row(d, see.Seals[s], x, b.B - 20, right - x, 24);
+        Point(tutor?.Shows(s) == true, b);
         // What the round brought.
         if (!Results || v.History.Count == 0) return;
         int lost = v.History[^1].Penalty[s];
@@ -423,9 +435,11 @@ public sealed partial class SealedTable : IScreen {
             }
             handAt[c] = (x, y, HandZoom);
             if (raised?.I != i) d.Card(c, x, y, HandZoom, -14 * (1 - e), 1, playing && !legal ? (Color?)Color.Hex("#777082") : null);
+            Point(raised?.I != i && goal == $"card:{c}", Box.Mid(x, y, w, h).Grow(-3));
         }
         if (raised is { } r) {
             d.Card(cards[r.I], r.X, r.Y, HandZoom);
+            Point(goal == $"card:{cards[r.I]}", Box.Mid(r.X, r.Y, w, h).Grow(-3));
             if (ui.Marked($"card:{cards[r.I]}")) { var b = Box.Mid(r.X, r.Y, w, h); if (ui.Pad) d.Frame(b.Grow(8), 8, Light); d.Frame(b.Grow(ui.Pad ? 7 : 4), ui.Pad ? 5 : 4, Blue); }
         }
         // The keys for the cards, once somebody plays with the keyboard.
@@ -448,18 +462,14 @@ public sealed partial class SealedTable : IScreen {
         d.Text(h.Sub, b.Cx, b.Y + 71, 20, "#f7dc8c", .5f);
     }
 
-    /// <summary>For the test robot: what a bot would press now in your place.</summary>
+    /// <summary>For the test robot: what to press now, as the Jester asks or as a bot would play in your place.</summary>
     public string? Wanted(Chance dice) {
+        if (tutor is not null) return Goal(tutor.Goal(always: true));
         if (Results || !myMove) return null;
-        if (plannedAt != (v.Round, v.Phase, v.Hand.Count, v.Turn)) (plannedAt, planned) = ((v.Round, v.Phase, v.Hand.Count, v.Turn), SealedBot.Choose(v, dice));
-        switch (planned) {
-            case SealedMove.Play p: return $"card:{p.Card}";
-            case SealedMove.GiveBack b: return $"pick:back{b.Seal}";
-            case SealedMove.Doom: return "doom";
-            case SealedMove.Predict p: for (int c = 0; c < 5; c++) if (p.Seals[c] != want[c]) return $"pick:{(p.Seals[c] > want[c] ? "more" : "less")}{c}"; return "take";
-            default: return null;
-        }
+        var at = (v.Round, v.Phase, v.Hand.Count);
+        if (plannedAt != at) (plannedAt, planned) = (at, SealedBot.Choose(v, dice));
+        return Goal(planned);
     }
-    (int, SealedPhase, int, int?) plannedAt;
+    (int, SealedPhase, int) plannedAt;
     SealedMove? planned;
 }
