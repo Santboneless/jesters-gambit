@@ -452,7 +452,7 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       { you: { bid: 1 }, say: 'You can\'t show her your cards, but you can listen: Ada says 1. And what do you say, with a Sorcerer and a small Verdant?', instead: 'One Sorcerer, one trick. Bid 1.' },
       by('pip', { play: 'H7' }), by('ada', { play: 'H12' }), kay({ play: 'H3' }),
       { you: { play: 'C4' }, say: 'Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Sorcerer. What do you play?',
-        instead: "That takes Ada's trick away: 30 for you, but −10 for her. Your Sorcerer wins the next one just as surely." },
+        instead: "That takes Ada's trick away. And next you lead the 4: nobody else has Verdant, so it wins as well. −10 for both of you! Let her have this one." },
       { say: 'What a partner! Ada has her trick, and your Sorcerer is still there.', next: 'Go on' },
       by('ada', { play: 'D5' }), kay({ play: 'D11' }),
       { you: { play: 'Z1' }, say: 'Sir Kay wants this one, with his Queen. Time for your Sorcerer!', show: true },

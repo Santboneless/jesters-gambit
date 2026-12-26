@@ -451,7 +451,7 @@
     {
      "you": {"play":"C4"},
      "say": "Ada is ahead with her King, and she needs this trick. You need one as well, and you hold the Sorcerer. What do you play?",
-     "instead": "That takes Ada's trick away: 30 for you, but −10 for her. Your Sorcerer wins the next one just as surely."
+     "instead": "That takes Ada's trick away. And next you lead the 4: nobody else has Verdant, so it wins as well. −10 for both of you! Let her have this one."
     },
     {"say":"What a partner! Ada has her trick, and your Sorcerer is still there.","next":"Go on"},
     {"by":"ada","move":{"play":"D5"}},
