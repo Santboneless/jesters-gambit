@@ -72,6 +72,8 @@ export const saveRatings = (path: string, players: RatedPlayer[], log?: Log): bo
 
 export class FileStore {
   private timer: ReturnType<typeof setTimeout> | null = null;
+  /** The last try didn't work: another one, if nothing changes before. */
+  private again: ReturnType<typeof setTimeout> | null = null;
   /** Supplies the rooms to save; set before the first change. */
   snapshot: () => RoomSnapshot[] = () => [];
 
@@ -113,18 +115,25 @@ export class FileStore {
     const pause = Math.min(this.opts.delayMs ?? 300, 20 * this.wrote.ms);
     this.timer = setTimeout(() => {
       const from = performance.now();
-      this.flush();
+      const saved = this.flush();
       const at = performance.now();
       this.wrote = { at, ms: at - from };
+      if (saved) return;
+      // Another program had the file open, and the next change may be a long time coming.
+      this.again = setTimeout(() => this.changed(), 1000);
+      this.again.unref?.();
     }, Math.max(0, this.wrote.at + pause - performance.now()));
     this.timer.unref?.();
   }
 
-  /** Write now (also used on shutdown). */
-  flush(): void {
+  /** Write now (also used on shutdown). False: it didn't work. */
+  flush(): boolean {
     if (this.timer) clearTimeout(this.timer);
     this.timer = null;
+    const failed = this.again !== null;
+    if (this.again) clearTimeout(this.again);
+    this.again = null;
     const data: StoreFile = { version: VERSION, savedAt: new Date().toISOString(), rooms: this.snapshot() };
-    saveFile(this.path, data, 'rooms', this.opts.log);
+    return saveFile(this.path, data, 'rooms', failed ? undefined : this.opts.log); // said once, not every second
   }
 }

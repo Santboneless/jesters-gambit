@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { connect } from 'node:net';
-import { mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PlayerView } from '@wizard/game-engine';
@@ -291,6 +291,19 @@ test('whoever is away at the end of a game gets it for their statistics, once', 
 });
 
 // ---- 7: a killed server --------------------------------------------------------------------------
+test('rooms that can\'t be saved just now are saved a second later, also if nothing changes any more', async () => {
+  const path = join(mkdtempSync(join(tmpdir(), 'jg-store-')), 'rooms.json');
+  mkdirSync(`${path}.tmp`); // in the way of every try
+  const logs: string[] = [];
+  const store = new FileStore(path, { log: (m) => logs.push(m) });
+  store.changed();
+  await new Promise((r) => setTimeout(r, 1100));
+  assert.ok(!existsSync(path));
+  rmdirSync(`${path}.tmp`);
+  for (let i = 0; i < 300 && !existsSync(path); i++) await new Promise((r) => setTimeout(r, 10));
+  assert.deepEqual(JSON.parse(readFileSync(path, 'utf8')).rooms, []);
+  assert.equal(logs.length, 1);
+});
 test('a change is written at once when nothing was written just before, and many changes once', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'jg-store-')), 'rooms.json');
   let asked = 0;
