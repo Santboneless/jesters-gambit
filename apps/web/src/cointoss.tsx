@@ -272,10 +272,12 @@ export function CoinDraw({ id, title, callers, others, toss, caller, last, what,
  * All or nothing: first what is at stake, then the coin. `fall` comes as soon as it has been tossed. `after`: the life
  * that is left with nothing, as it is, and with the double.
  */
-export function CoinBet({ hurt, after, face, boss, giveUp, fall, onToss, onKeep, onDone }: {
+export function CoinBet({ hurt, after, face, boss, giveUp, candle, fall, onToss, onKeep, onDone }: {
   hurt: number; after: { nothing: number; keep: number; double: number }; face: string; boss: string;
   /** Without the coin it is over. */
   giveUp: boolean;
+  /** One is left to burn when your life runs out: it isn't the end. */
+  candle: boolean;
   fall: 'double' | 'nothing' | null; onToss: () => void; onKeep: () => void; onDone: () => void;
 }) {
   const stage = useRef<HTMLDivElement>(null);
@@ -300,7 +302,7 @@ export function CoinBet({ hurt, after, face, boss, giveUp, fall, onToss, onKeep,
     const t = setInterval(tick, 1250);
     return () => { clearTimeout(first); clearInterval(t); };
   }, [!fall]); // eslint-disable-line react-hooks/exhaustive-deps
-  const life = (n: number) => (n > 0 ? <><b>{n}</b> life left</> : <b>The end of your road</b>);
+  const life = (n: number) => (n > 0 ? <><b>{n}</b> life left</> : <b>{candle ? 'A candle burns down' : 'The end of your road'}</b>);
   return (
     <Modal className="coin-bet" labelledBy="bet-title" onClose={fall ? onSkip : onKeep}>
       <div className={`coin-stage bet ${fall ? (fell ? `fell ${good ? 'good' : 'bad'}` : 'tossed') : 'waits'}`} ref={stage} onClick={onSkip}>

@@ -46,7 +46,7 @@ export const ROAD_BOSSES: readonly Boss[] = [
   {
     id: 'kraken', name: 'Little Dot', title: 'the Kraken', card: 19,
     strategy: 'Eight arms, and she wants something in every one of them: she often bids one too many. Count the colours, there are five.',
-    twists: [{ title: 'Ink', text: 'There is ink all over the cards: the deck has a fifth colour, black. It can be trump, like any other.' }],
+    twists: [{ title: 'Ink', text: 'There is ink all over the cards: the deck has a fifth colour, Onyx, which is black. It can be trump, like any other.' }],
     heads: [], bystanders: ['Siren Sal', 'Goblin Grub'], ...has(130),
     options: { extraSuits: ['black'] }, level: 'medium', bystanderLevel: 'medium', persona: { nerve: 0.4, budget: 80 },
     lines: {

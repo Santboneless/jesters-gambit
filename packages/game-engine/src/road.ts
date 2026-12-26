@@ -291,8 +291,8 @@ export function powerFits(s: GameState, id: KeepsakeId): boolean {
   }
 }
 
-/** The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing: `roadView`.) */
-export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit: Kit): GameState | null {
+/** The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing: `roadView`.) `before`: how often it was used in this round already. */
+export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit: Kit, before = 0): GameState | null {
   if (!powerFits(s, id)) return null;
   const next = clone(s);
   const hand = next.hands[YOU_ID]!;
@@ -303,7 +303,10 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
       // The card that shows trump stays where it is.
       const from = next.stock.findIndex((c) => c.id !== next.trump.card?.id);
       if (at < 0 || from < 0 || isCrown(hand[at]!)) return null;
-      [hand[at], next.stock[from]] = [next.stock[from]!, hand[at]!];
+      // Yours goes under the deck, or a second sleeve would only bring it back.
+      const [top] = next.stock.splice(from, 1);
+      next.stock.push(hand[at]!);
+      hand[at] = top!;
       return unhide(next);
     }
     case 'fingers': {
@@ -320,8 +323,10 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
       return next;
     }
     case 'sand': {
-      // The same round with another seed; the seed of the fight stays, so that the rounds after it are as they were.
-      const r = applyAction({ ...next, phase: 'roundOver', round: next.round - 1, dealerIndex: (next.dealerIndex - 1 + next.players.length) % next.players.length, seed: roundSeed(next.seed, 0x5a4d) }, { type: 'startNextRound' });
+      // The same round with another seed, and a second handful with yet another one; the seed of the fight stays, so that the rounds after it are as they were.
+      let seed = roundSeed(next.seed, 0x5a4d);
+      for (let i = 0; i < before; i++) seed = roundSeed(seed, 0x5a4d);
+      const r = applyAction({ ...next, phase: 'roundOver', round: next.round - 1, dealerIndex: (next.dealerIndex - 1 + next.players.length) % next.players.length, seed }, { type: 'startNextRound' });
       // The wheel has been spun for this round: it doesn't turn again.
       return r.ok ? dealt({ ...r.state, seed: next.seed, wild: next.wild ?? null, hidden: r.state.hidden ?? {} }, kit) : null;
     }
@@ -392,6 +397,9 @@ export function yourRound(r: RoundResult): { bid: number; won: number } {
   return { bid: r.bids[r.handFrom?.[YOU_ID] ?? YOU_ID] ?? 0, won: r.tricksWon[YOU_ID] ?? 0 };
 }
 
+/** Did they miss the bid they played for? (Their points don't say it: a side bet or somebody else's cards count there, too.) */
+const missedBid = (r: RoundResult, id: PlayerId): boolean => (r.bids[r.handFrom?.[id] ?? id] ?? 0) !== (r.tricksWon[id] ?? 0);
+
 type Moment = {
   bid: number; won: number; bossBid: number; bossMissed: boolean;
   /** Everybody at the table but you who missed their bid. */
@@ -402,6 +410,8 @@ type Moment = {
   even: boolean;
   /** What the round is worth to you by the card game, and what the boss's side makes and loses. */
   yours: number; doubled: boolean; gain: number; loss: number;
+  /** Under chaos you play for somebody else's bid: too few tricks cost them their points, not you. */
+  passed?: boolean;
   /** What the boss's steps cost you, and how much every blow counts. */
   stomp: number; factor: number;
   life: number; max: number; beads: number;
@@ -421,7 +431,9 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   let yours = m.yours;
   if (near) {
     const half = (scoreForRound(m.bid, m.bid) / 2) * (m.doubled ? 2 : 1);
-    yours += half - scoreForRound(m.bid, m.won) * (m.doubled ? 2 : 1);
+    // What the missed bid has cost you comes back.
+    if (!(m.passed && m.won < m.bid)) yours -= scoreForRound(m.bid, m.won) * (m.doubled ? 2 : 1);
+    yours += half;
     deeds.push({ id: 'steady', hit: half });
   }
   let hit = Math.max(0, yours);
@@ -438,7 +450,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
     strike('beads', W.beads * (m.beads + 1));
     if (m.even) strike('chair', W.chair);
     strike('snowball', W.snowball * m.beaten);
-    strike('bear', m.life / W.bear);
+    strike('bear', Math.floor(m.life / W.bear));
     if (m.bid === m.bossBid) strike('mirror', hit);
     if (m.life < m.max / 3) strike('rat', hit);
     strike('paper', hit / 2);
@@ -492,11 +504,11 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     const share = 1 / Math.max(1, sides.length);
     const factor = boss.fierceFrom !== undefined && r.round >= boss.fierceFrom ? 1.5 : b.risen ? boss.rises!.factor : 1;
     const o = roadRound(awake, {
-      bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: sides.some((d) => d < 0), others: Object.entries(r.scoreDelta).filter(([id, d]) => id !== YOU_ID && d < 0).length,
+      bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: Object.keys(r.bids).some((id) => isBossSide(id) && missedBid(r, id)), others: Object.keys(r.bids).filter((id) => id !== YOU_ID && missedBid(r, id)).length,
       small: mine.filter((c) => c.kind === 'number' && c.rank <= 6).length, crown: mine.some(isCrown),
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,
-      yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints',
+      yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
       gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss: sides.reduce((a, d) => a + Math.max(0, -d), 0) * share,
       stomp, factor, life: b.you, max: max.you, beads: b.beads, past: i, missed, beaten: start.beaten,
     });

@@ -26,7 +26,7 @@
 .thing-tip { display: grid; gap: 8px; font-size: calc(17px * var(--page, 1)); }
 .thing-tip .thing-room { max-width: calc(136 * var(--px)); }
 .thing-tip p { margin: 0; display: grid; gap: 4px; justify-items: start; line-height: 1.3; }
-.thing-tip .gain { font-size: 1.2em; }
+.thing-tip .gain { font-size: 1.2em; } .thing-tip .uses { white-space: normal; }
 .carry-list { list-style: none; margin: 0; padding: 0 !important; display: grid; gap: 8px !important; }
 .carry-list li { display: flex; gap: 10px; align-items: center; }
 /* Low windows: the picture beside its words. */

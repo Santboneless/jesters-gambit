@@ -75,7 +75,7 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
     const says = text($('.coin-says'));
     const result = { after: says.startsWith('This round never') ? 'undone' : says.startsWith('Nothing') ? 'nothing' : says.startsWith('Double') ? 'double' : null, bids: Object.fromEntries(all('.seat').map((e) => [e.dataset['seat'], number(text($('.delta', e))) * (/^[-−]/.test(text($('.delta', e))) ? -1 : 1)])) };
     if (run) return { place: 'end', ...table, result, says: (run.firstChild ? [...run.childNodes].filter((n) => !(n instanceof HTMLElement && n.classList.contains('muted'))).map((n) => n.textContent).join('') : '').replace(/^(You have walked the whole Road) on \w+/, '$1').trim(), ...more };
-    return { place: 'round', ...table, result, buttons: foot.map((t) => (t.startsWith('Double or nothing') ? 'coin' : t.startsWith('It never happened') ? 'hourglass' : t.startsWith('Give up') ? 'take' : t.startsWith('Next round') ? 'deal' : t)), ...more };
+    return { place: 'round', ...table, result, buttons: foot.map((t) => (t.startsWith('Double or nothing') ? 'coin' : t.startsWith('It never happened') ? 'hourglass' : /^(Give up|Let a candle burn)/.test(t) ? 'take' : t.startsWith('Next round') ? 'deal' : t)), ...more };
   }
   const bids = all('.prompt button.bid:enabled').map((e) => e.dataset['n']);
   const calls = all('.coin-calls button:enabled').length;
@@ -240,7 +240,7 @@ export class Hands {
         if (step.reload) { this.count('reload in the toss'); await page.reload(); } else await page.locator('.coin-stage.bet').waitFor({ state: 'detached' }); // (after it the coin for a draw may come)
         return;
       case 'hourglass': return this.press(this.button('It never happened'));
-      case 'take': return this.press(this.button('Give up'));
+      case 'take': return this.press(this.button(/^(Give up|Let a candle burn)$/));
       case 'bid':
         if (move.sideBet) {
           const box = page.locator('.side-bet');
