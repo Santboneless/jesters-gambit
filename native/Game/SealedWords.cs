@@ -303,6 +303,7 @@ public sealed partial class SealedTable {
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
         if (ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
         if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
+        if (ui.Pressed(Cmd.Settings)) then = () => Set();
         if (ui.Pressed(Cmd.Again)) Again();
         if (ui.Pressed(Cmd.Leave)) Leave();
         if (ui.Pressed(Cmd.Rules)) { if (pinned) (pinned, tip) = (false, null); else (pinned, tip) = (true, ("rules", Rules_(v.Config.Start), d.W - 190, 76, false)); }
@@ -326,6 +327,8 @@ public sealed partial class SealedTable {
     /// <summary>Both ask first while the game goes on.</summary>
     void Again() { if (Over) again(); else Open(Menu.Again); }
     void Leave() { if (Over) app.Home(); else Open(Menu.Leave); }
+    /// <summary>To the Settings, or to the keys there, and back to this table.</summary>
+    void Set(bool keys = false) { Open(Menu.None); app.Go(new SettingsPage(app, this, Return, keys)); }
     void Menus() {
         if (menu == Menu.None) return;
         using var _ = ui.Layer();
@@ -341,7 +344,7 @@ public sealed partial class SealedTable {
                 }
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                (string Id, string Icon, string Label, Action Go)[] tiles = [("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); }), ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); })];
+                (string Id, string Icon, string Label, Action Go)[] tiles = [("guide", "?", "How to play", () => { menu = Menu.None; app.Go(new Guide(app, Return, SealedSetup.Chapter)); }), ("settings", "icon/gear", "Settings", () => Set())];
                 float w = (b.W - 8 * (tiles.Length - 1)) / tiles.Length;
                 for (int i = 0; i < tiles.Length; i++) {
                     var (id, icon, label, go) = tiles[i];
@@ -357,12 +360,13 @@ public sealed partial class SealedTable {
                 if (ui.Pressed(Cmd.Leave)) then = Leave;
                 if (ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
                 if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
+                if (ui.Pressed(Cmd.Settings)) then = () => Set();
                 break;
             }
             case Menu.Scores: Sheet(close); break;
-            case Menu.Keys: app.KeyList("New game", close, false); break;
-            case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", Shortcut.Of(Cmd.Again), again, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
+            case Menu.Keys: app.KeyList("New game", close, false, () => Set(true)); break;
+            case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", Cmd.Again, again, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", Cmd.Leave, app.Home, close); break;
         }
     }
 

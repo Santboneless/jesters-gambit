@@ -96,7 +96,8 @@ public sealed partial class Table {
     // ---- beside your hand -----------------------------------------------------------------------------
     /// <summary>What a keepsake you use asks for: its dialog is open, and the others wait.</summary>
     string? asks;
-    string? PowerKey() => road!.At.Run.Kit.Distinct().Where(Keeps.IsPower).Where(road.At.CanUse).Select(id => $"power:{id}").FirstOrDefault();
+    /// <summary>From one you can use to the next.</summary>
+    string? PowerKey() { string[] all = [.. road!.At.Run.Kit.Distinct().Where(Keeps.IsPower).Where(road.At.CanUse).Select(id => $"power:{id}")]; return all.Length == 0 ? null : all[(Array.IndexOf(all, ui.Focus) + 1) % all.Length]; }
     void Bag() {
         if (road is null) return;
         var f = road.At;

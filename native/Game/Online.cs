@@ -163,6 +163,7 @@ public sealed class Net(App app) {
 
 /// <summary>A page of these: they show what went wrong at the same place.</summary>
 public abstract class OnlinePage(App app) : Page(app) {
+    protected override void Again() => App.Net.Show(); // the room may be another one meanwhile
     protected readonly Net Net = app.Net;
     protected void Wrong(float y) { if (Net.Error is { } e) D.Text(e, X, y, D.Fit(e, Wide, 19), Crimson); }
 }

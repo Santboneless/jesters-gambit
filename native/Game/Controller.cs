@@ -45,7 +45,7 @@ public sealed unsafe class Controller(Ui ui, Draw d) {
     public void Wake() => wakes = ui.Now + WakeMs;
 
     static int KeyOf(int button) => button switch {
-        0 => Key.Enter, 1 => Key.Esc, 2 => Shortcut.Of(Cmd.Rules), 3 => Shortcut.Of(Cmd.Scores), 4 => Shortcut.Of(Cmd.Keys), 6 => Key.Start, 9 => Key.Before, 10 => Key.Next, 11 => Key.Up, 12 => Key.Down, 13 => Key.Left, 14 => Key.Right, _ => 0,
+        0 => Key.Enter, 1 => Key.Esc, 2 => Shortcut.Pad(Cmd.Rules), 3 => Shortcut.Pad(Cmd.Scores), 4 => Shortcut.Pad(Cmd.Keys), 6 => Key.Start, 9 => Key.Before, 10 => Key.Next, 11 => Key.Up, 12 => Key.Down, 13 => Key.Left, 14 => Key.Right, _ => 0,
     };
     void Down(int who, int button) {
         int key = KeyOf(button);

@@ -35,11 +35,15 @@ public abstract class Page(App app) : IScreen {
         D.TornEdge(paper, 24);
         App.Speaker(new(D.W - 60, 14, 44, 40));
         Inside();
+        if (this is not SettingsPage && Ui.Pressed(Cmd.Settings)) Then ??= () => App.Go(new SettingsPage(App, this, Again));
         var act = Then;
         Then = null;
         act?.Invoke();
     }
     protected abstract void Inside();
+    /// <summary>Back from the Settings.</summary>
+    protected virtual void Again() => App.Go(this);
+    public virtual void Dressed() { }
     protected void Head(string title, string about, string? tag = null) {
         float w = D.Text(title, X, Top + 22, 40, Ink);
         if (tag is not null) { float tw = D.Width(tag, 18) + 20; D.Sheet(new(X + w + 14, Top + 9, tw, 29), Light, 2, 0); D.Text(tag, X + w + 24, Top + 23, 18, Ink); }
@@ -472,7 +476,7 @@ public sealed class Story(App app) : Page(app) {
 
 /// <summary>Before a battle: who it is, how it plays, what its own rules do.</summary>
 public sealed class Meet : Page {
-    readonly Boss boss;
+    Boss boss;
     readonly string line;
     double start, showAt, shown;
     /// <summary>The entrance that lies over the page: it still has the card.</summary>
@@ -491,6 +495,7 @@ public sealed class Meet : Page {
         start = app.Ui.Now + (coming is null ? 0 : coming.Short ? 1e9 : -1e9);
         showAt = start + 700;
     }
+    public override void Dressed() => boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss);
     /// <summary>Where its card lies.</summary>
     public (float X, float Y, float Z) CardAt => run is null ? (X + 84, D.H / 2, 1.12f) : (X + 118, D.H / 2, 1.5f);
     protected override float Full => run is null ? Wide : RoadPage.Broad(D);
@@ -558,7 +563,7 @@ public sealed class Meet : Page {
             if (Ui.Pressed(Key.Esc)) Then = App.Home;
             Alive();
             if (pointed.Now(tip) is { } keep) Keeps.Popup(D, keep.What, keep.At);
-            if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Shortcut.Of(Cmd.Again), () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
+            if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
             return;
         }
         App.Levels(x, Bottom - 122);

@@ -250,7 +250,7 @@ public sealed class RoadChoose : RoadPage {
         if (pointed.Now(run.Kit.Length == 0 ? null : RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, X + 2, Bottom - 104, Full - 4, 46)) is { } tip) Keeps.Popup(D, tip.What, tip.At);
         if (offer.Length > 0) Ui.First($"take:{offer[0].What.Id}", atOnce: false);
         if (Ui.Pressed(Key.Esc)) Then = Leave;
-        if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Shortcut.Of(Cmd.Again), () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
+        if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
     }
 
     /// <summary>The three, laid before you one after the other; each thing lands on its ledge.</summary>
