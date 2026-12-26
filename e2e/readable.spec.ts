@@ -132,7 +132,8 @@ test('without colours: cards you may play stand higher, teams have letters, tric
   await freeGame(page, { modes: ['Teams'] });
   await playUntil(page, '.hand .legal', '.hand .illegal', '.pip.won', '.pip.need');
   const tops = (sel: string) => page.locator(sel).evaluateAll((all) => all.map((e) => e.getBoundingClientRect().top));
-  expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5);
+  // Once they have risen: the turn has only just come, and on a busy machine they were measured on their way up.
+  await expect(async () => expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5)).toPass({ timeout: 3_000 });
   for (const label of await page.locator('.hand .illegal').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')))) expect(label).toMatch(/\(cannot be played now\)$/);
   expect(await page.locator('.seat .team-badge').allTextContents()).toEqual(expect.arrayContaining(['Team A', 'Team B']));
   for (const forcedColors of ['none', 'active'] as const) {
