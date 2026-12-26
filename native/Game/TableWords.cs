@@ -469,6 +469,7 @@ public sealed partial class Table {
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
         if (tutor is null && ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
         if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
+        if (ui.Pressed(Cmd.Settings)) then = () => Set();
         if (road is not null && ui.Pressed(Cmd.Power) && PowerKey() is { } power) ui.Choose(power);
         if (MayAgain && ui.Pressed(Cmd.Again)) Open(AsksAgain ? Menu.Again : Menu.None, again);
         if (ui.Pressed(Cmd.Leave)) Leave();
@@ -493,6 +494,8 @@ public sealed partial class Table {
     }
     /// <summary>To the main menu, after a question while the game goes on; a lesson leads back to where it was started.</summary>
     void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, net is null ? app.Home : net.Leave); else tutor.Close(); }
+    /// <summary>To the Settings, or to the keys there, and back to this table.</summary>
+    void Set(bool keys = false) { Open(Menu.None); app.Go(new SettingsPage(app, this, Return, keys)); }
     void Menus() {
         if (menu == Menu.None) { if (deal is { Reading: true }) deal.Read(g); return; }
         using var _ = ui.Layer();
@@ -511,7 +514,7 @@ public sealed partial class Table {
                 if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", Shortcut.Cap(Cmd.Leave))) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); }) };
+                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => Set()) };
                 if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return)); })));
                 float w = (b.W - 8 * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++) {
@@ -525,15 +528,16 @@ public sealed partial class Table {
                 if (ui.Pressed(Cmd.Leave)) then = Leave;
                 if (tutor is null && ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
                 if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
+                if (ui.Pressed(Cmd.Settings)) then = () => Set();
                 break;
             }
             case Menu.Scores: Sheet(close); break;
-            case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null); break;
-            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Shortcut.Of(Cmd.Again), again, close); break;
-            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Shortcut.Of(Cmd.Again), again, close); break;
+            case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null, () => Set(true)); break;
+            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Cmd.Again, again, close); break;
+            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Cmd.Again, again, close); break;
             case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
-            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Shortcut.Of(Cmd.Leave), net.Leave, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
+            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Cmd.Leave, net.Leave, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Cmd.Leave, app.Home, close); break;
         }
     }
 
