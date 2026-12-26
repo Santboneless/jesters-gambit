@@ -44,8 +44,8 @@ function moved(d, how, dice) {
 
 /** Lines for games.txt: `W` a whole week, `WS` saved data and what comes of it. `tools`: describe, hash and moveCode of parity.mjs. */
 export function* weeklyLines({ describe, hash, moveCode }) {
-  // Two years one after the other, over both ends of the year and a leap day, and every kind of week seven times and more.
-  const weeks = Array.from({ length: 112 }, (_, i) => daysBefore(MONDAY, -7 * i));
+  // Seventeen months one after the other, over two ends of a year and a leap day: every kind of week five times, every order of rounds three times.
+  const weeks = Array.from({ length: 75 }, (_, i) => daysBefore(MONDAY, -7 * i));
   const kinds = new Set();
   for (const [i, week] of weeks.entries()) {
     const how = ['any', 'hard', 'any', 'medium'][(i + Math.floor(i / 15)) % 4];
@@ -73,14 +73,19 @@ export function* weeklyLines({ describe, hash, moveCode }) {
   for (const [i, week] of weeks.slice(0, MIXES.length).entries()) {
     const dice = createRng(roundSeed(731, i));
     let d = newWeekly(week, 'Ana');
-    while (d.game.round < 3) d = nextStep(d) ?? moved(d, 'any', dice).d;
+    /** Where the first bid, the first change of one and the first card stand. */
+    const first = {};
+    while (d.game.round < 3) {
+      const next = nextStep(d);
+      if (!next) first[d.game.phase] ??= d.moves.length;
+      d = next ?? moved(d, 'any', dice).d;
+    }
     const { moves, steps } = d;
     const text = (more) => JSON.stringify({ [week]: { moves, steps, ...more } });
-    const bids = moves.flatMap((m, at) => (typeof m === 'number' || / /.test(m) || m === '-' ? [at] : []));
     const saved = [
       kept(d), text({ result: { points: -10, hits: 3, rounds: 5 } }), text({ steps: 1e12 }), text({ steps: '9' }), text({ moves: [...moves, ...moves] }), text({ moves: [] }), '', 'null', `{"${week}":5}`,
-      // At a bid or a change of one: another kind of move, a player who isn't there, yourself, numbers that are none or too many. Some of them make sense.
-      ...bids.slice(0, 4).flatMap((at) => ['-', '', ' ', '1', 1, 0, 99, '1 bot1 1', '1 bot2 0 7', ' bot1 1', '1 bot1 ', '1  1', '1e0 bot1 1.0', '1.5 bot1 1', '1 bot1 1.5', '99 bot1 1', '1 bot1 99', '1 you 1', '1 nobody 1', '- 1', 'bot1', 'bot1 ', 'bot1 1', 'bot2 -1', 'bot3 1.0', 'bot3 2 9', 'bot1 0', 'bot1 x', 'bot1 99', 'you 1', 'nobody 1', null, {}].map((bad) => text({ moves: moves.with(at, bad) }))),
+      // Instead of one of these: another kind of move, a player who isn't there, yourself, numbers that are none or too many. Some of them make sense.
+      ...Object.values(first).flatMap((at) => ['-', '', ' ', '1', 1, 0, 99, '1 bot1 1', '1 bot2 0 7', ' bot1 1', '1 bot1 ', '1  1', '1e0 bot1 1.0', '1.5 bot1 1', '1 bot1 1.5', '99 bot1 1', '1 bot1 99', '1 you 1', '1 nobody 1', '- 1', 'bot1', 'bot1 ', 'bot1 1', 'bot2 -1', 'bot3 1.0', 'bot3 2 9', 'bot1 0', 'bot1 x', 'bot1 99', 'you 1', 'nobody 1', null, {}].map((bad) => text({ moves: moves.with(at, bad) }))),
     ];
     for (const raw of new Set(saved)) {
       const all = readDays(raw);

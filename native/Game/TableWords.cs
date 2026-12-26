@@ -183,7 +183,7 @@ public sealed partial class Table {
         if (g.InTeams) Parts.Add(("teams", new(teams, 27, room - teams, 38)));
         // The special rules in play, as many as there is room for; the last chip then holds the rest.
         float end = teams - 8;
-        Badge[] all = [.. fight?.Badges ?? (deal is null ? [] : [deal.Badge]), .. Words.Badges(v)];
+        Badge[] all = [.. fight?.Badges ?? deal?.Badges ?? [], .. Words.Badges(v)];
         float Chip(Badge b) => d.Width(b.Label.ToUpperInvariant(), 13, Face.Bold, .8f) + 18;
         for (int i = 0; i < all.Length; i++) {
             var b = all[i];
@@ -198,7 +198,7 @@ public sealed partial class Table {
             x = box.R + 6;
         }
     }
-    Tip[] AllRules() => Words.Rules(v, fight?.Tips ?? (deal is null ? [] : [deal.About]));
+    Tip[] AllRules() => Words.Rules(v, fight?.Tips ?? deal?.Tips ?? []);
 
     float Trump(float x) {
         var t = g.Trump;
@@ -358,7 +358,7 @@ public sealed partial class Table {
             Press(f, "retry", "Try it again", again);
         } else if (net is not null) Next(f);
         else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
-        else if (deal is not null) deal.Ends((text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w), f.Break);
+        else if (deal is not null) deal.Ends(f, (text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w));
         else if (fight is null) {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
             Press(f, "sheet", "All rounds", () => Open(Menu.Scores));
@@ -489,7 +489,7 @@ public sealed partial class Table {
     /// <summary>To the main menu, after a question while the game goes on; a lesson leads back to where it was started.</summary>
     void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, net is null ? app.Home : net.Leave); else tutor.Close(); }
     void Menus() {
-        if (menu == Menu.None) return;
+        if (menu == Menu.None) { if (deal is { Reading: true }) deal.Read(g); return; }
         using var _ = ui.Layer();
         var close = () => { menu = Menu.None; };
         var restart = tutor is not null ? "Start this lesson again" : deal is not null ? "Play again" : fight is null ? "New game" : "Restart battle";

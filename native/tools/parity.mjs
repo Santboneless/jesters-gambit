@@ -153,5 +153,5 @@ if (views) closeSync(views);
 if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);
 // The Road (D-157): whole runs.
 if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.log(line);
-// The weekly challenge (D-137): two years of it.
+// The weekly challenge (D-137): more than a year of it.
 if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
