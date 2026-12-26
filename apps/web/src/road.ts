@@ -199,7 +199,8 @@ export function openFight(run: Run, yourName: string): Fight {
 export function scoreOf(f: Fight): Score {
   const b = battleOf(f);
   // What the coin and the hourglass did to a round comes as a blow of its own; a round that never happened hurt nobody.
-  const damage = b.blows.reduce((n, x) => n + x.toBoss, 0);
+  const undone = new Set(b.blows.filter((x) => x.after === 'undone').map((x) => x.round));
+  const damage = b.blows.reduce((n, x) => n + (undone.has(x.round) ? 0 : x.toBoss), 0);
   return { bosses: f.run.bosses + (b.winner === 'you' ? 1 : 0), damage: f.run.damage + damage };
 }
 

@@ -230,6 +230,17 @@ describe('the run', () => {
 });
 
 describe('what is saved', () => {
+  test('a round that the hourglass has undone counts for no damage', () => {
+    let hits = 0;
+    for (let seed = 1; seed < 30; seed++) {
+      const f = tables({ ...begin(seed), kit: ['hourglass'] }).find((x) => battleOf(x).can.includes('hourglass'))!;
+      const r = yourMove(f, { type: 'hourglass' });
+      assert.ok(r.ok);
+      if (scoreOf(f).damage) hits++;
+      assert.deepEqual(scoreOf(r.fight), { bosses: 0, damage: 0 });
+    }
+    assert.ok(hits > 10);
+  });
   test('damaged data: what makes sense stays, and the fight goes on from the last good move', () => {
     for (const raw of [null, '', 'null', '[]', '7', '{"run":5}', '{"run":{"began":1}}', '{"best":{"bosses":-1,"damage":2}}', '{"last":{"bosses":1,"damage":2}}']) assert.deepEqual(readRuns(raw), NOTHING);
     const at = won.findLast((f) => f.run.moves.length === 4)!;
