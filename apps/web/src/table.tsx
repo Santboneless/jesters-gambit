@@ -559,7 +559,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
-          {actor && !myTurn && !holding && !endHolding && late}
+          {actor && !myTurn && !holding && !endHolding && !toss?.open && late}
           {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
               Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.

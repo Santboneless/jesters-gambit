@@ -9,6 +9,7 @@ import type { Action, GameState, Player } from '@wizard/game-engine';
 import { DEFAULT_SETTINGS } from '@wizard/shared-types';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
+import { SKIP, installSpeed } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -45,7 +46,7 @@ async function tie(n: number, people: number[], teams = false, wanted: (g: GameS
   }] }));
   await server.restart();
 }
-async function sit(browser: Browser, seat: number, reducedMotion: 'reduce' | 'no-preference' = 'reduce'): Promise<Page> {
+async function sit(browser: Browser, seat: number, reducedMotion: 'reduce' | 'no-preference' = 'reduce', speed = 1): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion });
   open.push(ctx);
   await ctx.addInitScript((seat) => {
@@ -55,6 +56,7 @@ async function sit(browser: Browser, seat: number, reducedMotion: 'reduce' | 'no
     sessionStorage.setItem('wizard.session', JSON.stringify({ token: `t${seat}`, code: 'FULL' }));
   }, seat);
   const page = await ctx.newPage();
+  if (speed !== 1) await installSpeed(page, speed);
   await page.goto(server.url);
   return page;
 }
@@ -118,4 +120,13 @@ test('whoever has to call is offline: the others read what happens next', async 
   await ana.getByRole('button', { name: 'Cap' }).click();
   // Teams stand together, and yours is Ben and Dora.
   await expect(news(page)).toHaveText(/! (You and Dora|Ana and Cem) win the game\.$/);
+});
+
+test('whoever has to call is there but does nothing: one button for a bot, on the stage, and none hidden below it', async ({ browser }) => {
+  await tie(3, [0, 1]);
+  await sit(browser, 0);
+  const ben = await sit(browser, 1, 'reduce', SKIP); // half a minute goes by in a second
+  const bot = ben.getByRole('button', { name: 'Let a bot play' });
+  await expect(ben.locator('.coin-stage').getByRole('button', { name: 'Let a bot play' })).toBeVisible();
+  await expect(bot).toHaveCount(1);
 });
