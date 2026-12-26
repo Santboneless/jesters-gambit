@@ -153,7 +153,7 @@ public sealed class Solo(App app) : Page(app) {
     readonly Picker picker = new(app);
     bool themes;
     readonly DailyPanel daily = new(app);
-    // WEEKLY: readonly WeeklyPanel weekly = new(app);
+    readonly WeeklyPanel weekly = new(app);
     readonly Runs road = RoadWay.Load(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
     /// <summary>What there is to find on the Road, laid out for the picture.</summary>
@@ -188,8 +188,8 @@ public sealed class Solo(App app) : Page(app) {
 
         // The smaller ones share a row, however many there are.
         List<Action<Box>> small = [b => { if (daily.Show(b)) Then = () => DailyDeal.Open(App); }];
-        // WEEKLY: small.Add(b => { if (weekly.Show(b)) Then = () => WeeklyChallenge.Open(App); });
-        // SEALED: small.Add(b => { if (Small(App, b, "Sealed Fate", null, "A game of its own: seals instead of bids, and the fewest points win.", "sealed", "Play Sealed Fate", Desktop.Look.Wood)) Then = () => App.Go(new SealedSetup(App)); });
+        small.Add(b => { if (weekly.Show(b)) Then = () => WeeklyChallenge.Open(App); });
+        small.Add(b => { if (Small(App, b, "Sealed Fate", null, "A game of its own: seals instead of bids, and the fewest points win.", "sealed", "Play Sealed Fate", Desktop.Look.Wood)) Then = () => App.Go(new SealedSetup(App)); });
         float y = Top + 84 + Tall + Gap, w = (Full - (small.Count - 1) * Gap) / small.Count;
         for (int i = 0; i < small.Count; i++) small[i](new(X + i * (w + Gap), y, w, Bottom - 44 - Gap - y));
 

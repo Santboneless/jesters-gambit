@@ -8,13 +8,13 @@ using JestersGambit.Tests;
 
 if (args is ["--online", var origin]) return await OnlineTests.Play(origin) ? 0 : 1;
 int failed = 0;
-foreach (var (name, run) in RuleTests.All.Concat(LessonTests.All).Concat(DailyTests.All).Concat(WeeklyTests.All).Concat(StatsTests.All).Concat(HonoursTests.All).Concat(OnlineTests.All)) {
+foreach (var (name, run) in RuleTests.All.Concat(LessonTests.All).Concat(DailyTests.All).Concat(WeeklyTests.All).Concat(StatsTests.All).Concat(HonoursTests.All).Concat(SealedTests.All).Concat(OnlineTests.All)) {
     try { run(); Console.WriteLine($"ok    {name}"); } catch (Exception e) { failed++; Console.WriteLine($"WRONG {name}: {e.Message}"); }
 }
 if (args.Length > 0) {
     var clock = Stopwatch.StartNew();
-    // L: the last lesson. D and S: the daily deals. R, O, K and P: the Road. W and WS: the weekly challenge. H: the achievements. Everything else: games.
-    var lines = File.ReadLines(args[0]).Where(l => l.Length > 0).ToLookup(l => l[0] is 'D' or 'S' ? 'D' : l[0] == 'L' ? 'L' : l[..2] is "R " or "O " or "K " or "P " ? 'R' : l[0] == 'W' ? 'W' : l[..2] == "H " ? 'H' : ' ');
+    // L: the last lesson. D and S: the daily deals. R, O, K and P: the Road. W and WS: the weekly challenge. H: the achievements. E: Sealed Fate. Everything else: games.
+    var lines = File.ReadLines(args[0]).Where(l => l.Length > 0).ToLookup(l => l[0] is 'D' or 'S' ? 'D' : l[0] is 'L' or 'W' or 'E' ? l[0] : l[..2] is "R " or "O " or "K " or "P " ? 'R' : l[..2] == "H " ? 'H' : ' ');
     var views = args.Length > 2 ? File.ReadLines(args[2]).Select(l => l.Split(' ', 3)).ToDictionary(l => (int.Parse(l[0]), int.Parse(l[1])), l => l[2]) : [];
     var (games, moves, wrong) = Parity.Check(lines[' '], views);
     foreach (var w in wrong.Take(12)) Console.WriteLine(w);
@@ -36,6 +36,7 @@ if (args.Length > 0) {
     if (!RoadTests.Check(lines['R'])) failed++;
     if (!WeeklyTests.Check(lines['W'])) failed++;
     if (!HonoursTests.Check(lines['H'])) failed++;
+    if (!SealedTests.Check(lines['E'])) failed++;
 }
 if (args.Length > 1) {
     var (compared, wrong) = StatsTests.Check(File.ReadLines(args[1]).Where(l => l.Length > 0));
