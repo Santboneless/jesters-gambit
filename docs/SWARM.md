@@ -12,7 +12,7 @@ Give this to the agent that leads the others:
 
 And this to every agent:
 
-> Your job is **TEST-20** from docs/SWARM.md. Read AGENTS.md first. Make every fault happen twice before you believe it, and make sure that your own script isn't the cause. One issue for each fault, with the form *Bug*: what a player notices, the steps, the window, a picture. Small and clear faults you repair yourself afterwards, all of this job in **one** branch and one pull request with a test for each; what is big or a matter of taste stays an issue.
+> Your job is **TEST-33** from docs/SWARM.md. Read AGENTS.md first. Make every fault happen twice before you believe it, and make sure that your own script isn't the cause. One issue for each fault, with the form *Bug*: what a player notices, the steps, the window, a picture. Small and clear faults you repair yourself afterwards, all of this job in **one** branch and one pull request with a test for each; what is big or a matter of taste stays an issue.
 
 - **Browser:** `npm ci`, `npm run build:web`, then own scripts with Playwright; [e2e/road.spec.ts](../e2e/road.spec.ts) and [e2e/crowded.spec.ts](../e2e/crowded.spec.ts) show how a test sets the seed, the save (`localStorage`) and skips animations (`SKIP`). `npm run dev:web` needs a port of its own for each agent (`-- --port 5301`).
 - **Rules alone** (thousands of games in a minute): `packages/game-engine`, `tools/balance/road.ts`, `tools/balance/weekly.ts`.
@@ -26,13 +26,6 @@ And this to every agent:
 
 | Code | Job | How, and when it is done |
 |---|---|---|
-| **TEST-20** | **Whole roads in the browser** | A robot plays 10 runs on each of the four levels with the mouse: any keepsake, powers at any moment, Double or Nothing, hourglass, a reload in every tenth step, the theme changed in the middle, *Start over* and *Stop for today*. After every step: no error in the console, the life in the bars is what the results say, after a reload the table is the same card by card, nobody waits for ever |
-| **TEST-21** | **Every keepsake does what it says** | All 45 alone, each as often as it can be stacked, and 300 random bags of 5 to 15: the words on the item against what happens in `roadRound` and `roadBattle` (`packages/game-engine/src/road.ts`) and against the line under the results. Most wanted: two or three that are strange together (Safety Net with Paper Sword, Umbrella with Pot Lid, Candle with the coin or the hourglass, Crown with Sleeve, Fingers, Sand or Weathercock, everything against the Siren) |
-| **TEST-22** | **The five new bosses** | Queen Maud, Old Clod, Little Dot, Bertram, Nerine in both themes, 30 fights each: is their rule on the page the rule at the table? Dot's fifth colour (black) in every place that shows a colour: trump, "follow", the hand's order, scoreboard, results. The Siren's *zzz* at the right item |
-| **TEST-23** | **The coin** | Ties with 3 to 12 players, in teams, online with some of them gone, in the daily deal and the weekly challenge; a click in every moment of the fall; a reload while it is in the air; less motion |
-| **TEST-24** | **Saves** | Every `jg-…` in the storage: broken, half, from last week's version, from the future, full storage, private window, two tabs with the same run, the clock set back. Nobody may lose a run, an achievement or a day in a row, and no page may stay white |
-| **TEST-25** | **A year of weekly challenges** | Every week from now to the end of 2027: does it start, can it be played to its end, how long does it take, does it fit the window? Midnight on Sunday, change to summer time, other time zones, a reload in the middle |
-| **TEST-26** | **Achievements** | Can each of the 33 really be earned, only once, and is it said only once? Which ones come by accident, which ones never? Card backs that you get for them: right everywhere, also for the others online |
 | **TEST-27** | **An hour of storm online** | 12 rooms with 3 to 12 players against a real server: lost lines, reloads, two tabs, somebody taken out, a bot for a sleeper who comes back, chat and emotes as fast as the server allows, a restart of the server in the middle. Memory and answers stay the same; nobody is stuck |
 | **TEST-28** | **Ranked play** | 200 matches of bots and people who leave, come back, lose the line at the last card: ratings add up, nobody waits for ever in the search |
 | **TEST-29** | **Lessons and examples** | Every lesson to its end with every wrong move on the way; every example watched to its end, stopped in every scene, with another window size and theme in the middle |
