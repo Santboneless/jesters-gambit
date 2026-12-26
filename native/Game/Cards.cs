@@ -18,7 +18,7 @@ public sealed unsafe partial class Draw {
     readonly int[] scratch = new int[256 * 256];
 
     /// <summary>Sorcerers are all the same picture, and Jesters too. Every theme has its own.</summary>
-    static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
+    static (int Kind, Suit Suit) Look(Card c) => c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
     const int PerTheme = 100;
     static int Mine(int kind) => kind + PerTheme * Art.On.Index;
     /// <summary>Draws cards as another theme has them.</summary>
@@ -121,9 +121,9 @@ public sealed unsafe partial class Draw {
         Outline();
         Fill(4, 4, 150, 216, s.Main);
         Put(scene, new(Edge7, Edge7, 144, 210));
-        bool metal = c.IsNumber && c.Rank >= 14;
+        bool metal = c.IsNumber && c.Rank >= 14; // (the Crown in all colours, like the highest)
         if (metal) {
-            Metal(c.Rank);
+            Metal(c.IsCrown ? 30 : c.Rank);
             Fill(9, 192, 140, 23, s.Main); Fill(9, 195, 140, 20, deep);
         } else { Fill(4, 192, 150, 28, s.Main); Fill(4, 195, 150, 25, deep); }
         var name = fig.Name.ToUpperInvariant();
@@ -131,7 +131,7 @@ public sealed unsafe partial class Draw {
         // The pennant with the number and the suit.
         Fill(11, 0, 3, 77, s.Light); Fill(14, 0, 30, 77, s.Main); Fill(44, 0, 7, 77, s.Dark);
         for (int i = 0; i < 11; i++) { float cut = 40f * (11 - i) / 22; Fill(11, 77 + 10 - i, cut, 1, s.Main); Fill(51 - cut, 77 + 10 - i, cut, 1, s.Dark); }
-        Outlined(c.IsNumber ? c.Rank.ToString() : wizard ? "Z" : "N", 31, c.IsNumber ? 25 : 28, c.IsNumber ? 34 : 40, "#fff8e6", deep, 2);
+        if (c.IsCrown) Put("icon/crown", new(16, 11, 30, 30f * Pic("icon/crown").H / Pic("icon/crown").W)); else Outlined(c.IsNumber ? c.Rank.ToString() : wizard ? "Z" : "N", 31, c.IsNumber ? 25 : 28, c.IsNumber ? 34 : 40, "#fff8e6", deep, 2);
         if (c.IsNumber) {
             var icon = $"suit/{SuitIds[(int)c.Suit]}";
             foreach (var (dx, dy) in ((int, int)[])[(1, 1), (0, 1), (1, 0)]) Put(icon, new(19 + dx, 45 + dy, 24, 24), 1, deep.Mix(Ink, .3));

@@ -1,17 +1,19 @@
 // What the C# version takes from the web version as data, so that it is written only once:
 //   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json, who plays them in the other themes → costumes.json
+//                                          the Road: its five bosses, its levels and the keepsakes → road.json
 //                                          the lessons → Engine/data/lessons.json
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BOSSES, LESSONS, MODE_LESSONS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BOSSES, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, WORTH, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { howToPlay, welcome } from './words.mjs';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
+import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
 
 const at = (p) => new URL(p, import.meta.url);
 mkdirSync(at('../Engine/data/'), { recursive: true });
 mkdirSync(at('../Game/data/'), { recursive: true });
 writeFileSync(at('../Engine/data/bosses.json'), JSON.stringify(BOSSES, null, 1) + '\n');
-const costumes = { clockwork: { story: clockwork.STORY, bosses: clockwork.BOSSES } };
+const costumes = { clockwork: { story: clockwork.STORY, bosses: { ...clockwork.BOSSES, ...clockworkRoad.ROAD_BOSSES } } };
 writeFileSync(at('../Engine/data/costumes.json'), JSON.stringify(costumes, null, 1) + '\n');
 
 /** What fits in a line stays in one, so that a change is easy to see. */
@@ -23,6 +25,10 @@ function lines(v, indent = '') {
   const [open, close] = Array.isArray(v) ? '[]' : '{}';
   return `${open}\n${parts.map((p) => more + p).join(',\n')}\n${indent}${close}`;
 }
+
+// ---- the Road (D-157, D-162): a keepsake in the words for one of them, for two, and so on
+const keepsakes = KEEPSAKES.map(({ gain, when, ...k }) => ({ ...k, most: mostOf(k.id), words: Array.from({ length: mostOf(k.id) }, (_, i) => { const many = keepsake(k.id, i + 1); return [many.gain, many.when]; }) }));
+writeFileSync(at('../Engine/data/road.json'), lines({ road: ROAD, levels: ROADS, hands: ROAD_HANDS, worth: WORTH, keepsakes, bosses: ROAD_BOSSES }) + '\n');
 
 // ---- the lessons ---------------------------------------------------------------------------------------
 const YOU = 'you';

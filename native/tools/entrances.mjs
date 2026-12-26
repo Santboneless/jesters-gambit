@@ -14,7 +14,7 @@ if (look && look !== 'clockwork') throw new Error(`no entrances of its own: ${lo
 const brass = look === 'clockwork';
 const data = (file) => JSON.parse(readFileSync(new URL(`../Engine/data/${file}`, import.meta.url), 'utf8'));
 /** The bosses, and as whom the other themes play them. */
-const bosses = [...data('bosses.json'), ...Object.values(data('costumes.json')).flatMap((theme) => Object.values(theme.bosses).filter((b) => b.name))];
+const bosses = [...data('bosses.json'), ...data('road.json').bosses, ...Object.values(data('costumes.json')).flatMap((theme) => Object.values(theme.bosses).filter((b) => b.name))];
 // A name falls letter by letter; a sound for every length there is. It is cut off the end of an entrance whose name comes late.
 const LATE = 5000;
 const boss = { arrive: 400, burst: 860, name: LATE, letters: 0, brass, short: false };

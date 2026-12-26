@@ -59,11 +59,13 @@ public static class Art {
     /// <summary>Pictures that are another one in every theme.</summary>
     public static bool Own(string name) => name is "emblem" or "cog" or "tex/parchment-edge" or "tex/stars" or "tex/cardback" || name.StartsWith("room/", StringComparison.Ordinal) || name.StartsWith("night/", StringComparison.Ordinal) || name.StartsWith("tower/", StringComparison.Ordinal);
     public static Tint Of(Suit s) => Suits[(int)s];
-    public static Figure Of(Card c) => On.Figures[Key(c)];
+    public static Figure Of(Card c) => c.IsCrown ? crown.Of : On.Figures[Key(c)];
+    /// <summary>The Crown of the Road looks the same in every theme: it is drawn with the old one's colours.</summary>
+    static (Figure Of, string Codes, Color[] Fixed) crown;
     /// <summary>The size of a portrait, and where on its card a character's face is, in pixels of the card.</summary>
     public static (int W, int H) FaceSize => On.Faces["size"];
     public static (int X, int Y) FaceOf(Card c) => On.Faces.TryGetValue(Key(c), out var f) ? f : On.Faces["else"];
-    public static string Key(Card c) => c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ => c.Rank.ToString() };
+    public static string Key(Card c) => c.Kind switch { Kind.Wizard => "wizard", Kind.Jester => "jester", _ when c.IsCrown => "crown", _ => c.Rank.ToString() };
     public static string Name(Card c) => Of(c).Name;
     /// <summary>"Crimson 13, Dragon"</summary>
     public static string FullName(Card c) => c.IsNumber ? $"{Of(c.Suit).Name} {c.Rank}, {Name(c)}" : Name(c);
@@ -74,6 +76,7 @@ public static class Art {
         var old = new Pack(Theme.Old, 0);
         Unpack("art.bin", d => {
             Suits = [.. d.GetProperty("suits").EnumerateArray().Select(s => new Tint(s.GetProperty("name").GetString()!, Hex(s, "main"), Hex(s, "dark"), Hex(s, "light"), Hex(s, "tint")))];
+            crown = (FigureOf(d.GetProperty("cards").GetProperty("crown")), d.GetProperty("codes").GetString()!, [.. d.GetProperty("fixed").EnumerateArray().Select(x => (Color)x.GetString()!)]);
             if (other is null) Read(d, old);
         }, name => !Own(name) || name == "emblem" ? shared : other is null ? old.Pictures : null);
         return Worn = Cast = On = other?.Result ?? old;
@@ -120,30 +123,31 @@ public static class Art {
     static float F(JsonElement e, string n) => e.GetProperty(n).GetSingle();
     static int I(JsonElement e, string n) => e.GetProperty(n).GetInt32();
     static Color Hex(JsonElement e, string n) => e.GetProperty(n).GetString()!;
+    static Figure FigureOf(JsonElement c) {
+        var m = c.GetProperty("move");
+        return new() {
+            Name = c.GetProperty("name").GetString()!, Scene = c.GetProperty("scene").GetString()!,
+            Parts = [.. c.GetProperty("parts").EnumerateArray().Select(p => {
+                bool tip = p.TryGetProperty("tip", out var t);
+                return new Part {
+                    N = p.GetProperty("n").GetString()!, X = F(p, "x"), Y = F(p, "y"), X0 = I(p, "x0"), Y0 = I(p, "y0"), W = I(p, "w"), Px = p.GetProperty("px").GetString()!,
+                    On = p.TryGetProperty("on", out var on) ? on.GetString()! : "", Alt = p.TryGetProperty("alt", out _), Tip = tip, TipX = tip ? t[0].GetSingle() : 0, TipY = tip ? t[1].GetSingle() : 0,
+                };
+            })],
+            Show = new() {
+                Ms = I(m, "ms"), Pop = F(m, "pop"), Hit = F(m, "hit"), Smear = [.. m.GetProperty("smear").EnumerateArray().Select(x => x.GetString()!)],
+                Tracks = m.GetProperty("tracks").EnumerateObject().ToDictionary(t => t.Name, t => {
+                    float[] v = [.. t.Value.EnumerateArray().Select(x => x.GetSingle())];
+                    return Enumerable.Range(0, Steps + 1).Select(i => i * 8).Select(k => new Pose { R = v[k], X = v[k + 1], Y = v[k + 2], Sx = v[k + 3], Sy = v[k + 4], B = v[k + 5], On = v[k + 6] == 1, Off = v[k + 7] == 1 }).ToArray();
+                }),
+            },
+        };
+    }
     static void Read(JsonElement d, Pack to) {
         to.Codes = d.GetProperty("codes").GetString()!;
         to.Fixed = [.. d.GetProperty("fixed").EnumerateArray().Select(x => (Color)x.GetString()!)];
         foreach (var f in d.GetProperty("faces").EnumerateObject()) to.Faces[f.Name] = (f.Value[0].GetInt32(), f.Value[1].GetInt32());
-        foreach (var c in d.GetProperty("cards").EnumerateObject()) {
-            var m = c.Value.GetProperty("move");
-            to.Figures[c.Name] = new() {
-                Name = c.Value.GetProperty("name").GetString()!, Scene = c.Value.GetProperty("scene").GetString()!,
-                Parts = [.. c.Value.GetProperty("parts").EnumerateArray().Select(p => {
-                    bool tip = p.TryGetProperty("tip", out var t);
-                    return new Part {
-                        N = p.GetProperty("n").GetString()!, X = F(p, "x"), Y = F(p, "y"), X0 = I(p, "x0"), Y0 = I(p, "y0"), W = I(p, "w"), Px = p.GetProperty("px").GetString()!,
-                        On = p.TryGetProperty("on", out var on) ? on.GetString()! : "", Alt = p.TryGetProperty("alt", out _), Tip = tip, TipX = tip ? t[0].GetSingle() : 0, TipY = tip ? t[1].GetSingle() : 0,
-                    };
-                })],
-                Show = new() {
-                    Ms = I(m, "ms"), Pop = F(m, "pop"), Hit = F(m, "hit"), Smear = [.. m.GetProperty("smear").EnumerateArray().Select(x => x.GetString()!)],
-                    Tracks = m.GetProperty("tracks").EnumerateObject().ToDictionary(t => t.Name, t => {
-                        float[] v = [.. t.Value.EnumerateArray().Select(x => x.GetSingle())];
-                        return Enumerable.Range(0, Steps + 1).Select(i => i * 8).Select(k => new Pose { R = v[k], X = v[k + 1], Y = v[k + 2], Sx = v[k + 3], Sy = v[k + 4], B = v[k + 5], On = v[k + 6] == 1, Off = v[k + 7] == 1 }).ToArray();
-                    }),
-                },
-            };
-        }
+        foreach (var c in d.GetProperty("cards").EnumerateObject()) to.Figures[c.Name] = FigureOf(c.Value);
         to.Rooms = [.. d.GetProperty("rooms").EnumerateArray().Select(r => new Room(I(r, "w"), I(r, "h"), r.GetProperty("battle").GetBoolean(),
             [.. r.GetProperty("live").EnumerateArray().Select(l => new Live(I(l, "i"), I(l, "x"), I(l, "y"), I(l, "frames"), I(l, "ms"), l.GetProperty("jumpy").GetBoolean()))]))];
         var n = d.GetProperty("night");
@@ -169,14 +173,15 @@ public static class Art {
     /// <summary>Decodes a run-length picture `w` wide and paints it for the card's suit; the height follows from its length.</summary>
     public static Pixels Paint(string code, int w, Card card, double haze = 0) {
         var tones = Tones(card.IsNumber ? Of(card.Suit) : Plain);
+        var (codes, solid) = card.IsCrown ? (crown.Codes, crown.Fixed) : (On.Codes, On.Fixed);
         Color over = card.IsNumber ? tones[8] : "#2a1a4a";
         var at = new List<int>(w * CardH);
         int run = 0;
         foreach (char ch in code) {
             if (ch is >= '0' and <= '9') { run = run * 10 + ch - '0'; continue; }
-            int c = On.Codes.IndexOf(ch, StringComparison.Ordinal), v = 0;
+            int c = codes.IndexOf(ch, StringComparison.Ordinal), v = 0;
             if (c > 0) {
-                var col = (c <= tones.Length ? tones[c - 1] : On.Fixed[c - 1 - tones.Length]).Mix(over, haze);
+                var col = (c <= tones.Length ? tones[c - 1] : solid[c - 1 - tones.Length]).Mix(over, haze);
                 v = col.R | col.G << 8 | col.B << 16 | 255 << 24;
             }
             for (int n = Math.Max(1, run); n > 0; n--) at.Add(v);

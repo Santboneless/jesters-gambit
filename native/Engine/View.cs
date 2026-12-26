@@ -21,7 +21,7 @@ public sealed class View {
     public IReadOnlyList<Card> Hand { get; }
     public int HiddenCount { get; }
     /// <summary>Half-blind: the cards the others can't see in their own hands, by seat.</summary>
-    public IReadOnlyList<Card>[] OthersHidden { get; }
+    public IReadOnlyList<Card>[] OthersHidden { get; init; }
     public int[] HandCounts { get; }
     public int?[] Bids { get; }
     /// <summary>The bid each player plays for: under chaos the one that came with the cards.</summary>

@@ -55,13 +55,12 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     synth.scoreNotes({ ctx, out: ctx.destination }, gain, 0);
     sounds.push(packed(gain ? 'score-up' : 'score-down', mono(await ctx.startRendering())));
   }
-  // Without the Crown: it is only on the Road, which isn't in C# yet (D-157; NEW-18 in the plan).
-  for (const key of only ? [] : Object.keys(cards.CARDS).filter((k) => k !== 'crown')) {
-    const card = key === 'wizard' || key === 'jester' ? { id: key, kind: key } : { id: key, kind: 'number', suit: 'hearts', rank: Number(key) };
+  for (const key of only ? [] : Object.keys(cards.CARDS).filter((k) => !look || moves.MOVES[`${look}:${k}`])) { // (the Crown sounds the same everywhere)
+    const card = key === 'wizard' || key === 'jester' ? { id: key, kind: key } : { id: key, kind: 'number', suit: 'hearts', rank: key === 'crown' ? 14 : Number(key) };
     const ms = moves.MOVES[look ? `${look}:${key}` : key].ms;
     const ctx = new OfflineAudioContext(1, Math.round((ms / 1000 + 1.6) * RATE), RATE);
     if (!score.scoreCard(ctx, ctx.destination, card, 0)) throw new Error(`no sound for ${key}`);
-    sounds.push(packed(`card/${key}`, mono(await ctx.startRendering()), { duck: [key === 'wizard' || key === 'jester' ? 0.25 : Number(key) > 13 ? 0.38 : 0.5, ms / 1000] }));
+    sounds.push(packed(`card/${key}`, mono(await ctx.startRendering()), { duck: [key === 'wizard' || key === 'jester' ? 0.25 : card.rank > 13 ? 0.38 : 0.5, ms / 1000] }));
   }
   for (const name of look ? [] : ['bid-exact', 'heart', 'crack']) {
     const ctx = new OfflineAudioContext(1, RATE, RATE);

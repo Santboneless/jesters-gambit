@@ -4,6 +4,7 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 import { dailyLines } from './daily.mjs';
+import { roadLines } from './road.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -149,3 +150,5 @@ if (!show) for (let i = 0; i < 48; i++) {
 if (views) closeSync(views);
 // The daily deal (D-109), always the same days.
 if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);
+// The Road (D-157): whole runs.
+if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.log(line);

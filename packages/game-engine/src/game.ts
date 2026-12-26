@@ -134,7 +134,7 @@ export function modifiersNow(s: GameState): Modifiers {
  * Half-blind (EX4): with n cards each player gets ⌊n / 2⌋ of them hidden from themselves, at most HALF_BLIND_MAX.
  * Uses its own random stream, so the deal of a seed is the same with or without the modifier.
  */
-function hideCards(s: GameState): Record<PlayerId, string[]> {
+export function hideCards(s: GameState): Record<PlayerId, string[]> {
   const count = Math.min(HALF_BLIND_MAX, Math.floor(cardsInRound(s.config, s.round) / 2));
   if (!modifiersNow(s).halfBlind || count === 0) return {};
   const rng = createRng(roundSeed(roundSeed(s.seed, 0xb11d), s.round));

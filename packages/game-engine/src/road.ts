@@ -10,7 +10,7 @@ import type { Battle, Blows, Boss, BossId, Difficulty } from './boss.ts';
 import { cardsInRound, createConfig } from './config.ts';
 import { clone } from './clone.ts';
 import { CROWN, deckSuits, isCrown } from './deck.ts';
-import { applyAction, createGame } from './game.ts';
+import { applyAction, createGame, hideCards } from './game.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { scoreForRound } from './rules.ts';
 import type { ActionResult, Card, CompletedTrick, GameState, NumberCard, PlayerId, RoundResult, Suit } from './types.ts';
@@ -322,8 +322,10 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
     case 'sand': {
       // The same round with another seed; the seed of the fight stays, so that the rounds after it are as they were.
       const r = applyAction({ ...next, phase: 'roundOver', round: next.round - 1, dealerIndex: (next.dealerIndex - 1 + next.players.length) % next.players.length, seed: roundSeed(next.seed, 0x5a4d) }, { type: 'startNextRound' });
-      // The wheel has been spun for this round: it doesn't turn again.
-      return r.ok ? dealt({ ...r.state, seed: next.seed, wild: next.wild ?? null, hidden: r.state.hidden ?? {} }, kit) : null;
+      if (!r.ok) return null;
+      // The wheel has been spun for this round: it doesn't turn again. What it says about the cards goes for the new ones, too.
+      const again = { ...r.state, wild: next.wild ?? null };
+      return dealt({ ...again, hidden: hideCards(again), seed: next.seed }, kit);
     }
     case 'vane': {
       const suit = deckSuits(next.config.deck).find((x) => x === choice.suit);

@@ -6,7 +6,7 @@ namespace JestersGambit.Engine;
 public sealed partial class Game {
     public Config Config { get; private set; } = null!;
     public Player[] Players { get; private set; } = [];
-    public uint Seed { get; private init; }
+    public uint Seed { get; private set; }
     public Phase Phase { get; private set; }
     public int Round { get; private set; }
     /// <summary>The cards everybody gets this round.</summary>
@@ -32,6 +32,8 @@ public sealed partial class Game {
     /// <summary>Double-edged sword: who changes bids, in this order, and the changes so far.</summary>
     public int[]? AdjustOrder { get; private set; }
     int adjusted;
+    /// <summary>How many have had the sword so far, while it goes round; otherwise nothing.</summary>
+    internal string AdjustIndex => AdjustOrder is null ? "" : adjusted.ToString();
     public List<BidChange> Changes { get; private set; } = [];
     /// <summary>Chaos: whose hand a player holds, once the hands have passed to the left.</summary>
     public int[]? HandFrom { get; private set; }
