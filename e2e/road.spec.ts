@@ -593,3 +593,18 @@ test("the Giant's page says what a step of his costs at this place of the road, 
     await expect(page.locator('.tip-pop')).toContainText(cost);
   }
 });
+
+test('against the Kraken five colours can be trump, and all of them are in sight, on a phone too', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['vane'];
+  // A round without a trump: then there are five to choose from.
+  const { run } = playOut(against('kraken', 'hard', kit, (r) => { const f = playOut(r, true, yours).end; return f.game.phase === 'bidding' && !f.game.trump.suit; }), true, yours).end;
+  for (const [width, height, touch] of [[844, 390, true], [667, 331, true], [1366, 625, false]] as const) {
+    const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width, height }, hasTouch: touch, isMobile: touch }));
+    await page.locator('.power[data-id="vane"]').click();
+    const colours = page.locator('.ask-suits button');
+    await expect(colours).toHaveText(['Crimson', 'Gold', 'Verdant', 'Azure', 'Onyx'].map((name) => new RegExp(name)), { ignoreCase: true });
+    const dialog = page.locator('.modal.ask');
+    expect(await dialog.evaluate((d) => d.scrollWidth - d.clientWidth)).toBeLessThanOrEqual(0);
+    for (const b of [...await colours.all(), button(page, 'Not now')]) await expect(b).toBeInViewport({ ratio: 1 });
+  }
+});

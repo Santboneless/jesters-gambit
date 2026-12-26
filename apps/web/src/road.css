@@ -104,6 +104,8 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 .ask-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ask-cards .cardbtn > .pcard { zoom: 0.6; }
 .ask-cards .cardbtn:disabled { opacity: 0.45; }
+/* Up to five colours, side by side as far as there is room. */
+.modal.ask:has(.ask-suits) { width: min(720px, 100%); }
 .ask-suits button { display: inline-flex; align-items: center; gap: 7px; }
 .ask-cards span.cardbtn { cursor: default; }
 
@@ -180,7 +182,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .keep-many { left: -3px; top: -3px; min-width: 13px; padding: 0 2px; font-size: 11px; line-height: 12px; }
   .offer .keep-many { left: 4px; bottom: 4px; padding: 0 5px 1px; font-size: 15px; border-width: 1px; }
   .offer .again { font-size: 12px; } .road-why { font-size: 14px; }
-  .modal.ask .thing-room { display: none; } .ask-suits { flex-wrap: nowrap; gap: 6px; }
+  .modal.ask .thing-room { display: none; } .ask-suits { gap: 6px; }
 }
 /* The longest roads on a phone: the way and the life side by side, however short the line. */
 @media (max-width: 760px) and (max-height: 520px) and (min-aspect-ratio: 13/10) {
