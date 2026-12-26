@@ -2105,6 +2105,31 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   await expect(page.locator('body')).not.toHaveClass(/game-screen/);
 });
 
+test('tutorial: in your own round the Jester gives no advice about a trick that is still open', async ({ browser }) => {
+  const page = await openPage(browser, { reducedMotion: 'reduce' }, 6);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.locator('#rules-bidding').getByRole('button', { name: 'Try it' }).click();
+  await page.locator('.coach-next').click();
+  await page.evaluate(() => {
+    const all = ((window as unknown as { said: string[] }).said = [] as string[]);
+    new MutationObserver(() => {
+      const now = document.querySelector('.coach-say .sr-only')?.textContent;
+      if (now && now !== all.at(-1)) all.push(now);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  // All five, so that he has something to say to the end.
+  await page.locator('.bids .bid').last().click();
+  const done = page.getByRole('button', { name: 'Finish the tutorial' });
+  await expect(async () => {
+    await page.locator('.hand .cardbtn.legal:enabled').first().click({ timeout: 200 }).catch(() => {});
+    await expect(done).toBeVisible({ timeout: 50 });
+  }).toPass({ timeout: 60_000, intervals: [50] });
+  const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+  expect(said.length).toBeGreaterThan(3);
+  expect(said.filter((t) => t.includes('with 0 cards left'))).toEqual([]);
+});
+
 test('title page (D-093): every visit starts there, a newcomer meets the Jester and his tutorial, and both can be skipped', async ({ browser }) => {
   const page = await openPage(browser, {}, 1, true);
   const errors: string[] = [];
