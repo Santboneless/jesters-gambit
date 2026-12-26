@@ -71,6 +71,18 @@ describe('how it falls', () => {
     }
   });
 
+  test('seen exactly from the front it is round, with nothing around it (as it lies there with less motion)', () => {
+    for (const fall of [null, all[0]!]) {
+      const [w, h] = [80, 80];
+      const img = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } as unknown as ImageData;
+      drawCoin(img, w / 2, h - 12, fall, 0);
+      let outside = 0;
+      for (let y = 0; y < h; y++) for (let x = 0; x < w; x++) if (Math.hypot(x + 0.5 - w / 2, y + 0.5 - (h - 12 - 27.5)) > 29 && img.data[(y * w + x) * 4 + 3]) outside++;
+      assert.equal(outside, 0);
+      assert.equal(img.data[((h - 40) * w + w / 2) * 4 + 3], 255);
+    }
+  });
+
   test('what it lies on is painted whole', () => {
     const px = tablePixels();
     assert.equal(px.length, TOP.w * TOP.h * 4);
