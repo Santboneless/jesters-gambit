@@ -49,7 +49,7 @@ export function PixelCard({ card, show, look }: { card: Card; show?: ReactNode; 
       {special ? (
         <span className="pc-corner pc-letter tl"><b>{SPECIAL_LETTERS[card.kind]}</b></span>
       ) : (
-        <span className="pc-corner tl">{isCrown(card) ? <Sprite rows={CROWN_SIGN} className="pc-crown" /> : <b>{card.rank}</b>}<SuitIcon suit={card.suit} rim="#fff3d2" /></span>
+        <span className="pc-corner tl">{isCrown(card) ? <Sprite rows={CROWN_SIGN} className="pc-crown" /> : <b>{card.rank}</b>}<SuitIcon suit={card.suit} rim="#fffcf2" /></span>
       )}
       <span className="pc-name">{artName(card, look) || (special ? '' : `Rank ${card.rank}`)}</span>
     </span>
