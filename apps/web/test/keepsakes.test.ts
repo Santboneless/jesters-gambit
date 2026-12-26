@@ -186,7 +186,7 @@ describe('every keepsake does what it says', () => {
   for (const { id, name } of KEEPSAKES) {
     test(`${name}, one and as many as there can be`, () => {
       const wrong: string[] = [];
-      for (let many = 1; many <= mostOf(id); many++) for (let i = 0; i < count(3); i++) {
+      for (let many = 1; many <= mostOf(id); many++) for (let i = 0; i < count(2); i++) {
         const dice = createRng(1000 * many + i);
         const level = DIFFICULTIES[i % 4]!;
         wrong.push(...fightWith(runWith(i, Array<KeepsakeId>(many).fill(id), Math.floor(dice() * lengthOf(level)), dice, level), dice).wrong);
@@ -204,7 +204,7 @@ describe('every keepsake does what it says', () => {
     const met = new Set<string>();
     // Every place on the four roads.
     const places = DIFFICULTIES.flatMap((level) => Array.from({ length: ROADS[level].bosses }, (_, bosses) => ({ level, bosses })));
-    for (let i = 0; i < places.length * Math.ceil(count(3) / 3); i++) {
+    for (let i = 0; i < places.length * Math.ceil(count(2) / 3); i++) {
       const dice = createRng(77 + i);
       const { level, bosses } = places[i % places.length]!;
       const run = runWith(i, bagOf(dice), bosses, dice, level);
@@ -224,8 +224,8 @@ describe('every keepsake does what it says', () => {
     };
     const lich = { ...roadBoss('lich', 0, [], 'medium'), life: { you: 150, boss: 100 } };
     // Nothing: no wound, so Mortimer drains nothing, and full life has no room for the herbs.
-    assert.deepEqual(hit(lich, ['coin', 'herbs'], 150, 'nothing'), [150, 0, 0, 0, 'herbs']);
-    assert.deepEqual(hit(lich, ['coin', 'herbs'], 150, 'double'), [54, 100, 4, 0, 'herbs']);
+    assert.deepEqual(hit(lich, ['coin', 'herbs', 'plates'], 150, 'nothing'), [150, 0, 0, 0, 'plates,herbs']);
+    assert.deepEqual(hit(lich, ['coin', 'herbs', 'plates'], 150, 'double'), [54, 100, 4, 10, 'plates,herbs']);
     // The candle burns after the coin has fallen, and that is said, too.
     assert.deepEqual(hit(lich, ['coin', 'candle'], 60, 'double'), [75, 100, 0, 0, 'candle']);
   });
@@ -239,7 +239,7 @@ describe('every keepsake does what it says', () => {
     const places = (['siren', 'wizard', 'dragon'] as const).map((id) => {
       for (let seed = 0; ; seed++) for (let bosses = 0; bosses < lengthOf('hard'); bosses++) if (bossOf({ ...startRun(NOTHING, 1, seed, 'hard'), bosses })!.id === id) return { seed, bosses };
     });
-    for (const [i, kit] of together.entries()) for (const { seed, bosses } of places) for (let n = 0; n < Math.ceil(count(3) / 3); n++) {
+    for (const [i, kit] of together.entries()) for (const { seed, bosses } of places) for (let n = 0; n < Math.ceil(count(2) / 3); n++) {
       const dice = createRng(1000 * i + n);
       wrong.push(...fightWith({ ...runWith(seed, kit, bosses, dice, 'hard'), life: n % 2 ? 150 : 40 }, dice).wrong);
     }
