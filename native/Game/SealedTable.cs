@@ -184,7 +184,7 @@ public sealed partial class SealedTable : IScreen {
         for (int i = 0; i < soon.Count; i++) if (now >= soon[i].At) { var go = soon[i].Go; soon.RemoveAt(i--); go(); }
         Prepare();
         float plate = v.Seats > 4 ? 236 : 256;
-        l = Layout.For(v.Seats, d.W, d.H, false, plate, PlateH, 146);
+        l = Layout.For(v.Seats, d.W, d.H, false, plate, PlateH, 184);
         Bots(ms);
         if (done is not null && now >= done.GoneAt && trick.Count > 0) { trick.Clear(); best = null; }
         flights.RemoveAll(f => now > f.At + FlyMs);
@@ -250,20 +250,27 @@ public sealed partial class SealedTable : IScreen {
     }
 
     // ---- seals ----------------------------------------------------------------------------------------
-    public static float SealWide(Draw d, int n, float h, bool always = false) => h + (n != 1 || always ? d.Width($"{n}", h * .7f, Face.Bold) + h * .08f : 0);
+    public static float SealWide(Draw d, int n, float h, bool always = false) => h + (n != 1 || always ? d.Width($"{n}", h * .8f) + h * .2f : 0);
     /// <summary>One kind of seal, with how many there are: coloured, white (a joker, so it has a star) or black (a penalty, so it has a cross). (x, cy) is the middle of its left edge. `always`: also says 1.</summary>
     public static void Seal(Draw d, int kind, int n, float x, float cy, float h, bool always = false) {
-        float w = SealWide(d, n, h, always), y = cy - h / 2, cut = h / 6;
+        float w = SealWide(d, n, h, always), dot = h / 12;
         var tint = kind < 5 ? Art.Of(SealedGame.Colours[kind]) : null;
         Color edge = tint?.Dark ?? (kind == White ? "#8a8072" : "#0b080d"), fill = tint?.Pale ?? (kind == White ? Draw.White : "#2b2331"), ink = tint?.Dark ?? (kind == White ? Ink : Cream);
-        // Round in big pixels: three bars, each a little shorter and higher than the last.
-        void Disc(float by, Color c) { for (int i = 0; i < 3; i++) d.Fill(x + by + cut * (2 - i) * .8f, y + by + cut * i * .8f, w - 2 * by - cut * (2 - i) * 1.6f, h - 2 * by - cut * i * 1.6f, c); }
-        Disc(0, edge); Disc(2, fill);
-        float cx = x + h / 2, r = h * .27f;
-        if (kind < 5) d.Icon(SealedGame.Colours[kind], cx, cy, r * 2.1f);
-        else if (kind == White) d.Put("icon/star", Box.Mid(cx, cy, r * 2.2f, r * 2.2f), 1, "#a08a5c");
-        else for (float k = -r; k < r; k += 1) { d.Fill(cx + k - 1, cy + k, 2.4f, 1.3f, "#d8574a"); d.Fill(cx - k - 1, cy + k, 2.4f, 1.3f, "#d8574a"); }
-        if (n != 1 || always) d.Text($"{n}", x + h * .92f, cy, h * .7f, ink, 0, Face.Bold);
+        // Round at both ends, in big pixels: a bar for each step of the rounding, the lower ones wider.
+        void Round(float by, Color c) {
+            float r = h / 2 - by;
+            for (int i = 0; i < 6; i++) {
+                float up = r - i * dot, inset = r - MathF.Sqrt(Math.Max(0, r * r - (up - dot / 2) * (up - dot / 2)));
+                inset = MathF.Round(inset / dot) * dot;
+                if (up > 0) d.Fill(x + by + inset, cy - up, w - 2 * by - 2 * inset, 2 * up, c);
+            }
+        }
+        Round(0, edge); Round(2, fill);
+        float cx = x + h / 2, q = h * .25f;
+        if (kind < 5) d.Icon(SealedGame.Colours[kind], cx, cy, q * 2.2f);
+        else if (kind == White) d.Put("icon/star", Box.Mid(cx, cy, q * 2.3f, q * 2.3f), 1, "#a08a5c");
+        else for (float k = -q; k < q; k += 1) { d.Fill(cx + k - 1, cy + k, 2.4f, 1.3f, "#e0665a"); d.Fill(cx - k - 1, cy + k, 2.4f, 1.3f, "#e0665a"); }
+        if (n != 1 || always) d.Text($"{n}", x + h * .92f, cy, h * .8f, ink);
     }
     static IEnumerable<(int Kind, int N)> Kinds(Seals s) => [.. Enumerable.Range(0, 5).Select(c => (c, s.Colours[c])), (White, s.White), (Black, s.Black)];
     /// <summary>All seals of a player side by side, smaller if there is no room. Returns how wide they are.</summary>
@@ -300,7 +307,7 @@ public sealed partial class SealedTable : IScreen {
             d.Fill(b.Grow(beat + 3), Ink); d.Fill(b.Grow(beat), Gold);
         }
         d.Sheet(b, s == me ? "#fff6dd" : Light, 3, active ? 0 : 4);
-        Parts.Add(($"plate {s}", b));
+        if (!Results) Parts.Add(($"plate {s}", b)); // the results lie over them
         if (active) {
             var flag = s == me ? "YOUR TURN" : "TURN";
             d.Sheet(new(b.X, b.Y - 20, d.Width(flag, 11, Face.Bold, .9f) + 18, 21), Crimson, 2, 0);
@@ -328,7 +335,7 @@ public sealed partial class SealedTable : IScreen {
         // What the round brought.
         if (!Results || v.History.Count == 0) return;
         int lost = v.History[^1].Penalty[s];
-        var text = $"+{lost}";
+        var text = Words.Signed(lost);
         float up = app.Calm ? 0 : 1 - (float)Math.Clamp((now - scoresAt) / 300, 0, 1);
         var q = new Box(b.X + 2, b.Y - 25 + up * 14, d.Width(text, 18) + 14, 25);
         d.Sheet(q, Light, 2, 0);

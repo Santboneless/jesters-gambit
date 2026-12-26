@@ -444,6 +444,14 @@ public sealed class Guide : Page {
                 for (int i = 0; i < cards.Length; i++) D.Card(cards[i], x + wide + 20 + 35 + i * 70, cy, .42f);
             });
         }
+        if (s.TryGetProperty("seals", out var seals)) {
+            var all = seals.EnumerateArray().Select(q => (Kind: q.GetProperty("kind").GetInt32(), N: q.GetProperty("n").GetInt32())).ToArray();
+            const float h = 40;
+            return new(caption, _ => h + 12, (cx, cy, w) => {
+                float x = cx - (all.Sum(q => SealedTable.SealWide(D, q.N, h) + 10) - 10) / 2;
+                foreach (var (kind, n) in all) { SealedTable.Seal(D, kind, n, x, cy, h); x += SealedTable.SealWide(D, n, h) + 10; }
+            });
+        }
         var bar = Strings(s.GetProperty("bar"));
         return new(caption, _ => 44, (cx, cy, w) => {
             float x = cx - bar.Sum(t => D.Width(t, 19) + 34) / 2;
