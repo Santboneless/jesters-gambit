@@ -70,6 +70,8 @@ function Coin({ fall, id, skip, onSide, onBeat, onLand, onFell }: {
   now.current = { skip, onSide, onBeat, onLand, onFell };
   /** How far it was turned when it was tossed. */
   const waited = useRef(0);
+  /** Draws at once, without waiting for the browser's next picture. */
+  const atOnce = useRef<(() => void) | null>(null);
   useEffect(() => {
     const g = ref.current?.getContext('2d');
     if (!g) return;
@@ -138,9 +140,14 @@ function Coin({ fall, id, skip, onSide, onBeat, onLand, onFell }: {
     if (still) {
       draw(0);
       if (f) setTimeout(() => { if (ref.current) draw(fell + 2000); }, STILL_MS);
-    } else step();
-    return () => { cancelAnimationFrame(frame); if (sure !== null) clearTimeout(sure); };
+    } else {
+      step();
+      atOnce.current = () => { cancelAnimationFrame(frame); step(); };
+    }
+    return () => { atOnce.current = null; cancelAnimationFrame(frame); if (sure !== null) clearTimeout(sure); };
   }, [id, !fall]); // eslint-disable-line react-hooks/exhaustive-deps
+  // A click ends the show at once, also where a slow computer has not drawn anything for half a second.
+  useEffect(() => { if (skip) atOnce.current?.(); }, [skip]);
   return <canvas ref={ref} width={W} height={H} aria-hidden="true" />;
 }
 /** The lowest row with something of the coin in it. */

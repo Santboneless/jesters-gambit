@@ -66,9 +66,10 @@ type Seen = { stage: string; flies: boolean; lies: boolean };
 
 test('the coin flies when its button is double-clicked, and lies there as soon as the show is skipped', async ({ browser }) => {
   await tie(3, [0]);
-  const page = await sit(browser, 0, 'no-preference');
+  const page = await sit(browser, 0, 'no-preference', 1 / 3);
   await page.getByRole('button', { name: 'Crown' }).waitFor();
   // By the clock of the page, because all of it takes two seconds: what is seen 450 ms after the toss, and 60, 250 and 500 ms after the click that ends it.
+  // Until that click the clock runs at a third of its speed: on a busy computer the look at the flight often came when the coin was down again.
   const seen = await page.evaluate(async () => {
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
     const stage = () => document.querySelector<HTMLElement>('.coin-stage')!;
@@ -89,7 +90,10 @@ test('the coin flies when its button is double-clicked, and lies there as soon a
     await wait(400);
     stage().dispatchEvent(second);
     await wait(50);
+    // Safari's engine sometimes draws nothing for half a second on a busy computer: look at the coin when it has been drawn.
+    await new Promise((r) => requestAnimationFrame(r));
     const all: Seen[] = [look()];
+    (window as unknown as { __speed: (rate: number) => void }).__speed(1);
     stage().click();
     for (const ms of [60, 190, 250]) { await wait(ms); all.push(look()); }
     return all;

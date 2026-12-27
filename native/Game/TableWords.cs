@@ -444,7 +444,7 @@ public sealed partial class Table {
         d.Text(fight is not null ? "A draw! The coin decides" : $"Tie for first: {score} points each", b.Cx, b.Y + 34, 32, Cream, .5f);
         var up = made is null ? null : fell ? made.Value.Result : app.Calm ? null : fall.Up(at);
         var (callers, others) = made is { } t ? (t.Callers, t.Others) : (duel.Callers, duel.Others);
-        float half = Math.Min(300, b.W / 2 - 75 * cell - 24), away = 75 * cell + 12 + half / 2;
+        float half = Math.Min(callers.Length > 3 || others.Length > 3 ? 400 : 300, b.W / 2 - 75 * cell - 24), away = 75 * cell + 12 + half / 2;
         Half(callers, made?.Call, b.Cx - away);
         Half(others, made is { } o ? o.Call == CoinSide.Crown ? CoinSide.Cap : CoinSide.Crown : null, b.Cx + away);
         if (made is null) coin.Show(b.Cx, ground, cell, null, app.Calm ? 0 : at); else coin.Show(b.Cx, ground, cell, app.Calm && !fell ? null : fall, app.Calm ? fell ? fall.Fallen + 5000 : 0 : at);
