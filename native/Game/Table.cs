@@ -47,7 +47,7 @@ public sealed partial class Table : IScreen {
     double digitAt;
 
     /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh. `net`: the game is on a server.</summary>
-    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, Tutor? tutor = null, Net? net = null, RoadPlay? road = null) {
+    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, ICoach<Table, Move>? tutor = null, Net? net = null, RoadPlay? road = null) {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor, this.net) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor, net);
         this.road = road;
         now = ui.Now;
@@ -57,7 +57,8 @@ public sealed partial class Table : IScreen {
         counter = tutor is not null || net is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses, road?.At.Run.FightId);
         scoresWere = new int[game.Seats];
         Take(game);
-        if (net is not null || road is { Fresh: false }) Rest();
+        if (net is not null || road is { Fresh: false } || tutor is Watch { Fresh: false }) Rest();
+        if (tutor is Watch { Fresh: false }) Lie();
     }
 
     public Game Game => g;
@@ -124,7 +125,7 @@ public sealed partial class Table : IScreen {
     readonly Queue<Action> toDo = [];
     void Paint() { foreach (var c in g.Hands.SelectMany(h => h).Concat(g.Table.Select(p => p.Card)).Concat(g.Trump.Card is { } up ? [up] : [])) foreach (var job in d.Prepare(c, HandZoom, .5f)) toDo.Enqueue(job); }
     /// <summary>The names in a battle go with the theme, also when it is changed during the battle.</summary>
-    public bool Teaches => tutor is not null;
+    public bool Teaches => tutor is { Teaches: true };
     public void Dressed() {
         toDo.Clear();
         Paint();
@@ -186,7 +187,7 @@ public sealed partial class Table : IScreen {
     }
     void Mine(Move m) {
         if (net is not null) { Ask(m); return; }
-        if (Sending || tutor?.Takes(g, m) == false) return;
+        if (Sending || tutor?.Takes(this, m) == false) return;
         if (road is not null) { Mine(RoadMove.Of(m, g.Players)); return; }
         Do(me, m);
         tutor?.Moved(this);
@@ -228,8 +229,8 @@ public sealed partial class Table : IScreen {
         // Plates that will need a line more have the room for it from the start.
         bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || road is { Sees: true } || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
-        // In a lesson the words have a row of their own below the table.
-        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : 244, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Lesson.Free ? 74 : 40 : extra ? 152 : 128, tutor is null ? 0 : 112);
+        // In a lesson the words have a row of their own below the table; with narrower plates the cards are much bigger there.
+        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : tutor is null ? 244 : more ? 222 : 200, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Free ? 74 : 16 : extra ? 152 : 128, tutor is null ? 0 : 112);
         bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel && (tutor?.Asks ?? true);
         if (myMove && !wasMine) app.Sound.Play("turn");

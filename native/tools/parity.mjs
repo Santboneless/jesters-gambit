@@ -8,6 +8,7 @@ import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
 import { honourLines } from './honours.mjs';
 import { sealedLines } from './sealed.mjs';
+import { showLines } from './showcases.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -161,3 +162,5 @@ if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console
 if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
 // Sealed Fate: whole games.
 if (!show) for (const line of sealedLines({ hash })) console.log(line);
+// The examples that play by themselves (D-158): how the table stands after every step of them.
+if (!show) for (const line of showLines({ describe, hash })) console.log(line);

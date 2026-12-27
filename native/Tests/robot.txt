@@ -9,7 +9,8 @@ shot 1-title
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600
-# Your statistics: nothing yet, and back again. (Beside "Play online".)
+# Your statistics: nothing yet, and back again. (Past the button that shows a battle, and beside "Play online".)
+key up
 key up
 key right
 key enter
@@ -476,16 +477,17 @@ learn
 lesson yours
 learn
 wait 600
+on Guide
+wait 200
 shot 61-how-to-play
-click go:sidebets
-wait 500
-key right
-key right
-key enter
-until coach
+click page:1
+wait 200
+click play:sidebets
+until bid:*|coach
 learn
 wait 600
-shot 62-chapter
+on Guide
+shot 62-modes
 key esc
 wait 300
 # From a game and back: nobody plays meanwhile.
@@ -495,26 +497,22 @@ until bid:*
 key esc
 click guide
 wait 400
-key end
-wait 600
-key up
 shot 63-from-the-table
 key esc
 until bid:*
 wait 500
 shot 64-back
-# The parts of one day together, with a controller: How to play rolls with the right stick, any button ends an entrance, and the day's deal can't be started again.
+# The parts of one day together, with a controller: from page to page of How to play, any button ends an entrance, and the day's deal can't be started again.
 key q
 wait 100
 key q
 until guide
 click guide
 wait 400
-pad d-down
-pad right-down down
-wait 1200
-pad right-down up
-wait 400
+pad d-up
+pad d-right
+pad bottom
+wait 300
 shot 65-guide-controller
 pad right
 until story
@@ -820,7 +818,7 @@ key esc
 on SealedTable
 key q
 key q
-# Its two lessons, and its chapter in How to play.
+# Its two lessons, and its place in How to play.
 until sealed
 click sealed
 click lesson
@@ -830,7 +828,7 @@ on SealedSetup
 click guide
 on Guide
 wait 400
-shot f-sealed-chapter
+shot f-sealed-in-guide
 key esc
 on SealedSetup
 key esc
@@ -874,3 +872,84 @@ wait 400
 click home
 wait 1200
 shot h-solo
+# The examples that play by themselves (Watch): from How to play, with the hand and the words of the Jester. Stopped, on and back with the keys. Then the Road's, which can be played as well, and those with the most on the table.
+click guide
+click watch:round
+see w
+click show:again
+wait 1500
+key right
+wait 1200
+key space
+wait 6000
+shot w-stopped
+key space
+key right
+wait 300
+key left
+wait 900
+shot w-back
+key esc
+on Guide
+wait 200
+shot w-how-to-play
+click page:2
+wait 200
+shot w-at-a-glance
+click page:1
+click play:road
+see w-mine
+click show:end
+on Guide
+wait 200
+shot w-modes
+click watch:story
+see w
+click show:try
+until coach
+learn
+on Guide
+click watch:sidebets
+see
+click show:end
+click watch:big
+see
+click show:end
+click watch:extreme
+see w
+shot w-extreme-end
+click show:end
+key esc
+on Solo
+# From where a game is set up, and back to what was chosen there. At the end of an example comes the game itself.
+click free
+click more
+click mod:Chaos
+click watch:chaos
+wait 1000
+pad start
+wait 200
+shot w-controller
+pad right
+on FreePlay
+until done
+wait 200
+shot w-options
+click mod:Chaos
+click done
+key esc
+click watch:round
+key right
+key right
+key right
+key right
+key right
+key right
+key right
+until show:play
+click show:play
+until bid:*
+wait 500
+shot w-first-game
+key q
+key q

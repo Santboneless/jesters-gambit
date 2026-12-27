@@ -100,7 +100,7 @@ public sealed partial class Game {
     internal static Game Scene(Player[] players, Config config, Card[][] hands, Card turnUp, Wild? wild, Card[][] hidden) {
         var deck = config.Deck.Cards();
         foreach (var c in hands.SelectMany(h => h).Append(turnUp)) if (!deck.Remove(c)) throw new ArgumentException($"{c} is dealt twice or not in the deck");
-        var g = new Game { Config = config, Players = players, Seed = 1, Scores = new int[players.Length], Round = hands[0].Length, Dealer = config.FirstDealer, Hands = [.. hands.Select(h => h.ToList())], Stock = [turnUp, .. deck] };
+        var g = new Game { Config = config, Players = players, Seed = 1, Scores = new int[players.Length], Round = config.Hands is { } each ? Array.IndexOf(each, hands[0].Length) + 1 : hands[0].Length, Dealer = config.FirstDealer, Hands = [.. hands.Select(h => h.ToList())], Stock = [turnUp, .. deck] };
         g.Open(wild, [.. hidden.Select(h => h.ToHashSet())]);
         return g;
     }

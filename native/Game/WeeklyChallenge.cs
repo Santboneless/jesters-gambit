@@ -34,6 +34,8 @@ public sealed class WeeklyChallenge : DailyDeal {
         app.Go(new Table(app, d.Game, _ => (Daily.Level, null), $"Weekly challenge, {Weekly.Label(d.Date)}{(counts ? "" : ", without a score")}", deal.Again) { Deal = deal });
     }
     public override void Again() => ForFun(app, daily.Date);
+    /// <summary>The examples that show what is odd in a week (D-158).</summary>
+    public static string[] Shows(Mix m) => [.. ((Mods[])[Mods.Wheel, Mods.HalfBlind, Mods.SideBets, Mods.DoubleEdge, Mods.Chaos]).Where(x => (m.Rules.Mods & x) != 0).Select(x => Watch.Of(x)!), .. m.Rules.Extra.Length > 0 ? ["big"] : (string[])[]];
 
     // ---- words ----------------------------------------------------------------------------------------
     public override Tip About => new($"Weekly challenge, {Weekly.Label(daily.Date)}", "Everybody gets the same cards against the same bots this week, and the same odd rules.", $"Five rounds of {Weekly.CardsText(daily.Date)}.",
@@ -52,7 +54,14 @@ public sealed class WeeklyChallenge : DailyDeal {
         const float wide = 600, text = wide - 60, size = 18, line = 1.25f;
         float Tall(Tip t) => 30 + t.Points.Sum(p => d.Height(Theme.Say(p), size, text - 44, line) + 4) + 16;
         float head = d.Height(about, size, text, line) + 14;
-        var b = ui.Panel(wide, 98 + head + tips.Sum(t => Tall(t) + 8) + 58, "Weekly challenge");
+        var f = new Flow();
+        foreach (var show in Shows(mix)) {
+            var label = $"Watch: {Theme.Say(Guide.Mode(show).Name)}";
+            float w = Watch.Wide(d, label, 17);
+            f.Add(w, 38, (x, y1) => { if (Watch.Button(app, $"watch:{show}", new(x, y1, w, 34), label, size: 17)) app.Then(() => Watch.Open(app, show, app.Here())); });
+        }
+        float watch = f.Size(text).H;
+        var b = ui.Panel(wide, 98 + head + tips.Sum(t => Tall(t) + 8) + watch + 58, "Weekly challenge");
         d.Para(about, b.X, b.Y, b.W, size, Ink, line);
         float y = b.Y + head;
         foreach (var t in tips) {
@@ -63,6 +72,7 @@ public sealed class WeeklyChallenge : DailyDeal {
             foreach (var p in t.Points) { d.Fill(box.X + 17, at + 8, 5, 5, Ink); at += d.Para(Theme.Say(p), box.X + 32, at, text - 44, size, Ink, line) + 4; }
             y += box.H + 8;
         }
+        f.Draw(b.Cx, y + 2, text);
         if (ui.Button("read", Box.Mid(b.Cx, b.B - 18, 190, 48), "Let's play", Desktop.Look.Gold, size: 22) || ui.Shut()) reading = false;
         ui.First("read");
     }
@@ -121,6 +131,6 @@ public sealed class WeeklyPanel(App app) {
         var result = saved?.Result;
         var label = result is { } r ? $"Week: {r.ToString().Split(", ")[0]}" : saved?.Moves.Length > 0 ? "Go on playing" : "Play this week's";
         var mix = $"{(week == Weekly.MondayOf(now) ? "This week" : "Last week, still open")}: {Theme.Say(Weekly.MixOf(week).Title)}.";
-        return Solo.Small(app, b, "Weekly challenge", any ? null : "New", $"{(result is null ? "Odd rules, and only one try." : "Played! Other rules on Monday.")} {mix}", "weekly", label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood);
+        return Solo.Small(app, b, "Weekly challenge", any ? null : "New", $"{(result is null ? "Odd rules, and only one try." : "Played! Other rules on Monday.")} {mix}", "weekly", label, result is null ? Desktop.Look.Gold : Desktop.Look.Wood, WeeklyChallenge.Shows(Weekly.MixOf(week)).FirstOrDefault());
     }
 }

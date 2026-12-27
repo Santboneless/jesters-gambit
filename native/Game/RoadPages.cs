@@ -181,7 +181,9 @@ public sealed class RoadStart(App app) : RoadPage(app) {
             }
         }
         Press("set", new(X, Bottom - 44, 170, 44), "Set out", () => RoadWay.Begin(App, level), Desktop.Look.Gold, 22);
-        Press("back", new(X + 184, Bottom - 44, 84, 44), "Back", App.Home);
+        float watch = Watch.Wide(D, "Watch an example", 19);
+        if (Watch.Button(App, "watch:road", new(X + 184, Bottom - 44, watch, 44), "Watch an example", size: 19)) Then = () => Watch.Open(App, "road", () => App.Go(new RoadStart(App)), true);
+        Press("back", new(X + 198 + watch, Bottom - 44, 84, 44), "Back", App.Home);
         if (Ui.Pressed(Key.Esc)) Then = App.Home;
         Ui.First("set");
     }
@@ -199,11 +201,15 @@ public sealed class RoadChoose : RoadPage {
     string? over;
     double overAt;
 
-    public RoadChoose(App app) : base(app) {
-        saved = RoadWay.Load(app);
-        run = saved.Run!;
+    /// <summary>In an example (Watch.cs): this run, which is nobody's, and the hand chooses.</summary>
+    readonly Watch? show;
+    protected override bool Speaks => show is null;
+    public RoadChoose(App app, Watch? show = null, Run? run = null) : base(app) {
+        this.show = show;
+        saved = show is null ? RoadWay.Load(app) : Runs.Nothing;
+        this.run = run ??= saved.Run!;
         offer = [.. run.Offer.Select(id => (Road.Of(id, Road.Many(run.Kit, id) + 1), Road.Many(run.Kit, id)))];
-        says = saved.Last is null ? FirstTime() : null;
+        says = show is null && saved.Last is null ? FirstTime() : null;
         (start, pointed) = (app.Ui.Now, new(app.Ui));
     }
     /// <summary>On somebody's first road the Jester walks along (D-158): a word when something is new.</summary>
@@ -238,9 +244,10 @@ public sealed class RoadChoose : RoadPage {
             y += 70;
         }
         // The buttons and what you carry stand at the bottom; the three get all that is left.
-        float end = Bottom - 58;
+        float low = show is null ? Bottom - 58 : show.PageEnd, end = low;
         if (run.Kit.Length > 0) end -= 58;
         Offers(new(X, y + 6, Full, end - y - 6), treasure);
+        if (show is not null) { RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, X + 2, low - 46, Full - 4, 46); show.OnPage(); return; }
 
         float x = X;
         void Next(string id, string label, Action go, Desktop.Look look = Desktop.Look.Wood) { float w = Ui.Wide(label); Press(id, new(x, Bottom - 44, w, 44), label, go, look); x += w + 14; }
@@ -313,6 +320,7 @@ public sealed class RoadChoose : RoadPage {
         return y - from + Keeps.Says(D, o.What, x, y, w, big, .5f, draw, foot);
     }
     void Take(string? what) {
+        if (show is not null) { show.Takes(what); return; }
         App.Sound.Play(what is null ? "page" : "coins");
         var next = run.Choose(what);
         RoadWay.Keep(App, saved with { Run = next });

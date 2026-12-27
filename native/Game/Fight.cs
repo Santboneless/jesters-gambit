@@ -36,8 +36,10 @@ public sealed class Fight {
     /// <summary>What is over so far: rounds, or on the Road blows (the coin and the hourglass come after one).</summary>
     int Past(Game g) => road?.At.Battle.Blows.Count ?? g.History.Count;
 
-    public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null) {
-        (this.app, Boss, Level, this.road) = (app, boss, level, road);
+    /// <summary>The Jester explains it, in a lesson or an example: the boss is quiet meanwhile, and nothing is written down.</summary>
+    readonly ICoach? coach;
+    public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null, ICoach? coach = null) {
+        (this.app, Boss, Level, this.road, this.coach) = (app, boss, level, road, coach);
         Dress();
         seen = state = road?.At.Battle.Shown ?? new(boss, Battle.Players(boss, app.Save.Name), []);
         (shown, Drawn, rose) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false, state.Risen);
@@ -46,7 +48,7 @@ public sealed class Fight {
     }
     /// <summary>The boss as the worn theme plays it, also when that changes during the battle.</summary>
     public void Dress() {
-        Boss = Theme.Dress(Boss);
+        if (coach is not { Teaches: true }) Boss = Theme.Dress(Boss);
         if (road is not null) Boss = RoadWay.Dressed(Boss);
         Tips = road is not null ? road.Tips(Boss) : Words.Battle(Boss, Level);
         Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
@@ -58,7 +60,7 @@ public sealed class Fight {
         var g = t.Game;
         state = Now(g);
         if (state.Draw && !Drawn && t.Settled) { Drawn = true; if (road is not null) t.Walk(road.At.Next()!); else t.Swap(Battle.Toss(g)); return; }
-        if (Over && !written && road is null) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
+        if (Over && !written && road is null && coach is null) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
         double now = app.Ui.Now;
         if (t.Settled && Past(g) > shown) {
             var before = seen;
@@ -119,10 +121,11 @@ public sealed class Fight {
         bool fierce = !Over && (seen.Risen || (road is null ? shown : t.Settled ? t.Game.Round : t.Game.Round - 1) + (road is null ? 1 : 0) >= Boss.FierceFrom);
         t.Parts.Add(("life", b.Grow(8)));
         d.Sheet(b.Grow(8), fierce ? "#f6d3b8" : Light, 3, 4);
+        t.Point(coach?.Shows("lives") == true, b.Grow(5));
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
         double t1 = (now - blowAt) / 1900;
-        Side(d, new(b.X, b.Y + 2, half, 44), app.Save.Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
+        Side(d, new(b.X, b.Y + 2, half, 44), t.Game.Players[t.Me].Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
         Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
         var face = Box.Mid(b.Cx, b.Cy, 72, 66);
@@ -130,7 +133,7 @@ public sealed class Fight {
         d.Portrait(Story.CardOf(Boss), face.Grow(-3));
         // What it says, beside its seat.
         double since = now - sayAt;
-        if (since < 0 || (since > 4600 && !Over) || !t.Decided || road is { Betting: true }) return; // (not over the stage of the coin)
+        if (coach is not null || since < 0 || (since > 4600 && !Over) || !t.Decided || road is { Betting: true }) return; // (not over the stage of the coin)
         const float size = 19;
         float w = Math.Min(300, d.Width(say, size)) + 30, h = d.Height(say, size, 300) + 18;
         float pop = (float)Math.Clamp(since / 180, 0, 1);

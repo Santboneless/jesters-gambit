@@ -27,7 +27,14 @@ public sealed class RoadPlay {
         var fight = new Fight(app, f.Boss, f.Run.Level, play);
         return new(app, play.At.Game, _ => default, fight.Title, play.Again, fight, road: play);
     }
-    public void Took(RoadFight next) { At = next; RoadWay.Keep(app, saved = saved.With(next)); }
+    /// <summary>An example (Watch.cs): nothing of it is written down.</summary>
+    bool example;
+    public static Table Example(App app, RoadFight f, Watch show) {
+        f = f.Named(Battle.Players(Theme.Dress(f.Boss), f.Game.Players[0].Name));
+        var play = new RoadPlay(app, Runs.Nothing with { Run = f.Run }, f) { example = true };
+        return new(app, f.Game, _ => default, "", show.Again, new Fight(app, f.Boss, f.Run.Level, play, show), show, road: play);
+    }
+    public void Took(RoadFight next) { At = next; saved = saved.With(next); if (!example) RoadWay.Keep(app, saved); }
     /// <summary>The same with the names of another theme.</summary>
     public void Named(Player[] players) => At = At.Named(players);
     /// <summary>A new run on the same road; after one that is over, the four roads.</summary>
@@ -75,13 +82,15 @@ public sealed partial class Table {
     }
     /// <summary>What you do at a table of the Road: a card, a bid, or something you carry.</summary>
     void Mine(RoadMove m) {
+        if (m.Type == "power" && tutor is Watch w && !w.Takes(m, g.Players)) return;
         var hand = g.Hands[me];
         RoadFight next;
         try { next = road!.At.Mine(m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
         sentAt = now;
-        if (m.Type != "power") { Walk(next); return; }
+        if (m.Type != "power") { Walk(next); tutor?.Moved(this); return; }
         if (redealt = m.Id == "sand") revealed = -1;
         Walk(next);
+        tutor?.Moved(this);
         if (m.Id is "sleeve" or "fingers") { flipped = [.. g.Hands[me].Except(hand)]; flippedAt = now; app.Sound.Play("deal"); } else if (m.Id != "sand") app.Sound.Play("chip");
     }
     /// <summary>After a round: the coin, the hourglass, or you leave it at that. The table stays as it is.</summary>

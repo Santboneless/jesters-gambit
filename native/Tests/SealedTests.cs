@@ -128,7 +128,7 @@ static class SealedTests {
 
     // ---- against the web version ------------------------------------------------------------------------
     static string Text(Seals? s) => s is null ? "-" : $"{string.Join('.', s.Colours)}.{s.White}.{s.Black}";
-    static string Describe(SealedGame g) {
+    internal static string Describe(SealedGame g) {
         static string Lay(IEnumerable<Played> t) => string.Join(' ', t.Select(p => $"{p.Seat}{p.Card}"));
         var last = g.LastTrick;
         return string.Join('|', [

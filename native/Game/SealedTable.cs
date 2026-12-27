@@ -51,11 +51,12 @@ public sealed partial class SealedTable : IScreen {
     public readonly List<(string Id, Box B)> Parts = [];
 
     /// <summary>`again`: starts the same game afresh.</summary>
-    public SealedTable(App app, SealedGame game, Action again, SealedTutor? tutor = null) {
+    public SealedTable(App app, SealedGame game, Action again, ICoach<SealedTable, SealedMove>? tutor = null) {
         (this.app, d, ui, this.again, this.tutor) = (app, app.Draw, app.Ui, again, tutor);
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
         pointsWere = new int[game.Seats];
         Take(game);
+        if (tutor is Watch { Fresh: false }) roundAt = -1e9; // it goes on from the middle
     }
     /// <summary>What you see of the game.</summary>
     public SealedView View => v;
@@ -63,7 +64,7 @@ public sealed partial class SealedTable : IScreen {
     /// <summary>The rules are open.</summary>
     public bool Reading => pinned;
     /// <summary>With the cards of the old theme, as every lesson.</summary>
-    public bool Teaches => tutor is not null;
+    public bool Teaches => tutor is { Teaches: true };
     public void Dressed() { toDo.Clear(); Paint(); }
     /// <summary>Back from another page: the others don't play before you have seen the table again.</summary>
     public void Return() { botAt = Math.Max(botAt, ui.Now + 900); app.Go(this); }
@@ -160,9 +161,9 @@ public sealed partial class SealedTable : IScreen {
         Take(next);
     }
     void Mine(SealedMove m) {
-        if (now - sentAt < 60 || tutor?.Takes(m) == false) return;
+        if (now - sentAt < 60 || tutor?.Takes(this, m) == false) return;
         Do(me, m);
-        tutor?.Move(this);
+        tutor?.Moved(this);
     }
     /// <summary>A card on its way to the table; its character comes out where it lands.</summary>
     void Throw(int seat, Card card) {
@@ -199,7 +200,7 @@ public sealed partial class SealedTable : IScreen {
         Parts.Clear();
         poolAt.Clear();
         bool wasMine = myMove;
-        goal = Goal(tutor?.Goal());
+        goal = Goal(tutor?.Goal(this));
         myMove = v.Turn == me && !Announcing && (tutor?.Asks ?? true) && (v.Phase == SealedPhase.GiveBack ? Said : !Holding);
         if (myMove && !wasMine) app.Sound.Play("turn");
         if (was < scoresAt && now >= scoresAt) Scored();
@@ -465,7 +466,7 @@ public sealed partial class SealedTable : IScreen {
 
     /// <summary>For the test robot: what to press now, as the Jester asks or as a bot would play in your place.</summary>
     public string? Wanted(Chance dice) {
-        if (tutor is not null) return Goal(tutor.Goal(always: true));
+        if (tutor is not null) return Goal(tutor.Goal(this, always: true));
         if (Results || !myMove) return null;
         var at = (v.Round, v.Phase, v.Hand.Count);
         if (plannedAt != at) (plannedAt, planned) = (at, SealedBot.Choose(v, dice));

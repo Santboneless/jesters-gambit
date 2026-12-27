@@ -242,7 +242,7 @@ public sealed class Lobby : OnlinePage {
     /// <summary>"Remove Ben?" is on the screen.</summary>
     RoomPlayer? removing;
 
-    public Lobby(App app) : base(app) { sheet = new(app, o); name = was = Net.Mine?.Name ?? ""; }
+    public Lobby(App app) : base(app) { sheet = new(app, o, app.Net.Show); name = was = Net.Mine?.Name ?? ""; }
 
     /// <summary>For the test robot: what is shown is what the server has.</summary>
     public bool Agrees => asked is null && Net.Room is { } room && o.Rules(room.Rules) == room.Rules;

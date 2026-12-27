@@ -233,6 +233,8 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
     public void Home() => Go(new Solo(this));
+    /// <summary>Back to what is shown now, as it is.</summary>
+    public Action Here() { var now = screen; return () => Go(now); }
     /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
     public void Call(bool yours) {
         if (yours == called) return;
@@ -263,7 +265,7 @@ public sealed unsafe class App {
     }
     void SoundPanel() {
         if (!soundOpen) return;
-        using var _ = Ui.Layer();
+        using var _ = Ui.Layer(3); // over the buttons of an example, too
         var s = Sound.Settings;
         var bands = Sound.Bands;
         float more = bands.Length > 1 ? bands.Length * 34 + 8 : 0; // who plays, where a theme leaves the choice
@@ -485,7 +487,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · watch ID [mine] (opens an example) · see [NAME] (lets it play to its end, with pictures) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -583,8 +585,10 @@ public sealed unsafe class App {
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
-                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "tutorial"))); Step(); break;
+                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "start"))); Step(); break;
                     case "learn": Learn(what); break;
+                    case "watch": { var q = what.Split(' '); Watch.Open(app, q[0], () => app.Go(new Guide(app, app.Home)), true, q.Length > 1); Step(); break; }
+                    case "see": See(what); break;
                     case "tap": app.Ui.MouseMove((int)(app.Draw.W / 2 * app.Draw.K), (int)(app.Draw.H / 2 * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2); break;
                     case "beaten":
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
@@ -694,7 +698,7 @@ public sealed unsafe class App {
         void Learn(string shots) {
             if (app.screen is SealedTable s) { Taught(s, shots); return; }
             var table = (Table)app.screen;
-            var t = table.Tutor!;
+            var t = (Tutor)table.Tutor!;
             int n = 0;
             for (int i = 0; app.screen == table; i++) {
                 if (i > 100_000) throw new InvalidOperationException($"the lesson \"{t.Lesson.Id}\" never ended; he says: {t.Words}");
@@ -712,9 +716,27 @@ public sealed unsafe class App {
                 while (t.At == was) Click(Wait(table.Wanted(), 5000)); // a bet takes more than one click
             }
         }
+        /// <summary>Lets an example play to its end; with a name, a picture whenever he has spoken, and one of the hand.</summary>
+        void See(string shots) {
+            var w = Watch.On!;
+            var was = "";
+            bool hand = false;
+            int n = 0;
+            tick = 50; // it takes its time, and has to be got through
+            for (int i = 0; !w.Done; i++) {
+                if (i > 20_000) throw new InvalidOperationException($"the example \"{w.Show.Id}\" never ended; he says: {w.Words}");
+                Step();
+                if (w.Mine && w.Finished && w.Wanted is { } id) { if (shots.Length > 0) { Step(6); Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}-you.bmp")); } Click(Wait(id, 5000)); continue; }
+                if (shots.Length == 0) continue;
+                if (w.Words != was && w.Finished) { was = w.Words; hand = false; Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}.bmp")); }
+                if (!hand && w.Presses) { hand = true; Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}-hand.bmp")); }
+            }
+            tick = 1000 / 60.0;
+            Step(5);
+        }
         /// <summary>The same at the table of Sealed Fate.</summary>
         void Taught(SealedTable table, string shots) {
-            var t = table.Tutor!;
+            var t = (SealedTutor)table.Tutor!;
             for (int n = 0, i = 0; app.screen == table; i++) {
                 if (i > 100_000) throw new InvalidOperationException($"the lesson \"{t.Lesson.Id}\" never ended; he says: {t.Words}");
                 if ((!t.Asks && t.Next is null) || !t.Finished) { Step(); continue; }

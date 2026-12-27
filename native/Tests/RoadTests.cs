@@ -11,7 +11,7 @@ static class RoadTests {
     static string Num(double x) => x.ToString(System.Globalization.CultureInfo.InvariantCulture);
     static string[] Kit(string w) => w is "-" or "" ? [] : w.Split(',');
 
-    static string Whole(RoadFight f) {
+    internal static string Whole(RoadFight f) {
         var b = f.Battle;
         var v = f.View;
         static string Did(Deed d) => $"{d.Id}:{d.Hit}:{d.Hurt}:{d.Heal}";

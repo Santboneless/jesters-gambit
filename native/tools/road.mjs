@@ -17,7 +17,7 @@ function text(saved) {
   });
 }
 /** Everything about a fight that somebody could notice. */
-function whole(f, describe) {
+export function whole(f, describe) {
   const b = battleOf(f);
   const v = roadView(getPlayerView(f.game, YOU), f.game, f.run.kit, f.spied);
   const deed = (d) => `${d.id}:${d.hit ?? 0}:${d.hurt ?? 0}:${d.heal ?? 0}`;

@@ -28,15 +28,16 @@ public static class SealedLessons {
     static SealedLesson One(JsonElement l) {
         static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
         static string? Maybe(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetString() : null;
-        Player[] players = [.. l.GetProperty("players").EnumerateArray().Select(p => new Player(Str(p, "id"), Str(p, "name")))];
-        static SealedMove MoveOf(JsonElement m) =>
-            m.TryGetProperty("seals", out var seals) ? new SealedMove.Predict([.. seals.EnumerateArray().Select(n => n.GetInt32())]) : m.TryGetProperty("play", out var card) ? new SealedMove.Play(Card.Parse(card.GetString()!))
-            : m.TryGetProperty("giveBack", out var seal) ? new SealedMove.GiveBack(seal.GetInt32()) : m.TryGetProperty("magician", out _) ? new SealedMove.Doom() : throw new InvalidDataException($"a move nobody knows: {m}");
         SealedStep StepOf(JsonElement s) =>
             s.TryGetProperty("next", out var next) ? new SealedStep.Say(Str(s, "say"), next.GetString()!, s.GetProperty("pool").GetBoolean(), [.. s.GetProperty("plates").EnumerateArray().Select(n => n.GetInt32())])
             : s.TryGetProperty("by", out var who) ? new SealedStep.Theirs(who.GetInt32(), MoveOf(s.GetProperty("move")))
             : new SealedStep.Yours(MoveOf(s.GetProperty("you")), Str(s, "say"), Maybe(s, "instead"), Maybe(s, "doom"), s.TryGetProperty("show", out _));
-        return new(Str(l, "id"), Str(l, "title"), Str(l, "about"), SealedGame.Scene(players, l.GetProperty("dealer").GetInt32(), [.. l.GetProperty("hands").EnumerateArray().Select(h => h.EnumerateArray().Select(c => Card.Parse(c.GetString()!)).ToArray())]),
-            [.. l.GetProperty("steps").EnumerateArray().Select(StepOf)]);
+        return new(Str(l, "id"), Str(l, "title"), Str(l, "about"), SceneOf(l), [.. l.GetProperty("steps").EnumerateArray().Select(StepOf)]);
     }
+    // The example (Showcases.cs) has the same scene and moves.
+    internal static SealedGame SceneOf(JsonElement s) => SealedGame.Scene([.. s.GetProperty("players").EnumerateArray().Select(p => new Player(p.GetProperty("id").GetString()!, p.GetProperty("name").GetString()!))],
+        s.GetProperty("dealer").GetInt32(), [.. s.GetProperty("hands").EnumerateArray().Select(h => h.EnumerateArray().Select(c => Card.Parse(c.GetString()!)).ToArray())]);
+    internal static SealedMove MoveOf(JsonElement m) =>
+        m.TryGetProperty("seals", out var seals) ? new SealedMove.Predict([.. seals.EnumerateArray().Select(n => n.GetInt32())]) : m.TryGetProperty("play", out var card) ? new SealedMove.Play(Card.Parse(card.GetString()!))
+        : m.TryGetProperty("giveBack", out var seal) ? new SealedMove.GiveBack(seal.GetInt32()) : m.TryGetProperty("magician", out _) ? new SealedMove.Doom() : throw new InvalidDataException($"a move nobody knows: {m}");
 }
