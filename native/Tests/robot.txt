@@ -321,7 +321,7 @@ play
 wait 2000
 click copy
 shot 38-daily-result
-copied Jester's Gambit, 24 Dec:
+copied Jester's Gambit, 24 Dec
 click home
 date 2026-12-24
 wait 300
