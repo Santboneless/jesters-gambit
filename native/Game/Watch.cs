@@ -90,6 +90,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         (paused, Done, pressing, due, said, Fresh) = (false, false, false, null, null, part == 0);
         (spoke, read, stopped, Words, wrong) = (-1e9, -1e9, 0, "", 0);
         LetGo();
+        ui.Press(null);
         var screen = Screen(ShowState.After(Show, at));
         if (first) { app.Go(screen); return; }
         app.Effects.Stop();
