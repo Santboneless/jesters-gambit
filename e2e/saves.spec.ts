@@ -90,6 +90,7 @@ test('where nothing may be saved at all, every page opens', async ({ browser }) 
 });
 
 test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
+  test.setTimeout(180_000);
   const page = await openPage(browser);
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
@@ -98,11 +99,12 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   await expect(page.locator('.round')).toBeVisible();
   // Meanwhile, in the other window.
   await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: { hard: 3 }, losses: 5 }, witch: { stars: { easy: 2 }, losses: 0 } })));
+  // Always the highest bid: who bids 0 loses so slowly (six to nine rounds) that a busy computer needs more than a minute for it.
   await page.evaluate(() => {
-    const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
+    const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
     setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
   });
-  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 120_000 });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
   expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);

@@ -510,8 +510,9 @@ public sealed partial class Table {
         Prepare();
         moves.Clear();
         Parts.Clear();
-        bool many = g.Seats > 6, more = g.InTeams || (g.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
+        bool many = g.Seats > 6, more = g.InTeams || (g.Mods & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         l = Layout.For(g.Seats, d.W, d.H, false, many ? 158 : g.Seats > 4 ? 212 : 244, (many ? 54 : 61) + (more ? 22 : 0), 128);
+        Grow(ms);
         if (layAt == 0) layAt = now + 1100;
         if (laid < r.Cards.Length && now >= layAt) {
             var (seat, card) = r.Cards[laid];
