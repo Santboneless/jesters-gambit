@@ -44,7 +44,7 @@ export function AchievementsPage({ onBack }: { onBack: () => void }) {
                 <h3>{hidden ? 'Still a secret' : x.name}{yours && <Sprite rows={TICK} className="tick" label="yours" />}</h3>
                 <p>{say(hidden ? x.hint! : x.how)}</p>
                 {way && (
-                  <p className="way">
+                  <p className="so-far">
                     <span className="stats-bar" aria-hidden="true"><span style={{ width: `${(way.done / way.of) * 100}%` }} /></span>
                     <span>{way.done} of {way.of}</span>
                   </p>
