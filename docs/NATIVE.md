@@ -24,10 +24,11 @@ Both run smoothly, so nobody will *see* a difference on a normal computer. What 
 | 3 | Sound, music and the effects of the cards | done |
 | | Tutorial and How to play, the second theme (the Clockwork Court), the bosses' entrances, the daily deal, your statistics, less motion, playing with a controller | done |
 | 4 | Online: the same game server, so C# and browser players can sit at one table | done |
+| 5 | The Road, the weekly challenge, Sealed Fate, achievements, card backs, days in a row, Settings with your own keys | done (D-167, D-168) |
 
 **The Electron program ([DESKTOP.md](DESKTOP.md)) stays until this one can do everything it can.**
 
-Not planned yet: Sealed Fate (left out of the plan for Steam). Nothing stands in its way later.
+Still missing: chat, emotes and ranked play when you play online (NEW-14 in [the plan](PLAN.md)).
 
 ## Try it
 
@@ -35,13 +36,14 @@ Not planned yet: Sealed Fate (left out of the plan for Steam). Nothing stands in
 
 It uses the same save file as the Electron program, so stars, progress and statistics are the same in both ([DESKTOP.md](DESKTOP.md) says where it lies). Don't run both at once.
 
-What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the daily deal, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes (Solo page or Menu, also in the middle of a game), all shortcuts, playing with a controller, online with friends in the browser or in this program (*Play online* on the Solo page), full screen, any window shape, and *Less motion* (on the Solo page and in the Menu): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate. A room that is set to it says so.
+What is there: the title page and the Jester's welcome, the tutorial and a lesson for each mode, How to play, free play with every option (3 to 12 players), a short game with one click, the whole story with its ten bosses and their entrances, the four roads with their 15 bosses, all keepsakes and *Double or Nothing*, the daily deal, the weekly challenge, Sealed Fate with its lessons, achievements with the card backs and tablecloths they bring, days in a row, the trick that decided a game, your statistics, the coin toss, scoreboard, rules at hand, sound and music, the effects of every card, both themes, Settings (picture, movement, sound, your own keys; also in the middle of a game), playing with a controller, online with friends in the browser or in this program (*Play online* on the Solo page), full screen, any window shape, and *Less motion* (in the Settings): nothing shakes, flies or flickers. Until you choose, it is as Windows is set (*Accessibility > Visual effects*). What is not there: Sealed Fate online (alone against bots it is); a room that is set to it says so.
 
 ## Two versions, one game
 The danger of a second version is that the two drift apart. These things keep them together:
 
 - **Rules and bots are compared.** `npm run test:native` lets the web version's engine play 500 games (every rule, 3 to 12 players, all bosses at every difficulty), writes down each move and the table after it, and has C# play them again. Every card, every point and every decision of every bot has to be the same. It runs on every pull request. So: **a change to the rules or bots in `packages/game-engine` has to be made in `native/Engine` too**, and the check tells you if you forget.
 - **The daily deal is compared too** (D-109), because everybody has to get the same game on the same day, in the browser or here. `tools/daily.mjs` records sixty days for the same check, some with a coin toss. C# works out seats, cards and every move of the bots itself, writes the same text into the save file, and goes on from the middle; damaged save data has to lead to the same table as in the browser.
+- **The Road, the week, Sealed Fate and the achievements are compared as well** (D-167): `tools/road.mjs` lets bots walk whole roads on all four levels (every fight, every offer, every number a keepsake gives, and the text in the save file after each fight), `tools/weekly.mjs` plays 75 weeks, `tools/sealed.mjs` whole games of Sealed Fate, `tools/honours.mjs` evenings of achievements, streaks and deciding tricks. C# has to come to the same. `packages/game-engine/src/road.ts` belongs to `Engine/Road.cs` and `RoadRun.cs`, `weekly.ts` to `Weekly.cs`, `extreme.ts` to `Sealed.cs` and `SealedBot.cs`, `achievements.ts` to `Achievements.cs`.
 - **Statistics are counted the same** (D-110). The same command compares them after every one of these games, and over whole evenings with many games: left early, looked at twice, gone on with later, from zero, and with a damaged save file. What `packages/game-engine/src/stats.ts` counts, `native/Engine/Stats.cs` has to count too.
 - **Online, both speak the same language** (D-120). The messages are those of `packages/shared-types`. While the 500 games are recorded, about 2,000 times what the server would send to one player is written down too, and C# has to make the same table out of it, with nothing on it that this player may not know. The same messages are then changed in about 40,000 ways (values gone, wrong or enormous): each has to be refused, or be something the table can show. Then `node native/tools/online.mjs` starts the real server on your computer: three tables with C# players and others who speak like the browser play whole games there, and in the middle the server is killed and started again. With `--game` the game itself does the same: its robot opens a room, plays, loses the line, is closed and started again, and finds its seat. On GitHub the finished programs for Windows and Linux do that on every pull request that touches them or the server. **So a change to a message or to `PlayerView` has to be made in `Wire.cs` or `Seen.cs` too.** A new kind of message is ignored until C# knows it.
 - **Bosses are written once.** Names, texts, life and character of the bosses come from `packages/game-engine/src/boss.ts`. After changing it: `node native/tools/share.mjs`. The same command takes over who plays them in the Clockwork Court (`themes/clockwork/bosses.ts` → `costumes.json`).
@@ -64,7 +66,11 @@ native/
     Bot.cs        How bots decide                    Imagined.cs  Playing a round out in their heads
     Costumes.cs   The bosses' names and words in another theme
     Daily.cs      The daily deal: a game from a date, and what is kept of it (daily.ts)
-    Stats.cs      Your statistics: what counts, once
+    Weekly.cs     The weekly challenge: a daily deal with the odd rules of its week (weekly.ts)
+    Road.cs       The Road: keepsakes and what they do, who stands where, a fight (road.ts, roadbosses.ts)
+    RoadRun.cs    A run, and how it is kept               Sealed.cs   Sealed Fate (extreme.ts); SealedBot.cs, SealedLessons.cs
+    Stats.cs      Your statistics: what counts, once      Achievements.cs  What good and funny play can bring
+    Streak.cs     Days in a row, the text to send          TurningPoint.cs  The trick that decided a game
     Options.cs    What is chosen before a game, alone or as host of a room
     Wire.cs       What the game server and a player say to each other, and invite links
     Seen.cs       A game as the server shows it to one player
@@ -88,11 +94,17 @@ native/
     Theme.cs      Which theme is worn, its colours and words, the sky and towers beside the pages
     Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
+    RoadPages.cs  The Road: which of the four, the choice before a fight, what stands on its boss's page
+    RoadTable.cs  A fight on the Road: what you carry, what you can use, what a round did, Double or Nothing
+    Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: its panel and its page
+    SealedTable.cs  Sealed Fate's own table; SealedWords.cs its bar, results and Menu; SealedTutor.cs its lessons
+    Honours.cs    Achievements, card backs, tablecloths, days in a row, the deciding trick
+    Settings.cs   What everybody can choose for themselves  Shortcut.cs   The keys, and which ones you chose
     Online.cs     The way into a room, and the room        OnlineTable.cs The table when the moves come from a server
     Save.cs       The save file                              Sdl.cs       The functions of SDL2 it uses
     data/         Made by tools/bake.mjs, sounds.mjs, entrances.mjs and share.mjs, and the two fonts
   Tests/        Rule tests, every lesson played in every way it can go, and the comparison, without a test framework; robot.txt: a visit to every screen
-  tools/        parity.mjs, daily.mjs and stats.mjs record what the web version does; online.mjs plays at a real server; share.mjs, bake.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
+  tools/        parity.mjs, daily.mjs, weekly.mjs, road.mjs, sealed.mjs, honours.mjs and stats.mjs record what the web version does; online.mjs plays at a real server; share.mjs, bake.mjs, badges.mjs, cloths.mjs, sounds.mjs and entrances.mjs take over its data, art and sound
                 (browser.mjs opens the web app for them, words.mjs reads its pages, qoa.mjs packs sounds)
 ```
 

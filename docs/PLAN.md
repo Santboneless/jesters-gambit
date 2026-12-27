@@ -22,10 +22,10 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, and online with friends in the browser. Missing: chat, emotes and ranked play online (NEW-14) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (26 December): **the C# version gets the Road, the weekly challenge, Sealed Fate, achievements and settings** on `native-road` (NEW-15, NEW-18, NEW-20, NEW-21); **clearer menus, settings, a new How to play** on `clear-menus`; **the table and its tips** on `fix-table-layout`. **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (26 December): **clearer menus, settings, a new How to play** on `clear-menus`; **the table and its tips** on `fix-table-layout`. **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -74,10 +74,8 @@ A coding agent can do these from the beginning to the end; you read the result a
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
-| **NEW-15** | The new reasons to play in C# | Weekly challenge, achievements, card backs, streak and shared text, the deciding trick. Rules and saves are pure functions with tests (`weekly.ts`, `achievements.ts`, `streak.ts`); the save file is shared already. After ASK-8 | L |
 | **NEW-16** | A free game and a story battle survive a reload | The daily deal, the weekly challenge and the Road are saved after every move and go on (`daily.ts`, `road.ts`: the moves are kept and played again). Free play and the story are gone when the page is loaded again | M |
 | **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
-| **NEW-18** | The Road in C# | `packages/game-engine/src/road.ts` and `roadbosses.ts` with their tests, then the pages (`roadstart.tsx`, `roadpage.tsx`, `keepsakes.tsx`; the pictures: `art/keepsakes.ts`, D-160). The bots there already know a card that isn't in the deck (`Imagined.cs`). For Double or Nothing the coin is there (`Coin.cs`), only its slow toss isn't. The Crown is left out of `bake.mjs` and `sounds.mjs` until then: take the two filters away, and give it a place in the other theme. Wait until TEST-16 says which keepsakes stay | L |
 | **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody, more keepsakes (`WRITTEN` in `road.ts`; measure with `tools/balance/road.ts each`) and more bosses (`roadbosses.ts`) | M each |
 | **NEW-20** | The examples, the new lessons and the new Solo page in C# | Scenes and words are plain data (`SHOWCASES` in `packages/game-engine/src/showcases.ts`, `TRICK_LESSONS` and `BATTLE_LESSON` in `tutorial.ts`); `share.mjs` can write them as it does the other lessons. The hand is `tools/pixel-art/modes.mjs`. After TEST-4 and NEW-18 | L |
 | **NEW-21** | The small movements in C# | The deal, the card that flies from its place, the hand that closes up, the lean under the mouse (`feel.ts` in the browser, D-159). `dealPlan` there says who gets a card when | M |
@@ -86,7 +84,7 @@ What agents can't do: hear whether a sound is nice, feel whether a boss is fair,
 
 ## Add: what is still missing
 
-All four steps of the C# version are done. Before it replaces the Electron program: TEST-1 and ASK-3.
+The C# version can do nearly everything now. Before it replaces the Electron program: TEST-1 and NEW-14.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
@@ -103,11 +101,10 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 |---|---|
 | **ASK-1** | Scoreboard: best player first (as now), or always in the order of the seats? |
 | **ASK-2** | Sealed Fate: should the doomsayer start at 7 points (as now, because at 4 the bots took it nearly every time) or at 5? *Martin* |
-| **ASK-3** | Does Sealed Fate belong in the C# version at all? |
 | **ASK-4** | The next theme: **Neon City** (night, rain, holograms), **Midnight Ball** (haunted, funny), **Sunken Kingdom** (under water) or **Royal Kitchen** (food at war)? |
 | **ASK-7** | Ranked play keeps its ratings in a file beside the rooms. The free server has no disk, so they are gone whenever it falls asleep. Is that fine for now, or shall they live somewhere else (Fly.io for a few cents a month, or a small free database)? |
 | **ASK-6** | Should your own chat messages be read aloud to you as well? And should the emotes be played by the Clockwork Court's own characters in its theme? |
-| **ASK-8** | Which of the new things to play for stay (TEST-16), and should the C# version get them too? |
+| **ASK-8** | Which of the new things to play for stay (TEST-16)? |
 | **ASK-9** | Somebody who follows an invitation presses *Join* and then *I'm ready*. One button for both? (It would change D-026) |
 
 ## Only the owner (Santboneless)
