@@ -281,7 +281,7 @@ moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stan
 lessons, a tile with *Watch* and *Play* for each mode, story mode and the Road, and the card *At a glance*. `onRules(place, lesson?)`
 opens it at a place, or starts a lesson at once; from a running game it opens at the card. It lies over the page it was opened from,
 so a set-up is still there afterwards, and after a lesson or an example you are back at the button you pressed. `Watch` and `Learn`
-(`watch.tsx`) open an example or a lesson from any page. `rules.tsx` holds the old chapters for the C# version only.
+(`watch.tsx`) open an example or a lesson from any page.
 
 ## The tutorial (D-078)
 

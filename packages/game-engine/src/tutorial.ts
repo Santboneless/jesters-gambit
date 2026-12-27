@@ -356,7 +356,7 @@ export const BATTLE_LESSON: Lesson = {
   ],
 };
 
-/** The chapters of "Additional modes" that have a lesson of their own (the ids of the chapters in rules.tsx). */
+/** The chapters of "Additional modes" that have a lesson of their own (the ids of the tiles in howto.tsx). */
 export type ModeId = 'halfblind' | 'sidebets' | 'sword' | 'chaos' | 'teams' | 'wheel' | 'big' | 'extreme';
 export type ModeLesson = (Lesson | ExtremeLesson) & { mode: ModeId };
 

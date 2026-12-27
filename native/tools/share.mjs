@@ -4,9 +4,9 @@
 //                                          the lessons → Engine/data/lessons.json
 //                                          the examples that play by themselves, and the hand that presses there → Engine/data/showcases.json
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
+import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, TRICK_LESSONS, WORTH, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
-import * as engine from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, TRICK_LESSONS, WORTH, YOURS, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
@@ -98,11 +98,10 @@ const sign = (rows) => ({ colours: Object.fromEntries([...new Set(rows.join(''))
 /** As they are; in Sealed Fate, seals are their place in the list of colours. */
 const example = ({ scene, beats, ...show }) => ('game' in scene ? { ...show, sealed: sealedScene(scene), beats: beats.map((b) => ('move' in b ? { ...b, move: sealedMove(b.move) } : b)) } : { ...show, scene, beats });
 // `yours`: the one that can be played as well.
-writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: engine.YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
+writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
 // Its words, and the signs of everything it has a tile for.
-const { howToPlay, welcome } = await import('./words.mjs');
 const guide = howToPlay();
 const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
