@@ -114,6 +114,8 @@ public static class Road {
         public int Small { get; init; } public int Jesters { get; init; } public int Sorcerers { get; init; } public bool First { get; init; } public bool Last { get; init; } public bool Crown { get; init; }
         /// <summary>All bids together are as many as the cards.</summary>
         public bool Even { get; init; }
+        /// <summary>Under chaos you play for somebody else's bid: too few tricks cost them their points, not you.</summary>
+        public bool Passed { get; init; }
         /// <summary>What the round is worth to you by the card game, and what the boss's side makes and loses.</summary>
         public int Yours { get; init; } public bool Doubled { get; init; } public double Gain { get; init; } public double Loss { get; init; }
         /// <summary>What the boss's steps cost you, and how much every blow counts.</summary>
@@ -134,7 +136,9 @@ public static class Road {
         double yours = m.Yours;
         if (near) {
             double half = Rules.Score(m.Bid, m.Bid) / 2.0 * (m.Doubled ? 2 : 1);
-            yours += half - Rules.Score(m.Bid, m.Won) * (m.Doubled ? 2 : 1);
+            // What the missed bid has cost you comes back.
+            if (!(m.Passed && m.Won < m.Bid)) yours -= Rules.Score(m.Bid, m.Won) * (m.Doubled ? 2 : 1);
+            yours += half;
             deeds.Add(new("steady", Hit: (int)half));
         }
         double hit = Math.Max(0, yours), own = Math.Max(0, -yours);
@@ -150,7 +154,7 @@ public static class Road {
             Strike("beads", W("beads") * (m.Beads + 1));
             if (m.Even) Strike("chair", W("chair"));
             Strike("snowball", W("snowball") * m.Beaten);
-            Strike("bear", m.Life / (double)W("bear"));
+            Strike("bear", m.Life / W("bear"));
             if (m.Bid == m.BossBid) Strike("mirror", hit);
             if (m.Life < m.Max / 3.0) Strike("rat", hit);
             Strike("paper", hit / 2);
@@ -231,12 +235,14 @@ public sealed class RoadBattle {
             var (r, tricks, coin, undone, taken) = rounds[i];
             // Under chaos you play for the bid that came with your cards.
             int bid = r.Bids[r.HandFrom?[me] ?? me], won = r.Won[me];
+            // Did they miss the bid they played for? (Their points don't say it: a side bet or somebody else's cards count there, too.)
+            bool Missed(int s) => r.Bids[r.HandFrom?[s] ?? s] != r.Won[s];
             Card[] played = [.. tricks.Select(Yours)], mine = [.. tricks.Where(t => t.Winner == me).Select(Yours)];
             var sleeps = Road.Asleep(boss, start.Seed, r.Round, kit);
             var awake = sleeps is null ? kit : [.. kit.Where(k => k != sleeps)];
             double stomp = boss.Stomps * boss.Might * side.Sum(s => r.Won[s]), factor = r.Round >= boss.FierceFrom ? 1.5 : Risen ? boss.Rises!.Value.Factor : 1;
             var o = Road.Round(awake, new() {
-                Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(s => r.Delta[s] < 0), Others = Enumerable.Range(1, players.Count - 1).Count(s => r.Delta[s] < 0),
+                Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(Missed), Others = Enumerable.Range(1, players.Count - 1).Count(Missed), Passed = r.HandFrom is not null,
                 Small = mine.Count(c => c.IsNumber && c.Rank <= 6), Crown = mine.Any(c => c.IsCrown), Jesters = played.Count(c => c.Kind == Kind.Jester), Sorcerers = played.Count(c => c.Kind == Kind.Wizard),
                 First = tricks.Count > 0 && tricks[0].Winner == me, Last = tricks.Count > 0 && tricks[^1].Winner == me, Even = r.Bids.Sum() == tricks.Count, Yours = r.Delta[me], Doubled = r.Wild == Wild.DoublePoints,
                 Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = side.Sum(s => Math.Max(0, -r.Delta[s])) * share,
@@ -348,8 +354,8 @@ public sealed partial class Game {
         "afterBids" => HandFrom is null && Phase == Phase.Playing && Hands[YourSeat].Count == Cards && turn == YourSeat,
         _ => false,
     };
-    /// <summary>The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing.)</summary>
-    internal Game? Use(string id, PowerChoice choice, IReadOnlyList<string> kit) {
+    /// <summary>The table after a power that touches the cards or the bids; null if that can't be done. (The Spyglass changes nothing.) `before`: how often it was used in this round already.</summary>
+    internal Game? Use(string id, PowerChoice choice, IReadOnlyList<string> kit, int before = 0) {
         if (!PowerFits(id)) return null;
         var g = Copy();
         var hand = g.Hands[YourSeat];
@@ -360,8 +366,9 @@ public sealed partial class Game {
                 // The card that shows trump stays where it is.
                 int from = Stock.FindIndex(c => c != Trump.Card);
                 if (at < 0 || from < 0 || hand[at].IsCrown) return null;
-                g.Stock = [.. Stock];
-                (hand[at], g.Stock[from]) = (g.Stock[from], hand[at]);
+                // Yours goes under the deck, or a second sleeve would only bring it back.
+                g.Stock = [.. Stock[..from], .. Stock[(from + 1)..], hand[at]];
+                hand[at] = Stock[from];
                 g.Unhide();
                 return g;
             }
@@ -381,8 +388,9 @@ public sealed partial class Game {
                 return g;
             }
             case "sand": {
-                // The same round with another seed; the seed of the fight stays, so that the rounds after it are as they were.
-                (g.Round, g.Dealer, g.Seed) = (Round - 1, (Dealer - 1 + N) % N, Rng.Mix(Seed, 0x5a4d));
+                // The same round with another seed, and a second handful with yet another one; the seed of the fight stays, so that the rounds after it are as they were.
+                (g.Round, g.Dealer) = (Round - 1, (Dealer - 1 + N) % N);
+                for (int i = 0; i <= before; i++) g.Seed = Rng.Mix(g.Seed, 0x5a4d);
                 g = g.Deal();
                 // The wheel has been spun for this round: it doesn't turn again. What it says about the cards goes for the new ones, too.
                 g.Wild = Wild;

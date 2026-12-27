@@ -268,7 +268,7 @@ public sealed partial class Table : IScreen {
     }
     Action? then;
     /// <summary>The round is over and its last trick has gone: time for the results.</summary>
-    bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding;
+    public bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding;
 
     /// <summary>The points of a round come in: a jingle, and coins or smoke over every shield.</summary>
     void Scored() {
@@ -308,6 +308,7 @@ public sealed partial class Table : IScreen {
             var p = d.Pic($"{name}/{part.I}/{i}");
             d.Put(p, new(box.X + part.X * kx, box.Y + part.Y * ky, p.W * kx, p.H * ky));
         }
+        Honours.Cloth(d, name, box);
     }
 
     void Seat(int s) {

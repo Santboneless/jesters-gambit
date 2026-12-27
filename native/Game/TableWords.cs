@@ -263,29 +263,42 @@ public sealed partial class Table {
     void Popup() {
         if (tip is not { } t) return;
         if (pinned && ui.Clicked && !ui.Hover(t.Id)) { (pinned, tip) = (false, null); return; }
-        const float col = 440, size = 17;
-        float Tall(Tip x) => 26 + x.Points.Sum(p => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4) + 10;
-        float all = t.Tips.Sum(Tall), room = d.H - t.Y - 60;
-        int cols = all > room ? 2 : 1;
-        var split = new List<Tip>[cols];
-        for (int i = 0; i < cols; i++) split[i] = [];
-        float used = 0;
-        foreach (var x in t.Tips) { split[cols == 2 && used + Tall(x) / 2 > all / 2 ? 1 : 0].Add(x); used += Tall(x); }
-        float h = split.Max(s => s.Sum(Tall)) + 24, w = cols * col + (cols + 1) * 20, left = Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24);
-        var b = new Box(left, t.Y, w, h);
-        d.Sheet(b, Light, 3, 4);
-        for (int i = 0; i < cols; i++) {
-            float x = b.X + 20 + i * (col + 20), y = b.Y + 14;
-            foreach (var one in split[i]) {
-                d.Text(one.Title, x, y + 11, 20, Crimson);
-                y += 26;
-                foreach (var p in one.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(Theme.Say(p), x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
-                y += 10;
+        // In one column, in two, or in three; a long list (what you carry on the Road) may go on in the next one.
+        float room = d.H - t.Y - 60, col = 440, size = 17, high = 0;
+        int cols = 1;
+        List<(string? Title, string[] Points, float H)> bits = [];
+        foreach (var (n, w0, s0) in ((int, float, float)[])[(1, 440, 17), (2, 440, 17), (3, 405, 17), (3, 405, 15.5f), (3, 405, 14)]) {
+            (cols, col, size) = (n, w0, s0);
+            float Tall(string p) => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4;
+            bits = [.. t.Tips.SelectMany(x => x.Points.Length > 6 ? x.Points.Select((p, i) => (i == 0 ? x.Title : null, (string[])[p], (i == 0 ? 26 : 0) + Tall(p) + (i == x.Points.Length - 1 ? 10 : 0))) : [((string?)x.Title, x.Points, 26 + x.Points.Sum(Tall) + 10)])];
+            float all = bits.Sum(b => b.H);
+            for (high = Math.Max(all / cols, bits.Max(b => b.H)); Fill(null) > cols; high += 6) { }
+            if (high <= room) break;
+        }
+        float w = cols * col + (cols + 1) * 20, left = Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24);
+        d.Sheet(new(left, t.Y, w, high + 24), Light, 3, 4);
+        Fill((i, y, bit) => {
+            float x = left + 20 + i * (col + 20);
+            y += t.Y + 14;
+            if (bit.Title is not null) { d.Text(bit.Title, x, y + 11, 20, Crimson); y += 26; }
+            foreach (var p in bit.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(Theme.Say(p), x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
+        });
+        // One after the other, down to `high` and on in the next column; how many columns that takes.
+        int Fill(Action<int, float, (string? Title, string[] Points, float H)>? draw) {
+            int c = 0;
+            float y = 0;
+            foreach (var bit in bits) {
+                if (y > 0 && y + bit.H > high + .5f) (c, y) = (c + 1, 0);
+                draw?.Invoke(c, y, bit);
+                y += bit.H;
             }
+            return c + 1;
         }
     }
 
     // ---- results --------------------------------------------------------------------------------------
+    /// <summary>Where the sign over the results stands: what a boss says makes room for it.</summary>
+    public Box Ribbon { get; private set; }
     void Summary() {
         var last = g.History[^1];
         bool over = Over;
@@ -311,7 +324,7 @@ public sealed partial class Table {
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         var notes = new List<string>();
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 34, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(780, wide.Sum() + 80);
+        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 34, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
@@ -326,6 +339,7 @@ public sealed partial class Table {
         d.Parchment(b);
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
+        Ribbon = ribbon;
         d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : mine is { Made: true } ? "#2f6b2f" : Wood);
         if (mine is { Made: true } && partied != g.Round && now - scoresAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
         d.Text(head, b.Cx, ribbon.Y + 36, 36, Cream, .5f);
@@ -469,6 +483,7 @@ public sealed partial class Table {
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
         if (tutor is null && ui.Pressed(Cmd.Scores)) Open(Menu.Scores);
         if (ui.Pressed(Cmd.Keys)) Open(Menu.Keys);
+        if (ui.Pressed(Cmd.Settings)) then = () => Set();
         if (road is not null && ui.Pressed(Cmd.Power) && PowerKey() is { } power) ui.Choose(power);
         if (MayAgain && ui.Pressed(Cmd.Again)) Open(AsksAgain ? Menu.Again : Menu.None, again);
         if (ui.Pressed(Cmd.Leave)) Leave();
@@ -493,6 +508,8 @@ public sealed partial class Table {
     }
     /// <summary>To the main menu, after a question while the game goes on; a lesson leads back to where it was started.</summary>
     void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, net is null ? app.Home : net.Leave); else tutor.Close(); }
+    /// <summary>To the Settings, or to the keys there, and back to this table.</summary>
+    void Set(bool keys = false) { Open(Menu.None); app.Go(new SettingsPage(app, this, Return, keys)); }
     void Menus() {
         if (menu == Menu.None) { if (deal is { Reading: true }) deal.Read(g); return; }
         using var _ = ui.Layer();
@@ -511,7 +528,7 @@ public sealed partial class Table {
                 if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", Shortcut.Cap(Cmd.Leave))) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
-                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => { menu = Menu.None; app.Go(new SettingsPage(app, this, Return)); }) };
+                var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => Set()) };
                 if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return)); })));
                 float w = (b.W - 8 * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++) {
@@ -525,15 +542,16 @@ public sealed partial class Table {
                 if (ui.Pressed(Cmd.Leave)) then = Leave;
                 if (tutor is null && ui.Pressed(Cmd.Scores)) then = () => Open(Menu.Scores);
                 if (ui.Pressed(Cmd.Keys)) then = () => Open(Menu.Keys);
+                if (ui.Pressed(Cmd.Settings)) then = () => Set();
                 break;
             }
             case Menu.Scores: Sheet(close); break;
-            case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null); break;
-            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Shortcut.Of(Cmd.Again), again, close); break;
-            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Shortcut.Of(Cmd.Again), again, close); break;
+            case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null, () => Set(true)); break;
+            case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Cmd.Again, again, close); break;
+            case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Cmd.Again, again, close); break;
             case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
-            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Shortcut.Of(Cmd.Leave), net.Leave, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Shortcut.Of(Cmd.Leave), app.Home, close); break;
+            case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Cmd.Leave, net.Leave, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Cmd.Leave, app.Home, close); break;
         }
     }
 

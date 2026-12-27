@@ -98,6 +98,7 @@ test('a tie: who is in it, every toss once, and what you may do', () => {
   };
   const [playing, tie, over] = seen(0, 1) as [PlayerView, PlayerView, PlayerView];
   assert.ok(happened(playing, tie, NAMES).endsWith('A tie for first place between you and Ben: the coin decides.'));
+  assert.ok(happened(playing, tie, NAMES, false, 'A draw! The coin decides').endsWith('A draw! The coin decides between you and Ben.')); // a battle: points don't matter
   assert.equal(yourTurn(tie, NAMES, null), 'Your turn: call the coin, crown or cap.');
   const { result: up } = over.duel!.tosses[0]!;
   assert.equal(happened(tie, over, NAMES), `You call crown, and it is ${up}: ${up === 'crown' ? 'Ben is' : 'you are'} out.`);

@@ -290,6 +290,23 @@ test('whoever is away at the end of a game gets it for their statistics, once', 
   assert.equal(ana.last('missed'), undefined);
 });
 
+test('whose line died without a word just before the end gets the game too', () => {
+  const { mgr, people } = table(3, 1);
+  const [ana, ben, cem] = people as [Page, Page, Page];
+  playUntil(mgr, people, (v) => v.phase === 'gameOver');
+  const { gameId } = ana.last('game')!;
+  // Nothing reached Cem any more, but the server finds that out only later: the host is quicker.
+  mgr.handle(ana, { t: 'backToLobby' });
+  mgr.disconnect(cem);
+  const again = back(mgr, cem.token);
+  assert.equal(again.last('missed')?.gameId, gameId);
+  assert.equal(back(mgr, cem.token).last('missed'), undefined);
+  // Ben is there and goes on: the last game is over for them, also if they come back later.
+  mgr.handle(ben, { t: 'ready', ready: true });
+  mgr.disconnect(ben);
+  assert.equal(back(mgr, ben.token).last('missed'), undefined);
+});
+
 // ---- 7: a killed server --------------------------------------------------------------------------
 test('a change is written at once when nothing was written just before, and many changes once', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'jg-store-')), 'rooms.json');
@@ -305,9 +322,12 @@ test('a change is written at once when nothing was written just before, and many
   // a time we know: on a fast disk it is over in a fifth of a millisecond, and then 76 writes in 400 ms are right.
   store.snapshot = () => { asked++; const from = performance.now(); while (performance.now() - from < 5); return []; };
   asked = 0;
-  const until = Date.now() + 400;
-  while (Date.now() < until) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
-  assert.ok(asked >= 2 && asked <= 6, `${asked} writes`);
+  // On a busy computer the disk is slow, and one write can be followed by the longest pause (300 ms): then the second one comes a
+  // little after the 400 ms. So it goes on until it is there, and at most one write is right for every 100 ms that have passed.
+  const from = performance.now();
+  const passed = () => performance.now() - from;
+  while (passed() < 400 || (asked < 2 && passed() < 5000)) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
+  assert.ok(asked >= 2 && asked <= 2 + passed() / 100, `${asked} writes in ${Math.round(passed())} ms`);
 });
 
 describe('a flickering line holds nobody up (D-142)', () => {

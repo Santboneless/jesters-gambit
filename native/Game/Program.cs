@@ -163,7 +163,8 @@ public sealed unsafe class App {
     /// <summary>Pictures per second of this monitor.</summary>
     int Beat() { var mode = stackalloc int[8]; return SDL_GetCurrentDisplayMode(Monitor, mode) == 0 && mode[3] > 0 ? mode[3] : 60; }
 
-    const string CalmKey = "native-calm";
+    /// <summary>The same place as the browser's; before, this program had its own.</summary>
+    const string MotionKey = "jg-motion", CalmKey = "native-calm";
     /// <summary>Less motion (D-111).</summary>
     public bool Calm {
         get => Draw.Calm;
@@ -172,8 +173,8 @@ public sealed unsafe class App {
     bool lessHere;
     /// <summary>As it was chosen, or null: as this computer is set.</summary>
     public bool? CalmAs {
-        get => Save[CalmKey] switch { "on" => true, "off" => false, _ => null };
-        set { Save[CalmKey] = value is { } on ? on ? "on" : "off" : null; Draw.Calm = value ?? lessHere; Effects.Stop(); Particles.Clear(); }
+        get => Save[MotionKey] switch { "less" => true, "all" => false, _ => Save[CalmKey] switch { "on" => true, "off" => false, _ => null } };
+        set { Save[CalmKey] = null; Save[MotionKey] = value is { } less ? less ? "less" : "all" : null; Draw.Calm = value ?? lessHere; Effects.Stop(); Particles.Clear(); }
     }
     /// <summary>The switch for it.</summary>
     public void CalmSwitch(float x, float cy) { if (Ui.Check("calm", x, cy, "Less motion", Calm)) Calm = !Calm; }
@@ -312,23 +313,29 @@ public sealed unsafe class App {
         Draw.Text(Words.About(at), x, y + 56, 17, Muted);
     }
     /// <summary>A question before something is lost.</summary>
-    public void Ask(string title, string text, string yes, int key, Action go, Action no, string stay = "Keep playing") {
+    public void Ask(string title, string text, string yes, Cmd key, Action go, Action no, string stay = "Keep playing") => Ask(title, text, yes, Shortcut.Cap(key), () => Ui.Pressed(key), go, no, stay);
+    public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") => Ask(title, text, yes, Shortcut.Cap(key), () => Ui.Pressed(key), go, no, stay);
+    void Ask(string title, string text, string yes, string cap, Func<bool> pressed, Action go, Action no, string stay) {
         var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
-        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: Shortcut.Cap(key)) || Ui.Pressed(key)) { no(); Then(go); }
+        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: cap) || pressed()) { no(); Then(go); }
         if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
         Ui.First("yes");
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
-    public static (string[] Keys, string Does)[] Shortcuts(string again, bool lesson = false) => [
-        (["1", "9"], "Choose a bid or a card"), (["Left", "Right"], "Choose the one beside it"), (["Space", "Enter"], "Play it, or go on"), ([Shortcut.Cap(Cmd.Again)], $"{again} (press twice)"), ([Shortcut.Cap(Cmd.Leave)], lesson ? "Leave the lesson" : "Main menu (press twice)"),
-        (["Esc"], "Menu, and close or back"), .. lesson ? [] : ((string[], string)[])[([Shortcut.Cap(Cmd.Scores)], "Scoreboard")], ([Shortcut.Cap(Cmd.Rules)], "Rules of this table"), ([Shortcut.Cap(Cmd.Sound)], "Sound on or off"), ([Shortcut.Cap(Cmd.FullScreen)], "Full screen"), ([Shortcut.Cap(Cmd.Keys)], "This list")];
-    /// <summary>The list of them. Without `again` this game can't be started again (the daily deal).</summary>
-    public void KeyList(string? again, Action close, bool lesson) {
+    /// <summary>Without `again` it can't be started again. What has no key isn't there.</summary>
+    public static (string[] Keys, string Does)[] Shortcuts(string? again, bool lesson = false) {
+        (string[] Keys, string Does)[] all = [
+            (["1", "9"], "Choose a bid or a card"), ([Shortcut.Cap(Cmd.Left), Shortcut.Cap(Cmd.Right)], "Choose the one beside it"), ([Shortcut.Cap(Cmd.Play), "Enter"], "Play it, or go on"), ([again is null ? "" : Shortcut.Cap(Cmd.Again)], $"{again} (press twice)"), ([Shortcut.Cap(Cmd.Leave)], lesson ? "Leave the lesson" : "Main menu (press twice)"),
+            (["Esc"], "Menu, and close or back"), ([lesson ? "" : Shortcut.Cap(Cmd.Scores)], "Scoreboard"), ([Shortcut.Cap(Cmd.Rules)], "Rules of this table"), ([Shortcut.Cap(Cmd.Settings)], "Settings"), ([Shortcut.Cap(Cmd.Sound)], "Sound on or off"), ([Shortcut.Cap(Cmd.FullScreen)], "Full screen"),
+            ([Shortcut.Cap(Cmd.Calm)], "Less motion on or off"), ([Shortcut.Cap(Cmd.Keys)], "This list")];
+        return [.. all.Select(r => (Keys: r.Keys.Where(k => k != "").ToArray(), r.Does)).Where(r => r.Keys.Length > 0)];
+    }
+    /// <summary>The list of them. `change`: to where they are chosen.</summary>
+    public void KeyList(string? again, Action close, bool lesson, Action change) {
         if (Ui.Pad) { Controller.List(close, lesson); return; }
-        var rows = Shortcuts(again ?? "", lesson);
-        if (again is null) rows = [.. rows.Where(r => r.Keys[0] != Shortcut.Cap(Cmd.Again))];
+        var rows = Shortcuts(again, lesson);
         var b = Ui.Panel(560, 166 + rows.Length * 34, "Keyboard");
         float y = b.Y + 18;
         foreach (var (keys, does) in rows) {
@@ -337,7 +344,8 @@ public sealed unsafe class App {
             Draw.Text(does, b.X + 190, y, 19, Ink);
             y += 34;
         }
-        if (Ui.Button("resume", Box.Mid(b.Cx, b.B - 18, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed(Cmd.Keys)) close();
+        if (Ui.Button("resume", new(b.Cx - 189, b.B - 40, 180, 44), "Back", Desktop.Look.Gold) || Ui.Pressed(Key.Esc) || Ui.Pressed(Cmd.Keys)) close();
+        if (Ui.Button("change", new(b.Cx + 9, b.B - 40, 180, 44), "Other keys", Desktop.Look.Paper) || Ui.Pressed(Cmd.Settings)) Then(change);
         Ui.First("resume");
     }
     /// <summary>After this frame.</summary>
@@ -359,7 +367,8 @@ public sealed unsafe class App {
                     if (key == 0x40000058) key = Key.Enter; // on the number pad
                     if (*(int*)(e + 16) is >= 30 and <= 39 and var place) key = '0' + (place - 29) % 10; // the row of digits: on a French keyboard they need Shift, the key counts and not the sign
                     if (key == 'v' && (mod & 0xC0) != 0) { Ui.TextIn(Paste()); break; }
-                    if (!again || Key.Arrow(key) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
+                    if (key == 9) key = (mod & 3) != 0 ? Key.Before : Key.Next; // Tab: from one button to the next
+                    if (!again || Key.Arrow(Shortcut.Meant(key)) || key is Key.Back or Key.PageUp or Key.PageDown) Ui.KeyDown(key);
                     break;
                 }
                 case 0x303: Ui.TextIn(System.Runtime.InteropServices.Marshal.PtrToStringUTF8((nint)(e + 12)) ?? ""); break;
@@ -399,6 +408,7 @@ public sealed unsafe class App {
         if (dark > 0) Draw.Fill(0, 0, Draw.W, Draw.H, new Color(10, 7, 16).At(Math.Min(1, dark)));
         if (Ui.Pressed(Cmd.FullScreen)) ToggleFull();
         if (Ui.Pressed(Cmd.Sound)) Sound.Toggle();
+        if (Ui.Pressed(Cmd.Calm)) Calm = !Calm;
         Counted(now);
         Ui.End();
         // A little tidying every few seconds takes a fraction of a millisecond; left alone, .NET lets some 100 MB pile up first.
@@ -475,7 +485,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -567,7 +577,7 @@ public sealed unsafe class App {
                     case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
-                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => Shortcut.Named(what) is > 0 and var named ? named : what[0] }); Step(3); break;
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, "tab" => Key.Next, _ => Shortcut.Named(what) is > 0 and var named ? named : what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
@@ -594,6 +604,20 @@ public sealed unsafe class App {
                         break;
                     }
                     case "date": app.Today = () => what; break;
+                    case "save": { // an entry of the save file, as another program may have left it, and the keys read anew
+                        if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"save\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
+                        var q = what.Split(' ', 2);
+                        app.Save[q[0]] = q.Length > 1 ? q[1] : null;
+                        Shortcut.Load(app.Save);
+                        break;
+                    }
+                    case "saved": { var q = what.Split(' ', 2); if ((app.Save[q[0]] ?? "") is var there && there != (q.Length > 1 ? q[1] : "")) throw new InvalidOperationException($"{q[0]} is saved as {there}, not as {(q.Length > 1 ? q[1] : "nothing")}"); break; }
+                    case "bound": { // the key an action has now: "space" is Space, "none" is none
+                        var q = what.Split(' ', 2);
+                        int has = Shortcut.Of(Shortcut.All.First(a => a.Id == q[0]).What), want = q[1] switch { "none" => 0, "space" => Key.Space, _ => Shortcut.Named(q[1]) };
+                        if (has != want) throw new InvalidOperationException($"{q[0]} is on \"{Shortcut.Cap(has)}\", not on \"{q[1]}\"");
+                        break;
+                    }
                     case "copied": if (!copied.StartsWith(what, StringComparison.Ordinal)) throw new InvalidOperationException($"copied was \"{copied}\""); Console.WriteLine($"copied: {copied}"); break;
                     case "size": { var q = what.Split(' '); SDL_SetWindowSize(app.window, int.Parse(q[0]), int.Parse(q[1])); Step(5); break; }
                     case "tie": if (app.screen is Table t) t.Swap(t.Game.WithDuel([.. Enumerable.Range(0, t.Game.Seats).OrderBy(s => t.Game.Players[s].Bot)])); Step(); break;
@@ -631,7 +655,7 @@ public sealed unsafe class App {
             if (!real) tick = 500; // getting through, not looking: nearly every animation is over in one picture
             for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
-                if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
+                if (app.Cover is not null) { if (rises is { } rise) { (rises, tick) = (null, 1000 / 60.0); Step(130); rise(); tick = 500; } Step(); continue; } // you against the boss, or the Sorcerer who rises
                 if ((Find("again") ?? Find("lobby") ?? Find("on")) is not null) break;
                 if (Find("give-up") is { } end) { Click(end); continue; }
                 if (Find("next") is { } next) { if ((app.screen is SealedTable t ? t.View.Round : ((Table)app.screen).Game.Round) is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
@@ -640,6 +664,7 @@ public sealed unsafe class App {
             tick = 1000 / 60.0;
         }
         /// <summary>The rest of a run on the Road, from a choice on: the first keepsake, the boss, the fight as a hard bot plays it, and on until the run is over. With a name it takes pictures.</summary>
+        Action? rises;
         void Walk(string shots) {
             for (int n = 1; ; n++) {
                 void Take(string what) { if (shots.Length > 0) Shot(Path.Combine(folder, $"{shots}-{n:00}-{what}.bmp")); }
@@ -650,7 +675,9 @@ public sealed unsafe class App {
                 var fight = Wait("fight", 5000);
                 Step(30); Take("boss"); Click(fight);
                 Covered("versus");
+                rises = () => Take("rises");
                 Play(99);
+                rises = null;
                 Step(60); Take("end");
                 Click(Wait("on", 5000));
                 if (Find("set") is not null) { Step(20); Take("over"); Console.WriteLine($"the run is over: {RoadWay.Load(app).Last?.Score}"); return; }

@@ -45,25 +45,36 @@ public sealed class Prefs {
     public double Stay => tricks switch { 0 => 1.8, 2 => .5, _ => 1 };
 }
 
-/// <summary>`table`: the game that waits; `back` leads to it.</summary>
-public sealed class SettingsPage(App app, IScreen? table = null, Action? back = null) : Page(app) {
+/// <summary>`under`: the page or the table that waits; `back` leads to it.</summary>
+public sealed class SettingsPage : Page {
     enum Group { Sound, Look, Graphics, Animations, Keys, Game }
     /// <summary>As it was left, as long as the program runs.</summary>
     static Group at;
     /// <summary>At the card backs, from the page of those who earned them.</summary>
     public static SettingsPage Backs(App app, Action back) { at = Group.Look; return new(app, null, back); }
+    readonly IScreen? under;
+    readonly Action? back;
+    /// <summary>A game waits.</summary>
+    readonly bool table;
+    /// <summary>`keys`: at the keys, instead of where it was left.</summary>
+    public SettingsPage(App app, IScreen? under = null, Action? back = null, bool keys = false) : base(app) {
+        (this.under, this.back, table, picker) = (under, back, under is Table or SealedTable, new(app));
+        if (keys) at = Group.Keys;
+        shown = at;
+        name = app.Save.Name is var n && n == "You" ? "" : n;
+    }
     protected override float Full => Math.Min(D.W - 260, 1010);
     const float List = 190;
     Box box;
     float y;
     float Left => box.X + 24;
     float Right => box.R - 24;
-    readonly Picker picker = new(app);
+    readonly Picker picker;
     bool looked;
     string? last;
-    Group shown = at;
+    Group shown;
 
-    public void Dressed() => table?.Dressed();
+    public override void Dressed() => under?.Dressed();
 
     protected override void Inside() {
         Head("Settings", "How the game looks, sounds and plays on this computer.");
@@ -89,7 +100,7 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
             default: Game(); break;
         }
         if (at != shown) (wants, said, shown) = (null, "", at);
-        if (Ui.Button("back", new(X, Bottom - 44, table is null ? 84 : Ui.Wide("Resume game"), 44), table is null ? "Back" : "Resume game", table is null ? Desktop.Look.Wood : Desktop.Look.Gold) || (trial is null && !pad && Ui.Shut())) Then = Leave;
+        if (Ui.Button("back", new(X, Bottom - 44, table ? Ui.Wide("Resume game") : 84, 44), table ? "Resume game" : "Back", table ? Desktop.Look.Gold : Desktop.Look.Wood) || (trial is null && !pad && Ui.Shut())) Then = Leave;
         Ui.First(Id(at));
         if (trial is not null) Trial();
         if (pad) using (Ui.Layer()) App.Controller.List(() => pad = false, false);
@@ -157,7 +168,7 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
     void Looks() {
         looked = true;
         picker.Show(Left, box.Y + 22, box.W - 48);
-        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 22 + Picker.High + 28, 17, Muted, .5f);
+        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 22 + Picker.High + 26, 17, Muted, .5f);
         Honours.Pick(App, new(Left, box.B - 12 - Honours.PickerHeight, box.W - 48, Honours.PickerHeight));
     }
 
@@ -231,50 +242,60 @@ public sealed class SettingsPage(App app, IScreen? table = null, Action? back = 
     string said = "";
     /// <summary>The controller's buttons are shown.</summary>
     bool pad;
-    static string About(Cmd what) => Shortcut.All.First(a => a.What == what).About.Split(" (")[0];
     void Bound() {
         if (wants is { } want && Ui.Take() is { } key) {
-            if (Ui.Pad || key is Key.Esc or Key.Start) (wants, said) = (null, "");
-            else if (Shortcut.May(key)) {
-                said = Shortcut.Bind(App.Save, want, key) is { } other ? $"{Shortcut.Cap(key)} was taken. The two have changed places: \"{About(other)}\" is {Shortcut.Cap(other)} now." : "";
+            if (Ui.Pad || key is Key.Esc) (wants, said) = (null, "");
+            else if (Shortcut.Refusal(key, want) is { } no) said = no == "" ? said : no;
+            else {
+                said = "";
+                if (Shortcut.Bind(App.Save, want, key) is { } other) {
+                    var (name, now) = (Shortcut.All[(int)other].Name, Shortcut.Cap(other));
+                    said = $"{Shortcut.Cap(key)} was taken: \"{name}\"{(other == Cmd.Chat ? " in the browser" : "")} {(now == "" ? "has no key now." : $"is on {now} now.")}";
+                }
                 wants = null;
                 App.Sound.Play("select");
-            } else if (key is < 0x400000E0 or > 0x400000E7) said = "This key can't be given away. Press another one, or Esc."; // Shift and its like alone say nothing
+            }
         }
+        // In two columns, one after the other.
+        var all = Shortcut.All.Where(a => a.What != Cmd.Chat).ToArray();
         const float high = 41;
+        int rows = (all.Length + 1) / 2;
+        float wide = (box.W - 24 - 16) / 2, top = y;
         bool chosen = false;
-        foreach (var (what, name, usual, about) in Shortcut.All) {
-            var id = $"bind:{name}";
-            var line = new Box(box.X + 12, y, box.W - 24, high - 3);
-            if (Ui.Hit(id, line)) { (wants, said, chosen) = (what, "", true); }
+        for (int i = 0; i < all.Length; i++) {
+            var (what, action, usual, name) = all[i];
+            var id = $"bind:{action}";
+            var line = new Box(box.X + 12 + i / rows * (wide + 16), top + i % rows * high, wide, high - 3);
+            if (Ui.Hit(id, line)) (wants, said, chosen) = (what, "", true);
             bool waits = wants == what;
             if (waits) D.Fill(line, "#24549c"); else if (Ui.Hover(id) || Ui.Marked(id)) D.Fill(line, "#fff6dd");
-            D.Text(about, Left, line.Cy, 19, waits ? "#fff8e6" : Ink);
-            if (waits) D.Text("Press a key…", Right, line.Cy, 19, "#fff8e6", 1);
-            else {
-                var cap = Shortcut.Cap(what);
-                float w = Math.Max(26, D.Width(cap, 15, Face.Small) + 16);
-                Ui.Cap(cap, Right, line.Cy, right: true);
-                if (Shortcut.Of(what) != usual) D.Text($"usually {Shortcut.Cap(usual)}", Right - w - 14, line.Cy, 16, Muted, 1);
-            }
+            D.Text(name, line.X + 12, line.Cy, 19, waits ? "#fff8e6" : Ink);
+            float right = line.R - 12;
+            var cap = Shortcut.Cap(what);
+            if (waits) D.Text("Press a key…", right, line.Cy, 19, "#fff8e6", 1);
+            else if (cap == "") D.Text("no key", right, line.Cy, 17, Muted, 1);
+            else right -= Ui.Cap(cap, right, line.Cy, right: true) + 12;
+            if (!waits && cap != "" && Shortcut.Of(what) != usual && usual != 0) D.Text($"usually {Shortcut.Cap(usual)}", right, line.Cy, 16, Muted, 1);
             Ui.Mark(id, line);
-            y += high;
         }
+        D.Fill(box.Cx - 1, top + 4, 2, rows * high - 10, Edge);
+        y = top + rows * high;
         if (Ui.Clicked && !chosen) wants = null;
+        if (wants is not null) Ui.Raw();
         y += 8;
         D.Fill(Left, y, box.W - 48, 2, Edge);
-        D.Para(said != "" ? said : "Choose a line, then press its new key. Esc is always the Menu, and closes. The arrows, Space, Enter and the digits stay as they are, too.", Left, y + 9, box.W - 48, 17, said != "" ? Crimson : Muted, 1.15f);
+        D.Para(said != "" ? said : "Choose a line, then press its new key. Esc is always the Menu, and closes. Enter, Tab, the arrows and the numbers always do what they do, too.", Left, y + 9, box.W - 48, 17, said != "" ? Crimson : Muted, 1.15f);
         if (Ui.Button("usual", new(Left, box.B - 58, Ui.Wide("Back to the usual keys"), 42), "Back to the usual keys", on: Shortcut.Changed)) { Shortcut.Back(App.Save); (wants, said) = (null, ""); }
         if (Ui.Button("controller", new(Right - 200, box.B - 58, 200, 42), "Controller buttons", Desktop.Look.Paper, size: 18)) pad = true;
     }
 
     // ---- the game itself ------------------------------------------------------------------------------
-    string name = app.Save.Name is var n && n == "You" ? "" : n;
+    string name;
     void Game() {
         var was = name;
-        Ui.Input("name", Box.Mid(Right - 150, Row("Your name", table is null ? "At your table, and when you play online" : "From your next game on"), 300, 42), ref name, Save.NameMax, "You");
+        Ui.Input("name", Box.Mid(Right - 150, Row("Your name", table ? "From your next game on" : "At your table, and when you play online"), 300, 42), ref name, Save.NameMax, "You");
         if (name != was) App.Save.Name = name;
-        if (table is null && Ui.Button("welcome", Box.Mid(Right - 120, Row("The beginning", "The Jester shows you the game. Nothing is lost."), 240, 42), "Meet the Jester again", size: 18)) Then = () => App.Go(new Welcome(App));
+        if (!table && Ui.Button("welcome", Box.Mid(Right - 120, Row("The beginning", "The Jester shows you the game. Nothing is lost."), 240, 42), "Meet the Jester again", size: 18)) Then = () => App.Go(new Welcome(App));
         var folder = App.Save.Folder;
         if (Ui.Button("folder", Box.Mid(Right - 120, Row("Save file", D.Cut(folder, 440, 16), 440), 240, 42), "Open its folder", size: 18)) said = App.Open(folder) ? "" : "This computer doesn't know how to open it.";
         if (typeof(App).Assembly.GetName().Version is { } v) D.Text($"{v.ToString(3)}, drawn with {App.Drawn}", Right, Row("Version", ""), 19, Ink, 1);
