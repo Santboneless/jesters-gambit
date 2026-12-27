@@ -187,7 +187,9 @@ export function nearest(from: HTMLElement, all: readonly HTMLElement[], arrow: A
     const ahead = sign * (flat ? dx : dy);
     if (ahead <= (flat ? a.width : a.height) / 2) continue; // its middle lies past our edge, or it isn't on that side
     const gap = flat ? Math.max(0, b.top - a.bottom, a.top - b.bottom) : Math.max(0, b.left - a.right, a.left - b.right);
-    const far = ahead + gap * 4 + Math.abs(flat ? dy : dx) * 0.3;
+    // Below something as wide as the page a row begins at its left, as one reads: from the options to "Start", not to "How to play".
+    const aside = flat ? dy : gap === 0 && a.width > 2 * b.width ? b.left - a.left : dx;
+    const far = ahead + gap * 4 + Math.abs(aside) * 0.3;
     const row = flat && gap === 0;
     if (row === beside ? far < least : row) [best, least, beside] = [el, far, row];
   }

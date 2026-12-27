@@ -1,5 +1,5 @@
 // Rules at hand while you play (D-076): hover, focus or tap a chip and its rules open next to it. The full, illustrated
-// rules stay in "How to play" (rules.tsx); here is only what you need to know now.
+// rules are what "How to play" teaches (howto.tsx); here is only what you need to know now.
 import { useId, useLayoutEffect, useRef } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';

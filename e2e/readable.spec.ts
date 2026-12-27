@@ -239,7 +239,7 @@ test('the Jester\'s words are read once and whole, not letter by letter', async 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).first().click();
-  await page.getByRole('button', { name: 'Start the tutorial' }).click();
+  await page.getByRole('button', { name: 'Play the first lesson' }).click();
   const say = page.locator('.coach-say');
   await expect(say.locator('.spoken')).toHaveAttribute('aria-hidden', 'true');
   const whole = await say.locator('.sr-only').textContent();
@@ -321,7 +321,7 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
     await still(page);
     faint.push(...(await tooFaint(page)).map((w) => `${where}: ${w}`));
   };
-  for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats']) {
+  for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats', '#achievements']) {
     await go(page, hash);
     await read(hash || 'home');
   }
@@ -398,7 +398,7 @@ const tooWide = (page: Page) => page.evaluate(() => {
 for (const height of [384, 325]) test(`the browser's zoom at 200 % on a laptop (683 x ${height}): everything is in reach, from the home page to the results`, async ({ browser }) => {
   const page = await openPage(browser, { width: 683, height });
   const wrong: string[] = [];
-  for (const [hash, asks] of [['', ['Play solo', 'Create room', 'Statistics']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']]] as const) {
+  for (const [hash, asks] of [['', ['Play solo', 'Create room', 'Achievements', 'Statistics', 'Settings']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']], ['#achievements', ['Back']]] as const) {
     await go(page, hash);
     wrong.push(...(await tooWide(page)).map((w) => `${hash || 'home'}: ${w}`));
     for (const name of asks) {
@@ -425,7 +425,7 @@ test('larger text set in the browser: the menus grow, and nothing leaves its pla
   await go(page, '#story');
   const before = await size();
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
-  for (const hash of ['#story', '', '#free', '#stats']) {
+  for (const hash of ['#story', '', '#free', '#stats', '#achievements']) {
     await go(page, hash);
     expect(await tooWide(page), hash).toEqual([]);
     if (hash !== '#story') continue;
@@ -443,7 +443,7 @@ test('a phone with everything enlarged (260 px wide): the home page fits', async
 
 // ---- less motion -------------------------------------------------------------------------------------------
 
-for (const look of LOOKS) test(`less motion (${look}): nothing moves in the theme dialog, on the Road, in a trick and a won achievement`, async ({ browser }) => {
+for (const look of LOOKS) test(`less motion (${look}): nothing moves in Settings, on the Road, in a trick and a won achievement`, async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await openPage(browser, { look, speed: 6 });
   await page.addInitScript(() => {
@@ -463,7 +463,8 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in the them
   const moved: Record<string, string> = {};
   const keep = async () => Object.assign(moved, await page.evaluate(() => window.moved));
   await go(page, '');
-  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  for (const name of ['Sound', 'Keys', 'Look']) await page.getByRole('tab', { name }).click();
   await expect(page.locator('.covers, .cover').first()).toBeVisible();
   await keep();
   await go(page, '#road');

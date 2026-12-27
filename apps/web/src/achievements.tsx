@@ -50,7 +50,7 @@ const SHOWN = 3;
 export function NewAchievements({ ids, covers }: News) {
   if (!ids.length && !covers.length) return null;
   const more = ids.length - SHOWN;
-  const title = ids.length > 1 ? 'New achievements' : ids.length ? 'New achievement' : 'New under Theme';
+  const title = ids.length > 1 ? 'New achievements' : ids.length ? 'New achievement' : 'New in Settings';
   return (
     <section className="new-achievements" aria-label={title}>
       {ids.length > 0 && <h3>{title}</h3>}
@@ -60,7 +60,7 @@ export function NewAchievements({ ids, covers }: News) {
         ))}
       </ul>}
       {more > 0 && <p className="muted small">and {more} more, on the page <i>Achievements</i></p>}
-      {covers.length > 0 && <p className="small new-covers">New under <i>Theme</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{c.kind === 'back' ? 'card back' : 'tablecloth'} <b>“{c.name}”</b></span>)}</p>}
+      {covers.length > 0 && <p className="small new-covers">New in <i>Settings</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{c.kind === 'back' ? 'card back' : 'tablecloth'} <b>“{c.name}”</b></span>)}</p>}
     </section>
   );
 }
@@ -69,6 +69,6 @@ export function NewAchievements({ ids, covers }: News) {
 export function newsWords({ ids, covers }: News): string {
   return [
     ids.length ? `New ${ids.length > 1 ? 'achievements' : 'achievement'}: ${ids.map((id) => byId(id).name).join(', ')}.` : '',
-    covers.length ? `New under Theme: ${covers.map((c) => c.name).join(', ')}.` : '',
+    covers.length ? `New in Settings: ${covers.map((c) => c.name).join(', ')}.` : '',
   ].filter(Boolean).join(' ');
 }

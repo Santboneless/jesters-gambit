@@ -40,8 +40,7 @@ type Setup = { modes?: RegExp[]; players?: number; rounds?: number };
 async function startGame(page: Page, { modes = [], players = 4, rounds }: Setup) {
   await page.goto(`${server.url}/#free`);
   await press(page.getByRole('button', { name: /Additional game modes and options/ }));
-  if (players > 6) await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
-  else await page.getByLabel('Opponents').selectOption(String(players - 1));
+  await page.getByLabel('Opponents').selectOption(String(players - 1));
   for (const name of modes) await page.getByRole('checkbox', { name }).check();
   if (rounds) {
     const field = page.getByRole('textbox', { name: /^Rounds/ });
@@ -176,7 +175,7 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
     const page = await phone(browser, w, h, look);
     await page.goto(server.url);
     await press(page.getByRole('button', { name: 'How to play' }).first());
-    await press(page.getByRole('button', { name: 'Start the tutorial' }));
+    await press(page.getByRole('button', { name: 'Play the first lesson' }));
     const flat = (t: string | null) => (t ?? '').replace(/\s+/g, ' ').trim();
     const said = page.locator('.coach-say .spoken');
     let looked = 0;

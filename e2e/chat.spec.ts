@@ -290,7 +290,7 @@ test('nothing gets lost: a dead line, too many at once, a reload; and an open ch
   await ana.keyboard.press('c');
   await ana.getByRole('button', { name: /^Menu/ }).click();
   await ana.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /How to play/ }).click();
-  await expect(ana.locator('.guide')).toBeVisible();
+  await expect(ana.locator('.how')).toBeVisible();
   await expect(ana.locator('.chat-panel')).toBeHidden();
   await ana.keyboard.press('Escape');
   await expect(ana.locator('.chat-panel')).toBeVisible();

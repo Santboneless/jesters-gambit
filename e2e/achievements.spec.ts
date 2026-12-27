@@ -66,6 +66,8 @@ const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem
 const notice = (page: Page) => page.getByRole('region', { name: /^New achievement/ });
 const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.name;
 const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
+/** "3 of 33", at the top of the page. */
+const counted = (page: Page) => page.locator('.achievements .have b');
 const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth);
 
 test('the last card of a won game: the notice comes with the results, once, and the list has them; a second game says nothing again', async ({ browser }) => {
@@ -81,7 +83,7 @@ test('the last card of a won game: the notice comes with the results, once, and 
   for (const id of ['start', 'win', 'clean'] as const) await expect(notice(page)).toContainText(nameOf(id));
   // What it is, in words that everybody sees, and what can be put on now (D-133).
   await expect(notice(page).getByRole('heading', { name: 'New achievements' })).toBeVisible();
-  await expect(notice(page)).toContainText('New under Theme: card back “The crown”, card back “Day and night”');
+  await expect(notice(page)).toContainText('New in Settings: card back “The crown”, card back “Day and night”');
   const before = await kept(page);
   const news = Object.keys(before.have);
   expect(news).toContain('daily');
@@ -91,8 +93,8 @@ test('the last card of a won game: the notice comes with the results, once, and 
   await page.reload();
   await expect(notice(page).getByRole('listitem')).toHaveCount(3);
   const tab = await newPage(ctx);
-  await tab.goto(`${server.url}/#stats`);
-  await expect(tab.getByRole('heading', { name: /^Achievements/ })).toContainText(`${news.length} of ${ACHIEVEMENTS.length}`);
+  await tab.goto(`${server.url}/#achievements`);
+  await expect(counted(tab)).toHaveText(`${news.length} of ${ACHIEVEMENTS.length}`);
   await expect(plate(tab, 'daily').getByRole('img', { name: 'yours' })).toBeVisible();
   await expect(plate(tab, 'boss').getByRole('img', { name: 'yours' })).toHaveCount(0);
   expect(await kept(page)).toEqual(before);
@@ -111,7 +113,8 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#stats`);
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
-  await expect(page.getByRole('heading', { name: /^Achievements/ })).toContainText(`0 of ${ACHIEVEMENTS.length}`);
+  await page.goto(`${server.url}/#achievements`);
+  await expect(counted(page)).toHaveText(`0 of ${ACHIEVEMENTS.length}`);
   // The hidden ones say that they are there, and no more than a hint.
   await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(3);
   await expect(page.getByText(nameOf('hats'))).toHaveCount(0);
@@ -127,15 +130,16 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   await expect(notice(page)).toContainText(nameOf('start'));
   expect(await page.locator('.overlay-panel').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
 
+  await page.goto(`${server.url}/#achievements`);
+  const count = await counted(page).textContent();
   await page.goto(`${server.url}/#stats`);
-  const heading = page.getByRole('heading', { name: /^Achievements/ });
-  const count = await heading.textContent();
   await page.getByRole('button', { name: 'Start from zero' }).tap();
   await expect(page.getByRole('dialog')).toContainText('Your achievements and your progress in story mode stay.');
   await page.getByRole('dialog').getByRole('button', { name: 'Delete my statistics' }).tap();
   await expect(page.getByText('Nothing here yet.')).toBeVisible();
+  await page.goto(`${server.url}/#achievements`);
   await page.reload();
-  await expect(heading).toHaveText(count!);
+  await expect(counted(page)).toHaveText(count!);
   await expect(plate(page, 'start').getByRole('img', { name: 'yours' })).toBeVisible();
 });
 
@@ -143,7 +147,7 @@ test('older saves: what they prove is there at once, with how far you are, and n
   const stats = { bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] };
   const ctx = await profile(browser, { 'jg-stats': stats, 'jg-bosses': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
   const page = await newPage(ctx);
-  await page.goto(`${server.url}/#stats`);
+  await page.goto(`${server.url}/#achievements`);
   for (const id of ['start', 'win', 'boss'] as const) await expect(plate(page, id).getByRole('img', { name: 'yours' })).toBeVisible();
   await expect(plate(page, 'row')).toContainText('4 of 10');
   await expect(plate(page, 'nine')).toContainText('1 of 9');
@@ -170,9 +174,9 @@ test('a boss and Sealed Fate count too', async ({ browser }) => {
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page);
   await expect.poll(async () => (await kept(page)).modes, { timeout: 120_000 }).toEqual(['extreme']);
-  await page.goto(`${server.url}/#stats`);
+  await page.goto(`${server.url}/#achievements`);
   await expect(plate(page, 'modes')).toContainText('1 of 7');
-  await expect(plate(page, 'modes')).toContainText('Still to play: Half-blind');
+  await expect(plate(page, 'modes')).toContainText('Still to play: Half-blind bidding');
 });
 
 test('online with a friend: both get it, each on their own device', async ({ browser }) => {
@@ -211,7 +215,7 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     });
     const page = await newPage(ctx, 1);
     await page.goto(server.url);
-    await page.goto(`${server.url}/#stats`);
+    await page.goto(`${server.url}/#achievements`);
     await expect(plate(page, 'rival')).toHaveCount(1);
     const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
     const pad = async (button: number) => {

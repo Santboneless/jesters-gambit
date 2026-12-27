@@ -42,7 +42,7 @@ test('damaged saves: every page still opens, and a run and a deal can be played'
   await page.goto(server.url);
   for (const bad of DAMAGED) {
     await page.evaluate(([keys, bad]) => { for (const k of keys) localStorage.setItem(k, bad); }, [KEYS, bad] as const);
-    for (const [hash, sign] of [['', page.getByRole('button', { name: 'Play solo' })], ['#solo', page.getByRole('heading', { name: /^Daily deal/ })], ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
+    for (const [hash, sign] of [['', page.getByRole('button', { name: 'Play solo' })], ['#solo', page.getByRole('heading', { name: /^Daily deal/ })], ['#stats', page.getByRole('heading', { name: 'Statistics' })], ['#achievements', page.locator('.achievements li').first()],
       ['#story', page.locator('.boss-tile').first()], ['#daily', page.locator('.round')], ['#weekly', page.locator('.round')], ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))]] as const) {
       await page.goto('about:blank');
       await page.goto(`${server.url}/${hash}`);
@@ -58,9 +58,9 @@ const OLD = {
   'jg-road': { run: null, best: { bosses: 4, damage: 512 }, last: { bosses: 2, damage: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
-  test(`Solo and the statistics at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
+  test(`Solo, the statistics and the achievements at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
     const page = await openPage(browser, OLD, width, height);
-    for (const hash of ['#solo', '#stats']) {
+    for (const hash of ['#solo', '#stats', '#achievements']) {
       await page.goto(`${server.url}/${hash}`);
       await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
     }

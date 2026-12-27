@@ -69,8 +69,7 @@ for (const [game, size] of [['the game', { width: 1366, height: 625 }], ['the ga
   test(`${game}: somebody doesn't move, the host lets a bot play, and they take their seat back`, game === 'the game' ? { tag: '@quick' } : {}, async ({ browser }) => {
     const [ana, ben, cem] = await lobby(browser, size);
     if (game === 'Sealed Fate') {
-      await ana.getByRole('button', { name: /Additional game modes and options/ }).click();
-      await ana.getByText('Sealed Fate (3–5 players)').click();
+      await ana.getByRole('radio', { name: 'Sealed Fate' }).click();
       await expect(ben.getByText(/five colours/)).toBeVisible();
     }
     for (const p of [ana, ben, cem]) await ready(p);

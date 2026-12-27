@@ -17,6 +17,7 @@ import { linkFrom, shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
 import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
+import { useToday } from './usetoday.ts';
 import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, showsOf, weekCards, weekLabel, weekToPlay } from './weekly.ts';
 import { Modal } from './dialog.tsx';
 import { twist } from './modes.ts';
@@ -66,6 +67,7 @@ function further({ kind, daily, counts }: Table): Daily | null {
 
 export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const deal = DEALS[kind];
+  useToday(); // results that stay open over midnight get their button for the new deal
   const [table, setTable] = useState(() => openDeal(kind, 0));
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */

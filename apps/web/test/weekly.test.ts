@@ -123,7 +123,7 @@ describe('what a week is made of', () => {
       { rules: 'big deck', hands: [3, 5, 6, 4, 7], seed: 3262036932, table: ['Ana', 'Grik the Goblin', 'Troll Tor', 'Crusader Cole'] },
     );
     // Nor which rules come when: the first weeks of 2027.
-    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and chaos', 'half-blind, small deck']);
+    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and absolute chaos', 'half-blind bidding, small deck']);
   });
 });
 
@@ -155,7 +155,7 @@ describe('the game', () => {
   });
 
   test('the first result counts; under chaos a bid came true if whoever played it made it so', () => {
-    const [monday, all] = games.find(([w]) => mixOf(w).name === 'chaos')!;
+    const [monday, all] = games.find(([w]) => mixOf(w).name === 'absolute chaos')!;
     const end = all.at(-1)!;
     const { history } = end.game;
     const left = end.game.players[(end.game.players.findIndex((p) => p.id === YOU) + 1) % 4]!.id;

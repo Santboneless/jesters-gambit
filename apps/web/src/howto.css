@@ -79,4 +79,5 @@ button.watch.how-door.go:hover:not(:disabled) { background: var(--gold-light); }
   .how-picture { height: 100%; min-height: 78px; border-bottom: none; border-right: 3px solid var(--ink); gap: 3px; } .how-picture .cardwrap { zoom: 0.2; } .how-picture .cardwrap.won { zoom: 0.25; }
   .how-hand { zoom: 1; gap: 2px; } .how-bid { width: 30px; height: 30px; font-size: 20px; margin-left: 4px; } .how-points { font-size: 19px; padding: 2px 6px 4px; } .how-points.neg { font-size: 16px; }
   .how-doors, .how-lessons, .how-tiles, .how-tiles.two { grid-template-columns: minmax(0, 1fr); }
+  .how-lessons.seven button { gap: 5px; padding-inline: 5px; }
 }

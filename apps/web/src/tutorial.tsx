@@ -1,5 +1,5 @@
 // The tutorial (D-078): the lessons of packages/game-engine/src/tutorial.ts at the real table, with the Jester as the
-// teacher. It opens from "How to play" (rules.tsx) and runs entirely in the browser, also on top of a lobby or a game.
+// teacher. It opens from "How to play" (howto.tsx) and runs entirely in the browser, also on top of a lobby or a game.
 import { useEffect, useRef, useState } from 'react';
 import { BATTLE_LESSON, LESSONS, MODE_LESSONS, TRICK_LESSONS, answerTo, bossAt, bossById, applyAction, cardsPlayedThisRound, chooseBotMove, currentPlayerId, freeAdvice, getExtremeView, getPlayerView, goodMoves, isExtreme, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '@wizard/game-engine';
 import type { ExtremeBotMove, ExtremeLesson, GameState, Lesson, LessonGame, LessonMove } from '@wizard/game-engine';
