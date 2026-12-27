@@ -706,8 +706,6 @@ key d
 key a
 key w
 until card:*
-key d
-key w
 key k
 wait 100
 shot s-list-of-keys
@@ -735,8 +733,9 @@ wait 11000
 until set:screen:window
 click group:keys
 click usual
+saved jg-keys
 key esc
-until bid:*
+until card:*
 key s
 click resume
 play 1
