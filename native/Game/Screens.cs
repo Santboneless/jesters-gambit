@@ -222,7 +222,7 @@ public sealed class Solo(App app) : Page(app) {
         Watch.Offer(App, show, b.R - 14, y + 9, App.Home, high: 28);
         y += 31;
         y += D.Para(about, x, y, room, 19, Ink, 1.08f) + 5;
-        D.Para(note, x, y, room, 17, Muted, 1.08f);
+        D.Para(note, x, y, room, D.Fit(note, room, 17, 14), Muted, 1.08f); // one line: a second one would touch the button
         Press(id, new(x, b.B - 60, room, 46), label, go, Desktop.Look.Gold, 22);
     }
     /// <summary>A small sign on what somebody hasn't tried yet.</summary>
