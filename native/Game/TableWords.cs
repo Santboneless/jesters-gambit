@@ -271,12 +271,14 @@ public sealed partial class Table {
             (cols, col, size) = (n, w0, s0);
             float Tall(string p) => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4;
             bits = [.. t.Tips.SelectMany(x => x.Points.Length > 6 ? x.Points.Select((p, i) => (i == 0 ? x.Title : null, (string[])[p], (i == 0 ? 26 : 0) + Tall(p) + (i == x.Points.Length - 1 ? 10 : 0))) : [((string?)x.Title, x.Points, 26 + x.Points.Sum(Tall) + 10)])];
-            float all = bits.Sum(b => b.H);
-            for (high = Math.Max(all / cols, bits.Max(b => b.H)); Fill(null) > cols; high += 6) { }
+            float whole = bits.Sum(b => b.H);
+            for (high = Math.Max(whole / cols, bits.Max(b => b.H)); Fill(null) > cols; high += 6) { }
             if (high <= room) break;
         }
         float w = cols * col + (cols + 1) * 20, left = Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24);
-        d.Sheet(new(left, t.Y, w, high + 24), Light, 3, 4);
+        var all = new Box(left, t.Y, w, high + 24);
+        d.Sheet(all, Light, 3, 4);
+        ui.Covered(all);
         Fill((i, y, bit) => {
             float x = left + 20 + i * (col + 20);
             y += t.Y + 14;

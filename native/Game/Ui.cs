@@ -189,6 +189,8 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>The frame round what the keyboard has chosen; drawn at the end, over everything beside it.</summary>
     public void Mark(string id, Box b) { if (Marked(id) && Active && (Window is not { } seen || Cut(b, seen) == b)) mark = b; }
     Box? mark;
+    /// <summary>Something was drawn here over what can be pressed (the rules at hand): a frame below it isn't seen.</summary>
+    public void Covered(Box b) { if (mark is { } m && Math.Min(m.R, b.R) > Math.Max(m.X, b.X) && Math.Min(m.B, b.B) > Math.Max(m.Y, b.Y)) mark = null; }
     /// <summary>All that can be pressed now, by name: for the test robot.</summary>
     public IEnumerable<(string Id, Box B)> Things => before.Where(s => s.Layer == top && s.On).Select(s => (s.Id, s.B));
 
