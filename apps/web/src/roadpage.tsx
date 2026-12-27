@@ -14,6 +14,8 @@ import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf }
 import { InRoom, Thing } from './art/thing.tsx';
 import { atStake, battleOf, begun, bossOf, canUse, candlesLeft, choose, choosing, fightId, giveUp, lastRound, lengthOf, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
+import { keptWords } from './kept.ts';
+import { tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
@@ -38,8 +40,10 @@ const HOW: readonly string[] = [
 ];
 
 /** The fight that is on, as it was left. If a part of it can't be read any more, that part is given up. */
+/** The table you sat down at in this tab: loaded again before the first move, the page goes back there and not to the boss's page. */
+const SAT = 'jg-road-sat';
 function reopen(saved: Saved): Fight | null {
-  if (!saved.run?.steps) return null;
+  if (!saved.run || (!saved.run.steps && (choosing(saved.run) || tabStorage.get(SAT) !== fightId(saved.run)))) return null;
   const f = openFight(saved.run, yourName());
   if (f.run.moves.length < saved.run.moves.length) saveRuns({ ...saved, run: f.run });
   return f;
@@ -172,6 +176,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     const there = upToDate();
     if (!there?.run) return;
     setPaused(false);
+    tabStorage.set(SAT, fightId(there.run));
     setFight(openFight(there.run, yourName()));
   };
 
@@ -277,7 +282,7 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
         onNewGame: ended ? onGoOn : onAgain,
         again: ended ? { ...OVER, label: 'New run', message: null } : { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} level={run.level} />, always: true },
         onMainMenu: onExit,
-        ...(battle.winner ? {} : { leaveMessage: 'Your run is kept. Next time it goes on right here.' }),
+        ...(battle.winner ? {} : { leaveMessage: keptWords('run') }),
         onOpenChange: hold('menu'),
       }}
       note={battle.winner && (

@@ -21,7 +21,7 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
   golem: {
     name: 'Big Doug', title: 'the Digger',
     strategy: 'Slow and honest, but small blows do nothing to him. Bid high, keep it, and hit him with everything at once.',
-    twists: [{ title: 'Iron plates', text: 'In every round the first 6 of your damage bounce off him.' }],
+    twists: [{ title: 'Iron plates', text: 'In every round the first 6 of your damage bounce off him. What a missed bid costs him, he feels.' }],
     bystanders: ['Boiler Bruno', 'Mouse No. 9'],
     lines: {
       greet: ['Mind the hole. I only just dug it.', 'Shift starts at six. You are late.'],
@@ -65,8 +65,8 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
   },
   siren: {
     name: 'Baron Cling', title: 'the Magnet',
-    strategy: 'Do not lean on a single keepsake: it may just be stuck to him. He is drawn to the right bid, and seldom wrong.',
-    twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag. You get it back when the round is over.' }],
+    strategy: 'Do not lean on a single keepsake: it may just be stuck to him.',
+    twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Full Basket, Second Candle or Giant\'s Thumb.' }],
     slept: 'was stuck to him in this round',
     bystanders: ['Surgeon Silas', 'Marksman Maud'],
     lines: {

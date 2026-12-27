@@ -10,7 +10,7 @@ import type { Battle, Blows, Boss, BossId, Difficulty } from './boss.ts';
 import { cardsInRound, createConfig } from './config.ts';
 import { clone } from './clone.ts';
 import { CROWN, deckSuits, isCrown } from './deck.ts';
-import { applyAction, createGame, hideCards } from './game.ts';
+import { applyAction, createGame, hideCards, modifiersNow } from './game.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { scoreForRound } from './rules.ts';
 import type { ActionResult, Card, CompletedTrick, GameState, NumberCard, PlayerId, RoundResult, Suit } from './types.ts';
@@ -93,7 +93,7 @@ const WRITTEN: readonly Written[] = [
   { id: 'umbrella', kind: 'shield', name: 'Old Umbrella', gain: 'First round is safe', when: 'In the first round of every fight nothing hurts you.', tale: 'Also works indoors. Especially indoors.' },
   { id: 'hedgehog', kind: 'shield', name: 'Hedgehog', gain: 'Hits back', when: 'The boss takes a third of whatever hurts you.', tale: 'He means it kindly.' },
   { id: 'coat', kind: 'shield', most: 2, name: 'Thick Coat', gain: `{${W.coat}} less damage to you`, when: 'in every round that hurts you.', tale: 'Smells of sheep. Works like a wall.' },
-  { id: 'lid', kind: 'shield', name: 'Pot Lid', gain: `Never more than ${W.lid}`, when: 'No round hurts you for more than that.', tale: 'Keeps the soup warm, too.' },
+  { id: 'lid', kind: 'shield', name: 'Pot Lid', gain: `Never more than ${W.lid}`, when: 'No round hurts you for more than that. A coin you lose still costs it twice.', tale: 'Keeps the soup warm, too.' },
   { id: 'coin', kind: 'shield', name: 'Double or Nothing', gain: 'Twice the damage, or none', when: 'When you are hit, you may toss the coin.', tale: 'The coin has no favourites.', use: 'afterRound' },
   { id: 'heart', kind: 'heart', most: 6, name: 'Big Heart', gain: `+{${W.heart}} life`, when: 'now, and for the rest of the road.', tale: 'Beats for two.' },
   { id: 'soup', kind: 'heart', most: 3, name: 'Warm Soup', gain: `+{${W.soup}} life`, when: 'every time you keep your bid.', tale: 'Cures everything but bad bids.' },
@@ -231,7 +231,7 @@ function lowest(cards: readonly Card[], trump: Suit | null): Card | undefined {
   return cards.filter((c) => c.kind !== 'wizard').sort((a, b) => worth(a, trump) - worth(b, trump))[0];
 }
 
-/** After every deal: the Crown takes the place of your lowest card. Without a trump it brings its own colour along. */
+/** The Crown takes the place of your lowest card. Without a trump it brings its own colour along. */
 function crownIn(s: GameState): GameState {
   const unseen = new Set(s.hidden?.[YOU_ID] ?? []);
   const hand = s.hands[YOU_ID]!.filter((c) => !isCrown(c));
@@ -252,7 +252,13 @@ function crownIn(s: GameState): GameState {
     trump: s.trump.suit ? s.trump : { ...s.trump, suit, eachTrickLead: false },
   });
 }
-const dealt = (s: GameState, kit: Kit): GameState => (kit.includes('crown') ? crownIn(s) : s);
+/** After every deal. Under chaos the hands move on once more before anybody plays: the Crown waits for that (`handsMoved`). */
+const dealt = (s: GameState, kit: Kit): GameState => (kit.includes('crown') && !modifiersNow(s).chaos ? crownIn(s) : s);
+/** The table after any move of the card game: under chaos the Crown comes into the hand you play. */
+export function handsMoved(s: GameState, kit: Kit): GameState {
+  const now = s.phase === 'playing' && Object.keys(s.handFrom ?? {}).length > 0 && !s.currentTrick.length && !s.completedTricks.length;
+  return now && kit.includes('crown') && !s.hands[YOU_ID]!.some(isCrown) ? crownIn(s) : s;
+}
 
 /** The table of a fight, with the first cards dealt. */
 export function createRoadFight(boss: Boss, players: { id: PlayerId; name: string }[], seed: number, kit: Kit): GameState {
@@ -417,7 +423,7 @@ type Moment = {
   /** What the boss's steps cost you, and how much every blow counts. */
   stomp: number; factor: number;
   life: number; max: number; beads: number;
-  /** Rounds of this fight before this one, and missed bids that a net was there for. */
+  /** Rounds of this fight before this one (those that never happened don't count), and missed bids that a net was there for. */
   past: number; missed: number;
   beaten: number;
 };
@@ -430,6 +436,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   const has = (id: KeepsakeId) => kit.includes(id);
   const kept = m.bid === m.won;
   const near = !kept && has('steady') && Math.abs(m.bid - m.won) === 1;
+  const dry = m.past === 0 && has('umbrella');
   let yours = m.yours;
   if (near) {
     const half = (scoreForRound(m.bid, m.bid) / 2) * (m.doubled ? 2 : 1);
@@ -459,7 +466,8 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
     mend('soup', W.soup);
   } else if (!near) {
     if (own > 0 && has('paper')) { const more = Math.round((own / 2) * n('paper')); own += more; deeds.push({ id: 'paper', hurt: more }); }
-    if (own > 0 && m.missed < n('net')) { deeds.push({ id: 'net', hurt: -own }); own = 0; }
+    // Under the umbrella there is nothing to catch.
+    if (own > 0 && !dry && m.missed < n('net')) { deeds.push({ id: 'net', hurt: -own }); own = 0; }
     strike('plates', W.plates);
   }
   strike('magpie', W.magpie * m.won);
@@ -480,7 +488,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   if (kept) ward('bridge', hurt / 2);
   ward('coat', Math.min(W.coat * n('coat'), hurt));
   ward('lid', hurt - W.lid / m.factor);
-  if (m.past === 0 && has('umbrella')) { ward('umbrella', hurt); own = 0; }
+  if (dry) { ward('umbrella', hurt); own = 0; }
   strike('hedgehog', hurt / 3);
   strike('shell', deeds.reduce((sum, d) => sum + (d.hit ?? 0), 0) / 2);
   return { hit, hurt, heal, own, kept, near, deeds };
@@ -505,16 +513,19 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     const sides = Object.entries(r.scoreDelta).filter(([id]) => isBossSide(id)).map(([, d]) => d);
     const share = 1 / Math.max(1, sides.length);
     const factor = boss.fierceFrom !== undefined && r.round >= boss.fierceFrom ? 1.5 : b.risen ? boss.rises!.factor : 1;
+    const loss = sides.reduce((a, d) => a + Math.max(0, -d), 0) * share;
+    const dry = i === turned && awake.includes('umbrella');
     const o = roadRound(awake, {
       bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: Object.keys(r.bids).some((id) => isBossSide(id) && missedBid(r, id)), others: Object.keys(r.bids).filter((id) => id !== YOU_ID && missedBid(r, id)).length,
       small: mine.filter((c) => c.kind === 'number' && c.rank <= 6).length, crown: mine.some(isCrown),
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,
       yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
-      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss: sides.reduce((a, d) => a + Math.max(0, -d), 0) * share,
-      stomp, factor, life: b.you, max: max.you, beads: b.beads, past: i, missed, beaten: start.beaten,
+      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss,
+      stomp, factor, life: b.you, max: max.you, beads: b.beads, past: i - turned, missed, beaten: start.beaten,
     });
-    const bounced = Math.min(boss.armour ?? 0, o.hit);
+    // Stone stops your blows, not what he does to himself.
+    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss));
     const before = { you: b.you, boss: b.boss, beads: b.beads, missed, burnt: b.burnt, risen: b.risen };
     const toBoss = Math.round((o.hit - bounced) * factor);
     const toYou = Math.round(o.hurt * factor);
@@ -537,9 +548,9 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     };
     const last = i === rounds.length - 1;
     land(toYou, { ...(bounced ? { bounced } : {}), ...(stomp ? { stomped: Math.round(stomp * factor) } : {}), ...(sleeps ? { asleep: sleeps } : {}) });
-    // A string that sleeps neither grows nor breaks, and a net that sleeps catches nobody.
+    // A string that sleeps neither grows nor breaks, and a net that sleeps or stays dry catches nobody.
     if (sleeps !== 'beads') b.beads = o.kept ? before.beads + 1 : o.near ? before.beads : 0;
-    if (!o.kept && !o.near && sleeps !== 'net') missed++;
+    if (!o.kept && !o.near && sleeps !== 'net' && !dry) missed++;
     if (coin) {
       const was = b.blows.at(-1)!;
       land(coin === 'double' ? 2 * toYou : 0, {});

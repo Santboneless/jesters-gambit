@@ -57,7 +57,7 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
 
   const factor = (boss.fierceFrom && r.round >= boss.fierceFrom) || at.risen ? 1.5 : 1;
   if (missedIt) own *= 1 + 0.5 * n('paper');
-  if (missedIt && at.caught < n('net')) own = 0;
+  if (missedIt && at.caught < n('net') && !(at.first && n('umbrella'))) own = 0;
   const might = boss.might ?? 1;
   let hurt = own + part((d) => d) * might + (boss.stomps ?? 0) * might * theirs.reduce((sum, id) => sum + r.tricksWon[id]!, 0);
   if (kept && n('bridge')) hurt /= 2;
@@ -66,9 +66,10 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   if (n('umbrella') && at.first) hurt = 0;
   if (n('hedgehog')) keepsakes += hurt / 3;
   if (n('shell')) keepsakes *= 1.5;
-  const hit = base + keepsakes + part((d) => -d);
+  // Stone skin takes from your blows only; what he loses by his own bid he loses.
+  const hit = Math.max(0, base + keepsakes - (boss.armour ?? 0)) + part((d) => -d);
   return {
-    hit: Math.max(0, hit - (boss.armour ?? 0)) * factor, hurt: hurt * factor, kept, near,
+    hit: hit * factor, hurt: hurt * factor, kept, near,
     heal: 4 * n('herbs') + (kept ? 8 * n('soup') : 0) + (won === 0 ? 15 * n('slippers') : 0),
   };
 }
@@ -101,11 +102,13 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
     assert.ok(b.you >= 0 && b.you <= b.max.you && b.boss >= 0 && b.boss <= b.max.boss, 'life stays in its bounds');
     if (f.rounds.length > checked) {
       checked = f.rounds.length;
+      // The first round that has happened.
+      const first = f.rounds.slice(0, -1).every((r) => r.undone);
       const now = f.rounds.at(-1)!;
       const was = battleOf({ ...f, rounds: f.rounds.slice(0, -1) });
       const sleeps = sleeping(f);
       const bag = run.kit.filter((k) => k !== sleeps);
-      const p = promised(bag, boss, now, { life: was.you, max: was.max.you, beads, caught, first: checked === 1, beaten: run.bosses, risen: was.risen });
+      const p = promised(bag, boss, now, { life: was.you, max: was.max.you, beads, caught, first, beaten: run.bosses, risen: was.risen });
       const blow = b.blows.at(-1)!;
       // Every keepsake that has to do with a third or a half may round once.
       const loose = 1 + 1.5 * ['paper', 'hedgehog', 'shell'].filter((k) => bag.includes(k as KeepsakeId)).length;
@@ -125,7 +128,7 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
       if (yours + cost >= 0 && Math.abs(lines - blow.toBoss) > 1) say(`LINES ${lines}, hit ${blow.toBoss}; ${about}`);
       if (!sleeps || sleeps !== 'beads') beads = p.kept ? beads + 1 : p.near ? beads : 0;
       if (b.beads !== beads) say(`BEADS ${b.beads}, promised ${beads}`);
-      if (!p.kept && !p.near && bag.includes('net')) caught++;
+      if (!p.kept && !p.near && bag.includes('net') && !(first && bag.includes('umbrella'))) caught++;
       told(say);
       // The order in which things were found makes no difference.
       const other = [...run.kit].sort(() => dice() - 0.5);
@@ -145,8 +148,9 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
         beads = before.beads;
         const r = f.rounds.at(-1)!.result;
         const bid = r.bids[r.handFrom?.[YOU_ID] ?? YOU_ID]!;
+        const dry = f.rounds.slice(0, -1).every((x) => x.undone) && run.kit.includes('umbrella') && sleeping(f) !== 'umbrella';
         const near = Math.abs(bid - r.tricksWon[YOU_ID]!) === 1 && run.kit.includes('steady') && sleeping(f) !== 'steady';
-        if (bid !== r.tricksWon[YOU_ID] && !near && run.kit.includes('net') && sleeping(f) !== 'net') caught--;
+        if (bid !== r.tricksWon[YOU_ID] && !near && run.kit.includes('net') && sleeping(f) !== 'net' && !dry) caught--;
       }
       told(say);
       if (old.beads !== now.beads && type !== 'hourglass') say('the string changed');

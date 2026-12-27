@@ -151,7 +151,8 @@ describe('achievements (D-131)', () => {
     assert.deepEqual(of({ stats }), ['start', 'friends']);
     stats.people.wins = 1;
     assert.deepEqual(of({ stats: { ...stats, longestRow: 10 } }), ['start', 'win', 'row', 'friends', 'rival']);
-    assert.deepEqual([proven(bidsHit(5, 1)), proven(bidsHit(5, 0)), proven(bidsHit(4, 3))], [['five'], [], []]);
+    // The statistics know what a bid was in the end, not whether the double-edged sword made it a 5 (#36).
+    assert.deepEqual([proven(bidsHit(5, 1)), proven(bidsHit(5, 0)), proven(bidsHit(4, 3))], [[], [], []]);
     // The story is older than the statistics.
     assert.deepEqual(of({ story: { goblin: { stars: { easy: 2 } }, witch: { stars: {} } } }), ['start', 'win', 'boss']);
     assert.deepEqual(of({ story: { ...beatenAll('challenge', 3), wizard: { stars: { easy: 1 } } } }), ['start', 'win', 'boss', 'nine', 'stars', 'secret']);
@@ -187,6 +188,19 @@ describe('achievements (D-131)', () => {
     };
     assert.ok(four('p0').includes('win')); // p2 is the partner
     assert.ok(!four('p1').includes('win'));
+  });
+
+  test('a bid counts as you said it, not as the sword made it (#36)', () => {
+    const pushed = (own: number, now: number, won: number, cards: number) => {
+      const s = round(sweep(cards), [now, 0, 0, 0]);
+      const last = s.history.at(-1)!;
+      return achieved(at({ table: seen({ ...s, history: [{ ...last, originalBids: { ...last.bids, p0: own }, tricksWon: { ...last.tricksWon, p0: won, p1: cards - won } }] }) }));
+    };
+    assert.ok(pushed(5, 5, 5, 5).includes('five'));
+    assert.ok(pushed(5, 6, 6, 6).includes('five'));
+    assert.ok(!pushed(4, 5, 5, 5).includes('five'));
+    assert.ok(pushed(0, 0, 0, 8).includes('zero'));
+    assert.ok(!pushed(1, 0, 0, 8).includes('zero'));
   });
 
   test('teams: the coin tossed by one of you is won by both (#34)', () => {

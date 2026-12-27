@@ -11,3 +11,10 @@ export function asWritten(key: string): Bag {
 }
 /** `next`, and whatever else was `there`. */
 export const withRest = <T extends object>(there: unknown, next: T): T => ({ ...bag(there), ...next });
+
+/** Is there an achievement that you haven't been told of (achieved.ts)? Read here from the save alone, because the first page loads neither the list nor the rules. */
+export function anyUntold(): boolean {
+  let told: unknown = null;
+  try { told = JSON.parse(storage.get('jg-told') ?? 'null'); } catch { /* damaged */ }
+  return Array.isArray(told) && Object.keys(bag(asWritten('jg-achievements')['have'])).some((id) => !told.includes(id));
+}

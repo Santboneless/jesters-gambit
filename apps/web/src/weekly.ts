@@ -75,7 +75,13 @@ export const handsOf = (monday: string): readonly number[] => at(ORDERS, weekOf(
 export const weekToPlay = (weeks: SavedDays, today: string): string => dealToPlay(weeks, mondayOf(today), daysBefore(mondayOf(today), 7));
 
 // ---- the game ---------------------------------------------------------------------------------
-export const newWeekly = (monday: string, yourName: string): Daily => newTable('weekly', monday, yourName, { ...mixOf(monday).rules, hands: handsOf(monday) });
+/**
+ * Weeks to the end of 2028 whose cards nobody won with: four kinds of bots, 30 games each (tools/balance/weeksahead.ts). They keep
+ * their odd rules and get other cards (#36): the second to fifth deal, the first that some won and some lost. Only weeks that haven't begun may be added: the moves of a saved game fit its cards.
+ */
+export const OTHER_CARDS: Readonly<Record<string, number>> = { '2027-09-20': 3, '2027-12-27': 2, '2028-04-10': 5, '2028-06-19': 5, '2028-07-24': 2, '2028-09-04': 3 };
+export const newWeekly = (monday: string, yourName: string): Daily =>
+  newTable('weekly', monday, yourName, { ...mixOf(monday).rules, hands: handsOf(monday) }, OTHER_CARDS[monday] ? `${monday} ${OTHER_CARDS[monday]}` : monday);
 export const resumeWeekly = (monday: string, yourName: string, week: SavedDay | undefined): Daily => resume(newWeekly(monday, yourName), week);
 
 // ---- words ------------------------------------------------------------------------------------

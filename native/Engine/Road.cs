@@ -121,7 +121,7 @@ public static class Road {
         /// <summary>What the boss's steps cost you, and how much every blow counts.</summary>
         public double Stomp { get; init; } public double Factor { get; init; }
         public int Life { get; init; } public int Max { get; init; } public int Beads { get; init; }
-        /// <summary>Rounds of this fight before this one, missed bids that a net was there for, and bosses beaten.</summary>
+        /// <summary>Rounds of this fight before this one (those that never happened don't count), missed bids that a net was there for, and bosses beaten.</summary>
         public int Past { get; init; } public int Missed { get; init; } public int Beaten { get; init; }
     }
     /// <summary>`Own`: the part of `Hurt` that is your own missed bid. `Near`: off by one, with a Steady Hand.</summary>
@@ -132,7 +132,7 @@ public static class Road {
         int N(string id) => Many(kit, id);
         bool Has(string id) => kit.Contains(id);
         int W(string id) => worth[id];
-        bool kept = m.Bid == m.Won, near = !kept && Has("steady") && Math.Abs(m.Bid - m.Won) == 1;
+        bool kept = m.Bid == m.Won, near = !kept && Has("steady") && Math.Abs(m.Bid - m.Won) == 1, dry = m.Past == 0 && Has("umbrella");
         double yours = m.Yours;
         if (near) {
             double half = Rules.Score(m.Bid, m.Bid) / 2.0 * (m.Doubled ? 2 : 1);
@@ -161,7 +161,8 @@ public static class Road {
             Mend("soup");
         } else if (!near) {
             if (own > 0 && Has("paper")) { int more = Rules.Round(own / 2 * N("paper")); own += more; deeds.Add(new("paper", Hurt: more)); }
-            if (own > 0 && m.Missed < N("net")) { deeds.Add(new("net", Hurt: -(int)own)); own = 0; }
+            // Under the umbrella there is nothing to catch.
+            if (own > 0 && !dry && m.Missed < N("net")) { deeds.Add(new("net", Hurt: -(int)own)); own = 0; }
             Strike("plates", W("plates"));
         }
         Strike("magpie", W("magpie") * m.Won);
@@ -182,7 +183,7 @@ public static class Road {
         if (kept) Ward("bridge", hurt / 2);
         Ward("coat", Math.Min(W("coat") * N("coat"), hurt));
         Ward("lid", hurt - W("lid") / m.Factor);
-        if (m.Past == 0 && Has("umbrella")) { Ward("umbrella", hurt); own = 0; }
+        if (dry) { Ward("umbrella", hurt); own = 0; }
         Strike("hedgehog", hurt / 3);
         Strike("shell", deeds.Sum(d => d.Hit) / 2.0);
         return new(hit, hurt, heal, own, kept, near, deeds);
@@ -241,14 +242,17 @@ public sealed class RoadBattle {
             var sleeps = Road.Asleep(boss, start.Seed, r.Round, kit);
             var awake = sleeps is null ? kit : [.. kit.Where(k => k != sleeps)];
             double stomp = boss.Stomps * boss.Might * side.Sum(s => r.Won[s]), factor = r.Round >= boss.FierceFrom ? 1.5 : Risen ? boss.Rises!.Value.Factor : 1;
+            double loss = side.Sum(s => Math.Max(0, -r.Delta[s])) * share;
+            bool dry = i == turned && awake.Contains("umbrella");
             var o = Road.Round(awake, new() {
                 Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(Missed), Others = Enumerable.Range(1, players.Count - 1).Count(Missed), Passed = r.HandFrom is not null,
                 Small = mine.Count(c => c.IsNumber && c.Rank <= 6), Crown = mine.Any(c => c.IsCrown), Jesters = played.Count(c => c.Kind == Kind.Jester), Sorcerers = played.Count(c => c.Kind == Kind.Wizard),
                 First = tricks.Count > 0 && tricks[0].Winner == me, Last = tricks.Count > 0 && tricks[^1].Winner == me, Even = r.Bids.Sum() == tricks.Count, Yours = r.Delta[me], Doubled = r.Wild == Wild.DoublePoints,
-                Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = side.Sum(s => Math.Max(0, -r.Delta[s])) * share,
-                Stomp = stomp, Factor = factor, Life = You, Max = Max.You, Beads = Beads, Past = i, Missed = missed, Beaten = start.Beaten,
+                Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = loss,
+                Stomp = stomp, Factor = factor, Life = You, Max = Max.You, Beads = Beads, Past = i - turned, Missed = missed, Beaten = start.Beaten,
             });
-            double bounced = Math.Min(boss.Armour, o.Hit);
+            // Stone stops your blows, not what he does to himself.
+            double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - loss));
             var before = (You, Boss, Beads, missed, Burnt, Risen);
             int toBoss = Rules.Round((o.Hit - bounced) * factor), toYou = Rules.Round(o.Hurt * factor);
             // What is left of both after this much damage to you.
@@ -264,9 +268,9 @@ public sealed class RoadBattle {
             }
             bool last = i == rounds.Count - 1;
             Blows.Add(Land(toYou) with { Bounced = (int)bounced, Stomped = Rules.Round(stomp * factor), Asleep = sleeps });
-            // A string that sleeps neither grows nor breaks, and a net that sleeps catches nobody.
+            // A string that sleeps neither grows nor breaks, and a net that sleeps or stays dry catches nobody.
             if (sleeps != "beads") Beads = o.Kept ? before.Beads + 1 : o.Near ? before.Beads : 0;
-            if (!o.Kept && !o.Near && sleeps != "net") missed++;
+            if (!o.Kept && !o.Near && sleeps != "net" && !dry) missed++;
             if (coin is { } two) {
                 var was = Blows[^1];
                 var now = Land(two ? 2 * toYou : 0);
@@ -313,13 +317,13 @@ public sealed partial class Game {
     /// <summary>The table of a fight on the Road, with the first cards dealt.</summary>
     public static Game RoadFight(Boss boss, Player[] players, uint seed, IReadOnlyList<string> kit) {
         int first = kit.Contains("chair") ? YourSeat : (int)Math.Floor(new Rng(Rng.Mix(seed, 0)).Next() * players.Length);
-        return Start(players, Battle.ConfigOf(boss, players.Length, first), seed).Crowned(kit);
+        return Start(players, Battle.ConfigOf(boss, players.Length, first), seed).Dealt(kit);
     }
     /// <summary>The next deal. `risen`: the last boss has risen again, and brings its new rules with it.</summary>
     internal Game RoadNext(Boss boss, IReadOnlyList<string> kit, bool risen) {
         var g = risen && boss.Rises is { } r ? With(r.Mods) : Copy();
         if (kit.Contains("chair")) g.Dealer = (YourSeat - 1 + N) % N;
-        return g.Apply(-1, new Move.Next()).Crowned(kit);
+        return g.Apply(-1, new Move.Next()).Dealt(kit);
     }
 
     static Card? Lowest(IEnumerable<Card> cards, Suit? trump) {
@@ -327,9 +331,13 @@ public sealed partial class Game {
         foreach (var c in cards) if (c.Kind != Kind.Wizard && (low is null || Road.Worth(c, trump) < Road.Worth(low.Value, trump))) low = c;
         return low;
     }
-    /// <summary>After every deal: the Crown takes the place of your lowest card. Without a trump it brings its own colour along.</summary>
-    Game Crowned(IReadOnlyList<string> kit) {
-        if (!kit.Contains("crown")) return this;
+    /// <summary>After every deal. Under chaos the hands move on once more before anybody plays: the Crown waits for that (`HandsMoved`).</summary>
+    Game Dealt(IReadOnlyList<string> kit) => kit.Contains("crown") && !Mods.HasFlag(Mods.Chaos) ? Crowned() : this;
+    /// <summary>The table after any move of the card game: under chaos the Crown comes into the hand you play.</summary>
+    internal Game HandsMoved(IReadOnlyList<string> kit) =>
+        Phase == Phase.Playing && HandFrom is not null && Table.Count == 0 && Tricks.Count == 0 && kit.Contains("crown") && !Hands[YourSeat].Any(c => c.IsCrown) ? Crowned() : this;
+    /// <summary>The Crown takes the place of your lowest card. Without a trump it brings its own colour along.</summary>
+    Game Crowned() {
         Card[] hand = [.. Hands[YourSeat].Where(c => !c.IsCrown)];
         // Half-blind: one of those you see, so that nothing is given away about the others; only Sorcerers there: one you don't.
         if ((Lowest(hand.Where(c => !Hidden[YourSeat].Contains(c)), Trump.Suit) ?? Lowest(hand, Trump.Suit)) is not { } low) return this; // nothing but Sorcerers: there is no low card
@@ -396,7 +404,7 @@ public sealed partial class Game {
                 g.Wild = Wild;
                 g.Hidden = g.Hide();
                 g.Seed = Seed;
-                return g.Crowned(kit);
+                return g.Dealt(kit);
             }
             case "vane": {
                 if (choice.Suit is not { } suit || suit == Trump.Suit || !Config.Deck.Suits.Contains(suit)) return null;

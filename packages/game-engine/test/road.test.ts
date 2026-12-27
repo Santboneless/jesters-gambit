@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
+  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
   lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
 import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadRound, RoundResult } from '../src/index.ts';
@@ -216,7 +216,7 @@ function playOn(boss: Boss, s: GameState, kit: Kit, stop: (s: GameState) => bool
     const move = chooseBotMove(getPlayerView(s, id), level, { rng, seen: cardsPlayedThisRound(s), persona: { ...persona, budget: 20, ...(persona.sharp ? { sharp: 6 } : {}) } });
     const r = applyAction(s, { ...move!, playerId: id });
     assert.ok(r.ok, JSON.stringify(move));
-    s = r.state;
+    s = handsMoved(r.state, kit);
   }
   assert.ok(stop(s), 'it never came to that');
   return s;
@@ -230,7 +230,11 @@ describe('the Crown', () => {
         const { boss, game } = table(id, ['crown'], seed);
         const check = (s: GameState) => {
           const all = [...Object.values(s.hands).flat(), ...s.currentTrick.map((c) => c.card), ...s.completedTricks.flatMap((t) => t.cards.map((c) => c.card))];
-          assert.equal(all.filter(isCrown).length, 1);
+          // Under chaos it waits until the hands have moved: you play it yourself.
+          const yet = !modifiersNow(s).chaos || s.phase === 'playing' || s.phase === 'roundOver';
+          assert.equal(all.filter(isCrown).length, yet ? 1 : 0, `${id} ${seed} ${s.phase}`);
+          if (!yet) return;
+          assert.ok(s.phase !== 'playing' || s.hands[YOU_ID]!.some(isCrown) || [...s.currentTrick, ...s.completedTricks.flatMap((t) => t.cards)].some((c) => isCrown(c.card) && c.playerId === YOU_ID));
           assert.ok(s.trump.suit, 'there is always a trump');
           const crown = all.find(isCrown)!;
           assert.ok(crown.kind === 'number' && crown.suit === s.trump.suit && crown.rank === s.config.deck.maxRank + 1);
@@ -243,7 +247,7 @@ describe('the Crown', () => {
         check(game);
         // The other cards are those of the same deal without it, and the one that went was not a high one.
         const [mine, was] = [game.hands[YOU_ID]!, plain.game.hands[YOU_ID]!];
-        assert.equal(mine.filter((c) => was.some((x) => x.id === c.id)).length, mine.length - 1);
+        assert.equal(mine.filter((c) => was.some((x) => x.id === c.id)).length, mine.length - (modifiersNow(game).chaos ? 0 : 1));
         assert.deepEqual(game.hands[BOSS_ID], plain.game.hands[BOSS_ID]);
         playOn(boss, game, ['crown'], (s) => s.round === 4 && s.phase === 'roundOver', check);
       }
@@ -355,7 +359,7 @@ describe('what you use yourself', () => {
       assert.equal(again.dealerIndex, s.dealerIndex);
       assert.equal(again.wild ?? null, s.wild ?? null);
       assert.ok(Object.values(again.bids).every((b) => b === null));
-      assert.ok(again.hands[YOU_ID]!.some(isCrown));
+      assert.equal(again.hands[YOU_ID]!.some(isCrown), !modifiersNow(again).chaos);
       assert.notDeepEqual(again.hands[BOSS_ID], s.hands[BOSS_ID]);
       const after = (x: GameState) => playOn(boss, x, ['crown'], (y) => y.round === 4).hands[BOSS_ID];
       if (!boss.options.modifiers?.wild) assert.deepEqual(after(again), after(s));
@@ -427,6 +431,21 @@ describe('a fight', () => {
     assert.deepEqual(roadBattle(boss, start, kit, [round(1, 3, 0, 40), round(2, 1, 0, 10)]).can, ['hourglass']);
     // Also a round in which you would have fallen, and even one in which the boss would have.
     assert.equal(roadBattle(boss, start, kit, [round(1, 3, 0, 200)]).lastChance, true);
+  });
+  test('the umbrella: the net stays dry, and a round that never happened was not the first (#36)', () => {
+    const miss = (n: number, more = {}) => round(n, 1, 0, 30, more); // 10 of your own, 30 of theirs
+    const both = roadBattle(boss, start, ['umbrella', 'net'], [miss(1), miss(2), miss(3)]);
+    assert.deepEqual(both.blows.map((b) => b.toYou), [0, 30, 40]);
+    assert.ok(!both.blows[0]!.deeds.some((d) => d.id === 'net'));
+    const again = roadBattle(boss, start, ['umbrella', 'hourglass'], [miss(1, { undone: true }), miss(2), miss(3)]);
+    assert.deepEqual(again.blows.filter((b) => b.after !== 'undone').map((b) => b.toYou), [0, 0, 40]);
+  });
+  test("Old Clod's stone stops your blows, not what a missed bid costs him (#36)", () => {
+    const clod = at('golem', 0);
+    const his = (won: number, yours: number) => roadBattle(clod, start, [], [round(1, 1, yours, scoreForRound(1, won))]).blows[0]!;
+    assert.deepEqual([his(0, 0).toBoss, his(0, 0).bounced ?? 0], [10, 0]);
+    assert.deepEqual([his(1, 1).toBoss, his(1, 1).bounced], [24, 6]);
+    assert.deepEqual([his(0, 1).toBoss, his(0, 1).bounced], [34, 6]);
   });
   test('two hourglasses undo two rounds, and two candles are two more lives', () => {
     const kit: Kit = ['hourglass', 'hourglass'];

@@ -49,6 +49,8 @@ export const storage = {
   },
   /** Is it really written down? If not, it is gone with the page. */
   keeps: (key: string): boolean => !unsaved.has(key),
+  /** Has anything not been written down? Then the browser saves nothing here (or has no room left). */
+  full: (): boolean => unsaved.size > 0,
   remove(key: string): void {
     if (file) {
       if (file.delete(key)) desktop!.save(key, null);

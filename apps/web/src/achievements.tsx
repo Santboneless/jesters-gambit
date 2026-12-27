@@ -3,7 +3,7 @@
 import { useLayoutEffect, useRef, useState } from 'react';
 import { ACHIEVEMENTS, achieved, gameOf, isHidden, wayTo, witness } from '@wizard/game-engine';
 import type { Achievement, AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wizard/game-engine';
-import { loadAchieved, past, update } from './achieved.ts';
+import { loadAchieved, past, tell, untold, update } from './achieved.ts';
 import { Sprite, mix } from './art/Pixel.tsx';
 import { PALETTE } from './art/data.ts';
 import type { Grid } from './art/data.ts';
@@ -16,6 +16,7 @@ import './achievements.css';
 
 // What was proven before is written down once, before the first table: so it is never taken for something a game brought.
 loadAchieved();
+untold();
 
 /** What the table needs besides the view, to know whose game it is. Without it (lessons, a daily deal played again) nothing counts. */
 export type GameRecord = Omit<Seen, 'view'>;
@@ -36,6 +37,7 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
     if (record && before.current?.id !== record.id) before.current = { id: record.id, bosses: beatenBosses(loadProgress()) };
     if (!now || !record || !over) return setNews(NONE);
     const ids = achieved(now, gameOf({ id: record.id, view }));
+    if (ids.length) tell(ids);
     const boss = record.battle?.stars && !record.battle.run && !before.current!.bosses.has(record.battle.boss) ? [record.battle.boss] : [];
     setNews({ ids, covers: coversFor(new Set(ids), new Set(boss)) });
   }, [record?.id, view.you, view.phase, view.round, trick, view.history.length, record?.botRounds?.length, record?.battle?.stars, record?.daily?.streak?.now]); // eslint-disable-line react-hooks/exhaustive-deps

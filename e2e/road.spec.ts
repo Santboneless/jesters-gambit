@@ -512,6 +512,11 @@ for (const older of [false, true]) test(`where nothing can be saved, a run still
   await button(page, 'Set out').click();
   await offers(page).first().click();
   await button(page, 'Fight').click();
+  // Nobody is told that it is saved (#36).
+  await page.getByRole('button', { name: /Menu$/ }).click();
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await expect(page.getByRole('dialog')).toContainText("Your run is kept as long as this page stays open. This browser doesn't save anything.");
+  await button(page, 'Keep playing').click();
   // Played from the same seed here, because there is nothing to read in the page.
   let f = openFight(setOut(SEED, older ? 'medium' : 'easy'), 'You');
   while (!battleOf(f).winner) {
@@ -731,7 +736,7 @@ test('which keepsake sleeps is said in words too, and the rule of the boss comes
   await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Nerine: rules of this battle' }).click();
   await expect(page.locator('.tip-pop h3')).toHaveText(['Boss rule: Lullaby', 'The Road: Nerine', 'What you carry']);
-  await expect(page.locator('.tip-pop').getByText('In every round her song puts one of your keepsakes to sleep.')).toBeInViewport({ ratio: 1 });
+  await expect(page.locator('.tip-pop').getByText('In every round one of your keepsakes sleeps, all you have of it.')).toBeInViewport({ ratio: 1 });
 });
 
 test('the words fit the table and the look: the fifth colour is called Onyx, and what the Magnet takes has not slept', async ({ browser }) => {
@@ -743,4 +748,16 @@ test('the words fit the table and the look: the fifth colour is called Onyx, and
     const after = await newPage(await profile(browser, { ...NOTHING, run: siren.run }, 1, {}, look));
     await expect(after.locator('.road-why')).toContainText(words);
   }
+});
+
+test('loaded again before your first bid you sit at the table, not in front of the boss (#36)', async ({ browser }) => {
+  // You bid first: nobody has moved yet.
+  const run = ready(seedFor((seed) => currentPlayerId(openFight(ready(seed), 'You').game) === YOU_ID));
+  const page = await newPage(await profile(browser, { ...NOTHING, run }));
+  await button(page, 'Fight').click();
+  await expect(page.locator('.prompt button.bid').first()).toBeVisible();
+  expect((await kept(page)).run!.steps).toBe(0);
+  await page.reload();
+  await expect(page.locator('.prompt button.bid').first()).toBeVisible();
+  await expect(button(page, 'Fight')).toHaveCount(0);
 });

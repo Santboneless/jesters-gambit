@@ -61,16 +61,17 @@ public sealed record Daily(string Date, string Dice, Game Game, SavedMove[] Move
     }
 
     public static Daily New(string date, string yourName) => NewTable("daily", date, yourName, new() { Players = Players, Hands = RoundsOf(date) });
-    /// <summary>`kind` keeps the cards and the dice of a week apart from those of its Monday.</summary>
-    public static Daily NewTable(string kind, string date, string yourName, Setup rules) {
+    /// <summary>`kind` keeps the cards and the dice of a week apart from those of its Monday. `deal`: what the cards are made from, if not from the date.</summary>
+    public static Daily NewTable(string kind, string date, string yourName, Setup rules, string? deal = null) {
+        deal ??= date;
         // Who sits where and who deals first, from dice of their own.
-        var rng = new Rng(SeedFrom($"{kind} table {date}"));
+        var rng = new Rng(SeedFrom($"{kind} table {deal}"));
         string[] names = [.. Names];
         rng.Shuffle(names);
         var seats = names.Take(Players - 1).Select((name, i) => new Player($"bot{i + 1}", name, true)).ToList();
         seats.Insert((int)Math.Floor(rng.Next() * Players), new(Battle.You, yourName));
         var config = (rules with { Players = Players, FirstDealer = (int)Math.Floor(rng.Next() * Players) }).Build();
-        return new(date, $"{kind} dice {date}", Game.Start(seats, config, SeedFrom($"{kind} {date}")), [], 0);
+        return new(date, $"{kind} dice {date}", Game.Start(seats, config, SeedFrom($"{kind} {deal}")), [], 0);
     }
 
     static int You(Game g) => Array.FindIndex(g.Players, p => p.Id == Battle.You);

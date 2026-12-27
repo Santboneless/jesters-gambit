@@ -4,10 +4,10 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseBotMove, createRng, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import { better, play } from '../../../tools/balance/weekly.ts';
-import { YOU, bidMet, daysBefore, localDay, newDaily, nextStep, readDays, resultOf, withGame, yourMove } from '../src/daily.ts';
+import { YOU, bidMet, daysBefore, localDay, newDaily, nextStep, readDays, resultOf, seedFrom, withGame, yourMove } from '../src/daily.ts';
 import type { Daily, SavedDay } from '../src/daily.ts';
 import { shareText } from '../src/sharetext.ts';
-import { MIXES, handsOf, mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from '../src/weekly.ts';
+import { MIXES, OTHER_CARDS, handsOf, mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from '../src/weekly.ts';
 
 const MONDAY = '2026-12-21';
 const weeksFrom = (monday: string, n: number) => Array.from({ length: n }, (_, i) => daysBefore(monday, -7 * i));
@@ -30,6 +30,16 @@ function tables(monday: string, name = 'Ana'): Daily[] {
   return all;
 }
 const saved = (d: Daily): SavedDay => JSON.parse(JSON.stringify({ moves: d.moves, steps: d.steps })) as SavedDay;
+
+test('weeks that nobody won get other cards, and keep their rules (#36)', () => {
+  for (const monday of Object.keys(OTHER_CARDS)) {
+    assert.equal(mondayOf(monday), monday);
+    const { game } = newWeekly(monday, 'Ana');
+    assert.notEqual(game.seed, seedFrom(`weekly ${monday}`));
+    assert.deepEqual(game.config.hands, handsOf(monday));
+  }
+  assert.equal(newWeekly(MONDAY, 'Ana').game.seed, seedFrom(`weekly ${MONDAY}`));
+});
 
 describe('which week it is', () => {
   test("from Monday to Sunday, by the player's own calendar", () => {

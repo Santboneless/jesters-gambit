@@ -28,5 +28,22 @@ export const lookBack = (seen: Seen): void => void update((a) => witness(a, seen
 /** With what older saves prove. */
 export const loadAchieved = (p: Past = past()): Achieved => update((a) => catchUp(a, p));
 
+/** Those you have been told of, with the results of a game or on their page. A game that you left tells you nothing (#36). */
+const TOLD = 'jg-told';
+export function untold(): AchievementId[] {
+  const mine = yourAchievements();
+  const text = storage.get(TOLD);
+  if (text === null) return tell(mine), [];
+  let told: unknown = null;
+  try { told = JSON.parse(text); } catch { /* damaged: all of them are known */ }
+  if (!Array.isArray(told)) return tell(mine), [];
+  return mine.filter((id) => !told.includes(id));
+}
+export function tell(ids: readonly AchievementId[] = yourAchievements()): void {
+  let told: unknown = [];
+  try { told = JSON.parse(storage.get(TOLD) ?? '[]'); } catch { /* damaged */ }
+  storage.set(TOLD, JSON.stringify([...new Set([...(Array.isArray(told) ? told : []), ...ids])]));
+}
+
 /** Which achievements this player has, for whatever they may open ("nine", "week" …; the list: ACHIEVEMENTS in the engine). */
 export const yourAchievements = (): AchievementId[] => achieved(loadAchieved());

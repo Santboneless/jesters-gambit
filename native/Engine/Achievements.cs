@@ -145,7 +145,6 @@ public sealed class Achieved {
             "win" => all.Any(t => t.Wins > 0) || beaten.Length > 0,
             "clean" => past.Days.Any(d => d.Rounds >= 4 && d.Hits == d.Rounds),
             "row" => past.Stats.LongestRow >= Ten,
-            "five" => all.Any(t => t.Bids.Where((b, bid) => bid >= 5 && b.Hits > 0).Any()),
             "boss" => beaten.Length > 0,
             "nine" => nine.All(beaten.Contains),
             "secret" => beaten.Contains(last),
@@ -202,8 +201,10 @@ public sealed class Achieved {
         foreach (var r in history) {
             if (r.Chaos is not null || !Yours(r.Round) || !Met(r, you)) continue;
             int cards = CardsOf(r), right = Enumerable.Range(0, seats).Count(s => s != you && Met(r, s));
-            Add("zero", r.Bids[you] == 0 && cards >= 8);
-            Add("five", r.Bids[you] >= 5);
+            // What you said yourself counts, not what the double-edged sword made of it.
+            int own = r.OriginalBids?[you] ?? r.Bids[you];
+            Add("zero", own == 0 && r.Bids[you] == 0 && cards >= 8);
+            Add("five", own >= 5);
             Add("all", r.Bids[you] == cards && cards >= 3);
             Add("only", seats >= 4 && right == 0);
             Add("everyone", seats >= 4 && right == seats - 1 && cards >= 6);

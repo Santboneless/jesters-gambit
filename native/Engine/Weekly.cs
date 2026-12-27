@@ -60,7 +60,9 @@ public static class Weekly {
     }
 
     // ---- the game -------------------------------------------------------------------------------------
-    public static Daily New(string monday, string yourName) => Daily.NewTable("weekly", monday, yourName, MixOf(monday).Rules with { Hands = HandsOf(monday) });
+    /// <summary>Weeks whose cards nobody won with (weekly.ts): the same odd rules, other cards.</summary>
+    static readonly Dictionary<string, int> otherCards = new() { ["2027-09-20"] = 3, ["2027-12-27"] = 2, ["2028-04-10"] = 5, ["2028-06-19"] = 5, ["2028-07-24"] = 2, ["2028-09-04"] = 3 };
+    public static Daily New(string monday, string yourName) => Daily.NewTable("weekly", monday, yourName, MixOf(monday).Rules with { Hands = HandsOf(monday) }, otherCards.TryGetValue(monday, out int deal) ? $"{monday} {deal}" : null);
     public static Daily Resume(string monday, string yourName, SavedDay? week) => Daily.Resume(New(monday, yourName), week);
 
     // ---- the result -----------------------------------------------------------------------------------

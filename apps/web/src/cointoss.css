@@ -23,6 +23,7 @@
 .coin-half ul { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px 18px; min-width: 0; max-width: 100%; font-size: clamp(17px, 4.4cqh, 32px); font-weight: 700; line-height: 1.15; text-align: center; }
 .coin-half ul.many { grid-template-columns: repeat(2, minmax(0, auto)); font-size: clamp(14px, 3cqh, 21px); }
 .coin-half li { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.coin-team { display: inline-block; min-width: 1.35em; margin-right: 0.4em; padding: 0 0.3em; font-size: 0.72em; line-height: 1.35; color: #fff; box-shadow: inset 0 0 0 2px rgb(255 242 207 / 0.55); vertical-align: 0.12em; }
 .coin-half.won li { color: #ffd95e; }
 .coin-half.lost li { text-decoration: line-through; text-decoration-thickness: 2px; }
 .coin-news { margin: 0; min-height: 1.3em; font-size: clamp(16px, 3.7cqh, 26px); font-weight: 700; line-height: 1.25; text-align: center; text-shadow: 0 2px 0 var(--ground); }
@@ -32,7 +33,8 @@
 .coin-calls .coin-face { width: 40px; height: 40px; margin-block: -2px; image-rendering: auto; }
 
 /* A draw: over the whole table, the bar at the top stays. */
-.coin-stage.draw { position: absolute; inset: calc(-0.6 * var(--sp-2)) -7px -7px; grid-column: 1 / -1; grid-row: 2 / -1; z-index: calc(var(--z-overlay) + 2); container-type: size; animation: coin-in 0.28s ease-out; }
+/* Up to the frame on three sides: --in-x and --in-b are its padding. */
+.coin-stage.draw { position: absolute; inset: calc(-1 * var(--sp-2)) calc(-1 * var(--in-x, 7px)) calc(-1 * var(--in-b, 7px)); grid-column: 1 / -1; grid-row: 2 / -1; z-index: calc(var(--z-overlay) + 2); container-type: size; animation: coin-in 0.28s ease-out; }
 @keyframes coin-in { from { opacity: 0; } }
 
 /* Double or nothing: over everything. */

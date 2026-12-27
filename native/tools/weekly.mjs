@@ -45,7 +45,7 @@ function moved(d, how, dice) {
 /** Lines for games.txt: `W` a whole week, `WS` saved data and what comes of it. `tools`: describe, hash and moveCode of parity.mjs. */
 export function* weeklyLines({ describe, hash, moveCode }) {
   // Seventeen months one after the other, over two ends of a year and a leap day: every kind of week five times, every order of rounds three times.
-  const weeks = Array.from({ length: 75 }, (_, i) => daysBefore(MONDAY, -7 * i));
+  const weeks = Array.from({ length: 91 }, (_, i) => daysBefore(MONDAY, -7 * i));
   const kinds = new Set();
   for (const [i, week] of weeks.entries()) {
     const how = ['any', 'hard', 'any', 'medium'][(i + Math.floor(i / 15)) % 4];

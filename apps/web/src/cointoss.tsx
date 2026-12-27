@@ -218,7 +218,8 @@ export function useTosses(duel: { tosses: readonly Toss[]; winner: string | null
   return on ? { at: seen, open: open && ready, next: () => setSeen((n) => n + 1) } : null;
 }
 
-export type Half = readonly { id: string; name: string }[];
+/** `team`: only where more than two teams toss for it, so that everybody sees who belongs together. */
+export type Half = readonly { id: string; name: string; team?: { name: string; colour: string } }[];
 const isYou = (p: Half[number]) => p.name === 'You';
 const many = (half: Half) => half.length > 1 || half.some(isYou);
 /** "You, Ana and Ben": you come first, and also when there are too many to name them all. */
@@ -228,8 +229,10 @@ function together(half: Half): string {
   return all.length < 2 ? all.join('') : `${all.slice(0, -1).join(', ')} and ${all.at(-1)}`;
 }
 /** `toss`: the one that is in the air or has just come down. Without it somebody has to call. */
-export function CoinDraw({ id, title, callers, others, toss, caller, last, what, prompt, onCall, locked, onDone, children }: {
+export function CoinDraw({ id, title, callers, others, toss, caller, byBot = false, last, what, prompt, onCall, locked, onDone, children }: {
   id: number; title: string; callers: Half; others: Half; toss: Toss | null; caller: string;
+  /** You would call, but a bot has your seat. */
+  byBot?: boolean;
   /** This toss decided it. */
   last: boolean;
   /** What they win. */
@@ -250,13 +253,13 @@ export function CoinDraw({ id, title, callers, others, toss, caller, last, what,
   const said = toss && toss.call === 'crown' ? 'left' : 'right'; // the callers stand on the left, whatever they call
   const near = !toss || !side ? null : side === toss.call ? 'left' : 'right';
   const [won, lost] = toss && toss.result === toss.call ? [callers, others] : [others, callers];
-  const news = !toss ? (prompt ?? `${caller} calls the coin…`)
-    : !fell ? `${caller} ${caller === 'You' ? 'call' : 'calls'}: ${SIDE_NAME[toss.call]}!`
+  const news = !toss ? (prompt ?? `${byBot ? 'A bot' : caller} calls the coin${byBot ? ' for you' : ''}…`)
+    : !fell ? `${byBot ? 'A bot calls for you' : `${caller} ${caller === 'You' ? 'call' : 'calls'}`}: ${SIDE_NAME[toss.call]}!`
     : last ? `${SIDE_NAME[toss.result]}! ${together(won)} ${many(won) ? 'win' : 'wins'} the ${what}.` : `${SIDE_NAME[toss.result]}! ${together(lost)} ${many(lost) ? 'are' : 'is'} out.`;
   const half = (people: Half, face: CoinSide | null) => (
     <>
       <span className="coin-side" data-side={face ?? ''}>{face ? <><CoinFace side={face} /><b>{SIDE_NAME[face]}</b></> : <i>?</i>}</span>
-      <ul className={people.length > 3 ? 'many' : ''}>{people.map((p) => <li key={p.id}>{p.name}</li>)}</ul>
+      <ul className={people.length > 3 ? 'many' : ''}>{people.map((p) => <li key={p.id}>{p.team && <span className="coin-team" style={{ background: p.team.colour }}><span className="sr-only">Team </span>{p.team.name}</span>}{p.name}</li>)}</ul>
     </>
   );
   return (

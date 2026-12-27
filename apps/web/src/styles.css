@@ -1060,13 +1060,14 @@ body.game-screen .castle { min-height: 0; height: 100vh; height: 100dvh; }
 body.game-screen .battlements { display: none; }
 body.game-screen .parchment {
   zoom: 1; width: 100vw; max-width: none; min-height: 0; height: 100vh; height: 100dvh;
-  margin: 0 auto; padding: var(--sp-2) var(--sp-3); border-width: 16px; overflow-y: auto; overflow-x: hidden;
+  --in-x: var(--sp-3); --in-b: var(--sp-2);
+  margin: 0 auto; padding: var(--sp-2) var(--in-x); border-width: 16px; overflow-y: auto; overflow-x: hidden;
 }
 body.game-screen .screen { height: 100%; }
 body.game-screen { --tower-w: 0px; }
 body.game-screen .tower { display: none; }
 @media (max-width: 699px) and (max-aspect-ratio: 1299/1000) {
-  body.game-screen .parchment { width: 100vw; padding: var(--sp-1) 6px; border-width: 10px; }
+  body.game-screen .parchment { --in-x: 6px; --in-b: var(--sp-1); width: 100vw; padding: var(--sp-1) var(--in-x); border-width: 10px; }
 }
 
 .table.game {

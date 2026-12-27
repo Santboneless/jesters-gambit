@@ -14,6 +14,8 @@ export function botTag(level: BotLevel): string {
   return `BOT · ${BOT_LEVEL_INFO[level].title.toUpperCase()}`;
 }
 
+/** What stands at a seat that a bot has taken over. */
+export const BOT_PLAYING = 'BOT PLAYING';
 /** Three tick-style choices, the same look as the rule options. */
 export function BotLevelPicker({ value, onChange, name, legend = 'Bot difficulty' }: {
   value: BotLevel;

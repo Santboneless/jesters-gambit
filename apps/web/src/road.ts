@@ -6,7 +6,7 @@
 // cards, the bots' dice, the coin and what you may choose from, and your moves in the fight that is on. Played again they
 // lead to the same table, so a reload can neither change the cards nor undo anything.
 import {
-  DIFFICULTIES, KEEPSAKE_IDS, ROAD, ROADS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId,
+  DIFFICULTIES, KEEPSAKE_IDS, ROAD, ROADS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
   getPlayerView, howMany, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
 import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
@@ -134,7 +134,7 @@ export function nextStep(f: Fight): Fight | null {
   const rng = createRng([...`${run.bosses} ${turnKey(game, id)}`].reduce((h, c) => roundSeed(h, c.charCodeAt(0)), run.seed));
   const move = chooseBotMove(getPlayerView(game, id), level, { seen: cardsPlayedThisRound(game), persona, rng });
   const r = move && applyAction(game, { ...move, playerId: id });
-  return r && r.ok ? step(f, r.state) : null;
+  return r && r.ok ? step(f, handsMoved(r.state, run.kit)) : null;
 }
 
 /** Can this keepsake be used right now? */
@@ -166,7 +166,7 @@ export function yourMove(f: Fight, move: RoadMove): { ok: true; fight: Fight } |
   } else {
     const r = applyAction(f.game, { ...move, playerId: YOU_ID });
     if (!r.ok) return r;
-    next = step(f, r.state);
+    next = step(f, handsMoved(r.state, f.run.kit));
   }
   return { ok: true, fight: { ...next, run: { ...next.run, moves: [...f.run.moves, { at: f.run.steps, move }] } } };
 }
@@ -193,10 +193,19 @@ export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
   const toYou = after === 'nothing' ? 0 : now.reduce((n, b) => n + b.toYou, 0);
   // Life that finds no room is none; how much room there is depends on what the coin said.
   const room = max.you - (before.at(-1)?.you ?? from) + toYou;
+  const mended = Math.min(deeds.reduce((n, d) => n + (d.heal ?? 0), 0), room);
+  let left = mended;
+  const real = deeds.map((d): Deed => {
+    if (!d.heal) return d;
+    const { heal, ...rest } = d;
+    const some = Math.min(heal, left);
+    left -= some;
+    return some ? { ...rest, heal: some } : { ...rest, text: 'your life is full' };
+  });
   return {
-    toBoss: first.toBoss, toYou, mended: Math.min(deeds.reduce((n, d) => n + (d.heal ?? 0), 0), room),
+    toBoss: first.toBoss, toYou, mended,
     // Without a wound there is nothing to drain.
-    healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds, fierce: risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom),
+    healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds: real, fierce: risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom),
   };
 }
 /** How many candles are still to burn, if your life runs out. */

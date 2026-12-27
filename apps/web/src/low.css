@@ -121,7 +121,7 @@
   button.boss-tile { padding: 6px 2px; }
   button.boss-tile .cardwrap { zoom: 0.5; }
 
-  body.game-screen .parchment { border-width: 8px; padding: 6px 8px 2px; }
+  body.game-screen .parchment { --in-x: 8px; --in-b: 2px; border-width: 8px; padding: 6px var(--in-x) var(--in-b); }
   .hand.dock .cardbtn.legal { transform: translateY(-6px); }
   /* The buttons beside the results, or twelve players wouldn't fit. */
   .overlay-panel { flex-direction: row; justify-content: center; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 12px; }
@@ -221,3 +221,5 @@
   .actionbar .xpick-ctl .sb-btn { min-width: 36px; padding-inline: 2px; }
   .xpick-name { font-size: 13px; gap: 2px; }
 }
+/* The smallest phones on their side: what the points of the others are for is left out, or your own line would be below the edge (#36). */
+@media (max-height: 360px) and (orientation: landscape) { .summary tr:not(.mine) .chaos-cell small { display: none; } }

@@ -1,8 +1,9 @@
 // All achievements (D-131), from the home page: yours in colour, the others as if pressed into the parchment, with how far you are.
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { ACHIEVEMENTS, achieved, isHidden, wayTo } from '@wizard/game-engine';
 import type { Achievement } from '@wizard/game-engine';
-import { loadAchieved, past } from './achieved.ts';
+import { loadAchieved, past, tell, untold } from './achieved.ts';
+import { NewTag } from './modesign.tsx';
 import { Sprite, mix } from './art/Pixel.tsx';
 import { PALETTE } from './art/data.ts';
 import type { Grid } from './art/data.ts';
@@ -26,6 +27,9 @@ export function AchievementsPage({ onBack }: { onBack: () => void }) {
   useLongPage(onBack);
   const [[mine, before]] = useState(() => { const p = past(); return [loadAchieved(p), p] as const; });
   const have = new Set(achieved(mine));
+  /** From a game that you left: nobody has told you yet. */
+  const [fresh] = useState(() => new Set(untold()));
+  useEffect(() => tell(), []);
   return (
     <div className="setup setup-wide roomy achievements">
       <header className="setup-head">
@@ -41,7 +45,7 @@ export function AchievementsPage({ onBack }: { onBack: () => void }) {
             <li key={x.id} className={yours ? 'yours' : ''} data-id={x.id}>
               <Sign rows={SIGNS[hidden ? 'hidden' : x.id]} faded={!yours} />
               <div>
-                <h3>{hidden ? 'Still a secret' : x.name}{yours && <Sprite rows={TICK} className="tick" label="yours" />}</h3>
+                <h3>{hidden ? 'Still a secret' : x.name}{yours && <Sprite rows={TICK} className="tick" label="yours" />}{fresh.has(x.id) && <> <NewTag /></>}</h3>
                 <p>{say(hidden ? x.hint! : x.how)}</p>
                 {way && (
                   <p className="so-far">

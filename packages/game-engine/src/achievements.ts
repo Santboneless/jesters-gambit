@@ -35,23 +35,23 @@ type Text = { id: string; name: string; /** What it takes. */ how: string; /** H
 export const ACHIEVEMENTS = [
   { id: 'start', name: "Well, it's a start", how: 'Finish your first game.' },
   { id: 'win', name: 'The crown fits', how: 'Win a game.' },
-  { id: 'comeback', name: 'Never in doubt', how: 'Be last halfway through a game, or later, and still win it.' },
+  { id: 'comeback', name: 'Never in doubt', how: 'Play for yourself, 4 rounds or more. Be last halfway through or later, with nobody beside you, and still win. Not in Sealed Fate.' },
   { id: 'dice', name: 'Pure skill', how: 'Win a coin toss for first place.' },
   { id: 'hard', name: 'They did their best', how: 'Win against 3 or more bots, all of them hard.' },
   { id: 'clean', name: 'Word for word', how: 'Meet every single bid of a game with 4 rounds or more.' },
   { id: 'row', name: 'Ten out of ten', how: 'Meet 10 bids in a row, in one game or several.' },
   { id: 'zero', name: 'Nothing to see here', how: 'Bid 0 with 8 cards or more, and win no trick.' },
-  { id: 'five', name: 'Big words', how: 'Bid 5 or more, and be right.' },
+  { id: 'five', name: 'Big words', how: 'Bid 5 or more yourself, and be right.' },
   { id: 'all', name: 'The whole cake', how: 'Bid every trick of a round with 3 cards or more, and win them all.' },
   { id: 'only', name: 'Somebody has to', how: 'With 4 players or more, be the only one who meets their bid.' },
   { id: 'everyone', name: 'Group hug', how: 'With 4 players or more and 6 cards or more, everybody meets their bid.', hint: 'You can\'t do this one alone.' },
   { id: 'last', name: 'Saved for last', how: 'Meet your bid with the very last trick of a round with 5 cards or more.' },
-  { id: 'one', name: 'Small but mean', how: 'Win a trick with a 1.' },
+  { id: 'one', name: 'Small but mean', how: 'Win a trick with a 1, in any game but Sealed Fate.' },
   { id: 'served', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.' },
   { id: 'jester', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', hint: 'Too many hats, too little trick.' },
   { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
-  { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more and be rid of every one of them.' },
+  { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more, and end the round without a single one, not even a black one.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
   { id: 'nine', name: 'Nine down', how: 'Beat all nine bosses of story mode.' },
   { id: 'stars', name: 'Hardly a scratch', how: 'Beat a boss on Hard or Challenge with three stars.' },
@@ -64,8 +64,8 @@ export const ACHIEVEMENTS = [
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
   { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
-  { id: 'friends', name: 'Real people', how: 'Finish an online game with a friend at the table.' },
-  { id: 'rival', name: 'Still friends?', how: 'Win an online game with a friend at the table.' },
+  { id: 'friends', name: 'Real people', how: 'Finish an online game with other people.' },
+  { id: 'rival', name: 'Still friends?', how: 'Win an online game against other people.' },
 ] as const satisfies readonly Text[];
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id'];
 export type Achievement = Text & { id: AchievementId };
@@ -127,7 +127,6 @@ export function proven(past: Past): AchievementId[] {
     win: all.some((t) => t.wins > 0) || bosses.length > 0,
     clean: days.some((d) => d.rounds >= 4 && d.hits === d.rounds),
     row: stats.longestRow >= ROW,
-    five: all.some((t) => t.bids.some(([hits], bid) => bid >= 5 && hits > 0)),
     boss: bosses.length > 0,
     nine: NINE.every((b) => bosses.includes(b)),
     secret: bosses.includes(LAST),
@@ -218,10 +217,12 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
     for (const r of history) {
       if (r.chaos || !yours(r.round) || !met(r, you)) continue;
       const cards = cardsOf(r);
+      // What you said yourself counts, not what the double-edged sword made of it.
+      const own = r.originalBids?.[you] ?? r.bids[you]!;
       const others = view.players.filter((p) => p.id !== you);
       const right = others.filter((p) => met(r, p.id)).length;
-      add('zero', r.bids[you] === 0 && cards >= 8);
-      add('five', r.bids[you]! >= 5);
+      add('zero', own === 0 && r.bids[you] === 0 && cards >= 8);
+      add('five', own >= 5);
       add('all', r.bids[you] === cards && cards >= 3);
       add('only', seats >= 4 && right === 0);
       add('everyone', seats >= 4 && right === others.length && cards >= 6);

@@ -6,12 +6,14 @@ import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, Serv
 import { GameConnection, firstServer, loadName, loadSession, onNameSaved, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
 import { desktop, storage } from './platform.ts';
+import { anyUntold } from './newer.ts';
+import { NewTag } from './modesign.tsx';
 import { SEALED } from './modes.ts';
 import { GameFacts, GameLength, OptionFields, OptionsPanel, Problem, SealedOptions, activeOptions, problemOf } from './settings.tsx';
 import { LessonButton, WatchButton } from './watch.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
-import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
+import { BOT_PLAYING, BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { ChatButton, useChat } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
 import type { BotLevel, PlayedGame } from '@wizard/game-engine';
@@ -299,7 +301,7 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
   // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
   const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
   const seatTags = Object.fromEntries(
-    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
+    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, BOT_PLAYING]] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
   );
 
   const over = view?.phase === 'gameOver';
@@ -418,6 +420,8 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, onSet
   onServer: (s: GameServer | null, first?: ClientMessage) => void;
   onOpenTable: (name: string) => Promise<void>;
 }) {
+  /** An achievement from a game that you left: nobody has told you yet. */
+  const [fresh] = useState(anyUntold);
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
   useEffect(() => onNameSaved(setName), []);
@@ -567,7 +571,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, onSet
         </button>
         {!invited && <>
           <button className="rules-btn" onClick={() => (location.hash = 'achievements')}>
-            <Sprite rows={CUP_ICON} palette={ICON_COLOURS} size={26} smooth /> Achievements
+            <Sprite rows={CUP_ICON} palette={ICON_COLOURS} size={26} smooth /> Achievements{fresh && <> <NewTag /></>}
           </button>
           <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
             <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics

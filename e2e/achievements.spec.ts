@@ -245,3 +245,17 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     await expect(page.getByRole('button', { name: 'Play solo' }), by).toBeVisible();
   }
 });
+
+test('what a game brought that you left: the home page says so until you have looked (#36)', async ({ browser }) => {
+  const have = { start: 'g:you', zero: 'g:you' };
+  const ctx = await profile(browser, { 'jg-achievements': { have, modes: [] }, 'jg-told': ['start'] });
+  const page = await newPage(ctx);
+  await page.goto(server.url);
+  const door = page.getByRole('button', { name: /^Achievements/ });
+  await expect(door).toHaveText(/New$/);
+  await door.click();
+  await expect(page.locator('li[data-id="zero"] .new-tag')).toHaveText('New');
+  await expect(page.locator('.achievements .new-tag')).toHaveCount(1);
+  await page.getByRole('button', { name: 'Back' }).click();
+  await expect(door).toHaveText(/Achievements$/);
+});

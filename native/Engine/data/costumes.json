@@ -479,7 +479,7 @@
     "twists": [
      {
       "title": "Iron plates",
-      "text": "In every round the first 6 of your damage bounce off him."
+      "text": "In every round the first 6 of your damage bounce off him. What a missed bid costs him, he feels."
      }
     ],
     "bystanders": [
@@ -601,11 +601,11 @@
    "siren": {
     "name": "Baron Cling",
     "title": "the Magnet",
-    "strategy": "Do not lean on a single keepsake: it may just be stuck to him. He is drawn to the right bid, and seldom wrong.",
+    "strategy": "Do not lean on a single keepsake: it may just be stuck to him.",
     "twists": [
      {
       "title": "Attraction",
-      "text": "In every round he pulls one of your keepsakes out of your bag. You get it back when the round is over."
+      "text": "In every round he pulls one of your keepsakes out of your bag, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Full Basket, Second Candle or Giant's Thumb."
      }
     ],
     "slept": "was stuck to him in this round",

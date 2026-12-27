@@ -83,7 +83,7 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
 
     /// <summary>An example of a fight (Showcases.cs): with exactly these cards, and somebody else moves as it says.</summary>
     public static RoadFight Scene(Run run, Game game) => New(run, game.Players[0].Name) with { battle = null, Game = game };
-    public RoadFight Theirs(int seat, Move move) => Step(Game.Apply(seat, move));
+    public RoadFight Theirs(int seat, Move move) => Step(Game.Apply(seat, move).HandsMoved(Run.Kit));
     /// <summary>The fight with this as its table now.</summary>
     RoadFight Step(Game game) => this with {
         battle = null, Game = game, Run = Run with { Steps = Run.Steps + 1 },
@@ -106,7 +106,7 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
             // Dice from the run and the place in the fight: it makes no difference how often a bot is asked.
             uint seed = Run.Seed;
             foreach (char c in $"{Run.Bosses} {Place(Game)}") seed = Rng.Mix(seed, c);
-            return Bot.Choose(new View(Game, seat), level, new Rng(seed).Next, persona) is { } move ? Step(Game.Apply(seat, move)) : null;
+            return Bot.Choose(new View(Game, seat), level, new Rng(seed).Next, persona) is { } move ? Theirs(seat, move) : null;
         } catch (RuleException) { return null; }
     }
     /// <summary>The keepsake that sleeps in this round, if the boss sings.</summary>
@@ -135,7 +135,7 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
                 if (move.Type == "hourglass") next = next with { Used = [.. Used, ("hourglass", Game.Round)] };
                 break;
             }
-            default: next = Step(Game.Apply(0, move.In(Game) ?? throw new RuleException("that is not possible here"))); break;
+            default: next = Step(Game.Apply(0, move.In(Game) ?? throw new RuleException("that is not possible here")).HandsMoved(Run.Kit)); break;
         }
         return next with { battle = null, Run = next.Run with { Moves = [.. Run.Moves, new(Run.Steps, move)] } };
     }
@@ -177,8 +177,15 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         int toYou = after == Afterwards.Nothing ? 0 : now.Sum(b => b.ToYou);
         // Life that finds no room is none; how much room there is depends on what the coin said.
         int room = Battle.Max.You - (before.Length > 0 ? before[^1].You : Math.Min(Run.Life, Battle.Max.You)) + toYou;
+        int mended = Math.Min(deeds.Sum(d => d.Heal), room), left = mended;
+        for (int i = 0; i < deeds.Length; i++) {
+            if (deeds[i].Heal <= 0) continue;
+            int some = Math.Min(deeds[i].Heal, left);
+            left -= some;
+            deeds[i] = some > 0 ? deeds[i] with { Heal = some } : deeds[i] with { Heal = 0, Text = "your life is full" };
+        }
         // Without a wound there is nothing to drain.
-        return (now[0].ToBoss, toYou, Math.Min(deeds.Sum(d => d.Heal), room), after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, risen || round >= Boss.FierceFrom);
+        return (now[0].ToBoss, toYou, mended, after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, risen || round >= Boss.FierceFrom);
     }
     /// <summary>How many candles are still to burn, if your life runs out.</summary>
     public int CandlesLeft => Road.Many(Run.Kit, "candle") - Battle.Burnt;

@@ -12,6 +12,7 @@ import type { Daily } from './daily.ts';
 import { load, loadPlayed, loadWeeks, save, saveWeeks, today } from './dailysaves.ts';
 import { TipList, ruleBadges } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
+import { keptWords } from './kept.ts';
 import { desktop } from './platform.ts';
 import { linkFrom, shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
@@ -155,7 +156,7 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
         }),
         onRules: () => onRules('glance'),
         onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: counts ? 'Your game is kept. Next time it goes on right here.' : "This game doesn't count, and it can't be continued." }),
+        ...(over ? {} : { leaveMessage: counts ? keptWords('game') : "This game doesn't count, and it can't be continued." }),
         onOpenChange: setPaused,
         beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}

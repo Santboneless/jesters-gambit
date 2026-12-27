@@ -127,10 +127,16 @@ test('whoever has to call is offline: the others read what happens next', async 
 });
 
 test('whoever has to call is there but does nothing: one button for a bot, on the stage, and none hidden below it', async ({ browser }) => {
-  await tie(3, [0, 1]);
-  await sit(browser, 0);
+  process.env['IDLE_AFTER_MS'] = '1'; // the server inherits it: it counts real seconds, whatever the pages do
+  try { await tie(3, [0, 1]); } finally { delete process.env['IDLE_AFTER_MS']; }
+  const ana = await sit(browser, 0);
   const ben = await sit(browser, 1, 'reduce', SKIP); // half a minute goes by in a second
   const bot = ben.getByRole('button', { name: 'Let a bot play' });
   await expect(ben.locator('.coin-stage').getByRole('button', { name: 'Let a bot play' })).toBeVisible();
   await expect(bot).toHaveCount(1);
+  // Ana reads that it was not she who called (#36).
+  await expect(news(ana)).toHaveText('You call it: crown or cap?');
+  const said = expect(news(ana)).toHaveText(/^A bot calls for you(…|: (Crown|Cap)!)$/);
+  await bot.click();
+  await said;
 });

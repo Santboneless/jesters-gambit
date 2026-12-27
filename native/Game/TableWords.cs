@@ -438,6 +438,8 @@ public sealed partial class Table {
         float cell = Math.Max(1, MathF.Round(Math.Min(5, Math.Min(b.H * .33f, b.W * .27f) / Coin.Across) * d.K) / d.K), ground = b.B - 112 - 22 * cell;
         d.Clip(b);
         d.Glow(b.Cx, ground - 20 * cell, b.W * .5f, b.H * .62f, new Color(74, 49, 66, 200));
+        // Three teams or more: the lot has put some of them together, so everybody carries the sign of theirs.
+        bool signs = g.InTeams && duel.Players.Select(g.TeamOf).Distinct().Count() > 2;
         int score = g.InTeams ? g.TeamScores![g.TeamOf(duel.Players[0])] : g.Scores[duel.Players[0]];
         d.Text(fight is not null ? "A draw! The coin decides" : $"Tie for first: {score} points each", b.Cx, b.Y + 34, 32, Cream, .5f);
         var up = made is null ? null : fell ? made.Value.Result : app.Calm ? null : fall.Up(at);
@@ -448,20 +450,22 @@ public sealed partial class Table {
         if (made is null) coin.Show(b.Cx, ground, cell, null, app.Calm ? 0 : at); else coin.Show(b.Cx, ground, cell, app.Calm && !fell ? null : fall, app.Calm ? fell ? fall.Fallen + 5000 : 0 : at);
         d.Unclip();
 
-        string who = You(callers[0]), side = $"{made?.Result}";
+        bool bot = Replaced && callers[0] == me; // it has your seat (D-156)
+        string who = bot ? "A bot" : You(callers[0]), side = $"{made?.Result}";
         string Names(int[] seats) => string.Join(", ", seats.SkipLast(1).Select(You)) + (seats.Length > 1 ? " and " : "") + You(seats[^1]);
-        string news = made is not { } m ? g.Turn == me ? "You call it: crown or cap?" : $"{who} calls the coin…"
-            : !fell ? $"{who} {(callers[0] == me ? "call" : "calls")}: {m.Call}!"
+        string news = made is not { } m ? g.Turn == me && !bot ? "You call it: crown or cap?" : $"{who} calls the coin{(bot ? " for you" : "")}…"
+            : !fell ? $"{who} {(bot ? "calls for you" : callers[0] == me ? "call" : "calls")}: {m.Call}!"
             : last ? $"{side}! {Names(m.Left)} {(m.Left.Length > 1 || m.Left[0] == me ? "win" : "wins")} the {(fight is null ? "game" : "battle")}."
             : $"{side}! {(m.Out.Length > 3 ? $"{m.Out.Length} players" : Names(m.Out))} {(m.Out.Length > 1 || m.Out[0] == me ? "are" : "is")} out.";
         d.Text(news, b.Cx, b.B - 92, d.Fit(news, b.W - 40, 23), Cream, .5f);
-        if (made is null && g.Turn == me) {
+        if (made is null && g.Turn == me && !bot) {
             var f = new Flow { GapX = 14 };
             foreach (var one in (CoinSide[])[CoinSide.Crown, CoinSide.Cap]) Press(f, $"call:{one}", $"{one}", () => Mine(new Move.Call(one)), w: 156, h: 54, inside: (q, c) => { d.Put(Coin.Face(one), Box.Mid(q.X + 34, q.Cy, 40, 40)); d.Text($"{one}", q.X + 64, q.Cy, 22, c); });
             f.Draw(b.Cx, b.B - 66, 360);
         }
 
         void Half(int[] seats, CoinSide? face, float x) {
+            if (signs) seats = [.. seats.OrderBy(g.TeamOf)];
             bool near = up is not null && face == up, lost = fell && !near;
             bool many = seats.Length > 3;
             float row = many ? 25 : 34, size = (many ? 20 : 27) + (near && fell ? 4 : 0), bottom = ground + 12 * cell;
@@ -473,7 +477,14 @@ public sealed partial class Table {
                 for (int i = 0; i < seats.Length; i++) {
                     float cx = many ? x + (i % 2 == 0 ? -half / 4 : half / 4) : x, cy = bottom - (rows - (many ? i / 2 : i)) * row + row / 2 + 8, room = many ? half / 2 - 8 : half;
                     var name = You(seats[i]);
-                    float fit = d.Fit(name, room, size);
+                    float sign = signs ? size * 1.15f : 0, fit = d.Fit(name, room - sign, size);
+                    if (signs) {
+                        var team = Words.Teams[g.TeamOf(seats[i])];
+                        var chip = new Box(cx - (d.Width(name, fit) + sign) / 2, cy - size * .42f, size * .9f, size * .84f);
+                        d.Sheet(chip, team.Colour, 2, 0);
+                        d.Text(team.Name, chip.Cx, chip.Cy, size * .6f, White, .5f);
+                        cx += sign / 2;
+                    }
                     d.Text(name, cx, cy, fit, near && fell ? Gold : Cream, .5f);
                     if (lost) d.Fill(cx - d.Width(name, fit) / 2, cy, d.Width(name, fit), 2, Cream);
                 }
