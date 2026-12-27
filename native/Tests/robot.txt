@@ -673,7 +673,7 @@ click bind:rules
 key m
 click bind:power
 key F5
-click bind:keys
+click bind:menuKeys
 key 5
 wait 100
 shot s-settings-keys
@@ -811,3 +811,42 @@ key esc
 on SealedSetup
 key esc
 on Solo
+# Achievements: the page to its end, then the place in the Settings where card backs and tablecloths are chosen, and back again.
+until honours
+click honours
+wait 400
+on HonoursPage
+shot h-honours
+key end
+wait 600
+shot h-honours-end
+click covers
+until look:clockwork
+wait 400
+click covers:back
+hover back:crown
+shot h-card-backs
+click covers:cloth
+wait 200
+hover cloth:night
+shot h-tablecloths
+key esc
+wait 300
+on HonoursPage
+key esc
+# A daily deal to its end: what is new, the text to send, and the trick that decided it once more. (If none did, the text is copied again.)
+date 2026-12-26
+click daily
+play
+wait 2500
+shot h-daily-end
+click copy
+copied Jester's Gambit, 26 Dec
+click watch|copy
+wait 7500
+shot h-deciding-trick
+click close|copy
+wait 400
+click home
+wait 1200
+shot h-solo

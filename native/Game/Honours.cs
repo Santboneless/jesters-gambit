@@ -265,7 +265,8 @@ public static class Honours {
         if (!may || app.Ui.Top > 0) { if (note is { } n) note = n with { Since = Math.Max(n.Since, now - NoteMs + 1500) }; return; }
         if (note is null && waiting.Count == 0) return;
         var a = Achieved.Of(note?.Id ?? waiting.Peek());
-        float text = NoteW - 66, h = 38 + Math.Max(38, d.Height(a.Name, 19, text, 1.1f)) + 8;
+        var with = Achieved.Covers.FirstOrDefault(c => c.Achievement == a.Id) is { } c ? $"with a {KindName(c)}" : null;
+        float text = NoteW - 66, tall = d.Height(a.Name, 19, text, 1.1f) + (with is null ? 0 : 18), h = 38 + Math.Max(38, tall) + 8;
         Box At(bool left) => new(left ? 22 : d.W - 22 - NoteW, d.H - 24 - h, NoteW, h);
         bool Free(Box b) => !app.Ui.Things.Select(t => t.B).Concat(parts?.Select(p => p.B) ?? []).Any(t => Math.Min(t.R, b.R) - Math.Max(t.X, b.X) > -6 && Math.Min(t.B, b.B) - Math.Max(t.Y, b.Y) > -6);
         bool left = note?.Left ?? true;
@@ -280,8 +281,9 @@ public static class Honours {
         d.Text("New achievement", b.X + 14, b.Y + 18, 15, Crimson);
         d.Fill(b.X + 12, b.Y + 30, b.W - 24, 2, Edge);
         Sign(d, a.Id, new(b.X + 12, b.Y + 39, 36, 36));
-        float tall = d.Height(a.Name, 19, text, 1.1f);
-        d.Para(a.Name, b.X + 56, b.Y + 39 + Math.Max(0, (36 - tall) / 2), text, 19, Ink, 1.1f);
+        float y = b.Y + 39 + Math.Max(0, (36 - tall) / 2);
+        y += d.Para(a.Name, b.X + 56, y, text, 19, Ink, 1.1f);
+        if (with is not null) d.Text(with, b.X + 56, y + 9, 15, Muted);
     }
     static void Again(string id) { string[] rest = [id, .. waiting]; waiting.Clear(); foreach (var x in rest) waiting.Enqueue(x); }
 
