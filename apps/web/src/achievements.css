@@ -1,7 +1,10 @@
-/* Achievements (achievements.tsx, D-131). On the statistics page: a grid of plates, yours in colour, the others pressed into the parchment. */
-.achievements { display: grid; gap: var(--sp-3); }
-.achievements h2 { margin: 0; font-size: var(--fs-l); }
-.achievements h2 .muted { font-weight: 600; font-size: var(--fs-m); }
+/* Achievements (achievementspage.tsx, D-131): a grid of plates, yours in colour, the others pressed into the parchment. */
+.setup.achievements { gap: var(--sp-3); }
+.setup.achievements h1 { font-size: 34px; }
+.achievements .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-5); }
+.achievements .have { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
+.achievements .have .stats-bar { flex: 1; max-width: 320px; height: 16px; margin: 0; background: var(--paper-light); }
+.achievements .have .stats-bar > span { background: var(--gold); }
 .achievements ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--sp-2) var(--sp-3); }
 .achievements li {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 var(--sp-3); align-items: start;
@@ -26,7 +29,7 @@
 .new-achievements li { display: flex; align-items: center; gap: 10px; text-align: left; line-height: 1.15; }
 .new-achievements li > span { display: grid; }
 .new-achievements small { max-width: 17em; font-size: 16px; color: var(--muted); }
-/* Little room: the sign and the name; what it was for is on the statistics page. */
+/* Little room: the sign and the name; what it was for is on the page of the achievements. */
 @media (max-width: 640px), (max-height: 520px) {
   .new-achievements .sign { width: 27px; height: 27px; }
   .new-achievements small { display: none; }

@@ -97,17 +97,14 @@ writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(sh
 const sign = (rows) => ({ colours: Object.fromEntries([...new Set(rows.join(''))].filter((c) => PALETTE[c]).sort().map((c) => [c, PALETTE[c]])), rows });
 /** As they are; in Sealed Fate, seals are their place in the list of colours. */
 const example = ({ scene, beats, ...show }) => ('game' in scene ? { ...show, sealed: sealedScene(scene), beats: beats.map((b) => ('move' in b ? { ...b, move: sealedMove(b.move) } : b)) } : { ...show, scene, beats });
-// `yours`: the one that can be played as well. Until the browser's new menus are here (branch clear-menus) there is none, and what was taken over from them stays.
-const joined = 'YOURS' in engine;
-if (joined) writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: engine.YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
+// `yours`: the one that can be played as well.
+writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: engine.YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
 // Its words, and the signs of everything it has a tile for.
-if (joined) {
-  const { howToPlay, welcome } = await import('./words.mjs');
-  const guide = howToPlay();
-  const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
-  writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
-}
+const { howToPlay, welcome } = await import('./words.mjs');
+const guide = howToPlay();
+const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
+writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
 
-console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples${joined ? '' : '; the examples and How to play stay as they are until the new menus of the browser are here'}`);
+console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples`);

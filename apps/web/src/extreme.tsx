@@ -2,7 +2,7 @@
 // rooms (D-044, D-045). `ExtremeTable` only needs a view, so both use it.
 // Predict the tricks you'll win and their colours by taking seals; each trick you win lets you give
 // one back; seals left at the end of a round cost penalty points. Fewest points wins.
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
 import {
@@ -21,11 +21,13 @@ import {
   trickWinnerIndex,
 } from '@wizard/game-engine';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
-import { BOT_DELAY, MAX_NAME_LENGTH } from '@wizard/shared-types';
+import { BOT_DELAY, DEFAULT_SETTINGS, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { CardBack, PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
-import { WatchButton } from './watch.tsx';
+import { SEALED } from './modes.ts';
+import { GameFacts, SealedOptions } from './settings.tsx';
+import { LessonButton, WatchButton } from './watch.tsx';
 import { CoachWords, coachClass, coachShows, phoneHandBoost } from './table.tsx';
 import { Narrator } from './narrator.tsx';
 import { useTableKeys } from './tablekeys.ts';
@@ -48,7 +50,7 @@ import type { GameRecord } from './achievements.tsx';
 import { newGameId } from './stats.ts';
 import { SoloEmotes } from './soloemotes.tsx';
 
-const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'Crimson is always trump.'] };
+const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'No seal of a colour left? You take one from whoever has the most, and they get a white one, which fits any trick.', 'The doomsayer takes none, and gets fewer points the more black seals the others have.', 'Crimson is always trump.'] };
 
 const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
@@ -137,37 +139,37 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
     seats.splice(Math.floor(Math.random() * (bots + 1)), 0, me);
     onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? MAGICIAN_START_LOW : MAGICIAN_START) });
   };
-  const cfg = createExtremeConfig(bots + 1);
   useKeys({ Escape: onBack });
   return (
-    <div className="setup">
-      <h1>Sealed Fate <span className="tag">solo</span></h1>
-      <p className="muted">
-        Predict how many tricks you'll win <b>and in which colours</b> by taking seals. Every trick you win lets you give
-        back one seal of that trick's colour. Seals left at the end of a round cost points; <b>the fewest points win</b>.
-      </p>
-      <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><button className="try-lesson" onClick={() => onRules('tutorial', 'extreme')}>Try it with the Jester</button></div>
-      <label>
-        Your name
-        <input value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
-      </label>
-      <label>
-        Opponents
-        <select value={bots} onChange={(e) => setBots(Number(e.target.value))}>
-          {[2, 3, 4].map((n) => <option key={n} value={n}>{n} bots ({n + 1} players)</option>)}
-        </select>
-      </label>
-      <label className={`rule-toggle ${magician5 ? 'on' : ''}`}>
-        <input type="checkbox" checked={magician5} onChange={(e) => setMagician5(e.target.checked)} />
-        <span className="rule-text">
-          <b>Doomsayer starts at 5</b>
-          <span className="rule-desc">{magician5 ? 'Easier: the doomsayer scores 5 minus the black seals the others took.' : 'Standard: 7 minus the black seals the others took.'}</span>
-        </span>
-      </label>
-      <p className="muted">
-        {bots + 1} players: five colours of 1–{cfg.maxRank} ({SUIT_NAME[EXTREME_TRUMP]} is always trump), 15 cards each · {cfg.rounds} rounds
-      </p>
-      <div className="row">
+    <div className="setup setup-wide roomy game-setup">
+      <header className="setup-head">
+        <h1>Sealed Fate</h1>
+        <p className="muted">{SEALED.line}</p>
+      </header>
+      <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of="Sealed Fate">Play the lesson</LessonButton></div>
+      <div className="setup-cols">
+        <section className="setup-col" aria-labelledby="setup-players">
+          <h2 className="col-title" id="setup-players">Players</h2>
+          <div className="who">
+            <label>
+              Your name
+              <input value={name} maxLength={MAX_NAME_LENGTH} onChange={(e) => setName(e.target.value)} />
+            </label>
+            <label>
+              Opponents
+              <select value={bots} onChange={(e) => setBots(Number(e.target.value))}>
+                {[2, 3, 4].map((n) => <option key={n} value={n}>{n} bots</option>)}
+              </select>
+            </label>
+          </div>
+          <SealedOptions five={magician5} onChange={setMagician5} />
+        </section>
+        <section className="setup-col" aria-labelledby="setup-game">
+          <h2 className="col-title" id="setup-game">The game</h2>
+          <GameFacts playerCount={bots + 1} settings={{ ...DEFAULT_SETTINGS, game: 'extreme' }} />
+        </section>
+      </div>
+      <div className="row setup-actions">
         <button className="primary" onClick={start}>Start: you vs {bots} bots</button>
         <button className="rules-btn" onClick={() => onRules('extreme')}>How to play</button>
         <button onClick={onBack}>Back</button>

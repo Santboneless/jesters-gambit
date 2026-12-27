@@ -1,9 +1,8 @@
-// The solo page (D-158): story mode, the Road and free play, each with a picture; the daily deal, the weekly challenge and
-// Sealed Fate below them; and the additional modes for free play, each with an example to watch, a lesson and a way to
-// start it at once.
-import { useContext, useState } from 'react';
+// The solo page (D-158, D-172): story mode, the Road and free play, each with a picture; the daily deal, the weekly challenge
+// and Sealed Fate below them; and the additional modes for free play. Pointing at one of these says what it is (with a finger
+// its words are there from the start), and a click leads straight to setting up a game with it.
 import type { ReactNode } from 'react';
-import { MODE_LESSONS, bossById } from '@wizard/game-engine';
+import { bossById } from '@wizard/game-engine';
 import type { Card, KeepsakeId, ShowId } from '@wizard/game-engine';
 import { bossCard, storySoFar } from './story.ts';
 import { RoadPanel } from './roadpanel.tsx';
@@ -11,12 +10,12 @@ import { CardFan } from './cardfan.tsx';
 import { DailyPanel, WeeklyPanel } from './dailypanel.tsx';
 import { Thing } from './art/thing.tsx';
 import { inCostume, say } from './art/theme.ts';
-import { Modal } from './dialog.tsx';
 import { useKeys } from './keys.ts';
-import { TWISTS } from './modes.ts';
+import { SEALED, TWISTS } from './modes.ts';
 import type { Twist } from './modes.ts';
 import { ModeSign } from './modesign.tsx';
-import { Watch, WatchButton } from './watch.tsx';
+import { WithTip } from './ruletips.tsx';
+import { WatchButton } from './watch.tsx';
 import './solomenu.css';
 
 const FREE_CARDS: Card[] = [
@@ -37,19 +36,17 @@ function Scene({ id, show, of, name, children }: { id: string; show: ShowId; of:
   );
 }
 
-export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme, onTwist, onLesson, onBack }: {
+export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme, onTwist, onBack }: {
   onStory: () => void; onFree: () => void; onRoad: () => void; onDaily: () => void; onWeekly: () => void; onExtreme: () => void;
   /** Free play with this mode switched on. */
   onTwist: (t: Twist) => void;
-  onLesson: (lesson: string) => void;
   onBack: () => void;
 }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();
   const next = upNext && inCostume(upNext);
-  const [open, setOpen] = useState<Twist | null>(null);
   useKeys({ Escape: onBack });
   return (
-    <div className="setup setup-wide solo-menu">
+    <div className="setup setup-wide roomy solo-menu">
       <header className="setup-head">
         <h1>Solo</h1>
         <p className="muted">You against computer players, whenever you like.</p>
@@ -74,38 +71,21 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
         <WeeklyPanel onPlay={onWeekly} />
         <section className="panel choice solo-small" aria-labelledby="solo-extreme">
           <header><ModeSign id="extreme" /><h2 id="solo-extreme">Sealed Fate</h2><WatchButton id="extreme" of="Sealed Fate" /></header>
-          <p>A game of its own: seals instead of bids, and the fewest points win.</p>
+          <p>{SEALED.line}</p>
           <button onClick={onExtreme}>Play Sealed Fate</button>
         </section>
       </div>
       <section className="twists" aria-labelledby="solo-twists">
         <h2 id="solo-twists">Free play with a twist</h2>
-        <ul>
+        <ul data-tips="">
           {TWISTS.map((t) => (
-            <li key={t.id}><button className="twist" aria-haspopup="dialog" onClick={() => setOpen(t)}><ModeSign id={t.id} /><span>{t.short}</span></button></li>
+            <li key={t.id}><WithTip tips={[{ title: t.name, points: [], more: <p>{say(t.line)}</p> }]}>
+              <button className="twist" aria-label={t.name} aria-description={say(t.line)} onClick={() => onTwist(t)}><ModeSign id={t.id} /><b>{t.name.split(' ').map((w, i) => <span key={w}>{i > 0 && ' '}<i>{w}</i></span>)}</b><span className="twist-line">{say(t.line)}</span></button>
+            </WithTip></li>
           ))}
         </ul>
       </section>
       <div className="row setup-actions"><button onClick={onBack}>Back</button></div>
-      {open && <TwistCard twist={open} onPlay={() => onTwist(open)} onLesson={onLesson} onClose={() => setOpen(null)} />}
     </div>
-  );
-}
-
-/** One additional mode: what it does, and three ways to get to know it. */
-function TwistCard({ twist, onPlay, onLesson, onClose }: { twist: Twist; onPlay: () => void; onLesson: (lesson: string) => void; onClose: () => void }) {
-  const watch = useContext(Watch);
-  const lesson = MODE_LESSONS.find((l) => l.mode === twist.id)!;
-  return (
-    <Modal className="twist-card" labelledBy="twist-name" onClose={onClose}>
-      <header><ModeSign id={twist.id} /><h2 id="twist-name">{twist.name}</h2></header>
-      <p>{say(twist.line)}</p>
-      <div className="twist-ways">
-        <button className="primary" data-autofocus onClick={() => { onClose(); watch(twist.id); }}>Watch an example</button>
-        <button onClick={() => { onClose(); onLesson(lesson.id); }}>Try it with the Jester</button>
-        <button onClick={onPlay}>Set up a game with it</button>
-      </div>
-      <button className="link" onClick={onClose}>Close</button>
-    </Modal>
   );
 }

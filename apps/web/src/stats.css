@@ -23,3 +23,5 @@
   .stats-tiles .muted { font-size: 16px; line-height: 1.2; }
   .stats-table th, .stats-table td { padding: 5px 8px; }
 }
+/* At the other end of the row, far from Back. */
+.stats-page .from-zero { margin-left: auto; }

@@ -12,6 +12,7 @@ import { say } from './art/theme.ts';
 import { Modal } from './dialog.tsx';
 import { play } from './fx/audio.ts';
 import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
 import { Tip, WithTip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -80,6 +81,7 @@ export function Powers({ kit, game, names, canUse, left, onUse, onOpen }: {
   onUse: (id: KeepsakeId, choice: PowerChoice) => void; onOpen: (open: boolean) => void;
 }) {
   const [asks, setAsks] = useState<KeepsakeId | null>(null);
+  const { aria } = useShortcuts();
   const powers = [...new Set(kit)].filter(isPower).map((id) => keepsake(id, howMany(kit, id)));
   useEffect(() => { onOpen(!!asks); }, [asks]); // eslint-disable-line react-hooks/exhaustive-deps
   // The table has moved on under the open dialog (another window played): there is nothing to ask any more.
@@ -89,11 +91,11 @@ export function Powers({ kit, game, names, canUse, left, onUse, onOpen }: {
   return (
     <div className="powers" role="group" aria-label="What you can use" data-tips="">
       {powers.map((k, i) => (
-        <WithTip key={k.id} tips={[tipOf(k, howMany(kit, k.id))]}><button data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} aria-description={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
+        <WithTip key={k.id} tips={[tipOf(k, howMany(kit, k.id))]}><button data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} aria-description={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? aria('power') : {})}
           aria-label={`${say(k.name)}${left(k.id) ? '' : ', used'}`} onClick={() => { play('select'); if (k.needs) setAsks(k.id); else use(k.id, {}); }}>
           <span className="tile"><Thing id={k.id} /><Many n={left(k.id)} /></span>
           <span className="power-name">{say(k.name)}</span>
-          {i === 0 && <KeyCap>P</KeyCap>}
+          {i === 0 && <KeyCap of="power" />}
         </button></WithTip>
       ))}
       {asks && <Ask what={keepsake(asks)} game={game} names={names} onDone={(c) => use(asks, c)} onClose={() => setAsks(null)} />}

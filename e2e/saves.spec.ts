@@ -40,7 +40,8 @@ const DAMAGED = [
 const PAGES = (page: Page): [hash: string, sign: Locator][] => [
   ['', page.getByRole('button', { name: 'Play solo' })],
   ['#solo', page.getByRole('heading', { name: /^Daily deal/ })],
-  ['#stats', page.getByRole('heading', { name: /^Achievements/ })],
+  ['#stats', page.getByRole('heading', { name: 'Statistics' })],
+  ['#achievements', page.locator('.achievements li').first()],
   ['#story', page.locator('.boss-tile').first()],
   ['#daily', page.locator('.round')],
   ['#weekly', page.locator('.round')],
@@ -113,9 +114,9 @@ const OLD = {
   'jg-road': { run: null, best: { bosses: 4, damage: 512 }, last: { bosses: 2, damage: 180, began: 5 } },
 };
 for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
-  test(`Solo and the statistics at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
+  test(`Solo, the statistics and the achievements at ${width} x ${height}: Back is in sight without scrolling`, { tag: '@quick' }, async ({ browser }) => {
     const page = await openPage(browser, OLD, width, height);
-    for (const hash of ['#solo', '#stats']) {
+    for (const hash of ['#solo', '#stats', '#achievements']) {
       await page.goto(`${server.url}/${hash}`);
       await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
     }
@@ -124,6 +125,12 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     await page.goto(`${server.url}/#solo`);
     await expect(page.getByText('Best (Medium): 4 of 9 bosses')).toBeVisible();
     for (const name of ['Continue the story', 'Set up a game', 'Set out', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    // The week with the longest name, for somebody with a streak.
+    await page.clock.setFixedTime(new Date(2027, 1, 24, 21, 0));
+    await page.addInitScript(() => localStorage.setItem('jg-daily-played', '{"2026-11-02":5,"2027-02-21":3}'));
+    await page.reload();
+    await expect(page.getByText('Half-blind bidding and the double-edged sword')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
 

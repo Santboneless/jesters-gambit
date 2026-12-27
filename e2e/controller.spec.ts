@@ -114,16 +114,17 @@ test('controller alone: from the title page through the setup, a bid and a card 
   // The setup: a list changes with left and right, a field to type in holds nobody, a circle is ticked.
   const start = page.getByRole('button', { name: /^Start: you vs/ });
   await expect(start).toBeFocused();
+  // (The list stands beside the name now, not below it: up goes to the name, and right from there to the list, D-172.)
   const bots = page.getByLabel('Opponents');
-  for (let i = 0; i < 12 && !(await bots.evaluate((e) => e === document.activeElement)); i++) await press(page, 'up');
+  const name = page.getByLabel('Your name');
+  for (let i = 0; i < 12 && !(await name.evaluate((e) => e === document.activeElement)); i++) await press(page, 'up');
+  await expect(name).toBeFocused();
+  await press(page, 'dright'); // out of the field, not through its letters
   await expect(bots).toBeFocused();
   await press(page, 'dleft');
   await expect(bots).toHaveValue('2');
   await press(page, 'up');
-  await expect(page.getByLabel('Your name')).toBeFocused();
-  await press(page, 'dright'); // out of the field, not through its letters
-  await expect(page.getByLabel('Your name')).not.toBeFocused();
-  await bots.focus();
+  await expect(bots).toBeFocused();
   await press(page, 'down');
   await press(page, 'bottom');
   await expect(page.getByRole('radio').first()).toBeChecked();
@@ -170,7 +171,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await press(page, 'right');
   await expect(page.locator('.tip-pop')).toHaveCount(0);
   await press(page, 'select');
-  await expect(dialog.getByRole('heading', { name: 'Controller' })).toBeVisible();
+  await expect(dialog.getByRole('tab', { name: 'Controller' })).toHaveAttribute('aria-selected', 'true'); // a page of Settings (D-170)
   await press(page, 'start');
   await expect(dialog).toHaveCount(0);
 
@@ -290,7 +291,7 @@ test('controller: who plays the music in the Clockwork Court (D-125)', async ({ 
   await expect(page.locator('.sound-panel')).toHaveCount(0);
 });
 
-test('controller: options, numbers, sound and the long page of rules', async ({ browser }) => {
+test('controller: options, numbers, sound and the long page of How to play', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 390, height: 844 } });
   await page.goto(`${server.url}/#free`);
   await wake(page);
@@ -389,7 +390,7 @@ test('controller: the weekly challenge, from the solo page over its rules to the
   await press(page, 'down');
   await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
   await press(page, 'dright');
-  await expect(page.getByRole('button', { name: /^This week's challenge/ })).toBeFocused();
+  await expect(page.getByRole('button', { name: /^Play this week's challenge/ })).toBeFocused();
   await press(page, 'bottom');
   await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
   await press(page, 'bottom');

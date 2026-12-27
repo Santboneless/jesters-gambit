@@ -80,10 +80,11 @@ test('the stylesheets of all other pages change nothing at the table', { tag: '@
   expect(await changes(page)).toEqual([]);
 });
 
-const guide = async (p: Page) => { await p.getByRole('button', { name: /How to play/ }).first().click(); await p.locator('.guide').waitFor(); };
+const guide = async (p: Page) => { await p.getByRole('button', { name: /How to play/ }).first().click(); await p.locator('.how').waitFor(); };
+const settings = async (p: Page) => { await p.getByRole('button', { name: 'Settings', exact: true }).click(); await p.locator('.prefs').waitFor(); };
 for (const [name, hash, there] of [
   ['the home page', ''], ['How to play', '', guide], ['Solo', '#solo'], ['the set-up page', '#free'], ['the story', '#story'],
-  ['the statistics', '#stats'], ['ranked play', '#ranked'], ['the Road', '#road'], ['Sealed Fate', '#extreme'],
+  ['the statistics', '#stats'], ['the achievements', '#achievements'], ['Settings', '', settings], ['ranked play', '#ranked'], ['the Road', '#road'], ['Sealed Fate', '#extreme'],
 ] as [string, string, ((p: Page) => Promise<void>)?][]) {
   test(`nor on ${name}`, async ({ browser }) => {
     await profile(browser);

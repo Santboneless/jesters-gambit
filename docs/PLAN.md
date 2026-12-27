@@ -25,7 +25,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, and online with friends in the browser. Missing: chat, emotes and ranked play online (NEW-14) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (26 December): **clearer menus, settings, a new How to play** on `clear-menus`; **the table and its tips** on `fix-table-layout`. **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (27 December): **the testers' first repairs** (#38), **the table and its tips** (#41), **clearer menus, settings, a new How to play** (#42), and **the C# version with all that is new** on `native-road`, which has the other three in it. **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 

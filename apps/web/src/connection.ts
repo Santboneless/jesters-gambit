@@ -41,7 +41,16 @@ export function seatElsewhere(): StoredSession | null {
   return seat && /^[A-Z0-9]{4}$/.test(room) && room !== seat.code ? seat : null;
 }
 export const loadName = (): string => storage.get(NAME_KEY) ?? '';
-export const saveName = (name: string): void => storage.set(NAME_KEY, name);
+export const saveName = (name: string): void => {
+  storage.set(NAME_KEY, name);
+  window.dispatchEvent(new Event(NAME_KEY));
+};
+/** It was changed in Settings, which lie over a page that shows it as well. */
+export const onNameSaved = (then: (name: string) => void): (() => void) => {
+  const tell = () => then(loadName());
+  window.addEventListener(NAME_KEY, tell);
+  return () => window.removeEventListener(NAME_KEY, tell);
+};
 
 // ---- which game server ---------------------------------------------------------------------------
 /** A game server: its address, and the start of the links that lead friends to it. `own`: it runs in this program. */

@@ -62,8 +62,7 @@ async function create(page: Page, name: string): Promise<string> {
 }
 async function startWithBots(page: Page, extreme = false): Promise<void> {
   if (extreme) {
-    await page.getByText('Additional game modes and options').click();
-    await page.getByText('Sealed Fate (3–5 players)').click();
+    await page.getByRole('radio', { name: 'Sealed Fate' }).click();
   }
   for (const n of [2, 3]) {
     await page.getByRole('button', { name: 'Add medium bot' }).click();

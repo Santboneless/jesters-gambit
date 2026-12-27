@@ -7,7 +7,7 @@ import type { Daily } from '../apps/web/src/daily.ts';
 import { MIXES, mixOf, mixTitle, newWeekly } from '../apps/web/src/weekly.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { SKIP, installSpeed } from './speed.ts';
+import { SKIP, installSpeed, setSpeed } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -67,10 +67,10 @@ async function autoplay(page: Page, untilRound = 99) {
 }
 
 test('from the panel with the keyboard, over a reload to the end: it counts once, and a missed week is no matter', async ({ browser }) => {
-  const monday = weekWith('side bets and sword');
+  const monday = weekWith('side bets and the double-edged sword');
   const page = await openPage(browser, evening(monday, 3));
   await page.goto(`${server.url}/#solo`);
-  await expect(panel(page)).toContainText('This week: Side bets and sword.');
+  await expect(panel(page)).toContainText('This week: Side bets and the double-edged sword.');
   const weekly = panel(page).getByRole('button').last(); // (the one before it shows the odd rules as an example, D-158)
   await expect(weekly).toHaveText("Play this week's");
   for (let i = 0; i < 2; i++) await page.keyboard.press('ArrowDown');
@@ -106,7 +106,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   await expect(rules(page)).toBeHidden();
 
   await autoplay(page);
-  await expect(text(page)).toHaveText(/^Jester's Gambit, \d+ .*to \d+ \w+\sSide bets and sword\s-?\d+ points?, (1st|2nd|3rd|4th) of 4\s[✅❌]{5} \d of 5 bids$/u, { timeout: 90_000 });
+  await expect(text(page)).toHaveText(/^Jester's Gambit, \d+ .*to \d+ \w+\sSide bets and the double-edged sword\s-?\d+ points?, (1st|2nd|3rd|4th) of 4\s[✅❌]{5} \d of 5 bids$/u, { timeout: 90_000 });
   const sent = (await text(page).textContent())!;
   const { moves, result } = (await weeks(page))[monday]!;
   expect(sent).toContain(`${result!.points} point`);
@@ -122,7 +122,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
   expect(await weeks(page)).toEqual(before);
   expect(await page.evaluate(() => [localStorage.getItem('jg-daily-4'), localStorage.getItem('jg-daily-played')])).toEqual([null, null]);
   await page.goto(`${server.url}/#solo`);
-  await expect(weekly).toHaveAccessibleName(new RegExp(`^This week: ${result!.points} points?, \\d of 5 bids$`));
+  await expect(weekly).toHaveAccessibleName(new RegExp(`^Week: ${result!.points} points?, \\d of 5 bids$`));
   await expect(page.getByRole('button', { name: "Play today's deal" })).toBeVisible();
   await weekly.click();
   await expect(text(page)).toHaveText(sent);
@@ -137,7 +137,7 @@ test('from the panel with the keyboard, over a reload to the end: it counts once
 });
 
 test('Sunday midnight in the middle of a game: it is finished first, then the new week with its own rules', async ({ browser }) => {
-  const monday = weekWith('chaos');
+  const monday = weekWith('absolute chaos');
   const page = await openPage(browser, evening(monday, 6));
   await page.goto(`${server.url}/#weekly`);
   await go(page).click();
@@ -146,10 +146,10 @@ test('Sunday midnight in the middle of a game: it is finished first, then the ne
   await page.clock.setFixedTime(evening(monday, 7));
   await page.goto(`${server.url}/#solo`);
   await page.reload();
-  await expect(panel(page)).toContainText('Last week, still open: Chaos.');
+  await expect(panel(page)).toContainText('Last week, still open: Absolute chaos.');
   await panel(page).getByRole('button', { name: 'Weekly: go on' }).click();
   await autoplay(page);
-  await expect(text(page)).toContainText('Chaos', { timeout: 60_000 });
+  await expect(text(page)).toContainText('Absolute chaos', { timeout: 60_000 });
   await page.getByRole('button', { name: "This week's challenge" }).click();
   await expect(rules(page)).toContainText('Big deck');
   await go(page).click();
@@ -185,13 +185,47 @@ test('a week that was won brings its achievement, once', async ({ browser }) => 
   expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have['odd'])).toBe(`weekly-${monday}`);
 });
 
+test('a page that stays open over midnight names the new deal and the new week, and so do last week\'s results (#33)', async ({ browser }) => {
+  const monday = weekWith('half-blind bidding and side bets');
+  const page = await openPage(browser, evening(monday, 6));
+  await page.goto(`${server.url}/#solo`);
+  const day = page.locator('.daily-date');
+  const sunday = (await day.textContent())!;
+  await expect(panel(page)).toContainText('This week: Half-blind bidding and side bets.');
+  // The clock alone: nobody touches the page.
+  await page.clock.setFixedTime(evening(monday, 7));
+  await expect(panel(page)).toContainText('This week: Absolute chaos.', { timeout: 10_000 });
+  await expect(day).not.toHaveText(sunday);
+  // The button is called what is written on it, and more.
+  await expect(panel(page).getByRole('button', { name: /^Play/ })).toHaveAccessibleName("Play this week's challenge: absolute chaos");
+  await expect(panel(page).getByRole('button', { name: /^Play/ })).toHaveText("Play this week's");
+  // Coming back to the tab is enough; nobody waits for the next look at the clock.
+  await setSpeed(page, 1);
+  await page.clock.setFixedTime(evening(monday, 14));
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')));
+  await expect(panel(page)).toContainText('This week: Big deck.', { timeout: 3000 });
+
+  // The results of a game that was finished on Sunday.
+  const { monday: won, saved } = oneCardLeft();
+  const late = await openPage(browser, evening(won, 6));
+  await late.addInitScript((game) => { if (!localStorage.getItem('jg-weekly')) localStorage.setItem('jg-weekly', game); }, saved);
+  await late.goto(`${server.url}/#weekly`);
+  await late.locator('.cardbtn.legal').click();
+  await expect(late.getByRole('button', { name: 'Back to Solo' })).toBeVisible({ timeout: 30_000 });
+  const next = late.getByRole('button', { name: "This week's challenge" });
+  await expect(next).toHaveCount(0);
+  await late.clock.setFixedTime(evening(won, 7));
+  await next.click();
+  await expect(rules(late)).toBeVisible();
+});
+
 for (const look of ['medieval', 'clockwork']) {
   test(`with a finger on phones, and in low windows: panel, rules and button are in reach (${look})`, look === 'medieval' ? { tag: '@quick' } : {}, async ({ browser }) => {
-    const longest = weekWith('six colours and sword');
+    const longest = weekWith('six colours and the double-edged sword');
     for (const [width, height] of [[320, 568], [390, 844], [667, 331], [844, 390]] as const) {
       const page = await openPage(browser, evening(longest, 0), { viewport: { width, height }, hasTouch: true }, look);
       await page.goto(`${server.url}/#solo`);
-      const weekly = page.getByRole('button', { name: /^This week's challenge/ });
+      const weekly = page.getByRole('button', { name: /^Play this week's challenge/ });
       await weekly.scrollIntoViewIfNeeded();
       const box = (await weekly.boundingBox())!;
       expect(box.x + box.width).toBeLessThanOrEqual(width);

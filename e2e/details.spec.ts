@@ -164,19 +164,21 @@ test('the lobby: "I\'m ready" can be read, and the host is told when it is up to
   }
 });
 
-test('the Theme dialog: it opens at its top, and the arrows go to the other theme first', async ({ browser }) => {
+test('the look, in Settings: it opens at its top, and the arrows go to the other theme first', async ({ browser }) => {
   for (const size of [[844, 390], [320, 568], [1366, 768], [2560, 1440]] as const) for (const look of LOOKS) {
     const page = await openPage(browser, size, { look });
     await page.goto(server.url);
-    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'Look' }).click();
     await expect(dialog.locator('.look .cardwrap')).toHaveCount(6);
     await shot(page, `theme-${look}-${size[0]}`);
     await expect(dialog.getByRole('heading', { name: 'Theme' })).toBeInViewport({ ratio: 1 });
-    expect(await dialog.evaluate((e) => e.scrollTop), `${look} ${size}`).toBe(0);
-    if (size[0] > 320) await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+    expect(await dialog.locator('.prefs-page').evaluate((e) => e.scrollTop), `${look} ${size}`).toBe(0);
+    await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
     if (size[0] < 1000) continue;
-    await page.keyboard.press(look === 'medieval' ? 'ArrowRight' : 'ArrowLeft');
+    await page.keyboard.press('ArrowRight'); // from the name of the page to the themes
+    if (!await dialog.locator('.look:not(.on)').evaluate((e) => e === document.activeElement)) await page.keyboard.press(look === 'medieval' ? 'ArrowRight' : 'ArrowLeft');
     await expect(dialog.locator('.look:not(.on)')).toBeFocused();
     await page.keyboard.press('ArrowDown');
     // Down from the themes come the card backs (D-133); "Done" is in sight all the time.
@@ -225,7 +227,7 @@ test('side bets: the bids say what they are waiting for', async ({ browser }) =>
 test('a large screen: the menus grow, and Rules and Menu keep their place with teams', async ({ browser }) => {
   for (const look of LOOKS) {
     const page = await openPage(browser, [2560, 1440], { look });
-    for (const [where, name] of [['', 'home'], ['#solo', 'solo'], ['#free', 'free'], ['#story', 'story'], ['#stats', 'stats']] as const) {
+    for (const [where, name] of [['', 'home'], ['#solo', 'solo'], ['#free', 'free'], ['#story', 'story'], ['#stats', 'stats'], ['#achievements', 'achievements']] as const) {
       await page.goto('about:blank');
       await page.goto(`${server.url}/${where}`);
       await expect(page.locator('.screen button').first()).toBeVisible();
@@ -278,15 +280,12 @@ test('320 px: nothing is wider than its place on the home page, in the story and
     expect.soft(await page.locator('button.level').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), 'story').toEqual([]);
     await page.goto(server.url);
     await page.getByRole('button', { name: 'How to play' }).click();
-    await expect(page.locator('#rules-big .rules-table')).toBeAttached();
-    expect.soft(await sticksOut(page, '#rules-big .rules-table', '.guide-main'), 'big tables').toEqual([]);
-    await page.locator('#rules-big .rules-table').scrollIntoViewIfNeeded();
-    await shot(page, `narrow-table-${look}`);
-    // Every chapter's name comes up in the bar once; the longest is what matters.
-    await page.locator('.guide-list').evaluate((e) => { e.lastChild!.textContent = 'Colours, creatures and special cards'; });
-    await shot(page, `narrow-bar-${look}`);
-    expect.soft(await page.locator('.guide-bar button').evaluateAll((els) => els.filter((e) => !e.matches('.guide-list') && e.scrollWidth > e.clientWidth).map((e) => e.textContent)), 'the bar').toEqual([]);
-    expect.soft(await sticksOut(page, '.guide-bar button:not(.guide-list)', 'button'), 'the bar').toEqual([]);
+    await expect(page.locator('#how-glance table')).toBeAttached();
+    expect.soft(await sticksOut(page, '.how :is(.how-steps li, .how-tile, .glance > div, .glance table)', '.how'), 'the page').toEqual([]);
+    expect.soft(await sticksOut(page, '.how button', 'button'), 'its buttons').toEqual([]);
+    expect.soft(await sticksOut(page, '.how-tile button', '.how-tile'), 'its tiles').toEqual([]);
+    await page.locator('#how-glance table').scrollIntoViewIfNeeded();
+    await shot(page, `narrow-glance-${look}`);
     expect.soft(await wide(page)).toBe(0);
   }
 });
@@ -297,11 +296,11 @@ test('the keyboard goes on where it was after "How to play", and an arrow to the
   const guide = page.getByRole('button', { name: 'How to play' });
   await guide.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.rules.guide')).toBeVisible();
+  await expect(page.locator('.how')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(guide).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Theme' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Achievements' })).toBeFocused();
   // The story with only the first boss open: nothing lies to the right of it.
   await page.goto(`${server.url}/#story`);
   const first = page.locator('.boss-tile').first();

@@ -20,21 +20,12 @@ function Four({ lit }: { lit: Side }) {
     </svg>
   );
 }
-/** A controller, 24 x 24. */
-export function PadIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="26" height="26" shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M5 5h14v1h2v2h1v4h1v6h-1v1h-3v-1h-1v-1h-1v-1H7v1H6v1H5v1H2v-1H1v-6h1V8h1V6h2zM7 8v2H5v2h2v2h2v-2h2v-2H9V8zM16 8v2h2V8zM14 11v2h2v-2z" fill="currentColor" fillRule="evenodd" />
-    </svg>
-  );
-}
-
 /** On a button, in place of its key: the controller's button that presses it. */
 export function PadButton({ name }: { name: string }) {
   return <kbd className="keycap for-pad" aria-hidden="true">{name}</kbd>;
 }
 
-/** The list of all of them (the game's Menu, How to play). */
+/** The list of all of them (Settings). */
 export function ControllerList() {
   const rows: [ReactNode, string][] = [
     ['D-pad or left stick', 'Choose'],

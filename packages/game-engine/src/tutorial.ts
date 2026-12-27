@@ -474,11 +474,11 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       pip({ play: 'H5' }), kay({ play: 'H12' }),
       { you: { play: 'N1' }, say: 'And then me. I promise to lose.', show: true },
       pip({ play: 'C3' }), kay({ play: 'C11' }),
-      { say: '1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind, side bets, the sword or chaos.', next: 'Got it' },
+      { say: '1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind bidding, side bets, the sword or chaos.', next: 'Got it' },
     ],
   },
   {
-    id: 'big', mode: 'big', title: 'Big tables', about: 'Seven players, two more colours, and cards above the Dragon',
+    id: 'big', mode: 'big', title: 'Big table', about: 'Seven players, two more colours, and cards above the Dragon',
     scene: { players: [...PLAYERS, ADA, { id: 'gus', name: 'Gus' }, { id: 'wanda', name: 'Wanda' }, { id: 'ivo', name: 'Ivo' }], dealer: 0, rules: { extraSuits: ['white', 'black'], cardsPerColour: 15 }, turnUp: 'W8',
       hands: { you: ['B15', 'B3'], pip: ['B6', 'H10'], kay: ['B9', 'D3'], ada: ['B13', 'C5'], gus: ['B2', 'H1'], wanda: ['H14', 'W4'], ivo: ['B11', 'S7'] },
       bids: [0, 0, 1, 0, 1, 0, 1], plays: ['B6', 'B9'] },

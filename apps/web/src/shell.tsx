@@ -25,6 +25,7 @@ import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
 import { setMusicScene } from './fx/audio.ts';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { reducedMotion } from './art/motion.ts';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
@@ -293,7 +294,7 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
     let left = (chips[i - 1] ?? chip).offsetLeft - pad;
     if (chip.offsetLeft + chip.offsetWidth - left > el.clientWidth) left = chip.offsetLeft - pad;
     left = Math.min(left, el.scrollWidth - el.clientWidth);
-    el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [strip, activeId]);
 }
 

@@ -1,41 +1,169 @@
-// Game settings for the setup screens (solo and the online lobby).
-// On show: the base game, in a few lines. Behind the "Additional game modes and options" button: the modes, big tables
-// (7–12 players), deck and length, changes to the base rules, and Sealed Fate. Read-only without onChange.
+// What is chosen before a game, alone (solo.tsx) and in the online lobby (online.tsx).
+// On show: how long it takes and what is on the table, as values. Behind the "Additional game modes and options" button:
+// the modes, deck and length, and changes to the base rules. Read-only without onChange.
+//
+// Whatever is changed, nothing on the page moves (D-172): every box has the same form, says always the same sentence, and
+// what it means now stands below it in one line, "Off" or "On" with a few values. What can't be played is said in one place only,
+// beside the Start button (`Problem`).
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
 import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
+import type { GameConfig } from '@wizard/game-engine';
 import { chosenRounds, deckOptions, gameLengths, gameMinutes } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
-import type { ModeId } from '@wizard/game-engine';
 import { fromController } from './keys.ts';
 import { say } from './art/theme.ts';
 import { ModeSign } from './modesign.tsx';
-import { TWISTS } from './modes.ts';
-import { WatchButton } from './watch.tsx';
+import { SEALED, TWISTS, twist } from './modes.ts';
+import type { Twist } from './modes.ts';
+import { LessonButton, WatchButton } from './watch.tsx';
 
 type Props = {
   settings: GameSettings;
   /** Omitted: read-only (a player who isn't the host). */
-  onChange?: (patch: Partial<GameSettings>) => void;
+  onChange?: ((patch: Partial<GameSettings>) => void) | undefined;
 };
+type Count = { playerCount: number };
 
-/** `mode`: one of the modes that have a sign and an example (D-158). */
-function RuleToggle({ mode, ...props }: { mode?: ModeId; checked: boolean; disabled: boolean; onChange: (v: boolean) => void; title: string; on: string; off: string }) {
-  const row = (
-    <label className={`rule-toggle ${props.checked ? 'on' : ''}`}>
-      <input type="checkbox" checked={props.checked} disabled={props.disabled} onChange={(e) => props.onChange(e.target.checked)} />
-      {mode && <ModeSign id={mode} />}
-      <span className="rule-text">
-        <b>{say(props.title)}</b>
-        <span className="rule-desc">{say(props.checked ? props.on : props.off)}</span>
-      </span>
-    </label>
+// ---- the game these settings make ------------------------------------------------------------------------
+/** Everything the engine needs. Throws if there is no such game. */
+export function configOf(s: GameSettings, playerCount: number, firstDealer = 0): GameConfig {
+  return createConfig({
+    playerCount,
+    ...(playerCount === 12 ? { preset: s.preset } : {}),
+    forbidBidSumEqualsHandSize: s.forbidBidSumEqualsHandSize,
+    trumpRule: s.trumpRule,
+    mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
+    colourAfterWizardLead: s.colourAfterWizardLead,
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, playerCount) }),
+    modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild },
+    firstDealer,
+  });
+}
+const orNull = <T,>(make: () => T): T | null => { try { return make(); } catch { return null; } };
+/** How many rounds this deck allows. */
+const limitsOf = (s: GameSettings, playerCount: number) => orNull(() => roundLimits({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }) }));
+
+/** Why this can't be played, in one sentence; null: it can. */
+export function problemOf(s: GameSettings, playerCount: number): string | null {
+  if (playerCount < 3) return 'A game needs at least 3 players.';
+  if (s.game === 'extreme') return playerCount > 5 ? 'Sealed Fate is for 3 to 5 players.' : null;
+  if (s.teams && playerCount % 2) return `Teams need an even number of players, not ${playerCount}.`;
+  const most = limitsOf(s, playerCount)?.most;
+  if (most && s.rounds !== null && s.rounds > most) return `This deck is enough for ${most} rounds at most.`;
+  try { configOf(s, playerCount); } catch (e) { return `This can't be played: ${(e as Error).message}.`; }
+  return null;
+}
+/** The one place where that is said. It is always there, so that nothing moves when it has something to say. */
+export const Problem = ({ children }: { children: ReactNode }) => <p className="setup-problem" role="status">{children}</p>;
+
+/** A rough length, to the nearest 5 minutes. */
+const minutes = (players: number, rounds: number): number => Math.max(5, Math.round(gameMinutes(players, rounds) / 5) * 5);
+/** "15 rounds · about 35 min"; in narrow windows always on two lines. */
+const Length = ({ rounds, more }: { rounds: number; more: string }) => <span className="length-desc"><span>{rounds} {rounds === 1 ? 'round' : 'rounds'}</span><span className="mid"> · </span><span>{more}</span></span>;
+
+/** Sealed Fate by the number of players, as in the engine's createExtremeConfig: that would bring the whole game to the first page (D-107). */
+const SEALED_TABLE: Partial<Record<number, { rounds: number; maxRank: number }>> = { 3: { rounds: 6, maxRank: 9 }, 4: { rounds: 4, maxRank: 12 }, 5: { rounds: 5, maxRank: 15 } };
+
+/** A full or a short game (NEW-9), on show in every setup screen. A number typed in under "Rounds" wins; then neither is on. */
+export function GameLength({ settings: s, onChange, playerCount }: Props & Count) {
+  const name = useId();
+  const extreme = s.game === 'extreme';
+  const lengths = extreme ? null : orNull(() => gameLengths(s, playerCount));
+  return (
+    <div className="game-length"><div className="length-ways" role="radiogroup" aria-label="Length">
+      {([['Full game', false, extreme ? SEALED_TABLE[playerCount]?.rounds : lengths?.full], ['Short game', true, lengths?.short]] as const).map(([label, short, rounds]) => {
+        const on = extreme ? !short : s.rounds === null && s.short === short;
+        return (
+          <label key={label} className={`chip ${on ? 'on' : ''}`}>
+            <input type="radio" name={name} checked={on} disabled={!onChange || extreme || (short && lengths !== null && lengths.short === lengths.full)} onChange={() => onChange?.({ short, rounds: null })} />
+            <span><b>{label}</b>{rounds ? <Length rounds={rounds} more={extreme ? '15 cards each' : `about ${minutes(playerCount, rounds)} min`} /> : <span className="length-desc"><span>–</span><span className="mid"> </span><span>–</span></span>}</span>
+          </label>
+        );
+      })}
+    </div></div>
   );
-  return mode ? <div className="mode-row">{row}<WatchButton id={mode} of={props.title} /></div> : row;
 }
 
+/** What lies on the table with these settings: always the same six values, in the same places. */
+export function GameFacts({ playerCount, settings: s }: Count & { settings: GameSettings }) {
+  let facts: [name: string, value: string | number][];
+  if (s.game === 'extreme') {
+    const c = SEALED_TABLE[playerCount];
+    facts = [['Rounds', c?.rounds ?? '–'], ['Cards each', 15], ['Cards', c ? 5 * c.maxRank : '–'], ['Colours', c ? `5, from 1 to ${c.maxRank}` : 5], ['Trump', 'Crimson'], ['Points', 'fewest win']];
+  } else {
+    const c = orNull(() => configOf({ ...s, teams: false }, playerCount));
+    facts = [
+      ['Rounds', c?.rounds ?? '–'],
+      ['Time', c ? `about ${minutes(playerCount, c.rounds)} min` : '–'],
+      ['Cards', c?.deckSize ?? '–'],
+      ['Colours', c ? `${4 + (c.deck.extraSuits?.length ?? 0)}, from 1 to ${c.deck.maxRank}` : '–'],
+      [say('Sorcerers'), c?.deck.wizards ?? '–'],
+      [say('Jesters'), c?.deck.jesters ?? '–'],
+    ];
+  }
+  return <dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
+}
+
+// ---- the boxes -------------------------------------------------------------------------------------------
+/** A box to tick, always in the same form: its name, what it is, and then what it means now. Room for all of it is there from the start. */
+export function OptionBox({ title, what, on, off = '', checked, onChange, mode, big = false }: {
+  title: string; what: string;
+  /** What it means now: a few words after "On", and after "Off" where the game does something else instead. */
+  on: string; off?: string;
+  checked: boolean;
+  /** Missing: it can't be changed (here, or now). */
+  onChange?: ((v: boolean) => void) | undefined;
+  /** One of the modes: with its sign, its example and its lesson (D-158). */
+  mode?: Twist['id'];
+  /** The one mode a game is being set up with. */
+  big?: boolean;
+}) {
+  const now = checked ? on : off;
+  return (
+    <div className={`opt ${mode ? 'opt-mode' : ''} ${big ? 'opt-big' : ''} ${checked ? 'on' : ''}`} data-option={title}>
+      <label className="rule-toggle">
+        <input type="checkbox" checked={checked} disabled={!onChange} onChange={(e) => onChange?.(e.target.checked)} />
+        {mode && <ModeSign id={mode} />}
+        <span className="rule-text">
+          <b>{say(title)}</b>
+          <span className="rule-desc">{say(what)}</span>
+          <span className="rule-now"><b>{checked ? 'On' : 'Off'}</b>{now && ` · ${now}`}</span>
+        </span>
+      </label>
+      {mode && (
+        <div className="opt-ways">
+          <WatchButton id={mode} of={title}>{big ? 'Watch an example' : 'Watch'}</WatchButton>
+          <LessonButton id={mode} of={title}>{big ? 'Play the lesson' : 'Lesson'}</LessonButton>
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** All there is to choose for Sealed Fate. */
+export const SealedOptions = ({ five, onChange }: { five: boolean; onChange?: ((v: boolean) => void) | undefined }) => (
+  <OptionBox title="Doomsayer starts at 5" what="Fewer penalty points for the doomsayer, so more players will want to be the one." on="5 points" off="7 points" checked={five} onChange={onChange} />
+);
+
+/** What switches a mode on. The big table isn't a rule but a number of players. */
+const KEY = { wheel: 'wild', halfblind: 'halfBlind', sidebets: 'sideBets', chaos: 'chaos', sword: 'doubleEdge', teams: 'teams' } as const;
+/** `onPlayers`: alone you choose how many play; in a room it is who comes. */
+export function ModeBox({ id, settings: s, onChange, onPlayers, playerCount, big = false }: Props & Count & { id: Twist['id']; onPlayers?: ((n: number) => void) | undefined; big?: boolean }) {
+  const t = twist(id)!;
+  const same = { mode: id, title: t.name, what: t.line, on: t.on(playerCount), big };
+  if (id === 'big') return <OptionBox {...same} off={onPlayers ? '3 to 6 players' : 'needs 7 players'} checked={playerCount > 6} onChange={onPlayers && ((v) => onPlayers(v ? t.seats! : 4))} />;
+  const key = KEY[id];
+  return <OptionBox {...same} checked={s[key]} onChange={onChange && ((v) => onChange({ [key]: v }))} />;
+}
+
+/** A line with something to choose, always in the same form: its name, the field, and what is possible. */
+function OptionRow({ label, note, children }: { label: string; note: string; children: (id: string) => ReactNode }) {
+  const id = useId();
+  return <div className="opt-row"><label htmlFor={id}>{label}</label>{children(id)}<span className="muted">{note}</span></div>;
+}
 /** A number to type in; empty means the usual one. Too low becomes the lowest, too high the highest (D-103). */
-function NumberField({ label, value, usual, normal, least, most, disabled, onChange }: { label: string; value: number | null; usual: string; /** The usual one as a number. */ normal: number; least: number; most: number; disabled: boolean; onChange: (n: number | null) => void }) {
+function NumberField({ id, value, usual, normal, least, most, disabled, onChange }: { id: string; value: number | null; usual: string; /** The usual one as a number. */ normal: number; least: number; most: number; disabled: boolean; onChange: (n: number | null) => void }) {
   const [text, setText] = useState(value === null ? '' : String(value));
   useEffect(() => setText(value === null ? '' : String(value)), [value]);
   const done = () => {
@@ -51,300 +179,96 @@ function NumberField({ label, value, usual, normal, least, most, disabled, onCha
     onChange(n === normal ? null : n);
   };
   return (
-    <label className="deck-row">
-      <span className="deck-label">{label}</span>
-      <input className="number-field" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={text} placeholder={usual} disabled={disabled}
-        onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/\D/g, ''))} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); step(e); }} />
-      <span className="muted small">{least} to {most}</span>
-    </label>
+    <input id={id} className="number-field" type="text" inputMode="numeric" autoComplete="off" maxLength={3} value={text} placeholder={usual} disabled={disabled}
+      onFocus={(e) => e.target.select()} onChange={(e) => setText(e.target.value.replace(/\D/g, ''))} onBlur={done} onKeyDown={(e) => { if (e.key === 'Enter') done(); step(e); }} />
   );
 }
 
-/** The base game in three lines: all the main part of a setup screen says about the rules (D-077). */
-export function BaseRules({ children }: { children?: ReactNode }) {
-  return (
-    <div className="base-rules">
-      <ul>
-        <li><b>Bid</b> how many tricks you will win. Exactly right: 20 + 10 per trick. Wrong: −10 for each trick you were off.</li>
-        <li><b>Follow</b> the colour that was led, or play trump. {say('Sorcerers and Jesters are always allowed.')}</li>
-        <li><b>No trump</b> turned up? Then the colour that was led is the one to beat, trick by trick.</li>
-      </ul>
-      {children}
-    </div>
-  );
-}
+/** The four base rules a table may play differently. All off is our game. */
+const VARIANTS: readonly { title: string; what: string; on: string; off: string; is: (s: GameSettings) => boolean; set: (v: boolean) => Partial<GameSettings> }[] = [
+  { title: 'The dealer picks trump', what: 'When a Sorcerer is turned up, the dealer chooses the trump colour.', on: 'the dealer chooses', off: 'no trump in that round', is: (s) => s.trumpRule === 'standard', set: (v) => ({ trumpRule: v ? 'standard' : 'leadEachTrick' }) },
+  { title: "Trump only when you can't follow", what: 'Whoever has the colour that was led may not play trump.', on: 'follow first', off: 'trump at any time', is: (s) => !s.mayTrumpInsteadOfFollowing, set: (v) => ({ mayTrumpInsteadOfFollowing: !v }) },
+  { title: 'Any card after a Sorcerer', what: 'When a Sorcerer opens a trick, nobody has to follow a colour.', on: 'everybody is free', off: 'the first colour counts', is: (s) => !s.colourAfterWizardLead, set: (v) => ({ colourAfterWizardLead: !v }) },
+  { title: "Bids can't add up", what: 'The last bidder may not make the bids add up to the number of cards.', on: 'somebody always misses', off: 'every bid is allowed', is: (s) => s.forbidBidSumEqualsHandSize, set: (v) => ({ forbidBidSumEqualsHandSize: v }) },
+];
 
-/** The four base rules a table may play differently: all off in our game, each says what it changes. */
-function RuleVariants({ settings: s, onChange }: Props) {
-  const ro = !onChange;
-  return (
-    <fieldset className="rule-choice modifiers">
-      <legend>Change a base rule</legend>
-      <RuleToggle
-        title="The dealer picks trump"
-        checked={s.trumpRule === 'standard'}
-        disabled={ro}
-        onChange={(v) => onChange?.({ trumpRule: v ? 'standard' : 'leadEachTrick' })}
-        on="When a Sorcerer is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump."
-        off="When a Sorcerer is turned up, the dealer chooses the trump colour."
-      />
-      <RuleToggle
-        title="Trump only when you can't follow"
-        checked={!s.mayTrumpInsteadOfFollowing}
-        disabled={ro}
-        onChange={(v) => onChange?.({ mayTrumpInsteadOfFollowing: !v })}
-        on="If you have the colour that was led, you must play it (or a Sorcerer or Jester). Trump is only allowed when you don't."
-        off="No trumping while you still have the colour that was led."
-      />
-      <RuleToggle
-        title="Any card after a Sorcerer"
-        checked={!s.colourAfterWizardLead}
-        disabled={ro}
-        onChange={(v) => onChange?.({ colourAfterWizardLead: !v })}
-        on="When a trick opens with a Sorcerer, everyone after it may play any card. (After a Jester, the first colour still counts.)"
-        off="When a trick opens with a Sorcerer, nobody has to follow a colour."
-      />
-      <RuleToggle
-        title="Bids can't add up"
-        checked={s.forbidBidSumEqualsHandSize}
-        disabled={ro}
-        onChange={(v) => onChange?.({ forbidBidSumEqualsHandSize: v })}
-        on="The last bidder may not make the bids add up to the number of cards, so someone is sure to miss."
-        off="The last bidder may not make the bids add up to the number of cards."
-      />
-    </fieldset>
-  );
-}
-
-/** Names of the additional modes and options that are switched on (shown on the closed panel). */
+/** Names of the additional modes and options that are switched on. */
 export function activeOptions(s: GameSettings, playerCount: number): string[] {
-  if (s.game === 'extreme') return ['Sealed Fate'];
+  if (s.game === 'extreme') return [SEALED.name];
   return [
-    playerCount > 6 && `${playerCount} players`,
-    s.wild && "Jester's wheel",
-    s.halfBlind && 'Half-blind',
-    s.teams && 'Teams',
-    s.sideBets && 'Side bets',
-    s.doubleEdge && 'Double-edged sword',
-    s.chaos && 'Chaos',
+    ...TWISTS.filter((t) => (t.id === 'big' ? playerCount > 6 : s[KEY[t.id]])).map((t) => t.name),
     s.extraColours > 0 && (s.extraColours === 1 ? 'Pearl' : 'Pearl & Onyx'),
     s.cardsPerColour !== null && `${s.cardsPerColour} per colour`,
     s.rounds !== null && `${s.rounds} rounds`,
-    s.trumpRule === 'standard' && 'Dealer picks trump',
-    !s.mayTrumpInsteadOfFollowing && "Trump only when you can't follow",
-    !s.colourAfterWizardLead && say('Any card after a Sorcerer'),
-    s.forbidBidSumEqualsHandSize && "Bids can't add up",
+    ...VARIANTS.map((v) => v.is(s) && say(v.title)),
   ].filter((x): x is string => typeof x === 'string');
 }
 
 /**
- * The "Additional game modes and options" button and what it hides. Closed at first unless something
- * in it is already on (so nobody plays a rule they can't see).
+ * The "Additional game modes and options" button and what it hides. Closed at first unless something in it is already on
+ * (so nobody plays a rule they can't see); `seen`: that one stands above, where it is seen.
  */
-export function OptionsPanel({ active, forceOpen = false, onRules, children }: {
-  active: string[];
-  forceOpen?: boolean;
-  /** Opens the rules guide; called with 'options' for the page on the modes and options. */
-  onRules?: (page?: 'options') => void;
-  children: ReactNode;
-}) {
+export function OptionsPanel({ active, seen, forceOpen = false, children }: { active: string[]; seen?: string | undefined; forceOpen?: boolean; children: ReactNode }) {
   const [userOpen, setUserOpen] = useState<boolean | null>(null);
-  const open = forceOpen || (userOpen ?? active.length > 0);
+  const [atFirst] = useState(() => active.some((name) => name !== seen));
+  const open = forceOpen || (userOpen ?? (atFirst || (!seen && active.length > 0)));
   const id = useId();
   return (
     <section className={`experimental ${open ? 'open' : ''}`}>
       <button className="exp-toggle" aria-expanded={open} aria-controls={id} disabled={forceOpen} onClick={() => setUserOpen(!open)}>
         <span className="exp-arrow" aria-hidden="true">{open ? '▾' : '▸'}</span>
         Additional game modes and options
-        {active.length > 0 && <span className="exp-count">{active.length} on</span>}
+        <span className={`exp-count ${active.length ? '' : 'none'}`}>{active.length} on</span>
       </button>
-      {!open && active.length > 0 && <p className="exp-summary">{active.join(' · ')}</p>}
-      {!open && active.length === 0 && <p className="exp-signs" aria-hidden="true">{TWISTS.map((t) => <ModeSign key={t.id} id={t.id} />)}<ModeSign id="extreme" /></p>}
-      {open && (
-        <div className="exp-body" id={id}>
-          <p className="muted small">
-            Everything here is off unless you tick it, and it can be combined.
-            {onRules && <> <button className="link" onClick={() => onRules('options')}>What they all do, with examples</button></>}
-          </p>
-          {children}
-        </div>
-      )}
+      {!open && <p className="exp-summary">{active.length > 0 ? active.join(' · ') : <span className="exp-signs" aria-hidden="true">{TWISTS.map((t) => <ModeSign key={t.id} id={t.id} />)}</span>}</p>}
+      {open && <div className="exp-body" id={id}>{children}</div>}
     </section>
   );
 }
 
-const DECKS = [
-  ['balanced', 'Balanced', '4 suits of 1–27, 6 Sorcerers, 6 Jesters'],
-  ['proportional', 'More specials', '4 suits of 1–26, 8 Sorcerers, 8 Jesters'],
-  ['conservative', 'Fewer specials', '4 suits of 1–28, 4 Sorcerers, 4 Jesters'],
-] as const;
-
-/** The game modes, deck and length, and changes to the base rules (inside the OptionsPanel). */
-export function OptionFields({ settings: s, onChange, playerCount }: Props & { playerCount: number }) {
-  const ro = !onChange;
-  const set = (patch: Partial<GameSettings>) => onChange?.(patch);
-  // How many rounds the chosen deck allows (for the "Rounds" choice).
-  let limits: { standard: number; most: number } | null = null;
-  let ranks = 13;
-  try {
-    limits = roundLimits({
-      playerCount,
-      ...(playerCount === 12 ? { preset: s.preset } : {}),
-      ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
-    });
-    ranks = createConfig({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: null, rounds: null }) }).deck.maxRank;
-  } catch {
-    /* not a valid game yet (e.g. too few players) */
-  }
+/** The game modes, deck and length, and changes to the base rules (inside the OptionsPanel). `without`: this mode stands above already. */
+export function OptionFields({ settings: s, onChange, onPlayers, playerCount, without }: Props & Count & { onPlayers?: ((n: number) => void) | undefined; without?: Twist['id'] | undefined }) {
+  const limits = limitsOf(s, playerCount);
+  const ranks = orNull(() => createConfig({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: null, rounds: null }) }).deck.maxRank);
+  const same = { settings: s, onChange, onPlayers, playerCount };
   return (
     <>
-      <fieldset className="rule-choice modifiers">
+      <fieldset className="opts">
         <legend>Game modes</legend>
-        <RuleToggle
-          title="The Jester's wheel"
-          mode="wheel"
-          checked={s.wild}
-          disabled={ro}
-          onChange={(v) => set({ wild: v })}
-          on="From round 2, every round has one special rule, drawn when the cards are dealt: half-blind, side bets, the double-edged sword, chaos, or double points. A good way to try them all."
-          off="A different special rule every round. Start here to try them all in one game."
-        />
-        <RuleToggle
-          title="Half-blind bidding"
-          mode="halfblind"
-          checked={s.halfBlind}
-          disabled={ro}
-          onChange={(v) => set({ halfBlind: v })}
-          on="While bidding, half your cards (rounded down, at most 3) lie face down for you, but everyone else can see them, and you see theirs. All cards turn over once the last bid is in."
-          off="Bid with half your hand face down, while the others see it."
-        />
-        <RuleToggle
-          title="Teams"
-          mode="teams"
-          checked={s.teams}
-          disabled={ro}
-          onChange={(v) => set({ teams: v })}
-          on={`You play with the player sitting opposite you (seat 1 with seat ${Math.max(2, Math.floor(playerCount / 2) + 1)}, …). Everyone still bids and scores alone; the team with the highest total wins.${playerCount % 2 ? ` Needs an even number of players (now ${playerCount}).` : ''}`}
-          off="Partners sit opposite each other; the team total wins. Even player counts."
-        />
-        <RuleToggle
-          title="Side bets"
-          mode="sidebets"
-          checked={s.sideBets}
-          disabled={ro}
-          onChange={(v) => set({ sideBets: v })}
-          on="With your bid you may also bet how many tricks one other player wins. It stays secret until the round ends. Right: +10. Wrong: −10."
-          off="With your bid, secretly bet on another player's tricks."
-        />
-        <RuleToggle
-          title="Double-edged sword"
-          mode="sword"
-          checked={s.doubleEdge}
-          disabled={ro}
-          onChange={(v) => set({ doubleEdge: v })}
-          on="From round 3, after the bids each player, last bidder first, may change one other player's bid by any amount, which changes their own bid by twice as much in the same direction (or decline). No bid may go below 0 or above the cards in hand."
-          off="From round 3, change someone's bid by k and your own by 2k."
-        />
-        {s.doubleEdge && (
-          <RuleToggle
-            title="… each player at most once per round"
-            checked={s.doubleEdgeOnce}
-            disabled={ro}
-            onChange={(v) => set({ doubleEdgeOnce: v })}
-            on="A player whose bid was changed can't be targeted again this round."
-            off="A player can be targeted any number of times."
-          />
-        )}
-        <RuleToggle
-          title="Absolute chaos"
-          mode="chaos"
-          checked={s.chaos}
-          disabled={ro}
-          onChange={(v) => set({ chaos: v })}
-          on="After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards for their bid. Exact: both of you score. Too few tricks: the bidder loses points. Too many: the player holding the cards loses points."
-          off="After the bids, every hand (and its bid) passes to the left."
-        />
+        {TWISTS.filter((t) => t.id !== without).map((t) => <ModeBox key={t.id} id={t.id} {...same} />)}
+        <OptionBox title="Sword: only once each" what="With the double-edged sword: nobody's bid may be changed twice in a round." on="once per player" off="as often as they like"
+          checked={s.doubleEdgeOnce} onChange={s.doubleEdge && onChange ? (v) => onChange({ doubleEdgeOnce: v }) : undefined} />
       </fieldset>
-      <fieldset className="rule-choice modifiers deck-options">
+      <fieldset className="opts">
+        <legend>Change a base rule</legend>
+        {VARIANTS.map(({ is, set, ...v }) => <OptionBox key={v.title} {...v} checked={is(s)} onChange={onChange && ((to) => onChange(set(to)))} />)}
+      </fieldset>
+      <fieldset className="opts opt-rows">
         <legend>Deck and length</legend>
-        <div className="deck-row" role="radiogroup" aria-label="Extra colours">
-          <span className="deck-label">Extra colours</span>
-          {['None', '+ Pearl (white)', '+ Pearl & Onyx (black)'].map((label, n) => (
-            <label key={n} className={`chip ${s.extraColours === n ? 'on' : ''}`}>
-              <input type="radio" name="extra-colours" checked={s.extraColours === n} disabled={ro} onChange={() => set({ extraColours: n })} />
-              {label}
-            </label>
-          ))}
-        </div>
-        <NumberField label="Cards per colour" value={s.cardsPerColour} usual="Standard" normal={ranks} least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={ro}
-          onChange={(n) => set({ cardsPerColour: n })} />
-        <NumberField label="Rounds" value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `Standard (${limits?.standard ?? '–'})`} normal={limits?.standard ?? 1} least={1} most={limits?.most ?? 1} disabled={ro || !limits}
-          onChange={(n) => set(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
+        <OptionRow label="Extra colours" note="up to 2">
+          {(id) => (
+            <select id={id} value={s.extraColours} disabled={!onChange} onChange={(e) => onChange?.({ extraColours: Number(e.target.value) })}>
+              {['None', 'Pearl', 'Pearl & Onyx'].map((name, n) => <option key={name} value={n}>{name}</option>)}
+            </select>
+          )}
+        </OptionRow>
+        <OptionRow label="Cards per colour" note={`${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`}>
+          {(id) => <NumberField id={id} value={s.cardsPerColour} usual={`Usual${ranks ? ` (${ranks})` : ''}`} normal={ranks ?? 13} least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={!onChange} onChange={(n) => onChange?.({ cardsPerColour: n })} />}
+        </OptionRow>
+        <OptionRow label="Rounds" note={`1 to ${limits?.most ?? '–'}`}>
+          {(id) => (
+            <NumberField id={id} value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `Usual${limits ? ` (${limits.standard})` : ''}`} normal={limits?.standard ?? 1} least={1} most={limits?.most ?? 1} disabled={!onChange || !limits}
+              onChange={(n) => onChange?.(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
+          )}
+        </OptionRow>
+        <OptionRow label="Special cards" note="12 players">
+          {(id) => (
+            <select id={id} value={playerCount === 12 ? s.preset : 'balanced'} disabled={!onChange || playerCount !== 12} onChange={(e) => onChange?.({ preset: e.target.value as GameSettings['preset'] })}>
+              {([['balanced', 'Usual (6 and 6)'], ['proportional', 'More (8 and 8)'], ['conservative', 'Fewer (4 and 4)']] as const).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+            </select>
+          )}
+        </OptionRow>
       </fieldset>
-      {playerCount === 12 && (
-        <fieldset className="rule-choice">
-          <legend>12-player deck (pick one)</legend>
-          {DECKS.map(([value, title, desc]) => (
-            <label key={value} className={`rule-toggle ${s.preset === value ? 'on' : ''}`}>
-              <input type="radio" name="deck-preset" value={value} checked={s.preset === value} disabled={ro} onChange={() => set({ preset: value })} />
-              <span className="rule-text">
-                <b>{title}</b>
-                <span className="rule-desc">{say(desc)}</span>
-              </span>
-            </label>
-          ))}
-        </fieldset>
-      )}
-      <RuleVariants settings={s} {...(onChange ? { onChange } : {})} />
     </>
   );
-}
-
-/** A rough length, to the nearest 5 minutes. */
-function minutes(players: number, rounds: number): number {
-  return Math.max(5, Math.round(gameMinutes(players, rounds) / 5) * 5);
-}
-
-/** Full or short game (NEW-9), on show in every setup screen. A number typed in under "Rounds" wins; then neither is on. */
-export function GameLength({ settings: s, onChange, playerCount }: Props & { playerCount: number }) {
-  const name = useId();
-  let lengths: { full: number; short: number } | null = null;
-  try {
-    lengths = gameLengths(s, playerCount);
-  } catch {
-    /* not a game yet (e.g. too few players): the choice is there, without its numbers */
-  }
-  if (lengths && lengths.short === lengths.full) return null; // a tiny deck: there is nothing to choose
-  return (
-    <div className="deck-row game-length" role="radiogroup" aria-label="Length">
-      {([['Full game', false, lengths?.full], ['Short game', true, lengths?.short]] as const).map(([label, short, rounds]) => {
-        const on = s.rounds === null && s.short === short;
-        return (
-          <label key={label} className={`chip ${on ? 'on' : ''}`}>
-            <input type="radio" name={name} checked={on} disabled={!onChange} onChange={() => onChange?.({ short, rounds: null })} />
-            <span><b>{label}</b>{rounds !== undefined && <span className="length-desc"> {rounds} rounds, about&nbsp;{minutes(playerCount, rounds)}&nbsp;min</span>}</span>
-          </label>
-        );
-      })}
-    </div>
-  );
-}
-
-/** One line under the settings: the deck and the number of rounds these settings give. */
-export function DeckInfo({ playerCount, settings: s }: { playerCount: number; settings: GameSettings }) {
-  try {
-    const cfg = createConfig({
-      playerCount,
-      ...(playerCount === 12 ? { preset: s.preset } : {}),
-      ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, playerCount) }),
-    });
-    const colours = 4 + (cfg.deck.extraSuits?.length ?? 0);
-    return (
-      <p className="muted">
-        {playerCount} players: {cfg.deckSize}-card deck ({colours} colours of 1–{cfg.deck.maxRank}, {say(`${cfg.deck.wizards} Sorcerers, ${cfg.deck.jesters} Jesters`)}) · {cfg.rounds} rounds, about {minutes(playerCount, cfg.rounds)} minutes{cfg.mode === 'expanded' ? ' · big-table deck' : ''}
-      </p>
-    );
-  } catch (e) {
-    return <p className="muted">{playerCount < 3 ? 'Games need at least 3 players.' : (e as Error).message}</p>;
-  }
 }

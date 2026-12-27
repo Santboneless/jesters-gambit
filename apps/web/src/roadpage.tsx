@@ -18,10 +18,11 @@ import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { ConfirmDialog } from './dialog.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
 import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
 import { bossCard } from './story.ts';
 import { Spoken } from './spoken.tsx';
 import { LEVEL_NAME } from './levelname.ts';
@@ -82,7 +83,8 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     saveRuns(next);
     setSaved(next);
   };
-  useKeys({ Escape: () => (fight ? false : back()), r: () => (canStartOver ? setAsking(true) : false) });
+  const { aria } = useShortcuts();
+  useKeys({ Escape: () => (fight ? false : back()), again: () => (canStartOver ? setAsking(true) : false) });
 
   /** Played further in another window: that is how the run stands. True if this table is not up to date. */
   const catchUp = (f: Fight): boolean => {
@@ -177,8 +179,8 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
 
   if (!fight) {
     if (!run) return <Start saved={saved} note={note} onStart={begin} onBack={onBack} />;
-    const more = begun(run) ? <button onClick={() => setAsking(true)} aria-keyshortcuts="R">Start over<KeyCap>R</KeyCap></button> : null;
-    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} level={run.level} />} confirmLabel={OVER.label} confirmKey="r" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
+    const more = begun(run) ? <button onClick={() => setAsking(true)} {...aria('again')}>Start over<KeyCap of="again" /></button> : null;
+    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} level={run.level} />} confirmLabel={OVER.label} confirmKey="again" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
     if (choosing(run)) return <><Choose key={`${run.began} ${run.picked}`} run={run} note={note} first={!saved.last} onTake={take} onBack={back} more={more} />{ask}</>;
     const boss = bossOf(run)!;
     const over = entering ? (
@@ -272,7 +274,6 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
       }}
       menu={{
         title: `The Road: ${boss.name}`,
-        powers: run.kit.some(isPower),
         onNewGame: ended ? onGoOn : onAgain,
         again: ended ? { ...OVER, label: 'New run', message: null } : { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} level={run.level} />, always: true },
         onMainMenu: onExit,

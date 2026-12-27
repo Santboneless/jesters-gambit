@@ -88,8 +88,8 @@ body:has(.screen[hidden]) :is(.chat-panel, .bubbles, .chat-news) { display: none
 .bubble.left::after { right: -9px; transform: rotate(-45deg); }
 .bubble.right::after { left: -9px; transform: rotate(135deg); }
 .bubble.loose::after { display: none; } /* its player is out of sight: the name says who it is */
-@media (prefers-reduced-motion: no-preference) {
-  @keyframes bubble-in { 0% { scale: 0.4; opacity: 0; } 70% { scale: 1.08; opacity: 1; } 100% { scale: 1; } }
+@keyframes bubble-in { 0% { scale: 0.4; opacity: 0; } 70% { scale: 1.08; opacity: 1; } 100% { scale: 1; } }
+:where(:root:not(.calm)) {
   .bubble { animation: bubble-in 0.22s steps(5); transform-origin: var(--tail) 100%; }
   .bubble.below { transform-origin: var(--tail) 0; }
   .bubble.right { transform-origin: 0 var(--tail); }

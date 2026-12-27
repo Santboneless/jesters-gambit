@@ -66,4 +66,4 @@
   .coin-row > .coin-half { grid-row: 1; } .coin-row > .coin-air { grid-area: 2 / 1 / auto / span 2; width: calc(150 * var(--px)); justify-self: center; }
   .coin-stage.bet .coin-title { min-height: 2.2em; } .coin-stage.bet .coin-calls { min-height: 112px; align-content: start; } /* nothing moves when they are gone */
 }
-@media (prefers-reduced-motion: reduce) { .coin-stage.draw, .coin-stage.bet.fell .coin-title { animation: none; } .coin-half { transition: none; } }
+:root.calm { .coin-stage.draw, .coin-stage.bet.fell .coin-title { animation: none; } .coin-half { transition: none; } }

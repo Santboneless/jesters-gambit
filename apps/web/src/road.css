@@ -45,7 +45,7 @@ button.offer:hover, button.offer:focus-visible { translate: 0 -5px; }
 button.offer:is(:hover, :focus-visible)::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 9px; }
 button.offer:hover:not(:disabled) { background: #fff6dd; }
 /* They are laid before you one after the other, and each thing lands on its ledge; under the mouse it hops. */
-@media (prefers-reduced-motion: no-preference) {
+:where(:root:not(.calm)) {
   .offer { animation: offered 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(0.06s + var(--i, 0) * 0.13s); }
   .offer .thing { animation: thing-lands 0.42s cubic-bezier(0.3, 0, 0.7, 1) backwards; animation-delay: calc(0.18s + var(--i, 0) * 0.13s); }
   .offer:is(:hover, :focus-visible) .thing { animation: thing-hops 0.5s ease-out; }
@@ -224,7 +224,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer .thing-room { --px: 1.5px; min-height: 96px; } .offer-kind { font-size: 11px; } .offer .uses { font-size: 11px; padding-inline: 2px; }
   .offer-name { font-size: 17px; } .offer-text { padding: 4px 8px 6px; } .offer .gain { font-size: 16px; } .offer .when { font-size: 14px; line-height: 1.15; }
 }
-@media (prefers-reduced-motion: reduce) { button.offer:hover, button.offer:focus-visible { translate: none; } }
+:root.calm { button.offer:hover, button.offer:focus-visible { translate: none; } }
 
 /* The Crown (PixelCard.tsx): itself in the corner instead of a number. */
 .pc-corner .pc-crown { display: block; width: 26px; height: 26px; margin: -2px auto 0; }

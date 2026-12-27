@@ -52,8 +52,7 @@ async function start(page: Page, players: number, modes: readonly Mode[], rounds
   await page.goto(`${server.url}/#free`);
   await page.getByLabel('Your name').fill(NAME);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  if (players > 6) await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
-  else await page.getByLabel('Opponents').selectOption(String(players - 1));
+  await page.getByLabel('Opponents').selectOption(String(players - 1));
   for (const m of modes) await page.getByText(MODES[m], { exact: true }).click();
   await setRounds(page, rounds);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();

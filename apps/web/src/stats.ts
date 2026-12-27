@@ -6,7 +6,7 @@ import type { Grid } from './art/data.ts';
 import { asWritten, withRest } from './newer.ts';
 import { storage } from './platform.ts';
 
-/** Three bars, in the colours of the Theme button. (Here and not with the page: the home page must not load that for an icon, D-107.) */
+/** Three bars, in the colours of the painter's palette. (Here and not with the page: the home page must not load that for an icon, D-107.) */
 export const STATS_ICON: Grid = ["................", "...........KKKK.", "...........KddK.", "...........KddK.", "......KKKK.KddK.", "......KbbK.KddK.", "......KbbK.KddK.", ".KKKK.KbbK.KddK.", ".KaaK.KbbK.KddK.", ".KaaK.KbbK.KddK.", ".KaaK.KbbK.KddK.", "KKKKKKKKKKKKKKKK", "KWWWWWWWWWWWWWWK", "KKKKKKKKKKKKKKKK"];
 
 const KEY = 'jg-stats';

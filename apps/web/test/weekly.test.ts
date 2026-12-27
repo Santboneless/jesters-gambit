@@ -121,7 +121,7 @@ describe('what a week is made of', () => {
       assert.ok(!chaos || !(doubleEdge || halfBlind), name);
       assert.ok(!halfBlind || !rules.extraSuits, name);
       assert.equal(extra.length, deck, `${name}: the table has no chip for the deck, so it has to be explained`);
-      assert.ok(name.length <= 25, `${name}: has to fit into one line on the solo page`);
+      assert.ok(name.length <= 45, `${name}: has to fit into its panel on the solo page (measured with the longest in e2e/saves.spec.ts)`);
     }
   });
 
@@ -147,7 +147,7 @@ describe('what a week is made of', () => {
       { rules: 'big deck', hands: [3, 5, 6, 4, 7], seed: 3262036932, table: ['Ana', 'Grik the Goblin', 'Troll Tor', 'Crusader Cole'] },
     );
     // Nor which rules come when: the first weeks of 2027.
-    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and chaos', 'half-blind, small deck']);
+    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and absolute chaos', 'half-blind bidding, small deck']);
   });
 });
 
@@ -179,7 +179,7 @@ describe('the game', () => {
   });
 
   test('the first result counts; under chaos a bid came true if whoever played it made it so', () => {
-    const [monday, all] = games.find(([w]) => mixOf(w).name === 'chaos')!;
+    const [monday, all] = games.find(([w]) => mixOf(w).name === 'absolute chaos')!;
     const end = all.at(-1)!;
     const { history } = end.game;
     const left = end.game.players[(end.game.players.findIndex((p) => p.id === YOU) + 1) % 4]!.id;
@@ -190,7 +190,7 @@ describe('the game', () => {
     assert.deepEqual(withGame({ [monday]: { moves: [], steps: 0, result: first } }, end)[monday]!.result, first);
     const text = shareText(monday, result, end.game, '', null, `${weekLabel(monday)}\n${mixTitle(mixOf(monday))}`).split('\n');
     assert.equal(text[0], `Jester's Gambit, ${weekLabel(monday)}`);
-    assert.equal(text[1], 'Chaos');
+    assert.equal(text[1], 'Absolute chaos');
     assert.match(text[2]!, new RegExp(`^${result.points} points?, (1st|2nd|3rd|4th) of 4$`));
     assert.equal(text[3], `${history.map((h) => (bidMet(h) ? '✅' : '❌')).join('')} ${result.hits} of 5 bids`);
     assert.equal(text.length, 4);
