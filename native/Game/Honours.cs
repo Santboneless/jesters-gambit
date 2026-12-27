@@ -83,8 +83,8 @@ public static class Honours {
     public static void Start(App app) { Load(app); app.Draw.OwnBack = Chosen(app, "back"); cloth = Chosen(app, "cloth"); }
 
     /// <summary>Looks at a table, as often as you like: what it proves is written down, and what is new is said in a moment that suits.</summary>
-    public static void Look(App app, TableSeen seen) => Look(app, seen.Id, a => a.Witness(seen, Past(app)));
-    public static void Look(App app, SealedSeen seen) => Look(app, seen.Id, a => a.Witness(seen, Past(app)));
+    public static void Look(App app, TableSeen seen) => Look(app, seen.Game, a => a.Witness(seen, Past(app)));
+    public static void Look(App app, SealedSeen seen) => Look(app, seen.Game, a => a.Witness(seen, Past(app)));
     static void Look(App app, string game, Func<Achieved, Achieved> witness) {
         var before = Achieved.Read(app.Save[Key]);
         var after = witness(before);
@@ -445,7 +445,7 @@ public sealed partial class Table {
     float Extras(float w, float spare) {
         if (!Over || tutor is not null || road is { Betting: true }) return 0;
         var id = net is not null ? got?.Id : counter?.Id;
-        news ??= id is null ? News.None : Honours.Of(app, id, fight?.Won == true ? unbeaten : null);
+        news ??= id is null ? News.None : Honours.Of(app, $"{id}:{v.Players[v.You].Id}", fight?.Won == true ? unbeaten : null);
         if (!searched) { searched = true; decided = fight is null ? memory.Point(v) : null; }
         Honours.Told(news.Ids);
         float line = decided is null ? 0 : 40, full = Honours.Results(d, news, 0, 0, w, false, false);
@@ -561,7 +561,7 @@ public sealed partial class SealedTable {
     void Honour() {
         if (v.History.Count == looked) return;
         looked = v.History.Count;
-        Honours.Look(app, new SealedSeen(game, Opponents.Bots, Over, v.Winners.Contains(me), [.. v.History.Select(r => (r.Round, r.Doomsayer == me, r.Took[me].Coloured, r.Penalty[me]))]));
+        Honours.Look(app, new SealedSeen(game, v.Players[me].Id, Opponents.Bots, Over, v.Winners.Contains(me), [.. v.History.Select(r => (r.Round, r.Doomsayer == me, r.Took[me].Coloured, r.Penalty[me]))]));
     }
     public bool Rests => Results && now - scoresAt > 900;
 }

@@ -724,6 +724,7 @@ test('which keepsake sleeps is said in words too, and the rule of the boss comes
   const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }));
   const asleep = page.getByRole('button', { name: `${name}, does nothing in this round`, exact: true });
   await expect(asleep).toHaveCount(1);
+  await expect(page.getByRole('log', { name: 'What happens at the table' })).toContainText(`${name}: does nothing in this round.`); // #35
   await asleep.click();
   await expect(page.locator('.tip-pop')).toContainText('Does nothing in this round');
   expect(await page.locator('.tip-pop').evaluate((t) => t.scrollWidth - t.clientWidth)).toBeLessThanOrEqual(0);

@@ -73,7 +73,7 @@ type Props = {
   house?: readonly Badge[];
   first?: readonly RuleTip[];
   /** The Road: what stands left and right of your hand (keepsakes.tsx). */
-  beside?: { left: ReactNode; right: ReactNode };
+  beside?: { left: ReactNode; right: ReactNode; /** For a screen reader, with the cards of every round. */ dealt?: string };
   /** The Road: a keepsake lets you see these players' cards. They see them too, unlike the face-down ones of half-blind. */
   open?: ReadonlySet<string>;
   /** The number of rounds isn't said, because nobody expects to play them all; and what a round did to both sides stands above the points. */
@@ -664,7 +664,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
-        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
+        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} dealt={beside?.dealt ?? ''} />
     </div>
   );
 }

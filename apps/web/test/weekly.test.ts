@@ -73,7 +73,8 @@ describe('which week it is', () => {
           assert.equal(daysBefore(after, 1), before, zone);
         }
       }
-      assert.equal(offsets.size, 7, 'the zones were really used'); // Havana has New York's time
+      // Havana has New York's winter time in older time zone data; since 2026f it stays an hour ahead of it.
+      assert.ok(offsets.size >= 7, 'the zones were really used');
     } finally {
       if (home === undefined) delete process.env.TZ;
       else process.env.TZ = home;

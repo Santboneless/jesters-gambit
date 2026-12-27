@@ -124,7 +124,7 @@ describe('achievements (D-131)', () => {
       const { earns, misses } = CASES[id];
       const a = at(earns);
       assert.ok(achieved(a).includes(id), `has ${achieved(a)}`);
-      assert.equal(a.have[id], 'g1');
+      assert.equal(a.have[id], 'g1:p0');
       assert.ok(!achieved(at(misses)).includes(id), `has ${achieved(at(misses))}`);
     });
   }
@@ -160,7 +160,7 @@ describe('achievements (D-131)', () => {
     // Written down without a game, so that no game takes it for its own.
     const a = catchUp(nothingYet(), past({ stats }));
     assert.deepEqual(a.have, { start: '', win: '', friends: '', rival: '' });
-    assert.deepEqual(achieved(witness(a, seen(ended(history([0, 0, 0, 0], [2, 1, 0, 0]))), past({ stats })), 'g1'), []);
+    assert.deepEqual(achieved(witness(a, seen(ended(history([0, 0, 0, 0], [2, 1, 0, 0]))), past({ stats })), 'g1:p0'), []);
     assert.equal(catchUp(a, past({ stats })), a);
   });
 
@@ -187,6 +187,29 @@ describe('achievements (D-131)', () => {
     };
     assert.ok(four('p0').includes('win')); // p2 is the partner
     assert.ok(!four('p1').includes('win'));
+  });
+
+  test('teams: the coin tossed by one of you is won by both (#34)', () => {
+    const tie = round(sweep(1), [1, 0, 0, 0], { modifiers: { teams: true } });
+    const s: GameState = { ...tie, phase: 'gameOver', scores: { p0: 20, p1: 20, p2: 0, p3: 0 }, duel: { ...DUEL, players: ['p2', 'p1'], winner: 'p2' } };
+    assert.ok(achieved(at({ table: seen(s) })).includes('dice')); // p2 is the partner
+    assert.ok(!achieved(at({ table: seen({ ...s, duel: { ...s.duel!, winner: 'p1' } }) })).includes('dice'));
+  });
+
+  test('teams: your partner is none of the three hard bots you beat (#34)', () => {
+    const hands = (n: number): Hand[] => [[wiz()], ...Array.from({ length: n - 1 }, (_, i) => low((['hearts', 'spades', 'diamonds'] as const)[i % 3]!, 1 + i))];
+    const beat = (bots: NonNullable<Seen['bots']>) => achieved(at({ table: seen(round(hands(bots.length + 1), Array(bots.length + 1).fill(1), { modifiers: { teams: true } }), { bots }) }));
+    const four = beat(['hard', 'hard', 'hard']);
+    assert.ok(four.includes('win') && !four.includes('hard'));
+    assert.ok(beat(['hard', 'hard', 'easy', 'hard', 'hard']).includes('hard')); // p3 is the partner
+    assert.ok(!beat(['hard', 'easy', 'hard', 'hard', 'hard']).includes('hard'));
+  });
+
+  test('two seats of one table on one device: what one brought is not the other\'s (#34)', () => {
+    const won = ended(WON);
+    const a = witness(witness(nothingYet(), seen(won), past()), { ...seen(won), view: getPlayerView(won, 'p1') }, past());
+    assert.ok(achieved(a, 'g1:p0').includes('win'));
+    assert.ok(!achieved(a, 'g1:p1').includes('win'));
   });
 
   test("chaos: somebody else plays your bid, so it is nobody's trick of yours; the bid itself counts for the whole game", () => {

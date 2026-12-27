@@ -388,7 +388,7 @@ export type RoadParts = {
   from: number;
   see: (v: PlayerView) => PlayerView;
   open?: ReadonlySet<string>;
-  beside: { left: ReactNode; right: ReactNode };
+  beside: { left: ReactNode; right: ReactNode; dealt?: string };
   /** Instead of the first page of the rules of a battle. */
   tips: readonly RuleTip[];
   /** Under the results of a round: what it did, and what comes next. */

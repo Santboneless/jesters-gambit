@@ -99,7 +99,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
       if (!r.ok) throw new Error(r.error.message);
       s = r.state;
     }
-    for (const id of achieved(a, `g${g}`)) earned.set(id, earned.get(id) + 1);
+    for (const id of achieved(a, `g${g}:${you}`)) earned.set(id, earned.get(id) + 1);
     const point = boss ? null : turningPoint(getPlayerView(s, you), [...mine.values()]);
     const seat = (id) => s.players.findIndex((p) => p.id === id);
     if (!boss) {
@@ -134,7 +134,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
       if (!r.ok) throw new Error(r.error.message);
       s = r.state;
     }
-    for (const id of achieved(a, `s${g}`)) earned.set(id, earned.get(id) + 1);
+    for (const id of achieved(a, `s${g}:p0`)) earned.set(id, earned.get(id) + 1);
     yield line({ k: 'sealed', g, against: against === 'people' ? 1 : 0, botRounds: botRounds ?? null, past: was, have: kept, looks });
   }
   const never = [...earned].filter(([, count]) => !count).map(([id]) => id);

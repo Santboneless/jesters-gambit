@@ -69,6 +69,7 @@ public sealed unsafe class Ui(Draw d) {
         hand = false;
         layer = highest = 0;
         Quiet = writing = raw = false;
+        Never = null;
     }
     public void End() {
         if (mark is { } m) { int more = Pad ? 2 : 0; d.Frame(m.Grow(8 + more), 5 + more, Draw.Light); d.Frame(m.Grow(7 + more), 3 + more, Draw.Blue); }
@@ -118,6 +119,8 @@ public sealed unsafe class Ui(Draw d) {
         int i = Array.IndexOf(all, Focus);
         Focus = all[i < 0 ? by > 0 ? 0 : all.Length - 1 : (i + by + all.Length) % all.Length];
     }
+    /// <summary>For this frame: up and down don't lead from this one to that one, however near it is (a list beside what belongs to it).</summary>
+    public Func<string, string, bool>? Never;
     /// <summary>To the nearest thing in this direction.</summary>
     void Move(int k) {
         var all = before.Where(s => s.Layer == top && s.On).ToArray();
@@ -132,7 +135,7 @@ public sealed unsafe class Ui(Draw d) {
             // Things beside each other overlap in height, things below each other in width.
             bool sideways = k is Key.Left or Key.Right;
             float gap = sideways ? Math.Max(0, Math.Abs(dy) - (s.B.H + at.H) / 2) : Math.Max(0, Math.Abs(dx) - (s.B.W + at.W) / 2);
-            if (along <= 2 || (sideways && gap > 0 && along < gap)) continue;
+            if (along <= 2 || (sideways ? gap > 0 && along < gap : Never?.Invoke(Focus!, s.Id) == true)) continue;
             float far = along + 3 * gap + .2f * Math.Abs(aside);
             if (far < best.Far) best = (s.Id, far);
         }
@@ -189,6 +192,8 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>The frame round what the keyboard has chosen; drawn at the end, over everything beside it.</summary>
     public void Mark(string id, Box b) { if (Marked(id) && Active && (Window is not { } seen || Cut(b, seen) == b)) mark = b; }
     Box? mark;
+    /// <summary>Something was drawn here over what can be pressed (the rules at hand): a frame below it isn't seen.</summary>
+    public void Covered(Box b) { if (mark is { } m && Math.Min(m.R, b.R) > Math.Max(m.X, b.X) && Math.Min(m.B, b.B) > Math.Max(m.Y, b.Y)) mark = null; }
     /// <summary>All that can be pressed now, by name: for the test robot.</summary>
     public IEnumerable<(string Id, Box B)> Things => before.Where(s => s.Layer == top && s.On).Select(s => (s.Id, s.B));
 

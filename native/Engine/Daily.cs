@@ -210,6 +210,6 @@ public sealed record Daily(string Date, string Dice, Game Game, SavedMove[] Move
 
     /// <summary>Whose deal is up: today's, unless yesterday's game is still open (midnight came in the middle of it).</summary>
     public static string DayToPlay(SortedDictionary<string, SavedDay> days, string today) => DealToPlay(days, today, DaysBefore(today, 1));
-    /// <summary>The same for any two deals, one after the other.</summary>
-    public static string DealToPlay(SortedDictionary<string, SavedDay> all, string now, string before) => !all.ContainsKey(now) && all.GetValueOrDefault(before) is { Result: null, Moves.Length: > 0 } ? before : now;
+    /// <summary>The same for any two deals, one after the other. A new one that was only looked at doesn't take the open one's place (#32).</summary>
+    public static string DealToPlay(SortedDictionary<string, SavedDay> all, string now, string before) => all.GetValueOrDefault(now) is null or { Moves.Length: 0, Result: null } && all.GetValueOrDefault(before) is { Result: null, Moves.Length: > 0 } ? before : now;
 }

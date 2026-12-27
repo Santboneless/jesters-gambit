@@ -172,6 +172,9 @@ describe('which day it is', () => {
   test('midnight in the middle of a game: it is finished first', () => {
     assert.equal(dayToPlay({}, '2026-12-25'), '2026-12-25');
     assert.equal(dayToPlay({ [DAY]: started }, '2026-12-25'), DAY);
+    // The new one was only looked at (#32); with a move it is the one.
+    assert.equal(dayToPlay({ [DAY]: started, '2026-12-25': { moves: [], steps: 2 } }, '2026-12-25'), DAY);
+    assert.equal(dayToPlay({ [DAY]: started, '2026-12-25': started }, '2026-12-25'), '2026-12-25');
     assert.equal(dayToPlay({ [DAY]: done }, '2026-12-25'), '2026-12-25');
     // Only looked at, or older than yesterday: today's deal.
     assert.equal(dayToPlay({ [DAY]: { moves: [], steps: 2 } }, '2026-12-25'), '2026-12-25');

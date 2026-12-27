@@ -151,7 +151,7 @@ export type Seen = {
   id: string;
   against: Opponents;
   view: PlayerView | ExtremeView;
-  /** The bots at the table, not those that stand in for somebody. */
+  /** The bots at the table in the order of their seats, not those that stand in for somebody. */
   bots?: readonly BotLevel[];
   /** Rounds in which a bot played for you while you were away: nothing in them is yours. */
   botRounds?: readonly number[];
@@ -165,6 +165,9 @@ export type Seen = {
   /** The weekly challenge that counts (D-137). */
   weekly?: boolean;
 };
+
+/** What an achievement remembers of its game: two seats of one table can be played on one device, as in the statistics. */
+export const gameOf = (seen: { id: string; view: { you: PlayerId | null } }): string => `${seen.id}:${seen.view.you}`;
 
 /** The cards everybody had: every trick is won by somebody. */
 const cardsOf = (r: RoundResult) => Object.values(r.tricksWon).reduce((a, b) => a + b, 0);
@@ -226,10 +229,13 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
     if (over) {
       const behind = (r: RoundResult) => view.players.every((p) => p.id === you || r.totals[p.id]! > r.totals[you]!);
       add('clean', history.length >= 4 && history.every((r) => yours(r.round) && met(r, you)));
-      add('dice', won && view.duel?.winner === you);
+      // In teams the coin names one of the two.
+      add('dice', won && !!view.duel?.winner);
       // In a battle life decides, in teams the partner's points count as well.
       add('comeback', won && !battle && team === null && history.length >= 4 && history.some((r, i) => i + 1 >= history.length / 2 && i + 1 < history.length && behind(r)));
-      add('hard', won && !battle && (seen.bots?.length ?? 0) >= 3 && seen.bots!.length === seats - 1 && seen.bots!.every((l) => l === 'hard'));
+      // Your partner in a team is nobody you win against.
+      const rivals = seen.bots?.length === seats - 1 ? seen.bots.filter((_, i) => team === null || view.players.filter((p) => p.id !== you)[i]!.team !== team) : [];
+      add('hard', won && !battle && rivals.length >= 3 && rivals.every((l) => l === 'hard'));
       add('daily', won && !!seen.daily);
       add('odd', won && !!seen.weekly);
       add('close', won && !!battle?.run && battle.run.life <= 10);
@@ -243,8 +249,8 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   const stars = battle?.stars && !battle.run ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
   const road = battle?.run;
   const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, road?.beaten ?? 0), walked: road && road.beaten === ROADS[battle!.level].bosses ? [...(past.walked ?? []), battle!.level] : past.walked ?? [] };
-  const next = put(a, [...got, ...proven(now)], seen.id, over && !battle ? modes : []);
-  return next.modes.length === MODE_IDS.length ? put(next, ['modes'], seen.id) : next;
+  const next = put(a, [...got, ...proven(now)], gameOf(seen), over && !battle ? modes : []);
+  return next.modes.length === MODE_IDS.length ? put(next, ['modes'], gameOf(seen)) : next;
 }
 
 // ---- how far ----------------------------------------------------------------------------------

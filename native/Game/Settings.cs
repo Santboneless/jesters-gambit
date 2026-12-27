@@ -88,6 +88,8 @@ public sealed class SettingsPage : Page {
             if (Ui.Button(Id(g), new(X, top + (int)g * 55, List, 46), on ? "" : $"{g}", Desktop.Look.Paper, inside: !on ? null : (b, _) => { D.Fill(b.Grow(-3), "#24549c"); D.Text($"{g}", b.Cx, b.Cy, 20, "#fff8e6", .5f); })) at = g;
         }
         last = Ui.Focus;
+        // Up and down stay in the list, or at its right; below both is the way back.
+        Ui.Never = (a, b) => a != "back" && b != "back" && a.StartsWith("group:") != b.StartsWith("group:");
         box = new(X + List + 22, top, Full - List - 22, Bottom - 44 - 16 - top);
         D.Sheet(box, Light, 3, 0);
         y = box.Y + 8;
@@ -167,8 +169,8 @@ public sealed class SettingsPage : Page {
     // ---- look -----------------------------------------------------------------------------------------
     void Looks() {
         looked = true;
-        picker.Show(Left, box.Y + 22, box.W - 48);
-        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 22 + Picker.High + 26, 17, Muted, .5f);
+        picker.Show(Left, box.Y + 18, box.W - 48);
+        D.Text("Only you see your theme. Colours, numbers and rules are the same in all of them.", box.Cx, box.Y + 18 + Picker.High + 25, 17, Muted, .5f);
         Honours.Pick(App, new(Left, box.B - 12 - Honours.PickerHeight, box.W - 48, Honours.PickerHeight));
     }
 
@@ -191,7 +193,7 @@ public sealed class SettingsPage : Page {
         if (monitors > 1) {
             int on = App.Monitor;
             var (name, a, b) = App.About(on);
-            int go = Ui.Step("set:monitor", Box.Mid(Right - 140, Row("Monitor", D.Cut($"{name}, {a} × {b}", 330, 16)), 280, 40), $"{on + 1} of {monitors}", on > 0, on < monitors - 1);
+            int go = Ui.Step("set:monitor", Box.Mid(Right - 140, Row("Monitor", D.Cut(name, 330, 16)), 280, 40), $"{on + 1}: {a} × {b}", on > 0, on < monitors - 1);
             if (go != 0) Try(() => App.MoveTo(on + go));
         }
 

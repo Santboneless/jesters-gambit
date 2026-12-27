@@ -73,7 +73,7 @@ public sealed partial class SealedTable {
         }
         d.Sheet(b, myMove ? Paper : "#e4d3a8", 3, 4);
         f.Draw(cx, b.Y + 4, most);
-        if (asks && tutor is null) Aside();
+        if (asks && tutor is null) Aside(b.B + 9);
     }
     /// <summary>How wide something in the middle can be between these heights without touching a plate.</summary>
     float Free(float top, float bottom) => Math.Min(860, Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.B + 8 > top && p.Y - 24 < bottom).Select(p => 2 * (Math.Abs(p.Cx - d.W / 2) - p.W / 2 - 12)).Append(d.W - 60).Min());
@@ -140,17 +140,18 @@ public sealed partial class SealedTable {
         Press(f, "take", total == 0 ? none : $"Take {Words.Count(total, "seal")}", () => Mine(new SealedMove.Predict([.. want])), Desktop.Look.Gold, !locked && v.Sources(want) is not null, w: ui.Wide(none));
         if (v.Doomsayer is null) Press(f, "doom", "Be the doomsayer", () => Mine(new SealedMove.Doom()), on: !locked);
     }
-    /// <summary>What a prediction means, beside your plate: no card lies there yet.</summary>
-    void Aside() {
+    /// <summary>What a prediction means, beside your plate: no card lies there yet. `top`: above it are the words.</summary>
+    void Aside(float top) {
         string[] texts = ["One seal per trick you expect to win, in that trick's colour. No seals = you expect none.",
             $"When a colour's pool is empty, the seal is taken from another player, who gets a white seal instead. The doomsayer takes no seals and scores {v.Config.Start} minus the black seals the others take."];
         var mine = PlateOf(me);
-        float x = mine.R + 14, right = Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.X > x && p.B > mine.Y - 30).Select(p => p.X - 14).Append(d.W - 40).Min(), w = Math.Min(560, right - x), h = texts.Sum(t => d.Height(t, 15, w - 24, 1.15f)) + 18;
+        float x = mine.R + 14, right = Enumerable.Range(0, v.Seats).Select(PlateOf).Where(p => p.X > x && p.B > mine.Y - 30).Select(p => p.X - 14).Append(d.W - 40).Min(), w = Math.Min(560, right - x), size = 15.5f, h;
+        do { size -= .5f; h = texts.Sum(t => d.Height(t, size, w - 24, 1.15f)) + 18; } while (mine.B + 16 - h < top && size > 11);
         var b = new Box(x, mine.B - h + 16, w, h);
         d.Sheet(b, "#e4d3a8", 2, 3);
         Parts.Add(("explanation", b));
         float y = b.Y + 7;
-        foreach (var t in texts) y += d.Para(t, b.X + 12, y, w - 24, 15, Muted, 1.15f) + 4;
+        foreach (var t in texts) y += d.Para(t, b.X + 12, y, w - 24, size, Muted, 1.15f) + 4;
     }
 
     // ---- the bar at the top ---------------------------------------------------------------------------
@@ -220,6 +221,7 @@ public sealed partial class SealedTable {
         float h = split.Max(s => s.Sum(Tall)) + 24, w = cols * col + (cols + 1) * 20;
         var b = new Box(Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24), t.Above ? Math.Max(24, t.Y - h) : t.Y, w, h);
         d.Sheet(b, Light, 3, 4);
+        ui.Covered(b);
         for (int i = 0; i < cols; i++) {
             float x = b.X + 20 + i * (col + 20), y = b.Y + 14;
             foreach (var one in split[i]) {
