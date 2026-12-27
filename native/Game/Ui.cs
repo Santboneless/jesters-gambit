@@ -100,7 +100,7 @@ public sealed unsafe class Ui(Draw d) {
         if (hand != wasHand) { SDL_SetCursor(cursors[hand ? 1 : 0]); wasHand = hand; }
     }
     /// <summary>Another screen: nothing of the old one is chosen or half pressed.</summary>
-    public void Reset() { Focus = down = fired = hot = null; before.Clear(); }
+    public void Reset() { Focus = down = fired = hot = pressed = null; before.Clear(); }
     bool wasHand;
     readonly nint[] cursors = [SDL_CreateSystemCursor(0), SDL_CreateSystemCursor(11)];
     string? wish;
@@ -175,11 +175,14 @@ public sealed unsafe class Ui(Draw d) {
         spots.Add(new(id, b, layer, on));
         if (!on) return false;
         if (hot == id && Active) hand = true;
-        if (fired != id || !Active) return false;
-        fired = null;
+        if (pressed == id) pressed = null; else if (fired == id && Active) fired = null; else return false;
         OnPress?.Invoke(id);
         return true;
     }
+    /// <summary>For the hand of an example (Watch.cs): where something is that can be pressed, and it presses it in the next picture, whatever lies over it.</summary>
+    public Box? Where(string id) => before.LastOrDefault(s => s.Id == id && s.On) is { Id: not null } s ? s.B : null;
+    public void Press(string id) => pressed = id;
+    string? pressed;
     public bool Hover(string id) => hot == id;
     public bool Held(string id) => down == id && hot == id;
     public bool Marked(string id) => Keyboard && Focus == id;

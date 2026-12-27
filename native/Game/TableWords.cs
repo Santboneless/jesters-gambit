@@ -167,18 +167,21 @@ public sealed partial class Table {
         float from = x;
         x = BidMeter(x) + 12;
         Parts.Add(("bids", new(from, 28, x - 12 - from, 36)));
+        Point(tutor?.Shows("bids") == true, new Box(from, 28, x - 12 - from, 36).Grow(-3));
         // On the right: scoreboard, rules, menu.
         var menuBox = new Box(d.W - 28 - 104, 26, 104, 40);
-        if (ui.Button("menu", menuBox, "", inside: (b, c) => { d.Put("icon/menu", new(b.X + 13, b.Cy - 10, 20, 20), 1, c); d.Text("Menu", b.X + 43, b.Cy, 18, c); })) then = () => Open(Menu.Main);
         var rules = new Box(menuBox.X - 108, 26, 100, 40);
-        d.Sheet(rules, ui.Hover("rules") ? "#fff6dd" : Light, 3, 4);
-        d.Text("? Rules", rules.Cx, rules.Cy, 20, Ink, .5f);
-        ui.Mark("rules", rules);
-        Opens("rules", rules, AllRules());
-        app.Speaker(new(rules.X - 56, 26, 44, 40));
         var cup = new Box(rules.X - 108, 26, 44, 40);
-        if (tutor is null && ui.Button("scores", cup, "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
-        float room = tutor is null ? cup.X - 12 : cup.R, teams = g.InTeams ? Teams(room) : room;
+        if (tutor is not Watch) { // an example has buttons of its own there
+            if (ui.Button("menu", menuBox, "", inside: (b, c) => { d.Put("icon/menu", new(b.X + 13, b.Cy - 10, 20, 20), 1, c); d.Text("Menu", b.X + 43, b.Cy, 18, c); })) then = () => Open(Menu.Main);
+            d.Sheet(rules, ui.Hover("rules") ? "#fff6dd" : Light, 3, 4);
+            d.Text("? Rules", rules.Cx, rules.Cy, 20, Ink, .5f);
+            ui.Mark("rules", rules);
+            Opens("rules", rules, AllRules());
+            app.Speaker(new(rules.X - 56, 26, 44, 40));
+            if (tutor is null && ui.Button("scores", cup, "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
+        }
+        float room = tutor is null ? cup.X - 12 : tutor is Watch ? d.W - 38 - Watch.Tools : cup.R, teams = g.InTeams ? Teams(room) : room;
         Point(tutor?.Shows("teams") == true, new(teams, 30, room - teams, 32));
         if (g.InTeams) Parts.Add(("teams", new(teams, 27, room - teams, 38)));
         // The special rules in play, as many as there is room for; the last chip then holds the rest.
@@ -478,6 +481,7 @@ public sealed partial class Table {
 
     // ---- keys -----------------------------------------------------------------------------------------
     void Keys() {
+        if (tutor is Watch w && !w.Over(Wanted())) return;
         if (!ui.Active) return;
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
         if (ui.Pressed(Key.Start)) Open(Menu.Main);

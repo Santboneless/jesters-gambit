@@ -111,7 +111,7 @@ public sealed partial class SealedTable {
             poolAt[White] = new(x + label + 2.5f * step, cy - h / 2, h, h);
             var all = new Box(x - 4, y - 1, w + 8, 32);
             Opens("pool", all, [pool], above: true);
-            Point(tutor?.Pool == true, all.Grow(-2));
+            Point(tutor?.Shows("pool") == true, all.Grow(-2));
         });
     }
     void Predict(Flow f) {
@@ -156,7 +156,7 @@ public sealed partial class SealedTable {
     // ---- the bar at the top ---------------------------------------------------------------------------
     void TopBar() {
         const float mid = 46;
-        var text = tutor is null ? $"Round {v.Round} / {v.Config.Rounds}" : "Lesson";
+        var text = tutor?.Label ?? $"Round {v.Round} / {v.Config.Rounds}";
         float x = 27, w = d.Width(text, 24) + 24;
         d.Sheet(new(x, 27, w, 38), Light, 3, 4);
         d.Text(text, x + 12, mid, 24, Ink);
@@ -178,6 +178,7 @@ public sealed partial class SealedTable {
         d.Text("SEALED FATE", badge.X + 9, mid, 13, Gold, 0, Face.Bold, .8f);
         Opens("badge:sealed", badge, [about]);
         Parts.Add(("badge", badge));
+        if (tutor is Watch) return; // its own buttons are there
         // On the right: scoreboard, sound, rules, menu.
         var menuBox = new Box(d.W - 28 - 104, 26, 104, 40);
         if (ui.Button("menu", menuBox, "", inside: (b, c) => { d.Put("icon/menu", new(b.X + 13, b.Cy - 10, 20, 20), 1, c); d.Text("Menu", b.X + 43, b.Cy, 18, c); })) then = () => Open(Menu.Main);
@@ -304,6 +305,7 @@ public sealed partial class SealedTable {
     string digits = "";
     double digitAt;
     void Keys() {
+        if (tutor is Watch w && !w.Over(goal ?? Wanted(() => 0))) return;
         if (!ui.Active) return;
         if (ui.Pressed(Key.Esc)) { if (pinned) (pinned, tip) = (false, null); else if (!ui.Pad) Open(Menu.Main); }
         if (ui.Pressed(Key.Start)) Open(Menu.Main);
@@ -343,7 +345,7 @@ public sealed partial class SealedTable {
         switch (menu) {
             case Menu.Main: {
                 var b = ui.Panel(430, 428, "Menu");
-                d.Text(tutor is null ? "Sealed Fate, solo vs bots" : $"Tutorial: {tutor.Lesson.Title}", b.Cx, b.Y + 2, 18, Muted, .5f);
+                d.Text(tutor is null ? "Sealed Fate, solo vs bots" : $"Tutorial: {(tutor as SealedTutor)?.Lesson.Title}", b.Cx, b.Y + 2, 18, Muted, .5f);
                 float y = b.Y + 24;
                 foreach (var (id, label, key, go) in ((string, string, string, Action)[])[("resume", "Resume game", "Esc", close), ("again", restart, Shortcut.Cap(Cmd.Again), Again), ("leave", tutor is null ? "Main menu" : "Leave the lesson", Shortcut.Cap(Cmd.Leave), Leave)]) {
                     if (ui.Button(id, new(b.X, y, b.W, 44), label, id == "resume" ? Desktop.Look.Gold : Desktop.Look.Wood, key: key)) then = go;

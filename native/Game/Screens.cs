@@ -33,7 +33,7 @@ public abstract class Page(App app) : IScreen {
         D.Fill(paper, Paper);
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
-        App.Speaker(new(D.W - 60, 14, 44, 40));
+        if (Speaks) App.Speaker(new(D.W - 60, 14, 44, 40));
         Inside();
         if (this is not SettingsPage && Ui.Pressed(Cmd.Settings)) Then ??= () => App.Go(new SettingsPage(App, this, Again));
         var act = Then;
@@ -41,6 +41,8 @@ public abstract class Page(App app) : IScreen {
         act?.Invoke();
     }
     protected abstract void Inside();
+    /// <summary>With the loudspeaker in its corner.</summary>
+    protected virtual bool Speaks => true;
     /// <summary>Back from the Settings.</summary>
     protected virtual void Again() => App.Go(this);
     public virtual void Dressed() { }
