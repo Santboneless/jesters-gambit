@@ -253,6 +253,7 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
           left: <Carried kit={run.kit} marks={marksOf(run.kit, battle, battle.winner ? null : sleeps)} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
           right: <Powers kit={run.kit} game={game} names={names} canUse={(id) => canUse(fight, id)} left={(id) => usesLeft(fight, id)}
             onUse={(id: KeepsakeId, choice: PowerChoice) => onAct({ type: 'power', id, ...choice })} onOpen={hold('ask')} />,
+          ...(sleeps && !battle.winner ? { dealt: `${say(keepsake(sleeps).name)}: does nothing in this round.` } : {}),
         },
         tips: [
           { title: `The Road: ${boss.name}`, points: [boss.strategy, ...[harder(boss) ?? []].flat(), ...HOW] },
