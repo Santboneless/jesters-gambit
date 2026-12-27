@@ -74,7 +74,13 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         d.Triangles([(x, q.Cy - 7, c), (x, q.Cy + 7, c), (x + 11, q.Cy, c)]);
         d.Text(label, x + 20, q.Cy, d.Fit(label, q.W - 36, size), c);
     });
-    public static float Wide(Draw d, string label = "Watch", float size = 18) => d.Width(label, size) + 48;
+    public static float Wide(Draw d, string label = "Watch", float size = 18) => d.Width(label, size) + 52;
+    /// <summary>The same beside something else, its right edge at `right`; the example leads back to where it was pressed. Returns its left edge.</summary>
+    public static float Offer(App app, string show, float right, float cy, Action back, bool leads = true, string label = "Watch", float high = 32) {
+        float w = Wide(app.Draw, label, 17);
+        if (Button(app, $"watch:{show}", new(right - w, cy - high / 2, w, high), label, size: 17)) app.Then(() => Open(app, show, back, leads));
+        return right - w;
+    }
 
     // ---- the scene ------------------------------------------------------------------------------------
     /// <summary>To the part with this number, from its beginning: another start is another table.</summary>
@@ -125,8 +131,10 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
     public bool Holds => said is { Along: false } && !pressing && Beat is not null && (paused || ui.Now < read - 200);
     /// <summary>Your turn is your turn, also while he talks: what there is to press can be seen.</summary>
     public bool Asks => true;
-    public bool Shows(string place) => said?.Place == place;
-    public bool Shows(int seat) => said?.Plates.Contains(seat) == true;
+    public bool Shows(string place) => !asked && said?.Place == place;
+    public bool Shows(int seat) => !asked && said?.Plates.Contains(seat) == true;
+    /// <summary>He has asked for something meanwhile: he no longer points at what he spoke about before.</summary>
+    bool asked;
 
     Beat? Beat => at < Show.Beats.Length ? Show.Beats[at] : null;
     void Say(string text) {
@@ -151,7 +159,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         if (now < due) return;
         switch (beat) {
             case Beat.Say s:
-                (spoke, read, said, part) = (now, now + ReadMs(s.Text), s, Array.IndexOf(Show.Parts, at));
+                (spoke, read, said, part, asked) = (now, now + ReadMs(s.Text), s, Array.IndexOf(Show.Parts, at), false);
                 Say(s.Text);
                 Advance();
                 break;
@@ -163,7 +171,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
             default:
                 pressing = true;
                 lookAt = now + 250;
-                if (mine) { if (beat.Ask is { } ask) Say(ask); if (ui.Keyboard) ui.Choose(null); }
+                if (mine) { if (beat.Ask is { } ask) { asked = true; Say(ask); } if (ui.Keyboard) ui.Choose(null); }
                 break;
         }
     }
@@ -221,6 +229,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
     /// <summary>Returns whether the table may have the keys. `wanted`: the button that is to be pressed there now.</summary>
     public bool Over(string? wanted) {
         string[] find = !pressing ? [] : Beat switch { Beat.Take t => [$"take:{t.Id}"], Beat.Use u => [$"for:{(Show.Scene!.Players[u.Who].Id)}", $"power:{u.Id}"], _ => wanted is null ? [] : [wanted] };
+        Wanted = find.FirstOrDefault(id => ui.Where(id) is not null);
         if (mine && Beat is Beat.Take or Beat.Use) foreach (var id in find) if (ui.Where(id) is { } b) { Coaching.Point(app, b.Grow(-3)); break; }
         if (!mine) Hand(find);
         Line();
@@ -314,6 +323,9 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
     void LetGo() => (target, downAt) = (null, -1);
     /// <summary>It is pressing now, for the test robot.</summary>
     public bool Presses => downAt >= 0;
+    /// <summary>And what you are to press, if you are the hand.</summary>
+    public string? Wanted { get; private set; }
+    public bool Mine => Yours;
     void Hand(string[] find) {
         double now = ui.Now;
         if (hand is null) { hand = from = (d.W * .7f, d.H + 40); seen = 0; }
@@ -337,8 +349,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         if (!known) {
             // One picture more, painted from the letters of the web version.
             known = true;
-            var (rows, colours) = Showcases.Hand;
-            Art.Add("hand", new(rows[0].Length, rows.Length, [.. rows.SelectMany(r => r).Select(c => c == '.' ? 0 : (Color)colours[c] is var q ? q.R | q.G << 8 | q.B << 16 | 255 << 24 : 0)]));
+            Art.Add("hand", Guide.Paint(Showcases.Hand.Rows, Showcases.Hand.Colours.ToDictionary(c => c.Key, c => (Color)c.Value)));
         }
         bool down = downAt >= 0;
         var h = new Box(hand.Value.X - 14, hand.Value.Y - 4, 60, 60);

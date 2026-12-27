@@ -533,7 +533,7 @@ public sealed partial class Table {
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
                 var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("settings", "icon/gear", "Settings", () => Set()) };
-                if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return)); })));
+                if (tutor is null) tiles.Insert(0, ("guide", "?", "How to play", (Action)(() => { menu = Menu.None; app.Go(new Guide(app, Return, Guide.Glance)); })));
                 float w = (b.W - 8 * (tiles.Count - 1)) / tiles.Count;
                 for (int i = 0; i < tiles.Count; i++) {
                     var (id, icon, label, go) = tiles[i];

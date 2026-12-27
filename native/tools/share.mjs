@@ -7,9 +7,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, TRICK_LESSONS, WORTH, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import * as engine from '../../packages/game-engine/src/index.ts';
-import { HAND } from '../../apps/web/src/art/modesigns.ts';
+import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
-import { howToPlay, welcome } from './words.mjs';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
 
@@ -98,22 +97,17 @@ writeFileSync(at('../Engine/data/lessons.json'), lines({ lessons: LESSONS.map(sh
 const sign = (rows) => ({ colours: Object.fromEntries([...new Set(rows.join(''))].filter((c) => PALETTE[c]).sort().map((c) => [c, PALETTE[c]])), rows });
 /** As they are; in Sealed Fate, seals are their place in the list of colours. */
 const example = ({ scene, beats, ...show }) => ('game' in scene ? { ...show, sealed: sealedScene(scene), beats: beats.map((b) => ('move' in b ? { ...b, move: sealedMove(b.move) } : b)) } : { ...show, scene, beats });
-// `yours`: the one that can be played as well. Until the browser's new menus are joined there is none, and what was taken over from them stays.
+// `yours`: the one that can be played as well. Until the browser's new menus are here (branch clear-menus) there is none, and what was taken over from them stays.
 const joined = 'YOURS' in engine;
 if (joined) writeFileSync(at('../Engine/data/showcases.json'), lines({ yours: engine.YOURS, hand: sign(HAND), shows: SHOWCASES.map(example) }) + '\n');
 
 // ---- How to play ---------------------------------------------------------------------------------------
-// With other words where only those of the browser are different: Sealed Fate has a place of its own here, and isn't played online.
-const guide = howToPlay([], [
-  ["Play it against bots (in free play, under Additional game modes and options) or online (the host chooses it as the room's game).", 'Play it against bots: {b Sealed Fate} on the Solo page.'],
-  ['bigger tables, changes to the base rules and a different game', 'bigger tables and changes to the base rules'],
-  ['The panel stays closed unless something in it is switched on, and it lists what is on, so everybody at the table knows.', 'Below the button you read what is on.'],
-  ['In solo, pick the size under {b Big table}; online, just have 7 to 12 players (or bots) in the room.', 'In free play, choose 6 to 11 bots under {b Opponents}; online, just have 7 to 12 players (or bots) in the room.'],
-  ['One player creates a room and shares', '{b Play online} on the Solo page: one player creates a room and shares'],
-  ['(or the 4-letter room code).', '(or the 4-letter room code). The link opens in a browser; to play here, paste it.'],
-  ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],
-  ['{b Solo} on the home page.', '{b Free play} on the Solo page.'],
-]);
-writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
+// Its words, and the signs of everything it has a tile for.
+if (joined) {
+  const { howToPlay, welcome } = await import('./words.mjs');
+  const guide = howToPlay();
+  const signs = Object.fromEntries([...guide.modes.tiles, ...guide.bosses.tiles].map((t) => [t.id, MODE_SIGNS[t.id]]));
+  writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide, colours: sign(Object.values(signs).flat()).colours, signs }) + '\n');
+}
 
-console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples, ${guide.parts.map((p) => p.chapters.length).join(' + ')} chapters`);
+console.log(`${BOSSES.length} bosses, also in ${Object.keys(costumes).join(', ')}, ${LESSONS.length} + ${TRICK_LESSONS.length} + 1 + ${modes.length} + ${seals.length} lessons, ${SHOWCASES.length} examples${joined ? '' : '; the examples and How to play stay as they are until the new menus of the browser are here'}`);

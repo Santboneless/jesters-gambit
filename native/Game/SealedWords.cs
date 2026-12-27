@@ -459,8 +459,11 @@ public sealed class SealedSetup(App app) : Page(app) {
         float w = Ui.Wide(label);
         Press("start", new(X, Bottom - 44, w, 44), label, Start, Desktop.Look.Gold);
         Press("guide", new(X + w + 12, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, () => App.Go(new SealedSetup(App)), Chapter)));
-        Press("lesson", new(X + w + 174, Bottom - 44, 210, 44), "Try it with the Jester", () => SealedTutor.Start(App, SealedLessons.All[0], () => App.Go(new SealedSetup(App))));
-        Press("back", new(X + w + 396, Bottom - 44, 84, 44), "Back", App.Home);
+        void Here() => App.Go(new SealedSetup(App));
+        float lesson = Ui.Wide("Play the lesson", 18);
+        Press("lesson", new(X + Wide - lesson, Top, lesson, 40), "Play the lesson", () => SealedTutor.Start(App, SealedLessons.All[0], Here), Desktop.Look.Paper, 18);
+        Watch.Offer(App, Chapter, X + Wide - lesson - 10, Top + 20, Here, label: "Watch an example", high: 40);
+        Press("back", new(X + w + 174, Bottom - 44, 84, 44), "Back", App.Home);
         if (Ui.Pressed(Key.Esc)) Then = App.Home;
         Ui.First("start");
     }

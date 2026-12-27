@@ -233,6 +233,8 @@ public sealed unsafe class App {
         GC.Collect(2, GCCollectionMode.Aggressive, true, true);
     }
     public void Home() => Go(new Solo(this));
+    /// <summary>Back to what is shown now, as it is.</summary>
+    public Action Here() { var now = screen; return () => Go(now); }
     /// <summary>It is your turn at an online table: the window says so, for whoever looks elsewhere meanwhile.</summary>
     public void Call(bool yours) {
         if (yours == called) return;
@@ -583,7 +585,7 @@ public sealed unsafe class App {
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
-                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "tutorial"))); Step(); break;
+                    case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "start"))); Step(); break;
                     case "learn": Learn(what); break;
                     case "watch": { var q = what.Split(' '); Watch.Open(app, q[0], () => app.Go(new Guide(app, app.Home)), true, q.Length > 1); Step(); break; }
                     case "see": See(what); break;
@@ -724,6 +726,7 @@ public sealed unsafe class App {
             for (int i = 0; !w.Done; i++) {
                 if (i > 20_000) throw new InvalidOperationException($"the example \"{w.Show.Id}\" never ended; he says: {w.Words}");
                 Step();
+                if (w.Mine && w.Finished && w.Wanted is { } id) { if (shots.Length > 0) { Step(6); Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}-you.bmp")); } Click(Wait(id, 5000)); continue; }
                 if (shots.Length == 0) continue;
                 if (w.Words != was && w.Finished) { was = w.Words; hand = false; Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}.bmp")); }
                 if (!hand && w.Presses) { hand = true; Shot(Path.Combine(folder, $"{shots}-{w.Show.Id}-{++n:00}-hand.bmp")); }

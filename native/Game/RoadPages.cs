@@ -181,7 +181,9 @@ public sealed class RoadStart(App app) : RoadPage(app) {
             }
         }
         Press("set", new(X, Bottom - 44, 170, 44), "Set out", () => RoadWay.Begin(App, level), Desktop.Look.Gold, 22);
-        Press("back", new(X + 184, Bottom - 44, 84, 44), "Back", App.Home);
+        float watch = Watch.Wide(D, "Watch an example", 19);
+        if (Watch.Button(App, "watch:road", new(X + 184, Bottom - 44, watch, 44), "Watch an example", size: 19)) Then = () => Watch.Open(App, "road", () => App.Go(new RoadStart(App)), true);
+        Press("back", new(X + 198 + watch, Bottom - 44, 84, 44), "Back", App.Home);
         if (Ui.Pressed(Key.Esc)) Then = App.Home;
         Ui.First("set");
     }
