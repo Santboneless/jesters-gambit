@@ -1,11 +1,12 @@
 // Examples that play by themselves (D-158), like a short video, but at the real table and in the player's own look: a hand
 // presses the buttons, the Jester says what is going on, and the viewer can stop, go back and go on. What happens in them is
-// data (packages/game-engine/src/showcases.ts); nothing here counts or is kept.
+// data (packages/game-engine/src/showcases.ts); nothing here counts or is kept. The one of the Road can be played as well
+// (`mine`): there is no hand then, the Jester says what to press, and you press it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import {
-  LESSONS, MODE_LESSONS, YOU_ID, bossAt, bossById, createScenario, getExtremeView, getPlayerView, isExtreme, lessonMove, moveOf, roadOffer, roadOrder, sameMove, showcase, startLesson,
+  LESSONS, MODE_LESSONS, YOURS, YOU_ID, bossAt, bossById, createScenario, getExtremeView, getPlayerView, isExtreme, lessonMove, moveOf, roadOffer, roadOrder, sameMove, showcase, startLesson,
 } from '@wizard/game-engine';
 import type { Beat, ExtremeBotMove, KeepsakeId, LessonGame, LessonMove, Scenario, ShowId, Showcase } from '@wizard/game-engine';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -19,6 +20,7 @@ import { Modal } from './dialog.tsx';
 import { ExtremeTable } from './extreme.tsx';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { ready } from './keys.ts';
+import { markDone } from './lessons.ts';
 import { rectOf } from './rect.ts';
 import { NOTHING, battleOf, choose, openFight, startRun, step, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved } from './road.ts';
@@ -105,11 +107,14 @@ const Icon = ({ of }: { of: keyof typeof ICONS }) => <svg viewBox="0 0 24 24" wi
 export function lessonOf(id: ShowId): string | null {
   if (id === 'round') return LESSONS[0]!.id;
   if (id === 'story') return 'battle';
+  if (id === YOURS) return id;
   return MODE_LESSONS.find((l) => l.mode === id)?.id ?? null;
 }
 
-export function ShowPlayer({ id, onClose, onLesson, onPlay }: {
+export function ShowPlayer({ id, mine = false, onClose, onLesson, onPlay }: {
   id: ShowId;
+  /** You are the hand: the lesson of the Road. */
+  mine?: boolean;
   onClose: () => void;
   /** To the lesson that teaches the same. */
   onLesson?: ((lesson: string) => void) | undefined;
@@ -127,15 +132,18 @@ export function ShowPlayer({ id, onClose, onLesson, onPlay }: {
   const parts = useMemo(() => show.beats.flatMap((b, i) => ('say' in b ? [i] : [])), [show]);
   const part = Math.max(0, parts.findLastIndex((i) => i < at));
   const [done, setDone] = useState(false);
+  /** After it the lesson counts, also for somebody who doesn't wait for the last words. */
+  const lastMove = show.beats.findLastIndex((b) => !('say' in b));
   const go = useCallback((to: number) => {
     setDone(false);
     setRun((r) => ({ n: r.n + 1, from: parts[Math.max(0, Math.min(parts.length - 1, to))]! }));
     setPaused(false);
   }, [parts]);
   const toggle = () => (done ? go(0) : setPaused(!paused));
-  const lesson = lessonOf(id);
+  const lesson = mine ? null : lessonOf(id);
+  const what = mine ? 'Lesson' : 'Example';
   const tools = (
-    <div className="bar-tools show-tools" role="group" aria-label="Example">
+    <div className="bar-tools show-tools" role="group" aria-label={what}>
       <button className="tool" aria-label="Back" title="Back (←)" disabled={part === 0 && !done} onClick={() => go(part - 1)}><Icon of="back" /></button>
       <button className="tool" data-autofocus aria-label={done ? 'Again' : paused ? 'Go on' : 'Pause'} title={done ? 'Again' : paused ? 'Go on (Space)' : 'Pause (Space)'} onClick={toggle}><Icon of={paused || done ? 'play' : 'pause'} /></button>
       <button className="tool" aria-label="Next" title="Next (→)" disabled={part >= parts.length - 1} onClick={() => go(part + 1)}><Icon of="next" /></button>
@@ -147,15 +155,15 @@ export function ShowPlayer({ id, onClose, onLesson, onPlay }: {
     <div className="row center show-foot">
       {onLesson && lesson && <button className="primary" onClick={() => onLesson(lesson)}>Try it yourself</button>}
       {onPlay && <button className={onLesson && lesson ? '' : 'primary'} onClick={onPlay}>{PLAY[id] ?? 'Play it'}</button>}
-      <button className={(onLesson && lesson) && onPlay ? 'spare' : ''} onClick={() => go(0)}>Watch again</button>
+      <button className={(onLesson && lesson) && onPlay ? 'spare' : ''} onClick={() => go(0)}>{mine ? 'Play it again' : 'Watch again'}</button>
       <button className="spare" onClick={onClose}>Close</button>
     </div>
   );
   return (
     <Modal className="example parchment" labelledBy="show-title" onClose={onClose}
       keys={done ? {} : { Space: toggle, ArrowLeft: () => go(part - 1), ArrowRight: () => (part < parts.length - 1 ? go(part + 1) : undefined) }}>
-      <h2 className="sr-only" id="show-title">Example: {say(show.title)}</h2>
-      <Stage key={run.n} show={show} from={run.from} paused={paused} onAt={setAt} onEnd={() => setDone(true)} tools={tools} foot={foot} />
+      <h2 className="sr-only" id="show-title">{what}: {say(show.title)}</h2>
+      <Stage key={run.n} show={show} from={run.from} paused={paused} onAt={(n) => { setAt(n); if (mine && n > lastMove) markDone(id); }} mine={mine} onEnd={() => setDone(true)} tools={tools} foot={foot} />
       <div className="show-line" role="progressbar" aria-label="How far it is" aria-valuemin={0} aria-valuemax={parts.length} aria-valuenow={done ? parts.length : part}>
         {parts.map((_, i) => <i key={i} className={i < part || done ? 'past' : i === part ? 'now' : ''} />)}
       </div>
@@ -164,14 +172,16 @@ export function ShowPlayer({ id, onClose, onLesson, onPlay }: {
 }
 const PLAY: Partial<Record<ShowId, string>> = { round: 'Play a short game', story: 'To the bosses', road: 'Set out' };
 
-function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcase; from: number; paused: boolean; onAt: (at: number) => void; /** His last words have been read. */ onEnd: () => void; tools: ReactNode; foot: ReactNode }) {
+function Stage({ show, from, paused, mine, onAt, onEnd, tools, foot }: { show: Showcase; from: number; paused: boolean; mine: boolean; onAt: (at: number) => void; /** His last words have been read. */ onEnd: () => void; tools: ReactNode; foot: ReactNode }) {
   const { beats } = show;
   const [now, setNow] = useState(() => beats.slice(0, from).reduce((n, b) => after(show, n, b), begin(show)));
   /** The beat that comes next. */
   const [at, setAt] = useState(from);
   const [words, setWords] = useState<{ n: number; beat: Extract<Beat, { say: string }> } | null>(null);
-  /** The hand is on its way to the button of this beat. */
+  /** The hand is on its way to the button of this beat, or it is up to you. */
   const [pressing, setPressing] = useState(false);
+  /** How often you have pressed something else meanwhile. */
+  const [wrong, setWrong] = useState(0);
   useEffect(() => { onAt(at); }, [at]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const beat = beats[at];
@@ -185,7 +195,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
 
   const game = now.fight?.game ?? now.game;
   const next = () => setAt(at + 1);
-  const doIt = () => { setNow(after(show, now, beat!)); setPressing(false); next(); };
+  const doIt = () => { setNow(after(show, now, beat!)); setPressing(false); setWrong(0); next(); };
   useEffect(() => {
     if (paused || pressing) return;
     const t0 = performance.now();
@@ -218,17 +228,31 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
   }, [at, paused, pressing]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const goal = pressing && beat && 'by' in beat ? beat.move : null;
+  /** Not what was asked for: the Jester shakes his head and says it once more. */
+  const no = () => { if (mine && pressing) setWrong((n) => n + 1); };
   /** The table's answer to the hand. Anything else (somebody else pressed) does nothing. */
   const act = (a: ClientAction | ExtremeBotMove | { type: 'startNextRound' }) => {
     if (goal && a.type !== 'startNextRound' && a.type !== 'chooseTrump' && a.type !== 'callCoin' && sameMove(goal, moveOf(a) as LessonMove)) doIt();
+    else no();
   };
   const find = !pressing || !beat ? null
     : 'take' in beat ? [`.example .offer[data-id="${beat.take}"]`]
     : 'use' in beat ? [`.modal.ask [data-player="${beat.who}"]`, `.example .power[data-id="${beat.use}"]`]
     : ['.example button.pointed'];
 
+  // Your turn: where to press is outlined, as in the lessons (cards and bids do that themselves).
+  const look = mine && find?.join();
+  useEffect(() => {
+    if (!look) return;
+    const mark = () => { for (const sel of find!) { const el = [...document.querySelectorAll(sel)].at(0); el?.classList.add('press-me'); } };
+    mark();
+    const t = setInterval(mark, 200);
+    return () => { clearInterval(t); for (const el of document.querySelectorAll('.press-me')) el.classList.remove('press-me'); };
+  }, [look]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const ask = mine && pressing && beat && !('say' in beat) ? beat.ask : undefined;
   const coach: Coach = {
-    id: `${words?.n ?? 'start'}`, text: say(aboutBoss(show.boss, words?.beat.say ?? '')), label: 'Example',
+    id: `${words?.n ?? 'start'}${ask ? `-ask${wrong}` : ''}`, text: say(aboutBoss(show.boss, ask ?? words?.beat.say ?? '')), label: mine ? 'Lesson' : 'Example', no: wrong > 0,
     // A trick he talks about stays on the table.
     holds: !!words && !words.beat.on && !pressing && !!beat,
     ...(goal ? { point: goal } : {}), ...(words?.beat.at ? { look: words.beat.at } : {}),
@@ -238,8 +262,8 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
   if (now.run && !now.fight) {
     table = (
       <div className="show-page">
-        <header className="show-head"><span className="round">Example</span>{tools}</header>
-        <div className="show-choose"><Choose run={now.run} note={null} onTake={(what: KeepsakeId | 'rest') => { if (beat && 'take' in beat && pressing && what === beat.take) doIt(); }} onBack={() => {}} /></div>
+        <header className="show-head"><span className="round">{mine ? 'Lesson' : 'Example'}</span>{tools}</header>
+        <div className="show-choose"><Choose run={now.run} note={null} onTake={(what: KeepsakeId | 'rest') => { if (beat && 'take' in beat && pressing && what === beat.take) doIt(); else no(); }} onBack={() => {}} /></div>
         <div className="show-words prompt" aria-live="polite"><CoachWords key={coach.id} coach={coach} /></div>
       </div>
     );
@@ -247,6 +271,7 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
     const roadAct = (m: RoadMove) => {
       if (m.type !== 'power') return act(m as ClientAction);
       if (pressing && beat && 'use' in beat && m.id === beat.use && m.target === beat.who) doIt();
+      else no();
     };
     table = (
       <RoadTable fight={now.fight} saved={battleOf(now.fight).winner ? withFight(NOTHING, now.fight) : NOTHING} note={null} onAct={roadAct} coach={coach} example={tools} foot={foot}
@@ -263,10 +288,11 @@ function Stage({ show, from, paused, onAt, onEnd, tools, foot }: { show: Showcas
   return (
     <div className="show-stage" onClickCapture={(e) => {
       // Cards and buttons of the example are there to look at; only the hand presses them.
+      if (mine && pressing) return;
       if (e.nativeEvent.isTrusted && (e.target as Element).closest('.hand, .bids, .side-bet, .de-panel, .xpredict, .powers, .show-choose')) { e.stopPropagation(); e.preventDefault(); }
     }}>
       {table}
-      <Hand find={find} paused={paused} />
+      {!mine && <Hand find={find} paused={paused} />}
     </div>
   );
 }

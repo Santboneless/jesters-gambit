@@ -167,16 +167,55 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 
 - **Top right** (`menu.tsx`): scoreboard, sound, Rules, Menu. What you look at during a game has a button; the Menu is for
   going on, starting again and leaving. New things that are rarely needed become a tile in its last row, not a fourth big button.
-- **Keys** (`keys.ts`): a screen, table or dialog says `useKeys({ r: restart })`; what opened last is asked first, and a dialog
+- **Keys** (`keys.ts`): a screen, table or dialog says `useKeys({ again: restart })`, by the name of the action (D-170); what opened last is asked first, and a dialog
   (`cover`) keeps keys from what lies below. Never add a `keydown` listener for a shortcut.
 - **Choosing is not playing.** Numbers and arrows move the focus, Space or Enter presses (`tablekeys.ts`). New controls at the
   table need nothing but a place in the list `MOVES` there.
 - What can't be undone asks once; the same key again says yes (`confirmKey` in `dialog.tsx`).
-- Every shortcut stands on its button (`<KeyCap>`), in the Menu under Keyboard and in How to play (`KeyList`), where there is a
+- Every shortcut stands on its button (`<KeyCap>`), in Settings under Keys, where there is a
   mouse; phones don't show them.
 - **A controller** (D-117) presses these same keys (`controller.ts`; in C# `Controller.cs`), so a new screen works with it if it
   works with the keyboard. While one is used, `html.pad` is set: thicker frames, buttons instead of keys (`<PadButton>`), and the
   hints at the lower right (`controllerhints.tsx`). Name buttons by their place, never by a letter, colour or brand.
+
+## Settings, and which key does what (D-170)
+
+One dialog (`prefs.tsx`), the same from the home page and from the Menu of a running game. Four pages: **General** (your name, animations,
+full screen), **Sound**, **Look** (theme, card back, tablecloth), **Keys**. What there is to set, its words and its place in the save are a
+list, `prefslist.ts`, so that the C# version can use the same; what only a program can do is a page of its own there, *Graphics*, between
+General and Sound. The dialog keeps its size, whatever page is open.
+
+**Animations:** `jg-motion` is `all` or `less`; missing means "as this device says". In code: `reducedMotion()` or `useCalm()`; in the styles:
+`:root.calm { … }`, never the browser's own media query, which knows nothing of the player's choice.
+
+**The keys.** Every shortcut is an action with a name (`keymap.ts`). Screens listen to actions (`useKeys({ scores: … })`), buttons show them
+(`<KeyCap of="scores" />`, `useShortcuts()` for titles and `aria-keyshortcuts`), so a key that somebody has changed is right everywhere.
+
+| Action | Usual key | What it does |
+|---|---|---|
+| `left` `right` `up` `down` | `arrowleft` `arrowright` `arrowup` `arrowdown` | Choose the one beside it |
+| `play` | `" "` (Space) | Play what is chosen, or go on |
+| `power` | `p` | The Road: from one keepsake that can be pressed to the next |
+| `chat` | `c` | The chat online, the emotes against bots |
+| `scores` | `s` | Scoreboard |
+| `rules` | `h` | Rules of this table |
+| `again` | `r` | New game, restart the battle, start over (asks; the same key again says yes) |
+| `leave` | `q` | Main menu (asks; the same key again says yes) |
+| `settings` | `o` | Settings |
+| `menuKeys` | `k` | Settings, at the keys |
+| `sound` | `m` | Sound on or off, everywhere |
+| `fullscreen` | `f` | Full screen, everywhere |
+| `calm` | none | Less motion on or off, everywhere |
+
+- **Saved** in `jg-keys` as a JSON object of the actions that differ from this table, for example `{"scores":"x","chat":"s"}`. The value is
+  `KeyboardEvent.key` in lower case (`" "`, `"arrowleft"`, `"pageup"`, `"ü"`); `""` means no key.
+- **Reading it:** what somebody chose goes before a usual key; no key does two things (the first in the table has it, the other one has none);
+  whatever is damaged or not allowed counts as not there.
+- **Always the same**, and never given to anything else: Esc (Menu, close, back), Enter (presses what is chosen), Tab, the digits (a bid or
+  a card), the arrows (they choose, also when `left` … are on other keys as well). The browser keeps the F keys. `?` opens the rules
+  as long as nothing else is on it.
+- **A key that is taken** changes places: the other action gets the old key, or none if the old one was an arrow. The page says so.
+- A controller presses actions, not keys (`pressKey('scores')`): what somebody does to their keyboard changes nothing there.
 
 ## The room (D-092, D-095)
 
@@ -236,12 +275,13 @@ moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stan
 - Never played before (no lesson done, no name, no boss, no theme in this browser): the Jester greets you after the title and
   offers his tutorial, "I know the rules" skips it. With an invite link he makes the same offer in the lobby (`LobbyTip`).
 
-## How to play (D-093)
+## How to play (D-171)
 
-One long page (`rules.tsx`, `rules.css`): the seven lessons and four short ones for later (D-158), the chapters of the rules, the ways to play, the additional modes. On the left a list
-that stays where it is: a button for every chapter, the one you are reading marked. Phones: a bar at the top with the name of the
-chapter, and the list slides in from the left. A chapter that has a lesson has a "Try it" button; after the lesson you are back in
-that chapter. `onRules(page, lesson?)` opens it at a chapter, or starts a lesson at once.
+`howto.tsx`, `howto.css`: nothing to study. The game in three pictures, two doors (watch a round, play the next lesson), the ten
+lessons, a tile with *Watch* and *Play* for each mode, story mode and the Road, and the card *At a glance*. `onRules(place, lesson?)`
+opens it at a place, or starts a lesson at once; from a running game it opens at the card. It lies over the page it was opened from,
+so a set-up is still there afterwards, and after a lesson or an example you are back at the button you pressed. `Watch` and `Learn`
+(`watch.tsx`) open an example or a lesson from any page.
 
 ## The tutorial (D-078)
 

@@ -24,6 +24,7 @@ import { GameMenu } from './menu.tsx';
 import { choose, useKeys, usingKeyboard } from './keys.ts';
 import { Sheet } from './scores.tsx';
 import { Spoken } from './spoken.tsx';
+import { modeName } from './modes.ts';
 import { WILD_INFO } from './wildinfo.ts';
 import { useTableKeys } from './tablekeys.ts';
 import { TurnWheel } from './turnwheel.tsx';
@@ -32,6 +33,7 @@ import { TableScene } from './tablescene.tsx';
 import { dealSounds, roundEndEffects, useCardLanding, useTrickShow } from './trickshow.ts';
 import { atTable, BidPips, BotBadge, TableOverlay, TopBar, TrickCards, TrumpChip, seatSpots, seatVars, useActiveChipInView, useCompactLayout, useGameScreen, useTurnTitle, useBarOverflow, useLowWindow, useSeating, useShortScreen, leadsAfter } from './shell.tsx';
 import type { MenuOptions } from './menu.tsx';
+import { BOT_PLAYING } from './bots.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
 import { DecidingTrick, useDecidingTrick } from './replay.tsx';
@@ -73,7 +75,7 @@ type Props = {
   house?: readonly Badge[];
   first?: readonly RuleTip[];
   /** The Road: what stands left and right of your hand (keepsakes.tsx). */
-  beside?: { left: ReactNode; right: ReactNode };
+  beside?: { left: ReactNode; right: ReactNode; /** For a screen reader, with the cards of every round. */ dealt?: string };
   /** The Road: a keepsake lets you see these players' cards. They see them too, unlike the face-down ones of half-blind. */
   open?: ReadonlySet<string>;
   /** The number of rounds isn't said, because nobody expects to play them all; and what a round did to both sides stands above the points. */
@@ -240,7 +242,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   useEffect(() => {
     if (!passed) return;
     const id = ++heraldId.current;
-    setHerald({ id, title: 'Chaos!', sub: 'Every hand passes to the left' });
+    setHerald({ id, title: `${modeName('chaos')}!`, sub: 'Every hand passes to the left' });
     play('shuffle');
     later(() => setHerald((h) => (h?.id === id ? null : h)), 2300);
   }, [passed, view.round]); // eslint-disable-line react-hooks/exhaustive-deps
@@ -518,7 +520,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
               sub={verdict ? verdict.sub : bidWords ? bidWords.sub : view.phase === 'gameOver' && top ? `${winnerText}${view.duel ? ', after a coin toss' : ''}` : 'Scores are in'}
               look={bidWords?.made ? 'made' : ''} party={!!bidWords?.made && show.endHoldMs.current > 0} />
           )}
-          {verdict?.note}
+          {view.phase !== 'duel' && verdict?.note}
           {verdict && <NewAchievements {...news} />}
           {endless && view.phase !== 'duel' && resultNote}
           <RoundSummary view={view}>
@@ -533,7 +535,8 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       )}
 
       {toss?.open && (
-        <Draw view={given} toss={toss} draw={drawText} hotseat={hotseat ?? false} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
+        <Draw view={given} toss={toss} draw={drawText} hotseat={hotseat ?? false} away={!!view.you && seatTags?.[view.you] === BOT_PLAYING} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
+          {actor && !myTurn && offline?.has(actor) && <p>{nameOf(actor)} is offline. If they don't come back within {STAND_IN_AFTER_MS / 1000} s, a bot calls for them.</p>}
           {actor && !myTurn && late}
         </Draw>
       )}
@@ -558,10 +561,10 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
             <FollowNote trick={view.currentTrick} afterWizard={view.config.colourAfterWizardLead ?? true} />
           )}
           {hint && <p className="muted">{hint}</p>}
-          {actor && !myTurn && !holding && !endHolding && late}
+          {actor && !myTurn && !holding && !endHolding && !toss?.open && late}
           {view.hiddenCount > 0 && view.phase === 'bidding' && (
             <p className="mod-hint">
-              Half-blind: {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
+              {view.hiddenCount === 1 ? '1 of your cards stays' : `${view.hiddenCount} of your cards stay`} face down until every bid is in.
             </p>
           )}
           {error && <p className="error" role="alert">{error}</p>}
@@ -619,7 +622,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
           )}
           {view.phase === 'playing' && me?.holdsHandOf && (
             <p className="mod-hint chaos-hint">
-              Chaos: {hotseat ? `${me.name} plays` : "you're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
+              {hotseat ? `${me.name} plays` : "You're playing"} {whose(me.holdsHandOf).replace(/^Your$/, 'your')} cards, for that bid of {me.playBid}.
             </p>
           )}
         </div>
@@ -663,7 +666,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
-        notBid={forbiddenBid} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} />
+        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} dealt={beside?.dealt ?? ''} />
     </div>
   );
 }
@@ -823,24 +826,25 @@ function BidMeter({ view }: { view: PlayerView }) {
 }
 
 /** The coin for first place, as this table is to see it now: the toss that was made last, or who has to call the next one. */
-function Draw({ view, toss, draw, hotseat, locked, onCall, children }: {
-  view: PlayerView; toss: NonNullable<ReturnType<typeof useTosses>>; draw: string | undefined; hotseat: boolean; locked: boolean; onCall: (side: CoinSide) => void; children: ReactNode;
+function Draw({ view, toss, draw, hotseat, away, locked, onCall, children }: {
+  view: PlayerView; toss: NonNullable<ReturnType<typeof useTosses>>; draw: string | undefined; hotseat: boolean; /** A bot has your seat. */ away: boolean; locked: boolean; onCall: (side: CoinSide) => void; children: ReactNode;
 }) {
   const duel = view.duel!;
   const made = duel.tosses[toss.at] ?? null;
   const name = (id: string) => (!hotseat && id === view.you ? 'You' : (view.players.find((p) => p.id === id)?.name ?? ''));
-  const half = (ids: readonly string[]) => ids.map((id) => ({ id, name: name(id) }));
   const [callers, others] = made ? [made.callers, made.others] : [duel.callers, duel.others];
   const first = view.players.find((p) => p.id === duel.players[0]);
   const teams = view.teamScores !== null && first?.team != null;
+  /** Three teams or more: the lot has put some of them together, so everybody carries the sign of theirs. */
+  const teamOf = (id: string) => view.players.find((p) => p.id === id)?.team ?? 0;
+  const many = teams && new Set(duel.players.map(teamOf)).size > 2;
+  const half = (ids: readonly string[]) => (many ? [...ids].sort((a, b) => teamOf(a) - teamOf(b)) : ids).map((id) => ({ id, name: name(id), ...(many ? { team: TEAMS[teamOf(id)] ?? { name: String(teamOf(id) + 1), colour: '#3b2a1c' } } : {}) }));
   const score = teams ? view.teamScores![first!.team!]! : (first?.score ?? 0);
-  const last = made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
-  const winners = made && (made.call === made.result ? made.callers : made.others);
-  const named = winners && winners.length > 1 ? `${winners.slice(0, -1).map(name).join(', ')} and ${name(winners.at(-1)!)}` : winners ? name(winners[0]!) : '';
-  const mine = !made && view.phase === 'duel' && (hotseat || callers[0] === view.you);
+  const last = !!made && toss.at === duel.tosses.length - 1 && duel.winner !== null;
+  const mine = !made && !away && view.phase === 'duel' && (hotseat || callers[0] === view.you);
   return (
-    <CoinDraw id={toss.at} title={draw ?? `Tie for first: ${score} points each`} callers={half(callers)} others={half(others)} toss={made} caller={callers.length ? name(callers[0]!) : ''}
-      last={last ? named : null} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
+    <CoinDraw id={toss.at} title={draw ?? `Tie for first: ${score} points each`} callers={half(callers)} others={half(others)} toss={made} caller={callers.length ? name(callers[0]!) : ''} byBot={away && callers[0] === view.you}
+      last={last} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
       {children}
     </CoinDraw>
   );
@@ -1032,7 +1036,7 @@ function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNo
         </thead>
         <tbody>
           {ranking.map((p, i) => (
-            <tr key={p.id} style={{ '--i': i } as CSSProperties}>
+            <tr key={p.id} className={p.id === view.you ? 'mine' : ''} style={{ '--i': i } as CSSProperties}>
               <td>
                 {p.name}
                 {/* Phones have no room for these columns (styles.css). */}

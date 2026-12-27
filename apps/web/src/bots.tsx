@@ -2,9 +2,9 @@
 import type { BotLevel } from '@wizard/game-engine';
 
 export const BOT_LEVEL_INFO: Record<BotLevel, { title: string; desc: string }> = {
-  easy: { title: 'Easy', desc: 'Rough bids, often plays a random card. Good for learning.' },
-  medium: { title: 'Medium', desc: 'Plays sensibly to make its bid, but forgets earlier tricks.' },
-  hard: { title: 'Hard', desc: 'Remembers every card played and reads the other bids.' },
+  easy: { title: 'Easy', desc: 'Rough bids, sometimes a random card.' },
+  medium: { title: 'Medium', desc: 'Plays for its bid, forgets earlier tricks.' },
+  hard: { title: 'Hard', desc: 'Remembers every card, reads the bids.' },
 };
 /** From here, not from the engine: that would bring the bots themselves to the first page (D-107). */
 const LEVELS = Object.keys(BOT_LEVEL_INFO) as BotLevel[];
@@ -14,6 +14,8 @@ export function botTag(level: BotLevel): string {
   return `BOT · ${BOT_LEVEL_INFO[level].title.toUpperCase()}`;
 }
 
+/** What stands at a seat that a bot has taken over. */
+export const BOT_PLAYING = 'BOT PLAYING';
 /** Three tick-style choices, the same look as the rule options. */
 export function BotLevelPicker({ value, onChange, name, legend = 'Bot difficulty' }: {
   value: BotLevel;
@@ -28,7 +30,7 @@ export function BotLevelPicker({ value, onChange, name, legend = 'Bot difficulty
         <label key={l} className={`rule-toggle ${value === l ? 'on' : ''}`}>
           <input type="radio" name={name} value={l} checked={value === l} onChange={() => onChange(l)} />
           <span className="rule-text">
-            <b>{BOT_LEVEL_INFO[l].title}{l === 'medium' ? ' (default)' : ''}</b>
+            <b>{BOT_LEVEL_INFO[l].title}</b>
             <span className="rule-desc">{BOT_LEVEL_INFO[l].desc}</span>
           </span>
         </label>

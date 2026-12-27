@@ -12,16 +12,19 @@ import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CoinBet } from './cointoss.tsx';
 import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { atStake, battleOf, begun, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
+import { atStake, battleOf, begun, bossOf, canUse, candlesLeft, choose, choosing, fightId, giveUp, lastRound, lengthOf, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
+import { keptWords } from './kept.ts';
+import { tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
-import { inCostume, say } from './art/theme.ts';
+import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
 import { play } from './fx/audio.ts';
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { ConfirmDialog } from './dialog.tsx';
 import { choose as focusOn, usingKeyboard, useKeys } from './keys.ts';
 import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
 import { bossCard } from './story.ts';
 import { Spoken } from './spoken.tsx';
 import { LEVEL_NAME } from './levelname.ts';
@@ -37,17 +40,23 @@ const HOW: readonly string[] = [
 ];
 
 /** The fight that is on, as it was left. If a part of it can't be read any more, that part is given up. */
+/** The table you sat down at in this tab: loaded again before the first move, the page goes back there and not to the boss's page. */
+const SAT = 'jg-road-sat';
 function reopen(saved: Saved): Fight | null {
-  if (!saved.run?.steps) return null;
+  if (!saved.run || (!saved.run.steps && (choosing(saved.run) || tabStorage.get(SAT) !== fightId(saved.run)))) return null;
   const f = openFight(saved.run, yourName());
   if (f.run.moves.length < saved.run.moves.length) saveRuns({ ...saved, run: f.run });
   return f;
 }
 const newSeed = () => crypto.getRandomValues(new Uint32Array(1))[0]!;
-/** As this look plays it. Its fire starts in another round here than in the story. */
+/** As this look plays it, with the numbers of this place: its fire starts in another round than in the story, and its steps hurt more further down the road. */
 function dressed(b: Boss): Boss {
   const c = inCostume(b);
-  return b.fierceFrom ? { ...c, twists: c.twists.map((t) => ({ ...t, text: t.text.replace(/From round \d+/, `From round ${b.fierceFrom}`) })) } : c;
+  const here = (text: string) => {
+    if (b.fierceFrom) return text.replace(/From round \d+/, `From round ${b.fierceFrom}`);
+    return b.stomps ? text.replace(/costs you \d+ life/, `costs you ${Math.round(10 * b.stomps * (b.might ?? 1)) / 10} life`) : text;
+  };
+  return { ...c, twists: c.twists.map((t) => ({ ...t, text: here(t.text) })) };
 }
 /** The further down the road, the harder they hit. */
 const harder = ({ name, might }: Boss): string | null => (might ? `This far down the road, what ${name} scores costs you ${might} times as much life.` : null);
@@ -78,7 +87,8 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     saveRuns(next);
     setSaved(next);
   };
-  useKeys({ Escape: () => (fight ? false : back()), r: () => (canStartOver ? setAsking(true) : false) });
+  const { aria } = useShortcuts();
+  useKeys({ Escape: () => (fight ? false : back()), again: () => (canStartOver ? setAsking(true) : false) });
 
   /** Played further in another window: that is how the run stands. True if this table is not up to date. */
   const catchUp = (f: Fight): boolean => {
@@ -166,6 +176,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
     const there = upToDate();
     if (!there?.run) return;
     setPaused(false);
+    tabStorage.set(SAT, fightId(there.run));
     setFight(openFight(there.run, yourName()));
   };
 
@@ -173,8 +184,8 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
 
   if (!fight) {
     if (!run) return <Start saved={saved} note={note} onStart={begin} onBack={onBack} />;
-    const more = begun(run) ? <button onClick={() => setAsking(true)} aria-keyshortcuts="R">Start over<KeyCap>R</KeyCap></button> : null;
-    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} level={run.level} />} confirmLabel={OVER.label} confirmKey="r" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
+    const more = begun(run) ? <button onClick={() => setAsking(true)} {...aria('again')}>Start over<KeyCap of="again" /></button> : null;
+    const ask = asking && <ConfirmDialog title={OVER.title} message={<Ending score={run} level={run.level} />} confirmLabel={OVER.label} confirmKey="again" cancelLabel="Keep going" onCancel={() => setAsking(false)} onConfirm={again} />;
     if (choosing(run)) return <><Choose key={`${run.began} ${run.picked}`} run={run} note={note} first={!saved.last} onTake={take} onBack={back} more={more} />{ask}</>;
     const boss = bossOf(run)!;
     const over = entering ? (
@@ -249,29 +260,29 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
           left: <Carried kit={run.kit} marks={marksOf(run.kit, battle, battle.winner ? null : sleeps)} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
           right: <Powers kit={run.kit} game={game} names={names} canUse={(id) => canUse(fight, id)} left={(id) => usesLeft(fight, id)}
             onUse={(id: KeepsakeId, choice: PowerChoice) => onAct({ type: 'power', id, ...choice })} onOpen={hold('ask')} />,
+          ...(sleeps && !battle.winner ? { dealt: `${say(keepsake(sleeps).name)}: does nothing in this round.` } : {}),
         },
         tips: [
           { title: `The Road: ${boss.name}`, points: [boss.strategy, ...[harder(boss) ?? []].flat(), ...HOW] },
           ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}{k.many > 1 && ` ×${k.many}`}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
-        result: last ? <Result battle={battle} boss={boss} /> : null,
+        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} candle={candlesLeft(fight) > 0} /> : null,
         next: (
           <div className="row center road-next">
             {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{2 * last!.toYou} or 0</span></button>}
             {battle.can.includes('hourglass') && <button className="after-round" title={wordsOf(keepsake('hourglass'))} onClick={() => { play('page'); onAct({ type: 'hourglass' }); }}><Thing id="hourglass" /><span>It never happened</span></button>}
             {battle.lastChance
-              ? <button className="danger" onClick={() => onAct({ type: 'take' })}>Give up</button>
+              ? <button className={candlesLeft(fight) ? '' : 'danger'} onClick={() => onAct({ type: 'take' })}>{candlesLeft(fight) ? 'Let a candle burn' : 'Give up'}</button>
               : <button className="primary next-round-btn" autoFocus onClick={onDeal}>Next round</button>}
           </div>
         ),
       }}
       menu={{
         title: `The Road: ${boss.name}`,
-        powers: run.kit.some(isPower),
         onNewGame: ended ? onGoOn : onAgain,
         again: ended ? { ...OVER, label: 'New run', message: null } : { ...OVER, message: <Ending score={battle.winner && saved.run ? saved.run : score} level={run.level} />, always: true },
         onMainMenu: onExit,
-        ...(battle.winner ? {} : { leaveMessage: 'Your run is kept. Next time it goes on right here.' }),
+        ...(battle.winner ? {} : { leaveMessage: keptWords('run') }),
         onOpenChange: hold('menu'),
       }}
       note={battle.winner && (
@@ -292,47 +303,45 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
 /** Double or Nothing, on its stage. */
 function Bet({ fight, boss, fall, onToss, onClose }: { fight: Fight; boss: Boss; fall: 'double' | 'nothing' | null; onToss: () => void; onClose: () => void }) {
   const { hurt, ...after } = atStake(fight);
-  return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
+  return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} candle={candlesLeft(fight) > 0} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
 }
 
 /** What the last round did to both sides, and what your keepsakes had to do with it. */
-function Result({ battle, boss }: { battle: RoadBattle; boss: Boss }) {
+function Result({ battle, boss, from, candle }: { battle: RoadBattle; boss: Boss; from: number; /** One is left to burn. */ candle: boolean }) {
   const now = battle.blows.at(-1)!;
   const all = battle.blows.filter((b) => b.round === now.round);
   const first = all[0]!;
   const undone = now.after === 'undone';
   const coin = all.find((b) => b.after === 'double' || b.after === 'nothing');
-  const toYou = undone || coin?.after === 'nothing' ? 0 : all.reduce((n, b) => n + b.toYou, 0);
-  const toBoss = undone ? 0 : first.toBoss;
-  const mended = undone ? 0 : first.mended;
+  const { toBoss, toYou, mended, healed, deeds, fierce } = lastRound(battle, boss, from);
   return (
     <div className="road-result">
       <p className="battle-damage">
         <span><b className={toBoss ? 'pos' : ''}>{toBoss ? `−${toBoss}` : 0}</b> {boss.name}</span>
         <span><b className={toYou ? 'neg' : ''}>{toYou ? `−${toYou}` : 0}</b> you</span>
         {mended > 0 && <span><b className="pos">+{mended}</b> life</span>}
-        {!undone && first.healed > 0 && <span><b className="neg">+{first.healed}</b> drained by {boss.name}</span>}
+        {healed > 0 && <span><b className="neg">+{healed}</b> drained by {boss.name}</span>}
         {!undone && first.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
       </p>
-      {!undone && <Why blows={first} boss={boss} />}
+      {!undone && <Why blows={first} boss={boss} fierce={fierce} />}
       {(undone || coin) && <p className="coin-says" role="status">{undone ? 'This round never happened.' : coin!.after === 'nothing' ? 'Nothing! The coin is on your side.' : 'Double. The coin has no heart.'}</p>}
-      {battle.lastChance && <p className="last-chance" role="status">That would be the end of your road. One thing is left to try.</p>}
-      {!undone && <Deeds blows={first} />}
+      {battle.lastChance && <p className="last-chance" role="status">{candle ? 'Your life has run out, but a candle is left to burn.' : 'That would be the end of your road. One thing is left to try.'}</p>}
+      <Deeds deeds={deeds} />
     </div>
   );
 }
 /** What the boss's own rules had to do with it. */
-function Why({ blows: { bounced, stomped, asleep }, boss }: { blows: RoadBlows; boss: Boss }) {
+function Why({ blows: { bounced, stomped, asleep }, boss, fierce }: { blows: RoadBlows; boss: Boss; fierce: boolean }) {
   const said = [
-    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} slept through this round.`,
+    bounced && `${bounced} of your damage bounced off.`, stomped && `${stomped} of its damage came from its steps.`, asleep && `${say(keepsake(asleep).name)} ${PACKS[chosenLook()]?.bosses?.[boss.id]?.slept ?? 'slept through this round'}.`,
+    fierce && 'Every blow counted one and a half times, those of your keepsakes too.',
   ].filter(Boolean).join(' ');
-  return said ? <p className="road-why"><b>{boss.twists[0]!.title}:</b> {said}</p> : null;
+  return said ? <p className="road-why"><b>{(boss.rises ? boss.twists.at(-1) : boss.twists[0])!.title}:</b> {said}</p> : null;
 }
 const did = ({ hit, hurt, heal, text }: Deed): ReactNode => (
   <>{hit ? <b className="pos">+{hit}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${hurt}` : `blocks ${-hurt}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
 );
-function Deeds({ blows }: { blows: RoadBlows }) {
-  const deeds = blows.deeds.filter((d) => d.id !== 'coin' && d.id !== 'hourglass');
+function Deeds({ deeds }: { deeds: readonly Deed[] }) {
   if (!deeds.length) return null;
   return (
     <ul className="deeds" aria-label="Your keepsakes">

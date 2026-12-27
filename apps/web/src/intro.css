@@ -102,6 +102,6 @@
 .jester-tip-card .cardwrap { zoom: 0.36; }
 @media (max-width: 760px) { .panel.jester-tip { grid-template-columns: auto minmax(0, 1fr); } .jester-tip-card { grid-row: 1 / 3; } .jester-tip button { justify-self: start; } }
 
-@media (prefers-reduced-motion: reduce) {
+:root.calm {
   .intro, .intro *, .intro-meet, .intro-meet * { animation: none !important; transition: none !important; }
 }

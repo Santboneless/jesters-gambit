@@ -13,8 +13,9 @@ export type StoredSession = { token: string; code: string };
 // Every tab keeps its own seat (D-129). The browser remembers the last one of all tabs, for a tab that is new.
 const read = (from: { get(key: string): string | null }): StoredSession | null => {
   try {
-    const raw = from.get(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as StoredSession) : null;
+    const s = JSON.parse(from.get(SESSION_KEY) ?? 'null') as Partial<StoredSession> | null;
+    // Without both there is no way back, and nobody waits for one.
+    return s && typeof s.token === 'string' && s.token && typeof s.code === 'string' ? { token: s.token, code: s.code } : null;
   } catch {
     return null;
   }
@@ -40,7 +41,16 @@ export function seatElsewhere(): StoredSession | null {
   return seat && /^[A-Z0-9]{4}$/.test(room) && room !== seat.code ? seat : null;
 }
 export const loadName = (): string => storage.get(NAME_KEY) ?? '';
-export const saveName = (name: string): void => storage.set(NAME_KEY, name);
+export const saveName = (name: string): void => {
+  storage.set(NAME_KEY, name);
+  window.dispatchEvent(new Event(NAME_KEY));
+};
+/** It was changed in Settings, which lie over a page that shows it as well. */
+export const onNameSaved = (then: (name: string) => void): (() => void) => {
+  const tell = () => then(loadName());
+  window.addEventListener(NAME_KEY, tell);
+  return () => window.removeEventListener(NAME_KEY, tell);
+};
 
 // ---- which game server ---------------------------------------------------------------------------
 /** A game server: its address, and the start of the links that lead friends to it. `own`: it runs in this program. */

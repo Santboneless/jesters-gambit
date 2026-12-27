@@ -12,6 +12,7 @@ import { createPortal } from 'react-dom';
 import { MAX_CHAT_LENGTH } from '@wizard/shared-types';
 import type { ChatEntry, Emote, RoomPlayer } from '@wizard/shared-types';
 import { EMOTE_INFO, EmoteFace, EmoteIcon, EmoteVoice, LiveEmote } from './art/emotes.tsx';
+import { reducedMotion } from './art/motion.ts';
 import { isMuted, setChatPrefs, setPlayerMuted, useChatPrefs } from './chatprefs.ts';
 import { PHRASES, byKey, focusChatButton } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
@@ -246,7 +247,7 @@ export function LobbyChat({ chat, me, code, players }: { chat: Chat; me: string;
       {view === 'messages' && <ChatBody chat={chat} me={me} onDeck={() => setView('deck')} />}
       {chat.bubbles.map((e) => e.emote && <EmoteVoice key={e.id} emote={e.emote} />)}
       {!seen && unread > 0 && createPortal(
-        <button type="button" className="chat-news" onClick={() => box.current?.scrollIntoView({ block: 'center', behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' })}>
+        <button type="button" className="chat-news" onClick={() => box.current?.scrollIntoView({ block: 'center', behavior: reducedMotion() ? 'auto' : 'smooth' })}>
           {unread === 1 ? '1 new message' : `${unread} new messages`} <span aria-hidden="true">↓</span>
         </button>,
         document.body,

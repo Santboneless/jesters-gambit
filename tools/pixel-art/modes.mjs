@@ -41,35 +41,51 @@ const SIGNS = {
     a.p(po(...Array.from({ length: 20 }, (_, i) => on(12, 9.4, i % 2 ? 7.4 : 8.8, i / 20))), 'red'); a.f(less(el(12, 9.4, 5.6), el(12, 9.4, 4.6)), 'r'); a.f(po([12, 5.4], [15.2, 9.4], [12, 13.4], [8.8, 9.4]), 'r'); a.f(po([12, 6.6], [14, 9.4], [12, 12], [10, 9.4]), 'O');
   },
   wheel: (a) => {
-    a.p(re(10.6, 18, 13.4, 23), 'brown', { dark: 1 }); a.p(el(12, 12, 10), 'gold', { dark: 1 });
-    ['red', 'white', 'teal', 'gold', 'purple', 'green'].forEach((c, i) => a.p(both(slice(12, 12, 8.4, i / 6, (i + 1) / 6), el(12, 12, 8.2)), c, { ink: false, dark: 0, light: 0 }));
-    for (let i = 0; i < 6; i++) a.f(ln(1, [12, 12], on(12, 12, 8, i / 6)), 'K'); a.p(el(12, 12, 2.2), 'metal', { dark: 0 }); a.p(po([9, 0.6], [15, 0.6], [12, 5.6]), 'red', { dark: 1 });
+    a.p(po([9, 19], [15, 19], [17.4, 23], [6.6, 23]), 'brown', { dark: 1 }); a.p(el(12, 12, 10), 'gold', { dark: 1 });
+    ['red', 'white', 'teal', 'purple', 'red', 'white', 'teal', 'purple'].forEach((c, i) => a.p(both(slice(12, 12, 10, i / 8, (i + 1) / 8), el(12, 12, 7.8)), c, { ink: false, dark: 0, light: 0 }));
+    a.f(less(el(12, 12, 8.6), el(12, 12, 7.8)), 'K'); a.p(el(12, 12, 2), 'gold', { dark: 1 }); a.p(po([8.6, 0.6], [15.4, 0.6], [12, 7]), 'metal', { dark: 1 });
   },
-  halfblind: (a) => { // a cloth before the eyes
-    a.p(el(12, 12.4, 8.2, 9.2), 'skin'); a.p(po([4, 7], [6, 2.6], [12, 0.8], [18, 2.6], [20, 7]), 'brown', { dark: 1 }); a.p(po([19, 9], [23.4, 6.4], [22.6, 11], [23.4, 15], [19, 12.6]), 'purple', { dark: 1 });
-    a.p(po([3, 8], [21, 8], [21, 13.4], [3, 13.4]), 'purple', { dark: 1 }); a.f(ln(1, [8.4, 17], [12, 18.4]), 'K'); a.f(ln(1, [12, 18.4], [15.6, 16.4]), 'K');
+  halfblind: (a) => { // a cloth before the eyes, and it has slipped: one of them peeps out
+    a.p(po([18, 8], [23.2, 2.4], [23.4, 6.6], [19.4, 10]), 'purple', { dark: 1 }); a.p(po([18, 9], [23, 9], [22, 13.4], [18.6, 11.4]), 'purple', { dark: 1 });
+    a.p(el(3.4, 13.6, 1.9, 2.6), 'skin', { dark: 1 }); a.p(el(19.6, 13.4, 1.8, 2.4), 'skin', { dark: 1 });
+    a.p(po([4, 9], [5, 5], [18, 5], [19, 9], [18.8, 15], [16.6, 19.6], [13, 22.4], [10, 22.4], [6.2, 19.6], [4, 15]), 'skin');
+    a.p(po([3, 9.6], [2.8, 5], [6, 1.6], [11, 0.8], [16.6, 1.4], [20, 5], [19.8, 8.6], [17, 6.6], [13, 7.4], [9, 6.4], [5, 8.6]), 'brown'); a.f(ln(1, [7, 3.4], [10, 2.4]), 'C'); a.f(ln(1, [13, 2.6], [15.4, 3.4]), 'C');
+    a.p(po([2.4, 10.4], [20.6, 5.2], [20.6, 9.6], [2.4, 15.4]), 'purple', { dark: 1 }); a.f(ln(1, [5, 12.6], [9, 11.4]), 'p');
+    a.t(13, 12, 'WWKKK', 'WWKKW', 'hhhh.'); a.t(10, 14, '.h', 'hh'); a.t(8, 18, 'K....K', '.KKKK.', '..kk..');
   },
   teams: (a) => {
     const shield = (x, c) => a.p(po([x - 6, 4], [x, 2.4], [x + 6, 4], [x + 5.6, 13], [x, 19.6], [x - 5.6, 13]), c, { dark: 1 });
     shield(7.4, 'red'); shield(16.6, 'teal'); a.t(6, 7, 'FFF', 'F.F', 'FFF', 'F.F'); a.t(15, 7, 'FF.', 'F.F', 'FF.', 'F.F', 'FF.');
     a.p(po([9, 15], [15, 15], [16.6, 18], [12, 22.6], [7.4, 18]), 'skin', { dark: 1 }); a.f(ln(1, [10.4, 17], [13.4, 19.4]), 'h');
   },
-  sidebets: (a) => {
-    for (let i = 4; i >= 0; i--) a.p(el(8, 9 + i * 2.6, 6.6, 2.8), 'gold', { dark: 1 }); a.f(less(el(8, 9, 4.4, 1.6), el(8, 9, 3.4, 1)), 'y');
-    for (let i = 2; i >= 0; i--) a.p(el(17, 14.4 + i * 2.6, 5.6, 2.6), 'metal', { dark: 1 }); a.p(el(17.4, 5.4, 4.6), 'gold', { dark: 1 }); a.t(16, 3, '.K.', 'KKK', 'K..', 'KKK', '..K', 'KKK');
+  sidebets: (a) => { // their gold, your silver, and the ten points that are still in the air
+    const pile = (x, y, n, [L, M, D]) => { // coins with an ink line between them, each a little aside; of the last one you see the face
+      const at = (i) => x + [0, 1, 0, -1][i % 4];
+      const row = `K${L}${L}${M}${M}${M}${M}${M}${M}${D}K`, edge = `K${L}${M}${D}${M}${D}${M}${D}${M}${D}K`, line = `.${'K'.repeat(9)}.`;
+      for (let i = 0; i < n; i++) a.t(at(i), y - 3 * i - 1, line, row, edge, line);
+      a.t(at(n - 1), y - 3 * n - 1, '..KKKKKKK..', `KK${L}${L}${L}${L}${M}${M}${M}KK`, `K${L}${L}${M}${D}${D}${D}${M}${M}${D}K`, `K${L}${M}${M}${M}${M}${M}${M}${M}${D}K`, `K${D}${D}${M}${M}${M}${M}${M}${D}${D}K`, `K${L}${D}${D}${D}${D}${D}${D}${D}${D}K`);
+    };
+    pile(1, 20, 4, 'FYy'); pile(12, 20, 2, 'VMm');
+    a.p(el(17.4, 5.9, 5.4), 'gold'); a.t(14, 3, '.b.bbb', 'bb.b.b', '.b.b.b', '.b.b.b', '.b.bbb');
   },
-  sword: (a) => { // one edge for them, one for you
-    a.p(po([12, 0.6], [15, 4], [15, 15], [9, 15], [9, 4]), 'metal', { dark: 0, light: 0 }); a.f(po([12, 1.4], [14.4, 4.4], [14.4, 14.6], [12, 14.6]), 'R'); a.f(po([12, 1.4], [9.6, 4.4], [9.6, 14.6], [12, 14.6]), 'V'); a.f(re(11.4, 2, 12.6, 14.6), 'W');
-    a.p(po([4, 13.4], [20, 13.4], [21, 16.6], [3, 16.6]), 'gold', { dark: 1 }); a.p(re(10.6, 16.6, 13.4, 21), 'brown', { dark: 1 }); a.p(el(12, 21.6, 2), 'gold', { dark: 1 });
+  sword: (a) => { // one edge is cold, the other one glows: it cuts both ways
+    const blade = po([5.8, 14.2], [17.8, 2.2], [23, 1], [21.8, 6.2], [9.8, 18.2]);
+    const stripe = (from, to, ch) => a.f(both(blade, a.where((x, y) => x + y >= from && x + y < to)), ch);
+    a.p(blade, 'metal', { dark: 0, light: 0 }); stripe(0, 22, 'V'); stripe(22, 24, 'M'); stripe(24, 26, 'O'); stripe(26, 40, 'R');
+    a.p(po([4.6, 9.4], [6.6, 9.4], [14.6, 17.4], [14.6, 19.4], [12.6, 19.4], [4.6, 11.4]), 'gold', { dark: 1 }); a.p(el(4.6, 9.4, 1.8), 'gold', { dark: 1 }); a.p(el(14.6, 19.4, 1.8), 'gold', { dark: 1 });
+    a.p(po([6.6, 15], [9, 17.4], [5, 21.4], [2.6, 19]), 'brown', { dark: 1 });
+    a.p(el(3, 21, 2.2), 'gold', { dark: 1 });
   },
   chaos: (a) => { // hands go round
-    const arc = (from, to) => less(both(el(12, 12, 11), slice(12, 12, 16, from, to)), el(12, 12, 7.6));
-    a.p(arc(0.56, 0.9), 'purple', { dark: 1 }); a.p(arc(0.06, 0.4), 'fire', { dark: 1 }); a.p(po([17, 3], [23.2, 5.4], [18.6, 10.6]), 'purple', { dark: 1 }); a.p(po([7, 21], [0.8, 18.6], [5.4, 13.4]), 'fire', { dark: 1 });
+    const arrow = (from, to, c) => { a.p(less(both(el(12, 12, 11.2), slice(12, 12, 18, from, to)), el(12, 12, 8.2)), c, { dark: 1 }); a.p(po(on(12, 12, 5.8, to - 0.01), on(12, 12, 13.8, to - 0.01), on(12, 12, 10.4, to + 0.13)), c, { dark: 1 }); };
+    arrow(0.55, 0.84, 'purple'); arrow(0.05, 0.34, 'fire');
     a.p(re(8.4, 6.6, 15.6, 17.4), 'white', { dark: 1 }); a.t(10, 9, '.RRR.', 'R...R', '...R.', '..R..', '.....', '..R..');
   },
-  big: (a) => {
-    for (let i = 0; i < 8; i++) { const [x, y] = on(12, 12, 9.4, (i + 0.5) / 8); a.p(el(x, y, 2.3), ['red', 'teal', 'gold', 'purple'][i % 4], { dark: 0 }); }
-    a.p(el(12, 12, 7.4, 7), 'brown', { dark: 1 }); a.f(el(12, 11.6, 5.8, 5.4), 'g'); a.f(el(12, 12, 5.4, 5), 'G'); a.p(re(9, 8.6, 13, 14), 'white', { dark: 0, light: 0 }); a.t(10, 10, 'RR', 'RR');
+  big: (a) => { // a table full of people
+    const sits = (x, y, clothes, hair) => { a.p(po([x - 2, y + 2], [x + 2, y + 2], [x + 3.4, y + 5], [x + 3.4, y + 11], [x - 3.4, y + 11], [x - 3.4, y + 5]), clothes, { dark: 1 }); a.p(el(x, y, 2.6), 'skin', { dark: 1 }); a.f(re(x - 2.6, y - 2.6, x + 2.6, y - 1), hair); a.f(re(x - 2.6, y - 1, x - 1.6, y), hair); };
+    sits(8, 4, 'green', 'r'); sits(16, 4, 'gold', 'D'); sits(4.4, 9, 'red', 'b'); sits(19.6, 9, 'purple', 'y'); sits(12, 8.4, 'teal', 'b');
+    a.p(po([3, 15.4], [21, 15.4], [23, 19], [23, 22.8], [1, 22.8], [1, 19]), 'brown', { dark: 1 }); a.f(po([4, 16.4], [20, 16.4], [21.4, 19.6], [2.6, 19.6]), 'G'); a.f(re(4, 16, 20, 17), 'g');
+    a.t(6, 17, 'WW', 'RW'); a.t(11, 17, 'WW', 'WR'); a.t(16, 17, 'WW', 'QW');
   },
 };
 /** Its fingertip is at (6, 1). */

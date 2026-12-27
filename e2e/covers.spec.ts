@@ -1,4 +1,4 @@
-// Card backs and tablecloths that players earn (D-133): earned in a game, put on under Theme, seen at the table. What earns
+// Card backs and tablecloths that players earn (D-133): earned in a game, put on in Settings, seen at the table. What earns
 // which one, and what a choice that no longer counts gives, is tested in apps/web/test/covers.test.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
@@ -88,8 +88,9 @@ const won = (...ids: string[]) => JSON.stringify({ have: Object.fromEntries(ids.
 const beaten = (...ids: string[]) => JSON.stringify(Object.fromEntries(ids.map((id) => [id, { stars: { medium: 1 }, losses: 0 }])));
 const cover = (page: Page, id: string, kind = 'back') => page.locator(`.${kind}s .cover[data-id="${id}"]`);
 const saved = (page: Page, key: string) => page.evaluate((k) => localStorage.getItem(k), key);
-const openTheme = async (page: Page) => {
-  await page.getByRole('button', { name: 'Theme' }).click();
+const openLook = async (page: Page) => {
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  await page.getByRole('tab', { name: 'Look' }).click();
   await expect(cover(page, 'own')).toBeVisible();
 };
 /** The table as painted, without what lies on it: its average colour in front of you, and how light its lightest places are. */
@@ -109,10 +110,10 @@ const cloth = (page: Page) => page.evaluate(() => {
   return { r, g, b, light: light[Math.floor(light.length * 0.95)]! };
 });
 
-test('a won game earns a card back: chosen under Theme, it lies on the table, also after a reload', async ({ browser }) => {
+test('a won game earns a card back: chosen in Settings, it lies on the table, also after a reload', async ({ browser }) => {
   const page = await openPage(browser, { 'jg-daily-4': oneCardLeft() });
   await page.goto(server.url);
-  await openTheme(page);
+  await openLook(page);
   await expect(cover(page, 'own')).toBeChecked();
   await expect(cover(page, 'crown')).toHaveAttribute('aria-disabled', 'true');
   await expect(cover(page, 'crown')).toContainText('Win a game.');
@@ -127,7 +128,7 @@ test('a won game earns a card back: chosen under Theme, it lies on the table, al
   await expect(page.getByRole('region', { name: /^New achievement/ })).toBeVisible({ timeout: 30_000 });
 
   await page.goto(server.url);
-  await openTheme(page);
+  await openLook(page);
   await expect(cover(page, 'crown')).not.toHaveAttribute('aria-disabled', 'true');
   await expect(cover(page, 'crown')).toHaveText('The crown');
   await cover(page, 'crown').click();
@@ -153,7 +154,7 @@ test('a won game earns a card back: chosen under Theme, it lies on the table, al
   expect(picture!.width).toBeGreaterThan(card!.width * 0.9);
   // Changed in the middle of a game, and back again.
   await page.getByRole('button', { name: 'Menu' }).click();
-  await openTheme(page);
+  await openLook(page);
   await cover(page, 'own').click();
   await page.getByRole('button', { name: 'Resume game' }).click();
   await expect(back).not.toHaveClass(/own/);
@@ -201,7 +202,7 @@ test('without a choice nothing more is loaded; a choice that was not earned give
   await expect(page.locator('.table-scene > canvas')).toBeVisible();
   expect(await cloth(page)).toEqual(green);
   await page.goto(server.url);
-  await openTheme(page);
+  await openLook(page);
   await expect(cover(page, 'own')).toBeChecked();
   await expect(cover(page, 'own', 'cloth')).toBeChecked();
   // The boss is beaten: the same choice counts.
@@ -244,7 +245,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
       Object.assign(window, { __press: (i: number, on: boolean) => Object.assign(pad.buttons[i]!, { pressed: on, value: on ? 1 : 0 }) });
     });
     await page.goto(server.url);
-    await openTheme(page);
+    await openLook(page);
     await setSpeed(page, 1); // in fast time a short press is a long one, and goes on and on
     if (way === 'controller') await page.evaluate(() => window.dispatchEvent(Object.assign(new Event('gamepadconnected'), { gamepad: navigator.getGamepads()[0] })));
     const looked = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
@@ -254,7 +255,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
     };
     /** Whole, and not under the buttons that stay at the lower edge. */
     const inSight = (id: string, kind: string) => cover(page, id, kind).evaluate((e) => {
-      const [r, bar] = [e.getBoundingClientRect(), document.querySelector('.look-picker > .modal-actions')!.getBoundingClientRect()];
+      const [r, bar] = [e.getBoundingClientRect(), document.querySelector('.prefs > .modal-actions')!.getBoundingClientRect()];
       return r.top >= 0 && r.bottom <= bar.top + 1 && r.left >= 0 && r.right <= innerWidth;
     });
     const down = async (id: string, kind: string) => {
@@ -276,6 +277,6 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
     }
     await expect(cover(page, 'night', 'cloth')).toBeChecked();
     expect(await saved(page, 'jg-cloth')).toBe('night');
-    expect(await page.locator('.look-picker').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
+    expect(await page.locator('.prefs-page').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   });
 }

@@ -6,8 +6,10 @@ import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
 import { leaveBehind } from './feel.ts';
 import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
+import type { ActionId } from './keymap.ts';
 import { choose, nearest, onArrows, ready, useKeys } from './keys.ts';
-import type { Keys } from './keys.ts';
+import type { KeyName, Keys } from './keys.ts';
 
 export function Modal({ title, onClose, children, className = '', labelledBy, keys }: {
   title?: ReactNode;
@@ -87,18 +89,19 @@ export function ConfirmDialog({ title, message, confirmLabel, confirmKey, cancel
   message?: ReactNode;
   confirmLabel: string;
   /** The shortcut that opened it: pressed again, it means yes. */
-  confirmKey?: string;
+  confirmKey?: Extract<ActionId, KeyName>;
   cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { aria } = useShortcuts();
   return (
     <Modal title={title} onClose={onCancel} className="confirm" {...(confirmKey ? { keys: { [confirmKey]: onConfirm } } : {})}>
       {message && <div className="modal-body">{message}</div>}
       <div className="modal-actions">
         <button onClick={onCancel}>{cancelLabel}</button>
-        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm} aria-keyshortcuts={confirmKey?.toUpperCase()}>{confirmLabel}{confirmKey && <KeyCap>{confirmKey.toUpperCase()}</KeyCap>}</button>
+        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm} {...(confirmKey ? aria(confirmKey) : {})}>{confirmLabel}{confirmKey && <KeyCap of={confirmKey} />}</button>
       </div>
     </Modal>
   );

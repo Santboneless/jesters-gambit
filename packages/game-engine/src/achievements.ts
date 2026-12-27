@@ -18,7 +18,7 @@ import type { PlayerId, RoundResult } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 /** The additional modes, as the set-up pages have them. */
-export const EXTRA_MODES = { halfBlind: 'Half-blind', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'Double-edged sword', chaos: 'Chaos', wild: "Jester's wheel", extreme: 'Sealed Fate' } as const;
+export const EXTRA_MODES = { halfBlind: 'Half-blind bidding', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'Double-edged sword', chaos: 'Absolute chaos', wild: "The Jester's wheel", extreme: 'Sealed Fate' } as const;
 export type ExtraMode = keyof typeof EXTRA_MODES;
 const MODE_IDS = Object.keys(EXTRA_MODES) as ExtraMode[];
 
@@ -35,23 +35,23 @@ type Text = { id: string; name: string; /** What it takes. */ how: string; /** H
 export const ACHIEVEMENTS = [
   { id: 'start', name: "Well, it's a start", how: 'Finish your first game.' },
   { id: 'win', name: 'The crown fits', how: 'Win a game.' },
-  { id: 'comeback', name: 'Never in doubt', how: 'Be last halfway through a game, or later, and still win it.' },
+  { id: 'comeback', name: 'Never in doubt', how: 'Play for yourself, 4 rounds or more. Be last halfway through or later, with nobody beside you, and still win. Not in Sealed Fate.' },
   { id: 'dice', name: 'Pure skill', how: 'Win a coin toss for first place.' },
   { id: 'hard', name: 'They did their best', how: 'Win against 3 or more bots, all of them hard.' },
   { id: 'clean', name: 'Word for word', how: 'Meet every single bid of a game with 4 rounds or more.' },
   { id: 'row', name: 'Ten out of ten', how: 'Meet 10 bids in a row, in one game or several.' },
   { id: 'zero', name: 'Nothing to see here', how: 'Bid 0 with 8 cards or more, and win no trick.' },
-  { id: 'five', name: 'Big words', how: 'Bid 5 or more, and be right.' },
+  { id: 'five', name: 'Big words', how: 'Bid 5 or more yourself, and be right.' },
   { id: 'all', name: 'The whole cake', how: 'Bid every trick of a round with 3 cards or more, and win them all.' },
   { id: 'only', name: 'Somebody has to', how: 'With 4 players or more, be the only one who meets their bid.' },
   { id: 'everyone', name: 'Group hug', how: 'With 4 players or more and 6 cards or more, everybody meets their bid.', hint: 'You can\'t do this one alone.' },
   { id: 'last', name: 'Saved for last', how: 'Meet your bid with the very last trick of a round with 5 cards or more.' },
-  { id: 'one', name: 'Small but mean', how: 'Win a trick with a 1.' },
+  { id: 'one', name: 'Small but mean', how: 'Win a trick with a 1, in any game but Sealed Fate.' },
   { id: 'served', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.' },
   { id: 'jester', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', hint: 'Too many hats, too little trick.' },
   { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
-  { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more and be rid of every one of them.' },
+  { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more, and end the round without a single one, not even a black one.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
   { id: 'nine', name: 'Nine down', how: 'Beat all nine bosses of story mode.' },
   { id: 'stars', name: 'Hardly a scratch', how: 'Beat a boss on Hard or Challenge with three stars.' },
@@ -64,8 +64,8 @@ export const ACHIEVEMENTS = [
   { id: 'daily', name: 'Deal of the day', how: 'Win a daily deal.' },
   { id: 'week', name: 'The usual, please', how: 'Play the daily deal 7 days in a row.' },
   { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
-  { id: 'friends', name: 'Real people', how: 'Finish an online game with a friend at the table.' },
-  { id: 'rival', name: 'Still friends?', how: 'Win an online game with a friend at the table.' },
+  { id: 'friends', name: 'Real people', how: 'Finish an online game with other people.' },
+  { id: 'rival', name: 'Still friends?', how: 'Win an online game against other people.' },
 ] as const satisfies readonly Text[];
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id'];
 export type Achievement = Text & { id: AchievementId };
@@ -127,7 +127,6 @@ export function proven(past: Past): AchievementId[] {
     win: all.some((t) => t.wins > 0) || bosses.length > 0,
     clean: days.some((d) => d.rounds >= 4 && d.hits === d.rounds),
     row: stats.longestRow >= ROW,
-    five: all.some((t) => t.bids.some(([hits], bid) => bid >= 5 && hits > 0)),
     boss: bosses.length > 0,
     nine: NINE.every((b) => bosses.includes(b)),
     secret: bosses.includes(LAST),
@@ -151,7 +150,7 @@ export type Seen = {
   id: string;
   against: Opponents;
   view: PlayerView | ExtremeView;
-  /** The bots at the table, not those that stand in for somebody. */
+  /** The bots at the table in the order of their seats, not those that stand in for somebody. */
   bots?: readonly BotLevel[];
   /** Rounds in which a bot played for you while you were away: nothing in them is yours. */
   botRounds?: readonly number[];
@@ -165,6 +164,9 @@ export type Seen = {
   /** The weekly challenge that counts (D-137). */
   weekly?: boolean;
 };
+
+/** What an achievement remembers of its game: two seats of one table can be played on one device, as in the statistics. */
+export const gameOf = (seen: { id: string; view: { you: PlayerId | null } }): string => `${seen.id}:${seen.view.you}`;
 
 /** The cards everybody had: every trick is won by somebody. */
 const cardsOf = (r: RoundResult) => Object.values(r.tricksWon).reduce((a, b) => a + b, 0);
@@ -215,10 +217,12 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
     for (const r of history) {
       if (r.chaos || !yours(r.round) || !met(r, you)) continue;
       const cards = cardsOf(r);
+      // What you said yourself counts, not what the double-edged sword made of it.
+      const own = r.originalBids?.[you] ?? r.bids[you]!;
       const others = view.players.filter((p) => p.id !== you);
       const right = others.filter((p) => met(r, p.id)).length;
-      add('zero', r.bids[you] === 0 && cards >= 8);
-      add('five', r.bids[you]! >= 5);
+      add('zero', own === 0 && r.bids[you] === 0 && cards >= 8);
+      add('five', own >= 5);
       add('all', r.bids[you] === cards && cards >= 3);
       add('only', seats >= 4 && right === 0);
       add('everyone', seats >= 4 && right === others.length && cards >= 6);
@@ -226,10 +230,13 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
     if (over) {
       const behind = (r: RoundResult) => view.players.every((p) => p.id === you || r.totals[p.id]! > r.totals[you]!);
       add('clean', history.length >= 4 && history.every((r) => yours(r.round) && met(r, you)));
-      add('dice', won && view.duel?.winner === you);
+      // In teams the coin names one of the two.
+      add('dice', won && !!view.duel?.winner);
       // In a battle life decides, in teams the partner's points count as well.
       add('comeback', won && !battle && team === null && history.length >= 4 && history.some((r, i) => i + 1 >= history.length / 2 && i + 1 < history.length && behind(r)));
-      add('hard', won && !battle && (seen.bots?.length ?? 0) >= 3 && seen.bots!.length === seats - 1 && seen.bots!.every((l) => l === 'hard'));
+      // Your partner in a team is nobody you win against.
+      const rivals = seen.bots?.length === seats - 1 ? seen.bots.filter((_, i) => team === null || view.players.filter((p) => p.id !== you)[i]!.team !== team) : [];
+      add('hard', won && !battle && rivals.length >= 3 && rivals.every((l) => l === 'hard'));
       add('daily', won && !!seen.daily);
       add('odd', won && !!seen.weekly);
       add('close', won && !!battle?.run && battle.run.life <= 10);
@@ -243,8 +250,8 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   const stars = battle?.stars && !battle.run ? { ...past.story[battle.boss]?.stars, [battle.level]: Math.max(battle.stars, past.story[battle.boss]?.stars[battle.level] ?? 0) } : null;
   const road = battle?.run;
   const now: Past = { ...past, stats, streak: seen.daily?.streak ?? past.streak, story: stars ? { ...past.story, [battle!.boss]: { stars } } : past.story, run: Math.max(past.run ?? 0, road?.beaten ?? 0), walked: road && road.beaten === ROADS[battle!.level].bosses ? [...(past.walked ?? []), battle!.level] : past.walked ?? [] };
-  const next = put(a, [...got, ...proven(now)], seen.id, over && !battle ? modes : []);
-  return next.modes.length === MODE_IDS.length ? put(next, ['modes'], seen.id) : next;
+  const next = put(a, [...got, ...proven(now)], gameOf(seen), over && !battle ? modes : []);
+  return next.modes.length === MODE_IDS.length ? put(next, ['modes'], gameOf(seen)) : next;
 }
 
 // ---- how far ----------------------------------------------------------------------------------

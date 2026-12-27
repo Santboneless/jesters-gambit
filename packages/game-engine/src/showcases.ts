@@ -14,11 +14,11 @@ export type ShowId = 'round' | 'story' | 'road' | ModeId;
 export type Beat =
   /** The Jester says something. `on`: what comes next doesn't wait until he has finished. */
   | { say: string; at?: Look; on?: true }
-  /** Somebody moves; yours are shown first, by a hand that presses the button. */
-  | { by: PlayerId; move: LessonMove }
+  /** Somebody moves; yours are shown first, by a hand that presses the button. `ask`: what the Jester says when you are to do it yourself. */
+  | { by: PlayerId; move: LessonMove; ask?: string }
   /** The Road: a keepsake is chosen, one is used. */
-  | { take: KeepsakeId }
-  | { use: KeepsakeId; who: PlayerId };
+  | { take: KeepsakeId; ask?: string }
+  | { use: KeepsakeId; who: PlayerId; ask?: string };
 
 export type Showcase = {
   id: ShowId;
@@ -89,16 +89,20 @@ export const SHOWCASES: readonly Showcase[] = [
     beats: [
       say('One life has to last for all the bosses. But before every fight you choose one of three keepsakes.'),
       say('The War Horn hits harder with every trick you bid. That could be fun.'),
-      { take: 'horn' },
+      { take: 'horn', ask: 'Take the War Horn.' },
       say('Some of them you press yourself. The Spyglass shows you all the cards of one opponent.'),
-      { use: 'spyglass', who: 'boss' },
+      { use: 'spyglass', who: 'boss', ask: 'Press the Spyglass, and then Wanda: a boss is the one to look at.' },
       say('Nothing there beats your trumps. So take them all!', { at: ['boss'], on: true }),
-      ...moves(['guest1', { bid: 1 }], ['boss', { bid: 0 }], ['guest2', { bid: 0 }], ['you', { bid: 3 }],
-        ['guest1', { play: 'H9' }], ['boss', { play: 'D3' }], ['guest2', { play: 'H2' }], ['you', { play: 'S12' }]),
+      ...moves(['guest1', { bid: 1 }], ['boss', { bid: 0 }], ['guest2', { bid: 0 }]),
+      { by: 'you', move: { bid: 3 }, ask: 'All three are yours, so say 3.' },
+      ...moves(['guest1', { play: 'H9' }], ['boss', { play: 'D3' }], ['guest2', { play: 'H2' }]),
+      { by: 'you', move: { play: 'S12' }, ask: 'The King is enough for this one.' },
       say('One.', on),
-      ...moves(['you', { play: 'S13' }], ['guest1', { play: 'S11' }], ['boss', { play: 'S10' }], ['guest2', { play: 'C5' }]),
+      { by: 'you', move: { play: 'S13' }, ask: 'One! Now the Dragon.' },
+      ...moves(['guest1', { play: 'S11' }], ['boss', { play: 'S10' }], ['guest2', { play: 'C5' }]),
       say('Two!', on),
-      ...moves(['you', { play: 'Z1' }], ['guest1', { play: 'D8' }], ['boss', { play: 'C4' }], ['guest2', { play: 'D9' }]),
+      { by: 'you', move: { play: 'Z1' }, ask: 'Two! And the Sorcerer.' },
+      ...moves(['guest1', { play: 'D8' }], ['boss', { play: 'C4' }], ['guest2', { play: 'D9' }]),
       say('50 points, and the Horn adds 30: that is the end of Wanda. On to the next boss, with the life you have left!'),
     ],
   },
@@ -146,4 +150,6 @@ export const SHOWCASES: readonly Showcase[] = [
     9: say('Both are gone. From now on every trick costs you, so lose the rest!', on),
   }, say('0 points, and in this game that is perfect: the fewest win. Every seal you keep is a penalty.')),
 ];
+/** This example can be played as well: you do what the hand does. (The others have a lesson of their own, with an answer to every move.) */
+export const YOURS: ShowId = 'road';
 export const showcase = (id: ShowId): Showcase => SHOWCASES.find((s) => s.id === id)!;

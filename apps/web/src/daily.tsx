@@ -4,7 +4,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { cardsInRound, currentPlayerId, gameWinner, getPlayerView } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { botTag } from './bots.tsx';
 import { loadName } from './connection.ts';
 import { DAILY_LEVEL, YOU, dayLabel, dayToPlay, newDaily, nextStep, resultOf, resumeDaily, roundsText, withGame, yourMove } from './daily.ts';
@@ -12,11 +12,13 @@ import type { Daily } from './daily.ts';
 import { load, loadPlayed, loadWeeks, save, saveWeeks, today } from './dailysaves.ts';
 import { TipList, ruleBadges } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
+import { keptWords } from './kept.ts';
 import { desktop } from './platform.ts';
 import { linkFrom, shareText } from './sharetext.ts';
 import { inARow, longestText, streakOn, withDays } from './streak.ts';
 import { say } from './art/theme.ts';
 import { useStats } from './stats.ts';
+import { useToday } from './usetoday.ts';
 import { mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, showsOf, weekCards, weekLabel, weekToPlay } from './weekly.ts';
 import { Modal } from './dialog.tsx';
 import { twist } from './modes.ts';
@@ -66,6 +68,7 @@ function further({ kind, daily, counts }: Table): Daily | null {
 
 export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; onExit: () => void; onBack: () => void; onRules: OpenRules }) {
   const deal = DEALS[kind];
+  useToday(); // results that stay open over midnight get their button for the new deal
   const [table, setTable] = useState(() => openDeal(kind, 0));
   const [error, setError] = useState<string | null>(null);
   /** The bots wait while the menu is open. */
@@ -151,9 +154,9 @@ export function DailyMode({ kind, onExit, onBack, onRules }: { kind: DealKind; o
           again: { label: 'Play again', title: 'Start this deal again?', message: "The same cards from round 1. It doesn't count, and your result stays." },
           onNewGame: again,
         }),
-        onRules: () => onRules('base'),
+        onRules: () => onRules('glance'),
         onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: counts ? 'Your game is kept. Next time it goes on right here.' : "This game doesn't count, and it can't be continued." }),
+        ...(over ? {} : { leaveMessage: counts ? keptWords('game') : "This game doesn't count, and it can't be continued." }),
         onOpenChange: setPaused,
         beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}

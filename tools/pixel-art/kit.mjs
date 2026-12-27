@@ -42,6 +42,8 @@ export function kit(W, H = W) {
       if (dark) this.set((x, y) => m[y][x] && !(at(m, x + 1, y + dark) && at(m, x + dark, y)), D);
       if (light) this.set((x, y) => m[y][x] && !at(m, x - light, y - light) && at(m, x + 1, y + 1), L);
     }
+    /** The pixels for which this is true. */
+    where(test) { return each((x, y) => test(x, y)); }
     /** Flat colour, no ink. */
     f(m, ch) { this.set((x, y) => m[y][x], ch); }
     /** Stamp letters ('.' = leave). */

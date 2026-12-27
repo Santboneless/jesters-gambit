@@ -85,7 +85,13 @@ public sealed partial class Table {
 
     /// <summary>What the sign over a round's results says: did your bid come true? Null where that has no simple answer.</summary>
     (bool Made, string Title, string Sub)? BidVerdict(RoundResult r) {
-        if (r.Chaos is not null || g.Phase != Phase.RoundOver || Over) return null;
+        if (g.Phase != Phase.RoundOver || Over) return null;
+        if (r.Chaos is { } chaos) {
+            // Your bid was in somebody else's hands, and you played for theirs.
+            static string Points(int n) => n > 0 ? $"+{n}" : n < 0 ? $"−{-n}" : "0";
+            var (own, hand) = (chaos[me].AsBidder, chaos[me].AsHolder);
+            return (own > 0 && hand > 0, $"{Points(r.Delta[me])} points", $"Your bid {Points(own)}, the hand you played {Points(hand)}");
+        }
         int bid = r.Bids[me], won = r.Won[me];
         return (won == bid, won == bid ? "Bid made!" : $"Missed by {Math.Abs(won - bid)}", $"You bid {bid} and won {(won == 0 ? "none" : won)}");
     }

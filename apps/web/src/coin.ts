@@ -156,7 +156,7 @@ function add(sum: Float32Array, w: number, h: number, cx: number, ground: number
       // Beside the face: where the edge begins there, seen from the front.
       const ac = a * ca + b * cb;
       const root = ac * ac - cc * (a * a + b * b - r2);
-      if (root < 0) continue;
+      if (root < 0 || cc < 1e-9) continue; // exactly from the front there is no edge to be seen
       const k = (ac + front * Math.sqrt(root)) / cc;
       if (Math.abs(k) > half) continue;
       const ea = a - k * ca; const eb = b - k * cb;

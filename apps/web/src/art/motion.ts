@@ -1,8 +1,37 @@
-// Small animation helpers. Everything respects the player's "reduce motion" setting.
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+// Small animation helpers, and how much moves at all: as the device says, or as the player has chosen in Settings (D-170).
+// Whatever moves asks `reducedMotion()`; in the styles its quiet version stands under `:root.calm`, never in a media query.
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
+import { storage } from '../platform.ts';
 
-export function reducedMotion(): boolean {
-  return typeof matchMedia !== 'undefined' && matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** `device`: as the computer or phone is set. */
+export type Motion = 'device' | 'all' | 'less';
+export const MOTION_KEY = 'jg-motion';
+const ASKED = typeof matchMedia === 'undefined' ? null : matchMedia('(prefers-reduced-motion: reduce)');
+const saved = (): Motion => { const m = storage.get(MOTION_KEY); return m === 'all' || m === 'less' ? m : 'device'; };
+let motion = saved();
+const watchers = new Set<() => void>();
+/** What the device wants, whatever was chosen here. */
+export const deviceIsCalm = (): boolean => !!ASKED?.matches;
+export const reducedMotion = (): boolean => (motion === 'device' ? deviceIsCalm() : motion === 'less');
+export const chosenMotion = (): Motion => motion;
+const tell = () => {
+  document.documentElement.classList.toggle('calm', reducedMotion());
+  for (const w of watchers) w();
+};
+export function setMotion(to: Motion): void {
+  motion = to;
+  if (to === 'device') storage.remove(MOTION_KEY);
+  else storage.set(MOTION_KEY, to);
+  tell();
+}
+const watch = (w: () => void) => { watchers.add(w); return () => { watchers.delete(w); }; };
+export const useMotion = (): Motion => useSyncExternalStore(watch, chosenMotion);
+/** The same, for whoever draws something else when it changes. */
+export const useCalm = (): boolean => useSyncExternalStore(watch, reducedMotion);
+if (typeof document !== 'undefined') {
+  tell();
+  ASKED?.addEventListener('change', tell);
+  window.addEventListener('storage', (e) => { if (e.key === MOTION_KEY || e.key === null) { motion = saved(); tell(); } });
 }
 
 /** Animates a number from its previous value to `target` (ease-out), e.g. for scores. */

@@ -220,7 +220,7 @@ Battles as in §11, one after the other, with one life for all of them, against 
 5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up; what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
 6. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
 7. Keepsakes that you press yourself can be used once in a fight or once in a round for each one you have, at the moment their text says. A saved run remembers what was used.
-8. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump. **The Weathercock** makes another colour trump before you bid; bids that are made already stay, and the Crown changes with it.
+8. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump. Under chaos it comes into the hand you play, after the hands have moved. **The Weathercock** makes another colour trump before you bid; bids that are made already stay, and the Crown changes with it.
 9. **Score:** bosses beaten, then all the damage you dealt. The best on each road and the last run are kept in the browser. You can start over at any time (D-159): the run ends as it stands, and counts.
 
 **Five bosses live on the Road only:**
@@ -228,10 +228,10 @@ Battles as in §11, one after the other, with one life for all of them, against 
 | Boss | Rule |
 |---|---|
 | Queen Maud | Whoever has the colour that was led must follow it; no trump instead. (Sorcerers and Jesters as always.) |
-| Old Clod, the Golem | In every round the first 6 of your damage bounce off |
+| Old Clod, the Golem | In every round the first 6 of your damage bounce off. What a missed bid costs him, he feels |
 | Little Dot, the Kraken | The deck has a fifth colour, black |
 | Bertram, the Giant | Every trick he wins costs you 6 life, whatever he bid |
-| Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing. Never one that would take away life, a boss's lost third or what you see or press |
+| Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing, all you have of it. Never one that would take away life, a boss's lost third or what you see or press |
 
 The texts of all 45 keepsakes are in `packages/game-engine/src/road.ts`, and what each is worth is in [BALANCE.md](BALANCE.md) §9.
 

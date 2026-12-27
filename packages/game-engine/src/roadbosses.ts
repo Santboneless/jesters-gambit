@@ -30,7 +30,7 @@ export const ROAD_BOSSES: readonly Boss[] = [
   {
     id: 'golem', name: 'Old Clod', title: 'the Golem', card: 15,
     strategy: 'Slow and honest, but small blows do nothing to him. Bid high, keep it, and hit him with everything at once.',
-    twists: [{ title: 'Stone skin', text: 'In every round the first 6 of your damage bounce off him.' }],
+    twists: [{ title: 'Stone skin', text: 'In every round the first 6 of your damage bounce off him. What a missed bid costs him, he feels.' }],
     heads: [], bystanders: ['Troll Tor', 'Gnome Gus'], ...has(120),
     options: {}, level: 'medium', bystanderLevel: 'medium', persona: { budget: 60 }, armour: 6,
     lines: {
@@ -46,7 +46,7 @@ export const ROAD_BOSSES: readonly Boss[] = [
   {
     id: 'kraken', name: 'Little Dot', title: 'the Kraken', card: 19,
     strategy: 'Eight arms, and she wants something in every one of them: she often bids one too many. Count the colours, there are five.',
-    twists: [{ title: 'Ink', text: 'There is ink all over the cards: the deck has a fifth colour, black. It can be trump, like any other.' }],
+    twists: [{ title: 'Ink', text: 'There is ink all over the cards: the deck has a fifth colour, Onyx, which is black. It can be trump, like any other.' }],
     heads: [], bystanders: ['Siren Sal', 'Goblin Grub'], ...has(130),
     options: { extraSuits: ['black'] }, level: 'medium', bystanderLevel: 'medium', persona: { nerve: 0.4, budget: 80 },
     lines: {
@@ -77,8 +77,8 @@ export const ROAD_BOSSES: readonly Boss[] = [
   },
   {
     id: 'siren', name: 'Nerine', title: 'the Siren', card: 26,
-    strategy: 'Do not lean on a single keepsake: she may just be singing it to sleep. She listens closely, and seldom bids wrong.',
-    twists: [{ title: 'Lullaby', text: 'In every round her song puts one of your keepsakes to sleep. It wakes up when the round is over.' }],
+    strategy: 'Do not lean on a single keepsake: she may just be singing it to sleep.',
+    twists: [{ title: 'Lullaby', text: 'In every round one of your keepsakes sleeps, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Full Basket, Second Candle or Giant\'s Thumb.' }],
     heads: [], bystanders: ['Unicorn Una', 'Archer Ash'], ...has(130),
     options: {}, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 100, cares: { you: -0.3 } }, lulls: true,
     lines: {

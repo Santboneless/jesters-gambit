@@ -111,6 +111,7 @@ static class DailyTests {
             That(Daily.DayToPlay(Days((Eve, started)), "2026-12-25") == Eve, "a game that was begun is finished first");
             That(Daily.DayToPlay(Days((Eve, done)), "2026-12-25") == "2026-12-25" && Daily.DayToPlay(Days((Eve, started)), "2026-12-26") == "2026-12-26", "finished, or older");
             That(Daily.DayToPlay(Days((Eve, new([], 2))), "2026-12-25") == "2026-12-25", "only looked at");
+            That(Daily.DayToPlay(Days((Eve, started), ("2026-12-25", new([], 2))), "2026-12-25") == Eve && Daily.DayToPlay(Days((Eve, started), ("2026-12-25", started)), "2026-12-25") == "2026-12-25", "the new one was only looked at (#32)");
             That(Daily.DayToPlay(Days(("2026-12-31", started)), "2027-01-01") == "2026-12-31", "over the end of the year");
             That(Daily.DayToPlay(Days((Eve, done), ("2026-12-25", started)), Eve) == Eve, "a clock set back");
             That(Daily.Line(Eve, new(90, 3, 4)) == "Jester's Gambit, 24 Dec: 90 points, 3 of 4 bids", "the line");

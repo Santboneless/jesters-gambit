@@ -1,6 +1,7 @@
-// How to play (rules.tsx, D-093): one long page to scroll through, the lessons first, then the rules, then the additional
-// modes, and a list at the side that leads to every chapter. The words are the web version's (data/guide.json, made by
-// tools/share.mjs); here is how a paragraph, a table or an example looks.
+// How to play (howto.tsx, D-171): nothing to study. The game in three pictures, and then two ways into everything there is:
+// watch it (the examples that play by themselves, Watch.cs) or play it (the lessons with the Jester, Tutor.cs). The browser has
+// it all on one long page; here it is three, so that nobody has to scroll. The words and the signs of the modes are the web
+// version's (data/guide.json, made by tools/share.mjs).
 using System.Text.Json;
 
 namespace JestersGambit.Desktop;
@@ -8,465 +9,246 @@ using Engine;
 using static Draw;
 
 public sealed class Guide : Page {
-    /// <summary>A part of a page, drawn (or, without `show`, only measured) from (x, y) on, w wide. Returns its height.</summary>
-    delegate float Block(float x, float y, float w, bool show);
-    /// <summary>What the list leads to. The heading of a part is a chunk without a place in the list.</summary>
-    sealed record Chunk(string? Id, string Name, int Number, Block[] Blocks) { public float Top, H; }
+    /// <summary>What one looks up in the middle of a game. The other places: "start", "modes", or a mode by its name.</summary>
+    public const string Glance = "glance";
+    /// <summary>A way to play: its sign, its name, what it is, and the lesson that teaches it.</summary>
+    public sealed record Way(string Id, string Lesson, string Name, string Line);
+    /// <summary>A column of the card at the end: a heading, then lists, tables and sentences.</summary>
+    sealed record Column(string Title, JsonElement[] Blocks);
 
-    readonly List<Chunk> chunks = [];
-    /// <summary>The list: its headings, and which chunk each line leads to.</summary>
-    readonly List<(string Title, Chunk[] Items)> groups = [];
-    readonly Chunk[] places;
-    readonly Action back;
-    readonly List<string> done;
-    readonly string start;
-    /// <summary>All buttons on the long page, in its own measure (from its top), for the keyboard.</summary>
-    readonly List<(string Id, Box B)> stops = [];
-    Box view;
-    float pos, want, tall;
-    (float K, float W, float H) made;
-    /// <summary>The chapter that was asked for: near the end it can't come to the top.</summary>
-    Chunk? picked;
-    /// <summary>The keyboard is on the long page, not in the list.</summary>
-    bool reading;
-
-    const float Size = 20, Line = 1.24f, Step = 90;
-    public bool Teaches => true;
-    protected override float Breadth => Math.Min(D.W - 180, 1240);
-
-    /// <summary>`back`: to where it was opened. `at`: the chapter it opens at.</summary>
-    public Guide(App app, Action back, string at = Tutorial) : base(app) {
-        (this.back, start, done) = (back, at, app.Save.Lessons());
-        var guide = text.Value.RootElement;
-        // The lessons first.
-        var first = new Chunk(Tutorial, "Seven lessons", 0, [Title(Str(guide, "title"), 44), Words(Str(guide, "lessons"), quiet: false), Begin(), LessonList(Lessons.Base, Tutorial)]);
-        chunks.Add(first);
-        groups.Add(("Tutorial", [first]));
-        foreach (var part in guide.GetProperty("parts").EnumerateArray()) {
-            bool modes = groups.Count == 2;
-            chunks.Add(new(null, "", 0, [Title(Str(part, "title"), 36, line: true), Words(Str(part, "lead"), quiet: false), .. modes ? [LessonList(Lessons.Modes, null)] : Theme.Worn != Theme.Old ? [Words(Other(), quiet: true)] : (Block[])[]]));
-            var items = part.GetProperty("chapters").EnumerateArray().Select((c, i) => new Chunk(Str(c, "id"), Str(c, "name"), i + 1,
-                [Head(Str(c, "id"), i + 1, Str(c, "title"), [.. c.GetProperty("lessons").EnumerateArray().Select(l => l.GetString()!)]), .. c.GetProperty("blocks").EnumerateArray().Select(Read)])).ToArray();
-            chunks.AddRange(items);
-            groups.Add((Str(part, "title"), items));
-        }
-        places = [.. groups.SelectMany(g => g.Items)];
-    }
-    const string Tutorial = "tutorial";
-    /// <summary>In another theme: whom the two special cards show there (.look-note in rules.tsx).</summary>
-    static string Other() => $"The rules are explained with the cards of {Theme.All[0].Name}. In your theme the Sorcerer (Z) is the {{b {Art.Worn.Figures["wizard"].Name}}} and the Jester (N) is the {{b {Art.Worn.Figures["jester"].Name}}}.";
-    static readonly Lazy<JsonDocument> text = new(() => JsonDocument.Parse(Art.Resource("guide.json")));
+    static readonly Lazy<JsonElement> text = new(() => {
+        var all = JsonDocument.Parse(Art.Resource("guide.json")).RootElement;
+        // The signs are painted from the letters of the web version, one picture for each.
+        var colours = all.GetProperty("colours").EnumerateObject().ToDictionary(c => c.Name[0], c => (Color)c.Value.GetString()!);
+        foreach (var s in all.GetProperty("signs").EnumerateObject()) Art.Add($"sign/{s.Name}", Paint(Strings(s.Value), colours));
+        return all;
+    });
+    /// <summary>A picture from lines of letters, with a colour for each letter.</summary>
+    public static Pixels Paint(string[] rows, IReadOnlyDictionary<char, Color> colours) => new(rows[0].Length, rows.Length, [.. rows.SelectMany(r => r).Select(c => colours.TryGetValue(c, out var q) ? q.R | q.G << 8 | q.B << 16 | 255 << 24 : 0)]);
     static string Str(JsonElement e, string n) => e.GetProperty(n).GetString()!;
-    static string? Maybe(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetString() : null;
-    static int? Num(JsonElement e, string n) => e.TryGetProperty(n, out var v) ? v.GetInt32() : null;
-    static bool On(JsonElement e, string n) => e.TryGetProperty(n, out var v) && v.ValueKind == JsonValueKind.True;
     static string[] Strings(JsonElement e) => [.. e.EnumerateArray().Select(x => x.GetString()!)];
+    static Way[] Ways_(string part) => [.. text.Value.GetProperty(part).GetProperty("tiles").EnumerateArray().Select(t => new Way(Str(t, "id"), Str(t, "lesson"), Str(t, "name"), Str(t, "line")))];
+    static readonly Lazy<Way[]> modes = new(() => Ways_("modes")), bosses = new(() => Ways_("bosses"));
+    /// <summary>An additional mode as every page shows it: one name each, and what it is in one or two sentences.</summary>
+    public static Way Mode(string id) => modes.Value.First(w => w.Id == id);
 
-    // ---- the page -------------------------------------------------------------------------------------
+    readonly Action back;
+    /// <summary>Nothing else is waiting: an example may lead to the game itself.</summary>
+    readonly bool leads;
+    readonly HashSet<string> done;
+    int page;
+    /// <summary>What the keyboard begins at: what was pressed for a lesson or an example, when one comes back from it.</summary>
+    string? first;
+    protected override float Full => RoadPage.Broad(D);
+
+    /// <summary>`back`: to where it was opened. `at`: "start", "modes", a mode, "bosses", or "glance".</summary>
+    public Guide(App app, Action back, string at = "start", bool leads = false) : base(app) {
+        (this.back, this.leads, done) = (back, leads, [.. app.Save.Lessons()]);
+        page = at switch { "start" => 0, Glance => 2, _ => 1 };
+        if (modes.Value.Concat(bosses.Value).Any(w => w.Id == at)) first = $"watch:{at}";
+    }
+    /// <summary>Back from the table: the same page, with what was finished ticked off.</summary>
+    void Return(string pressed) => App.Go(new Guide(App, back, page switch { 0 => "start", 1 => "modes", _ => Glance }, leads) { first = pressed });
+    void Learn(string id, string pressed) => Then = () => Tutor.Start(App, id, () => Return(pressed));
+    void Watch_(string id) => Then = () => Watch.Open(App, id, () => Return($"watch:{id}"), leads);
+
     protected override void Inside() {
-        float left = D.W / 2 - Breadth / 2 + 28, right = D.W / 2 + Breadth / 2 - 24;
-        const float list = 252;
-        view = new(left + list + 30, 58, right - left - list - 58, D.H - 116);
-        if (made != (D.K, view.W, view.H)) Measure();
-        Keys();
-        float far = Math.Max(0, tall - view.H);
-        if (Ui.Active && Ui.Rolled != 0) Scroll(want - Ui.Rolled * Step);
-        want = Math.Clamp(want, 0, far);
-        pos = Math.Abs(want - pos) < .5f ? want : pos + (want - pos) * (1 - MathF.Exp(-(float)Ms / 70));
-
-        D.Clip(view);
-        Ui.Window = view;
-        foreach (var c in chunks) {
-            if (c.Top + c.H < pos || c.Top > pos + view.H) continue;
-            float y = view.Y - pos + c.Top;
-            foreach (var b in c.Blocks) y += b(view.X, y, view.W, true);
+        var all = text.Value;
+        D.Text(Str(all, "title"), X, Top + 20, 40, Ink);
+        // The bosses stand below the modes, on the same page.
+        var places = Strings(all.GetProperty("places"));
+        float right = X + Full;
+        for (int i = 2; i >= 0; i--) {
+            int to = i;
+            var name = places[i == 2 ? 3 : i];
+            float w = Ui.Wide(name, 19);
+            right -= w;
+            bool on = page == i;
+            if (Ui.Button($"page:{i}", new(right, Top, w, 40), on ? "" : name, Desktop.Look.Paper, size: 19, inside: !on ? null : (b, _) => { D.Fill(b.Grow(-3), "#24549c"); D.Text(name, b.Cx, b.Cy, 19, "#fff8e6", .5f); }) && !on) { (page, first) = (to, null); App.Sound.Play("page"); }
+            right -= 9;
         }
-        Ui.Window = null;
-        D.Unclip();
-        var bar = new Box(view.R + 10, view.Y, 14, view.H);
-        if (far > 0 && Ui.Scrollbar("scroll", bar, pos, view.H, tall, reading && Ui.Keyboard) is { } to) { Scroll(to); pos = want; }
-
-        Chapters(new(left, 58, list, view.H));
-        D.Fill(left + list + 13, view.Y, 2, view.H, Edge);
-        if (Ui.Clicked) reading = false;
-    }
-    Chunk Here => picked ?? (tall > view.H && pos >= tall - view.H - 1 ? places[^1] : null) ?? places.LastOrDefault(c => c.Top <= pos + 110) ?? places[0];
-    void Scroll(float to) { want = Math.Clamp(to, 0, Math.Max(0, tall - view.H)); picked = null; }
-    void Jump(Chunk c) { Scroll(c == places[0] ? 0 : c.Top); picked = c; }
-    /// <summary>Where everything is; again when the window changes. The chapter that is being read stays where it is.</summary>
-    void Measure() {
-        var (here, into) = made.K == 0 ? (places.FirstOrDefault(p => p.Id == start) ?? places[0], 0) : (Here, pos - Here.Top);
-        stops.Clear();
-        float y = 0;
-        foreach (var c in chunks) {
-            float top = y;
-            foreach (var b in c.Blocks) y += b(view.X, view.Y + y, view.W, false);
-            (c.Top, c.H) = (top, y - top);
-        }
-        tall = y;
-        Jump(here);
-        if (into != 0) Scroll(here.Top + Math.Min(into, here.H));
-        pos = want;
-        made = (D.K, view.W, view.H);
-    }
-
-    void Chapters(Box b) {
-        var here = Here;
-        // As high as there is room for.
-        float foot = 56, h = Math.Min(30, (b.H - foot) / (places.Length + groups.Count * 1.25f)), y = b.Y, size = Math.Min(19, h * .78f);
-        foreach (var (title, items) in groups) {
-            D.Text(title, b.X + 4, y + h * .7f, size + 2, Crimson);
-            y += h * 1.25f;
-            foreach (var c in items) {
-                var line = new Box(b.X, y, b.W, h);
-                var id = $"go:{c.Id}";
-                bool hit = Ui.Hit(id, line);
-                if (c == here) { D.Fill(line, Ink); D.Fill(line.Grow(-2), Gold); } else if (Ui.Hover(id)) D.Fill(line, Light);
-                if (c.Number > 0) D.Text($"{c.Number}", b.X + 30, line.Cy, size, c == here ? Ink : Muted, 1);
-                D.Text(c.Name, b.X + (c.Number > 0 ? 40 : 14), line.Cy, D.Fit(c.Name, b.W - 48, size), Ink);
-                Ui.Mark(id, line.Grow(-3));
-                if (hit) { Jump(c); if (Ui.Keyboard) Into(); }
-                y += h;
-            }
-        }
-        Press("back", new(b.X, b.B - 44, b.W, 44), "Back", back, Desktop.Look.Gold);
+        float y = Top + 58, end = Bottom - 56;
+        if (page == 0) Game(all, y, end); else if (page == 1) Modes(all, y, end); else Card_(all.GetProperty("glance"), y, end);
+        Press("back", new(X, Bottom - 44, 110, 44), "Back", back);
         if (Ui.Pressed(Key.Esc)) Then = back;
-        if (!reading) Ui.First($"go:{here.Id}", atOnce: false);
+        Ui.First(first ?? (page == 0 ? "watch:round" : page == 1 ? $"watch:{modes.Value[0].Id}" : "back"), atOnce: false);
     }
 
-    // ---- the keyboard ---------------------------------------------------------------------------------
-    // In the list the arrows go from chapter to chapter and the page follows; to the right lies the page itself, where they
-    // scroll and stop at every button.
-    void Keys() {
-        if (!Ui.Active) return;
-        if (Ui.Pressed(Key.PageDown)) Scroll(want + view.H - 60);
-        if (Ui.Pressed(Key.PageUp)) Scroll(want - view.H + 60);
-        if (Ui.Pressed(Key.Home)) Scroll(0);
-        if (Ui.Pressed(Key.End)) Scroll(tall);
-        if (!reading) {
-            int i = Array.FindIndex(places, c => Ui.Focus == $"go:{c.Id}");
-            if (i >= 0 && Ui.Pressed(Key.Down)) { if (i + 1 < places.Length) { Jump(places[i + 1]); Ui.Choose($"go:{places[i + 1].Id}"); } else Ui.Choose("back"); }
-            if (i > 0 && Ui.Pressed(Key.Up)) { Jump(places[i - 1]); Ui.Choose($"go:{places[i - 1].Id}"); }
-            if ((i >= 0 || Ui.Focus == "back") && Ui.Pressed(Key.Right)) Into();
-            return;
-        }
-        if (Ui.Pressed(Key.Down)) Walk(1);
-        if (Ui.Pressed(Key.Up)) Walk(-1);
-        if (Ui.Pressed(Key.Right)) Aside(1);
-        if (Ui.Pressed(Key.Left)) Aside(-1);
-        if (!Ui.Chosen && (Ui.Pressed(Key.Space) | Ui.Pressed(Key.Enter))) Scroll(want + view.H - 60);
-    }
-    bool InView(Box b) => b.Y >= want - 1 && b.B <= want + view.H + 1;
-    /// <summary>From the list to the first button of the chapter that can be seen, or only to its words.</summary>
-    void Into() {
-        reading = true;
-        Ui.Choose(stops.FirstOrDefault(s => InView(s.B) && s.B.Y >= Here.Top - 1 && s.B.B <= Here.Top + Here.H + 1).Id);
-    }
-    void Walk(int way) {
-        var at = stops.FirstOrDefault(s => s.Id == Ui.Focus && InView(s.B));
-        var all = stops.Where(s => at.Id is not null ? (s.B.Y - at.B.Y) * way > 5 : way > 0 ? s.B.Y >= want : s.B.B <= want + view.H);
-        var next = all.OrderBy(s => s.B.Y * way * 100 + Math.Abs(s.B.X - at.B.X)).FirstOrDefault();
-        if (next.Id is not null && (way > 0 ? next.B.B + 20 <= want + view.H + Step : next.B.Y - 20 >= want - Step)) {
-            Ui.Choose(next.Id);
-            Scroll(Math.Min(Math.Max(want, next.B.B + 20 - view.H), next.B.Y - 20));
-            return;
-        }
-        Scroll(want + way * Step);
-        if (at.Id is null || !InView(at.B)) Ui.Choose(null);
-    }
-    void Aside(int way) {
-        var at = stops.FirstOrDefault(s => s.Id == Ui.Focus);
-        var next = at.Id is null ? default : stops.Where(s => Math.Abs(s.B.Y - at.B.Y) < 5 && (s.B.X - at.B.X) * way > 5).OrderBy(s => Math.Abs(s.B.X - at.B.X)).FirstOrDefault();
-        if (next.Id is not null) Ui.Choose(next.Id);
-        else if (way < 0) { reading = false; Ui.Choose($"go:{Here.Id}"); }
-    }
-    /// <summary>A button on the long page.</summary>
-    void Stop(string id, Box b, bool show, Action go, Desktop.Look look, Action<Box, Color> inside) {
-        if (!show) { stops.Add((id, b with { X = b.X - view.X, Y = b.Y - view.Y })); return; }
-        if (Ui.Button(id, b, "", look, inside: inside)) Then = go;
-    }
-
-    // ---- lessons --------------------------------------------------------------------------------------
-    /// <summary>To the table; it comes back to the chapter it was started from.</summary>
-    void Learn(string lesson, string from) => Desktop.Tutor.Start(App, lesson, () => App.Go(new Guide(App, back, from)));
-    Block Begin() => (x, y, w, show) => {
-        int next = 0;
-        while (next < Lessons.Base.Count && done.Contains(Lessons.Base[next].Id)) next++;
-        bool all = next == Lessons.Base.Count;
-        var label = !Lessons.Base.Any(l => done.Contains(l.Id)) ? "Start the tutorial" : all ? "Play it again from the start" : $"Go on with lesson {next + 1}";
-        float wide = Ui.Wide(label, 24);
-        Stop("learn", new(x + 4, y + 6, wide, 52), show, () => Learn(Lessons.Base[all ? 0 : next].Id, Tutorial), Desktop.Look.Gold, (b, c) => D.Text(label, b.Cx, b.Cy, 24, c, .5f));
-        if (show) D.Text(all ? "You know the game!" : "It takes about five minutes.", x + wide + 24, y + 32, 19, Muted);
-        return 78;
-    };
-    /// <summary>One button for each lesson, in two columns. `from`: the chapter it comes back to; null: its own.</summary>
-    Block LessonList(IReadOnlyList<Lesson> all, string? from) => (x, y, w, show) => {
-        float col = (w - 8 - 14) / 2;
-        const float h = 66;
-        for (int i = 0; i < all.Count; i++) {
-            var l = all[i];
-            int n = i;
-            bool over = done.Contains(l.Id);
-            Stop($"lesson:{l.Id}", new(x + 4 + i % 2 * (col + 14), y + 4 + i / 2 * (h + 12), col, h), show, () => Learn(l.Id, from ?? l.Mode!), Desktop.Look.Paper, (b, _) => {
-                var q = Box.Mid(b.X + 32, b.Cy, 32, 32);
-                D.Sheet(q, over ? "#24549c" : Gold, 2, 0);
-                if (over) Ui.Tickmark(Box.Mid(q.Cx, q.Cy, 22, 22)); else if (from is null) Triangle(q.Cx, q.Cy, Ink); else D.Text($"{n + 1}", q.Cx, q.Cy, 20, Ink, .5f);
-                D.Text(l.Title, b.X + 62, b.Y + 22, 20, Ink);
-                D.Text(l.About, b.X + 62, b.Y + 46, D.Fit(l.About, b.W - 72, 16), Muted);
-            });
-        }
-        return (all.Count + 1) / 2 * (h + 12) + 14;
-    };
-    void Triangle(float cx, float cy, Color c) => D.Triangles([(cx - 5, cy - 8, c), (cx - 5, cy + 8, c), (cx + 8, cy, c)]);
-
-    // ---- words ----------------------------------------------------------------------------------------
-    Block Title(string title, float size, bool line = false) => (x, y, w, show) => {
-        float top = line ? 26 : 0;
-        if (show) { if (line) D.Fill(x, y + 8, w, 3, Edge); D.Text(title, x, y + top + size * .5f, size, Ink); }
-        return top + size * 1.12f;
-    };
-    /// <summary>A chapter's number and name, and its lessons to try.</summary>
-    Block Head(string id, int n, string title, string[] lessons) => (x, y, w, show) => {
-        if (show) {
-            D.Sheet(new(x, y + 20, 34, 34), Gold, 2, 0);
-            D.Text($"{n}", x + 17, y + 37, 20, Ink, .5f);
-            D.Text(title, x + 46, y + 37, 28, Ink);
-        }
-        float at = x + 46 + D.Width(title, 28) + 20;
-        foreach (var l in lessons) {
-            Stop($"try:{l}", new(at, y + 18, 104, 36), show, () => Learn(l, id), Desktop.Look.Wood, (b, c) => { Triangle(b.X + 20, b.Cy, c); D.Text("Try it", b.X + 36, b.Cy, 18, c); });
-            at += 114;
-        }
-        return 66;
-    };
-    Block Words(string words, bool quiet) => (x, y, w, show) => (show ? D.Para(words, x, y, w - 6, quiet ? 18 : Size, quiet ? Muted : Ink, Line) : D.Height(words, quiet ? 18 : Size, w - 6, Line)) + 11;
-    Block List(string[] points, bool numbered) => (x, y, w, show) => {
-        float at = y;
-        for (int i = 0; i < points.Length; i++) {
-            if (show) {
-                if (numbered) D.Text($"{i + 1}.", x + 30, at + Size * Line / 2, Size, Crimson, 1); else D.Fill(x + 18, at + Size * Line / 2 - 3, 7, 7, Crimson);
-                D.Para(points[i], x + 38, at, w - 44, Size, Ink, Line);
-            }
-            at += D.Height(points[i], Size, w - 44, Line) + 5;
-        }
-        return at - y + 8;
-    };
-    Block Note(string words) => (x, y, w, show) => {
-        float h = D.Height(words, Size, w - 50, Line) + 24;
-        if (show) { D.Sheet(new(x, y + 2, w - 4, h), "#f6e3a6", 2, 0); D.Fill(x + 2, y + 4, 8, h - 4, Gold); D.Para(words, x + 26, y + 14, w - 50, Size, Ink, Line); }
-        return h + 16;
-    };
-    Block Points(string[][] both) => (x, y, w, show) => {
-        float col = (w - 18) / 2;
-        if (show) for (int i = 0; i < 2; i++) {
-            var b = new Box(x + i * (col + 14), y + 2, col, 72);
-            D.Sheet(b, Light, 3, 0);
-            D.Fill(b.X + 3, b.Y + 3, 8, b.H - 6, i == 0 ? Green : Red);
-            D.Text(both[i][0], b.X + 26, b.Y + 23, 22, i == 0 ? Green : Red);
-            D.Text(both[i][1], b.X + 26, b.Y + 50, D.Fit(both[i][1], b.W - 36, 19), Ink);
-        }
-        return 90;
-    };
-    Block Shortcuts() => (x, y, w, show) => {
-        var rows = App.Shortcuts("Restart the battle, or a new game");
-        if (show) for (int i = 0; i < rows.Length; i++) {
-            float at = x + 10, cy = y + 16 + i * 32;
-            foreach (var k in rows[i].Keys) at += Ui.Cap(k, at, cy) + 8;
-            D.Text(rows[i].Does, x + 190, cy, 19, Ink);
-        }
-        return rows.Length * 32 + 12;
-    };
-
-    sealed record Cell(string Text, int Over);
-    Block Table(Cell[][] rows, bool head, bool left) {
-        int n = rows.Max(r => r.Sum(c => c.Over));
-        const float pad = 14, size = 19;
-        (float W, float[] Cols, float[] Rows) known = (0, [], []);
-        float kept = 0;
-        float Room(Cell c, int at, float[] cols) => cols[at..(at + c.Over)].Sum() - 2 * pad;
-        void Lay(float w) {
-            var cols = new float[n];
-            foreach (var r in rows) for (int i = 0, at = 0; i < r.Length; at += r[i++].Over) if (r[i].Over == 1) cols[at] = Math.Max(cols[at], D.Width(Plain(r[i].Text), size) + 2 * pad + 2);
-            foreach (var r in rows) for (int i = 0, at = 0; i < r.Length; at += r[i++].Over) {
-                float more = D.Width(Plain(r[i].Text), size) + 2 * pad + 2 - cols[at..(at + r[i].Over)].Sum();
-                if (more > 0) for (int k = 0; k < r[i].Over; k++) cols[at + k] += more / r[i].Over;
-            }
-            // Too wide: the widest give way and break their words into lines.
-            if (cols.Sum() > w) {
-                float share = w / n;
-                for (int k = 0; k < n; k++) { var small = cols.Where(c => c <= share).ToArray(); share = (w - small.Sum()) / Math.Max(1, n - small.Length); }
-                cols = [.. cols.Select(c => Math.Min(c, share))];
-            }
-            known = (w, cols, [.. rows.Select(r => { float h = 0; for (int i = 0, at = 0; i < r.Length; at += r[i++].Over) h = Math.Max(h, D.Height(r[i].Text, size, Room(r[i], at, cols), 1.18f)); return h + 14; })]);
-            kept = D.K;
-        }
-        return (x, y, w, show) => {
-            if (known.W != w - 8 || kept != D.K) Lay(w - 8);
-            float wide = known.Cols.Sum(), high = known.Rows.Sum();
-            if (show) {
-                var all = new Box(x + 2, y + 4, wide, high);
-                D.Fill(all.Grow(2), Ink);
-                D.Fill(all, Light);
-                float top = all.Y;
-                for (int r = 0; r < rows.Length; r++) {
-                    float h = known.Rows[r], at = all.X;
-                    if (r == 0 && head) D.Fill(all.X, top, wide, h, "#e4cf9a");
-                    if (r > 0) D.Fill(all.X, top, wide, r == 1 && head ? 2 : 1.5f, r == 1 && head ? Ink : Edge);
-                    for (int i = 0, c = 0; i < rows[r].Length; c += rows[r][i++].Over) {
-                        var cell = rows[r][i];
-                        float room = Room(cell, c, known.Cols), tall = D.Height(cell.Text, size, room, 1.18f);
-                        if (c > 0) D.Fill(at, top, 1.5f, h, Edge);
-                        D.Para(cell.Text, at + pad, top + (h - tall) / 2, room, size, Ink, 1.18f, left || (i == 0 && cell.Over > 1) ? 0 : .5f);
-                        at += room + 2 * pad;
-                    }
-                    top += h;
-                }
-            }
-            return high + 24;
-        };
-    }
-
-    // ---- examples -------------------------------------------------------------------------------------
-    /// <summary>Something as it looks in the game: what is drawn round the middle (cx, cy), and how much room it takes when there is `most` of it.</summary>
-    sealed record Shot(string Caption, Func<float, float> High, Action<float, float, float> Paint);
-
-    Block Shots(Shot[] all) => (x, y, w, show) => {
-        int cols = all.Length == 4 ? 2 : all.Length;
+    // ---- the game ---------------------------------------------------------------------------------------
+    /// <summary>The game in three pictures, the two doors, and the lessons one by one.</summary>
+    void Game(JsonElement all, float y, float end) {
         const float gap = 14;
-        float col = (w - 4 - gap * (cols - 1)) / cols, at = y + 4;
-        for (int r = 0; r < all.Length; r += cols) {
-            var row = all[r..Math.Min(all.Length, r + cols)];
-            float high = row.Max(s => s.High(col - 24)), words = row.Max(s => D.Height(s.Caption, 17, col - 28, 1.2f));
-            if (show) for (int i = 0; i < row.Length; i++) {
-                var b = new Box(x + i * (col + gap), at, col, high + words + 38);
-                D.Sheet(b, "#dcc48c", 2, 0);
-                D.Fill(b.X + 2, b.Y + high + 24, b.W - 4, words + 12, Light);
-                row[i].Paint(b.Cx, b.Y + 12 + high / 2, col - 24);
-                D.Para(row[i].Caption, b.X + 14, b.Y + high + 30, col - 28, 17, Muted, 1.2f, .5f);
+        var steps = Strings(all.GetProperty("steps"));
+        bool other = Theme.Worn != Theme.Old;
+        float w = (Full - 2 * gap) / 3, words = steps.Max(s => D.Height(s, 21, w - 36, 1.15f)) + 24, picture = Math.Min(150, end - y - words - 296 - (other ? 28 : 0));
+        for (int i = 0; i < 3; i++) {
+            var b = new Box(X + i * (w + gap), y, w, picture + words);
+            D.Sheet(b, Light);
+            var stage = new Box(b.X + 3, b.Y + 3, b.W - 6, picture);
+            D.Fill(stage, "#241c33");
+            D.Fill(stage with { Y = stage.B - 29, H = 29 }, Ink);
+            D.Fill(stage with { Y = stage.B - 26, H = 26 }, "#1c2b23");
+            D.Fill(stage with { Y = stage.B, H = 3 }, Ink);
+            Picture(i, stage);
+            D.Para(steps[i], b.X + 18, stage.B + 13, w - 36, 21, Ink, 1.15f);
+        }
+        y += picture + words + 18;
+        var ids = Lessons.Base.Select(l => l.Id).ToArray();
+        int next = Array.FindIndex(ids, id => !done.Contains(id));
+        var play = all.GetProperty("play");
+        Door("watch:round", new(X, y, (Full - gap) / 2, 60), Str(all, "watch"), Desktop.Look.Paper, true, () => Watch_("round"));
+        Door("learn", new(X + (Full + gap) / 2, y, (Full - gap) / 2, 60), next == 0 && !ids.Any(done.Contains) ? Str(play, "first") : next < 0 ? Str(play, "again") : Str(play, "on").Replace("{n}", $"{next + 1}"), Desktop.Look.Gold, false, () => Learn(ids[Math.Max(0, next)], "learn"));
+        y += 78;
+        if (other) { D.Para(Str(all, "clothes").Replace("<wizard>", Art.Name(Card.Wizard(1))).Replace("<jester>", Art.Name(Card.Jester(1))), X, y - 4, Full, 17, Muted, 1.1f); y += 28; }
+        var titles = Strings(all.GetProperty("lessons"));
+        List(titles[0], Lessons.Base, next, true);
+        List(titles[1], Lessons.Tricks, -1, false);
+
+        void List(string title, IReadOnlyList<Lesson> list, int here, bool numbered) {
+            D.Text(title, X, y + 12, 22, Ink);
+            y += 32;
+            float g = 9, one = (Full - (list.Count - 1) * g) / list.Count;
+            for (int i = 0; i < list.Count; i++) {
+                var l = list[i];
+                int n = i + 1;
+                bool over = done.Contains(l.Id);
+                if (Ui.Button($"lesson:{l.Id}", new(X + i * (one + g), y, one, 54), "", Desktop.Look.Paper, inside: (b, _) => {
+                    if (i == here) D.Fill(b.Grow(-3), "#f6dc95");
+                    float x = b.X + 11, room = b.R - 9 - (over ? 24 : 0) - x;
+                    if (numbered) { D.Fill(x, b.Cy - 12, 24, 24, "#23304a"); D.Text($"{n}", x + 12, b.Cy, 17, Gold, .5f); x += 32; room -= 32; }
+                    var name = Theme.Say(l.Title);
+                    float size = numbered ? 16.5f : 19;
+                    while (size > 13 && D.Height(name, size, room, 1.05f) > 40) size -= .5f;
+                    D.Para(name, x, b.Cy - D.Height(name, size, room, 1.05f) / 2, room, size, Ink, 1.05f);
+                    if (over) Tick(b.R - 27, b.Cy);
+                })) Learn(l.Id, $"lesson:{l.Id}");
             }
-            at += high + words + 38 + gap;
+            y += 66;
         }
-        return at - y + 4;
-    };
-    static Card C(JsonElement e) => Card.Parse(e.GetString()!);
-    Shot Example(JsonElement s) {
-        var caption = Str(s, "caption");
-        if (s.TryGetProperty("seats", out var seats)) {
-            var them = seats.EnumerateArray().Select(p => (Name: Str(p, "name"), Score: Num(p, "score") ?? 0, Bid: Num(p, "bid"), Won: Num(p, "won") ?? 0, Delta: Num(p, "delta"), Active: On(p, "active"))).ToArray();
-            return new(caption, _ => them.Any(p => p.Delta is not null) ? 92 : 78, (cx, cy, w) => {
-                float one = Math.Min(170, (w - 20 * (them.Length - 1)) / them.Length), x = cx - (one * them.Length + 20 * (them.Length - 1)) / 2;
-                foreach (var p in them) {
-                    var b = Box.Mid(x + one / 2, cy + (p.Delta is null ? 0 : 8), one, 62);
-                    if (p.Active) { D.Fill(b.Grow(6), Ink); D.Fill(b.Grow(3), Gold); }
-                    D.Sheet(b, Light, 3, p.Active ? 0 : 4);
-                    Desktop.Table.Shield(D, Box.Mid(b.X + 29, b.Cy, 40, 44), p.Score);
-                    D.Text(p.Name, b.X + 58, b.Y + (p.Bid is null ? 31 : 20), 18, Ink);
-                    if (p.Bid is { } bid) Desktop.Table.Pips(D, bid, p.Won, b.X + 58, b.Y + 43);
-                    if (p.Delta is { } n) {
-                        var says = Desktop.Words.Signed(n);
-                        float tag = D.Width(says, 18) + 14;
-                        D.Sheet(new(b.X + 2, b.Y - 25, tag, 25), Light, 2, 0);
-                        D.Text(says, b.X + 2 + tag / 2, b.Y - 12.5f, 18, n >= 0 ? Green : Red, .5f);
-                    }
-                    x += one + 20;
-                }
-            });
-        }
-        if (s.TryGetProperty("played", out var played)) {
-            var cards = played.EnumerateArray().Select(p => (Card: C(p.GetProperty("card")), Who: Str(p, "who"), Note: Maybe(p, "note"), Won: On(p, "won"))).ToArray();
-            var hand = s.TryGetProperty("hand", out var h) ? h.EnumerateArray().Select(p => (Card: C(p.GetProperty("card")), Can: On(p, "can"))).ToArray() : [];
-            const float z = .56f, step = 108;
-            return new(caption, _ => CardH * z + 32, (cx, cy, w) => {
-                float all = step * cards.Length + (hand.Length > 0 ? 40 + 84 * hand.Length : 0), x = cx - all / 2 + step / 2, mid = cy - 14;
-                foreach (var p in cards) {
-                    if (p.Won) D.Fill(Box.Mid(x, mid, CardW * z + 12, CardH * z + 12), Gold);
-                    D.Card(p.Card, x, mid, z);
-                    var who = p.Note is null ? p.Who : $"{p.Who} {p.Note}";
-                    float tag = D.Width(who, 16) + 16;
-                    D.Sheet(Box.Mid(x, mid + CardH * z / 2 + 18, tag, 24), p.Won ? Gold : Light, 2, 0);
-                    D.Text(who, x, mid + CardH * z / 2 + 18, 16, Ink, .5f);
-                    x += step;
-                }
-                if (hand.Length == 0) return;
-                D.Fill(x - step / 2 + 16, mid - 50, 2, 100, Edge.Mix(Ink, .3));
-                x += 38;
-                foreach (var (card, can) in hand) { D.Card(card, x, can ? mid : mid + 8, z, a: can ? 1 : .5); x += 84; }
-            });
-        }
-        if (s.TryGetProperty("ladder", out var ladder)) {
-            Card[] cards = [.. ladder.EnumerateArray().Select(C)];
-            const float z = .52f;
-            return new(caption, _ => CardH * z + 8, (cx, cy, w) => {
-                float step = Math.Min(CardW * z + 8, (w - CardW * z) / (cards.Length - 1)), x = cx - step * (cards.Length - 1) / 2;
-                foreach (var c in cards) { D.Card(c, x, cy, z); x += step; }
-            });
-        }
-        if (s.TryGetProperty("trump", out var trump)) {
-            Card? card = trump.TryGetProperty("card", out var up) ? C(up) : null;
-            var (label, why, suit) = (Str(trump, "label"), Maybe(trump, "why"), Num(trump, "suit"));
-            return new(caption, _ => 84, (cx, cy, w) => {
-                float wide = Math.Min(w, 96 + Math.Max(D.Width(label, 19) + (suit is null ? 0 : 28), why is null ? 0 : D.Width(why, 15)));
-                var b = Box.Mid(cx, cy, wide, 78);
-                D.Sheet(b, Light, 3, 4);
-                if (card is { } c) D.Card(c, b.X + 36, b.Cy, .3f, drop: 2);
-                D.Text("Trump", b.X + 72, b.Y + 16, 15, Muted);
-                float at = b.X + 72;
-                if (suit is { } i) { D.Icon((Suit)i, at + 11, b.Y + 39, 22); at += 28; }
-                D.Text(label, at, b.Y + 39, D.Fit(label, b.R - at - 8, 19), suit is { } k ? Art.Of((Suit)k).Dark : Ink);
-                if (why is not null) D.Text(why, b.X + 72, b.Y + 61, D.Fit(why, b.W - 80, 15), Muted);
-            });
-        }
-        if (s.TryGetProperty("sign", out var sign)) {
-            var lines = Strings(sign);
-            return new(caption, _ => 96, (cx, cy, w) => {
-                D.Sign(Box.Mid(cx, cy - 3, 280, 88), Plum);
-                D.Text(lines[0], cx, cy - 18, 32, Gold, .5f);
-                D.Text(lines[1], cx, cy + 16, 19, Cream, .5f);
-            });
-        }
-        if (s.TryGetProperty("bids", out var bids)) {
-            var (ask, all) = (Str(s, "ask"), Strings(bids));
-            return new(caption, _ => 92, (cx, cy, w) => {
-                D.Text(ask, cx, cy - 30, 24, Ink, .5f);
-                for (int i = 0; i < all.Length; i++) {
-                    var b = Box.Mid(cx + (i - (all.Length - 1) / 2f) * 64, cy + 16, 54, 46);
-                    D.Sheet(b, Wood);
-                    D.Text(all[i], b.Cx, b.Cy, 24, Cream, .5f);
-                }
-            });
-        }
-        if (s.TryGetProperty("unseen", out var unseen)) {
-            Card[] cards = [.. unseen.EnumerateArray().Select(C)];
-            var label = Str(s, "label");
-            return new(caption, _ => 112, (cx, cy, w) => {
-                float wide = D.Width(label, 18), x = cx - (wide + 20 + cards.Length * 70) / 2;
-                D.Text(label, x, cy, 18, Ink);
-                for (int i = 0; i < cards.Length; i++) D.Card(cards[i], x + wide + 20 + 35 + i * 70, cy, .42f);
-            });
-        }
-        var bar = Strings(s.GetProperty("bar"));
-        return new(caption, _ => 44, (cx, cy, w) => {
-            float x = cx - bar.Sum(t => D.Width(t, 19) + 34) / 2;
-            for (int i = 0; i < bar.Length; i++) {
-                float wide = D.Width(bar[i], 19) + 24;
-                D.Sheet(new(x, cy - 17, wide, 32), i == 0 ? Light : Plum, 2, 2);
-                D.Text(bar[i], x + wide / 2, cy - 1, 19, i == 0 ? Ink : Gold, .5f);
-                x += wide + 10;
-            }
-        });
     }
-    Block Read(JsonElement b) =>
-        b.TryGetProperty("p", out var p) ? Words(p.GetString()!, On(b, "quiet"))
-        : b.TryGetProperty("list", out var list) ? List(Strings(list), On(b, "numbered"))
-        : b.TryGetProperty("note", out var note) ? Note(note.GetString()!)
-        : b.TryGetProperty("points", out var points) ? Points([.. points.EnumerateArray().Select(Strings)])
-        : b.TryGetProperty("table", out var table) ? Table([.. table.EnumerateArray().Select(r => r.EnumerateArray().Select(c => c.ValueKind == JsonValueKind.String ? new Cell(c.GetString()!, 1) : new Cell(Str(c, "text"), c.GetProperty("over").GetInt32())).ToArray())], On(b, "head"), On(b, "left"))
-        : b.TryGetProperty("shots", out var shots) ? Shots([.. shots.EnumerateArray().Select(Example)])
-        : On(b, "keys") ? Shortcuts() : throw new InvalidDataException($"a block nobody knows: {b}");
+    /// <summary>Your bid; the best card; the points.</summary>
+    void Picture(int which, Box b) {
+        float z = Math.Min(b.H * .84f / CardH, (b.W - 130) / 3 / CardW), w = CardW * z;
+        void Lay(Card c, float x, float size = 1) => D.Card(c, x, b.Cy, z * size);
+        if (which == 0) {
+            float x = b.Cx - 1.5f * w - 12;
+            Lay(Card.Number(Suit.Clubs, 2), x); Lay(Card.Wizard(1), x + w + 8); Lay(Card.Number(Suit.Spades, 9), x + 2 * w + 16);
+            var q = Box.Mid(x + 3 * w + 26, b.Cy, 56, 52);
+            D.Sheet(q.Grow(3), "#ffe27a", 0, 4);
+            D.Sheet(q, Gold, 3, 0);
+            D.Text("1", q.Cx, q.Cy, 32, Ink, .5f);
+        } else if (which == 1) {
+            Lay(Card.Number(Suit.Hearts, 13), b.Cx - w * 1.2f, .88f); Lay(Card.Number(Suit.Hearts, 7), b.Cx + w * 1.2f, .88f);
+            D.Fill(Box.Mid(b.Cx, b.Cy, w + 10, CardH * z + 10), Gold);
+            Lay(Card.Wizard(1), b.Cx);
+        } else foreach (var (label, size, dx, c) in ((string, float, float, Color)[])[("+30", 38, -56, Green), ("−10", 28, 58, Red)]) {
+            var q = Box.Mid(b.Cx + dx, b.Cy, D.Width(label, size) + 32, size * 1.55f);
+            D.Sheet(q, Light);
+            D.Text(label, q.Cx, q.Cy, size, c, .5f);
+        }
+    }
+    /// <summary>One of the two ways in: to look at, or to play.</summary>
+    void Door(string id, Box b, string label, Desktop.Look look, bool watch, Action go) {
+        if (Ui.Button(id, b, "", look, inside: (q, c) => {
+            float w = D.Width(label, 26), x = q.Cx - (w + 32) / 2;
+            if (watch) D.Triangles([(x, q.Cy - 11, c), (x, q.Cy + 11, c), (x + 17, q.Cy, c)]); else Playing(x, q.Cy, 20, c);
+            D.Text(label, x + 32, q.Cy, 26, c);
+        })) go();
+    }
+    /// <summary>A small card with two pips: something to play.</summary>
+    void Playing(float x, float cy, float h, Color c) {
+        float k = h / 12;
+        D.Fill(x, cy - h / 2, 8 * k, h, c);
+        D.Fill(x + 2 * k, cy - 4 * k, 2 * k, 2 * k, Light); D.Fill(x + 4 * k, cy + 2 * k, 2 * k, 2 * k, Light);
+    }
+    void Tick(float x, float cy) { for (int i = 0; i < 9; i++) D.Fill(x + i * 1.8f, cy + (i < 3 ? i * 2 : 4 - (i - 3) * 2) - 2, 3, 5, Green); }
+
+    // ---- the modes and the bosses -------------------------------------------------------------------------
+    void Modes(JsonElement all, float y, float end) {
+        var m = all.GetProperty("modes");
+        float at = D.Text(Str(m, "title"), X, y + 14, 28, Ink);
+        D.Text(Str(m, "lead"), X + at + 18, y + 16, D.Fit(Str(m, "lead"), Full - at - 18, 18), Muted);
+        y += 36;
+        const float gap = 13;
+        float w = (Full - 3 * gap) / 4, low = 104, h = Math.Min(176, (end - y - 2 * gap - 44 - low) / 2);
+        for (int i = 0; i < modes.Value.Length; i++) Tile(modes.Value[i], new(X + i % 4 * (w + gap), y + i / 4 * (h + gap), w, h), false);
+        y += 2 * (h + gap) + 4;
+        D.Text(Str(all.GetProperty("bosses"), "title"), X, y + 14, 28, Ink);
+        y += 36;
+        w = (Full - gap) / 2;
+        for (int i = 0; i < 2; i++) Tile(bosses.Value[i], new(X + i * (w + gap), y, w, low), true);
+    }
+    /// <summary>A way to play: its sign, its name, what it is, and the two doors, below it or (`wide`) beside it.</summary>
+    void Tile(Way way, Box b, bool wide) {
+        D.Sheet(b, Light);
+        float door = wide ? 112 : (b.W - 24 - 8) / 2, x = b.X + 12, top = b.Y + 9;
+        D.Put($"sign/{way.Id}", new(x, top, 44, 44));
+        bool over = done.Contains(way.Lesson);
+        float room = b.R - x - 54 - (over ? 32 : 18) - (wide ? 124 : 0), size = D.Fit(way.Name, room, 22, 14);
+        float nw = D.Text(way.Name, x + 54, top + 22, size, Ink);
+        if (over) Tick(x + 54 + nw + 9, top + 22);
+        var line = Theme.Say(way.Line);
+        float wide_ = b.W - 24 - (wide ? 124 : 0), tall = b.B - top - 48 - (wide ? 4 : 52), words = 17.5f;
+        while (words > 13 && D.Height(line, words, wide_, 1.12f) > tall) words -= .5f;
+        D.Para(line, x, top + 49, wide_, words, Ink, 1.12f);
+        var (first, second) = wide ? (new Box(b.R - 12 - door, b.Y + 9, door, 36), new Box(b.R - 12 - door, b.Y + 53, door, 36)) : (new Box(x, b.B - 46, door, 36), new Box(x + door + 8, b.B - 46, door, 36));
+        if (Watch.Button(App, $"watch:{way.Id}", first)) Watch_(way.Id);
+        // (The Road is learned in its own example: only if that one can be played.)
+        if ((way.Id != "road" || Showcases.Yours == way.Id) && Ui.Button($"play:{way.Id}", second, "", Desktop.Look.Paper, inside: (q, c) => { float at = q.Cx - (D.Width("Play", 18) + 18) / 2; Playing(at, q.Cy, 15, c); D.Text("Play", at + 18, q.Cy, 18, c); })) Learn(way.Lesson, $"play:{way.Id}");
+    }
+
+    // ---- at a glance --------------------------------------------------------------------------------------
+    /// <summary>What one looks up in the middle of a game, on one card.</summary>
+    void Card_(JsonElement g, float y, float end) {
+        D.Text(Str(g, "title"), X, y + 14, 28, Ink);
+        y += 40;
+        Column[] all = [.. g.GetProperty("columns").EnumerateArray().Select(c => new Column(Str(c, "title"), [.. c.GetProperty("blocks").EnumerateArray()]))];
+        float w = Full / all.Length, high = all.Max(c => Column_(c, 0, 0, w, false));
+        var b = new Box(X, y, Full, high);
+        D.Sheet(b, Light, 3, 4);
+        for (int i = 0; i < all.Length; i++) {
+            if (i > 0) D.Fill(X + i * w, y + 14, 2, high - 28, Edge);
+            Column_(all[i], X + i * w, y, w, true);
+        }
+    }
+    float Column_(Column c, float x, float y, float w, bool show) {
+        const float size = 22, line = 1.18f, pad = 22;
+        float from = y, room = w - 2 * pad;
+        x += pad;
+        y += 20;
+        if (show) D.Text(c.Title, x, y + 14, 26, Crimson);
+        y += 40;
+        foreach (var b in c.Blocks) {
+            if (b.TryGetProperty("list", out var list)) {
+                bool numbered = b.TryGetProperty("numbered", out _);
+                int n = 0;
+                foreach (var point in Strings(list).Select(Theme.Say)) {
+                    n++;
+                    if (show) { if (numbered) D.Text($"{n}.", x, y + size * line / 2, size, Crimson); else D.Fill(x + 3, y + size * line / 2 - 3, 7, 7, Crimson); D.Para(point, x + 28, y, room - 28, size, Ink, line); }
+                    y += D.Height(point, size, room - 28, line) + 7;
+                }
+            } else if (b.TryGetProperty("table", out var rows)) {
+                string[][] cells = [.. rows.EnumerateArray().Select(Strings)];
+                float col = room / cells[0].Length;
+                for (int r = 0; r < cells.Length; r++) {
+                    if (show) for (int k = 0; k < cells[r].Length; k++) D.Para(cells[r][k], x + k * col, y + 4, col, r == 0 ? 19 : size, r == 0 ? Muted : Ink, line, .5f);
+                    y += 34;
+                    if (show && r < cells.Length - 1) D.Fill(x, y - 2, room, r == 0 ? 2 : 1.5f, r == 0 ? Ink : Edge);
+                }
+                y += 6;
+            } else {
+                var p = Theme.Say(Str(b, "p"));
+                bool quiet = b.TryGetProperty("quiet", out _);
+                if (show) D.Para(p, x, y + 4, room, 20, quiet ? Muted : Ink, line);
+                y += D.Height(p, 20, room, line) + 12;
+            }
+        }
+        return y - from + 12;
+    }
 
     /// <summary>What the Jester says to somebody new, and the two answers.</summary>
     public static (string Says, string Learn, string Skip, string Note) Welcome { get {
-        var w = text.Value.RootElement.GetProperty("welcome");
+        var w = text.Value.GetProperty("welcome");
         return (Str(w, "says"), Str(w, "learn"), Str(w, "skip"), Str(w, "note"));
     } }
 }

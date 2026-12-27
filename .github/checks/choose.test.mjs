@@ -13,7 +13,7 @@ for (const [files, expected] of [
   ['apps/web/src/table.tsx', BROWSER],
   ['apps/web/src/table.tsx docs/ROADMAP.md', BROWSER],
   ['apps/web/public/sounds/CREDITS.md', BROWSER],
-  ['apps/web/src/rules.tsx', BOTH],
+  ['apps/web/src/howto.tsx', BOTH],
   ['apps/server/src/server.ts', BOTH],
   ['apps/server/test/server.test.ts', QUICK],
   ['packages/game-engine/src/rules.ts', BOTH],

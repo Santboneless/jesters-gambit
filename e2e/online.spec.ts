@@ -62,8 +62,7 @@ async function create(page: Page, name: string): Promise<string> {
 }
 async function startWithBots(page: Page, extreme = false): Promise<void> {
   if (extreme) {
-    await page.getByText('Additional game modes and options').click();
-    await page.getByText('Sealed Fate (3–5 players)').click();
+    await page.getByRole('radio', { name: 'Sealed Fate' }).click();
   }
   for (const n of [2, 3]) {
     await page.getByRole('button', { name: 'Add medium bot' }).click();
@@ -263,9 +262,9 @@ test('"Not connected" goes away again, and in Sealed Fate nothing can be clicked
   await expect(take).toBeEnabled({ timeout: 30_000 });
 });
 
-test('a game that ended while you were away is counted, without showing it', async ({ browser }) => {
-  // The end of a short game, as the server would send it to Ana.
-  let g = createGame({ players: ['a', 'b', 'c'].map((id) => ({ id, name: id })), config: createConfig({ playerCount: 3, rounds: 1 }), seed: 5 });
+test('a game that ended while you were away is counted and brings its achievements, without showing it', async ({ browser }) => {
+  // The end of a short game with a friend and a bot, as the server would send it to Ana.
+  let g = createGame({ players: [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Pip', bot: true }], config: createConfig({ playerCount: 3, rounds: 1 }), seed: 5 });
   while (g.phase !== 'gameOver') {
     const id = currentPlayerId(g)!;
     const r = applyAction(g, { ...chooseBotMove(getPlayerView(g, id), 'easy', { rng: Math.random })!, playerId: id } as Action);
@@ -277,6 +276,7 @@ test('a game that ended while you were away is counted, without showing it', asy
   await page.goto(server.url);
   await create(page, 'Ana');
   for (let i = 0; i < 2; i++) line.now!.send(JSON.stringify({ t: 'missed', view: getPlayerView(g, 'a'), gameId: 'missed-game', botRounds: [] }));
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null')?.bots.games)).toBe(1);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null')?.people.games)).toBe(1);
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? 'null')?.have)).toMatchObject({ start: 'missed-game:a', friends: 'missed-game:a' });
   await expect(page.getByRole('button', { name: "I'm ready" })).toBeVisible();
 });

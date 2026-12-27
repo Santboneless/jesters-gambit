@@ -12,7 +12,8 @@ import { say } from './art/theme.ts';
 import { Modal } from './dialog.tsx';
 import { play } from './fx/audio.ts';
 import { KeyCap } from './keycaps.tsx';
-import { Tip } from './ruletips.tsx';
+import { useShortcuts } from './keymap.ts';
+import { Tip, WithTip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
 export const KINDS: Record<Keepsake['kind'], string> = { blade: 'Hits harder', shield: 'Protects you', heart: 'Life', eye: 'Cards' };
@@ -30,21 +31,22 @@ export function Says({ what, tale }: { what: Keepsake; tale?: boolean }) {
     </>
   );
 }
-/** Under the mouse or behind a tap: the thing in its room, and what it does. */
-export const tipOf = (k: Keepsake, many = 1): RuleTip => ({
+const capital = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
+/** Under the mouse or behind a tap: the thing in its room, and what it does. `now`: how it stands at the moment. */
+export const tipOf = (k: Keepsake, many = 1, now?: string): RuleTip => ({
   title: `${say(k.name)}${many > 1 ? ` ×${many}` : ''}${k.treasure ? ' (a treasure)' : ''}`,
   points: [],
-  more: <div className={`thing-tip ${k.kind}`}><InRoom what={k} /><p><Says what={k} tale />{usesOf(k, many) && <span className="uses">{usesOf(k, many)}</span>}</p></div>,
+  more: <div className={`thing-tip ${k.kind}`}><InRoom what={k} /><p><Says what={k} tale />{usesOf(k, many) && <span className="uses">{usesOf(k, many)}</span>}{now && <span className="uses">{capital(now)}</span>}</p></div>,
 });
 
-/** What stands at its lower corner: how long the string is, how many candles are left, and who sleeps. `off`: it does nothing now. */
-export type Marks = Partial<Record<KeepsakeId, { mark: string; off?: boolean }>>;
+/** What stands at its lower corner: how long the string is, how many candles are left, and who sleeps. `off`: it does nothing now. `says`: the same in words. */
+export type Marks = Partial<Record<KeepsakeId, { mark: string; says: string; off?: boolean }>>;
 export function marksOf(kit: Kit, { beads, burnt }: { beads: number; burnt: number }, asleep: KeepsakeId | null = null): Marks {
   const candles = howMany(kit, 'candle') - burnt;
   return {
-    ...(beads ? { beads: { mark: String(beads) } } : {}),
-    ...(burnt ? { candle: candles ? { mark: `${candles} left` } : { mark: 'out', off: true } } : {}),
-    ...(asleep ? { [asleep]: { mark: 'zzz', off: true } } : {}),
+    ...(beads ? { beads: { mark: String(beads), says: `${beads} on the string` } } : {}),
+    ...(burnt ? { candle: candles ? { mark: `${candles} left`, says: `${candles} left` } : { mark: 'out', says: 'burnt down', off: true } } : {}),
+    ...(asleep ? { [asleep]: { mark: 'zzz', says: 'does nothing in this round', off: true } } : {}),
   };
 }
 /** How many of it you have, at its upper corner. */
@@ -55,10 +57,10 @@ export function Carried({ kit, marks, leave = [], onPin }: { kit: Kit; marks: Ma
   const all = [...new Set(kit)].filter((k) => !leave.includes(k)).map((id) => ({ ...keepsake(id, howMany(kit, id)), many: howMany(kit, id) }));
   if (!all.length) return null;
   return (
-    <ul className="keeps" aria-label="What you carry">
+    <ul className="keeps" aria-label="What you carry" data-tips="">
       {all.map((k) => (
         <li key={k.id}>
-          <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}`} tips={[tipOf(k, k.many)]} {...(onPin ? { onPin } : {})}>
+          <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}${marks[k.id] ? `, ${marks[k.id]!.says}` : ''}`} tips={[tipOf(k, k.many, marks[k.id]?.says)]} {...(onPin ? { onPin } : {})}>
             <Thing id={k.id} />
             <Many n={k.many} />
             {marks[k.id] && <b className="keep-mark">{marks[k.id]!.mark}</b>}
@@ -79,6 +81,7 @@ export function Powers({ kit, game, names, canUse, left, onUse, onOpen }: {
   onUse: (id: KeepsakeId, choice: PowerChoice) => void; onOpen: (open: boolean) => void;
 }) {
   const [asks, setAsks] = useState<KeepsakeId | null>(null);
+  const { aria } = useShortcuts();
   const powers = [...new Set(kit)].filter(isPower).map((id) => keepsake(id, howMany(kit, id)));
   useEffect(() => { onOpen(!!asks); }, [asks]); // eslint-disable-line react-hooks/exhaustive-deps
   // The table has moved on under the open dialog (another window played): there is nothing to ask any more.
@@ -86,14 +89,14 @@ export function Powers({ kit, game, names, canUse, left, onUse, onOpen }: {
   if (!powers.length) return null;
   const use = (id: KeepsakeId, choice: PowerChoice) => { setAsks(null); onUse(id, choice); };
   return (
-    <div className="powers" role="group" aria-label="What you can use">
+    <div className="powers" role="group" aria-label="What you can use" data-tips="">
       {powers.map((k, i) => (
-        <button key={k.id} data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} title={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? { 'aria-keyshortcuts': 'P' } : {})}
+        <WithTip key={k.id} tips={[tipOf(k, howMany(kit, k.id))]}><button data-id={k.id} className={`power ${k.kind} ${k.treasure ? 'treasure' : ''} ${left(k.id) ? '' : 'spent'}`} disabled={!canUse(k.id)} aria-description={wordsOf(k, howMany(kit, k.id))} {...(i === 0 ? aria('power') : {})}
           aria-label={`${say(k.name)}${left(k.id) ? '' : ', used'}`} onClick={() => { play('select'); if (k.needs) setAsks(k.id); else use(k.id, {}); }}>
           <span className="tile"><Thing id={k.id} /><Many n={left(k.id)} /></span>
           <span className="power-name">{say(k.name)}</span>
-          {i === 0 && <KeyCap>P</KeyCap>}
-        </button>
+          {i === 0 && <KeyCap of="power" />}
+        </button></WithTip>
       ))}
       {asks && <Ask what={keepsake(asks)} game={game} names={names} onDone={(c) => use(asks, c)} onClose={() => setAsks(null)} />}
     </div>

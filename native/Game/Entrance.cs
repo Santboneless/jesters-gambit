@@ -33,6 +33,18 @@ public sealed class Entrance : Cover {
         app.Lay(new Entrance(app, boss, from, known));
         if (!known) app.Save[MetKey] = string.Join(' ', met.Append(boss.Id));
     }
+    /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of the nine.</summary>
+    public static void Choose(App app, Run run) {
+        var boss = run.Boss!;
+        if (!Wanted(app)) { if (boss.Secret) app.Save[Summon.SeenKey] = "1"; app.Go(new Meet(app, run)); return; }
+        if (boss.Secret) { app.Lay(new Summon(app, boss, run: run)); return; }
+        string[] met = (app.Save[MetKey] ?? "").Split(' ', StringSplitOptions.RemoveEmptyEntries);
+        bool known = met.Contains(boss.Id);
+        app.Lay(new Entrance(app, boss, null, known, run));
+        if (!known) app.Save[MetKey] = string.Join(' ', met.Append(boss.Id));
+    }
+    /// <summary>To the table of the Road; every fight there begins with you against the boss.</summary>
+    public static void Fight(App app, Run run) { if (Wanted(app)) app.Lay(new Versus(app, run.Boss!, run)); else app.Go(RoadWay.TableOf(app)); }
     /// <summary>To the table.</summary>
     public static void Fight(App app, Boss boss) {
         if (Wanted(app) && faced.Add(boss.Id)) app.Lay(new Versus(app, boss)); else Meet.Fight(app, boss);
@@ -49,13 +61,14 @@ public sealed class Entrance : Cover {
     readonly (float X, float Y, float Z)? from;
     readonly double burst, leaves, ends;
     readonly Crumbs behind = new(), before = new();
+    readonly Run? run;
     Meet? page;
     int[] wall = [];
     bool shown, burned;
 
-    Entrance(App app, Boss boss, (float X, float Y, float Z)? from, bool known) : base(app) {
+    Entrance(App app, Boss boss, (float X, float Y, float Z)? from, bool known, Run? run = null) : base(app) {
         boss = Theme.Dress(boss);
-        (Boss, Short, this.from) = (boss, known, from);
+        (Boss, Short, this.from, this.run) = (boss, known, from, run);
         var greet = boss.Lines["greet"];
         Line = greet[Random.Shared.Next(greet.Length)];
         card = Story.CardOf(boss);
@@ -75,7 +88,7 @@ public sealed class Entrance : Cover {
     (float X, float Y, float Z) Middle => (D.W / 2, D.H * .455f, Math.Min(D.H * .51f, D.W * .78f) / 216);
 
     protected override void Go() {
-        if (page is null && T >= (Short ? 150 : Arrive)) App.Under(page = new Meet(App, Boss, this));
+        if (page is null && T >= (Short ? 150 : Arrive)) App.Under(page = new Meet(App, run?.Boss ?? Boss, this, run));
         if (!Short && !shown && T >= Burst - Lead) {
             shown = true;
             var (x, y, z) = Middle;
@@ -85,7 +98,7 @@ public sealed class Entrance : Cover {
         if (T >= ends) Done();
     }
     protected override void Skip() {
-        if (page is null) App.Under(page = new Meet(App, Boss, this));
+        if (page is null) App.Under(page = new Meet(App, run?.Boss ?? Boss, this, run));
         Done();
     }
     void Done() { App.Uncover(); page!.Landed(); }
@@ -172,6 +185,8 @@ public sealed class Versus : Cover {
     const int Shut = 270, Clash = 660, Under = 1500, Part = 1660, End = 2080;
     static readonly Tint yours = new("", "#c98a2b", "#6b3f14", "#ffd873", "#fff2b0"), yoursToo = new("", "#3d6fc4", "#1c3568", "#9cc3ff", "#e3eeff");
     readonly Boss boss, chosen;
+    /// <summary>On the Road: you come with the life that is left, to a table of its own.</summary>
+    readonly Run? run;
     readonly Card card;
     readonly Tint theirs, mine;
     readonly Scenery scene = Scenery.Worn;
@@ -179,14 +194,14 @@ public sealed class Versus : Cover {
     int[][] halves = [];
     bool covered, met, clashed;
 
-    public Versus(App app, Boss boss) : base(app) {
-        (chosen, this.boss) = (boss, Theme.Dress(boss.At(app.Save.Level)));
+    public Versus(App app, Boss boss, Run? run = null) : base(app) {
+        (chosen, this.run, this.boss) = (boss, run, Theme.Dress(run is null ? boss.At(app.Save.Level) : boss));
         card = Story.CardOf(boss);
         theirs = Scenery.Of(card);
         mine = card.IsNumber && card.Suit == Suit.Diamonds ? yoursToo : yours; // two walls of the same colour are no two sides
         Sound("entrance/versus");
     }
-    void Uncovers() { if (covered) return; covered = true; App.Under(Meet.Table(App, chosen)); }
+    void Uncovers() { if (covered) return; covered = true; App.Under(run is null ? Meet.Table(App, chosen) : RoadWay.TableOf(App)); }
     protected override void Go() {
         if (T >= Under) Uncovers();
         if (T >= End) App.Uncover();
@@ -255,7 +270,7 @@ public sealed class Versus : Cover {
         // Your cards, spread like a fan.
         float z = Math.Min(D.H * .01f, D.W * .0062f) / 5.4f, fan = Spring((t - 160) / 340), tall = 216 * z;
         for (int i = -2; i <= 2; i++) { float deg = i * 14 * fan; var (s, c) = MathF.SinCos(deg * MathF.PI / 180); D.Back(D.W * .23f + s * tall + dxl, D.H * .4f + tall - c * tall + (1 - fan) * 160 * z + dy0, z, deg); }
-        if (t > 200) { Plate(App.Save.Name, boss.Life.You, false, dxl, dy0, t); Plate(boss.Name, boss.Life.Boss, true, dxr, dy0, t); }
+        if (t > 200) { Plate(App.Save.Name, run?.Life ?? boss.Life.You, run is null ? 1 : run.Life / (float)boss.Life.You, false, dxl, dy0, t); Plate(boss.Name, boss.Life.Boss, 1, true, dxr, dy0, t); }
         if (t < Clash) return;
         // V S
         float big = Math.Min(Math.Min(D.H * .4f, D.W * .26f), 330), slam = Math.Clamp((t - Clash) / 180, 0, 1), off = Math.Clamp((t - Part) / 260, 0, 1), x0 = D.W / 2, y0 = D.H * .5f, vw = D.Width("V", big), sw = D.Width("S", big), left = x0 - (vw + sw + big * .06f) / 2;
@@ -266,14 +281,14 @@ public sealed class Versus : Cover {
         foreach (var (c, x, y) in two) { D.Outlined(c, x, y, big, Ink, Ink, big * .045f); D.Text(c, x, y, big, scene.Name, .5f); }
     }
     static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
-    /// <summary>A name, and the life it starts with.</summary>
-    void Plate(string name, int life, bool right, float dx, float dy, float t) {
+    /// <summary>A name, and the life it starts with: `share` of all it could have.</summary>
+    void Plate(string name, int life, float share, bool right, float dx, float dy, float t) {
         float size = Math.Min(58, D.W * .34f / (Math.Max(6, name.Length) * .56f)), w = Math.Min(D.W * .46f, Math.Max(300, D.Width(name, size) + 50)), h = size * 1.05f + 4 + 26 + 26;
         var b = new Box(right ? D.W * .97f - w : D.W * .03f, D.H * .93f - h, w, h);
         b = b with { X = b.X + dx, Y = b.Y + dy + (1 - Spring((t - 200) / 240)) * 150 };
         scene.Plate(D, b, right ? "#571414" : "#6b3f14");
         D.Text(name, b.Cx, b.Y + 11 + size * .52f, D.Fit(name, w - 40, size), scene.Letters, .5f);
-        float n = D.Text(life.ToString(), b.R - 25, b.B - 28, 26, scene.Letters, 1), full = MathF.Floor(Math.Clamp((t - 300) / 500, 0, 1) * 12) / 12;
+        float n = D.Text(life.ToString(), b.R - 25, b.B - 28, 26, scene.Letters, 1), full = MathF.Floor(Math.Clamp((t - 300) / 500, 0, 1) * 12) / 12 * share;
         var bar = new Box(b.X + 25, b.B - 37, w - 60 - n, 18);
         D.Sheet(bar, "#3a2b33", 3, 0);
         var q = bar.Grow(-3);

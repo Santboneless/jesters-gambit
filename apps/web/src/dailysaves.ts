@@ -34,7 +34,7 @@ export function save(days: SavedDays): void {
 const old = storage.get(OLD_KEY);
 if (old !== null) {
   storage.set(PLAYED, JSON.stringify(withDays(loadPlayed(), readDays(old))));
-  storage.remove(OLD_KEY);
+  if (storage.keeps(PLAYED)) storage.remove(OLD_KEY); // where nothing more fits, the days are only here
 }
 
 /** Days in a row with the daily deal, as of now, and the longest streak. For the solo page, and for whoever else wants to know. */

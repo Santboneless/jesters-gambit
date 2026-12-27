@@ -136,21 +136,29 @@ test('without colours: cards you may play stand higher, teams have letters, tric
   await expect(async () => expect(Math.max(...await tops('.hand .legal'))).toBeLessThan(Math.min(...await tops('.hand .illegal')) - 5)).toPass({ timeout: 3_000 });
   for (const label of await page.locator('.hand .illegal').evaluateAll((all) => all.map((e) => e.getAttribute('aria-label')))) expect(label).toMatch(/\(cannot be played now\)$/);
   expect(await page.locator('.seat .team-badge').allTextContents()).toEqual(expect.arrayContaining(['Team A', 'Team B']));
-  for (const forcedColors of ['none', 'active'] as const) {
+  // A bid that is still open, one that is met, and the broken ones, whose plate is darker.
+  const seat = page.locator('.seat:has(.pip.won)').first();
+  for (const forcedColors of ['none', 'active'] as const) for (const stake of ['open', 'exact', 'short', 'over'] as const) {
     await page.emulateMedia({ forcedColors, reducedMotion: 'reduce' });
+    await seat.evaluate((e, stake) => { for (const c of [...e.classList]) if (c.startsWith('stake-')) e.classList.remove(c); e.classList.add(`stake-${stake}`); }, stake);
     const png = await picture(page);
     const [won, need] = await page.evaluate(async (png) => {
       const at = await window.pictureOf(png);
+      // The light in the middle of a patch: a crack that runs through it changes nothing.
+      const light = (x: number, y: number, w: number, h: number) => {
+        const px = at(x, y, w, h);
+        return Array.from({ length: px.length / 4 }, (_, i) => window.lightOf([px[i * 4]!, px[i * 4 + 1]!, px[i * 4 + 2]!])).sort((a, b) => a - b)[px.length >> 3]!;
+      };
       return ['.pip.won', '.pip.need'].map((s) => {
         const e = document.querySelector(s)!;
         const r = e.getBoundingClientRect();
         const plate = e.closest('.seat')!.getBoundingClientRect();
-        // The middle of the square against the plate it stands on.
-        return window.ratioOf(window.lightOf([...at(r.left + r.width / 2, r.top + r.height / 2)].slice(0, 3)), window.lightOf([...at(plate.right - 12, plate.bottom - 12)].slice(0, 3)));
+        // The square inside its frame, against the plate it stands on.
+        return window.ratioOf(light(r.left + 3, r.top + 3, r.width - 6, r.height - 6), light(plate.right - 60, plate.bottom - 24, 48, 14));
       });
     }, png) as [number, number];
-    expect(won, `high contrast ${forcedColors}: a trick that is won`).toBeGreaterThan(1.35);
-    expect(need, `high contrast ${forcedColors}: one that is still to come`).toBeLessThan(1.2);
+    expect(won, `high contrast ${forcedColors}, bid ${stake}: a trick that is won`).toBeGreaterThan(1.35);
+    expect(need, `high contrast ${forcedColors}, bid ${stake}: one that is still to come`).toBeLessThan(1.2);
   }
 });
 
@@ -239,7 +247,7 @@ test('the Jester\'s words are read once and whole, not letter by letter', async 
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).first().click();
-  await page.getByRole('button', { name: 'Start the tutorial' }).click();
+  await page.getByRole('button', { name: 'Play the first lesson' }).click();
   const say = page.locator('.coach-say');
   await expect(say.locator('.spoken')).toHaveAttribute('aria-hidden', 'true');
   const whole = await say.locator('.sr-only').textContent();
@@ -313,6 +321,7 @@ async function tooFaint(page: Page): Promise<string[]> {
   }
 }
 
+const PLAYED = JSON.stringify({ bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] });
 for (const look of LOOKS) test(`contrast (${look}): all words on the main pages and at the table have at least 4.5 : 1`, async ({ browser }) => {
   test.setTimeout(150_000);
   const page = await openPage(browser, { look });
@@ -321,8 +330,9 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
     await still(page);
     faint.push(...(await tooFaint(page)).map((w) => `${where}: ${w}`));
   };
-  for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats']) {
+  for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats', '#achievements']) {
     await go(page, hash);
+    if (!hash) await page.evaluate((s) => localStorage.setItem('jg-stats', s), PLAYED); // without a game the statistics are four words
     await read(hash || 'home');
   }
   await freeGame(page, { modes: ['Teams'] });
@@ -398,7 +408,7 @@ const tooWide = (page: Page) => page.evaluate(() => {
 for (const height of [384, 325]) test(`the browser's zoom at 200 % on a laptop (683 x ${height}): everything is in reach, from the home page to the results`, async ({ browser }) => {
   const page = await openPage(browser, { width: 683, height });
   const wrong: string[] = [];
-  for (const [hash, asks] of [['', ['Play solo', 'Create room', 'Statistics']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']]] as const) {
+  for (const [hash, asks] of [['', ['Play solo', 'Create room', 'Achievements', 'Statistics', 'Settings']], ['#solo', ['Back']], ['#free', ['Back']], ['#story', ['Back']], ['#stats', ['Back']], ['#achievements', ['Back']]] as const) {
     await go(page, hash);
     wrong.push(...(await tooWide(page)).map((w) => `${hash || 'home'}: ${w}`));
     for (const name of asks) {
@@ -425,7 +435,7 @@ test('larger text set in the browser: the menus grow, and nothing leaves its pla
   await go(page, '#story');
   const before = await size();
   await cdp.send('Page.setFontSizes', { fontSizes: { standard: 24 } });
-  for (const hash of ['#story', '', '#free', '#stats']) {
+  for (const hash of ['#story', '', '#free', '#stats', '#achievements']) {
     await go(page, hash);
     expect(await tooWide(page), hash).toEqual([]);
     if (hash !== '#story') continue;
@@ -443,7 +453,7 @@ test('a phone with everything enlarged (260 px wide): the home page fits', async
 
 // ---- less motion -------------------------------------------------------------------------------------------
 
-for (const look of LOOKS) test(`less motion (${look}): nothing moves in the theme dialog, on the Road, in a trick and a won achievement`, async ({ browser }) => {
+for (const look of LOOKS) test(`less motion (${look}): nothing moves in Settings, on the Road, in a trick and a won achievement`, async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await openPage(browser, { look, speed: 6 });
   await page.addInitScript(() => {
@@ -463,7 +473,8 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in the them
   const moved: Record<string, string> = {};
   const keep = async () => Object.assign(moved, await page.evaluate(() => window.moved));
   await go(page, '');
-  await page.getByRole('button', { name: 'Theme' }).click();
+  await page.getByRole('button', { name: 'Settings', exact: true }).click();
+  for (const name of ['Sound', 'Keys', 'Look']) await page.getByRole('tab', { name }).click();
   await expect(page.locator('.covers, .cover').first()).toBeVisible();
   await keep();
   await go(page, '#road');
@@ -472,6 +483,8 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in the them
   await page.getByRole('button', { name: 'Fight' }).click();
   await playUntil(page, '.road-result'); // (the first boss of a road can fall in the first round)
   await keep();
+  // A boss beaten on the Road was the first game already: then a lost one brings nothing new, and the notice never came.
+  await page.evaluate(() => { for (const k of ['jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road']) localStorage.removeItem(k); });
   await freeGame(page, { rounds: 1 });
   await playUntil(page, '.overlay-foot button:not(.next-round-btn)', '.new-achievements');
   await keep();

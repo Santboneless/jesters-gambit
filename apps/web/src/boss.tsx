@@ -1,7 +1,7 @@
 // Story mode (solo): nine opponents with a character of their own, opened one after another, and a tenth who comes when
 // they are all beaten. Four difficulties, each with its own stars. The rules of a
 // battle live in the engine (boss.ts); here are the screens: choose a boss, meet it, fight it at the normal table.
-import type { OpenRules } from './rules.tsx';
+import type { OpenRules } from './howto.tsx';
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
@@ -40,7 +40,7 @@ import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import type { MenuOptions } from './menu.tsx';
 import { Summon } from './summon.tsx';
-import { WatchButton } from './watch.tsx';
+import { LessonButton, WatchButton } from './watch.tsx';
 import { GameTable } from './table.tsx';
 import type { Coach } from './table.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
@@ -166,7 +166,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
         key={battle}
         boss={bossAt(boss, level)}
         level={level}
-        onEnd={(stars) => setProgress((p) => record(p, boss.id, level, stars))}
+        onEnd={(stars) => setProgress(record(boss.id, level, stars))}
         onAgain={() => setBattle((n) => n + 1)}
         next={next}
         onList={() => meet(null)}
@@ -201,7 +201,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
           {story ? (all ? story.after : story.before) : all ? 'The Jester was only the messenger. The one who dealt the first card has taken his seat.'
             : 'The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.'}
         </p>
-        <div className="row"><WatchButton id="story">Watch a battle</WatchButton><button className="try-lesson" onClick={() => onRules('tutorial', 'battle')}>Your first boss, with the Jester</button></div>
+        <div className="row"><WatchButton id="story">Watch a battle</WatchButton><LessonButton id="battle" of="your first boss">Play the lesson</LessonButton></div>
       </header>
       <LevelPicker level={level} onChange={setLevel} />
       <ol className="boss-grid">
@@ -388,7 +388,7 @@ export type RoadParts = {
   from: number;
   see: (v: PlayerView) => PlayerView;
   open?: ReadonlySet<string>;
-  beside: { left: ReactNode; right: ReactNode };
+  beside: { left: ReactNode; right: ReactNode; dealt?: string };
   /** Instead of the first page of the rules of a battle. */
   tips: readonly RuleTip[];
   /** Under the results of a round: what it did, and what comes next. */
@@ -434,7 +434,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: drawn ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
   const by = drawn ? ', by the coin' : '';
-  const tips = road ? [...road.tips, ...battleTips(boss, level).slice(1)] : battleTips(boss, level);
+  // On the Road the boss's own rule comes first: on a phone there is room for little more, and a full bag is longer than any window.
+  const tips = road ? [...battleTips(boss, level).slice(1), ...road.tips] : battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
   const [rise, setRise] = useState(false);
@@ -449,7 +450,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       disabled={disabled ?? false}
       record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
-      menu={{ ...menu, onRules: () => onRules('base'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
+      menu={{ ...menu, onRules: () => onRules('glance'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
       banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}

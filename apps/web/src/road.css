@@ -18,15 +18,15 @@
 .life-line-bar > span { position: absolute; left: 0; top: 0; bottom: 0; background: linear-gradient(#5cb865 0 45%, #2f8f45 45%); }
 
 /* ---- choose one of three ---- */
-.road-choose { justify-items: center; }
+.road-choose { justify-items: center; grid-template-columns: minmax(0, 1fr); } /* never wider than its paper, however long the way */
 .road-choose .setup-head { display: grid; gap: var(--sp-3); justify-items: center; text-align: center; }
 .three { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-4); width: 100%; }
 .three:has(.treasure) { gap: 22px; padding-inline: 6px; } /* their frames are wider */
 button.offer {
-  display: grid; grid-template-rows: auto auto 1fr; align-content: start; min-height: 0; padding: 0; overflow: hidden;
+  display: grid; grid-template-rows: auto auto 1fr; align-content: start; min-height: 0; padding: 0;
   background: var(--paper-light); color: var(--ink); text-align: center; white-space: normal; font-weight: 400;
 }
-.offer .thing-room { --px: 3px; }
+.offer .thing-room { --px: 3px; overflow: hidden; }
 .offer .keep-many { left: 6px; top: auto; bottom: 6px; padding: 1px 8px 2px; font-size: 22px; line-height: 1.1; border-width: 2px; }
 .offer .again { font-size: 15px; line-height: 1.1; color: var(--muted); }
 .offer-kind, .offer .uses { position: absolute; top: 6px; }
@@ -41,9 +41,11 @@ button.offer {
 button.offer.treasure { background: #fff3cf; box-shadow: 0 0 0 3px var(--gold), 0 0 0 6px var(--ink), var(--shadow-drop-s); }
 .offer.treasure .offer-name { background: linear-gradient(#ffe27a, #f0b93a); color: var(--ink); }
 button.offer:hover, button.offer:focus-visible { translate: 0 -5px; }
+/* What it leaves below it still belongs to it: with the mouse there it would fall, rise and fall for ever. */
+button.offer:is(:hover, :focus-visible)::after { content: ''; position: absolute; top: 100%; left: 0; right: 0; height: 9px; }
 button.offer:hover:not(:disabled) { background: #fff6dd; }
 /* They are laid before you one after the other, and each thing lands on its ledge; under the mouse it hops. */
-@media (prefers-reduced-motion: no-preference) {
+:where(:root:not(.calm)) {
   .offer { animation: offered 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(0.06s + var(--i, 0) * 0.13s); }
   .offer .thing { animation: thing-lands 0.42s cubic-bezier(0.3, 0, 0.7, 1) backwards; animation-delay: calc(0.18s + var(--i, 0) * 0.13s); }
   .offer:is(:hover, :focus-visible) .thing { animation: thing-hops 0.5s ease-out; }
@@ -104,6 +106,8 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 .ask-cards { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; }
 .ask-cards .cardbtn > .pcard { zoom: 0.6; }
 .ask-cards .cardbtn:disabled { opacity: 0.45; }
+/* Up to five colours, side by side as far as there is room. */
+.modal.ask:has(.ask-suits) { width: min(720px, 100%); }
 .ask-suits button { display: inline-flex; align-items: center; gap: 7px; }
 .ask-cards span.cardbtn { cursor: default; }
 
@@ -118,29 +122,27 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 button.after-round { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (min-width: 900px) { .row.road-next { flex-wrap: nowrap; gap: 10px; } .road-next > button { font-size: 18px; padding-inline: 12px; } }
 .after-round .thing { width: 32px; height: 32px; margin-block: -4px; }
-.toss { position: fixed; left: 50%; top: 56%; z-index: var(--z-toast); pointer-events: none; animation: toss 0.95s linear 1 both; }
-.toss .thing { width: 132px; height: 132px; margin: -66px 0 0 -66px; image-rendering: pixelated; animation: turn-coin 0.19s linear 5; }
-@keyframes toss { 0% { transform: translateY(24vh) scale(0.5); } 22% { transform: translateY(2vh) scale(0.9); } 50% { transform: translateY(-14vh) scale(1.1); } 78% { transform: translateY(-2vh) scale(1); } 100% { transform: translateY(12vh) scale(0.8); } }
-@keyframes turn-coin { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.08); } 100% { transform: scaleX(1); } }
 
 /* ---- small laptops, phones on their side ---- */
 /* Somebody's first road: the Jester needs room, too. */
 @media (min-height: 761px) and (max-height: 900px) and (min-aspect-ratio: 13/10) {
   .road-choose:has(.jester-says) { gap: 12px; }
-  .road-choose:has(.jester-says) .setup-head { grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 14px; width: 100%; }
+  .road-choose:has(.jester-says) .setup-head { display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center; gap: 6px 14px; width: 100%; }
   .road-choose:has(.jester-says) .setup-head h1 { font-size: 28px; }
   .road-choose:has(.jester-says) .life-line-bar { width: 110px; } .road-choose:has(.jester-says) .way { flex-wrap: nowrap; } .road-choose:has(.jester-says) .way li { width: 36px; height: 33px; font-size: 17px; }
   .road-choose:has(.jester-says) .jester-says .coach-say { font-size: 18px; padding: 6px 14px; }
 }
 @media (max-height: 760px) and (min-aspect-ratio: 13/10) {
   .road-choose { gap: 10px; }
-  .road-choose .setup-head { grid-template-columns: auto 1fr auto; align-items: center; gap: 6px 14px; width: 100%; }
+  /* In one line; where the way is too long for that, your life comes below it. */
+  .road-choose .setup-head { display: flex; flex-wrap: wrap; justify-content: space-around; align-items: center; gap: 6px 14px; width: 100%; }
   .road-choose .setup-head h1 { font-size: 26px; }
-  .road-choose .setup-head > [role='status'] { grid-column: 1 / -1; }
+  .road-choose .setup-head > [role='status'] { grid-column: 1 / -1; flex-basis: 100%; }
   .way { flex-wrap: nowrap; }
   .way li { width: 34px; height: 31px; font-size: 16px; }
   .life-line-bar { width: 120px; }
   .road-choose .setup-head h1, .life-line { white-space: nowrap; }
+  .run-head .way.n15 li { width: 32px; height: 30px; }
   .road-choose .way:is(.n12, .n15) { gap: 4px; } .road-choose .way:is(.n12, .n15) li { width: 28px; height: 26px; font-size: 14px; border-width: 1px; }
   .road-choose .way.n15 + .life-line .life-line-bar { width: 60px; }
   .offer .thing-room { --px: 2px; }
@@ -154,7 +156,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .life-line-bar { display: none; }
   .life-line b { font-size: 18px; }
   .road-choose .setup-head h1 { font-size: 20px; }
-  .road-choose .setup-head { padding-right: 40px; }
+  .road-choose .setup-head { display: grid; grid-template-columns: auto 1fr auto; padding-right: 40px; }
   .three { gap: 8px; }
   .road-choose .three .offer .thing-room { --px: 2px; }
   .offer-kind, .offer .uses { top: 4px; font-size: 11px; padding: 0 5px 1px; } .offer-kind { left: 4px; } .offer .uses { right: 4px; border-width: 1px; }
@@ -180,7 +182,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .keep-many { left: -3px; top: -3px; min-width: 13px; padding: 0 2px; font-size: 11px; line-height: 12px; }
   .offer .keep-many { left: 4px; bottom: 4px; padding: 0 5px 1px; font-size: 15px; border-width: 1px; }
   .offer .again { font-size: 12px; } .road-why { font-size: 14px; }
-  .modal.ask .thing-room { display: none; } .ask-suits { flex-wrap: nowrap; gap: 6px; }
+  .modal.ask .thing-room { display: none; } .ask-suits { gap: 6px; }
 }
 /* The longest roads on a phone: the way and the life side by side, however short the line. */
 @media (max-width: 760px) and (max-height: 520px) and (min-aspect-ratio: 13/10) {
@@ -199,7 +201,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer-name { font-size: 16px; padding: 0 4px 2px; } .offer-text { padding: 3px 6px 5px; } .offer .gain { font-size: 15px; } .offer .when { font-size: 13px; line-height: 1.12; } .offer .tale { display: none; }
   .offer-kind, .offer .uses { top: 2px; font-size: 10px; padding: 0 4px; } .offer-kind { left: 2px; } .offer .uses { right: 2px; }
   .powers { gap: 4px; }
-  .table.game .powers > button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
+  .table.game .powers button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
   .table.game > .beside-hand { --room: calc(50% - 560px * var(--hand-zoom, 0.5) + 4px); }
 }
 /* Upright: one under the other. */
@@ -222,7 +224,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer .thing-room { --px: 1.5px; min-height: 96px; } .offer-kind { font-size: 11px; } .offer .uses { font-size: 11px; padding-inline: 2px; }
   .offer-name { font-size: 17px; } .offer-text { padding: 4px 8px 6px; } .offer .gain { font-size: 16px; } .offer .when { font-size: 14px; line-height: 1.15; }
 }
-@media (prefers-reduced-motion: reduce) { button.offer:hover, button.offer:focus-visible { translate: none; } }
+:root.calm { button.offer:hover, button.offer:focus-visible { translate: none; } }
 
 /* The Crown (PixelCard.tsx): itself in the corner instead of a number. */
 .pc-corner .pc-crown { display: block; width: 26px; height: 26px; margin: -2px auto 0; }

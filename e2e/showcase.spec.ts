@@ -97,30 +97,28 @@ test('an example is stopped, goes on, back and forth; the viewer\'s own clicks p
 
 test('from the solo page over a twist to its example, its lesson, and a game with it', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, '#solo');
-  await button(page, 'Sword').click();
-  await button(page, 'Watch an example').click();
+  // A click goes straight to setting up a game with it: the example and the lesson are offered there (D-172).
+  await button(page, 'Double-edged sword').click();
+  await expect(page).toHaveURL(/#free$/);
+  await button(page, 'Watch an example: Double-edged sword').click();
   await ended(page);
   await button(page, 'Try it yourself').click();
   await expect(player(page)).toHaveCount(0);
   await expect(page.locator('.coach')).toContainText('The sword!');
   await button(page, 'Menu').click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
-  // Back where it began, and from there to a game with it.
-  await button(page, 'Sword').click();
-  await button(page, 'Set up a game with it').click();
-  await expect(page).toHaveURL(/#free$/);
+  // Back where it began, and the mode is still on.
   await expect(page.getByRole('checkbox', { name: /^Double-edged sword/ })).toBeChecked();
   await expect(page.locator('.exp-count')).toHaveText('1 on');
   await button(page, /^Start: you vs/).click();
-  await expect(page.locator('.mod-badge')).toContainText(/double edge/i);
+  await expect(page.locator('.mod-badge')).toContainText('Double-edged sword');
   // Somebody who opens free play the usual way starts with nothing switched on.
   await page.goto(`${server.url}/#solo`);
   await button(page, 'Big table').click();
-  await button(page, 'Set up a game with it').click();
   await expect(button(page, /^Start: you vs 7/)).toBeVisible();
   await button(page, 'Back').click();
   await button(page, 'Set up a game').click();
-  await expect(page.locator('.exp-count')).toHaveCount(0);
+  await expect(page.locator('.exp-count')).toHaveText('0 on'); // (it always stands there: nothing moves when something is switched on, D-172)
 });
 
 test('from the example of the Road to the Road; on the first one the Jester says what is new, on the second he is quiet', async ({ browser }) => {
@@ -153,12 +151,12 @@ test('the Jester on your first road: his face, his words and the three keepsakes
   }
 });
 
-test('"How to play": an example over the page leads to its lesson and back to the same chapter', async ({ browser }) => {
+test('"How to play": an example over the page leads to its lesson and back to the same place', async ({ browser }) => {
   const page = await openPage(browser);
   await button(page, 'How to play').click();
-  await page.getByRole('navigation', { name: 'Chapters' }).getByRole('button', { name: /Story mode/ }).click();
+  await page.getByRole('navigation', { name: 'On this page' }).getByRole('button', { name: 'Bosses' }).click();
   // Closed again, the page stands where it stood.
-  const y = () => page.evaluate(() => Math.round(document.querySelector('#rules-story')!.getBoundingClientRect().top));
+  const y = () => page.evaluate(() => Math.round(document.querySelector('#how-story')!.getBoundingClientRect().top));
   await page.waitForTimeout(300);
   const stood = await y();
   await button(page, 'Watch: Story mode').click();
@@ -173,30 +171,32 @@ test('"How to play": an example over the page leads to its lesson and back to th
   await expect(page.locator('.coach')).toContainText('A boss battle!');
   await button(page, 'Menu').click();
   await page.getByRole('button', { name: 'Leave the lesson' }).click();
-  await expect(page.locator('#rules-story')).toBeInViewport();
-  await button(page, 'Back').first().click();
+  await expect(page.locator('#how-story')).toBeInViewport();
+  await button(page, 'Back').click();
   await expect(button(page, 'Play solo')).toBeVisible();
 });
 
 test('the new lessons, played as the Jester asks: tricks of the trade and the first boss', async ({ browser }) => {
   const page = await openPage(browser);
   await button(page, 'How to play').click();
-  for (const name of ['Count the bids', 'Trumps first', 'Somebody has to take it', 'Your first boss']) {
+  for (const name of ['Count the bids', 'Trumps first', 'Somebody has to take it', 'Play: Story mode']) {
     await test.step(name, async () => {
-      await page.getByRole('button', { name: new RegExp(`^${name}`) }).click();
+      const way = page.getByRole('button', { name: new RegExp(`^${name}`) });
+      await way.click();
       await expect(page.locator('.coach')).toBeVisible();
       await page.waitForFunction(() => {
         const on = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-        // One button after the other until the page of the rules is back. Where he asks, every answer but the right one is refused.
+        // One button after the other until the page is back. Where he asks, every answer but the right one is refused.
         const next = on('.coach-next');
         if (next) next.click();
         else {
           const all = [...document.querySelectorAll<HTMLButtonElement>('.prompt button.bid, .hand .cardbtn.legal')].filter((b) => !b.disabled);
           all[Math.floor(Math.random() * all.length)]?.click();
         }
-        return !!document.querySelector('#rules-tricks');
+        return !!document.querySelector('#how-glance');
       }, undefined, { polling: 60, timeout: 60_000 });
-      await expect(page.getByRole('button', { name: new RegExp(`^${name}`) })).toHaveClass(/done/);
+      await expect(page.locator('.how li').filter({ has: way }).locator('.how-done')).toHaveCount(1);
+      await expect(way).toBeFocused();
     });
   }
 });
@@ -260,7 +260,7 @@ for (const [width, height] of [[1366, 768], [1366, 625], [844, 390], [667, 331]]
 for (const [width, height] of [[1366, 768], [1366, 625], [1280, 585], [1920, 950], [1024, 768]] as const) {
   test(`the solo page at ${width} x ${height}: every way to play and every twist in sight, nothing over anything`, { tag: height === 768 && width === 1366 ? '@quick' : [] }, async ({ browser }) => {
     const page = await openPage(browser, '#solo', { width, height, speed: 1 });
-    const names = ['Start the story', 'Set out', 'Set up a game', "Play today's deal", /^This week's challenge/, 'Play Sealed Fate', "Jester's wheel", 'Half-blind', 'Side bets', 'Sword', 'Chaos', 'Teams', 'Big table', 'Back'];
+    const names = ['Start the story', 'Set out', 'Set up a game', "Play today's deal", /^Play this week's challenge/, 'Play Sealed Fate', "The Jester's wheel", 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Big table', 'Back'];
     for (const name of names) await expect(button(page, name), String(name)).toBeInViewport({ ratio: 1 });
     const over = await page.evaluate(() => {
       const all = [...document.querySelectorAll('.solo-menu button')].map((b) => [b.textContent!, b.getBoundingClientRect()] as const);

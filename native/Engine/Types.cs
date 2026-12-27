@@ -7,6 +7,9 @@ public enum Kind { Number, Wizard, Jester }
 public enum Suit { Hearts, Diamonds, Clubs, Spades, White, Black }
 
 public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
+    /// <summary>The Crown (D-157): a trump above every other card, only on the Road, and only one.</summary>
+    public bool IsCrown { get; private init; }
+    public static Card Crown(Suit suit, int rank) => new(Kind.Number, suit, rank) { IsCrown = true };
     public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
     /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
     public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
@@ -14,7 +17,7 @@ public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
     public bool IsNumber => Kind == Kind.Number;
     public bool Is(Suit? suit) => Kind == Kind.Number && Suit == suit;
     /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).</summary>
-    public string Id => (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
+    public string Id => IsCrown ? "crown" : (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
     public static Card Parse(string id) {
         int n = int.Parse(id.AsSpan(1));
         return id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) };

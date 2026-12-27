@@ -17,10 +17,11 @@ public abstract class Page(App app) : IScreen {
     protected readonly Draw D = app.Draw;
     protected readonly Ui Ui = app.Ui;
     protected const float Wide = 832;
-    /// <summary>How wide the paper is.</summary>
-    protected virtual float Breadth => Wide + 80;
+    /// <summary>How much of its width a page writes on, and how wide the paper is.</summary>
+    protected virtual float Full => Wide;
+    protected virtual float Breadth => Full + 80;
     protected double Ms;
-    protected float X => D.W / 2 - Wide / 2;
+    protected float X => D.W / 2 - Full / 2;
     protected const float Top = 66;
     protected float Bottom => D.H - 62;
     protected Action? Then;
@@ -32,17 +33,23 @@ public abstract class Page(App app) : IScreen {
         D.Fill(paper, Paper);
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
-        App.Speaker(new(D.W - 60, 14, 44, 40));
+        if (Speaks) App.Speaker(new(D.W - 60, 14, 44, 40));
         Inside();
+        if (this is not SettingsPage && Ui.Pressed(Cmd.Settings)) Then ??= () => App.Go(new SettingsPage(App, this, Again));
         var act = Then;
         Then = null;
         act?.Invoke();
     }
     protected abstract void Inside();
+    /// <summary>With the loudspeaker in its corner.</summary>
+    protected virtual bool Speaks => true;
+    /// <summary>Back from the Settings.</summary>
+    protected virtual void Again() => App.Go(this);
+    public virtual void Dressed() { }
     protected void Head(string title, string about, string? tag = null) {
         float w = D.Text(title, X, Top + 22, 40, Ink);
         if (tag is not null) { float tw = D.Width(tag, 18) + 20; D.Sheet(new(X + w + 14, Top + 9, tw, 29), Light, 2, 0); D.Text(tag, X + w + 24, Top + 23, 18, Ink); }
-        D.Para(about, X, Top + 52, Wide, 20, Muted, 1.05f);
+        D.Para(about, X, Top + 52, Full, 20, Muted, 1.05f);
     }
     protected void Press(string id, Box b, string label, Action go, Desktop.Look look = Desktop.Look.Wood, float size = 20, Action<Box, Color>? inside = null) { if (Ui.Button(id, b, label, look, true, size, inside: inside)) Then = go; }
     protected void Back(Action go) {
@@ -146,39 +153,94 @@ public sealed class Title(App app) : IScreen {
     }
 }
 
-/// <summary>Story mode, free play or the daily deal.</summary>
+/// <summary>All games against the computer (solomenu.tsx): story mode, the Road and free play, each with a picture; below them the smaller ones.</summary>
 public sealed class Solo(App app) : Page(app) {
-    readonly Picker picker = new(app);
-    bool themes;
+    protected override float Full => RoadPage.Broad(D);
     readonly DailyPanel daily = new(app);
+    readonly WeeklyPanel weekly = new(app);
+    readonly Runs road = RoadWay.Load(app);
     static readonly Card[] free = [Card.Number(Suit.Spades, 7), Card.Wizard(1), Card.Number(Suit.Hearts, 11)];
+    /// <summary>What there is to find on the Road, laid out for the picture.</summary>
+    static readonly string[] finds = ["beads", "horn", "crown", "spyglass", "coin"];
+    const float Gap = 16;
+
     protected override void Inside() {
         Head("Solo", "You against computer players, whenever you like.");
         // Online it is another game, but there is only one way in: this page is what the program begins with.
-        Press("online", new(X + Wide - 160 - 14 - 200, Top, 200, 44), App.Net.Seated ? "Back to your room" : "Play online", App.Net.Enter);
+        float right = X + Full;
+        Box Corner(float w) { right -= w; var q = new Box(right, Top, w, 44); right -= 14; return q; }
+        Press("honours", Corner(170), "Achievements", () => App.Go(new HonoursPage(App)), Desktop.Look.Paper);
+        if (Ui.Button("stats", Corner(160), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
+        Press("online", Corner(200), App.Net.Seated ? "Back to your room" : "Play online", App.Net.Enter);
+
+        // The big three.
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
-        var note = next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}";
-        Choice(X, "Story mode", [.. faces.Select(Story.CardOf)], $"Nine bosses, each with its own tricks, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end. Four difficulties.", note, "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)));
-        Choice(X + 424, "Free play", free, "A normal game against bots: you choose how many and how strong.", "Easy, medium or hard. More game modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)));
-        if (daily.Show(new(X, Top + 484, Wide, 100))) Then = () => DailyDeal.Open(App);
+        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Nine bosses with tricks of their own, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
+            next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
+            "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
+        // The hardest road you have been on says the most.
+        Difficulty? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
+        bool never = road.Run is null && top is null && road.Last is null;
+        Choice(1, "The Road", b => {
+            float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
+            for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
+            if (never) Fresh(D, b.R - 54, b.Y + 8);
+        }, "Up to 15 bosses, one life, and a keepsake before every fight.",
+            road.Run is { } run ? $"On the way ({run.Level}): {run.Bosses} of {Road.Plan(run.Level).Bosses} bosses, {run.Life} life" : top is { } d ? $"Best ({d}): {road.Best[d].Bosses} of {Road.Plan(d).Bosses} bosses" : "No road is like the last one.",
+            "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App), "road");
+        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)), "round");
+
+        // The smaller ones share a row, however many there are.
+        List<Action<Box>> small = [b => { if (daily.Show(b)) Then = () => DailyDeal.Open(App); }];
+        small.Add(b => { if (weekly.Show(b)) Then = () => WeeklyChallenge.Open(App); });
+        small.Add(b => { if (Small(App, b, "Sealed Fate", null, "A game of its own: seals instead of bids, and the fewest points win.", "sealed", "Play Sealed Fate", Desktop.Look.Wood, SealedSetup.Chapter)) Then = () => App.Go(new SealedSetup(App)); });
+        float y = Top + 84 + Tall + Gap, w = (Full - (small.Count - 1) * Gap) / small.Count;
+        for (int i = 0; i < small.Count; i++) small[i](new(X + i * (w + Gap), y, w, Bottom - 44 - Gap - y));
+
         Ui.First("story");
-        if (Ui.Button("stats", new(X + Wide - 160, Top, 160, 44), "", Desktop.Look.Paper, inside: (b, c) => StatsPage.Label(D, b, c))) Then = () => App.Go(new StatsPage(App));
         Press("quit", new(X, Bottom - 44, 150, 44), "Quit the game", App.Quit);
-        Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home)));
-        Press("full", new(X + 328, Bottom - 44, 190, 44), App.FullScreen ? "Leave full screen" : "Full screen", App.ToggleFull, Desktop.Look.Paper);
-        Press("theme", new(X + 532, Bottom - 44, 124, 44), "", () => themes = true, Desktop.Look.Paper, inside: (q, c) => { D.Put("icon/theme", Box.Mid(q.X + 28, q.Cy, 26, 24)); D.Text("Theme", q.X + 48, q.Cy, 20, c); });
-        App.CalmSwitch(X + 674, Bottom - 22);
+        Press("guide", new(X + 164, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, App.Home, leads: true)));
+        Press("settings", new(X + 328, Bottom - 44, 150, 44), "", () => App.Go(new SettingsPage(App)), inside: (q, c) => { SettingsPage.Gear(D, q.X + 28, q.Cy, c); D.Text("Settings", q.X + 50, q.Cy, 20, c); });
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Title(App));
-        if (themes) picker.Show(() => themes = false);
     }
-    void Choice(float x, string name, Card[] cards, string about, string note, string id, string label, Action go) {
-        var b = new Box(x, Top + 84, 408, 384);
+    const float Tall = 310;
+    /// <summary>One of the big three: its picture on a small stage, what it is, how it stands, and the way in.</summary>
+    void Choice(int place, string name, Action<Box> picture, string about, string note, string id, string label, Action go, string show) {
+        float w = (Full - 2 * Gap) / 3;
+        var b = new Box(X + place * (w + Gap), Top + 84, w, Tall);
         D.Sheet(b, Light);
-        D.Text(name, x + 19, b.Y + 35, 28, Ink);
-        D.Fan(cards, b.Cx, b.Y + 124, .53f);
-        D.Para(about, x + 19, b.Y + 198, 370, 20, Ink, 1.05f);
-        D.Para(note, x + 19, b.Y + 266, 370, 18, Muted, 1.05f); // two lines stay clear of the frame round the button
-        Press(id, new(x + 19, b.B - 70, 370, 52), label, go, Desktop.Look.Gold, 22);
+        var stage = new Box(b.X + 3, b.Y + 3, b.W - 6, 112);
+        D.Fill(stage, "#241c33");
+        D.Fill(stage with { Y = stage.B - 28, H = 28 }, Ink);
+        D.Fill(stage with { Y = stage.B - 25, H = 25 }, "#1c2b23");
+        D.Clip(stage);
+        picture(stage);
+        D.Unclip();
+        D.Fill(stage with { Y = stage.B, H = 3 }, Ink);
+        float x = b.X + 17, room = b.W - 34, y = stage.B + 15;
+        D.Text(name, x, y + 12, 28, Ink);
+        Watch.Offer(App, show, b.R - 14, y + 9, App.Home, high: 28);
+        y += 31;
+        y += D.Para(about, x, y, room, 19, Ink, 1.08f) + 5;
+        D.Para(note, x, y, room, D.Fit(note, room, 17, 14), Muted, 1.08f); // one line: a second one would touch the button
+        Press(id, new(x, b.B - 60, room, 46), label, go, Desktop.Look.Gold, 22);
+    }
+    /// <summary>A small sign on what somebody hasn't tried yet.</summary>
+    static void Fresh(Draw d, float x, float y) { var q = new Box(x, y, 46, 24); d.Sheet(q, Crimson, 2, 0); d.Text("New", q.Cx, q.Cy, 17, Cream, .5f); }
+    /// <summary>One of the smaller ones, in a column with its button at the bottom; alone in its row, with the button beside the words. `beside`: small, next to the title. Was the button pressed?</summary>
+    public static bool Small(App app, Box b, string title, string? beside, string about, string id, string label, Look look, string? show = null) {
+        var (d, ui) = (app.Draw, app.Ui);
+        bool wide = b.W > 640;
+        const float pad = 19;
+        float w = b.W - 2 * pad, button = wide ? Math.Max(280, ui.Wide(label)) : w, room = wide ? w - button - pad : w;
+        d.Sheet(b, Light);
+        float x = b.X + pad, y = wide ? b.Cy - 42 : b.Y + 11, at = d.Text(title, x, y + 14, 28, Ink);
+        if (show is not null) Watch.Offer(app, show, b.R - 14, y + 11, app.Home, high: 28);
+        if (beside == "New") Fresh(d, x + at + 12, y + 2); else if (beside is not null) d.Text(beside, x + at + 12, y + 16, 20, Muted);
+        float size = 19;
+        while (!wide && size > 14 && d.Height(about, size, room, 1.05f) > b.B - 72 - y - 35) size -= .5f;
+        d.Para(about, x, y + 35, room, size, Ink, 1.05f);
+        return ui.Button(id, wide ? new(b.R - pad - button, b.Cy - 26, button, 52) : new(x, b.B - pad - 48, w, 48), label, look, size: 20);
     }
 }
 
@@ -186,7 +248,8 @@ public sealed class FreePlay(App app) : Page(app) {
     static string[] names => Daily.Names;
     readonly Options o = app.Options;
     string name = app.Save.Name;
-    readonly OptionSheet sheet = new(app, app.Options);
+    OptionSheet? made;
+    OptionSheet sheet => made ??= new(App, o, () => App.Go(this));
     bool more;
 
     protected override void Inside() {
@@ -242,7 +305,7 @@ public sealed class FreePlay(App app) : Page(app) {
 }
 
 /// <summary>The options of a game as they are chosen, for free play and for the host of an online room.</summary>
-public sealed class OptionSheet(App app, Options o) {
+public sealed class OptionSheet(App app, Options o, Action? back = null) {
     readonly Draw D = app.Draw;
     readonly Ui Ui = app.Ui;
 
@@ -281,23 +344,31 @@ public sealed class OptionSheet(App app, Options o) {
         using var _ = Ui.Layer();
         var b = Ui.Panel(Math.Min(D.W - 60, 1240), 716);
         float col = (b.W - 30) / 2, left = b.X, right = b.X + col + 30, y = b.Y;
-        void Mode(Mods m, string title, string about, bool can = true) {
+        void Mode(Mods m, string? instead = null, bool can = true) {
+            var (title, about) = (Guide.Mode(Watch.Of(m)!).Name, Theme.Say(instead ?? Guide.Mode(Watch.Of(m)!).Line));
             bool on = (o.Mods & m) != 0 && can;
-            if (Ui.Tick($"mod:{m}", new(left, y, col, 84), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
+            // Beside it the example and the lesson; they lead back to this page as it is.
+            var show = Watch.Of(m)!;
+            float w = Watch.Wide(D, size: 17), ways = back is null ? 0 : w + 8;
+            if (back is not null) {
+                Watch.Offer(app, show, left + col, y + 19, back, false, high: 38);
+                if (Ui.Button($"learn:{show}", new(left + col - w, y + 45, w, 38), "Lesson", Desktop.Look.Paper, size: 17)) app.Then(() => Tutor.Start(app, show, back));
+            }
+            if (Ui.Tick($"mod:{m}", new(left, y, col - ways, 84), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
             y += 91;
         }
         D.Text("Game modes", left, y + 10, 22, Ink);
         D.Text("They can be combined.", left + col, y + 10, 16, Muted, 1);
         y += 28;
-        Mode(Mods.Wheel, "The Jester's wheel", "From round 2 every round has one special rule: half-blind, side bets, the sword, chaos or double points. A good way to try them all.");
-        Mode(Mods.HalfBlind, "Half-blind bidding", "While bidding, half your cards (at most 3) lie face down for you, but the others see them, and you see theirs.");
-        Mode(Mods.Teams, "Teams", o.Players % 2 == 0 ? "You play with the player opposite you. Everyone bids and scores alone; the team with the highest total wins." : $"Partners sit opposite each other; the team total wins. Needs an even number of players (now {o.Players}).", o.Players % 2 == 0 || (o.Online && (o.Mods & Mods.Teams) != 0)); // in a room they can always be switched off
-        Mode(Mods.SideBets, "Side bets", "With your bid you may also bet how many tricks one other player wins. Secret until the round ends. Right: +10. Wrong: −10.");
-        Mode(Mods.DoubleEdge, "Double-edged sword", "From round 3, after the bids, each player may change one other player's bid. Their own bid moves twice as far in the same direction.");
-        Mode(Mods.Chaos, "Absolute chaos", "After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards for their bid.");
+        Mode(Mods.Wheel);
+        Mode(Mods.HalfBlind);
+        Mode(Mods.Teams, o.Players % 2 == 0 ? null : $"Partners sit opposite each other; the team total wins. Needs an even number of players (now {o.Players}).", o.Players % 2 == 0 || (o.Online && (o.Mods & Mods.Teams) != 0)); // in a room they can always be switched off
+        Mode(Mods.SideBets);
+        Mode(Mods.DoubleEdge);
+        Mode(Mods.Chaos);
         if ((o.Mods & Mods.DoubleEdge) != 0) {
             bool once = (o.Mods & Mods.DoubleEdgeOnce) != 0;
-            if (Ui.Button("once", new(left, y, col, 38), once ? "Sword: each player at most once per round" : "Sword: a player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
+            if (Ui.Button("once", new(left, y, col, 38), once ? "Each player at most once per round" : "A player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
         }
 
         y = b.Y;
@@ -360,7 +431,8 @@ public sealed class Story(App app) : Page(app) {
     /// <summary>After so many lost battles against a boss the next one opens anyway: nobody gets stuck.</summary>
     const int OpenAfter = 3;
     static readonly Boss[] nine = [.. Bosses.All.Where(b => !b.Secret)];
-    static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades };
+    static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
+        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts };
     public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
     static bool All(Save s) => nine.All(b => s.Story[b.Id].Beaten);
     static bool Open(Save s, Boss b) {
@@ -389,6 +461,9 @@ public sealed class Story(App app) : Page(app) {
         Head("Story mode", Theme.Story(list.Length > 9) ?? (list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
             : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you."), $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
         App.Levels(X, Top + 102);
+        void Here() => App.Go(new Story(App));
+        float side = Watch.Offer(App, "story", X + Wide, Top + 121, Here, label: "Watch a battle", high: 38) - 9, learn = Ui.Wide("Play the lesson", 17);
+        if (Ui.Button("learn", new(side - learn, Top + 102, learn, 38), "Play the lesson", Desktop.Look.Paper, size: 17)) Then = () => Tutor.Start(App, Lessons.Battle.Id, Here);
         // The nine are beaten: the Sorcerer comes by himself, once. After that he waits here.
         if (App.Cover is null && All(s) && s[Summon.SeenKey] is null) Then = () => Entrance.Choose(App, list[^1]);
         const float w = 157, h = 184;
@@ -417,21 +492,29 @@ public sealed class Story(App app) : Page(app) {
 
 /// <summary>Before a battle: who it is, how it plays, what its own rules do.</summary>
 public sealed class Meet : Page {
-    readonly Boss boss;
+    Boss boss;
     readonly string line;
     double start, showAt, shown;
     /// <summary>The entrance that lies over the page: it still has the card.</summary>
     Entrance? coming;
-    public Meet(App app, Boss boss, Entrance? coming = null) : base(app) {
-        (this.boss, this.coming) = (boss = Theme.Dress(boss), coming);
+    /// <summary>On the Road (D-157): how the run stands instead of the choice of a difficulty, and other words about life.</summary>
+    readonly Run? run;
+    readonly Pointed pointed;
+    bool asking;
+    public Meet(App app, Run run, Entrance? coming = null) : this(app, run.Boss!, coming, run) { }
+    public Meet(App app, Boss boss, Entrance? coming = null, Run? run = null) : base(app) {
+        (this.boss, this.coming, this.run) = (boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss), coming, run);
+        pointed = new(app.Ui);
         var greet = boss.Lines["greet"];
         line = coming?.Line ?? greet[Random.Shared.Next(greet.Length)];
         // What it said on its way in is there at once; after a short entrance it is still to come.
         start = app.Ui.Now + (coming is null ? 0 : coming.Short ? 1e9 : -1e9);
         showAt = start + 700;
     }
+    public override void Dressed() => boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss);
     /// <summary>Where its card lies.</summary>
-    public (float X, float Y, float Z) CardAt => (X + 84, D.H / 2, 1.12f);
+    public (float X, float Y, float Z) CardAt => run is null ? (X + 84, D.H / 2, 1.12f) : (X + 118, D.H / 2, 1.5f);
+    protected override float Full => run is null ? Wide : RoadPage.Broad(D);
     /// <summary>The entrance is over, its card has landed. After a short one the boss still shows what it can do.</summary>
     public void Landed() {
         if (coming!.Short) (start, showAt) = (Ui.Now - 500, Ui.Now + 250); else showAt = shown = -1e9;
@@ -439,21 +522,32 @@ public sealed class Meet : Page {
     }
     protected override void Inside() {
         var level = App.Save.Level;
-        var b = boss.At(level);
+        var b = run is null ? boss.At(level) : boss;
         double t = Ui.Now - start;
         // Its card comes down, and it shows what it can do; a click, and it does it again.
         float e = (D.Calm ? 1 : (float)Math.Clamp(t / 420, 0, 1)) - 1, land = 1 + 2.2f * e * e * e + 1.2f * e * e;
         var (cx, cy, z) = CardAt;
         cy -= (1 - land) * 420;
         var card = Story.CardOf(boss);
-        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss)); else showAt = Ui.Now; }
+        if (Ui.Hit("card", Box.Mid(cx, cy, CardW * z, CardH * z))) { if (boss.Secret && Cover.Wanted(App)) Then = () => App.Lay(new Summon(App, boss, run: run)); else showAt = Ui.Now; }
         if (coming is null && showAt != shown && Ui.Now >= showAt) {
             App.Effects.Stop();
             App.Sound.Hush("show");
             App.Effects.Play(card, cx, cy, z, shown = showAt);
             App.Sound.Card(card, cx / D.W, "show");
         }
-        float x = X + 204, w = Wide - 204, y = Top + 2;
+        float left = run is null ? 204 : 272, x = X + left, w = Full - left, y = Top + 2;
+        (Keepsake What, Box At)? tip = null;
+        if (run is not null) {
+            // The way so far, your life, and what you carry.
+            bool far = run.Order.Length > 12;
+            float cell = far ? 36 : 42, gap = far ? 5 : 7, way = RoadWay.Way(D, run, x + 4, y + 3, cell, gap);
+            RoadWay.LifeLine(D, run, x + w, y + 22, Math.Min(200, w - way - 190));
+            y += 52;
+            if (run.Kit.Length > 0) { tip = RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, x + 2, y, w - 4, 44); y += 56; }
+            D.Fill(x, y, w, 3, Gold);
+            y += 12;
+        }
         float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
         D.Text(b.Title, x + nw, y + 25, 24, Muted);
         y += 62;
@@ -466,16 +560,27 @@ public sealed class Meet : Page {
         y = bubble.B + 12;
         var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
         parts.AddRange(b.Twists.Select(r => ($"Boss rule: {Theme.Say(r.Title)}", Theme.Say(r.Text))));
-        parts.Add(("Life", $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the coin."));
+        parts.Add(("Life", run is not null ? RoadWay.LifeOf(run, b) : $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the coin."));
         string[] others = [.. b.Heads, .. b.Bystanders];
         parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
         // As big as there is room for.
-        float size = 20;
+        float size = run is null ? 20 : 22;
         float Tall() => parts.Sum(p => (p.Head == "" ? 0 : size * 1.08f) + D.Height(p.Text, size, w, 1.08f) + size * .5f);
-        while (size > 15 && y + Tall() > Bottom - 130) size -= .5f;
+        while (size > 15 && y + Tall() > Bottom - (run is null ? 130 : 56)) size -= .5f;
         foreach (var (head, text) in parts) {
             if (head != "") { D.Text(head, x, y + size * .54f, size, Crimson); y += size * 1.08f; }
             y += D.Para(text, x, y, w, size, head == "" ? Muted : Ink, 1.08f) + size * .5f;
+        }
+        if (run is not null) {
+            Press("fight", new(x, Bottom - 44, 130, 44), "Fight", () => Entrance.Fight(App, run), Desktop.Look.Gold, 22);
+            Press("back", new(x + 144, Bottom - 44, 160, 44), "Stop for today", App.Home);
+            if (Ui.Button("over", new(x + 318, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again)) asking = true;
+            Ui.First("fight");
+            if (Ui.Pressed(Key.Esc)) Then = App.Home;
+            Alive();
+            if (pointed.Now(tip) is { } keep) Keeps.Popup(D, keep.What, keep.At);
+            if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
+            return;
         }
         App.Levels(x, Bottom - 122);
         Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Entrance.Fight(App, boss), Desktop.Look.Gold);
@@ -484,10 +589,13 @@ public sealed class Meet : Page {
         if (stars > 0) App.Stars(x + 310, Bottom - 22, stars, 24);
         Ui.First("fight");
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
-        if (coming is not null) return;
+        Alive();
         // Last, so that it stands in front of everything when it comes out.
-        D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
-        App.Particles.Show(false);
+        void Alive() {
+            if (coming is not null) return;
+            D.Alive(card, cx, cy, z, (1 - land) * 30, (float)((Ui.Now - showAt) / ShowMs(card)), behind: () => App.Particles.Show(true));
+            App.Particles.Show(false);
+        }
     }
     public static void Fight(App app, Boss boss) => app.Go(Table(app, boss));
     /// <summary>The table for the battle, with the cards about to be dealt.</summary>

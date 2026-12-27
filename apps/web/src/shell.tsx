@@ -9,6 +9,7 @@
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
 import { Tip } from './ruletips.tsx';
+import { useTipState } from './tipstate.ts';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
 import { leaveBehind, useFromHand } from './feel.ts';
@@ -24,6 +25,7 @@ import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
 import { setMusicScene } from './fx/audio.ts';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { reducedMotion } from './art/motion.ts';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
@@ -292,7 +294,7 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
     let left = (chips[i - 1] ?? chip).offsetLeft - pad;
     if (chip.offsetLeft + chip.offsetWidth - left > el.clientWidth) left = chip.offsetLeft - pad;
     left = Math.min(left, el.scrollWidth - el.clientWidth);
-    el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [strip, activeId]);
 }
 
@@ -383,23 +385,14 @@ export function TrumpChip({ suit, card, said = false, label, why, roundKey }: {
   why?: string | null;
   roundKey: string | number;
 }) {
-  const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
-  useKeys({ Escape: () => setOpen(false) }, { on: open });
-  useEffect(() => setOpen(false), [roundKey]);
+  const { open, close, toggle, chip } = useTipState((n) => !!ref.current?.contains(n));
+  useEffect(close, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = suit ? SUIT_NAME[suit] : (label ?? 'No trump');
   return (
-    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref}>
-      <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
-        style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
+    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref} {...chip}>
+      <button className="trump-chip" aria-expanded={!!open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
+        style={suit ? suitVars(suit) : undefined} onClick={toggle}>
         <span className="trump-chip-label" aria-hidden="true">Trump</span>
         {card && !said ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
         {suit && <SuitIcon suit={suit} size={18} />}

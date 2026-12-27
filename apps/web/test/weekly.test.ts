@@ -4,10 +4,10 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { chooseBotMove, createRng, currentPlayerId, getPlayerView } from '@wizard/game-engine';
 import { better, play } from '../../../tools/balance/weekly.ts';
-import { YOU, bidMet, daysBefore, localDay, newDaily, nextStep, readDays, resultOf, withGame, yourMove } from '../src/daily.ts';
+import { YOU, bidMet, daysBefore, localDay, newDaily, nextStep, readDays, resultOf, seedFrom, withGame, yourMove } from '../src/daily.ts';
 import type { Daily, SavedDay } from '../src/daily.ts';
 import { shareText } from '../src/sharetext.ts';
-import { MIXES, handsOf, mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from '../src/weekly.ts';
+import { MIXES, OTHER_CARDS, handsOf, mixOf, mixTitle, mondayOf, newWeekly, resumeWeekly, weekCards, weekLabel, weekToPlay } from '../src/weekly.ts';
 
 const MONDAY = '2026-12-21';
 const weeksFrom = (monday: string, n: number) => Array.from({ length: n }, (_, i) => daysBefore(monday, -7 * i));
@@ -30,6 +30,16 @@ function tables(monday: string, name = 'Ana'): Daily[] {
   return all;
 }
 const saved = (d: Daily): SavedDay => JSON.parse(JSON.stringify({ moves: d.moves, steps: d.steps })) as SavedDay;
+
+test('weeks that nobody won get other cards, and keep their rules (#36)', () => {
+  for (const monday of Object.keys(OTHER_CARDS)) {
+    assert.equal(mondayOf(monday), monday);
+    const { game } = newWeekly(monday, 'Ana');
+    assert.notEqual(game.seed, seedFrom(`weekly ${monday}`));
+    assert.deepEqual(game.config.hands, handsOf(monday));
+  }
+  assert.equal(newWeekly(MONDAY, 'Ana').game.seed, seedFrom(`weekly ${MONDAY}`));
+});
 
 describe('which week it is', () => {
   test("from Monday to Sunday, by the player's own calendar", () => {
@@ -54,6 +64,30 @@ describe('which week it is', () => {
         if (monday) assert.equal(daysBefore(now, 7), monday);
         monday = now;
       } else if (monday) assert.equal(now, monday);
+    }
+  });
+
+  test("in every time zone the new week begins at the player's own midnight, also where the clocks change just then", () => {
+    const home = process.env.TZ;
+    const offsets = new Set<number>();
+    try {
+      // Havana and Beirut change their clocks at midnight itself.
+      for (const zone of ['Europe/Zurich', 'America/New_York', 'Asia/Kolkata', 'Pacific/Kiritimati', 'Pacific/Pago_Pago', 'America/Havana', 'Asia/Beirut', 'Australia/Lord_Howe']) {
+        process.env.TZ = zone;
+        offsets.add(new Date(2027, 0, 4).getTimezoneOffset());
+        for (let i = 0; i < 54; i++) {
+          const midnight = new Date(2026, 11, 28 + 7 * i).getTime();
+          const [before, after] = [localDay(new Date(midnight - 1)), localDay(new Date(midnight))];
+          assert.equal(mondayOf(after), after, zone);
+          assert.equal(mondayOf(before), daysBefore(after, 7), zone);
+          assert.equal(daysBefore(after, 1), before, zone);
+        }
+      }
+      // Havana has New York's winter time in older time zone data; since 2026f it stays an hour ahead of it.
+      assert.ok(offsets.size >= 7, 'the zones were really used');
+    } finally {
+      if (home === undefined) delete process.env.TZ;
+      else process.env.TZ = home;
     }
   });
 
@@ -97,7 +131,7 @@ describe('what a week is made of', () => {
       assert.ok(!chaos || !(doubleEdge || halfBlind), name);
       assert.ok(!halfBlind || !rules.extraSuits, name);
       assert.equal(extra.length, deck, `${name}: the table has no chip for the deck, so it has to be explained`);
-      assert.ok(name.length <= 25, `${name}: has to fit into one line on the solo page`);
+      assert.ok(name.length <= 45, `${name}: has to fit into its panel on the solo page (measured with the longest in e2e/saves.spec.ts)`);
     }
   });
 
@@ -123,7 +157,7 @@ describe('what a week is made of', () => {
       { rules: 'big deck', hands: [3, 5, 6, 4, 7], seed: 3262036932, table: ['Ana', 'Grik the Goblin', 'Troll Tor', 'Crusader Cole'] },
     );
     // Nor which rules come when: the first weeks of 2027.
-    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and chaos', 'half-blind, small deck']);
+    assert.deepEqual(weeksFrom('2027-01-04', 4).map((w) => mixOf(w).name), ['six colours and side bets', "bids can't add up", 'side bets and absolute chaos', 'half-blind bidding, small deck']);
   });
 });
 
@@ -155,7 +189,7 @@ describe('the game', () => {
   });
 
   test('the first result counts; under chaos a bid came true if whoever played it made it so', () => {
-    const [monday, all] = games.find(([w]) => mixOf(w).name === 'chaos')!;
+    const [monday, all] = games.find(([w]) => mixOf(w).name === 'absolute chaos')!;
     const end = all.at(-1)!;
     const { history } = end.game;
     const left = end.game.players[(end.game.players.findIndex((p) => p.id === YOU) + 1) % 4]!.id;
@@ -166,7 +200,7 @@ describe('the game', () => {
     assert.deepEqual(withGame({ [monday]: { moves: [], steps: 0, result: first } }, end)[monday]!.result, first);
     const text = shareText(monday, result, end.game, '', null, `${weekLabel(monday)}\n${mixTitle(mixOf(monday))}`).split('\n');
     assert.equal(text[0], `Jester's Gambit, ${weekLabel(monday)}`);
-    assert.equal(text[1], 'Chaos');
+    assert.equal(text[1], 'Absolute chaos');
     assert.match(text[2]!, new RegExp(`^${result.points} points?, (1st|2nd|3rd|4th) of 4$`));
     assert.equal(text[3], `${history.map((h) => (bidMet(h) ? '✅' : '❌')).join('')} ${result.hits} of 5 bids`);
     assert.equal(text.length, 4);

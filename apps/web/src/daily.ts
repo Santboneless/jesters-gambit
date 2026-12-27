@@ -70,11 +70,11 @@ export const roundsText = (date: string): string => cardsText(roundsOf(date));
 
 export const newDaily = (date: string, yourName: string): Daily => newTable('daily', date, yourName, { hands: roundsOf(date) });
 
-/** `kind` keeps the cards and the dice of a week apart from those of its Monday. */
-export function newTable(kind: 'daily' | 'weekly', date: string, yourName: string, rules: Omit<ConfigOptions, 'playerCount' | 'firstDealer'>): Daily {
-  const seed = seedFrom(`${kind} ${date}`);
+/** `kind` keeps the cards and the dice of a week apart from those of its Monday. `deal`: what the cards are made from, if not from the date. */
+export function newTable(kind: 'daily' | 'weekly', date: string, yourName: string, rules: Omit<ConfigOptions, 'playerCount' | 'firstDealer'>, deal = date): Daily {
+  const seed = seedFrom(`${kind} ${deal}`);
   // Who sits where and who deals first, from dice of their own.
-  const rng = createRng(seedFrom(`${kind} table ${date}`));
+  const rng = createRng(seedFrom(`${kind} table ${deal}`));
   const players = shuffle(BOT_NAMES, rng).slice(0, PLAYERS - 1).map((name, i): Player => ({ id: `bot${i + 1}`, name, bot: true }));
   players.splice(Math.floor(rng() * PLAYERS), 0, { id: YOU, name: yourName });
   const config = createConfig({ ...rules, playerCount: PLAYERS, firstDealer: Math.floor(rng() * PLAYERS) });
@@ -194,8 +194,8 @@ export function withGame(days: SavedDays, d: Daily): SavedDays {
 /** Whose deal is up: today's, unless yesterday's game is still open (midnight came in the middle of it). */
 export const dayToPlay = (days: SavedDays, today: string): string => dealToPlay(days, today, daysBefore(today, 1));
 
-/** The same for any two deals, one after the other. */
+/** The same for any two deals, one after the other. A new one that was only looked at doesn't take the open one's place (#32). */
 export function dealToPlay(all: SavedDays, now: string, before: string): string {
-  const open = all[before];
-  return !all[now] && open && !open.result && open.moves.length > 0 ? before : now;
+  const [open, fresh] = [all[before], all[now]];
+  return !fresh?.moves.length && !fresh?.result && open && !open.result && open.moves.length > 0 ? before : now;
 }

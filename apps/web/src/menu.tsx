@@ -1,20 +1,22 @@
 // The buttons at the top right of the table: Scoreboard, Sound, Rules and Menu. The Menu is short: go on, start again,
-// leave; and small buttons for what you rarely need (How to play, Theme, Full screen, Keyboard). Anything that loses a
-// game asks first. Every one of them has a key (keys.ts, D-098).
+// leave; and small buttons for what you rarely need (How to play, Settings, Full screen). Anything that loses a
+// game asks first. Every one of them has a key (keys.ts, D-098), and Settings say which (D-170).
 import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConfirmDialog, Modal } from './dialog.tsx';
 import { SoundControl } from './fx/SoundControl.tsx';
 import { play } from './fx/audio.ts';
-import { isClassic } from './art/theme.ts';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
-import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
+import { COG_COLOURS, COG_ICON } from './menuicons.ts';
+import { Prefs } from './prefs.tsx';
+import type { GroupId } from './prefslist.ts';
 import { bodyClass } from './shell.tsx';
 import { fullScreen } from './platform.ts';
-import { ControllerList, PadButton, PadIcon } from './controllerhints.tsx';
-import { KeyCap, KeyList } from './keycaps.tsx';
-import { fromController, useController, useKeys } from './keys.ts';
+import { PadButton } from './controllerhints.tsx';
+import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
+import { fromController, useKeys } from './keys.ts';
 import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
 
@@ -33,15 +35,13 @@ export type MenuOptions = {
   leaveMessage?: ReactNode;
   /** Online host: end the game for everyone and go back to the lobby. */
   onEndForAll?: () => void;
-  /** One more button after the scoreboard and the sound, for the C key: the chat online, the emotes against bots. */
+  /** One more button after the scoreboard and the sound, with a key of its own: the chat online, the emotes against bots. */
   beside?: { label: 'Chat' | 'Emotes'; button: ReactNode };
-  /** The Road: keepsakes that are pressed have a key of their own (P). */
-  powers?: boolean;
   /** Called when the menu opens or closes (solo pauses the bots while it is open). */
   onOpenChange?: (open: boolean) => void;
 };
 
-type View = 'main' | 'scores' | 'keys' | 'theme' | 'new' | 'leave' | 'end';
+type View = 'main' | 'scores' | 'settings' | 'new' | 'leave' | 'end';
 
 function MenuIcon() {
   return (
@@ -67,20 +67,14 @@ function ScreenIcon({ on }: { on: boolean }) {
     </svg>
   );
 }
-function KeyboardIcon() {
-  return (
-    <svg viewBox="0 0 24 24" width="26" height="26" shapeRendering="crispEdges" aria-hidden="true">
-      <path d="M2 5h20v1h1v12h-1v1H2v-1H1V6h1zM4 8v2h2V8zM8 8v2h2V8zM12 8v2h2V8zM16 8v2h4V8zM4 12v2h3v-2zM9 12v2h2v-2zM13 12v2h2v-2zM17 12v2h3v-2zM7 16v1h10v-1z" fill="currentColor" fillRule="evenodd" />
-    </svg>
-  );
-}
 
 /** Hides the browser's own bars too. Not shown where the browser can't (iPhones). */
 function FullScreenTile() {
   const [on, setOn] = useState(fullScreen.now);
   useEffect(() => fullScreen.onChange(() => setOn(fullScreen.now())), []);
+  const { title, aria } = useShortcuts();
   if (!fullScreen.possible()) return null;
-  return <button className="menu-tile" title="F" aria-keyshortcuts="F" onClick={() => fullScreen.set(!on)}><ScreenIcon on={on} />{on ? 'Leave full screen' : 'Full screen'}</button>;
+  return <button className="menu-tile" title={title('Full screen', 'fullscreen')} {...aria('fullscreen')} onClick={() => fullScreen.set(!on)}><ScreenIcon on={on} />{on ? 'Leave full screen' : 'Full screen'}</button>;
 }
 
 export function GameMenu({ options, scoreboard, rules }: {
@@ -90,6 +84,9 @@ export function GameMenu({ options, scoreboard, rules }: {
   rules?: readonly RuleTip[];
 }) {
   const [view, setView] = useState<View | null>(null);
+  /** The page Settings open with. */
+  const [group, setGroup] = useState<GroupId>('general');
+  const { title, aria } = useShortcuts();
   const open = view !== null;
   const { onOpenChange } = options;
   useEffect(() => {
@@ -106,6 +103,7 @@ export function GameMenu({ options, scoreboard, rules }: {
     setView(v);
   };
   const back = () => go('main');
+  const settings = (at: GroupId) => { setGroup(at); go('settings'); };
   /** Nothing to lose any more: start again and leave without asking. */
   const over = !options.leaveMessage && !options.lesson;
   const again = () => {
@@ -132,20 +130,20 @@ export function GameMenu({ options, scoreboard, rules }: {
 
   // The same keys at the table and while the Menu is open.
   const keys = {
-    r: askAgain,
-    q: leave,
-    ...(options.lesson ? {} : { s: () => go('scores') }),
-    k: () => go('keys'),
+    again: askAgain,
+    leave,
+    ...(options.lesson ? {} : { scores: () => go('scores') }),
+    settings: () => settings('general'),
+    menuKeys: () => settings('keys'),
   };
   // A controller has a button of its own for the Menu; its button to go back only goes back.
-  useKeys({ ...keys, Escape: () => (fromController() ? false : go('main')), Start: () => go('main'), h: showRules, '?': showRules });
-  const pad = useController();
+  useKeys({ ...keys, Escape: () => (fromController() ? false : go('main')), Start: () => go('main'), rules: showRules });
 
   return (
     <>
       <div className="bar-tools">
         {!options.lesson && (
-          <button className="tool" aria-label="Scoreboard" title="Scoreboard (S)" aria-haspopup="dialog" aria-expanded={view === 'scores'} aria-keyshortcuts="S" onClick={() => go('scores')}>
+          <button className="tool" aria-label="Scoreboard" title={title('Scoreboard', 'scores')} aria-haspopup="dialog" aria-expanded={view === 'scores'} {...aria('scores')} onClick={() => go('scores')}>
             <CupIcon />
           </button>
         )}
@@ -154,7 +152,7 @@ export function GameMenu({ options, scoreboard, rules }: {
       </div>
       <div className="bar-extra" ref={bar}>
         {rules && (
-          <Tip className="rules-chip" label="Rules" title="Rules of this table (H)" tips={rules} wide {...(onOpenChange ? { onPin: onOpenChange } : {})}>
+          <Tip className="rules-chip" label="Rules" title={title('Rules of this table', 'rules')} tips={rules} wide {...(onOpenChange ? { onPin: onOpenChange } : {})}>
             <span aria-hidden="true">?</span> <span className="rules-chip-label">Rules</span>
           </Tip>
         )}
@@ -167,22 +165,21 @@ export function GameMenu({ options, scoreboard, rules }: {
         <Modal title="Menu" onClose={close} className="game-menu" keys={keys}>
           <p className="menu-sub muted">{options.title}</p>
           <nav className="menu-list" aria-label="Game menu">
-            <button className="primary" data-autofocus onClick={close}>Resume game<KeyCap>Esc</KeyCap><PadButton name="Start" /></button>
-            {askAgain && <button onClick={askAgain} aria-keyshortcuts="R">{options.again?.label ?? 'New game'}<KeyCap>R</KeyCap></button>}
+            <button className="primary" data-autofocus onClick={close}>Resume game<KeyCap of="escape" /><PadButton name="Start" /></button>
+            {askAgain && <button onClick={askAgain} {...aria('again')}>{options.again?.label ?? 'New game'}<KeyCap of="again" /></button>}
             {options.onEndForAll && <button onClick={() => go('end')}>End game for everyone</button>}
-            <button onClick={leave} aria-keyshortcuts="Q">{options.lesson ? 'Leave the lesson' : 'Main menu'}<KeyCap>Q</KeyCap></button>
+            <button onClick={leave} {...aria('leave')}>{options.lesson ? 'Leave the lesson' : 'Main menu'}<KeyCap of="leave" /></button>
           </nav>
           <div className="menu-tiles">
             {howToPlay && <button className="menu-tile" onClick={howToPlay}><Sprite rows={EMBLEM} size={26} smooth />How to play</button>}
-            {!isClassic() && <button className="menu-tile" onClick={() => go('theme')}><Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth />Theme</button>}
+            <button className="menu-tile" title={title('Settings', 'settings')} {...aria('settings')} onClick={() => settings('general')}><Sprite rows={COG_ICON} palette={COG_COLOURS} size={26} smooth />Settings</button>
             <FullScreenTile />
-            <button className="menu-tile for-keys" title="K" aria-keyshortcuts="K" onClick={() => go('keys')}>{pad ? <><PadIcon />Controller</> : <><KeyboardIcon />Keyboard</>}</button>
           </div>
         </Modal>
       )}
 
       {view === 'scores' && (
-        <Modal title="Scoreboard" onClose={close} className="game-menu wide" keys={{ s: close }}>
+        <Modal title="Scoreboard" onClose={close} className="game-menu wide" keys={{ scores: close }}>
           {scoreboard ?? <p className="muted">No round has finished yet. The scores of every round appear here.</p>}
           <div className="modal-actions">
             <button className="primary" data-autofocus onClick={close}>Resume game</button>
@@ -190,24 +187,14 @@ export function GameMenu({ options, scoreboard, rules }: {
         </Modal>
       )}
 
-      {view === 'keys' && (
-        <Modal title={pad ? 'Controller' : 'Keyboard'} onClose={close} className="game-menu keys-help" keys={{ k: close }}>
-          {pad ? <ControllerList /> : <KeyList again={options.onNewGame ? (options.again?.label ?? 'New game') : null} {...(options.beside ? { chat: options.beside.label } : {})} powers={options.powers ?? false} />}
-          <div className="modal-actions">
-            <button onClick={back}>Menu</button>
-            <button className="primary" data-autofocus onClick={close}>Resume game</button>
-          </div>
-        </Modal>
-      )}
-
-      {view === 'theme' && <LookPicker onClose={close} back={back} />}
+      {view === 'settings' && <Prefs at={group} onClose={close} back={back} />}
 
       {view === 'new' && (
         <ConfirmDialog
           title={options.again?.title ?? 'Start a new game?'}
           message={options.again?.message ?? "Same players and the same rules, freshly shuffled. This game's scores are lost."}
           confirmLabel={options.again?.label ?? 'New game'}
-          confirmKey="r"
+          confirmKey="again"
           cancelLabel="Keep playing"
           onCancel={close}
           onConfirm={again}
@@ -219,7 +206,7 @@ export function GameMenu({ options, scoreboard, rules }: {
           title="Leave to the main menu?"
           message={options.leaveMessage}
           confirmLabel="Leave"
-          confirmKey="q"
+          confirmKey="leave"
           cancelLabel="Keep playing"
           onCancel={close}
           onConfirm={exit}

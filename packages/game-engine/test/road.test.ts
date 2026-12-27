@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
+  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
   lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
 import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadRound, RoundResult } from '../src/index.ts';
@@ -61,6 +61,7 @@ describe('the keepsakes, one by one', () => {
     ['plates', moment(1, 3), [0, 20, 0], [10, 20, 0]],
     ['plates', moment(1, 1), [30, 0, 0], [30, 0, 0]],
     ['bear', moment(1, 1, { life: 130 }), [30, 0, 0], [43, 0, 0]],
+    ['bear', moment(1, 1, { life: 25 }), [30, 0, 0], [32, 0, 0]], // for every whole ten
     ['umbrella', moment(3, 1, { past: 0, gain: 30 }), [0, 50, 0], [0, 0, 0]],
     ['umbrella', moment(3, 1, { gain: 30 }), [0, 50, 0], [0, 50, 0]],
     ['lid', moment(3, 1, { gain: 40 }), [0, 60, 0], [0, 35, 0]],
@@ -102,6 +103,11 @@ describe('the keepsakes, one by one', () => {
   for (const [id, m, without, with_] of cases) {
     test(`${keepsake(id).name}: bid ${m.bid}, won ${m.won}`, () => assert.deepEqual(both(id, m), [without, with_]));
   }
+  test('Steady Hand under chaos: half a kept bid, and no more for a miss that has cost you nothing', () => {
+    // Your own bid was worth 30 to you in other hands. One too few cost the one whose cards you had, one too many cost you 10.
+    const hit = (won: number, yours: number) => roadRound(['steady'], moment(2, won, { yours, passed: true })).hit;
+    assert.deepEqual([hit(1, 30), hit(3, 30 - 10)], [30 + 20, 30 + 20]);
+  });
   test('several together: added first, then doubled, then what everybody loses', () => {
     // Kept 0 (20) + purse 20 + first bead 6 = 46, cornered: 92, paper: 138; the boss missed by one: + 10 + 15.
     const o = roadRound(['purse', 'beads', 'rat', 'paper', 'salt'], moment(0, 0, { life: 10, bossMissed: true, loss: 10 }));
@@ -210,7 +216,7 @@ function playOn(boss: Boss, s: GameState, kit: Kit, stop: (s: GameState) => bool
     const move = chooseBotMove(getPlayerView(s, id), level, { rng, seen: cardsPlayedThisRound(s), persona: { ...persona, budget: 20, ...(persona.sharp ? { sharp: 6 } : {}) } });
     const r = applyAction(s, { ...move!, playerId: id });
     assert.ok(r.ok, JSON.stringify(move));
-    s = r.state;
+    s = handsMoved(r.state, kit);
   }
   assert.ok(stop(s), 'it never came to that');
   return s;
@@ -224,7 +230,11 @@ describe('the Crown', () => {
         const { boss, game } = table(id, ['crown'], seed);
         const check = (s: GameState) => {
           const all = [...Object.values(s.hands).flat(), ...s.currentTrick.map((c) => c.card), ...s.completedTricks.flatMap((t) => t.cards.map((c) => c.card))];
-          assert.equal(all.filter(isCrown).length, 1);
+          // Under chaos it waits until the hands have moved: you play it yourself.
+          const yet = !modifiersNow(s).chaos || s.phase === 'playing' || s.phase === 'roundOver';
+          assert.equal(all.filter(isCrown).length, yet ? 1 : 0, `${id} ${seed} ${s.phase}`);
+          if (!yet) return;
+          assert.ok(s.phase !== 'playing' || s.hands[YOU_ID]!.some(isCrown) || [...s.currentTrick, ...s.completedTricks.flatMap((t) => t.cards)].some((c) => isCrown(c.card) && c.playerId === YOU_ID));
           assert.ok(s.trump.suit, 'there is always a trump');
           const crown = all.find(isCrown)!;
           assert.ok(crown.kind === 'number' && crown.suit === s.trump.suit && crown.rank === s.config.deck.maxRank + 1);
@@ -237,7 +247,7 @@ describe('the Crown', () => {
         check(game);
         // The other cards are those of the same deal without it, and the one that went was not a high one.
         const [mine, was] = [game.hands[YOU_ID]!, plain.game.hands[YOU_ID]!];
-        assert.equal(mine.filter((c) => was.some((x) => x.id === c.id)).length, mine.length - 1);
+        assert.equal(mine.filter((c) => was.some((x) => x.id === c.id)).length, mine.length - (modifiersNow(game).chaos ? 0 : 1));
         assert.deepEqual(game.hands[BOSS_ID], plain.game.hands[BOSS_ID]);
         playOn(boss, game, ['crown'], (s) => s.round === 4 && s.phase === 'roundOver', check);
       }
@@ -276,6 +286,21 @@ describe('what you use yourself', () => {
     assert.equal(usePower(s, 'sleeve', {}, []), null);
     const later = playOn(boss, s, [], (x) => x.phase === 'playing');
     for (const id of ['sleeve', 'fingers', 'sand'] as const) assert.ok(!powerFits(later, id));
+  });
+  test('two sleeves bring two new cards, two handfuls of sand two new deals', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { s } = yourBid('goblin', [], seed);
+      const [a, b] = s.hands[YOU_ID]!;
+      const top = s.stock.filter((c) => c.id !== s.trump.card?.id);
+      const one = usePower(s, 'sleeve', { cardId: a!.id }, [])!;
+      const two = usePower(one, 'sleeve', { cardId: b!.id }, [], 1)!;
+      assert.deepEqual(two.hands[YOU_ID]!.slice(0, 2), [top[0], top[1]]);
+      assert.deepEqual(two.stock.slice(-2), [a, b], 'yours lie under the deck');
+      assert.equal(count(two), count(s));
+      const first = usePower(s, 'sand', {}, [])!;
+      const again = playOn(table('goblin', [], seed).boss, first, [], (x) => currentPlayerId(x) === YOU_ID);
+      assert.notDeepEqual(usePower(again, 'sand', {}, [], 1)!.hands, first.hands);
+    }
   });
   test('the Crown itself can not be swapped away', () => {
     const { s } = yourBid('goblin', ['crown', 'sleeve'], 5);
@@ -334,7 +359,7 @@ describe('what you use yourself', () => {
       assert.equal(again.dealerIndex, s.dealerIndex);
       assert.equal(again.wild ?? null, s.wild ?? null);
       assert.ok(Object.values(again.bids).every((b) => b === null));
-      assert.ok(again.hands[YOU_ID]!.some(isCrown));
+      assert.equal(again.hands[YOU_ID]!.some(isCrown), !modifiersNow(again).chaos);
       assert.notDeepEqual(again.hands[BOSS_ID], s.hands[BOSS_ID]);
       const after = (x: GameState) => playOn(boss, x, ['crown'], (y) => y.round === 4).hands[BOSS_ID];
       if (!boss.options.modifiers?.wild) assert.deepEqual(after(again), after(s));
@@ -407,6 +432,21 @@ describe('a fight', () => {
     // Also a round in which you would have fallen, and even one in which the boss would have.
     assert.equal(roadBattle(boss, start, kit, [round(1, 3, 0, 200)]).lastChance, true);
   });
+  test('the umbrella: the net stays dry, and a round that never happened was not the first (#36)', () => {
+    const miss = (n: number, more = {}) => round(n, 1, 0, 30, more); // 10 of your own, 30 of theirs
+    const both = roadBattle(boss, start, ['umbrella', 'net'], [miss(1), miss(2), miss(3)]);
+    assert.deepEqual(both.blows.map((b) => b.toYou), [0, 30, 40]);
+    assert.ok(!both.blows[0]!.deeds.some((d) => d.id === 'net'));
+    const again = roadBattle(boss, start, ['umbrella', 'hourglass'], [miss(1, { undone: true }), miss(2), miss(3)]);
+    assert.deepEqual(again.blows.filter((b) => b.after !== 'undone').map((b) => b.toYou), [0, 0, 40]);
+  });
+  test("Old Clod's stone stops your blows, not what a missed bid costs him (#36)", () => {
+    const clod = at('golem', 0);
+    const his = (won: number, yours: number) => roadBattle(clod, start, [], [round(1, 1, yours, scoreForRound(1, won))]).blows[0]!;
+    assert.deepEqual([his(0, 0).toBoss, his(0, 0).bounced ?? 0], [10, 0]);
+    assert.deepEqual([his(1, 1).toBoss, his(1, 1).bounced], [24, 6]);
+    assert.deepEqual([his(0, 1).toBoss, his(0, 1).bounced], [34, 6]);
+  });
   test('two hourglasses undo two rounds, and two candles are two more lives', () => {
     const kit: Kit = ['hourglass', 'hourglass'];
     const undone = [round(1, 3, 0, 40, { undone: true }), round(2, 1, 0, 10)];
@@ -474,6 +514,14 @@ describe('a fight', () => {
     const net = (seed: number) => roadBattle(siren, { ...start, seed }, ['net', 'stone'], [round(1, 2, 0, 0), round(2, 2, 0, 0)]).blows.map((x) => x.toYou);
     const seed = Array.from({ length: 200 }, (_, i) => i).find((x) => asleep(siren, x, 1, ['net', 'stone']) === 'net' && asleep(siren, x, 2, ['net', 'stone']) === 'stone')!;
     assert.deepEqual(net(seed), [20, 0]);
+  });
+  test('Pinch of Salt and Black Cat: whoever misses the bid they play for, whatever their points say', () => {
+    const hits = (kit: Kit, result: Partial<RoundResult>) => { const r = round(1, 0, 0, 0); return roadBattle(boss, start, kit, [{ ...r, result: { ...r.result, ...result } }]).blows[0]!.deeds.map((d) => [d.id, d.hit]); };
+    // Neferu bid 1 and won nothing: −10, and +10 for a side bet that came true.
+    assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 0 }, scoreDelta: { you: 20, boss: 0 } }), [['salt', 15], ['cat', 6]]);
+    // The hands were passed on: the boss plays for the 1 of guest1 and wins 2, guest1 for yours and wins 0, you for the boss's 0.
+    const passed = { handFrom: { you: 'boss', boss: 'guest1', guest1: 'you' }, bids: { you: 0, boss: 0, guest1: 1 }, tricksWon: { you: 0, boss: 2, guest1: 0 } };
+    assert.deepEqual(hits(['salt', 'cat'], { ...passed, scoreDelta: { you: 40, boss: 10, guest1: 20 } }), [['salt', 15], ['cat', 6]]);
   });
   test('both fall: the coin, as in the story', () => {
     const b = roadBattle(boss, { ...start, life: 20 }, [], [round(1, 4, 4, 100)]);

@@ -124,7 +124,7 @@ describe('achievements (D-131)', () => {
       const { earns, misses } = CASES[id];
       const a = at(earns);
       assert.ok(achieved(a).includes(id), `has ${achieved(a)}`);
-      assert.equal(a.have[id], 'g1');
+      assert.equal(a.have[id], 'g1:p0');
       assert.ok(!achieved(at(misses)).includes(id), `has ${achieved(at(misses))}`);
     });
   }
@@ -151,7 +151,8 @@ describe('achievements (D-131)', () => {
     assert.deepEqual(of({ stats }), ['start', 'friends']);
     stats.people.wins = 1;
     assert.deepEqual(of({ stats: { ...stats, longestRow: 10 } }), ['start', 'win', 'row', 'friends', 'rival']);
-    assert.deepEqual([proven(bidsHit(5, 1)), proven(bidsHit(5, 0)), proven(bidsHit(4, 3))], [['five'], [], []]);
+    // The statistics know what a bid was in the end, not whether the double-edged sword made it a 5 (#36).
+    assert.deepEqual([proven(bidsHit(5, 1)), proven(bidsHit(5, 0)), proven(bidsHit(4, 3))], [[], [], []]);
     // The story is older than the statistics.
     assert.deepEqual(of({ story: { goblin: { stars: { easy: 2 } }, witch: { stars: {} } } }), ['start', 'win', 'boss']);
     assert.deepEqual(of({ story: { ...beatenAll('challenge', 3), wizard: { stars: { easy: 1 } } } }), ['start', 'win', 'boss', 'nine', 'stars', 'secret']);
@@ -160,7 +161,7 @@ describe('achievements (D-131)', () => {
     // Written down without a game, so that no game takes it for its own.
     const a = catchUp(nothingYet(), past({ stats }));
     assert.deepEqual(a.have, { start: '', win: '', friends: '', rival: '' });
-    assert.deepEqual(achieved(witness(a, seen(ended(history([0, 0, 0, 0], [2, 1, 0, 0]))), past({ stats })), 'g1'), []);
+    assert.deepEqual(achieved(witness(a, seen(ended(history([0, 0, 0, 0], [2, 1, 0, 0]))), past({ stats })), 'g1:p0'), []);
     assert.equal(catchUp(a, past({ stats })), a);
   });
 
@@ -189,6 +190,42 @@ describe('achievements (D-131)', () => {
     assert.ok(!four('p1').includes('win'));
   });
 
+  test('a bid counts as you said it, not as the sword made it (#36)', () => {
+    const pushed = (own: number, now: number, won: number, cards: number) => {
+      const s = round(sweep(cards), [now, 0, 0, 0]);
+      const last = s.history.at(-1)!;
+      return achieved(at({ table: seen({ ...s, history: [{ ...last, originalBids: { ...last.bids, p0: own }, tricksWon: { ...last.tricksWon, p0: won, p1: cards - won } }] }) }));
+    };
+    assert.ok(pushed(5, 5, 5, 5).includes('five'));
+    assert.ok(pushed(5, 6, 6, 6).includes('five'));
+    assert.ok(!pushed(4, 5, 5, 5).includes('five'));
+    assert.ok(pushed(0, 0, 0, 8).includes('zero'));
+    assert.ok(!pushed(1, 0, 0, 8).includes('zero'));
+  });
+
+  test('teams: the coin tossed by one of you is won by both (#34)', () => {
+    const tie = round(sweep(1), [1, 0, 0, 0], { modifiers: { teams: true } });
+    const s: GameState = { ...tie, phase: 'gameOver', scores: { p0: 20, p1: 20, p2: 0, p3: 0 }, duel: { ...DUEL, players: ['p2', 'p1'], winner: 'p2' } };
+    assert.ok(achieved(at({ table: seen(s) })).includes('dice')); // p2 is the partner
+    assert.ok(!achieved(at({ table: seen({ ...s, duel: { ...s.duel!, winner: 'p1' } }) })).includes('dice'));
+  });
+
+  test('teams: your partner is none of the three hard bots you beat (#34)', () => {
+    const hands = (n: number): Hand[] => [[wiz()], ...Array.from({ length: n - 1 }, (_, i) => low((['hearts', 'spades', 'diamonds'] as const)[i % 3]!, 1 + i))];
+    const beat = (bots: NonNullable<Seen['bots']>) => achieved(at({ table: seen(round(hands(bots.length + 1), Array(bots.length + 1).fill(1), { modifiers: { teams: true } }), { bots }) }));
+    const four = beat(['hard', 'hard', 'hard']);
+    assert.ok(four.includes('win') && !four.includes('hard'));
+    assert.ok(beat(['hard', 'hard', 'easy', 'hard', 'hard']).includes('hard')); // p3 is the partner
+    assert.ok(!beat(['hard', 'easy', 'hard', 'hard', 'hard']).includes('hard'));
+  });
+
+  test('two seats of one table on one device: what one brought is not the other\'s (#34)', () => {
+    const won = ended(WON);
+    const a = witness(witness(nothingYet(), seen(won), past()), { ...seen(won), view: getPlayerView(won, 'p1') }, past());
+    assert.ok(achieved(a, 'g1:p0').includes('win'));
+    assert.ok(!achieved(a, 'g1:p1').includes('win'));
+  });
+
   test("chaos: somebody else plays your bid, so it is nobody's trick of yours; the bid itself counts for the whole game", () => {
     const s = round(sweep(5), [5, 0, 0, 0], { modifiers: { chaos: true } });
     assert.deepEqual(achieved(at({ table: seen(s) })).filter((id) => ['five', 'all', 'only', 'everyone', 'last'].includes(id)), []);
@@ -206,7 +243,7 @@ describe('achievements (D-131)', () => {
     a = witness(a, seen(ended(LOST, { sideBets: true }), battle('sphinx', 'easy', 0)), past());
     a = witness(a, seen(ended(LOST, off)), past());
     assert.deepEqual(a.modes, ['sideBets', 'wild']);
-    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 7, left: ['Half-blind', 'Teams', 'Double-edged sword', 'Chaos', 'Sealed Fate'] });
+    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 7, left: ['Half-blind bidding', 'Teams', 'Double-edged sword', 'Absolute chaos', 'Sealed Fate'] });
     const s = sealed(1, 1);
     a = witness(a, seen({ ...s, phase: 'gameOver', penalties: { p0: 3, p1: 2, p2: 2 } }), past());
     assert.deepEqual([a.modes, achieved(a)], [['sideBets', 'wild', 'extreme'], ['start']]);
