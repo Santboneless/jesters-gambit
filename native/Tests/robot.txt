@@ -510,6 +510,7 @@ until guide
 click guide
 wait 400
 pad d-up
+pad d-up
 pad d-right
 pad bottom
 wait 300

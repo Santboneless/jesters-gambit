@@ -135,6 +135,8 @@ public sealed unsafe class Ui(Draw d) {
             // Things beside each other overlap in height, things below each other in width.
             bool sideways = k is Key.Left or Key.Right;
             float gap = sideways ? Math.Max(0, Math.Abs(dy) - (s.B.H + at.H) / 2) : Math.Max(0, Math.Abs(dx) - (s.B.W + at.W) / 2);
+            // What lies below a wide button isn't beside it, though its middle may be further on.
+            if (sideways && gap > 0 && Math.Abs(dx) < (s.B.W + at.W) / 2) continue;
             if (along <= 2 || (sideways ? gap > 0 && along < gap : Never?.Invoke(Focus!, s.Id) == true)) continue;
             float far = along + 3 * gap + .2f * Math.Abs(aside);
             if (far < best.Far) best = (s.Id, far);
