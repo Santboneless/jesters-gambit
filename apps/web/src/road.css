@@ -118,10 +118,6 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 button.after-round { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (min-width: 900px) { .row.road-next { flex-wrap: nowrap; gap: 10px; } .road-next > button { font-size: 18px; padding-inline: 12px; } }
 .after-round .thing { width: 32px; height: 32px; margin-block: -4px; }
-.toss { position: fixed; left: 50%; top: 56%; z-index: var(--z-toast); pointer-events: none; animation: toss 0.95s linear 1 both; }
-.toss .thing { width: 132px; height: 132px; margin: -66px 0 0 -66px; image-rendering: pixelated; animation: turn-coin 0.19s linear 5; }
-@keyframes toss { 0% { transform: translateY(24vh) scale(0.5); } 22% { transform: translateY(2vh) scale(0.9); } 50% { transform: translateY(-14vh) scale(1.1); } 78% { transform: translateY(-2vh) scale(1); } 100% { transform: translateY(12vh) scale(0.8); } }
-@keyframes turn-coin { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.08); } 100% { transform: scaleX(1); } }
 
 /* ---- small laptops, phones on their side ---- */
 /* Somebody's first road: the Jester needs room, too. */
