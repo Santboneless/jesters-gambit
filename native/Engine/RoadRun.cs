@@ -81,6 +81,9 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
     RoadBattle After(RoadRound[] rounds) => new(Boss, new(Run.Life, Run.Beads, Run.Burnt, Run.Bosses, Run.FightSeed), Run.Kit, Game.Players, rounds, Drawn && Game.Duel?.Winner is { } w ? w == 0 : null);
     public View View => Game.RoadView(Run.Kit, Spied);
 
+    /// <summary>An example of a fight (Showcases.cs): with exactly these cards, and somebody else moves as it says.</summary>
+    public static RoadFight Scene(Run run, Game game) => New(run, game.Players[0].Name) with { battle = null, Game = game };
+    public RoadFight Theirs(int seat, Move move) => Step(Game.Apply(seat, move));
     /// <summary>The fight with this as its table now.</summary>
     RoadFight Step(Game game) => this with {
         battle = null, Game = game, Run = Run with { Steps = Run.Steps + 1 },

@@ -10,7 +10,7 @@ const seals = (s) => (s ? `${COLOURS.map((c) => s.colours[c]).join('.')}.${s.whi
 const place = (seal) => (seal === 'white' ? 5 : COLOURS.indexOf(seal));
 
 /** Everything about the table and what each player sees of it; Describe() in SealedTests.cs writes the same. */
-function describe(s) {
+export function describe(s) {
   const seat = (id) => s.players.findIndex((p) => p.id === id);
   const by = (r) => s.players.map((p) => r[p.id]).join(',');
   const trick = (cards) => cards.map((p) => seat(p.playerId) + p.card.id).join(' ');

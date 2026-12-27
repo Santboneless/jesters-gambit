@@ -6,17 +6,17 @@ namespace JestersGambit.Tests;
 
 static class LessonTests {
     static void That(bool ok, string what) { if (!ok) throw new InvalidOperationException(what); }
-    static IEnumerable<Lesson> All_ => Lessons.Base.Concat(Lessons.Modes);
+    static IEnumerable<Lesson> All_ => Lessons.All;
     static int You(Game g) => Array.FindIndex(g.Players, p => p.Id == Battle.You);
 
     /// <summary>Everything you could do now, also what the lesson doesn't ask for.</summary>
     static List<Move> Possible(Game g) {
         int you = You(g);
-        var upTo = Enumerable.Range(0, g.Round + 1);
+        var upTo = Enumerable.Range(0, g.Cards + 1);
         var others = Enumerable.Range(0, g.Seats).Where(s => s != you);
         IEnumerable<Move> all = g.Phase switch {
             Phase.Bidding => upTo.SelectMany(b => others.SelectMany(s => upTo.Select(t => (Move)new Move.Bid(b, new(s, t)))).Prepend(new Move.Bid(b))),
-            Phase.AdjustBids => others.SelectMany(s => Enumerable.Range(-g.Round, 2 * g.Round + 1).Select(x => (Move)new Move.Adjust(s, x))).Prepend(new Move.SkipAdjust()),
+            Phase.AdjustBids => others.SelectMany(s => Enumerable.Range(-g.Cards, 2 * g.Cards + 1).Select(x => (Move)new Move.Adjust(s, x))).Prepend(new Move.SkipAdjust()),
             _ => g.Hands[you].Select(c => new Move.Play(c)),
         };
         return [.. all.Where(m => { try { g.Apply(you, m); return true; } catch (RuleException) { return false; } })];
@@ -49,14 +49,17 @@ static class LessonTests {
     static readonly (string Id, string Points, string Says)[] ends = [
         ("goal", "you 30, pip 20, kay -10", "30 for you. Pip said 0 and won 0, so he gets 20. Sir Kay was one off: −10."), ("follow", "you 30, pip -10, kay 40", "30 points"), ("trump", "you 30, pip -10, kay 30", "Exactly right for both of you."),
         ("specials", "you 30, pip 20, kay 40", ""), ("afterwizard", "you 20, pip 30, kay 30", "20 points"), ("notrump", "you 30, pip 20, kay 30", ""),
+        ("bids", "you 40, pip -10, kay 20", "40 points"), ("trumps", "you 50, pip 20, kay 20", "3 of 3 are 50 points"), ("lowlead", "you 30, pip 20, kay -20", "30 points for you. Sir Kay won 3 instead of 1, and loses 20"),
+        ("battle", "you 30, guest1 20, boss -10, guest2 20", "30 points for you: he loses 30. He missed by one, and that costs him 10 more"),
         ("halfblind", "you 30, pip 20, kay -10", "30 for you, and −10 for Sir Kay"), ("sidebets", "you 40, pip 10, kay -10", "30 for your bid and 10 for your bet: 40!"), ("sword", "you 50, pip 20, kay -10", "3 of 3: 50 points! Sir Kay ended at 1 and won nothing: −10."),
         ("chaos", "you 50, pip 30, kay 10", "50 points! 30 because Pip won the 1 that YOU had bid, and 20 because you won the 0"), ("teams", "you 30, pip 20, ada 30, kay -10", "30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10."),
         ("wheel", "you 60, pip 40, kay -20", "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20"), ("big", "you 30, pip 20, kay 20, ada -10, gus 20, wanda 30, ivo 20", "30 points for you."),
     ];
 
     public static readonly (string Name, Action Run)[] All = [
-        ("lessons: seven for the tutorial, one for each additional mode, none for Sealed Fate", () => {
+        ("lessons: seven for the tutorial, three for playing well, the first battle, one for each additional mode, none for Sealed Fate", () => {
             That(Lessons.Base.Count == 7 && Lessons.Base[^1].Free, "the seven");
+            That(Lessons.Tricks.Count == 3 && Lessons.Battle.Boss == "goblin" && Lessons.Tricks.Append(Lessons.Battle).All(l => l.Mode is null && Lessons.After(l) is null), "those that stand alone");
             That(string.Join(' ', Lessons.Modes.Select(l => l.Mode)) == "halfblind sidebets sword chaos teams wheel big", "the modes");
             That(All_.Select(l => l.Id).Distinct().Count() == All_.Count(), "what is done is kept by id");
             That(Lessons.After(Lessons.Base[0]) == Lessons.Base[1] && Lessons.After(Lessons.Base[^1]) is null && Lessons.Modes.All(l => Lessons.After(l) is null), "what follows");
@@ -82,8 +85,8 @@ static class LessonTests {
         ("lessons: every scene is one the game could have dealt", () => {
             foreach (var l in All_) {
                 var g = Game.Start(l.Scene.Players, l.Scene.Config, 1);
-                while (g.Round < l.Scene.Hands[0].Length) g = Skip(g);
-                That(l.Scene.Hands.All(h => h.Length == g.Round), $"{l.Id}: as many cards for everybody");
+                while (g.Cards < l.Scene.Hands[0].Length) g = Skip(g);
+                That(l.Scene.Hands.All(h => h.Length == g.Cards), $"{l.Id}: as many cards for everybody");
                 bool blind = l.Scene.Config.Has(Mods.HalfBlind) || l.Scene.Wild == Wild.HalfBlind;
                 for (int s = 0; s < g.Seats; s++) That(l.Scene.Hidden[s].Length == (blind ? Math.Min(Game.HalfBlindMax, g.Round / 2) : 0) && l.Scene.Hidden[s].All(l.Scene.Hands[s].Contains), $"{l.Id}: hidden cards");
                 That(l.Scene.Wild is not null == (l.Scene.Config.Has(Mods.Wheel) && g.Round > 1), $"{l.Id}: the wheel turns from round 2");
