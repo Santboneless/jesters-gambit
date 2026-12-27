@@ -69,6 +69,12 @@ for (const [width, height] of [[1366, 768], [1366, 650], [390, 844]] as const) {
     await page.goto(`${server.url}/#solo`);
     await expect(page.getByText('Best (Medium): 4 of 9 bosses')).toBeVisible();
     for (const name of ['Continue the story', 'Set up a game', 'Set out', "Play today's deal", "This week's challenge"]) await expect(page.getByRole('button', { name })).toBeInViewport({ ratio: 1 });
+    // The week with the longest name, for somebody with a streak.
+    await page.clock.setFixedTime(new Date(2027, 1, 24, 21, 0));
+    await page.addInitScript(() => localStorage.setItem('jg-daily-played', '{"2026-11-02":5,"2027-02-21":3}'));
+    await page.reload();
+    await expect(page.getByText('Half-blind bidding and the double-edged sword')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Back', exact: true })).toBeInViewport({ ratio: 1 });
   });
 }
 

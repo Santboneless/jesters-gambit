@@ -76,7 +76,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & Count
         const on = extreme ? !short : s.rounds === null && s.short === short;
         return (
           <label key={label} className={`chip ${on ? 'on' : ''}`}>
-            <input type="radio" name={name} checked={on} disabled={!onChange || extreme || (short && lengths?.short === lengths?.full)} onChange={() => onChange?.({ short, rounds: null })} />
+            <input type="radio" name={name} checked={on} disabled={!onChange || extreme || (short && lengths !== null && lengths.short === lengths.full)} onChange={() => onChange?.({ short, rounds: null })} />
             <span><b>{label}</b>{rounds ? <Length rounds={rounds} more={extreme ? '15 cards each' : `about ${minutes(playerCount, rounds)} min`} /> : <span className="length-desc"><span>–</span><span className="mid"> </span><span>–</span></span>}</span>
           </label>
         );

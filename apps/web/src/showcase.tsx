@@ -132,6 +132,8 @@ export function ShowPlayer({ id, mine = false, onClose, onLesson, onPlay }: {
   const parts = useMemo(() => show.beats.flatMap((b, i) => ('say' in b ? [i] : [])), [show]);
   const part = Math.max(0, parts.findLastIndex((i) => i < at));
   const [done, setDone] = useState(false);
+  /** After it the lesson counts, also for somebody who doesn't wait for the last words. */
+  const lastMove = show.beats.findLastIndex((b) => !('say' in b));
   const go = useCallback((to: number) => {
     setDone(false);
     setRun((r) => ({ n: r.n + 1, from: parts[Math.max(0, Math.min(parts.length - 1, to))]! }));
@@ -161,7 +163,7 @@ export function ShowPlayer({ id, mine = false, onClose, onLesson, onPlay }: {
     <Modal className="example parchment" labelledBy="show-title" onClose={onClose}
       keys={done ? {} : { Space: toggle, ArrowLeft: () => go(part - 1), ArrowRight: () => (part < parts.length - 1 ? go(part + 1) : undefined) }}>
       <h2 className="sr-only" id="show-title">{what}: {say(show.title)}</h2>
-      <Stage key={run.n} show={show} from={run.from} paused={paused} onAt={setAt} mine={mine} onEnd={() => { setDone(true); if (mine) markDone(id); }} tools={tools} foot={foot} />
+      <Stage key={run.n} show={show} from={run.from} paused={paused} onAt={(n) => { setAt(n); if (mine && n > lastMove) markDone(id); }} mine={mine} onEnd={() => setDone(true)} tools={tools} foot={foot} />
       <div className="show-line" role="progressbar" aria-label="How far it is" aria-valuemin={0} aria-valuemax={parts.length} aria-valuenow={done ? parts.length : part}>
         {parts.map((_, i) => <i key={i} className={i < part || done ? 'past' : i === part ? 'now' : ''} />)}
       </div>

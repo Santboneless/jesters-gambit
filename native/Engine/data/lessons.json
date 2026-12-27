@@ -498,7 +498,7 @@
     {"by":"pip","move":{"play":"C3"}},
     {"by":"kay","move":{"play":"C11"}},
     {
-     "say": "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind, side bets, the sword or chaos.",
+     "say": "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind bidding, side bets, the sword or chaos.",
      "next": "Got it"
     }
    ]
@@ -506,7 +506,7 @@
   {
    "id": "big",
    "mode": "big",
-   "title": "Big tables",
+   "title": "Big table",
    "about": "Seven players, two more colours, and cards above the Dragon",
    "scene": {
     "players": [

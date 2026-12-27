@@ -307,7 +307,8 @@ test('nothing gets lost: a dead line, too many at once, a reload; and an open ch
 });
 
 test('in the lobby you notice a new message that lies below the window (CHAT-4)', async ({ browser }) => {
-  const [ana, ben] = [await openPage(browser, [1280, 640]), await openPage(browser)];
+  // (In a wide window the chat stands beside the players now and is always in sight, D-172: here everything is below each other.)
+  const [ana, ben] = [await openPage(browser, [700, 640]), await openPage(browser)];
   await lobby([ana, ben], 2);
   await ana.evaluate(() => scrollTo(0, 0));
   await expect(ana.locator('.chat-lobby .chat-head')).not.toBeInViewport({ ratio: 0.5 });

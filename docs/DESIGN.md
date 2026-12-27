@@ -167,12 +167,12 @@ cards, side bet, chaos, double-edged sword). The active seat has a gold outline 
 
 - **Top right** (`menu.tsx`): scoreboard, sound, Rules, Menu. What you look at during a game has a button; the Menu is for
   going on, starting again and leaving. New things that are rarely needed become a tile in its last row, not a fourth big button.
-- **Keys** (`keys.ts`): a screen, table or dialog says `useKeys({ r: restart })`; what opened last is asked first, and a dialog
+- **Keys** (`keys.ts`): a screen, table or dialog says `useKeys({ again: restart })`, by the name of the action (D-170); what opened last is asked first, and a dialog
   (`cover`) keeps keys from what lies below. Never add a `keydown` listener for a shortcut.
 - **Choosing is not playing.** Numbers and arrows move the focus, Space or Enter presses (`tablekeys.ts`). New controls at the
   table need nothing but a place in the list `MOVES` there.
 - What can't be undone asks once; the same key again says yes (`confirmKey` in `dialog.tsx`).
-- Every shortcut stands on its button (`<KeyCap>`), in the Menu under Keyboard and in How to play (`KeyList`), where there is a
+- Every shortcut stands on its button (`<KeyCap>`), in Settings under Keys, where there is a
   mouse; phones don't show them.
 - **A controller** (D-117) presses these same keys (`controller.ts`; in C# `Controller.cs`), so a new screen works with it if it
   works with the keyboard. While one is used, `html.pad` is set: thicker frames, buttons instead of keys (`<PadButton>`), and the
@@ -275,12 +275,13 @@ moves (stars, clouds, windows, flags, smoke) is drawn in steps of 80 ms and stan
 - Never played before (no lesson done, no name, no boss, no theme in this browser): the Jester greets you after the title and
   offers his tutorial, "I know the rules" skips it. With an invite link he makes the same offer in the lobby (`LobbyTip`).
 
-## How to play (D-093)
+## How to play (D-171)
 
-One long page (`rules.tsx`, `rules.css`): the seven lessons and four short ones for later (D-158), the chapters of the rules, the ways to play, the additional modes. On the left a list
-that stays where it is: a button for every chapter, the one you are reading marked. Phones: a bar at the top with the name of the
-chapter, and the list slides in from the left. A chapter that has a lesson has a "Try it" button; after the lesson you are back in
-that chapter. `onRules(page, lesson?)` opens it at a chapter, or starts a lesson at once.
+`howto.tsx`, `howto.css`: nothing to study. The game in three pictures, two doors (watch a round, play the next lesson), the ten
+lessons, a tile with *Watch* and *Play* for each mode, story mode and the Road, and the card *At a glance*. `onRules(place, lesson?)`
+opens it at a place, or starts a lesson at once; from a running game it opens at the card. It lies over the page it was opened from,
+so a set-up is still there afterwards, and after a lesson or an example you are back at the button you pressed. `Watch` and `Learn`
+(`watch.tsx`) open an example or a lesson from any page. `rules.tsx` holds the old chapters for the C# version only.
 
 ## The tutorial (D-078)
 

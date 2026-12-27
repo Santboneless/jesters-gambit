@@ -466,7 +466,7 @@ test('double-edged sword and chaos (EX7 + EX8): change a bid, hands pass left, s
 
   // After everyone has decided, every hand passes to the left.
   await expect(page.locator('.chaos-marker')).toHaveCount(4, { timeout: 30_000 });
-  await expect(page.locator('.mod-hint')).toContainText("Chaos: you're playing");
+  await expect(page.locator('.mod-hint')).toContainText(/You're playing .+ cards, for that bid of \d/); // (which mode it is stands at the top, D-172)
 
   await autoplay(page, 4);
   await expect(page.getByRole('button', { name: /^Next round/ })).toBeVisible({ timeout: 40_000 });
