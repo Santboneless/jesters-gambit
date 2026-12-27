@@ -122,10 +122,6 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 button.after-round { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (min-width: 900px) { .row.road-next { flex-wrap: nowrap; gap: 10px; } .road-next > button { font-size: 18px; padding-inline: 12px; } }
 .after-round .thing { width: 32px; height: 32px; margin-block: -4px; }
-.toss { position: fixed; left: 50%; top: 56%; z-index: var(--z-toast); pointer-events: none; animation: toss 0.95s linear 1 both; }
-.toss .thing { width: 132px; height: 132px; margin: -66px 0 0 -66px; image-rendering: pixelated; animation: turn-coin 0.19s linear 5; }
-@keyframes toss { 0% { transform: translateY(24vh) scale(0.5); } 22% { transform: translateY(2vh) scale(0.9); } 50% { transform: translateY(-14vh) scale(1.1); } 78% { transform: translateY(-2vh) scale(1); } 100% { transform: translateY(12vh) scale(0.8); } }
-@keyframes turn-coin { 0% { transform: scaleX(1); } 50% { transform: scaleX(0.08); } 100% { transform: scaleX(1); } }
 
 /* ---- small laptops, phones on their side ---- */
 /* Somebody's first road: the Jester needs room, too. */
@@ -205,7 +201,7 @@ button.after-round { display: inline-flex; align-items: center; gap: 6px; white-
   .offer-name { font-size: 16px; padding: 0 4px 2px; } .offer-text { padding: 3px 6px 5px; } .offer .gain { font-size: 15px; } .offer .when { font-size: 13px; line-height: 1.12; } .offer .tale { display: none; }
   .offer-kind, .offer .uses { top: 2px; font-size: 10px; padding: 0 4px; } .offer-kind { left: 2px; } .offer .uses { right: 2px; }
   .powers { gap: 4px; }
-  .table.game .powers > button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
+  .table.game .powers button.power { min-height: 36px; min-width: 38px; height: 36px; width: 38px; } .power .tile { width: 32px; height: 32px; } .power .thing { width: 28px; height: 28px; }
   .table.game > .beside-hand { --room: calc(50% - 560px * var(--hand-zoom, 0.5) + 4px); }
 }
 /* Upright: one under the other. */
