@@ -61,6 +61,7 @@ describe('the keepsakes, one by one', () => {
     ['plates', moment(1, 3), [0, 20, 0], [10, 20, 0]],
     ['plates', moment(1, 1), [30, 0, 0], [30, 0, 0]],
     ['bear', moment(1, 1, { life: 130 }), [30, 0, 0], [43, 0, 0]],
+    ['bear', moment(1, 1, { life: 25 }), [30, 0, 0], [32, 0, 0]], // for every whole ten
     ['umbrella', moment(3, 1, { past: 0, gain: 30 }), [0, 50, 0], [0, 0, 0]],
     ['umbrella', moment(3, 1, { gain: 30 }), [0, 50, 0], [0, 50, 0]],
     ['lid', moment(3, 1, { gain: 40 }), [0, 60, 0], [0, 35, 0]],
@@ -102,6 +103,11 @@ describe('the keepsakes, one by one', () => {
   for (const [id, m, without, with_] of cases) {
     test(`${keepsake(id).name}: bid ${m.bid}, won ${m.won}`, () => assert.deepEqual(both(id, m), [without, with_]));
   }
+  test('Steady Hand under chaos: half a kept bid, and no more for a miss that has cost you nothing', () => {
+    // Your own bid was worth 30 to you in other hands. One too few cost the one whose cards you had, one too many cost you 10.
+    const hit = (won: number, yours: number) => roadRound(['steady'], moment(2, won, { yours, passed: true })).hit;
+    assert.deepEqual([hit(1, 30), hit(3, 30 - 10)], [30 + 20, 30 + 20]);
+  });
   test('several together: added first, then doubled, then what everybody loses', () => {
     // Kept 0 (20) + purse 20 + first bead 6 = 46, cornered: 92, paper: 138; the boss missed by one: + 10 + 15.
     const o = roadRound(['purse', 'beads', 'rat', 'paper', 'salt'], moment(0, 0, { life: 10, bossMissed: true, loss: 10 }));
@@ -276,6 +282,21 @@ describe('what you use yourself', () => {
     assert.equal(usePower(s, 'sleeve', {}, []), null);
     const later = playOn(boss, s, [], (x) => x.phase === 'playing');
     for (const id of ['sleeve', 'fingers', 'sand'] as const) assert.ok(!powerFits(later, id));
+  });
+  test('two sleeves bring two new cards, two handfuls of sand two new deals', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      const { s } = yourBid('goblin', [], seed);
+      const [a, b] = s.hands[YOU_ID]!;
+      const top = s.stock.filter((c) => c.id !== s.trump.card?.id);
+      const one = usePower(s, 'sleeve', { cardId: a!.id }, [])!;
+      const two = usePower(one, 'sleeve', { cardId: b!.id }, [], 1)!;
+      assert.deepEqual(two.hands[YOU_ID]!.slice(0, 2), [top[0], top[1]]);
+      assert.deepEqual(two.stock.slice(-2), [a, b], 'yours lie under the deck');
+      assert.equal(count(two), count(s));
+      const first = usePower(s, 'sand', {}, [])!;
+      const again = playOn(table('goblin', [], seed).boss, first, [], (x) => currentPlayerId(x) === YOU_ID);
+      assert.notDeepEqual(usePower(again, 'sand', {}, [], 1)!.hands, first.hands);
+    }
   });
   test('the Crown itself can not be swapped away', () => {
     const { s } = yourBid('goblin', ['crown', 'sleeve'], 5);
@@ -474,6 +495,14 @@ describe('a fight', () => {
     const net = (seed: number) => roadBattle(siren, { ...start, seed }, ['net', 'stone'], [round(1, 2, 0, 0), round(2, 2, 0, 0)]).blows.map((x) => x.toYou);
     const seed = Array.from({ length: 200 }, (_, i) => i).find((x) => asleep(siren, x, 1, ['net', 'stone']) === 'net' && asleep(siren, x, 2, ['net', 'stone']) === 'stone')!;
     assert.deepEqual(net(seed), [20, 0]);
+  });
+  test('Pinch of Salt and Black Cat: whoever misses the bid they play for, whatever their points say', () => {
+    const hits = (kit: Kit, result: Partial<RoundResult>) => { const r = round(1, 0, 0, 0); return roadBattle(boss, start, kit, [{ ...r, result: { ...r.result, ...result } }]).blows[0]!.deeds.map((d) => [d.id, d.hit]); };
+    // Neferu bid 1 and won nothing: −10, and +10 for a side bet that came true.
+    assert.deepEqual(hits(['salt', 'cat'], { bids: { you: 0, boss: 1 }, tricksWon: { you: 0, boss: 0 }, scoreDelta: { you: 20, boss: 0 } }), [['salt', 15], ['cat', 6]]);
+    // The hands were passed on: the boss plays for the 1 of guest1 and wins 2, guest1 for yours and wins 0, you for the boss's 0.
+    const passed = { handFrom: { you: 'boss', boss: 'guest1', guest1: 'you' }, bids: { you: 0, boss: 0, guest1: 1 }, tricksWon: { you: 0, boss: 2, guest1: 0 } };
+    assert.deepEqual(hits(['salt', 'cat'], { ...passed, scoreDelta: { you: 40, boss: 10, guest1: 20 } }), [['salt', 15], ['cat', 6]]);
   });
   test('both fall: the coin, as in the story', () => {
     const b = roadBattle(boss, { ...start, life: 20 }, [], [round(1, 4, 4, 100)]);

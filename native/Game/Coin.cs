@@ -117,7 +117,7 @@ public sealed class Coin(Draw d) {
             }
             if (light == 0) {
                 // Beside the face: where the milled edge begins there, seen from the front.
-                double ac = a * ca + b * cb, root = ac * ac - cc * (a * a + b * b - r2);
+                double ac = a * ca + b * cb, root = cc < 1e-9 ? -1 : ac * ac - cc * (a * a + b * b - r2); // (exactly from the front there is no edge to be seen)
                 if (root < 0) continue;
                 double k = (ac + front * Math.Sqrt(root)) / cc;
                 if (Math.Abs(k) > half) continue;

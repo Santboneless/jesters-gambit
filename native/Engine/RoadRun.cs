@@ -119,7 +119,7 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
             case "power": {
                 if (move.Id is not { } id || !Road.Knows(id) || !CanUse(id)) throw new RuleException("that can't be used now");
                 var choice = move.Choice(Game);
-                var game = Game.Use(id, choice, Run.Kit) ?? throw new RuleException("that can't be done");
+                var game = Game.Use(id, choice, Run.Kit, Used.Count(u => u.Id == id && u.Round == Game.Round)) ?? throw new RuleException("that can't be done");
                 next = Step(game) with { Used = [.. Used, (id, game.Round)] };
                 if (id == "spyglass") next = next with { Spied = choice.Target };
                 break;
@@ -155,8 +155,30 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         }
         return f;
     }
-    /// <summary>The score with this fight in it. What the coin and the hourglass did to a round comes as a blow of its own.</summary>
-    public RoadScore Score => new(Run.Bosses + (Battle.Won == true ? 1 : 0), Run.Score.Damage + Battle.Blows.Sum(b => b.ToBoss));
+    /// <summary>The score with this fight in it. What the coin and the hourglass did to a round comes as a blow of its own; a round that never happened hurt nobody.</summary>
+    public RoadScore Score {
+        get {
+            int[] undone = [.. Battle.Blows.Where(b => b.After == Afterwards.Undone).Select(b => b.Round)];
+            return new(Run.Bosses + (Battle.Won == true ? 1 : 0), Run.Score.Damage + Battle.Blows.Sum(b => undone.Contains(b.Round) ? 0 : b.ToBoss));
+        }
+    }
+    /// <summary>What the last round did in the end, with what the coin made of it. `Fierce`: every blow counted one and a half times.</summary>
+    public (int ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce) LastRound() {
+        var blows = Battle.Blows;
+        int round = blows[^1].Round;
+        RoadBlow[] now = [.. blows.Where(b => b.Round == round)], before = [.. blows.Where(b => b.Round < round)];
+        bool risen = before.Any(b => b.Rose && !before.Any(x => x.Round == b.Round && x.After == Afterwards.Undone));
+        var after = now[^1].After;
+        if (after == Afterwards.Undone) return (0, 0, 0, 0, [], false);
+        Deed[] deeds = [.. now.SelectMany(b => b.Deeds).Where(d => d.Id is not ("coin" or "hourglass"))];
+        int toYou = after == Afterwards.Nothing ? 0 : now.Sum(b => b.ToYou);
+        // Life that finds no room is none; how much room there is depends on what the coin said.
+        int room = Battle.Max.You - (before.Length > 0 ? before[^1].You : Math.Min(Run.Life, Battle.Max.You)) + toYou;
+        // Without a wound there is nothing to drain.
+        return (now[0].ToBoss, toYou, Math.Min(deeds.Sum(d => d.Heal), room), after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, risen || round >= Boss.FierceFrom);
+    }
+    /// <summary>How many candles are still to burn, if your life runs out.</summary>
+    public int CandlesLeft => Road.Many(Run.Kit, "candle") - Battle.Burnt;
     /// <summary>The same table with other names (another theme).</summary>
     public RoadFight Named(Player[] players) => this with { Game = Game.Named(players) };
 }
@@ -210,11 +232,16 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
             Target = Word(Part(m, "target")), Delta = Num("delta"), Suit = Word(Part(m, "suit")), Id = Word(Part(m, "id")),
         };
     }
+    /// <summary>No clock goes further (the last day a browser knows), and after it there has to be room for the next run.</summary>
+    static long? Began(JsonElement? e) => Whole(e) is { } n && n <= 8_640_000_000_000_000 ? n : null;
+    /// <summary>A run on a road that only a newer version knows (newer.ts, D-164).</summary>
+    static bool Newer(JsonElement? r) => Word(Part(r, "level")) is { } level && LevelOf(level) is null;
     static Run? RunOf(JsonElement? r) {
+        if (Newer(r)) return null;
         // Before there were four roads there was one, with ten bosses: that counts as today's medium.
         bool old = Part(r, "level") is null;
         var level = LevelOf(Word(Part(r, "level"))) ?? Difficulty.Medium;
-        if (ScoreOf(r, level) is not { } score || Whole(Part(r, "began")) is not { } began || Whole(Part(r, "seed")) is not { } seed) return null;
+        if (ScoreOf(r, level) is not { } score || Began(Part(r, "began")) is not { } began || Whole(Part(r, "seed")) is not { } seed) return null;
         if (score.Bosses >= Road.Plan(level).Bosses) { if (!old) return null; score = score with { Bosses = Road.Plan(level).Bosses - 1 }; }
         var kit = new List<string>();
         if (Part(r, "kit") is { ValueKind: JsonValueKind.Array } bag) foreach (var k in bag.EnumerateArray()) if (Word(k) is { } id && Road.Knows(id) && Road.Many(kit, id) < Road.Most(id)) kit.Add(id);
@@ -234,8 +261,34 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
             var best = new Dictionary<Difficulty, RoadScore>();
             // The best of the old road stood there by itself.
             foreach (var d in Enum.GetValues<Difficulty>()) if ((ScoreOf(Part(bests, Id(d)), d) ?? (d == Difficulty.Medium ? ScoreOf(bests, d) : null)) is { } score) best[d] = score;
-            return new(RunOf(Part(all, "run")), best, ScoreOf(last, level) is { } l && Whole(Part(last, "began")) is { } began ? (l, began, level) : null);
+            return new(RunOf(Part(all, "run")) ?? RunOf(Part(all, "waiting")), best, ScoreOf(last, level) is { } l && Began(Part(last, "began")) is { } began ? (l, began, level) : null);
         } catch (JsonException) { return Nothing; }
+    }
+    /// <summary>What is written over `there`: with everything in it that only a newer version of the game knows (D-164). A run that only that one can go on with waits until there is no other.</summary>
+    public string Over(string? there) {
+        try {
+            using var old = JsonDocument.Parse(there ?? "{}");
+            if (old.RootElement.ValueKind != JsonValueKind.Object) return Text();
+            JsonElement? all = old.RootElement;
+            var waits = new[] { Part(all, "run"), Part(all, "waiting") }.FirstOrDefault(Newer);
+            using var mine = JsonDocument.Parse(Text());
+            using var s = new MemoryStream();
+            using (var j = new Utf8JsonWriter(s)) {
+                j.WriteStartObject();
+                foreach (var p in mine.RootElement.EnumerateObject()) {
+                    if (p.Name != "best") { p.WriteTo(j); continue; }
+                    j.WriteStartObject("best");
+                    foreach (var b in p.Value.EnumerateObject()) b.WriteTo(j);
+                    // (The best of the one old road stood where the four are now.)
+                    if (Part(all, "best") is { ValueKind: JsonValueKind.Object } bests) foreach (var b in bests.EnumerateObject()) if (LevelOf(b.Name) is null && b.Name is not ("bosses" or "damage")) b.WriteTo(j);
+                    j.WriteEndObject();
+                }
+                foreach (var p in old.RootElement.EnumerateObject()) if (p.Name is not ("run" or "best" or "last" or "waiting")) p.WriteTo(j);
+                if (waits is { } w) { j.WritePropertyName("waiting"); w.WriteTo(j); }
+                j.WriteEndObject();
+            }
+            return Encoding.UTF8.GetString(s.ToArray());
+        } catch (JsonException) { return Text(); }
     }
     /// <summary>The same as JSON.stringify makes of it in the browser version.</summary>
     public string Text() {

@@ -16,12 +16,12 @@ import { NOTHING, battleOf, bossOf, canUse, choose, choosing, lengthOf, nextStep
 import type { Fight, RoadMove, Run } from '../../apps/web/src/road.ts';
 
 export type Player = { level: BotLevel; knows: boolean; wise?: boolean };
-type Plan = { player: Player; road?: RoadLevel; /** Carried from the start, and nothing found on the way. */ only?: KeepsakeId[] };
+export type Plan = { player: Player; road?: RoadLevel; /** Carried from the start, and nothing found on the way. */ only?: KeepsakeId[] };
 /** What a wise bot thinks they are worth: bosses more than without any (`each`, docs/BALANCE.md §9). The next one of a kind a little less. */
 const TASTE: Partial<Record<KeepsakeId, number>> = {
   umbrella: 1.1, slippers: 1, coat: 1, purse: 0.8, beads: 0.9, basket: 0.8, hedgehog: 0.7, soup: 0.8, herbs: 0.7, salt: 0.6, cat: 0.6, bear: 0.6, plates: 0.6, magpie: 0.6, heart: 0.6, stone: 0.5, crown: 1.6, steady: 1.5, candle: 1.3, thumb: 1.2, bridge: 1, shell: 1, hourglass: 0.8, fingers: 0.6, vane: 0.6,
 };
-const taste = (run: Run, id: KeepsakeId) => (TASTE[id] ?? 0.4) * 0.9 ** howMany(run.kit, id);
+export const taste = (run: Run, id: KeepsakeId) => (TASTE[id] ?? 0.4) * 0.9 ** howMany(run.kit, id);
 
 /** What a bid and its tricks are worth with these keepsakes, more than by the points alone. */
 function extra(f: Fight): NonNullable<Persona['extra']> {
@@ -53,10 +53,11 @@ function worthOfBids(view: PlayerView, rng: () => number, bid?: number): number[
   return [all[mid - 1] ?? -Infinity, all[mid]!, all[mid + 1] ?? -Infinity];
 }
 
-function move(f: Fight, p: Player): RoadMove {
+/** What such a player does now. (The robot in e2e/robot/ plays by it too.) */
+export function move(f: Fight, p: Player): RoadMove {
   const { game } = f;
-  const cards = game.hands[YOU_ID]!;
   const view = roadView(getPlayerView(game, YOU_ID), game, f.run.kit, f.spied);
+  const cards = view.hand; // (not the face-down ones)
   const rng = createRng(roundSeed(f.run.seed + f.run.bosses, f.run.steps));
   if (game.phase === 'bidding') {
     if (canUse(f, 'spyglass')) return { type: 'power', id: 'spyglass', target: 'boss' };
@@ -82,8 +83,8 @@ function move(f: Fight, p: Player): RoadMove {
   return chooseBotMove(view, p.level, { rng, seen: cardsPlayedThisRound(game), persona })!;
 }
 
-/** One run to its end. `clicks`: your moves. */
-export function play(plan: Plan, seed: number) {
+/** One run to its end. `clicks`: your moves. `look`: sees every fight after every step (achievements.ts). */
+export function play(plan: Plan, seed: number, look?: (f: Fight) => void) {
   const dice = createRng(roundSeed(seed, 77));
   const road = plan.road ?? 'medium';
   let run: Run = startRun(NOTHING, 1, seed, road);
@@ -103,6 +104,7 @@ export function play(plan: Plan, seed: number) {
     fights++;
     for (let n = 0; ; n++) {
       if (n > 3000) throw new Error(`run ${seed} does not end`);
+      look?.(f);
       const b = battleOf(f);
       if (b.winner) break;
       const bad = b.blows.at(-1);

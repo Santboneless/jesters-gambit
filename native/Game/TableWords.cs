@@ -263,29 +263,42 @@ public sealed partial class Table {
     void Popup() {
         if (tip is not { } t) return;
         if (pinned && ui.Clicked && !ui.Hover(t.Id)) { (pinned, tip) = (false, null); return; }
-        const float col = 440, size = 17;
-        float Tall(Tip x) => 26 + x.Points.Sum(p => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4) + 10;
-        float all = t.Tips.Sum(Tall), room = d.H - t.Y - 60;
-        int cols = all > room ? 2 : 1;
-        var split = new List<Tip>[cols];
-        for (int i = 0; i < cols; i++) split[i] = [];
-        float used = 0;
-        foreach (var x in t.Tips) { split[cols == 2 && used + Tall(x) / 2 > all / 2 ? 1 : 0].Add(x); used += Tall(x); }
-        float h = split.Max(s => s.Sum(Tall)) + 24, w = cols * col + (cols + 1) * 20, left = Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24);
-        var b = new Box(left, t.Y, w, h);
-        d.Sheet(b, Light, 3, 4);
-        for (int i = 0; i < cols; i++) {
-            float x = b.X + 20 + i * (col + 20), y = b.Y + 14;
-            foreach (var one in split[i]) {
-                d.Text(one.Title, x, y + 11, 20, Crimson);
-                y += 26;
-                foreach (var p in one.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(Theme.Say(p), x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
-                y += 10;
+        // In one column, in two, or in three; a long list (what you carry on the Road) may go on in the next one.
+        float room = d.H - t.Y - 60, col = 440, size = 17, high = 0;
+        int cols = 1;
+        List<(string? Title, string[] Points, float H)> bits = [];
+        foreach (var (n, w0, s0) in ((int, float, float)[])[(1, 440, 17), (2, 440, 17), (3, 405, 17), (3, 405, 15.5f), (3, 405, 14)]) {
+            (cols, col, size) = (n, w0, s0);
+            float Tall(string p) => d.Height(Theme.Say(p), size, col - 22, 1.25f) + 4;
+            bits = [.. t.Tips.SelectMany(x => x.Points.Length > 6 ? x.Points.Select((p, i) => (i == 0 ? x.Title : null, (string[])[p], (i == 0 ? 26 : 0) + Tall(p) + (i == x.Points.Length - 1 ? 10 : 0))) : [((string?)x.Title, x.Points, 26 + x.Points.Sum(Tall) + 10)])];
+            float all = bits.Sum(b => b.H);
+            for (high = Math.Max(all / cols, bits.Max(b => b.H)); Fill(null) > cols; high += 6) { }
+            if (high <= room) break;
+        }
+        float w = cols * col + (cols + 1) * 20, left = Math.Clamp(t.Cx - w / 2, 24, d.W - w - 24);
+        d.Sheet(new(left, t.Y, w, high + 24), Light, 3, 4);
+        Fill((i, y, bit) => {
+            float x = left + 20 + i * (col + 20);
+            y += t.Y + 14;
+            if (bit.Title is not null) { d.Text(bit.Title, x, y + 11, 20, Crimson); y += 26; }
+            foreach (var p in bit.Points) { d.Fill(x + 7, y + 8, 5, 5, Ink); y += d.Para(Theme.Say(p), x + 22, y, col - 22, size, Ink, 1.25f) + 4; }
+        });
+        // One after the other, down to `high` and on in the next column; how many columns that takes.
+        int Fill(Action<int, float, (string? Title, string[] Points, float H)>? draw) {
+            int c = 0;
+            float y = 0;
+            foreach (var bit in bits) {
+                if (y > 0 && y + bit.H > high + .5f) (c, y) = (c + 1, 0);
+                draw?.Invoke(c, y, bit);
+                y += bit.H;
             }
+            return c + 1;
         }
     }
 
     // ---- results --------------------------------------------------------------------------------------
+    /// <summary>Where the sign over the results stands: what a boss says makes room for it.</summary>
+    public Box Ribbon { get; private set; }
     void Summary() {
         var last = g.History[^1];
         bool over = Over;
@@ -311,11 +324,11 @@ public sealed partial class Table {
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         var notes = new List<string>();
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 34, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(780, wide.Sum() + 80);
+        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 34, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
-        rest += Extras(w - 60, bottom - top - 6 - rest - 27 * order.Length);
+        rest += Extras(w - 60, bottom - top - 6 - rest - (last.Chaos is null ? 27 : 35) * order.Length); // (after chaos every row has two lines)
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / order.Length), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
@@ -326,6 +339,7 @@ public sealed partial class Table {
         d.Parchment(b);
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
+        Ribbon = ribbon;
         d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : mine is { Made: true } ? "#2f6b2f" : Wood);
         if (mine is { Made: true } && partied != g.Round && now - scoresAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
         d.Text(head, b.Cx, ribbon.Y + 36, 36, Cream, .5f);

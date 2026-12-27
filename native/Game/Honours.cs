@@ -1,7 +1,7 @@
-// The achievements on the screen (achievements.tsx, D-131), the card backs they bring (covers.ts, D-133), the days in a row
+// The achievements on the screen (achievements.tsx, D-131), the card backs and tablecloths they bring (covers.ts, D-133), the days in a row
 // (D-130) and the trick that decided a game (replay.tsx, D-136). What they are, and when somebody has one, is decided in the
-// engine (Achievements.cs, Streak.cs, TurningPoint.cs); here they are kept in the save file and shown. The signs and the backs
-// are the browser's, taken over by tools/badges.mjs.
+// engine (Achievements.cs, Streak.cs, TurningPoint.cs); here they are kept in the save file and shown. The signs, the backs
+// and the cloths are the browser's, taken over by tools/badges.mjs and tools/cloths.mjs.
 using System.IO.Compression;
 using System.Text.Json;
 
@@ -16,9 +16,11 @@ public sealed record News(string[] Ids, Earnable[] Covers) {
 }
 
 public static class Honours {
-    const string Key = "jg-achievements", BackKey = "jg-back", OldDays = "jg-daily", OldRun = "jg-bossrun";
-    /// <summary>The backs there are. (The browser also has tablecloths: the room of this version is painted beforehand.)</summary>
-    public static readonly Earnable[] Backs = [.. Achieved.Covers.Where(c => c.Kind == "back")];
+    const string Key = "jg-achievements", OldDays = "jg-daily", OldRun = "jg-bossrun";
+    /// <summary>The card backs and the tablecloths there are.</summary>
+    public static readonly Earnable[] Backs = [.. Achieved.Covers.Where(c => c.Kind == "back")], Cloths = [.. Achieved.Covers.Where(c => c.Kind == "cloth")];
+    /// <summary>"card back", "tablecloth"</summary>
+    internal static string KindName(Earnable c) => c.Kind == "back" ? "card back" : "tablecloth";
 
     // ---- what is saved elsewhere ----------------------------------------------------------------------
     static JsonElement? Part(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
@@ -77,8 +79,8 @@ public static class Honours {
         if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text();
         return after;
     }
-    /// <summary>At the start: what is yours already, and the card back you chose last time.</summary>
-    public static void Start(App app) { Load(app); app.Draw.OwnBack = Chosen(app); }
+    /// <summary>At the start: what is yours already, and the card back and the cloth you chose last time.</summary>
+    public static void Start(App app) { Load(app); app.Draw.OwnBack = Chosen(app, "back"); cloth = Chosen(app, "cloth"); }
 
     /// <summary>Looks at a table, as often as you like: what it proves is written down, and what is new is said in a moment that suits.</summary>
     public static void Look(App app, TableSeen seen) => Look(app, seen.Id, a => a.Witness(seen, Past(app)));
@@ -93,15 +95,24 @@ public static class Honours {
     /// <summary>What this game has brought. `beaten`: a boss of the story that fell in it for the first time.</summary>
     public static News Of(App app, string game, string? beaten = null) {
         var ids = Achieved.Read(app.Save[Key]).Ids(game);
-        return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Where(c => c.Kind == "back")]);
+        return new(ids, Achieved.CoversFor(ids, beaten is null ? [] : [beaten]));
     }
 
-    // ---- card backs -----------------------------------------------------------------------------------
-    static string[] Beaten(App app) => [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)];
-    public static bool Yours(App app, Earnable c) => c.Boss is { } b ? app.Save.Story[b].Beaten : Load(app).Has(c.Achievement!);
-    /// <summary>The back that is chosen; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more).</summary>
-    public static string? Chosen(App app) => app.Save[BackKey] is { } id && Achieved.CoversFor(Load(app).Ids(), Beaten(app)).Any(c => c.Kind == "back" && c.Id == id) ? id : null;
-    public static void Choose(App app, string? id) { app.Save[BackKey] = id; app.Draw.OwnBack = Chosen(app); }
+    // ---- card backs and tablecloths -------------------------------------------------------------------
+    static (double At, HashSet<string> Ids)? earned;
+    /// <summary>The ids of those that this player has earned. Nothing is written down when one is: it is yours as long as the achievement or the beaten boss is there.</summary>
+    static HashSet<string> Earned(App app) {
+        if (earned is { } e && app.Ui.Now - e.At is >= 0 and < 500) return e.Ids; // asked in every picture
+        var ids = Achieved.CoversFor(Load(app).Ids(), [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)]).Select(c => c.Id).ToHashSet();
+        earned = (app.Ui.Now, ids);
+        return ids;
+    }
+    /// <summary>What is chosen; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more). `kind`: "back" or "cloth", as in the browser's keys.</summary>
+    public static string? Chosen(App app, string kind) => app.Save[$"jg-{kind}"] is { } id && Earned(app).Contains(id) && Achieved.Covers.Any(c => c.Kind == kind && c.Id == id) ? id : null;
+    public static void Choose(App app, string kind, string? id) {
+        app.Save[$"jg-{kind}"] = id;
+        if (kind == "back") app.Draw.OwnBack = Chosen(app, kind); else cloth = Chosen(app, kind);
+    }
     /// <summary>What earns it, in one sentence. A boss you haven't met has no name yet, as on the story page.</summary>
     static string HowTo(App app, Earnable c) => c.Achievement is { } a ? Theme.Say(Achieved.Of(a).How) : Open(app.Save, c.Boss!) ? $"Beat {Theme.Dress(Bosses.ById(c.Boss!)).Name} in story mode." : $"Beat boss {Bosses.All.ToList().FindIndex(b => b.Id == c.Boss) + 1} of story mode.";
 
@@ -112,34 +123,83 @@ public static class Honours {
     }
 
     static string? pointed;
-    public const float PickerHeight = 164;
-    /// <summary>Under the themes: the backs, yours to choose and the others with what earns them. Below them the words for the one you point at, or else for the one that is chosen.</summary>
+    static bool cloths;
+    public const float PickerHeight = 172;
+    /// <summary>Under the themes: the card backs or the tablecloths, yours to choose and the others with what earns them. Below them the words for the one you point at, or else for the one that is chosen.</summary>
     public static void Pick(App app, Box b) {
         var (d, ui) = (app.Draw, app.Ui);
-        d.Text("Card back", b.X, b.Y + 12, 22, Ink);
-        var chosen = Chosen(app);
+        float at = b.X;
+        foreach (var (key, label, on) in ((string, string, bool)[])[("covers:back", "Card back", !cloths), ("covers:cloth", "Tablecloth", cloths)]) {
+            float tab = d.Width(label, 18) + 28;
+            if (ui.Button(key, new(at, b.Y, tab, 28), on ? "" : label, Desktop.Look.Paper, size: 18, inside: !on ? null : (q, _) => { d.Fill(q.Grow(-3), "#24549c"); d.Text(label, q.Cx, q.Cy, 18, "#fff8e6", .5f); })) app.Then(() => (cloths, pointed) = (key == "covers:cloth", null));
+            at += tab + 7;
+        }
+        string kind = cloths ? "cloth" : "back";
+        var list = cloths ? Cloths : Backs;
+        var chosen = Chosen(app, kind);
         string? about = null;
-        (string? Id, string Name, Earnable? Cover)[] all = [(null, "The theme's own", null), .. Backs.Select(c => ((string?)c.Id, c.Name, (Earnable?)c))];
+        (string? Id, string Name, Earnable? Cover)[] all = [(null, "The theme's own", null), .. list.Select(c => ((string?)c.Id, c.Name, (Earnable?)c))];
         const float gap = 9;
         float w = (b.W - gap * (all.Length - 1)) / all.Length;
         for (int i = 0; i < all.Length; i++) {
             var (id, name, cover) = all[i];
-            var q = new Box(b.X + i * (w + gap), b.Y + 30, w, 104);
-            var key = $"back:{id ?? "own"}";
-            bool yours = cover is null || Yours(app, cover), on = chosen == id;
-            if (ui.Hit(key, q)) { if (yours && !on) app.Then(() => { Choose(app, id); app.Sound.Play("page"); }); pointed = key; }
+            var q = new Box(b.X + i * (w + gap), b.Y + 40, w, 104);
+            var key = $"{kind}:{id ?? "own"}";
+            bool yours = cover is null || Earned(app).Contains(cover.Id), on = chosen == id;
+            if (ui.Hit(key, q)) { if (yours && !on) app.Then(() => { Choose(app, kind, id); app.Sound.Play("page"); }); pointed = key; }
             bool here = ui.Hover(key) || ui.Marked(key);
             if (on) { d.Fill(q.Grow(3) with { H = q.H + 10 }, Ink); d.Fill(q.Grow(3), Gold); }
             d.Sheet(q, here && yours ? "#fffaf0" : yours ? Light : Paper, 3, 0, on ? Ink : Edge);
-            d.BackAs(id, q.Cx, q.Y + 43, .31f, yours ? 1 : .35);
+            Sample(d, kind, id, q.Cx, q.Y + 43, .31f, yours ? 1 : .35);
             if (!yours) Lock(d, q.Cx, q.Y + 43);
             d.Text(name, q.Cx, q.B - 15, d.Fit(name, w - 10, 17), yours ? Ink : Muted, .5f);
             ui.Mark(key, q);
-            if (here || (about is null && pointed == key && !ui.Keyboard)) about = cover is null ? "The card back that goes with the theme." : yours ? $"Yours: {HowTo(app, cover)}" : HowTo(app, cover);
+            if (here || (about is null && pointed == key && !ui.Keyboard)) about = cover is null ? $"The {(cloths ? "tablecloth" : "card back")} that goes with the theme." : yours ? $"Yours: {HowTo(app, cover)}" : HowTo(app, cover);
         }
-        about ??= chosen is null ? "Good play brings others. Point at one to see how." : $"Yours: {HowTo(app, Backs.First(c => c.Id == chosen))}";
-        d.Text(about, b.Cx, b.Y + 151, d.Fit(about, b.W, 18), Muted, .5f);
+        about ??= chosen is null ? "Good play brings others. Point at one to see how." : $"Yours: {HowTo(app, list.First(c => c.Id == chosen))}";
+        d.Text(about, b.Cx, b.Y + 160, d.Fit(about, b.W, 18), Muted, .5f);
     }
+    /// <summary>A card with this back, or a small piece of a table with this cloth, as high as the card. `id` null: the theme's own.</summary>
+    internal static void Sample(Draw d, string kind, string? id, float cx, float cy, float z, double a) {
+        if (kind == "back") { d.BackAs(id, cx, cy, z, a, z < .2f ? 0 : 6); return; }
+        float h = CardH * z * .86f;
+        var b = Box.Mid(cx, cy, h * 52 / 35, h);
+        using var _ = d.With((float)a);
+        d.Fill(b.Grow(z < .2f ? 1 : 2), Ink);
+        if (Laid(id ?? "own") is { } name) d.Put(d.Pic(name), b);
+    }
+
+    // The cloths are painted by tools/cloths.mjs for every room there is, a file for each theme, because its lamps shine on them.
+    static string? cloth;
+    static (string Look, byte[] File, Dictionary<string, (int W, int H, int At, int Length)> Index)? linen;
+    static readonly HashSet<string> laid = [];
+    /// <summary>A picture of that file, unpacked when it is first wanted; its name, or null if there is none.</summary>
+    static string? Laid(string what) {
+        var look = Theme.Worn;
+        var name = $"cloth/{look}/{what}";
+        if (laid.Contains(name)) return name;
+        if (linen?.Look != look) {
+            var file = look == Theme.Old ? "cloths.bin" : $"cloths-{look}.bin";
+            if (typeof(Art).Assembly.GetManifestResourceInfo(file) is null) return null; // a theme that has none yet
+            var raw = Art.Resource(file);
+            int head = BitConverter.ToInt32(raw);
+            using var doc = JsonDocument.Parse(raw.AsMemory(4, head));
+            linen = (look, raw, doc.RootElement.EnumerateObject().ToDictionary(e => e.Name, e => (e.Value[0].GetInt32(), e.Value[1].GetInt32(), 4 + head + e.Value[2].GetInt32(), e.Value[3].GetInt32())));
+        }
+        if (!linen!.Value.Index.TryGetValue(what, out var p)) return null;
+        using var z = new ZLibStream(new MemoryStream(linen.Value.File, p.At, p.Length), CompressionMode.Decompress);
+        using var read = new BinaryReader(z);
+        var colours = new int[read.ReadUInt16()];
+        for (int i = 0; i < colours.Length; i++) colours[i] = read.ReadInt32();
+        var px = new int[p.W * p.H];
+        for (int i = 0; i < px.Length; i++) px[i] = colours[read.ReadByte()];
+        Art.Add(name, new(p.W, p.H, px));
+        laid.Add(name);
+        return name;
+    }
+    /// <summary>The cloth that was chosen, laid over the room's own table. `room`: its picture ("room/1366x768b"), and where it is.</summary>
+    public static void Cloth(Draw d, string room, Box b) { if (cloth is { } id && Laid($"{id}/{room["room/".Length..]}") is { } name) d.Put(d.Pic(name), b); }
+
     /// <summary>A small padlock: not yours yet.</summary>
     static void Lock(Draw d, float cx, float cy) {
         d.Frame(new(cx - 8, cy - 15, 16, 16), 4, Ink);
@@ -205,7 +265,8 @@ public static class Honours {
         if (!may || app.Ui.Top > 0) { if (note is { } n) note = n with { Since = Math.Max(n.Since, now - NoteMs + 1500) }; return; }
         if (note is null && waiting.Count == 0) return;
         var a = Achieved.Of(note?.Id ?? waiting.Peek());
-        float text = NoteW - 66, h = 38 + Math.Max(38, d.Height(a.Name, 19, text, 1.1f)) + 8;
+        var with = Achieved.Covers.FirstOrDefault(c => c.Achievement == a.Id) is { } c ? $"with a {KindName(c)}" : null;
+        float text = NoteW - 66, tall = d.Height(a.Name, 19, text, 1.1f) + (with is null ? 0 : 18), h = 38 + Math.Max(38, tall) + 8;
         Box At(bool left) => new(left ? 22 : d.W - 22 - NoteW, d.H - 24 - h, NoteW, h);
         bool Free(Box b) => !app.Ui.Things.Select(t => t.B).Concat(parts?.Select(p => p.B) ?? []).Any(t => Math.Min(t.R, b.R) - Math.Max(t.X, b.X) > -6 && Math.Min(t.B, b.B) - Math.Max(t.Y, b.Y) > -6);
         bool left = note?.Left ?? true;
@@ -220,8 +281,9 @@ public static class Honours {
         d.Text("New achievement", b.X + 14, b.Y + 18, 15, Crimson);
         d.Fill(b.X + 12, b.Y + 30, b.W - 24, 2, Edge);
         Sign(d, a.Id, new(b.X + 12, b.Y + 39, 36, 36));
-        float tall = d.Height(a.Name, 19, text, 1.1f);
-        d.Para(a.Name, b.X + 56, b.Y + 39 + Math.Max(0, (36 - tall) / 2), text, 19, Ink, 1.1f);
+        float y = b.Y + 39 + Math.Max(0, (36 - tall) / 2);
+        y += d.Para(a.Name, b.X + 56, y, text, 19, Ink, 1.1f);
+        if (with is not null) d.Text(with, b.X + 56, y + 9, 15, Muted);
     }
     static void Again(string id) { string[] rest = [id, .. waiting]; waiting.Clear(); foreach (var x in rest) waiting.Enqueue(x); }
 
@@ -251,7 +313,7 @@ public static class Honours {
             y += h;
             if (news.Ids.Length > Shown) Line($"and {news.Ids.Length - Shown} more, on the page Achievements", 16, Muted, 22);
         }
-        if (news.Covers.Length > 0) Line($"New under Theme: {string.Join(", ", news.Covers.Select(c => $"card back {{b “{c.Name}”}}"))}", 17, Ink, 24);
+        if (news.Covers.Length > 0) Line($"New in the Settings: {string.Join(", ", news.Covers.Select(c => $"{KindName(c)} {{b “{c.Name}”}}"))}", 17, Ink, 24);
         return y + 6 - top;
     }
 }
@@ -272,9 +334,9 @@ public sealed class HonoursPage : Page {
         float cw = D.Width(count, 20) + 24;
         D.Sheet(new(left + w + 16, Top - 1, cw, 32), have == all ? Gold : Light, 2, 0);
         D.Text(count, left + w + 28, Top + 15, 20, Ink);
-        var lead = "What good, brave or funny play can bring. Some bring a card back as well.";
+        var lead = "What good, brave or funny play can bring. Some bring a card back or a tablecloth as well.";
         D.Text(lead, left, Top + 50, 19, Muted);
-        Press("covers", new(right - 150, Top - 4, 150, 44), "Card backs", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
+        Press("covers", new(right - 190, Top - 4, 190, 44), "Backs and cloths", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
 
         var view = new Box(left, Top + 72, right - left, Bottom - 58 - (Top + 72));
         const int across = 3;
@@ -336,11 +398,14 @@ public sealed class HonoursPage : Page {
             at += 18;
             if (way is { Left: { Length: > 0 } left, Done: > 0 }) { var still = $"Still to play: {string.Join(", ", left)}"; at += draw ? D.Para(still, tx, at, tw, 15, Muted, 1.16f) : D.Height(still, 15, tw, 1.16f); }
         }
-        if (Honours.Backs.FirstOrDefault(c => c.Achievement == a.Id) is { } back) {
+        if (Achieved.Covers.FirstOrDefault(c => c.Achievement == a.Id) is { } cover) {
             at += 4;
             if (draw) {
-                D.BackAs(back.Id, tx + 11, at + 15, .14f, yours ? 1 : .4, 0);
-                D.Text(yours ? $"Brought you the card back “{back.Name}”" : $"Brings a card back", tx + 30, at + 15, D.Fit($"Brought you the card back “{back.Name}”", tw - 30, 15.5f), yours ? Crimson : Muted);
+                bool cloth = cover.Kind == "cloth";
+                Honours.Sample(D, cover.Kind, cover.Id, tx + (cloth ? 21 : 11), at + 15, .14f, yours ? 1 : .4);
+                float from = cloth ? 50 : 30;
+                var words = yours ? $"Brought you the {Honours.KindName(cover)} “{cover.Name}”" : $"Brings a {Honours.KindName(cover)}";
+                D.Text(words, tx + from, at + 15, D.Fit(words, tw - from, 15.5f), yours ? Crimson : Muted);
             }
             at += 32;
         }

@@ -10,7 +10,7 @@ using static Draw;
 public static partial class RoadWay {
     const string Key = "jg-road", LevelKey = "jg-road-level";
     public static Runs Load(App app) => Runs.Read(app.Save[Key]);
-    public static void Keep(App app, Runs runs) => app.Save[Key] = runs.Text();
+    public static void Keep(App app, Runs runs) => app.Save[Key] = runs.Over(app.Save[Key]);
     /// <summary>The road chosen last on the first page.</summary>
     public static Difficulty? Chosen(App app) => Enum.TryParse<Difficulty>(app.Save[LevelKey], true, out var d) && Enum.IsDefined(d) ? d : null;
     public static void Choose(App app, Difficulty d) => app.Save[LevelKey] = d.ToString().ToLowerInvariant();
@@ -31,9 +31,11 @@ public static partial class RoadWay {
     /// <summary>As this theme plays it. Its fire starts in another round here than in the story.</summary>
     public static Boss Dressed(Boss b) {
         var c = Theme.Dress(b);
-        return b.FierceFrom is not { } from ? c : c with { Twists = [.. c.Twists.Select(t => t with { Text = FromRound().Replace(t.Text, $"From round {from}") })] };
+        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
+        return c with { Twists = [.. c.Twists.Select(t => t with { Text = Here(t.Text) })] };
     }
     [GeneratedRegex(@"From round \d+")] private static partial Regex FromRound();
+    [GeneratedRegex(@"costs you [\d.]+ life")] private static partial Regex CostsYou();
     /// <summary>The further down the road, the harder they hit.</summary>
     public static string? Harder(Boss b) => b.Might > 1 ? $"This far down the road, what {b.Name} scores costs you {b.Might.ToString(CultureInfo.InvariantCulture)} times as much life." : null;
     /// <summary>For the boss's page: what both have, and what it is about.</summary>
@@ -148,11 +150,12 @@ public sealed class RoadStart(App app) : RoadPage(app) {
             })) RoadWay.Choose(App, level = l);
         }
         y += 104;
-        D.Para($"{about[(int)level]}{(saved.Best.TryGetValue(level, out var best) ? $" Your best: {{b {best.Text(level)}}}." : "")}", X, y, Full, 21, Ink, 1.1f);
+        D.Para(about[(int)level], X, y, Full, D.Fit(about[(int)level], Full, 21), Ink, 1.1f);
 
         // All there is to find; beside it what it is about, or the one that is pointed at.
         y += 40;
         D.Text("What there is to find", X, y + 10, 20, Muted);
+        if (saved.Best.TryGetValue(level, out var best)) D.Text("Your best: ", X + Full - D.Text($"{best.Text(level)}", X + Full, y + 10, 20, Crimson, 1), y + 10, 20, Muted, 1);
         y += 28;
         const int across = 9;
         float end = Bottom - 62, size = Math.Min((end - y - 4 * 8) / 5, 56), tiles = across * (size + 8) - 8;

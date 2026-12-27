@@ -521,7 +521,7 @@
     "twists": [
      {
       "title": "Oil",
-      "text": "There is oil all over the cards: the deck has a fifth colour, black. It can be trump, like any other."
+      "text": "There is oil all over the cards: the deck has a fifth colour, Onyx, which is black. It can be trump, like any other."
      }
     ],
     "bystanders": [
@@ -608,6 +608,7 @@
       "text": "In every round he pulls one of your keepsakes out of your bag. You get it back when the round is over."
      }
     ],
+    "slept": "was stuck to him in this round",
     "bystanders": [
      "Surgeon Silas",
      "Marksman Maud"

@@ -527,7 +527,7 @@
      "id": "extreme",
      "name": "Sealed Fate",
      "title": "Sealed Fate",
-     "lessons": [],
+     "lessons": ["extreme","extreme-2"],
      "blocks": [
       {
        "p": "A {b different game} for 3 to 5 players. Play it against bots: {b Sealed Fate} on the Solo page. You predict how many tricks you win {b and in which colours}, and the {b fewest penalty points} win."

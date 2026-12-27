@@ -15,7 +15,7 @@ public static class Costumes {
     /// <summary>The boss as this theme plays it, with its life and wits as they are now; a theme without costumes has the engine's own names.</summary>
     public static Boss Dress(this Boss b, string look) {
         if (!worn.TryGetValue((look, b.Id), out var c)) worn[(look, b.Id)] = c = Made(look, Bosses.ById(b.Id));
-        return b with { Name = c.Name, Title = c.Title, Strategy = c.Strategy, Twists = c.Twists, Heads = c.Heads, HeadTag = c.HeadTag, Bystanders = c.Bystanders, Lines = c.Lines, Rise = c.Rise, She = c.She };
+        return b with { Name = c.Name, Title = c.Title, Strategy = c.Strategy, Twists = c.Twists, Heads = c.Heads, HeadTag = c.HeadTag, Slept = c.Slept, Bystanders = c.Bystanders, Lines = c.Lines, Rise = c.Rise, She = c.She };
     }
     /// <summary>The head of the story page, before and after the nine are beaten; null: this theme leaves it as it is.</summary>
     public static string? Story(string look, bool after) => all.Value.TryGetProperty(look, out var t) ? t.GetProperty("story").GetProperty(after ? "after" : "before").GetString() : null;
@@ -24,7 +24,7 @@ public static class Costumes {
         if (look == "medieval" || !all.Value.TryGetProperty(look, out var t) || !t.GetProperty("bosses").TryGetProperty(b.Id, out var c)) return b;
         string Str(string n, string otherwise) => c.TryGetProperty(n, out var v) ? v.GetString()! : otherwise;
         return b with {
-            Name = Str("name", b.Name), Title = Str("title", b.Title), Strategy = Str("strategy", b.Strategy), HeadTag = Str("headTag", b.HeadTag),
+            Name = Str("name", b.Name), Title = Str("title", b.Title), Strategy = Str("strategy", b.Strategy), HeadTag = Str("headTag", b.HeadTag), Slept = Str("slept", b.Slept),
             Twists = c.TryGetProperty("twists", out var twists) ? Bosses.TwistsOf(twists) : b.Twists, Heads = c.TryGetProperty("heads", out var h) ? Bosses.Words(h) : b.Heads,
             Bystanders = c.TryGetProperty("bystanders", out var g) ? Bosses.Words(g) : b.Bystanders, Lines = c.TryGetProperty("lines", out var l) ? Bosses.LinesOf(l) : b.Lines,
             Rise = c.TryGetProperty("rise", out var rise) ? rise.GetString() : null, She = c.TryGetProperty("she", out var she) && she.GetBoolean(),
