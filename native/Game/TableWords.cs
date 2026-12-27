@@ -495,7 +495,7 @@ public sealed partial class Table {
     /// <summary>To the main menu, after a question while the game goes on; a lesson leads back to where it was started.</summary>
     void Leave() { if (tutor is null) Open(Over ? Menu.None : Menu.Leave, net is null ? app.Home : net.Leave); else tutor.Close(); }
     /// <summary>To the Settings, or to the keys there, and back to this table.</summary>
-    void Set(bool keys = false) { Open(Menu.None); app.Go(new SettingsPage(app, this, Return, keys)); }
+    void Set(bool keys = false) { (menu, pinned, tip) = (Menu.None, false, null); app.Go(new SettingsPage(app, this, Return, keys)); }
     void Menus() {
         if (menu == Menu.None) { if (deal is { Reading: true }) deal.Read(g); return; }
         using var _ = ui.Layer();
