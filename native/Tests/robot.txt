@@ -70,6 +70,7 @@ shot 8-controller-setup
 pad right
 until story
 pad d-right
+pad d-right
 pad bottom
 until start
 # Held while the next screen comes up: it presses nothing there.
