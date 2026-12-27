@@ -47,8 +47,11 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
       return pressed.focus({ preventScroll: true });
     }
     top.current?.focus({ preventScroll: true });
-    if (page === 'start') window.scrollTo({ top: 0 });
-    else jump(page);
+    if (page === 'start') { window.scrollTo({ top: 0 }); return; } // (never `return scrollTo()`: new browsers give back a promise, and React would call it)
+    jump(page);
+    // Coming from a table, which doesn't scroll, Safari stood at the top again a moment later.
+    let frame = requestAnimationFrame(() => { frame = requestAnimationFrame(() => jump(page)); });
+    return () => cancelAnimationFrame(frame);
   }, [lesson]); // eslint-disable-line react-hooks/exhaustive-deps
   const start = (id: string) => {
     play('page');

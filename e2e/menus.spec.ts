@@ -92,7 +92,7 @@ test('Settings: the same size on every page, and what is changed is kept', async
   await settings(page).getByRole('radio', { name: 'As this device says' }).click();
   expect([await calm(), await saved(page, 'jg-motion')]).toEqual([false, null]);
   await page.emulateMedia({ reducedMotion: 'reduce' });
-  expect(await calm()).toBe(true);
+  await expect.poll(calm).toBe(true); // Firefox and WebKit tell the page a moment later
 });
 
 test('Settings during a game: it goes on where it was, and nothing of it is changed', { tag: '@quick' }, async ({ browser }) => {
