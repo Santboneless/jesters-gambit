@@ -150,11 +150,12 @@ public sealed class RoadStart(App app) : RoadPage(app) {
             })) RoadWay.Choose(App, level = l);
         }
         y += 104;
-        D.Para($"{about[(int)level]}{(saved.Best.TryGetValue(level, out var best) ? $" Your best: {{b {best.Text(level)}}}." : "")}", X, y, Full, 21, Ink, 1.1f);
+        D.Para(about[(int)level], X, y, Full, D.Fit(about[(int)level], Full, 21), Ink, 1.1f);
 
         // All there is to find; beside it what it is about, or the one that is pointed at.
         y += 40;
         D.Text("What there is to find", X, y + 10, 20, Muted);
+        if (saved.Best.TryGetValue(level, out var best)) D.Text("Your best: ", X + Full - D.Text($"{best.Text(level)}", X + Full, y + 10, 20, Crimson, 1), y + 10, 20, Muted, 1);
         y += 28;
         const int across = 9;
         float end = Bottom - 62, size = Math.Min((end - y - 4 * 8) / 5, 56), tiles = across * (size + 8) - 8;

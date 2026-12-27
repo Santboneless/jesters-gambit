@@ -328,7 +328,7 @@ public sealed partial class Table {
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
-        rest += Extras(w - 60, bottom - top - 6 - rest - 27 * order.Length);
+        rest += Extras(w - 60, bottom - top - 6 - rest - (last.Chaos is null ? 27 : 35) * order.Length); // (after chaos every row has two lines)
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / order.Length), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);

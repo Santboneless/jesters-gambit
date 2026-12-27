@@ -57,7 +57,7 @@ static class LessonTests {
     ];
 
     public static readonly (string Name, Action Run)[] All = [
-        ("lessons: seven for the tutorial, three for playing well, the first battle, one for each additional mode, none for Sealed Fate", () => {
+        ("lessons: seven for the tutorial, three for playing well, the first battle, one for each additional mode, those of Sealed Fate are by themselves", () => {
             That(Lessons.Base.Count == 7 && Lessons.Base[^1].Free, "the seven");
             That(Lessons.Tricks.Count == 3 && Lessons.Battle.Boss == "goblin" && Lessons.Tricks.Append(Lessons.Battle).All(l => l.Mode is null && Lessons.After(l) is null), "those that stand alone");
             That(string.Join(' ', Lessons.Modes.Select(l => l.Mode)) == "halfblind sidebets sword chaos teams wheel big", "the modes");

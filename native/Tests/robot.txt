@@ -70,6 +70,7 @@ shot 8-controller-setup
 pad right
 until story
 pad d-right
+pad d-right
 pad bottom
 until start
 # Held while the next screen comes up: it presses nothing there.
@@ -672,7 +673,7 @@ click bind:rules
 key m
 click bind:power
 key F5
-click bind:keys
+click bind:menuKeys
 key 5
 wait 100
 shot s-settings-keys
@@ -725,3 +726,127 @@ click group:animations
 click set:bots:normal
 click set:tricks:normal
 click back
+
+# Sealed Fate, a game of its own: set up, the first prediction with a controller, a round, its rules, results and scoreboard.
+key q
+key q
+until sealed
+click sealed
+on SealedSetup
+wait 300
+shot f-sealed-setup
+click start
+until pick:more0
+wait 900
+shot f-sealed-predict
+pad bottom
+pad bottom
+pad right
+pad left
+pad d-right
+pad bottom
+click take
+until card:*
+wait 900
+shot f-sealed-table
+key h
+wait 200
+shot f-sealed-rules
+key esc
+play 1
+wait 1400
+shot f-sealed-results
+key s
+wait 200
+shot f-sealed-scoreboard
+key esc
+key q
+key q
+# The most players, with less motion, in the other theme, to the end, and again.
+until sealed
+click settings
+click group:look
+until look:clockwork
+click look:clockwork
+wait 500
+key esc
+click sealed
+click bots+
+calm
+click start
+until pick:more0
+wait 300
+shot f-sealed-five
+play
+wait 300
+shot f-sealed-over
+calm off
+click again
+until pick:more0
+key r
+wait 100
+shot f-sealed-again
+key esc
+click menu
+click settings
+click group:look
+until look:medieval
+click look:medieval
+key esc
+on SealedTable
+key q
+key q
+# Its two lessons, and its chapter in How to play.
+until sealed
+click sealed
+click lesson
+learn
+learn f-sealed
+on SealedSetup
+click guide
+on Guide
+wait 400
+shot f-sealed-chapter
+key esc
+on SealedSetup
+key esc
+on Solo
+# Achievements: the page to its end, then the place in the Settings where card backs and tablecloths are chosen, and back again.
+until honours
+click honours
+wait 400
+on HonoursPage
+shot h-honours
+key end
+wait 600
+shot h-honours-end
+click covers
+until look:clockwork
+wait 400
+click covers:back
+hover back:crown
+shot h-card-backs
+click covers:cloth
+wait 200
+hover cloth:night
+shot h-tablecloths
+key esc
+wait 300
+on HonoursPage
+key esc
+# A daily deal to its end: what is new, the text to send, and the trick that decided it once more. (If none did, the text is copied again.)
+date 2026-12-26
+click daily
+play
+wait 2500
+shot h-daily-end
+click copy
+copied Jester's Gambit, 26 Dec
+click watch|copy
+wait 7500
+shot h-deciding-trick
+click close|copy
+wait 400
+click home
+wait 1200
+shot h-solo
