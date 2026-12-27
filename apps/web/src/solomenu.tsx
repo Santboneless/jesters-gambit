@@ -80,7 +80,7 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
         <ul data-tips="">
           {TWISTS.map((t) => (
             <li key={t.id}><WithTip tips={[{ title: t.name, points: [], more: <p>{say(t.line)}</p> }]}>
-              <button className="twist" aria-description={say(t.line)} onClick={() => onTwist(t)}><ModeSign id={t.id} /><b>{t.name.split(' ').map((w, i) => <span key={w}>{i > 0 && ' '}<i>{w}</i></span>)}</b><span className="twist-line">{say(t.line)}</span></button>
+              <button className="twist" aria-label={t.name} aria-description={say(t.line)} onClick={() => onTwist(t)}><ModeSign id={t.id} /><b>{t.name.split(' ').map((w, i) => <span key={w}>{i > 0 && ' '}<i>{w}</i></span>)}</b><span className="twist-line">{say(t.line)}</span></button>
             </WithTip></li>
           ))}
         </ul>

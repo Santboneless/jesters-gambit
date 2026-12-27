@@ -688,9 +688,6 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         <GameLength settings={s} playerCount={n} onChange={isHost ? update : undefined} />
         <GameFacts playerCount={n} settings={s} />
       </section>
-      <Soon part={PARTS.chat}>{({ LobbyChat }) => <LobbyChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
-      </div>
-      </div>
       <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'}>
         {s.game === 'extreme' ? (
           <div className="opts">
@@ -699,6 +696,9 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
           </div>
         ) : <OptionFields settings={s} playerCount={n} onChange={isHost ? update : undefined} />}
       </OptionsPanel>
+      <Soon part={PARTS.chat}>{({ LobbyChat }) => <LobbyChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
+      </div>
+      </div>
 
       {error && <p className="error">{error}</p>}
       <div className="row setup-actions">

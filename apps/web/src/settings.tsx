@@ -71,7 +71,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & Count
   const extreme = s.game === 'extreme';
   const lengths = extreme ? null : orNull(() => gameLengths(s, playerCount));
   return (
-    <div className="game-length" role="radiogroup" aria-label="Length">
+    <div className="game-length"><div className="length-ways" role="radiogroup" aria-label="Length">
       {([['Full game', false, extreme ? SEALED_TABLE[playerCount]?.rounds : lengths?.full], ['Short game', true, lengths?.short]] as const).map(([label, short, rounds]) => {
         const on = extreme ? !short : s.rounds === null && s.short === short;
         return (
@@ -81,7 +81,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & Count
           </label>
         );
       })}
-    </div>
+    </div></div>
   );
 }
 
@@ -90,7 +90,7 @@ export function GameFacts({ playerCount, settings: s }: Count & { settings: Game
   let facts: [name: string, value: string | number][];
   if (s.game === 'extreme') {
     const c = SEALED_TABLE[playerCount];
-    facts = [['Rounds', c?.rounds ?? '–'], ['Cards each', 15], ['Cards', c ? 5 * c.maxRank : '–'], ['Colours', c ? `5, from 1 to ${c.maxRank}` : 5], ['Trump', 'Crimson'], ['Points', 'the fewest win']];
+    facts = [['Rounds', c?.rounds ?? '–'], ['Cards each', 15], ['Cards', c ? 5 * c.maxRank : '–'], ['Colours', c ? `5, from 1 to ${c.maxRank}` : 5], ['Trump', 'Crimson'], ['Points', 'fewest win']];
   } else {
     const c = orNull(() => configOf({ ...s, teams: false }, playerCount));
     facts = [
@@ -152,7 +152,7 @@ const KEY = { wheel: 'wild', halfblind: 'halfBlind', sidebets: 'sideBets', chaos
 export function ModeBox({ id, settings: s, onChange, onPlayers, playerCount, big = false }: Props & Count & { id: Twist['id']; onPlayers?: ((n: number) => void) | undefined; big?: boolean }) {
   const t = twist(id)!;
   const same = { mode: id, title: t.name, what: t.line, on: t.on(playerCount), big };
-  if (id === 'big') return <OptionBox {...same} off={onPlayers ? '3 to 6 players' : 'comes with the 7th player'} checked={playerCount > 6} onChange={onPlayers && ((v) => onPlayers(v ? t.seats! : 4))} />;
+  if (id === 'big') return <OptionBox {...same} off={onPlayers ? '3 to 6 players' : 'needs 7 players'} checked={playerCount > 6} onChange={onPlayers && ((v) => onPlayers(v ? t.seats! : 4))} />;
   const key = KEY[id];
   return <OptionBox {...same} checked={s[key]} onChange={onChange && ((v) => onChange({ [key]: v }))} />;
 }
@@ -253,18 +253,18 @@ export function OptionFields({ settings: s, onChange, onPlayers, playerCount, wi
           )}
         </OptionRow>
         <OptionRow label="Cards per colour" note={`${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`}>
-          {(id) => <NumberField id={id} value={s.cardsPerColour} usual={`As usual${ranks ? ` (${ranks})` : ''}`} normal={ranks ?? 13} least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={!onChange} onChange={(n) => onChange?.({ cardsPerColour: n })} />}
+          {(id) => <NumberField id={id} value={s.cardsPerColour} usual={`Usual${ranks ? ` (${ranks})` : ''}`} normal={ranks ?? 13} least={MIN_CARDS_PER_COLOUR} most={MAX_CARDS_PER_COLOUR} disabled={!onChange} onChange={(n) => onChange?.({ cardsPerColour: n })} />}
         </OptionRow>
         <OptionRow label="Rounds" note={`1 to ${limits?.most ?? '–'}`}>
           {(id) => (
-            <NumberField id={id} value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `As usual${limits ? ` (${limits.standard})` : ''}`} normal={limits?.standard ?? 1} least={1} most={limits?.most ?? 1} disabled={!onChange || !limits}
+            <NumberField id={id} value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `Usual${limits ? ` (${limits.standard})` : ''}`} normal={limits?.standard ?? 1} least={1} most={limits?.most ?? 1} disabled={!onChange || !limits}
               onChange={(n) => onChange?.(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
           )}
         </OptionRow>
         <OptionRow label="Special cards" note="12 players">
           {(id) => (
             <select id={id} value={playerCount === 12 ? s.preset : 'balanced'} disabled={!onChange || playerCount !== 12} onChange={(e) => onChange?.({ preset: e.target.value as GameSettings['preset'] })}>
-              {([['balanced', 'As usual (6 and 6)'], ['proportional', 'More (8 and 8)'], ['conservative', 'Fewer (4 and 4)']] as const).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
+              {([['balanced', 'Usual (6 and 6)'], ['proportional', 'More (8 and 8)'], ['conservative', 'Fewer (4 and 4)']] as const).map(([value, name]) => <option key={value} value={value}>{name}</option>)}
             </select>
           )}
         </OptionRow>
