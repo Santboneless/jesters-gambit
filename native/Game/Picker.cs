@@ -6,7 +6,7 @@ using static Draw;
 public sealed class Picker(App app) {
     static readonly Card[] fan = [Card.Number(Suit.Hearts, 11), Card.Wizard(1), Card.Number(Suit.Spades, 13)];
 
-    public const float High = 244;
+    public const float High = 246;
     /// <summary>One beside the other, each `High` high. What was pressed happens after the picture.</summary>
     public void Show(float x, float y, float wide) {
         var (d, ui) = (app.Draw, app.Ui);
@@ -23,9 +23,9 @@ public sealed class Picker(App app) {
             if (worn) d.Fill(q.Grow(3) with { H = q.H + 10 }, Ink);
             if (worn) d.Fill(q.Grow(3), Gold);
             d.Sheet(q, ui.Hover(key) || ui.Marked(key) ? "#fffaf0" : Light, 3, 0, worn ? Ink : Edge);
-            if (ready) d.In(pack.Result, () => d.Fan(fan, q.Cx, q.Y + 86, .54f, middle: true));
-            d.Text(name, q.Cx, q.Y + 174, 24, Ink, .5f);
-            d.Para(about, q.X + 20, q.Y + 190, q.W - 40, 17, Ink, 1.25f, .5f);
+            if (ready) d.In(pack.Result, () => d.Fan(fan, q.Cx, q.Y + 87, .54f, middle: true));
+            d.Text(name, q.Cx, q.Y + 179, 24, Ink, .5f);
+            d.Para(about, q.X + 20, q.Y + 196, q.W - 40, 18, Ink, 1.2f, .5f);
             ui.Mark(key, q);
         }
     }
