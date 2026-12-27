@@ -158,7 +158,9 @@ function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact
   }
   if (!compact) {
     const t = textScale(s);
-    const lay = (high: number) => ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, high ? { w: (w < NARROW ? 520 : 640) * t, h: high } : null);
+    // A low window is a big one made smaller, not a narrow one. The notes on a plate (a third line: from 70 px) are the smallest words there are and don't shrink any more.
+    const narrow = w / Math.min(1, s) < NARROW;
+    const lay = (high: number) => ringLayout(n, w, h, below, { w: (narrow ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t + (plate.h > 70 ? Math.max(0, 1 - t) * 16 : 0) }, s, high ? { w: (narrow ? 520 : 640) * t, h: high } : null);
     let l = lay(words);
     const wheelAway = words > 0 && l.zoom < SMALLEST * s;
     if (wheelAway) l = lay(words - wheel);

@@ -114,14 +114,18 @@ test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated
     // His last words come a moment after the sign and stay for a few seconds: real time from when the sign is there.
     await stopAt(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon', 1);
     await playUntil(page, '.table:has(.overlay-panel h2.ribbon):not(:has(.next-round-btn)) .battle-say');
-    await page.waitForTimeout(200);
+    // What he said in the last trick can still stand there, and go: then his last words come in its place.
+    let covered: string | boolean = 'not looked';
+    await expect.poll(async () => {
+      await page.waitForTimeout(200);
+      return (covered = await page.evaluate(() => {
+        const [say, sign] = ['.battle-say', '.overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+        if (!sign) return 'no sign';
+        if (!say) return 'no words';
+        return say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top;
+      }));
+    }, { timeout: 8_000, message: `${look} ${size}` }).not.toBe('no words');
     await shot(page, `battle-over-${look}-${size[0]}`);
-    const covered = await page.evaluate(() => {
-      const [say, sign] = ['.battle-say', '.overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
-      if (!sign) return 'no sign';
-      if (!say) return 'no words';
-      return say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top;
-    });
     expect.soft(covered, `${look} ${size}`).toBe(false);
     await expect(page.locator('.battle-say')).toHaveCount(0);
   }

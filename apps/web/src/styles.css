@@ -1419,7 +1419,7 @@ h2.ribbon.made { background: #2f6b2f; }
 
 /* ---- action bar: turn wheel · prompt and controls ---- */
 .actionbar {
-  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 560px), 2fr) minmax(0, 1fr);
+  position: relative; display: grid; grid-template-columns: minmax(0, 1fr) minmax(min(100%, 560px, 560px * var(--t, 1)), 2fr) minmax(0, 1fr);
   grid-template-rows: auto minmax(calc(var(--line-h) + var(--more-h)), auto);
   align-items: start; align-content: end; gap: 0 var(--sp-2); min-height: var(--bar-h); text-align: center;
   align-self: end; z-index: 4; /* taller than its place: upwards, over the edge of the table */

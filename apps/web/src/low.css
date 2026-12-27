@@ -125,7 +125,7 @@
   .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { --low: min(var(--words-b, 0px), 104px * var(--t)); }
   .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { row-gap: 1px; padding-block: 2px 4px; }
   .extreme:not(.has-coach) .actionbar:has(.xpredict) .action-main > h2 { min-height: calc(32px * var(--t)); }
-  .extreme:not(.has-coach) .xpredict { gap: calc(5px * var(--t)); }
+  .extreme:not(.has-coach) .xpredict { gap: calc(5px * var(--t)); padding-bottom: 2px; }
   .table.game.extreme .action-aside { display: block; max-width: 100%; font-size: 13.5px; padding: 2px 12px; }
   .table.game.extreme .action-aside p { display: inline; }
   .table.game.extreme .action-aside p + p::before { content: ' '; }

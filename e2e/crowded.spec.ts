@@ -223,3 +223,15 @@ test('half-blind: a plate is higher only while it shows cards (D-175)', async ({
   expect(await height({ halfBlind: true }, 'bidding')).toBeGreaterThan(usual + 10);
   expect(await height({ halfBlind: true }, 'playing')).toBeCloseTo(usual, 0);
 });
+
+for (const n of [4, 6]) test(`${n} players in teams with every mode in low windows: no card lies under a plate, the wheel or the words`, async ({ browser }) => {
+  const game = played({ playerCount: n, firstDealer: n - 1, modifiers: { chaos: true, doubleEdge: true, sideBets: true, teams: true } }, (s) => s.round === 4 && s.phase === 'playing' && currentPlayerId(s) === 'p0' && s.currentTrick.length >= 2);
+  for (const size of [[1530, 726], [1366, 625], [1280, 585], [1100, 560], [900, 640]] as const) {
+    const page = await sit(browser, game, size, 'medieval', false);
+    // First a sign says that the hands move.
+    await expect(page.locator('.actionbar .follow-note')).toBeVisible();
+    const [cards, others] = [await boxes(page, '.trick figure .pcard'), await boxes(page, '.seat, .action-main, .turn-wheel')];
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    for (const c of cards) for (const o of others) expect(c.right <= o.x + 1 || o.right <= c.x + 1 || c.bottom <= o.y + 1 || o.bottom <= c.y + 1, `${size}: ${JSON.stringify([c, o])}`).toBe(true);
+  }
+});
