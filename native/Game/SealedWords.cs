@@ -123,16 +123,16 @@ public sealed partial class SealedTable {
             var name = Words.SuitName(SealedGame.Colours[c]);
             bool more = total < SealedGame.Cards && v.Sources([.. want.Select((n, k) => k == c ? n + 1 : n)]) is not null;
             if (more) moves.Add($"pick:more{c}");
-            float unit = tutor is null ? 130 : 108, plus = unit - 45; // a lesson has less room between the plates
+            float unit = tutor is null ? 132 : 104, key = tutor is null ? 44 : 37, plus = unit - key; // a lesson has less room between the plates
             f.Add(unit, 70, (x, y) => {
                 float w = 30 + d.Width(name, 18), left = x + unit / 2 - w / 2;
                 Seal(d, c, 1, left, y + 13, 24);
                 d.Text(name, left + 30, y + 13, 18, Ink_(c));
-                if (ui.Button($"pick:less{c}", new(x + 1, y + 28, 44, 37), "−", Desktop.Look.Paper, want[c] > 0, 24)) then = () => want[c]--;
-                Point(goal == $"pick:less{c}", new Box(x + 1, y + 28, 44, 37).Grow(-3));
+                if (ui.Button($"pick:less{c}", new(x, y + 28, key, 37), "−", Desktop.Look.Paper, want[c] > 0, 24)) then = () => want[c]--;
+                Point(goal == $"pick:less{c}", new Box(x, y + 28, key, 37).Grow(-3));
                 d.Text($"{want[c]}", x + unit / 2, y + 47, 26, Ink, .5f);
-                if (ui.Button($"pick:more{c}", new(x + plus, y + 28, 44, 37), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
-                Point(goal == $"pick:more{c}", new Box(x + plus, y + 28, 44, 37).Grow(-3));
+                if (ui.Button($"pick:more{c}", new(x + plus, y + 28, key, 37), "+", Desktop.Look.Paper, more, 24)) then = () => want[c]++;
+                Point(goal == $"pick:more{c}", new Box(x + plus, y + 28, key, 37).Grow(-3));
             });
         }
         f.Break();
