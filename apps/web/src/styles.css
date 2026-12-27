@@ -1409,6 +1409,8 @@ button.mod-more {
   background: #ddcda8 0 0 / 100% 100% no-repeat; image-rendering: pixelated; clip-path: circle(120% at 55% 70%); animation: stake-crack 0.22s ease-out;
 }
 @keyframes stake-crack { from { clip-path: circle(0% at 55% 70%); } }
+/* That plate is darker, about as bright as gold: without colours a full square looked like an empty one. */
+.seat:is(.stake-over, .stake-short) .pip.won { background: #c98a14; }
 .seat.stake-short .pip.need { border-color: var(--red); }
 .stake-word {
   position: absolute; right: 26px; bottom: calc(100% + 5px); z-index: 2; padding: 0 9px; font-size: 18px; line-height: 25px; font-weight: 700; white-space: nowrap; pointer-events: none;

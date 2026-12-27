@@ -182,12 +182,13 @@ function Between({ left, right, near, fell, ...coin }: Omit<Parameters<typeof Co
 /** The second click of a double click on the button that tossed it comes within this time, and doesn't end the show. */
 const TWICE_MS = 350;
 /** Space, Enter or a click: the show is over. */
-function useSkip(on: boolean): [boolean, () => void] {
+function useSkip(on: boolean): [boolean, (click?: { timeStamp: number }) => void] {
   const [skip, setSkip] = useState(false);
   const since = useRef(0);
   useLayoutEffect(() => { if (on) since.current = performance.now(); else setSkip(false); }, [on]);
-  const end = () => { if (on && performance.now() - since.current >= TWICE_MS) setSkip(true); };
-  useKeys({ Space: end, Enter: end }, { on });
+  // When it was clicked, not when the page got to it: a slow computer still draws the stage when the second click comes.
+  const end = (click?: { timeStamp: number }) => { if (on && (click?.timeStamp ?? performance.now()) - since.current >= TWICE_MS) setSkip(true); };
+  useKeys({ Space: () => end(), Enter: () => end() }, { on });
   return [skip && on, end];
 }
 
