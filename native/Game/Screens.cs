@@ -368,7 +368,7 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
         Mode(Mods.Chaos);
         if ((o.Mods & Mods.DoubleEdge) != 0) {
             bool once = (o.Mods & Mods.DoubleEdgeOnce) != 0;
-            if (Ui.Button("once", new(left, y, col, 38), once ? "Sword: each player at most once per round" : "Sword: a player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
+            if (Ui.Button("once", new(left, y, col, 38), once ? "Each player at most once per round" : "A player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
         }
 
         y = b.Y;

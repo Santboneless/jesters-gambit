@@ -277,6 +277,6 @@ test('a game that ended while you were away is counted and brings its achievemen
   await create(page, 'Ana');
   for (let i = 0; i < 2; i++) line.now!.send(JSON.stringify({ t: 'missed', view: getPlayerView(g, 'a'), gameId: 'missed-game', botRounds: [] }));
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null')?.people.games)).toBe(1);
-  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? 'null')?.have)).toMatchObject({ start: 'missed-game', friends: 'missed-game' });
+  await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? 'null')?.have)).toMatchObject({ start: 'missed-game:a', friends: 'missed-game:a' });
   await expect(page.getByRole('button', { name: "I'm ready" })).toBeVisible();
 });

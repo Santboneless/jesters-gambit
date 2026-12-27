@@ -315,10 +315,10 @@ export class Hands {
       if (!(await this.arrive())) return;
       if (at === walk.place() && walk.fight?.game.phase !== 'duel') { const now = await shot(); if (now !== was) await this.fault('another table after a reload', `${was}\n      ${now}`, true); }
     } else if (what === 'theme') {
-      await this.press(this.button('Theme', await this.menu()));
-      const picker = page.locator('.look-picker');
-      await this.press(picker.locator('.look[aria-checked="false"]').first());
-      await picker.locator('.look.on').waitFor();
+      await this.press(this.button(/^Settings/, await this.menu()));
+      const picker = page.getByRole('dialog', { name: 'Settings' });
+      await this.press(picker.getByRole('tab', { name: 'Look' }));
+      await this.press(picker.getByRole('radiogroup', { name: 'Theme' }).locator('[aria-checked="false"]').first());
       this.worn = this.worn === 'medieval' ? 'clockwork' : 'medieval';
       await page.waitForFunction((l) => document.documentElement.dataset['look'] === l, this.worn);
       await this.press(this.button('Resume game', picker));

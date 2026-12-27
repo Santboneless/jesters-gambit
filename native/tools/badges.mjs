@@ -17,8 +17,8 @@ writeFileSync(at('../Engine/data/honours.json'), `{\n "achievements": ${lines(AC
 for (const a of ACHIEVEMENTS) if (!SIGNS[a.id]) throw new Error(`no sign for ${a.id}`);
 for (const c of COVERS) if (c.kind === 'back' && !BACK_ART[c.id]) throw new Error(`no drawing for the card back ${c.id}`);
 /** The little green tick beside those that are yours stands in the page itself. */
-const tick = /const TICK: Grid = (\[[^\]]*\]);/.exec(readFileSync(at('../../apps/web/src/achievements.tsx'), 'utf8'))?.[1];
-if (!tick) throw new Error('the tick is no longer in achievements.tsx');
+const tick = /const TICK: Grid = (\[[^\]]*\]);/.exec(readFileSync(at('../../apps/web/src/achievementspage.tsx'), 'utf8'))?.[1];
+if (!tick) throw new Error('the tick is no longer in achievementspage.tsx');
 const grid = (rows) => { if (rows.some((r) => r.length !== rows[0].length)) throw new Error('rows of different lengths'); return rows.join('\n'); };
 const art = {
   palette: PALETTE, tick: grid(JSON.parse(tick.replaceAll("'", '"'))),

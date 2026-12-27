@@ -34,7 +34,7 @@
   {"id":"friends","name":"Real people","how":"Finish an online game with a friend at the table."},
   {"id":"rival","name":"Still friends?","how":"Win an online game with a friend at the table."}
  ],
- "modes": {"halfBlind":"Half-blind","teams":"Teams","sideBets":"Side bets","doubleEdge":"Double-edged sword","chaos":"Chaos","wild":"Jester's wheel","extreme":"Sealed Fate"},
+ "modes": {"halfBlind":"Half-blind bidding","teams":"Teams","sideBets":"Side bets","doubleEdge":"Double-edged sword","chaos":"Absolute chaos","wild":"The Jester's wheel","extreme":"Sealed Fate"},
  "covers": [
   {"kind":"back","id":"crown","name":"The crown","by":{"achievement":"win"}},
   {"kind":"back","id":"days","name":"Day and night","by":{"achievement":"daily"}},

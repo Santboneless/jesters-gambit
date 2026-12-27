@@ -276,7 +276,6 @@ button.watch svg { flex: none; }
 .join-row { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: var(--sp-2); align-items: end; }
 .join-row button { min-width: 88px; }
 .link-note { min-height: 2.7em; margin: 0; } /* always there, so the page keeps its height when the connection comes and goes */
-.link-note + .ranked-btn { margin-top: -10px; } /* that line is nearly always empty: on a small laptop Play solo stays in sight */
 /* Laptops, and wide windows, where the page is drawn bigger: one line (only a server that wakes up needs two), and less air, so that the buttons at the end are in sight as well. */
 @media (max-height: 800px) and (min-width: 700px), (min-aspect-ratio: 5/4) and (min-width: 1100px) {
   .link-note:has(+ .ranked-btn) { min-height: 1.35em; }

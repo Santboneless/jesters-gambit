@@ -5,7 +5,7 @@ namespace JestersGambit.Engine;
 
 /// <summary>What is odd about a week. `Name`: in the middle of a sentence. `Extra`: what the table has no chip for, with its words.</summary>
 public sealed record Mix(string Name, Setup Rules, params (string Title, string[] Points)[] Extra) {
-    /// <summary>"Side bets and chaos"</summary>
+    /// <summary>"Side bets and absolute chaos"</summary>
     public string Title => char.ToUpperInvariant(Name[0]) + Name[1..];
 }
 
@@ -22,20 +22,20 @@ public static class Weekly {
     /// <summary>One after the other, a week each. Why these and no others: weekly.ts, and docs/BALANCE.md §8.</summary>
     public static readonly Mix[] Mixes = [
         Only("the Jester's wheel", Mods.Wheel),
-        Only("half-blind and side bets", Mods.HalfBlind | Mods.SideBets),
-        Only("chaos", Mods.Chaos),
+        Only("half-blind bidding and side bets", Mods.HalfBlind | Mods.SideBets),
+        Only("absolute chaos", Mods.Chaos),
         Big("big deck", 0),
         Only("the double-edged sword", Mods.DoubleEdge),
         Six("six colours and side bets", Mods.SideBets),
         new("bids can't add up", new() { Players = 4, ForbidEvenBids = true }, noSum),
-        Only("side bets and chaos", Mods.SideBets | Mods.Chaos),
-        Small("half-blind, small deck", Mods.HalfBlind),
-        Big("big deck and chaos", Mods.Chaos),
-        Only("side bets and sword", Mods.SideBets | Mods.DoubleEdge),
-        Small("small deck and chaos", Mods.Chaos),
-        Only("half-blind and sword", Mods.HalfBlind | Mods.DoubleEdge),
+        Only("side bets and absolute chaos", Mods.SideBets | Mods.Chaos),
+        Small("half-blind bidding, small deck", Mods.HalfBlind),
+        Big("big deck and absolute chaos", Mods.Chaos),
+        Only("side bets and the double-edged sword", Mods.SideBets | Mods.DoubleEdge),
+        Small("small deck and absolute chaos", Mods.Chaos),
+        Only("half-blind bidding and the double-edged sword", Mods.HalfBlind | Mods.DoubleEdge),
         Only("side bets", Mods.SideBets),
-        Six("six colours and sword", Mods.DoubleEdge),
+        Six("six colours and the double-edged sword", Mods.DoubleEdge),
     ];
     /// <summary>Five rounds, 3 to 7 cards, 25 in all: the biggest last, as on every day (D-122), the others in one of 24 orders.</summary>
     static readonly int[][] orders = [.. from a in Enumerable.Range(3, 4) from b in Enumerable.Range(3, 4) from c in Enumerable.Range(3, 4) let d = 18 - a - b - c where d is >= 3 and <= 6 && new HashSet<int> { a, b, c, d }.Count == 4 select (int[])[a, b, c, d, 7]];

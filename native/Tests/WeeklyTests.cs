@@ -81,7 +81,7 @@ static class WeeklyTests {
             var g = Weekly.New(Monday, "Ana").Game;
             That(Weekly.MixOf(Monday).Name == "big deck" && g.Config.Hands!.SequenceEqual([3, 5, 6, 4, 7]) && g.Seed == 3262036932 && g.Config.Deck.Size == 88, $"{Weekly.MixOf(Monday).Name}, seed {g.Seed}, rounds of {string.Join(", ", g.Config.Hands ?? [])}");
             That(g.Players.Select(p => p.Name).SequenceEqual(["Ana", "Grik the Goblin", "Troll Tor", "Crusader Cole"]), "who sits there");
-            That(From("2027-01-04", 4).Select(w => Weekly.MixOf(w).Name).SequenceEqual(["six colours and side bets", "bids can't add up", "side bets and chaos", "half-blind, small deck"]), "the first weeks of 2027");
+            That(From("2027-01-04", 4).Select(w => Weekly.MixOf(w).Name).SequenceEqual(["six colours and side bets", "bids can't add up", "side bets and absolute chaos", "half-blind bidding, small deck"]), "the first weeks of 2027");
             That(Weekly.CardsText(Monday) == "3, 5, 6, 4 and 7 cards" && Weekly.HandsOf("1969-12-22").Length == 5, "the words, or a clock that is wrong by a lot");
         }),
         ("weekly challenge: from Monday to Sunday, also over the end of a year", () => {

@@ -182,7 +182,7 @@ test('a week that was won brings its achievement, once', async ({ browser }) => 
   await page.locator('.cardbtn.legal').click();
   const news = page.locator('.new-achievements');
   await expect(news).toContainText(/Odd one out|more, on the page/, { timeout: 30_000 });
-  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have['odd'])).toBe(`weekly-${monday}`);
+  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have['odd'])).toBe(`weekly-${monday}:you`);
 });
 
 test('a page that stays open over midnight names the new deal and the new week, and so do last week\'s results (#33)', async ({ browser }) => {

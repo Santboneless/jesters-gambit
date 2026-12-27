@@ -13,8 +13,8 @@ public static class Words {
 
     /// <summary>What the Jester's wheel can land on.</summary>
     public static (string Name, string Short) Wheel(Wild w) => w switch {
-        Wild.HalfBlind => ("Half-blind", "some of your cards are face down"), Wild.SideBets => ("Side bets", "bet 10 on someone else's tricks"), Wild.DoubleEdge => ("Sword", "change a bid, but yours moves twice as far"),
-        Wild.Chaos => ("Chaos", "bid, then every hand moves on"), _ => ("Double points", "everything counts twice"),
+        Wild.HalfBlind => ("Half-blind bidding", "some of your cards are face down"), Wild.SideBets => ("Side bets", "bet 10 on someone else's tricks"), Wild.DoubleEdge => ("Double-edged sword", "change a bid, but yours moves twice as far"),
+        Wild.Chaos => ("Absolute chaos", "bid, then every hand moves on"), _ => ("Double points", "everything counts twice"),
     };
     static readonly Tip halfBlind = new("Half-blind bidding", "While you bid, half your cards (at most 3) are face down for you. The other players see them.", "You see the cards they can't see, under their seats.", "When the last bid is in, all cards turn over."),
         sideBets = new("Side bets", "With your bid you may bet on how many tricks one other player wins, or choose \"No bet\".", "Right: +10 points. Wrong: −10.", "The bets stay secret until the round ends."),
@@ -31,12 +31,12 @@ public static class Words {
         var c = v.Config;
         bool On(Mods m, Wild w) => c.Has(m) && v.Wild != w;
         var all = new List<Badge>();
-        if (c.Has(Mods.Wheel)) all.Add(v.Wild is { } now ? new($"Wheel: {Wheel(now).Name}", [Of(now), wheel]) : new("Jester's wheel", [wheel]));
-        if (On(Mods.Chaos, Wild.Chaos)) all.Add(new("Chaos", [chaos]));
-        if (On(Mods.DoubleEdge, Wild.DoubleEdge)) all.Add(new("Double edge", [sword]));
+        if (c.Has(Mods.Wheel)) all.Add(v.Wild is { } now ? new($"Wheel: {Wheel(now).Name}", [Of(now), wheel]) : new("The Jester's wheel", [wheel]));
+        if (On(Mods.Chaos, Wild.Chaos)) all.Add(new("Absolute chaos", [chaos]));
+        if (On(Mods.DoubleEdge, Wild.DoubleEdge)) all.Add(new("Double-edged sword", [sword]));
         if (On(Mods.SideBets, Wild.SideBets)) all.Add(new("Side bets", [sideBets]));
         if (c.Has(Mods.Teams)) all.Add(new("Teams", [teams]));
-        if (On(Mods.HalfBlind, Wild.HalfBlind)) all.Add(new("Half-blind", [halfBlind]));
+        if (On(Mods.HalfBlind, Wild.HalfBlind)) all.Add(new("Half-blind bidding", [halfBlind]));
         return [.. all];
     }
     /// <summary>Everything that applies at this table now: `first` (a boss's rules), the special rules, then the normal game.</summary>
