@@ -206,6 +206,6 @@ for (const [w, h, look] of [[320, 568, 'medieval'], [844, 390, 'clockwork'], [39
       await expect(done).toBeVisible({ timeout: 100 });
     }).toPass({ timeout: 60_000, intervals: [50] });
     await press(done);
-    await expect(page.getByText('You know the game!')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Play them again' })).toBeVisible(); // all seven are done
   });
 }

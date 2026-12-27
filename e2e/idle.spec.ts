@@ -70,7 +70,7 @@ for (const [game, size] of [['the game', { width: 1366, height: 625 }], ['the ga
     const [ana, ben, cem] = await lobby(browser, size);
     if (game === 'Sealed Fate') {
       await ana.getByRole('radio', { name: 'Sealed Fate' }).click();
-      await expect(ben.getByText(/five colours/)).toBeVisible();
+      await expect(ben.getByRole('radio', { name: 'Sealed Fate' })).toBeChecked();
     }
     for (const p of [ana, ben, cem]) await ready(p);
     await ana.getByRole('button', { name: /^Start game/ }).click();

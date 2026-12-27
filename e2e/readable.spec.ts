@@ -313,6 +313,7 @@ async function tooFaint(page: Page): Promise<string[]> {
   }
 }
 
+const PLAYED = JSON.stringify({ bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] });
 for (const look of LOOKS) test(`contrast (${look}): all words on the main pages and at the table have at least 4.5 : 1`, async ({ browser }) => {
   test.setTimeout(150_000);
   const page = await openPage(browser, { look });
@@ -323,6 +324,7 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
   };
   for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats', '#achievements']) {
     await go(page, hash);
+    if (!hash) await page.evaluate((s) => localStorage.setItem('jg-stats', s), PLAYED); // without a game the statistics are four words
     await read(hash || 'home');
   }
   await freeGame(page, { modes: ['Teams'] });
@@ -473,6 +475,8 @@ for (const look of LOOKS) test(`less motion (${look}): nothing moves in Settings
   await page.getByRole('button', { name: 'Fight' }).click();
   await playUntil(page, '.road-result'); // (the first boss of a road can fall in the first round)
   await keep();
+  // A boss beaten on the Road was the first game already: then a lost one brings nothing new, and the notice never came.
+  await page.evaluate(() => { for (const k of ['jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road']) localStorage.removeItem(k); });
   await freeGame(page, { rounds: 1 });
   await playUntil(page, '.overlay-foot button:not(.next-round-btn)', '.new-achievements');
   await keep();
