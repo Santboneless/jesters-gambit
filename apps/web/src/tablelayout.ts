@@ -141,12 +141,11 @@ export function phoneLayout(n: number, w: number, h: number, below: number, plat
   };
 }
 
-/** Your row in low windows: how wide what lies left of the words is, with your card and without it (while bidding). */
+/** Your row on phones on their side: how wide what lies left of the words is, with your card and without it (while bidding). */
 export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: number; me: number; meBidding: number };
 
 /**
- * Low, wide windows (D-141): small laptops, where the browser's own bars leave 580 to 730 px, and
- * phones on their side. Height is what is missing, so nothing stands above anything else that could stand beside it: the
+ * Phones on their side (D-141). Height is what is missing, so nothing stands above anything else that could stand beside it: the
  * others sit side by side along the far edge, each with the card beside the plate, or below it where the columns are narrow;
  * in front of your hand there is one row with the turn wheel, your plate, your card and the words.
  * `talk`: somebody speaks in the words' place (lessons): your card moves to the left and leaves them the rest of the row.

@@ -1,7 +1,7 @@
-/* Low, wide windows (D-141): a small laptop has 580 to 730 px under the browser's own bars, a phone on its side 300 to 400.
-   The parts are the same as on a big screen (their sizes: "big windows" in styles.css, with --t below 1), but nothing stands
-   above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
-@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
+/* Phones on their side (D-141): 300 to 440 px high. The parts are the same as on a big screen (their sizes: "big windows" in
+   styles.css, with --t below 1), but nothing stands above what it could stand beside: lowLayout in tablelayout.ts. Keep the
+   query in step with LOW_QUERY in scale.ts. Lower windows on a computer (521 to 760 px) have the big table, only smaller (D-174). */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
   .table.game > .arena { max-width: none; } /* as wide as the row with the words, or these end up below your card */
   .hand.dock { padding-top: calc(14px * var(--t) + var(--head)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1) + var(--head)); }
@@ -85,6 +85,14 @@
   .table-note { font-size: max(14px, calc(18px * var(--t))); bottom: calc(var(--row-h) + 14px); }
   .action-aside { padding: 4px 12px; }
 
+  /* ---- lessons: the Jester has the rest of the row ---- */
+  .coach { width: 100%; min-height: 0; gap: calc(6px * var(--t)) calc(14px * var(--t)); }
+  .coach-face { width: calc(66px * var(--t)); height: calc(66px * var(--t)); }
+  .prompt p.coach-say { font-size: max(15px, calc(20px * var(--t))); line-height: 1.25; padding: calc(6px * var(--t)) calc(12px * var(--t)); }
+}
+
+/* Phones and low windows alike */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
   /* ---- results ---- */
   .table-overlay { padding: calc(6px * var(--t)); }
   .overlay-panel { padding: calc(12px * var(--t)) calc(18px * var(--t)); gap: calc(9px * var(--t)); border-width: 3px; }
@@ -95,11 +103,51 @@
   .overlay-panel .summary :is(th, td) { padding: calc(3px * var(--t)) calc(12px * var(--t)); line-height: 1.2; }
   .many-players .overlay-panel .summary { font-size: max(13px, calc(15px * var(--t))); }
   .many-players .overlay-panel .summary :is(th, td) { padding-block: calc(1.5px * var(--t)); }
+}
 
-  /* ---- lessons: the Jester has the rest of the row ---- */
-  .coach { width: 100%; min-height: 0; gap: calc(6px * var(--t)) calc(14px * var(--t)); }
-  .coach-face { width: calc(66px * var(--t)); height: calc(66px * var(--t)); }
-  .prompt p.coach-say { font-size: max(15px, calc(20px * var(--t))); line-height: 1.25; padding: calc(6px * var(--t)) calc(12px * var(--t)); }
+/* Fights on a laptop, on full screen or not: the life bars take their room from the lines above and below them, not from the cards on the table. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 900px) {
+  .has-banner .trump-chip .trump-pic.trump-pic { margin: 0 14px 0 0; zoom: calc(0.2 * var(--t, 1)); }
+  .has-banner button.trump-chip { padding-block: 1px; }
+  .has-banner .arena { margin-top: calc(9px * var(--t, 1)); }
+  .table.game.has-banner { --wheel-h: calc(62px * var(--t, 1)); --line-h: calc(48px * var(--t, 1)); }
+}
+/* Sealed Fate on a laptop: what the others have stays in sight above the question, so the pool stands beside it. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 800px) {
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { width: min(100%, calc(1000px * var(--t, 1))); }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { flex-flow: row wrap; justify-content: center; align-items: center; gap: calc(4px * var(--t, 1)) 16px; max-width: calc(860px * var(--t, 1)); }
+  .table.game.extreme:not(.has-coach) .action-main > .xpredict { flex: 1 0 100%; }
+  .table.game.extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool { flex: 0 1 auto; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool-label { display: none; }
+  .extreme .action-aside { margin-top: 4px; padding: 3px 12px; line-height: 1.2; }
+}
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 760px) {
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { --low: min(var(--words-b, 0px), 104px * var(--t)); }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { row-gap: 1px; padding-block: 2px 4px; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .action-main > h2 { min-height: calc(32px * var(--t)); }
+  .extreme:not(.has-coach) .xpredict { gap: calc(5px * var(--t)); }
+  .table.game.extreme .action-aside { display: block; max-width: 100%; font-size: 13.5px; padding: 2px 12px; }
+  .table.game.extreme .action-aside p { display: inline; }
+  .table.game.extreme .action-aside p + p::before { content: ' '; }
+  .extreme.no-trick .xseat .xseals:has(.xseal) + .xwon { display: none; } /* nobody has won anything yet: five seals fit in one row */
+  .extreme:not(.has-coach) .actionbar .xpredict .row button { min-height: calc(40px * var(--t)); padding-block: 1px; }
+}
+
+/* Low windows on a computer: the big table made smaller (tableScale). Only what would wrap or stand out needs a word here. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 760px) {
+  .table.game.game { gap: calc(6px * var(--t)); }
+  .game .topbar { padding-bottom: calc(9px * var(--t)); }
+  /* No empty corner under it (life bars, many players): the picture is as high as its line, and the cards on the table get the rest. */
+  :is(.six-players, .many-players) .trump-chip .trump-pic { margin: 0 14px 0 0; zoom: calc(0.2 * var(--t)); }
+  :is(.six-players, .many-players) button.trump-chip { padding-block: 1px; }
+  .mod-badges { flex-wrap: nowrap; }
+  .arena .seat .seat-stats, .pips-num { font-size: max(12px, calc(14px * var(--t))); }
+  /* Team, whose cards somebody plays, the bid before the sword and your side bet stand on one line, as they do in a big window. */
+  .arena .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; gap: 3px; }
+  .arena .seat .seat-extra > :is(.team-badge, .de-marker, .sb-marker) { flex: none; }
+  .arena .seat .seat-extra > .chaos-marker { min-width: 0; }
+  .arena .seat .seat-extra > :is(.team-badge, .chaos-marker, .de-marker, .sb-marker) { padding-inline: 3px; }
+  .arena .sb-marker .marker-word, .many-players .arena .seat :is(.team-word, .marker-word) { display: none; }
 }
 
 /* Phones on their side */

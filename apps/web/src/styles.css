@@ -1109,7 +1109,7 @@ body.game-screen :has(> .table.game) { overflow: clip; overflow-clip-margin: 16p
   body.game-screen :has(> .table.game) { overflow: visible; }
   body.game-screen .parchment:has(> .screen:not([hidden]) .table.game, > .table.game, > :not(.screen) .table.game) { overflow: clip; }
 }
-@media (max-height: 700px) and (min-width: 700px) {
+@media (max-height: 700px) and (min-width: 700px) and (max-aspect-ratio: 1299/1000) {
   .table.game { --hand-zoom: 0.52; }
 }
 /* Tablets in portrait (e.g. 820x1180): room for bigger cards in your hand. */
@@ -1146,7 +1146,7 @@ button.trump-chip:hover:not(:disabled) { background: #fff6dd; }
 .trump-pic .pcard { box-shadow: 0 8px 0 #0f0b09, 0 0 0 5px var(--sd, var(--ink)); }
 /* No empty corner: under the life bars of a boss battle, or with a full row of players there, the bar grows instead. */
 :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 6px 4px 12px 0; zoom: calc(0.3 * var(--s-text, 1)); }
-@media (max-height: 700px) and (min-width: 700px) { :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 0 4px 5px 0; zoom: 0.23; } }
+@media (max-height: 700px) and (min-width: 700px) and (max-aspect-ratio: 1299/1000) { :is(.has-banner, .six-players, .many-players) .trump-chip .trump-pic { margin: 0 4px 5px 0; zoom: 0.23; } }
 @media (max-width: 960px) { .trump-chip-label { display: none; } } /* round, trump, bids, Rules and Menu fit one line */
 .trump-chip .mcard { width: 22px; height: 30px; font-size: 13px; }
 .mcard.none { color: var(--muted); border-style: dashed; animation: none; }
@@ -1858,8 +1858,8 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
 }
 
 /* The life bars need room too: on laptops the hand and the action bar give it, so the cards on the table stay clear of the seats. */
-@media (min-width: 700px) and (min-height: 761px) and (max-height: 860px) {
-  .table.game.has-banner { --hand-zoom: 0.54; --wheel-h: 66px; --line-h: 50px; }
+@media (min-width: 700px) and (min-height: 761px) and (max-height: 860px), (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 760px) {
+  .table.game.has-banner { --hand-zoom: calc(0.54 * min(1, var(--s-hand, 1))); --wheel-h: calc(66px * min(1, var(--t, 1))); --line-h: calc(50px * min(1, var(--t, 1))); }
 }
 .table.game.has-banner { grid-template-rows: auto auto minmax(0, 1fr) auto; }
 .table.game.has-banner.apart { grid-template-rows: auto auto minmax(0, 1fr) var(--bar-h) auto; }

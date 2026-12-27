@@ -226,11 +226,12 @@ public sealed partial class Table : IScreen {
         moves.Clear();
         Parts.Clear();
         bool many = g.Seats > 6;
-        // Plates that will need a line more have the room for it from the start.
-        bool blind = g.Config.Has(Mods.HalfBlind) || g.Wild == Wild.HalfBlind, more = g.InTeams || blind || road is { Sees: true } || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
+        // Plates that need a line more while cards lie on the table have the room for it from the start. In half-blind the line is gone by then.
+        bool more = g.InTeams || road is { Sees: true } || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
         // In a lesson the words have a row of their own below the table; with narrower plates the cards are much bigger there.
         l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : tutor is null ? 244 : more ? 222 : 200, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Free ? 74 : 16 : extra ? 152 : 128, tutor is null ? 0 : 112);
+        Grow(ms);
         bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel && (tutor?.Asks ?? true);
         if (myMove && !wasMine) app.Sound.Play("turn");
@@ -281,8 +282,7 @@ public sealed partial class Table : IScreen {
         for (int k = 0; k < g.Seats; k++) {
             int s = k, d1 = last.Delta[s];
             Soon(now + 200 + k * 120, () => {
-                var p = l.Places[Order(s)];
-                app.Particles.Score(l.Arena.X + p.X - l.PlateW / 2 + 29, l.Arena.Y + p.Y - l.PlateH / 2 + 26, d1 >= 0);
+                app.Particles.Score(PlateOf(s).X + 29, PlateOf(s).Y + 26, d1 >= 0);
                 if (d1 > 0) app.Sound.Play("chip", 0, .5, .9 + s * .05);
             });
         }
@@ -315,7 +315,7 @@ public sealed partial class Table : IScreen {
     void Seat(int s) {
         var p = l.Places[Order(s)];
         bool active = g.Turn == s && !(replay is { } r && laid == r.Cards.Length) && !Results && g.Phase != Phase.Duel, small = g.Seats > 6;
-        var b = Box.Mid(l.Arena.X + p.X, l.Arena.Y + p.Y, l.PlateW, l.PlateH);
+        var b = PlateOf(s);
         Color back = s == me ? "#fff6dd" : Light;
         using var beat_ = d.With(1, s == me ? Beat() : 1, b.Cx, b.Cy);
         StakeLight(s, b, active);
@@ -352,7 +352,7 @@ public sealed partial class Table : IScreen {
         if (bot) d.Put("bot", new(nx, b.Y + (small ? 9 : 10), 18, 18));
         if (tag is not null) d.Text(tag, nx, b.Y + 20, 12, Muted, 0, Face.Bold, .5f);
         Pips(s, x, b.Y + (small ? 38 : 42));
-        if (l.PlateH > 70) Marks(s, b);
+        if (grown[s] > Line * .6f) Marks(s, b);
         Point(tutor is not null && (tutor.Shows(s) || (tutor.Shows("bet") && v.MySideBet?.Target == s)), b);
         // What the round brought.
         if (Results && g.History.Count > 0 && now - scoresAt >= 0) {

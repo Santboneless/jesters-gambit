@@ -18,7 +18,10 @@ The table is a CSS grid with one column and four rows:
 ```
 In lessons (and in small windows that aren't wide) the action bar has a row of its own between arena and hand (`.apart`).
 
-**Low, wide windows** (up to 760 px high, at least 1.3 times as wide: small laptops, phones on their side; D-141) have the same four parts, but
+**Lower windows on a computer** (521 to 760 px high: a browser that is not on full screen) show the same table, only smaller (D-174): `tableScale()` goes below 1,
+and words, plates and cards shrink together. Never give them a layout of their own.
+
+**Phones on their side** (up to 520 px high, at least 1.3 times as wide; D-141) have the same four parts, but
 nothing stands above what it could stand beside (`lowLayout()` in `tablelayout.ts`, `low.css`, `LOW_QUERY` in `scale.ts`):
 
 ```
@@ -143,7 +146,7 @@ the middle of the card, and the card's zoom.
 - **Depth:** what is nearer is bigger. The back row is smallest, then the sides, then your card.
 - `ringLayout()` tries ways to sit round the table, from big cards to small ones, and takes the first that fits the rule. The
   words may take two shorter lines if that makes the cards clearly bigger.
-- Low windows and phones: `lowLayout()`, see above.
+- Phones on their side: `lowLayout()`, see above.
 - Narrow windows with up to 5 players: `phoneLayout()`, a column per opponent. More players: `phoneCards()`, a strip of seat chips and
   a fixed place with a name for every card. Where that leaves cards too small to see (low windows), your card is the first in the row (`lowCards()`). (Made for upright phones, which now ask to be turned; it stays for narrow windows on a computer.)
 - The "Winning" tag sits on the lower edge of the card, also in front of a character that is out of it, so that it covers nobody's plate
