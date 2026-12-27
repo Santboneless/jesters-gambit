@@ -1,7 +1,7 @@
 // All that a browser keeps, seen from outside: whatever is damaged in it, every page opens. And the pages that show it: with
 // everything on them, the way back is in sight (D-140). How each part reads its own saves: apps/web/test.
 import { expect, test } from '@playwright/test';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -10,10 +10,16 @@ let server: TestServer;
 test.beforeEach(async ({}, info) => {
   server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
 });
-test.afterEach(async () => { await server.stop(); });
+/** Closed after each test: pages left open go on playing, at forty times the speed, and Firefox had nothing left for the test after them. */
+const open: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
+  await server.stop();
+});
 
 async function openPage(browser: Browser, saves: Record<string, unknown> = {}, width = 1366, height = 768): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height } });
+  open.push(ctx);
   await ctx.addInitScript((saves) => {
     try {
       sessionStorage.setItem('jg-entered', '1');

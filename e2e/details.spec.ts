@@ -105,29 +105,30 @@ test('teams: names and scores can be read, in both themes', async ({ browser }) 
 });
 
 test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated"', async ({ browser }) => {
+  test.setTimeout(240_000); // four whole battles
   for (const [look, size] of [['medieval', [844, 390]], ['clockwork', [320, 568]], ['medieval', [390, 844]], ['clockwork', [1366, 768]]] as const) {
     const page = await openPage(browser, size, { look });
     await page.goto(`${server.url}/#story`);
     await page.locator('.boss-tile').first().click();
     await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
     await page.getByRole('button', { name: 'Fight' }).click();
-    // His last words come a moment after the sign and stay for a few seconds: real time from when the sign is there.
+    // His last words come a moment after the sign. The page itself looks whenever something changes: at the speed of the tests they can be gone before a call from here arrives.
+    await page.evaluate(() => {
+      const w = window as unknown as { covered: boolean[] };
+      w.covered = [];
+      new MutationObserver(() => {
+        const [say, sign] = ['.battle-say', '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+        if (say && sign) w.covered.push(say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
+    });
     await stopAt(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon', 1);
-    await playUntil(page, '.table:has(.overlay-panel h2.ribbon):not(:has(.next-round-btn)) .battle-say');
-    // What he said in the last trick can still stand there, and go: then his last words come in its place.
-    let covered: string | boolean = 'not looked';
-    await expect.poll(async () => {
-      await page.waitForTimeout(200);
-      return (covered = await page.evaluate(() => {
-        const [say, sign] = ['.battle-say', '.overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
-        if (!sign) return 'no sign';
-        if (!say) return 'no words';
-        return say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top;
-      }));
-    }, { timeout: 8_000, message: `${look} ${size}` }).not.toBe('no words');
+    await playUntil(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon');
+    const covered = () => page.evaluate(() => (window as unknown as { covered: boolean[] }).covered);
+    await expect.poll(async () => (await covered()).length, { message: `${look} ${size}: he says something` }).toBeGreaterThan(0);
     await shot(page, `battle-over-${look}-${size[0]}`);
-    expect.soft(covered, `${look} ${size}`).toBe(false);
+    expect.soft(new Set(await covered()), `${look} ${size}`).toEqual(new Set([false]));
     await expect(page.locator('.battle-say')).toHaveCount(0);
+    await page.context().close();
   }
 });
 
