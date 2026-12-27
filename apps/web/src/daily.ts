@@ -194,8 +194,8 @@ export function withGame(days: SavedDays, d: Daily): SavedDays {
 /** Whose deal is up: today's, unless yesterday's game is still open (midnight came in the middle of it). */
 export const dayToPlay = (days: SavedDays, today: string): string => dealToPlay(days, today, daysBefore(today, 1));
 
-/** The same for any two deals, one after the other. */
+/** The same for any two deals, one after the other. A new one that was only looked at doesn't take the open one's place (#32). */
 export function dealToPlay(all: SavedDays, now: string, before: string): string {
-  const open = all[before];
-  return !all[now] && open && !open.result && open.moves.length > 0 ? before : now;
+  const [open, fresh] = [all[before], all[now]];
+  return !fresh?.moves.length && !fresh?.result && open && !open.result && open.moves.length > 0 ? before : now;
 }

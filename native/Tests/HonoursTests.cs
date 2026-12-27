@@ -50,7 +50,7 @@ static class HonoursTests {
                     case "sealed": {
                         var (a, past) = (Achieved.Read(Str("have")), PastOf(e.GetProperty("past")));
                         foreach (var look in e.GetProperty("looks").EnumerateArray()) {
-                            a = a.Witness(new SealedSeen($"s{e.GetProperty("g").GetInt32()}", (Opponents)e.GetProperty("against").GetInt32(), look.GetProperty("ended").GetBoolean(), look.GetProperty("winner").GetBoolean(),
+                            a = a.Witness(new SealedSeen($"s{e.GetProperty("g").GetInt32()}", "p0", (Opponents)e.GetProperty("against").GetInt32(), look.GetProperty("ended").GetBoolean(), look.GetProperty("winner").GetBoolean(),
                                 [.. look.GetProperty("rounds").EnumerateArray().Select(r => (r[0].GetInt32(), r[1].GetInt32() == 1, r[2].GetInt32(), r[3].GetInt32()))], Ints(e.GetProperty("botRounds"))), past);
                             if (Parity.Hash(Everything(a, past)) != look.GetProperty("is").GetString()) { Bad($"after {look.GetProperty("rounds").GetArrayLength()} rounds of Sealed Fate: {Everything(a, past)}"); break; }
                         }

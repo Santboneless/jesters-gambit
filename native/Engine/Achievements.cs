@@ -30,6 +30,9 @@ public sealed record BattleSeen(string Boss, Difficulty Level, int? Stars, (int 
 /// them is yours. `Daily`: the deal that counts, and `Streak` the days in a row, with this one as soon as it is over. `Weekly`: the challenge that counts.
 /// </summary>
 public sealed record TableSeen(string Id, Opponents Against, View View) {
+    /// <summary>What an achievement remembers of its game: two seats of one table can be played on one computer, as in the statistics.</summary>
+    public string Game => $"{Id}:{(View.You < 0 ? null : View.Players[View.You].Id)}";
+    /// <summary>In the order of their seats, not those that stand in for somebody.</summary>
     public IReadOnlyCollection<Level>? Bots { get; init; }
     public IReadOnlyCollection<int>? BotRounds { get; init; }
     public BattleSeen? Battle { get; init; }
@@ -38,7 +41,9 @@ public sealed record TableSeen(string Id, Opponents Against, View View) {
     public bool Weekly { get; init; }
 }
 /// <summary>The same for Sealed Fate, which has a table of its own. `Rounds`, for each finished one: were you the doomsayer, how many coloured seals you took, and your penalty points.</summary>
-public sealed record SealedSeen(string Id, Opponents Against, bool Ended, bool Winner, IReadOnlyList<(int Round, bool Doomsayer, int Took, int Penalty)> Rounds, IReadOnlyCollection<int>? BotRounds = null);
+public sealed record SealedSeen(string Id, string You, Opponents Against, bool Ended, bool Winner, IReadOnlyList<(int Round, bool Doomsayer, int Took, int Penalty)> Rounds, IReadOnlyCollection<int>? BotRounds = null) {
+    public string Game => $"{Id}:{You}";
+}
 
 public sealed class Achieved {
     // ---- the list -------------------------------------------------------------------------------------
@@ -207,10 +212,13 @@ public sealed class Achieved {
             int n = history.Count;
             bool Behind(RoundResult r) => Enumerable.Range(0, seats).All(s => s == you || r.Totals[s] > r.Totals[you]);
             Add("clean", n >= 4 && history.All(r => Yours(r.Round) && Met(r, you)));
-            Add("dice", won && v.Duel?.Winner == you);
+            // In teams the coin names one of the two.
+            Add("dice", won && v.Duel?.Winner is not null);
             // In a battle life decides, in teams the partner's points count as well.
             Add("comeback", won && battle is null && team is null && n >= 4 && history.Where((r, i) => 2 * (i + 1) >= n && i + 1 < n && Behind(r)).Any());
-            Add("hard", won && battle is null && seen.Bots is { Count: >= 3 } bots && bots.Count == seats - 1 && bots.All(l => l == Level.Hard));
+            // Your partner in a team is nobody you win against.
+            Level[] rivals = seen.Bots is { } bots && bots.Count == seats - 1 ? [.. bots.Zip(Enumerable.Range(0, seats).Where(s => s != you)).Where(b => team is null || v.TeamOf(b.Second) != team).Select(b => b.First)] : [];
+            Add("hard", won && battle is null && rivals.Length >= 3 && rivals.All(l => l == Level.Hard));
             Add("daily", won && seen.Daily);
             Add("odd", won && seen.Weekly);
             Add("close", won && battle?.Run is { Life: <= 10 });
@@ -224,7 +232,7 @@ public sealed class Achieved {
             now = now with { Story = new Dictionary<string, IReadOnlyDictionary<Difficulty, int>>(past.Story) { [battle.Boss] = with } };
         }
         if (battle?.Run is { } road) now = now with { Run = Math.Max(past.Run, road.Beaten), Walked = road.Beaten == Road.Plan(battle.Level).Bosses ? [.. past.Walked ?? [], battle.Level] : past.Walked };
-        return With(got, now, seen.Id, over && battle is null ? modes : []);
+        return With(got, now, seen.Game, over && battle is null ? modes : []);
     }
     /// <summary>The same for a table of Sealed Fate.</summary>
     public Achieved Witness(SealedSeen seen, Past past) {
@@ -233,7 +241,7 @@ public sealed class Achieved {
         var got = new List<string>();
         if (seen.Rounds.Any(r => Yours(r.Round) && !r.Doomsayer && r.Penalty == 0 && r.Took >= 3)) got.Add("sealed");
         Ended(got, over, won, seen.Against);
-        return With(got, past, seen.Id, over ? ["extreme"] : []);
+        return With(got, past, seen.Game, over ? ["extreme"] : []);
     }
     static void Ended(List<string> got, bool over, bool won, Opponents against) {
         if (over) got.Add("start");
