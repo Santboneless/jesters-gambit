@@ -128,7 +128,7 @@ public sealed class Guide : Page {
     }
     /// <summary>Your bid; the best card; the points.</summary>
     void Picture(int which, Box b) {
-        float z = b.H * .84f / CardH, w = CardW * z;
+        float z = Math.Min(b.H * .84f / CardH, (b.W - 130) / 3 / CardW), w = CardW * z;
         void Lay(Card c, float x, float size = 1) => D.Card(c, x, b.Cy, z * size);
         if (which == 0) {
             float x = b.Cx - 1.5f * w - 12;
@@ -184,7 +184,7 @@ public sealed class Guide : Page {
         float door = wide ? 112 : (b.W - 24 - 8) / 2, x = b.X + 12, top = b.Y + 9;
         D.Put($"sign/{way.Id}", new(x, top, 44, 44));
         bool over = done.Contains(way.Lesson);
-        float room = b.R - x - 54 - (over ? 30 : 10) - (wide ? 124 : 0), size = D.Fit(way.Name, room, 22);
+        float room = b.R - x - 54 - (over ? 32 : 18) - (wide ? 124 : 0), size = D.Fit(way.Name, room, 22, 14);
         float nw = D.Text(way.Name, x + 54, top + 22, size, Ink);
         if (over) Tick(x + 54 + nw + 9, top + 22);
         var line = Theme.Say(way.Line);

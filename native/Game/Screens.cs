@@ -349,10 +349,10 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
             bool on = (o.Mods & m) != 0 && can;
             // Beside it the example and the lesson; they lead back to this page as it is.
             var show = Watch.Of(m)!;
-            float ways = back is null ? 0 : 100;
+            float w = Watch.Wide(D, size: 17), ways = back is null ? 0 : w + 8;
             if (back is not null) {
                 Watch.Offer(app, show, left + col, y + 19, back, false, high: 38);
-                if (Ui.Button($"learn:{show}", new(left + col - 91, y + 45, 91, 38), "Lesson", Desktop.Look.Paper, size: 17)) app.Then(() => Tutor.Start(app, show, back));
+                if (Ui.Button($"learn:{show}", new(left + col - w, y + 45, w, 38), "Lesson", Desktop.Look.Paper, size: 17)) app.Then(() => Tutor.Start(app, show, back));
             }
             if (Ui.Tick($"mod:{m}", new(left, y, col - ways, 84), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
             y += 91;
