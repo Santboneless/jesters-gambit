@@ -78,8 +78,7 @@ export class Walk {
   }
   /** After a reload or a visit to the solo page: the results of a fight that is decided are gone. */
   cameBack(): void {
-    // A fight in which nobody has made a move yet begins on the page before it, with the same cards.
-    if (this.fight && !this.fight.run.steps) this.fight = null;
+    // (A fight in which nobody has made a move yet goes on at its table, as long as it is the same tab: D-173.)
     if (this.place() !== 'end') return;
     this.fight = null;
     if (!this.saved.run) this.over = true;
@@ -214,6 +213,8 @@ export class Walk {
 /** What the page shows, as `look` (hands.ts) reads it. Only what belongs to the place is there. */
 export type Looks = Record<string, unknown> & { place: Place | string };
 const SUITS: Record<Suit, string> = { hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', white: 'Pearl', black: 'Onyx' };
+/** A number as the page shows it (149.3K), without commas. */
+const short = (n: number): string => big(n).replaceAll(',', '');
 /** Special cards have other names in every theme. */
 export const cardWord = (c: Card): string => (c.kind !== 'number' ? 'special' : isCrown(c) ? `The Crown (${SUITS[c.suit]})` : `${SUITS[c.suit]} ${c.rank}`);
 
@@ -237,7 +238,7 @@ export function expected(w: Walk): Looks {
     const rest = Math.min(50, lifeWith(run!.kit, run!.bosses) - run!.life);
     return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)} life`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
   }
-  if (place === 'meet') return { place, life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)}, ${bossOf(run!)!.life.boss}`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), keeps: keeps(run!, run!, null, false) };
+  if (place === 'meet') return { place, life: `${short(run!.life)} of ${short(lifeWith(run!.kit, run!.bosses))}, ${short(bossOf(run!)!.life.boss)}`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), keeps: keeps(run!, run!, null, false) };
 
   const f = w.fight!;
   const { game } = f;

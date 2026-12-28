@@ -37,6 +37,8 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
   const words = document.body.innerText;
   const junk = /\bNaN\b|\bundefined\b|\[object|\bnull\b|\bInfinity\b/.exec(words);
   const more = { junk: junk && words.slice(Math.max(0, junk.index - 40), junk.index + 40).replace(/\s+/g, ' '), sums: all('.battle-damage > span').map(text), adding: !!$('.sum.adding'), error: text($('.error')) || null };
+  // From a hundred thousand on: 149.3K (numbers.ts).
+  const short = (n: number) => { for (const [least, unit, sign] of [[1e12, 1e12, 'T'], [1e9, 1e9, 'B'], [1e6, 1e6, 'M'], [1e5, 1e3, 'K']] as const) if (n >= least) return `${Math.floor((10 * n) / unit) / 10}${sign}`; return String(n); };
   const number = (s: string, at = 0) => Number(s.match(/\d+/g)?.[at] ?? NaN);
   const card = (e: Element) => {
     const l = label(e).replace(/, winning$/, '');
@@ -56,12 +58,12 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
     const rest = all('.setup-actions button').map(text).find((t) => t.startsWith('Rest instead'));
     return { place: 'choose', offers: all('.offer').map((e) => e.dataset['id']), life: /\d+ of \d+ life/.exec(text($('.life-line')))?.[0], ...path, rest: rest ? number(rest) : null, keeps, ...more };
   }
-  if ($('.boss-meet')) return { place: 'meet', life: /You (\d+ of \d+), .*? (\d+)\./.exec(text($('.boss-about')))?.slice(1).join(', '), ...path, keeps, ...more };
+  if ($('.boss-meet')) return { place: 'meet', life: /You ([\d.]+[KMBT]? of [\d.]+[KMBT]?), .*? (\d+(?:\.\d+)?[KMBT]?)\. /.exec(text($('.boss-about')))?.slice(1).join(', '), ...path, keeps, ...more };
   if (!$('.table.game')) return { place: `another page: ${words.slice(0, 80).replace(/\s+/g, ' ')}`, ...more };
 
   const life = (who: string) => { const e = $(`.life.${who} .life-bar`); return [Number(e?.getAttribute('aria-valuenow')), Number(e?.getAttribute('aria-valuemax'))]; };
   // The number beside the bar has to say the same.
-  const said = (who: string) => { const t = text($(`.life.${who} .life-num`)); const [now, max] = life(who); return number(t) === now && number(t, 1) === max ? [now, max] : [now, max, `beside it: ${t}`]; };
+  const said = (who: string) => { const t = text($(`.life.${who} .life-num`)); const [now, max] = life(who); const [n, m] = t.split('/').map((x) => x.trim()); return n === short(now!) && m === short(max!) ? [now, max] : [now, max, `beside it: ${t}`]; };
   const table = {
     round: number(text($('.round'))), you: said('you'), boss: said('boss'),
     seats: all('.seat').map((e) => {
@@ -197,7 +199,10 @@ export class Hands {
     if (got.place === 'turn') { if (!before) this.before = { you, boss }; return; }
     if (!before || (this.walk.fight?.drawn ?? false)) return;
     const n = (is: RegExp) => Number(is.exec(got.sums.find((s) => is.test(s)) ?? '')?.[1] ?? 0);
-    const [hit, hurt] = got.sums.slice(0, 2).map((s) => Number(/\d+/.exec(s)?.[0] ?? 0)) as [number, number];
+    // 149.3K is something between 149,300 and 149,400.
+    const unit = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
+    const amount = (s = ''): [number, number] => { const m = /(\d+(?:\.\d+)?)([KMBT]?)(?= )/.exec(s); const u = unit[m?.[2] as keyof typeof unit]; return [Number(m?.[1] ?? 0) * (u ?? 1), u ? u / 10 : 0]; };
+    const [[hit, slack], [hurt]] = [amount(got.sums[0]), amount(got.sums[1])];
     const rose = got.sums.some((s) => s.includes('rises again'));
     const mended = n(/^\+(\d+) life/);
     let me = Math.max(0, Math.min(max!, before.you + mended - hurt));
@@ -205,7 +210,7 @@ export class Hands {
     if (!me && you === Math.round(max! / 5) && this.walk.fight!.run.kit.includes('feather')) me = you;
     const it = rose ? Math.round(most! * 0.6) : Math.min(most!, Math.max(0, before.boss - hit) + n(/^\+(\d+) drained/));
     if (me !== you) await this.fault('the results do not add up to your life', `${before.you} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${you}`, true);
-    if (it !== boss) await this.fault('the results do not add up to the life of the boss', `${before.boss} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${boss}`, true);
+    if (Math.abs(it - boss) > slack) await this.fault('the results do not add up to the life of the boss', `${before.boss} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${boss}`, true);
   }
 
   // ---- the mouse ------------------------------------------------------------------------------

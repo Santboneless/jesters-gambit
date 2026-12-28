@@ -327,6 +327,8 @@ test('with a candle left it is not the end: the words say so, and what it did st
   await button(other, 'Let a candle burn').click();
   await expect(other.locator('.deeds')).toContainText('you go on with 75');
   await expect(other.locator('.next-round-btn')).toBeVisible();
+  // The candle is one line more: the damage was added up before.
+  await expect(other.locator('.sum.adding')).toHaveCount(0);
 });
 
 test('however long the road is, the page before a fight stays on its paper', async ({ browser }) => {

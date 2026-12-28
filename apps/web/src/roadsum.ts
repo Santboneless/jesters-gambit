@@ -1,6 +1,6 @@
 // After a round on the Road the damage is added up before your eyes (D-176): first what your bid was worth, then every
 // keepsake in its turn, and at the end those that multiply. Quick, however many there are, and at once with less motion.
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { Deed } from '@wizard/game-engine';
 import { reducedMotion } from './art/motion.ts';
 import { play } from './fx/audio.ts';
@@ -21,8 +21,11 @@ export function sums(base: number, deeds: readonly Deed[], total: number): numbe
 /** `shown`: the number now; `at`: how many of the deeds are in it. `key`: another round, or the coin has changed it. */
 export function useSum(base: number, deeds: readonly Deed[], total: number, key: string): { shown: number; at: number } {
   const [at, setAt] = useState(() => (reducedMotion() ? deeds.length : 0));
+  const told = useRef('');
   useEffect(() => {
-    if (reducedMotion() || !deeds.length) return setAt(deeds.length);
+    // A candle that burns after all of it was added up: one line more, but nothing to count again.
+    if (reducedMotion() || !deeds.length || told.current === key) return setAt(deeds.length);
+    told.current = key;
     setAt(0);
     const pause = Math.min(STEP_MS, ALL_MS / deeds.length);
     const timers = deeds.map((d, i) => setTimeout(() => {
@@ -31,8 +34,8 @@ export function useSum(base: number, deeds: readonly Deed[], total: number, key:
       if (d.times) play('chip', { rate: 1.1 + 0.12 * deeds.slice(0, i).filter((x) => x.times).length, volume: 0.9 });
       else if (d.hit) play('chip', { volume: 0.35 });
     }, FIRST_MS + i * pause));
-    return () => timers.forEach(clearTimeout);
-  }, [key]); // eslint-disable-line react-hooks/exhaustive-deps
+    return () => { timers.forEach(clearTimeout); };
+  }, [key, deeds.length]); // eslint-disable-line react-hooks/exhaustive-deps
   const up = Math.min(at, deeds.length);
   return { shown: up === deeds.length ? total : sums(base, deeds, total)[up]!, at: up };
 }
