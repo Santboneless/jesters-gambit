@@ -282,7 +282,7 @@ public sealed class Versus : Cover {
     }
     static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
     /// <summary>A name, and the life it starts with: `share` of all it could have.</summary>
-    void Plate(string name, int life, float share, bool right, float dx, float dy, float t) {
+    void Plate(string name, long life, float share, bool right, float dx, float dy, float t) {
         float size = Math.Min(58, D.W * .34f / (Math.Max(6, name.Length) * .56f)), w = Math.Min(D.W * .46f, Math.Max(300, D.Width(name, size) + 50)), h = size * 1.05f + 4 + 26 + 26;
         var b = new Box(right ? D.W * .97f - w : D.W * .03f, D.H * .93f - h, w, h);
         b = b with { X = b.X + dx, Y = b.Y + dy + (1 - Spring((t - 200) / 240)) * 150 };

@@ -4,7 +4,15 @@
   "easy": {"bosses":6,"from":0.25,"to":0.7,"might":1},
   "medium": {"bosses":9,"from":0.26,"to":1.05,"might":1.2},
   "hard": {"bosses":12,"from":0.25,"to":1.7,"might":1.6},
-  "challenge": {"bosses":15,"from":0.22,"to":2.2,"might":2}
+  "challenge": {"bosses":15,"from":0.22,"to":2.2,"might":2},
+  "endless": {"bosses":null,"from":0.22,"to":2.2,"might":2}
+ },
+ "endless": {
+  "lap": 15,
+  "steeper": 0.008,
+  "fiercer": 0.04,
+  "huge": 1000000000000000,
+  "points": {"boss":100,"further":10,"lost":50,"bid":10,"life":50,"fast":10,"rounds":5,"end":500,"level":{"easy":1,"medium":1.5,"hard":2,"challenge":3,"endless":3}}
  },
  "hands": [3,4,5,6,7,7,7,7,7,7,7,7],
  "worth": {
@@ -32,411 +40,351 @@
   "chair": 15,
   "hat": 15,
   "crown": 20,
-  "candle": 75
+  "candle": 75,
+  "acorn": 10,
+  "paper": 1.5,
+  "rat": 2,
+  "mirror": 2,
+  "shell": 1.5,
+  "throne": 2,
+  "star": 2,
+  "jar": 3,
+  "glass": 3,
+  "brittle": 1.5,
+  "drum": 0.15,
+  "boots": 0.3,
+  "pack": 0.06,
+  "leech": 0.15,
+  "sip": 40,
+  "worm": 0.1,
+  "feather": 0.2
  },
  "keepsakes": [
-  {
-   "id": "stone",
-   "kind": "blade",
-   "most": 5,
-   "name": "Whetstone",
-   "tale": "Every blade starts somewhere.",
-   "words": [
-    ["+8 damage","every time you keep your bid."],
-    ["+16 damage","every time you keep your bid."],
-    ["+24 damage","every time you keep your bid."],
-    ["+32 damage","every time you keep your bid."],
-    ["+40 damage","every time you keep your bid."]
-   ]
-  },
+  {"id":"stone","kind":"blade","most":5,"name":"Whetstone","gain":"+{8} damage","when":"every time you keep your bid.","tale":"Every blade starts somewhere."},
   {
    "id": "purse",
    "kind": "blade",
    "most": 3,
    "name": "Empty Purse",
-   "tale": "Nothing in it. That is the point.",
-   "words": [["+20 damage","when you bid 0 and keep it."],["+40 damage","when you bid 0 and keep it."],["+60 damage","when you bid 0 and keep it."]]
+   "gain": "+{20} damage",
+   "when": "when you bid 0 and keep it.",
+   "tale": "Nothing in it. That is the point."
   },
   {
    "id": "horn",
    "kind": "blade",
    "most": 3,
    "name": "War Horn",
-   "tale": "The louder the promise, the harder the blow.",
-   "words": [
-    ["+10 damage per trick bid","when you keep your bid."],
-    ["+20 damage per trick bid","when you keep your bid."],
-    ["+30 damage per trick bid","when you keep your bid."]
-   ]
+   "gain": "+{10} damage per trick bid",
+   "when": "when you keep your bid.",
+   "tale": "The louder the promise, the harder the blow."
   },
   {
    "id": "beads",
    "kind": "blade",
    "most": 3,
    "name": "String of Beads",
-   "tale": "Do not sneeze.",
-   "words": [
-    ["+6 damage per bead","Every bid you keep adds a bead, and hits with all of them. A missed bid breaks the string."],
-    ["+12 damage per bead","Every bid you keep adds a bead, and hits with all of them. A missed bid breaks the string."],
-    ["+18 damage per bead","Every bid you keep adds a bead, and hits with all of them. A missed bid breaks the string."]
-   ]
+   "gain": "+{6} damage per bead",
+   "when": "Every bid you keep adds a bead, and hits with all of them. A missed bid breaks the string.",
+   "tale": "Do not sneeze."
   },
   {
    "id": "paper",
    "kind": "blade",
    "most": 2,
    "name": "Paper Sword",
-   "tale": "Sharp on both sides, like any paper.",
-   "words": [
-    ["+50% damage","when you keep your bid. But a missed bid hurts you 50% more, too."],
-    ["+100% damage","when you keep your bid. But a missed bid hurts you 100% more, too."]
-   ]
+   "gain": "×[1.5] damage",
+   "when": "when you keep your bid. But a missed bid hurts you {50}% more, too.",
+   "tale": "Sharp on both sides, like any paper."
   },
   {
    "id": "magpie",
    "kind": "blade",
    "most": 3,
    "name": "Magpie",
-   "tale": "She likes shiny things. Tricks are shiny.",
-   "words": [
-    ["+5 damage per trick","you win, even if you miss your bid."],
-    ["+10 damage per trick","you win, even if you miss your bid."],
-    ["+15 damage per trick","you win, even if you miss your bid."]
-   ]
+   "gain": "+{5} damage per trick",
+   "when": "you win, even if you miss your bid.",
+   "tale": "She likes shiny things. Tricks are shiny."
   },
   {
    "id": "bird",
    "kind": "blade",
    "most": 3,
    "name": "Early Bird",
-   "tale": "The worm would like to say something about that.",
-   "words": [
-    ["+12 damage","when you win the first trick of a round."],
-    ["+24 damage","when you win the first trick of a round."],
-    ["+36 damage","when you win the first trick of a round."]
-   ]
+   "gain": "+{12} damage",
+   "when": "when you win the first trick of a round.",
+   "tale": "The worm would like to say something about that."
   },
   {
    "id": "word",
    "kind": "blade",
    "most": 3,
    "name": "Last Word",
-   "tale": "Somebody has to have it.",
-   "words": [
-    ["+15 damage","when you win the last trick of a round."],
-    ["+30 damage","when you win the last trick of a round."],
-    ["+45 damage","when you win the last trick of a round."]
-   ]
+   "gain": "+{15} damage",
+   "when": "when you win the last trick of a round.",
+   "tale": "Somebody has to have it."
   },
   {
    "id": "folk",
    "kind": "blade",
    "most": 3,
    "name": "Small Folk",
-   "tale": "Nobody ever looks down. Big mistake.",
-   "words": [
-    ["+15 damage","for every trick you win with a 1 to 6."],
-    ["+30 damage","for every trick you win with a 1 to 6."],
-    ["+45 damage","for every trick you win with a 1 to 6."]
-   ]
+   "gain": "+{15} damage",
+   "when": "for every trick you win with a 1 to 6.",
+   "tale": "Nobody ever looks down. Big mistake."
   },
   {
    "id": "sock",
    "kind": "blade",
    "most": 3,
    "name": "Odd Sock",
-   "tale": "The other one is still out there.",
-   "words": [
-    ["+15 damage","when you keep an odd bid: 1, 3, 5 or 7."],
-    ["+30 damage","when you keep an odd bid: 1, 3, 5 or 7."],
-    ["+45 damage","when you keep an odd bid: 1, 3, 5 or 7."]
-   ]
+   "gain": "+{15} damage",
+   "when": "when you keep an odd bid: 1, 3, 5 or 7.",
+   "tale": "The other one is still out there."
   },
   {
    "id": "salt",
    "kind": "blade",
    "most": 3,
    "name": "Pinch of Salt",
-   "tale": "Goes straight into the wound.",
-   "words": [["+15 damage","when the boss misses its bid."],["+30 damage","when the boss misses its bid."],["+45 damage","when the boss misses its bid."]]
+   "gain": "+{15} damage",
+   "when": "when the boss misses its bid.",
+   "tale": "Goes straight into the wound."
   },
   {
    "id": "cat",
    "kind": "blade",
    "most": 3,
    "name": "Black Cat",
-   "tale": "Crosses every path but yours.",
-   "words": [
-    ["+6 damage","for everybody else at the table who misses their bid."],
-    ["+12 damage","for everybody else at the table who misses their bid."],
-    ["+18 damage","for everybody else at the table who misses their bid."]
-   ]
+   "gain": "+{6} damage",
+   "when": "for everybody else at the table who misses their bid.",
+   "tale": "Crosses every path but yours."
   },
   {
    "id": "plates",
    "kind": "blade",
    "most": 3,
    "name": "Stack of Plates",
-   "tale": "It does not help, but it feels good.",
-   "words": [
-    ["+10 damage","when you miss your bid. You throw one."],
-    ["+20 damage","when you miss your bid. You throw one."],
-    ["+30 damage","when you miss your bid. You throw one."]
-   ]
+   "gain": "+{10} damage",
+   "when": "when you miss your bid. You throw one.",
+   "tale": "It does not help, but it feels good."
   },
   {
    "id": "rattle",
    "kind": "blade",
    "most": 3,
    "name": "Fool's Rattle",
-   "tale": "He would like it back, please.",
-   "words": [["+15 damage","for every Jester you play."],["+30 damage","for every Jester you play."],["+45 damage","for every Jester you play."]]
+   "gain": "+{15} damage",
+   "when": "for every Jester you play.",
+   "tale": "He would like it back, please."
   },
   {
    "id": "rat",
    "kind": "blade",
+   "most": 2,
    "name": "Cornered Rat",
-   "tale": "Small, grey, and out of patience.",
-   "most": 1,
-   "words": [["Double damage","when you keep your bid with less than a third of your life left."]]
+   "gain": "×[2] damage",
+   "when": "when you keep your bid with less than a third of your life left.",
+   "tale": "Small, grey, and out of patience."
   },
   {
    "id": "mirror",
    "kind": "blade",
+   "most": 2,
    "name": "Hand Mirror",
-   "tale": "Bosses hate being copied.",
-   "most": 1,
-   "words": [["Double damage","when you bid the same as the boss and keep it."]]
+   "gain": "×[2] damage",
+   "when": "when you bid the same as the boss and keep it.",
+   "tale": "Bosses hate being copied."
   },
   {
    "id": "snowball",
    "kind": "blade",
    "most": 3,
    "name": "Snowball",
-   "tale": "It started very small.",
-   "words": [
-    ["+3 damage per boss","you have beaten, when you keep your bid."],
-    ["+6 damage per boss","you have beaten, when you keep your bid."],
-    ["+9 damage per boss","you have beaten, when you keep your bid."]
-   ]
+   "gain": "+{3} damage per boss",
+   "when": "you have beaten, when you keep your bid.",
+   "tale": "It started very small."
   },
   {
    "id": "bear",
    "kind": "blade",
    "name": "Bear Hug",
-   "tale": "He only wants to cuddle.",
-   "most": 1,
-   "words": [["+1 damage per 10 life","you have left, when you keep your bid."]]
+   "gain": "+1 damage per 10 life",
+   "when": "you have left, when you keep your bid.",
+   "tale": "He only wants to cuddle."
   },
   {
    "id": "net",
    "kind": "shield",
    "most": 3,
    "name": "Safety Net",
+   "gain": "First miss is free",
+   "when": "In every fight, the first bid you miss doesn't hurt you.",
    "tale": "Knitted by somebody who fell a lot.",
-   "words": [
-    ["First miss is free","In every fight, the first bid you miss doesn't hurt you."],
-    ["First 2 misses are free","In every fight, the first 2 bids you miss don't hurt you."],
-    ["First 3 misses are free","In every fight, the first 3 bids you miss don't hurt you."]
-   ]
+   "more": {"gain":"First {1} misses are free","when":"In every fight, the first {1} bids you miss don't hurt you."}
   },
   {
    "id": "umbrella",
    "kind": "shield",
    "name": "Old Umbrella",
-   "tale": "Also works indoors. Especially indoors.",
-   "most": 1,
-   "words": [["First round is safe","In the first round of every fight nothing hurts you."]]
+   "gain": "First round is safe",
+   "when": "In the first round of every fight nothing hurts you.",
+   "tale": "Also works indoors. Especially indoors."
   },
-  {
-   "id": "hedgehog",
-   "kind": "shield",
-   "name": "Hedgehog",
-   "tale": "He means it kindly.",
-   "most": 1,
-   "words": [["Hits back","The boss takes a third of whatever hurts you."]]
-  },
+  {"id":"hedgehog","kind":"shield","name":"Hedgehog","gain":"Hits back","when":"The boss takes a third of whatever hurts you.","tale":"He means it kindly."},
   {
    "id": "coat",
    "kind": "shield",
    "most": 2,
    "name": "Thick Coat",
-   "tale": "Smells of sheep. Works like a wall.",
-   "words": [["7 less damage to you","in every round that hurts you."],["14 less damage to you","in every round that hurts you."]]
+   "gain": "{7} less damage to you",
+   "when": "in every round that hurts you.",
+   "tale": "Smells of sheep. Works like a wall."
   },
   {
    "id": "lid",
    "kind": "shield",
+   "finite": true,
    "name": "Pot Lid",
-   "tale": "Keeps the soup warm, too.",
-   "most": 1,
-   "words": [["Never more than 35","No round hurts you for more than that. A coin you lose still costs it twice."]]
+   "gain": "Never more than 35",
+   "when": "No round hurts you for more than that. A coin you lose still costs it twice.",
+   "tale": "Keeps the soup warm, too."
   },
   {
    "id": "coin",
    "kind": "shield",
    "name": "Double or Nothing",
+   "gain": "Twice the damage, or none",
+   "when": "When you are hit, you may toss the coin.",
    "tale": "The coin has no favourites.",
-   "use": "afterRound",
-   "most": 1,
-   "words": [["Twice the damage, or none","When you are hit, you may toss the coin."]]
+   "use": "afterRound"
   },
-  {
-   "id": "heart",
-   "kind": "heart",
-   "most": 6,
-   "name": "Big Heart",
-   "tale": "Beats for two.",
-   "words": [
-    ["+40 life","now, and for the rest of the road."],
-    ["+80 life","now, and for the rest of the road."],
-    ["+120 life","now, and for the rest of the road."],
-    ["+160 life","now, and for the rest of the road."],
-    ["+200 life","now, and for the rest of the road."],
-    ["+240 life","now, and for the rest of the road."]
-   ]
-  },
-  {
-   "id": "soup",
-   "kind": "heart",
-   "most": 3,
-   "name": "Warm Soup",
-   "tale": "Cures everything but bad bids.",
-   "words": [["+8 life","every time you keep your bid."],["+16 life","every time you keep your bid."],["+24 life","every time you keep your bid."]]
-  },
+  {"id":"heart","kind":"heart","most":6,"name":"Big Heart","gain":"+{40} life","when":"now, and for the rest of the road.","tale":"Beats for two."},
+  {"id":"soup","kind":"heart","most":3,"name":"Warm Soup","gain":"+{8} life","when":"every time you keep your bid.","tale":"Cures everything but bad bids."},
   {
    "id": "herbs",
    "kind": "heart",
    "most": 3,
    "name": "Bunch of Herbs",
-   "tale": "Rub it on. Or eat it. Nobody knows.",
-   "words": [
-    ["+4 life","after every round, whatever happened in it."],
-    ["+8 life","after every round, whatever happened in it."],
-    ["+12 life","after every round, whatever happened in it."]
-   ]
+   "gain": "+{4} life",
+   "when": "after every round, whatever happened in it.",
+   "tale": "Rub it on. Or eat it. Nobody knows."
   },
   {
    "id": "basket",
    "kind": "heart",
    "most": 3,
    "name": "Full Basket",
-   "tale": "Bread, apples, and something still warm.",
-   "words": [["+30 life","after every fight you win."],["+60 life","after every fight you win."],["+90 life","after every fight you win."]]
+   "gain": "+{30} life",
+   "when": "after every fight you win.",
+   "tale": "Bread, apples, and something still warm."
   },
   {
    "id": "slippers",
    "kind": "heart",
    "most": 3,
    "name": "Soft Slippers",
-   "tale": "For heroes who would rather stay in.",
-   "words": [
-    ["+15 life","for every round without a single trick."],
-    ["+30 life","for every round without a single trick."],
-    ["+45 life","for every round without a single trick."]
-   ]
+   "gain": "+{15} life",
+   "when": "for every round without a single trick.",
+   "tale": "For heroes who would rather stay in."
   },
   {
    "id": "chair",
    "kind": "eye",
    "name": "Dealer's Chair",
-   "tale": "Still warm from the last dealer.",
-   "most": 1,
-   "words": [["You always bid last","If all bids then add up to the number of cards, your kept bid does 15 more damage."]]
+   "gain": "You always bid last",
+   "when": "If all bids then add up to the number of cards, your kept bid does 15 more damage.",
+   "tale": "Still warm from the last dealer."
   },
   {
    "id": "hat",
    "kind": "eye",
    "name": "Pointed Hat",
-   "tale": "Slightly singed at the top.",
-   "most": 1,
-   "words": [["See every Sorcerer","You see who holds one. And +15 damage for each one you play."]]
+   "gain": "See every Sorcerer",
+   "when": "You see who holds one. And +15 damage for each one you play.",
+   "tale": "Slightly singed at the top."
   },
   {
    "id": "keyhole",
    "kind": "eye",
    "most": 3,
    "name": "Keyhole",
+   "gain": "See the boss's best card",
+   "when": "In every round, from the deal on.",
    "tale": "Kneel down. Nobody is looking. Except you.",
-   "words": [
-    ["See the boss's best card","In every round, from the deal on."],
-    ["See its 2 best cards","In every round, from the deal on."],
-    ["See its 3 best cards","In every round, from the deal on."]
-   ]
+   "more": {"gain":"See its {1} best cards"}
   },
   {
    "id": "spyglass",
    "kind": "eye",
    "name": "Spyglass",
+   "gain": "See a whole hand",
+   "when": "Choose an opponent, and see all their cards until the round is over. In the next one you choose again.",
    "tale": "Rude, but useful.",
    "use": "any",
-   "per": "fight",
-   "needs": "player",
-   "most": 1,
-   "words": [["See a whole hand","Choose an opponent, and see all their cards until the fight is over."]]
+   "per": "round",
+   "needs": "player"
   },
   {
    "id": "sleeve",
    "kind": "eye",
    "most": 3,
    "name": "Wide Sleeve",
+   "gain": "Swap a card",
+   "when": "Before you bid: one of your cards for the top card of the deck.",
    "tale": "There is always room for one more.",
    "use": "beforeBid",
    "per": "round",
-   "needs": "card",
-   "words": [
-    ["Swap a card","Before you bid: one of your cards for the top card of the deck."],
-    ["Swap a card","Before you bid: one of your cards for the top card of the deck."],
-    ["Swap a card","Before you bid: one of your cards for the top card of the deck."]
-   ]
+   "needs": "card"
   },
   {
    "id": "thoughts",
    "kind": "eye",
    "name": "Second Thoughts",
+   "gain": "Change your bid by 1",
+   "when": "When all bids are in, and before your first card.",
    "tale": "On the other hand...",
    "use": "afterBids",
    "per": "round",
-   "needs": "oneMoreOrLess",
-   "most": 1,
-   "words": [["Change your bid by 1","When all bids are in, and before your first card."]]
+   "needs": "oneMoreOrLess"
   },
   {
    "id": "sand",
    "kind": "eye",
    "most": 2,
    "name": "Handful of Sand",
+   "gain": "Deal again",
+   "when": "Before you bid: everybody gets new cards.",
    "tale": "Look, over there!",
    "use": "beforeBid",
-   "per": "round",
-   "words": [["Deal again","Before you bid: everybody gets new cards."],["Deal again","Before you bid: everybody gets new cards."]]
+   "per": "round"
   },
   {
    "id": "crown",
    "kind": "eye",
    "treasure": true,
    "name": "The Crown",
-   "tale": "That heavy, it must be real.",
-   "most": 1,
-   "words": [["The highest trump of all","In every round your lowest card turns into the Crown. Only a Sorcerer beats it, and the trick it wins does 20 more damage."]]
+   "gain": "The highest trump of all",
+   "when": "In every round your lowest card turns into the Crown. Only a Sorcerer beats it, and the trick it wins does 20 more damage.",
+   "tale": "That heavy, it must be real."
   },
   {
    "id": "steady",
    "kind": "shield",
    "treasure": true,
    "name": "Steady Hand",
-   "tale": "The thread goes in at the first try.",
-   "most": 1,
-   "words": [["Off by one is fine","One trick too many or too few doesn't hurt you, and still hits half as hard as a kept bid."]]
+   "gain": "Off by one is fine",
+   "when": "One trick too many or too few doesn't hurt you, and still hits half as hard as a kept bid.",
+   "tale": "The thread goes in at the first try."
   },
   {
    "id": "bridge",
    "kind": "shield",
    "treasure": true,
    "name": "Drawbridge",
-   "tale": "Up in the evening, down for the post.",
-   "most": 1,
-   "words": [["Half the damage to you","in every round in which you keep your bid."]]
+   "gain": "Half the damage to you",
+   "when": "in every round in which you keep your bid.",
+   "tale": "Up in the evening, down for the post."
   },
   {
    "id": "candle",
@@ -444,11 +392,10 @@
    "most": 2,
    "treasure": true,
    "name": "Second Candle",
+   "gain": "One more life",
+   "when": "The first time your life runs out, you go on with 75. Then it has burnt down.",
    "tale": "Somebody left a light on for you.",
-   "words": [
-    ["One more life","The first time your life runs out, you go on with 75. Then it has burnt down."],
-    ["One more candle","Every time your life runs out, one of them burns down, and you go on with 75."]
-   ]
+   "more": {"gain":"One more candle","when":"Every time your life runs out, one of them burns down, and you go on with 75."}
   },
   {
    "id": "hourglass",
@@ -456,40 +403,42 @@
    "most": 2,
    "treasure": true,
    "name": "Cracked Hourglass",
+   "gain": "Undo a round",
+   "when": "After a round: it never happened. Nobody is hurt.",
    "tale": "Some of the sand runs upwards.",
    "use": "afterRound",
-   "per": "fight",
-   "words": [["Undo a round","After a round: it never happened. Nobody is hurt."],["Undo a round","After a round: it never happened. Nobody is hurt."]]
+   "per": "fight"
   },
   {
    "id": "thumb",
    "kind": "blade",
    "treasure": true,
    "name": "Giant's Thumb",
-   "tale": "Better not ask where the rest of him is.",
-   "most": 1,
-   "words": [["A third less boss life","Every boss begins the fight with a third of its life gone."]]
+   "gain": "A third less boss life",
+   "when": "Every boss begins the fight with a third of its life gone.",
+   "tale": "Better not ask where the rest of him is."
   },
   {
    "id": "shell",
    "kind": "blade",
+   "most": 2,
    "treasure": true,
    "name": "Echo Shell",
-   "tale": "Hello? …ello? …lo?",
-   "most": 1,
-   "words": [["Keepsakes hit +50%","Whatever your keepsakes hit for in a round, half of it hits again."]]
+   "gain": "×[1.5] damage",
+   "when": "in every round, whether you keep your bid or not.",
+   "tale": "Hello? …ello? …lo?"
   },
   {
    "id": "fingers",
    "kind": "eye",
    "treasure": true,
    "name": "Quick Fingers",
+   "gain": "Rob the boss",
+   "when": "Before you bid: slip it one of your cards, and take its best one.",
    "tale": "It was like that when I got here.",
    "use": "beforeBid",
    "per": "round",
-   "needs": "card",
-   "most": 1,
-   "words": [["Rob the boss","Before you bid: slip it one of your cards, and take its best one."]]
+   "needs": "card"
   },
   {
    "id": "vane",
@@ -497,14 +446,137 @@
    "most": 2,
    "treasure": true,
    "name": "Weathercock",
+   "gain": "You choose the trump",
+   "when": "Before you bid: the wind turns, and trump is the colour you say.",
    "tale": "He crows whatever you tell him.",
    "use": "beforeBid",
    "per": "fight",
-   "needs": "suit",
-   "words": [
-    ["You choose the trump","Before you bid: the wind turns, and trump is the colour you say."],
-    ["You choose the trump","Before you bid: the wind turns, and trump is the colour you say."]
-   ]
+   "needs": "suit"
+  },
+  {
+   "id": "drum",
+   "kind": "blade",
+   "most": 3,
+   "behind": "easy",
+   "name": "Marching Drum",
+   "gain": "+{15}% damage",
+   "when": "for every bid you have kept in a row, this one too. A missed bid breaks the beat.",
+   "tale": "Left, right, left, ouch."
+  },
+  {
+   "id": "acorn",
+   "kind": "heart",
+   "most": 3,
+   "behind": "easy",
+   "name": "Acorn",
+   "gain": "+{10} life per boss",
+   "when": "you have beaten. It grows with every win.",
+   "tale": "Give it time."
+  },
+  {
+   "id": "boots",
+   "kind": "blade",
+   "most": 3,
+   "behind": "easy",
+   "name": "Seven-League Boots",
+   "gain": "+{30}% damage per trick",
+   "when": "you win, even if you miss your bid.",
+   "tale": "One size fits nobody."
+  },
+  {
+   "id": "throne",
+   "kind": "blade",
+   "most": 2,
+   "behind": "medium",
+   "name": "Empty Throne",
+   "gain": "×[2] damage",
+   "when": "when you bid 0 and keep it.",
+   "tale": "Whoever sits down, loses."
+  },
+  {
+   "id": "leech",
+   "kind": "heart",
+   "most": 2,
+   "strict": true,
+   "behind": "medium",
+   "name": "Friendly Leech",
+   "gain": "{15}% of your damage",
+   "when": "comes back to you as life, up to {40} in a round.",
+   "tale": "He is only passing it on."
+  },
+  {
+   "id": "shadow",
+   "kind": "blade",
+   "treasure": true,
+   "behind": "medium",
+   "name": "Long Shadow",
+   "gain": "Your best one hits twice",
+   "when": "The keepsake that adds the most damage in a round adds it again.",
+   "tale": "It was behind you all the time."
+  },
+  {
+   "id": "star",
+   "kind": "blade",
+   "most": 2,
+   "behind": "hard",
+   "name": "Falling Star",
+   "gain": "×[2] damage",
+   "when": "for every Sorcerer you play in a round.",
+   "tale": "Make a wish. Then duck."
+  },
+  {
+   "id": "worm",
+   "kind": "blade",
+   "most": 2,
+   "strict": true,
+   "treasure": true,
+   "behind": "hard",
+   "name": "Bookworm",
+   "gain": "{10}% of the boss's life",
+   "when": "is gone after every round, whatever happened in it. Of its full life, that is.",
+   "tale": "He has been through thicker volumes."
+  },
+  {
+   "id": "feather",
+   "kind": "shield",
+   "treasure": true,
+   "behind": "hard",
+   "name": "Phoenix Feather",
+   "gain": "Rise from the ashes",
+   "when": "Once in every fight, when your life runs out, you go on with a fifth of your full life.",
+   "tale": "Still warm."
+  },
+  {
+   "id": "pack",
+   "kind": "blade",
+   "most": 2,
+   "treasure": true,
+   "behind": "challenge",
+   "name": "Stuffed Backpack",
+   "gain": "+{6}% damage",
+   "when": "for every keepsake you carry, this one too.",
+   "tale": "Something in there is moving."
+  },
+  {
+   "id": "jar",
+   "kind": "blade",
+   "most": 2,
+   "treasure": true,
+   "behind": "challenge",
+   "name": "Bottled Thunder",
+   "gain": "×[3] damage",
+   "when": "in every second round of a fight.",
+   "tale": "Shake well. Then stand back."
+  },
+  {
+   "id": "glass",
+   "kind": "blade",
+   "treasure": true,
+   "behind": "challenge",
+   "name": "Glass Sword",
+   "gain": "×[3] damage",
+   "when": "in every round. But whatever hurts you hurts half as much again.",
+   "tale": "Beautiful. Mind your fingers."
   }
  ],
  "bosses": [

@@ -2,17 +2,38 @@
 // it comes from: the run's seed, which gives the cards, the bots' dice, the coin and what you may choose from, and your moves
 // in the fight that is on. Played again they lead to the same table, so nothing can be undone by closing the program.
 // The save is the browser version's, key by key, so that both desktop programs go on with the same run.
+using System.Globalization;
 using System.Text;
 using System.Text.Json;
 
 namespace JestersGambit.Engine;
 
-/// <summary>Bosses first, then the damage you did on the way.</summary>
-public readonly record struct RoadScore(int Bosses, long Damage) {
-    public bool Better(RoadScore? than) => than is not { } b || Bosses > b.Bosses || (Bosses == b.Bosses && Damage > b.Damage);
-    /// <summary>"3 of 9 bosses, 412 damage"</summary>
-    public string Text(Difficulty level) => $"{Bosses} of {Road.Plan(level).Bosses} bosses, {Damage} damage";
+/// <summary>Numbers as they stand on the screen (numbers.ts). On the endless road they get long.</summary>
+public static class Numbers {
+    /// <summary>12,480, and from a hundred thousand on 236.8K, 3.2M, 1.5B, 4T. Never more than there is: 999,999 is 999.9K, not a million.</summary>
+    public static string Big(long n) {
+        foreach (var (least, unit, sign) in new[] { (1_000_000_000_000, 1_000_000_000_000, "T"), (1_000_000_000, 1_000_000_000, "B"), (1_000_000, 1_000_000, "M"), (100_000L, 1_000L, "K") })
+            if (n >= least) return ((long)Math.Floor(10.0 * n / unit) / 10.0).ToString("#,0.#", CultureInfo.InvariantCulture) + sign;
+        return n.ToString("#,0", CultureInfo.InvariantCulture);
+    }
 }
+/// <summary>Bosses first, then the points (D-178), then the damage you did on the way. (Runs from before there were points have none.)</summary>
+public readonly record struct RoadScore(int Bosses, long Points, long Damage) {
+    public bool Better(RoadScore? than) => than is not { } b || (Bosses, Points, Damage).CompareTo((b.Bosses, b.Points, b.Damage)) > 0;
+    /// <summary>"3 of 9 bosses", and on the endless road only how many.</summary>
+    public static string BossesText(int bosses, RoadLevel level) => level == RoadLevel.Endless ? $"{bosses} {(bosses == 1 ? "boss" : "bosses")}" : $"{bosses} of {Road.Plan(level).Bosses} bosses";
+    /// <summary>"3 of 9 bosses, 1,412 points"</summary>
+    public string Text(RoadLevel level) => $"{BossesText(Bosses, level)}, {(Points > 0 || Damage == 0 ? $"{Numbers.Big(Points)} points" : $"{Numbers.Big(Damage)} damage")}";
+    /// <summary>The text for the group chat after a run (roadtext.ts): how far, how many points, and with what.</summary>
+    public string Share(RoadLevel level, IReadOnlyList<string> kit) {
+        const int named = 5;
+        var kinds = kit.Distinct().Select(id => (Id: id, N: Road.Many(kit, id))).OrderByDescending(k => k.N).ToList();
+        var with = string.Join(", ", kinds.Take(named).Select(k => $"{Road.Of(k.Id).Name}{(k.N > 1 ? $" ×{k.N}" : "")}"));
+        return $"Jester's Gambit, the Road ({level})\n{Text(level)}{(with == "" ? "" : $"\nWith {with}{(kinds.Count > named ? $" and {kinds.Count - named} more" : "")}")}";
+    }
+}
+/// <summary>A run that has ended.</summary>
+public readonly record struct RoadEnd(RoadScore Score, long Began, RoadLevel Level);
 /// <summary>A move in a fight as it is saved: one of the card game, "power" (something you carry), "coin", "hourglass", or "take" (you leave it at that).</summary>
 public sealed record RoadMove(string Type) {
     public int? Bid { get; init; }
@@ -47,23 +68,27 @@ public sealed record RoadMove(string Type) {
 /// <summary>`At`: how many steps (yours, the bots', the dealer's) were made before it.</summary>
 public readonly record struct RoadStep(long At, RoadMove Move);
 
-/// <summary>`Began`: when; a later run has a higher number, always. `Kit`: what you carry, in the order you found it. `Picked`: how often you have chosen, once before every fight. `Life`, `Beads`, `Burnt`: as you come to the next fight, or came to the one that is on. `Moves`, `Steps`: the fight that is on.</summary>
-public sealed record Run(long Began, Difficulty Level, uint Seed, RoadScore Score, string[] Kit, int Picked, int Life, int Beads, int Burnt, RoadStep[] Moves, long Steps) {
+/// <summary>`Began`: when; a later run has a higher number, always. `Open`: the roads walked to their end before it began, what was found behind them can be on this one (D-177). `Kit`: what you carry, in the order you found it. `Picked`: how often you have chosen, once before every fight. `Life`, `Beads`, `Burnt`: as you come to the next fight, or came to the one that is on. `Moves`, `Steps`: the fight that is on.</summary>
+public sealed record Run(long Began, RoadLevel Level, RoadLevel[] Open, uint Seed, RoadScore Score, string[] Kit, int Picked, int Life, int Beads, int Burnt, RoadStep[] Moves, long Steps) {
     /// <summary>Has anything happened yet that would be lost?</summary>
     public bool Begun => Picked > 0;
     public int Bosses => Score.Bosses;
     /// <summary>Before every fight there is something to choose, before the first one too.</summary>
     public bool Choosing => Picked <= Bosses;
-    public string[] Offer => Road.Offer(Seed, Bosses, Kit);
-    public string[] Order => Road.Order(Seed, Level);
+    public string[] Offer => Road.Offer(Seed, Bosses, Kit, Level, Open);
+    /// <summary>Those on the way, from the first to the last; without an end the fifteen you are walking through now, `First` of them all.</summary>
+    public string[] Order => Road.Order(Seed, Level, First / Road.Lap);
+    public int First => Level == RoadLevel.Endless ? Bosses / Road.Lap * Road.Lap : 0;
+    /// <summary>The most life you can have now.</summary>
+    public int Most => Road.LifeWith(Kit, Bosses);
     /// <summary>The boss that is next, as it stands there.</summary>
-    public Boss? Boss => Order is var all && Bosses < all.Length ? Road.BossAt(all[Bosses], Bosses, Kit, Level) : null;
+    public Boss? Boss => Road.BossIdAt(Seed, Level, Bosses) is { } id ? Road.BossAt(id, Bosses, Kit, Level) : null;
     /// <summary>You take one of the three, or (null) rest instead.</summary>
     public Run Choose(string? what) {
         if (!Choosing || (what is not null && !Offer.Contains(what))) return this;
         string[] kit = what is null ? Kit : [.. Kit, what];
-        int more = what is null ? Road.Rest : Road.LifeWith(kit) - Road.LifeWith(Kit);
-        return this with { Kit = kit, Picked = Picked + 1, Life = Math.Min(Road.LifeWith(kit), Life + more) };
+        int more = what is null ? Road.Rest : Road.LifeWith(kit, Bosses) - Most;
+        return this with { Kit = kit, Picked = Picked + 1, Life = Math.Min(Road.LifeWith(kit, Bosses), Life + more) };
     }
     internal uint FightSeed => Rng.Mix(Seed, (uint)Bosses);
     /// <summary>For the statistics: the same fight after the program was closed.</summary>
@@ -87,6 +112,8 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
     /// <summary>The fight with this as its table now.</summary>
     RoadFight Step(Game game) => this with {
         battle = null, Game = game, Run = Run with { Steps = Run.Steps + 1 },
+        // In a new round the Spyglass looks at nobody yet (D-176).
+        Spied = game.Round == Game.Round ? Spied : null,
         // A round has just ended: what its keepsakes need to know is on the table now, and gone with the next deal.
         Rounds = !Drawn && game.History.Count > Rounds.Length ? [.. Rounds, new(game.History[^1], game.Tricks)] : Rounds,
     };
@@ -162,11 +189,13 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
     public RoadScore Score {
         get {
             int[] undone = [.. Battle.Blows.Where(b => b.After == Afterwards.Undone).Select(b => b.Round)];
-            return new(Run.Bosses + (Battle.Won == true ? 1 : 0), Run.Score.Damage + Battle.Blows.Sum(b => undone.Contains(b.Round) ? 0 : b.ToBoss));
+            return new(Run.Bosses + (Battle.Won == true ? 1 : 0), Run.Score.Points + Points.All, Math.Min(Road.Huge, Run.Score.Damage + Battle.Blows.Sum(b => undone.Contains(b.Round) ? 0 : b.ToBoss)));
         }
     }
+    /// <summary>What this fight has brought so far.</summary>
+    public RoadPoints Points => Road.Points(Run.Level, Run.Bosses, Battle, Rounds);
     /// <summary>What the last round did in the end, with what the coin made of it. `Fierce`: every blow counted one and a half times.</summary>
-    public (int ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce) LastRound() {
+    public (long ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce) LastRound() {
         var blows = Battle.Blows;
         int round = blows[^1].Round;
         RoadBlow[] now = [.. blows.Where(b => b.Round == round)], before = [.. blows.Where(b => b.Round < round)];
@@ -189,20 +218,32 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
     }
     /// <summary>How many candles are still to burn, if your life runs out.</summary>
     public int CandlesLeft => Road.Many(Run.Kit, "candle") - Battle.Burnt;
+    /// <summary>What burns, and lets you go on, if your life runs out now: "feather", "candle", or nothing.</summary>
+    public string? Rescue => Road.Many(Run.Kit, "feather") > Battle.Ashes ? "feather" : CandlesLeft > 0 ? "candle" : null;
     /// <summary>The same table with other names (another theme).</summary>
     public RoadFight Named(Player[] players) => this with { Game = Game.Named(players) };
 }
 
-/// <summary>What is kept: the run that is on, the best one on each of the four roads, and the one that ended last.</summary>
-public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> Best, (RoadScore Score, long Began, Difficulty Level)? Last) {
-    public static readonly Runs Nothing = new(null, new Dictionary<Difficulty, RoadScore>(), null);
+/// <summary>What is kept: the run that is on, the best one on each road, the one that ended last, and the best ones on all roads together, the one with the most points first.</summary>
+public sealed record Runs(Run? Run, IReadOnlyDictionary<RoadLevel, RoadScore> Best, RoadEnd? Last, RoadEnd[] Top) {
+    public static readonly Runs Nothing = new(null, new Dictionary<RoadLevel, RoadScore>(), null, []);
+    /// <summary>So many of the best are kept.</summary>
+    const int Places = 10;
+    static RoadEnd[] Sorted(IEnumerable<RoadEnd> all) => [.. all.OrderByDescending(t => t.Score.Points).ThenByDescending(t => t.Score.Bosses).Take(Places)];
 
-    public Run Fresh(long now, uint seed, Difficulty level) => new(Math.Max(now, (Last?.Began ?? 0) + 1), level, seed, new(0, 0), [], 0, Road.LifeWith([]), 0, 0, [], 0);
+    /// <summary>The roads that were walked to the end. Behind the end of all four begins the endless one (D-179).</summary>
+    public RoadLevel[] Walked => [.. Road.Four.Where(d => Best.TryGetValue(d, out var b) && b.Bosses == Road.Plan(d).Bosses)];
+    public bool EndlessOpen => Walked.Length == Road.Four.Length;
+    /// <summary>What the run that has just ended has opened, with these walked before it.</summary>
+    public RoadLevel? Opened(RoadLevel[] before) => Walked.Where(d => !before.Contains(d)).Cast<RoadLevel?>().FirstOrDefault();
+
+    public Run Fresh(long now, uint seed, RoadLevel level) => new(Math.Max(now, (Last?.Began ?? 0) + 1), level, Walked, seed, default, [], 0, Road.LifeWith([]), 0, 0, [], 0);
     /// <summary>A run is over with this score: it is the last one, and perhaps the best on its road.</summary>
     Runs Ended(Run run, RoadScore score) {
-        var best = new Dictionary<Difficulty, RoadScore>(Best);
+        var best = new Dictionary<RoadLevel, RoadScore>(Best);
         if (score.Better(best.TryGetValue(run.Level, out var b) ? b : null)) best[run.Level] = score;
-        return new(null, best, (score, run.Began, run.Level));
+        var last = new RoadEnd(score, run.Began, run.Level);
+        return new(null, best, last, score.Points > 0 ? Sorted([.. Top, last]) : Top);
     }
     /// <summary>Enough of this run: it ends as it stands and counts like one that was lost. One without a single hit leaves no trace.</summary>
     public Runs GiveUp() {
@@ -211,18 +252,19 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
         return score.Bosses > 0 || score.Damage > 0 ? Ended(Run, score) : this with { Run = null };
     }
     /// <summary>The same, and a new one begins at once on the same road (D-159).</summary>
-    public Runs StartOver(long now, uint seed, Difficulty level) { var over = GiveUp(); return over with { Run = over.Fresh(Math.Max(now, (Run?.Began ?? 0) + 1), seed, level) }; }
+    public Runs StartOver(long now, uint seed, RoadLevel level) { var over = GiveUp(); return over with { Run = over.Fresh(Math.Max(now, (Run?.Began ?? 0) + 1), seed, level) }; }
     /// <summary>With this fight written down; a decided one moves the run on, or ends it.</summary>
     public Runs With(RoadFight f) {
         var b = f.Battle;
         if (b.Won is not { } won) return this with { Run = f.Run };
         var score = f.Score;
-        return won && score.Bosses < Road.Plan(f.Run.Level).Bosses ? this with { Run = f.Run with { Score = score, Life = Road.AfterWin(b, f.Run.Kit), Beads = b.Beads, Burnt = b.Burnt, Moves = [], Steps = 0 } } : Ended(f.Run, score);
+        return won && score.Bosses < Road.Plan(f.Run.Level).Bosses ? this with { Run = f.Run with { Score = score, Life = Road.AfterWin(b, f.Run.Kit, score.Bosses), Beads = b.Beads, Burnt = b.Burnt, Moves = [], Steps = 0 } } : Ended(f.Run, score);
     }
     /// <summary>The road somebody most likely wants next: the one after a road walked to its end, otherwise the one chosen last.</summary>
-    public Difficulty Suggested(Difficulty? chosen) {
-        if (Last is { } l && l.Score.Bosses == Road.Plan(l.Level).Bosses) return l.Level < Difficulty.Challenge ? l.Level + 1 : l.Level;
-        return chosen ?? Last?.Level ?? (Best.Count > 0 ? Best.Keys.Max() : Difficulty.Easy);
+    public RoadLevel Suggested(RoadLevel? chosen) {
+        bool Can(RoadLevel d) => d != RoadLevel.Endless || EndlessOpen;
+        if (Last is { } l && l.Score.Bosses == Road.Plan(l.Level).Bosses) return l.Level < RoadLevel.Endless && Can(l.Level + 1) ? l.Level + 1 : l.Level;
+        return chosen is { } c && Can(c) ? c : Last?.Level ?? (Best.Keys.Where(Can).ToArray() is { Length: > 0 } been ? been.Max() : RoadLevel.Easy);
     }
 
     // ---- the save file --------------------------------------------------------------------------------
@@ -230,9 +272,10 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
     static long? Whole(JsonElement? e) => e is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double x) && double.IsInteger(x) && x is >= 0 and <= 9007199254740991 ? (long)x : null;
     static int? Small(JsonElement? e) => Whole(e) is { } n ? (int)Math.Min(n, int.MaxValue) : null;
     static string? Word(JsonElement? e) { try { return e is { ValueKind: JsonValueKind.String } s ? s.GetString() : null; } catch (InvalidOperationException) { return null; } }
-    static Difficulty? LevelOf(string? s) => Enum.GetValues<Difficulty>().Cast<Difficulty?>().FirstOrDefault(d => Id(d!.Value) == s);
-    static string Id(Difficulty d) => d.ToString().ToLowerInvariant();
-    static RoadScore? ScoreOf(JsonElement? v, Difficulty level) => Whole(Part(v, "bosses")) is { } bosses && Whole(Part(v, "damage")) is { } damage ? new((int)Math.Min(bosses, Road.Plan(level).Bosses), damage) : null;
+    static RoadLevel? LevelOf(string? s) => Enum.GetValues<RoadLevel>().Cast<RoadLevel?>().FirstOrDefault(d => Id(d!.Value) == s);
+    static string Id(RoadLevel d) => d.ToString().ToLowerInvariant();
+    static RoadScore? ScoreOf(JsonElement? v, RoadLevel level) => Whole(Part(v, "bosses")) is { } bosses && Whole(Part(v, "damage")) is { } damage ? new((int)Math.Min(bosses, Road.Plan(level).Bosses), Whole(Part(v, "points")) ?? 0, damage) : null;
+    static RoadEnd? EndOf(JsonElement? v) { var level = LevelOf(Word(Part(v, "level"))) ?? RoadLevel.Medium; return ScoreOf(v, level) is { } score && Began(Part(v, "began")) is { } began ? new(score, began, level) : null; }
     static RoadMove? MoveOf(JsonElement? m) {
         if (Word(Part(m, "type")) is not { } type) return null;
         int? Num(string n) => Part(m, n) is { ValueKind: JsonValueKind.Number } x && x.TryGetInt32(out int i) ? i : null;
@@ -250,28 +293,29 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
         if (Newer(r)) return null;
         // Before there were four roads there was one, with ten bosses: that counts as today's medium.
         bool old = Part(r, "level") is null;
-        var level = LevelOf(Word(Part(r, "level"))) ?? Difficulty.Medium;
+        var level = LevelOf(Word(Part(r, "level"))) ?? RoadLevel.Medium;
         if (ScoreOf(r, level) is not { } score || Began(Part(r, "began")) is not { } began || Whole(Part(r, "seed")) is not { } seed) return null;
         if (score.Bosses >= Road.Plan(level).Bosses) { if (!old) return null; score = score with { Bosses = Road.Plan(level).Bosses - 1 }; }
         var kit = new List<string>();
-        if (Part(r, "kit") is { ValueKind: JsonValueKind.Array } bag) foreach (var k in bag.EnumerateArray()) if (Word(k) is { } id && Road.Knows(id) && Road.Many(kit, id) < Road.Most(id)) kit.Add(id);
+        if (Part(r, "kit") is { ValueKind: JsonValueKind.Array } bag) foreach (var k in bag.EnumerateArray()) if (Word(k) is { } id && Road.Knows(id) && Road.Many(kit, id) < Road.Most(id, level)) kit.Add(id);
+        RoadLevel[] open = Part(r, "open") is { ValueKind: JsonValueKind.Array } o ? [.. Road.Four.Where(d => o.EnumerateArray().Any(x => Word(x) == Id(d)))] : [];
         // On the old road somebody else stood here: the fight that was on begins again, with everything you brought.
         var moves = new List<RoadStep>();
         if (!old && Part(r, "moves") is { ValueKind: JsonValueKind.Array } list) foreach (var m in list.EnumerateArray()) { if (Whole(Part(m, "at")) is not { } at || MoveOf(Part(m, "move")) is not { } move) break; moves.Add(new(at, move)); }
-        int most = Road.LifeWith(kit);
-        return new(began, level, unchecked((uint)seed), score, [.. kit], Small(Part(r, "picked")) is { } picked ? Math.Min(picked, score.Bosses + 1) : score.Bosses, Math.Clamp(Small(Part(r, "life")) ?? most, 1, most), Small(Part(r, "beads")) ?? 0,
+        int most = Road.LifeWith(kit, score.Bosses);
+        return new(began, level, open, unchecked((uint)seed), score, [.. kit], Small(Part(r, "picked")) is { } picked ? Math.Min(picked, score.Bosses + 1) : score.Bosses, Math.Clamp(Small(Part(r, "life")) ?? most, 1, most), Small(Part(r, "beads")) ?? 0,
             Math.Min(Road.Many(kit, "candle"), Small(Part(r, "burnt")) ?? (Part(r, "burnt") is { ValueKind: JsonValueKind.True } ? 1 : 0)), [.. moves], old ? 0 : Whole(Part(r, "steps")) ?? 0);
     }
     /// <summary>Reads what was saved, leaving out what is damaged.</summary>
     public static Runs Read(string? raw) {
         try {
             using var doc = JsonDocument.Parse(raw ?? "{}");
-            JsonElement? all = doc.RootElement, last = Part(all, "last"), bests = Part(all, "best");
-            var level = LevelOf(Word(Part(last, "level"))) ?? Difficulty.Medium;
-            var best = new Dictionary<Difficulty, RoadScore>();
+            JsonElement? all = doc.RootElement, bests = Part(all, "best");
+            var best = new Dictionary<RoadLevel, RoadScore>();
             // The best of the old road stood there by itself.
-            foreach (var d in Enum.GetValues<Difficulty>()) if ((ScoreOf(Part(bests, Id(d)), d) ?? (d == Difficulty.Medium ? ScoreOf(bests, d) : null)) is { } score) best[d] = score;
-            return new(RunOf(Part(all, "run")) ?? RunOf(Part(all, "waiting")), best, ScoreOf(last, level) is { } l && Began(Part(last, "began")) is { } began ? (l, began, level) : null);
+            foreach (var d in Enum.GetValues<RoadLevel>()) if ((ScoreOf(Part(bests, Id(d)), d) ?? (d == RoadLevel.Medium ? ScoreOf(bests, d) : null)) is { } score) best[d] = score;
+            RoadEnd[] top = Part(all, "top") is { ValueKind: JsonValueKind.Array } list ? [.. list.EnumerateArray().Where(t => !Newer(t)).Select(t => EndOf(t)).OfType<RoadEnd>()] : [];
+            return new(RunOf(Part(all, "run")) ?? RunOf(Part(all, "waiting")), best, EndOf(Part(all, "last")), Sorted(top));
         } catch (JsonException) { return Nothing; }
     }
     /// <summary>What is written over `there`: with everything in it that only a newer version of the game knows (D-164). A run that only that one can go on with waits until there is no other.</summary>
@@ -293,7 +337,7 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
                     if (Part(all, "best") is { ValueKind: JsonValueKind.Object } bests) foreach (var b in bests.EnumerateObject()) if (LevelOf(b.Name) is null && b.Name is not ("bosses" or "damage")) b.WriteTo(j);
                     j.WriteEndObject();
                 }
-                foreach (var p in old.RootElement.EnumerateObject()) if (p.Name is not ("run" or "best" or "last" or "waiting")) p.WriteTo(j);
+                foreach (var p in old.RootElement.EnumerateObject()) if (p.Name is not ("run" or "best" or "last" or "top" or "waiting")) p.WriteTo(j);
                 if (waits is { } w) { j.WritePropertyName("waiting"); w.WriteTo(j); }
                 j.WriteEndObject();
             }
@@ -304,12 +348,14 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
     public string Text() {
         using var s = new MemoryStream();
         using (var j = new Utf8JsonWriter(s)) {
-            void Score(RoadScore x) { j.WriteNumber("bosses", x.Bosses); j.WriteNumber("damage", x.Damage); }
+            void Score(RoadScore x) { j.WriteNumber("bosses", x.Bosses); j.WriteNumber("points", x.Points); j.WriteNumber("damage", x.Damage); }
+            void End(RoadEnd x) { Score(x.Score); j.WriteNumber("began", x.Began); j.WriteString("level", Id(x.Level)); j.WriteEndObject(); }
             j.WriteStartObject();
             if (Run is not { } r) j.WriteNull("run"); else {
                 j.WriteStartObject("run");
                 j.WriteNumber("began", r.Began); j.WriteString("level", Id(r.Level)); j.WriteNumber("seed", r.Seed);
                 Score(r.Score);
+                j.WriteStartArray("open"); foreach (var d in r.Open) j.WriteStringValue(Id(d)); j.WriteEndArray();
                 j.WriteStartArray("kit"); foreach (var k in r.Kit) j.WriteStringValue(k); j.WriteEndArray();
                 j.WriteNumber("picked", r.Picked); j.WriteNumber("life", r.Life); j.WriteNumber("beads", r.Beads); j.WriteNumber("burnt", r.Burnt);
                 j.WriteStartArray("moves");
@@ -336,7 +382,8 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<Difficulty, RoadScore> B
             j.WriteStartObject("best");
             foreach (var (d, x) in Best.OrderBy(b => b.Key)) { j.WriteStartObject(Id(d)); Score(x); j.WriteEndObject(); }
             j.WriteEndObject();
-            if (Last is not { } l) j.WriteNull("last"); else { j.WriteStartObject("last"); Score(l.Score); j.WriteNumber("began", l.Began); j.WriteString("level", Id(l.Level)); j.WriteEndObject(); }
+            if (Last is not { } l) j.WriteNull("last"); else { j.WriteStartObject("last"); End(l); }
+            j.WriteStartArray("top"); foreach (var t in Top) { j.WriteStartObject(); End(t); } j.WriteEndArray();
             j.WriteEndObject();
         }
         return Encoding.UTF8.GetString(s.ToArray());

@@ -1,7 +1,10 @@
-// The Road (D-157, D-162; road.ts): a run against 6 to 15 bosses with one life, and a keepsake to choose before every fight.
+// The Road (D-157, D-162; road.ts): a run against 6 to 15 bosses, or without an end (D-179), with one life, and a keepsake to choose before every fight.
 // Here are its rules: the keepsakes and what they do in a round, who stands where, and how a fight goes. The words and the
 // numbers are the web version's (data/road.json, made by tools/share.mjs). A run and how it is kept: RoadRun.cs.
+using System.Collections.Concurrent;
+using System.Globalization;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 
 namespace JestersGambit.Engine;
 
@@ -9,20 +12,37 @@ namespace JestersGambit.Engine;
 public enum Trait { Blade, Shield, Heart, Eye }
 /// <summary>A keepsake in the words for so many of them. `Use`: you use it yourself, at this moment ("any", "beforeBid", "afterBids", "afterRound"), once in every `Per` ("fight", "round"); `Needs`: what you choose then ("player", "card", "oneMoreOrLess", "suit").</summary>
 public sealed record Keepsake(string Id, Trait Kind, string Name, string Gain, string When, string Tale, bool Treasure, string? Use, string? Per, string? Needs, int Most, int Many) {
+    /// <summary>Also on the endless road; not on it; and only found after this road was walked to its end (D-177).</summary>
+    public bool Strict { get; init; } public bool Finite { get; init; } public RoadLevel? Behind { get; init; }
+    /// <summary>What it does multiplies, and so do several of them.</summary>
+    public bool Multiplies { get; init; }
     /// <summary>"Once", or as often as you have it: every one of them can be used.</summary>
     public static string Often(int many) => many switch { 1 => "Once", 2 => "Twice", _ => $"{many} times" };
     /// <summary>All of it in one go: "+20 damage when you bid 0 and keep it."</summary>
     public string Text => $"{Gain}{(char.IsAsciiLetterLower(When[0]) ? " " : ". ")}{When}{(Per is null ? "" : $" {Often(Many)} in every {Per}.")}";
 }
-/// <summary>One of the four roads. The bosses get stronger on the way: the share of the life they have in the story, for the first and for the last. `Might`: how many times as much the points of the last one cost you.</summary>
+/// <summary>Four roads, named like the difficulties of the story, and one without an end, where the bosses play as on the longest (D-179).</summary>
+public enum RoadLevel { Easy, Medium, Hard, Challenge, Endless }
+/// <summary>One of the roads. The bosses get stronger on the way: the share of the life they have in the story, for the first and for the last. `Might`: how many times as much the points of the last one cost you. Without an end these are for the fifteenth, and after it both go on.</summary>
 public sealed record RoadPlan(int Bosses, double From, double To, double Might) {
-    /// <summary>The same step from boss to boss, as a share of the one before.</summary>
-    public double Strength(int beaten) => From * Math.Pow(To / From, beaten / (double)(Bosses - 1));
+    public const int NoEnd = int.MaxValue;
+    public bool Ends => Bosses != NoEnd;
+    int Last => (Ends ? Bosses : Road.Lap) - 1;
+    /// <summary>The same step from boss to boss, as a share of the one before. Without an end the steps grow, too. (Step by step, as in the web version, for the very same number.)</summary>
+    public double Strength(int beaten) {
+        double step = 1, all = 1;
+        if (!Ends) for (int i = Last; i < beaten; i++) { step *= 1 + Road.Steeper; all *= step; }
+        return From * Math.Pow(To / From, beaten / (double)Last) * all;
+    }
     /// <summary>In steps of a tenth, so that it can be said.</summary>
-    public double MightAt(int beaten) => Rules.Round(10 * (1 + (Might - 1) * beaten / (Bosses - 1))) / 10.0;
+    public double MightAt(int beaten) {
+        double all = 1 + (Might - 1) * beaten / Last;
+        if (!Ends) for (int i = Road.Lap; i <= beaten; i++) all *= 1 + Road.Fiercer;
+        return Rules.Whole(10 * all) / 10.0;
+    }
 }
 
-public static class Road {
+public static partial class Road {
     internal static readonly JsonElement Data = Load();
     static JsonElement Load() {
         using var s = typeof(Road).Assembly.GetManifestResourceStream("road.json")!;
@@ -33,24 +53,54 @@ public static class Road {
     public static readonly int Life = Number("road", "life"), Heal = Number("road", "heal"), Rest = Number("road", "rest"), Basket = Number("road", "basket");
     /// <summary>Short fights: 3 cards in the first round, one more in each, and from the fifth on always 7.</summary>
     public static readonly int[] Hands = [.. Data.GetProperty("hands").EnumerateArray().Select(x => x.GetInt32())];
-    static readonly Dictionary<string, int> worth = Data.GetProperty("worth").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetInt32());
-    static readonly RoadPlan[] plans = [.. Enum.GetNames<Difficulty>().Select(n => Data.GetProperty("levels").GetProperty(n.ToLowerInvariant())).Select(l => new RoadPlan(l.GetProperty("bosses").GetInt32(), l.GetProperty("from").GetDouble(), l.GetProperty("to").GetDouble(), l.GetProperty("might").GetDouble()))];
-    public static RoadPlan Plan(Difficulty level) => plans[(int)level];
+    static readonly Dictionary<string, double> worth = Data.GetProperty("worth").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetDouble());
+    static readonly JsonElement endless = Data.GetProperty("endless");
+    /// <summary>A round of all fifteen on the endless road; how much steeper it gets with every boss after them, and how much harder they hit.</summary>
+    public static readonly int Lap = endless.GetProperty("lap").GetInt32();
+    internal static readonly double Steeper = endless.GetProperty("steeper").GetDouble(), Fiercer = endless.GetProperty("fiercer").GetDouble();
+    /// <summary>No life and no blow is bigger than this.</summary>
+    public static readonly long Huge = (long)endless.GetProperty("huge").GetDouble();
+    static readonly RoadPlan[] plans = [.. Enum.GetNames<RoadLevel>().Select(n => Data.GetProperty("levels").GetProperty(n.ToLowerInvariant())).Select(l => new RoadPlan(l.GetProperty("bosses") is { ValueKind: JsonValueKind.Number } n ? n.GetInt32() : RoadPlan.NoEnd, l.GetProperty("from").GetDouble(), l.GetProperty("to").GetDouble(), l.GetProperty("might").GetDouble()))];
+    public static RoadPlan Plan(RoadLevel level) => plans[(int)level];
+    /// <summary>How the bosses play there: as in the story at this difficulty.</summary>
+    public static Difficulty Plays(RoadLevel level) => level == RoadLevel.Endless ? Difficulty.Challenge : (Difficulty)level;
+    /// <summary>The four that have an end.</summary>
+    public static readonly RoadLevel[] Four = [RoadLevel.Easy, RoadLevel.Medium, RoadLevel.Hard, RoadLevel.Challenge];
 
     // ---- the keepsakes --------------------------------------------------------------------------------
-    static readonly Dictionary<string, Keepsake[]> all = Data.GetProperty("keepsakes").EnumerateArray().ToDictionary(k => k.GetProperty("id").GetString()!, k => {
-        string? Word(string n) => k.TryGetProperty(n, out var v) ? v.GetString() : null;
-        int most = k.GetProperty("most").GetInt32();
-        return k.GetProperty("words").EnumerateArray().Select((w, i) => new Keepsake(Word("id")!, Enum.Parse<Trait>(Word("kind")!, true), Word("name")!, w[0].GetString()!, w[1].GetString()!, Word("tale")!, k.TryGetProperty("treasure", out _), Word("use"), Word("per"), Word("needs"), most, i + 1)).ToArray();
-    });
+    static readonly JsonElement[] written = [.. Data.GetProperty("keepsakes").EnumerateArray()];
     /// <summary>All of them, in the order in which they are always listed.</summary>
-    public static readonly string[] Ids = [.. Data.GetProperty("keepsakes").EnumerateArray().Select(k => k.GetProperty("id").GetString()!)];
+    public static readonly string[] Ids = [.. written.Select(k => k.GetProperty("id").GetString()!)];
+    static readonly Dictionary<string, JsonElement> all = written.ToDictionary(k => k.GetProperty("id").GetString()!);
+    static readonly ConcurrentDictionary<(string, int), Keepsake> made = new();
     public static bool Knows(string? id) => id is not null && all.ContainsKey(id);
-    /// <summary>Three Empty Purses together say "+60 damage".</summary>
-    public static Keepsake Of(string id, int many = 1) => all[id][Math.Clamp(many, 1, all[id].Length) - 1];
-    public static int Most(string id) => all[id][0].Most;
+    /// <summary>"1.5", "2.25", "11.39"</summary>
+    public static string InShort(double n) => (Rules.Whole(n * 100) / 100.0).ToString(CultureInfo.InvariantCulture);
+    /// <summary>In the words for so many of them: three Empty Purses together say "+60 damage".</summary>
+    public static Keepsake Of(string id, int many = 1) => made.GetOrAdd((id, Math.Max(1, many)), key => {
+        var (k, n) = (all[key.Item1], key.Item2);
+        string? Word(string of) => k.TryGetProperty(of, out var v) ? v.GetString() : null;
+        bool Is(string of) => k.TryGetProperty(of, out _);
+        // A number in {} is added for every one you have, one in [] multiplied. From the second one on there may be other words.
+        string Count(string s) => Times().Replace(Plus().Replace(s, m => $"{int.Parse(m.Groups[1].Value) * n}"), m => InShort(Math.Pow(double.Parse(m.Groups[1].Value, CultureInfo.InvariantCulture), n)));
+        string Say(string of) => Count(n > 1 && k.TryGetProperty("more", out var more) && more.TryGetProperty(of, out var other) ? other.GetString()! : Word(of)!);
+        return new(key.Item1, Enum.Parse<Trait>(Word("kind")!, true), Word("name")!, Say("gain"), Say("when"), Word("tale")!, Is("treasure"), Word("use"), Word("per"), Word("needs"), k.TryGetProperty("most", out var most) ? most.GetInt32() : 1, n) {
+            Strict = Is("strict"), Finite = Is("finite"), Behind = Word("behind") is { } b ? Enum.Parse<RoadLevel>(b, true) : null, Multiplies = Word("gain")!.Contains('['),
+        };
+    });
+    [GeneratedRegex(@"\{(\d+)\}")] private static partial Regex Plus();
+    [GeneratedRegex(@"\[([\d.]+)\]")] private static partial Regex Times();
+    /// <summary>So many of them can be in your bag. On the endless road there is (almost) no end to what hits harder and what gives life.</summary>
+    public static int Most(string id, RoadLevel level = RoadLevel.Medium) {
+        var k = Of(id);
+        if (level != RoadLevel.Endless || k.Most == 1 || k.Strict || k.Kind is not (Trait.Blade or Trait.Heart)) return k.Most;
+        return k.Multiplies ? 5 : int.MaxValue;
+    }
     public static int Many(IReadOnlyList<string> kit, string id) { int n = 0; foreach (var k in kit) if (k == id) n++; return n; }
-    public static int LifeWith(IReadOnlyList<string> kit) => Life + worth["heart"] * Many(kit, "heart");
+    /// <summary>The most life you can have, with this many bosses beaten.</summary>
+    public static int LifeWith(IReadOnlyList<string> kit, int beaten = 0) => Life + (int)worth["heart"] * Many(kit, "heart") + (int)worth["acorn"] * Many(kit, "acorn") * beaten;
+    /// <summary>What was found behind the end of this road.</summary>
+    public static string[] FoundBehind(RoadLevel level) => [.. Ids.Where(id => Of(id).Behind == level)];
 
     // ---- who stands where -----------------------------------------------------------------------------
     /// <summary>Three bosses to a stretch, and behind the third a treasure.</summary>
@@ -61,36 +111,48 @@ public static class Road {
     static T[] Shuffled<T>(IEnumerable<T> items, Rng rng) { var a = items.ToArray(); rng.Shuffle(a); return a; }
 
     /// <summary>The list is cut into as many pieces as there are places, and one of each piece is there. Within a stretch of three they are shuffled, but not on the shortest road.</summary>
-    public static string[] Order(uint seed, Difficulty level) {
+    public static string[] Order(uint seed, RoadLevel level, int lap = 0) {
+        // The endless road is the longest one again and again: from the second round on in any order, but the last of the fifteen stays the last.
+        if (level == RoadLevel.Endless) return lap > 0 ? [.. Shuffled(onTheRoad, new Rng(Rng.Mix(Rng.Mix(seed, 0x20ad), (uint)lap))), atTheEnd] : Order(seed, RoadLevel.Challenge);
         var rng = new Rng(Rng.Mix(seed, 0x20ad));
         int places = Plan(level).Bosses - 1;
         int Cut(int i) => Rules.Round(i * onTheRoad.Length / (double)places);
         string[] there = [.. Enumerable.Range(0, places).Select(i => Shuffled(onTheRoad[Cut(i)..Cut(i + 1)], rng)[0])];
         var order = new List<string>();
-        for (int i = 0; i < places; i += Stretch) { var some = there[i..Math.Min(places, i + Stretch)]; order.AddRange(level == Difficulty.Easy ? some : Shuffled(some, rng)); }
+        for (int i = 0; i < places; i += Stretch) { var some = there[i..Math.Min(places, i + Stretch)]; order.AddRange(level == RoadLevel.Easy ? some : Shuffled(some, rng)); }
         return [.. order, atTheEnd];
     }
-    /// <summary>Does a treasure wait here? After the third boss, the sixth, the ninth and the twelfth.</summary>
+    /// <summary>Who stands at this place. Nobody, if the road has ended before it.</summary>
+    public static string? BossIdAt(uint seed, RoadLevel level, int beaten) => level == RoadLevel.Endless ? Order(seed, level, beaten / Lap)[beaten % Lap] : beaten < Plan(level).Bosses ? Order(seed, level)[beaten] : null;
+    /// <summary>Does a treasure wait here? After every third boss.</summary>
     public static bool TreasureAt(int beaten) => beaten > 0 && beaten % Stretch == 0;
-    /// <summary>The three keepsakes to choose from. Never one that you can't use another of; one that you have already comes twice as often as a new one.</summary>
-    public static string[] Offer(uint seed, int beaten, IReadOnlyList<string> kit) {
+    /// <summary>The three keepsakes to choose from. Never one that you can't use another of; one that you have already comes twice as often as a new one, and so does what was found behind the roads that were walked before this run (`open`).</summary>
+    public static string[] Offer(uint seed, int beaten, IReadOnlyList<string> kit, RoadLevel level = RoadLevel.Medium, IReadOnlyList<RoadLevel>? open = null) {
         var rng = new Rng(Rng.Mix(Rng.Mix(seed, 0x9f1), (uint)beaten));
         bool treasure = TreasureAt(beaten);
-        var pool = Ids.Where(id => Of(id).Treasure == treasure && Many(kit, id) < Most(id)).SelectMany(id => kit.Contains(id) && !treasure ? [id, id] : (string[])[id]);
+        var pool = Ids.Select(id => Of(id)).Where(k => k.Treasure == treasure && !(k.Finite && level == RoadLevel.Endless) && (k.Behind is not { } b || open?.Contains(b) == true) && Many(kit, k.Id) < Most(k.Id, level))
+            .SelectMany(k => k.Behind is not null || (kit.Contains(k.Id) && !treasure) ? [k.Id, k.Id] : (string[])[k.Id]);
         return [.. Shuffled(pool, rng).Distinct().Take(3)];
     }
+    /// <summary>In fives, and in bigger steps where it gets long: nobody needs to know the last digit of a million.</summary>
+    static long RoundLife(double life) {
+        life = Math.Min(Huge, life);
+        double unit = 5;
+        while (life / unit > 20_000) unit *= 10;
+        return (long)Math.Min(Huge, Math.Max(5, Math.Floor(life / unit + .5) * unit));
+    }
     /// <summary>The boss as it stands at this place of the road. Its life for you is the most you can have.</summary>
-    public static Boss BossAt(string id, int beaten, IReadOnlyList<string> kit, Difficulty level) {
+    public static Boss BossAt(string id, int beaten, IReadOnlyList<string> kit, RoadLevel level) {
         var known = Bosses.ById(id);
-        var boss = known.At(level);
+        var boss = known.At(Plays(level));
         double strength = Plan(level).Strength(beaten) * (kit.Contains("thumb") ? 2 / 3.0 : 1);
-        boss = boss with { Might = Plan(level).MightAt(beaten), Rounds = Hands.Length, Hands = Hands, Life = new(LifeWith(kit), Math.Max(5, Rules.Round(known.Life.Boss * strength / 5) * 5)) };
+        boss = boss with { Might = Plan(level).MightAt(beaten), Rounds = Hands.Length, Hands = Hands, Life = new(LifeWith(kit, beaten), RoundLife(known.Life.Boss * strength)) };
         // The fire starts at five cards, as in the story; here that is the third round.
         return boss.FierceFrom is not { } from ? boss : boss with { FierceFrom = Array.IndexOf(Hands, from) + 1, Twists = [.. boss.Twists.Select(t => t with { Text = t.Text.Replace($"round {from}", $"round {Array.IndexOf(Hands, from) + 1}") })] };
     }
 
     /// <summary>What a song can put to sleep: what does its work when a round is over, and is not gone for good without it.</summary>
-    static bool Lulled(string id) => Of(id) is { Kind: not Trait.Eye, Use: null } && id is not ("heart" or "basket" or "candle" or "thumb");
+    static bool Lulled(string id) => Of(id) is { Kind: not Trait.Eye, Use: null } && id is not ("heart" or "basket" or "candle" or "thumb" or "acorn" or "feather");
     /// <summary>The keepsake that does nothing in this round of the fight, all of its kind. It is known as soon as the cards are dealt.</summary>
     public static string? Asleep(Boss boss, uint seed, int round, IReadOnlyList<string> kit) {
         if (!boss.Lulls) return null;
@@ -100,7 +162,19 @@ public static class Road {
     /// <summary>The coin for this round of this fight: it has fallen before you toss it, so that nothing changes when the program is closed in between.</summary>
     public static bool Doubles(uint seed, int round) => new Rng(Rng.Mix(Rng.Mix(seed, 0xc01), (uint)round)).Next() < .5;
     /// <summary>Your life when you go on after a win. Won by the toss with nothing left, you get up again.</summary>
-    public static int AfterWin(RoadBattle b, IReadOnlyList<string> kit) => Math.Min(LifeWith(kit), Math.Max(1, b.You) + Heal + Basket * Many(kit, "basket"));
+    public static int AfterWin(RoadBattle b, IReadOnlyList<string> kit, int beaten) => Math.Min(LifeWith(kit, beaten), Math.Max(1, b.You) + Heal + Basket * Many(kit, "basket") + (int)worth["acorn"] * Many(kit, "acorn"));
+    /// <summary>What a fight is worth as it stands, so that two runs can be compared (D-178). `beaten`: before it.</summary>
+    public static RoadPoints Points(RoadLevel level, int beaten, RoadBattle b, IReadOnlyList<RoadRound> rounds) {
+        var p = endless.GetProperty("points");
+        int Per(string name) => p.GetProperty(name).GetInt32();
+        var real = rounds.Where(r => !r.Undone).ToList();
+        bool won = b.Won == true;
+        int boss = won ? Per("boss") + Per("further") * beaten : (int)Math.Floor(Per("lost") * (1 - b.Boss / (double)b.Max.Boss));
+        int bids = Per("bid") * real.Count(r => r.Result.Bids[r.Result.HandFrom?[0] ?? 0] == r.Result.Won[0]);
+        int life = won ? Rules.Round(Per("life") * b.You / (double)b.Max.You) : 0, fast = won ? Per("fast") * Math.Max(0, Per("rounds") - real.Count) : 0, end = won && beaten + 1 == Plan(level).Bosses ? Per("end") : 0;
+        double times = p.GetProperty("level").GetProperty(level.ToString().ToLowerInvariant()).GetDouble();
+        return new(boss, bids, life, fast, end, times, Rules.Whole((boss + bids + life + fast + end) * times));
+    }
 
     /// <summary>How little a card is worth in your hand: the lowest number that isn't trump first, then trumps.</summary>
     internal static int Worth(Card c, Suit? trump) => c.Kind == Kind.Jester ? 0 : c.Kind == Kind.Wizard ? 10_000 : c.Rank + (c.Suit == trump ? 100 : 0);
@@ -120,32 +194,34 @@ public static class Road {
         public int Yours { get; init; } public bool Doubled { get; init; } public double Gain { get; init; } public double Loss { get; init; }
         /// <summary>What the boss's steps cost you, and how much every blow counts.</summary>
         public double Stomp { get; init; } public double Factor { get; init; }
-        public int Life { get; init; } public int Max { get; init; } public int Beads { get; init; }
+        public int Life { get; init; } public int Max { get; init; } public int Beads { get; init; } public long BossMax { get; init; }
         /// <summary>Rounds of this fight before this one (those that never happened don't count), missed bids that a net was there for, and bosses beaten.</summary>
         public int Past { get; init; } public int Missed { get; init; } public int Beaten { get; init; }
     }
-    /// <summary>`Own`: the part of `Hurt` that is your own missed bid. `Near`: off by one, with a Steady Hand.</summary>
-    internal readonly record struct Outcome(double Hit, double Hurt, int Heal, double Own, bool Kept, bool Near, List<Deed> Deeds);
+    /// <summary>`Base`: by the card game alone. `Own`: the part of `Hurt` that is your own missed bid. `Near`: off by one, with a Steady Hand.</summary>
+    internal readonly record struct Outcome(long Base, double Hit, double Hurt, int Heal, double Own, bool Kept, bool Near, List<Deed> Deeds);
 
     internal static Outcome Round(IReadOnlyList<string> kit, Moment m) {
         var deeds = new List<Deed>();
         int N(string id) => Many(kit, id);
         bool Has(string id) => kit.Contains(id);
-        int W(string id) => worth[id];
+        double W(string id) => worth[id];
         bool kept = m.Bid == m.Won, near = !kept && Has("steady") && Math.Abs(m.Bid - m.Won) == 1, dry = m.Past == 0 && Has("umbrella");
-        double yours = m.Yours;
+        double yours = m.Yours, most = 0, start = Math.Max(0, yours);
         if (near) {
             double half = Rules.Score(m.Bid, m.Bid) / 2.0 * (m.Doubled ? 2 : 1);
             // What the missed bid has cost you comes back.
             if (!(m.Passed && m.Won < m.Bid)) yours -= Rules.Score(m.Bid, m.Won) * (m.Doubled ? 2 : 1);
+            start = Math.Max(0, yours);
             yours += half;
-            deeds.Add(new("steady", Hit: (int)half));
+            most = Math.Max(0, yours) - start;
+            if (most > 0) deeds.Add(new("steady", Hit: (long)most));
         }
-        double hit = Math.Max(0, yours), own = Math.Max(0, -yours);
+        double hit = Math.Max(0, yours), own = Math.Max(0, -yours), times = 1;
         int heal = 0;
         // `much`: for each of them.
-        void Strike(string id, double much) { int whole = Rules.Round(much * N(id)); if (whole > 0) { hit += whole; deeds.Add(new(id, Hit: whole)); } }
-        void Mend(string id) { if (Has(id)) { int whole = W(id) * N(id); heal += whole; deeds.Add(new(id, Heal: whole)); } }
+        void Strike(string id, double much) { double whole = Math.Floor(much * N(id) + .5); if (whole > 0) { hit += whole; most = Math.Max(most, whole); deeds.Add(new(id, Hit: (long)whole)); } }
+        void Mend(string id, double much) { if (Has(id) && much > 0) { int whole = (int)much * N(id); heal += whole; deeds.Add(new(id, Heal: whole)); } }
         if (kept) {
             Strike("stone", W("stone"));
             if (m.Bid == 0) Strike("purse", W("purse"));
@@ -154,11 +230,8 @@ public static class Road {
             Strike("beads", W("beads") * (m.Beads + 1));
             if (m.Even) Strike("chair", W("chair"));
             Strike("snowball", W("snowball") * m.Beaten);
-            Strike("bear", m.Life / W("bear"));
-            if (m.Bid == m.BossBid) Strike("mirror", hit);
-            if (m.Life < m.Max / 3.0) Strike("rat", hit);
-            Strike("paper", hit / 2);
-            Mend("soup");
+            Strike("bear", Math.Floor(m.Life / W("bear")));
+            Mend("soup", W("soup"));
         } else if (!near) {
             if (own > 0 && Has("paper")) { int more = Rules.Round(own / 2 * N("paper")); own += more; deeds.Add(new("paper", Hurt: more)); }
             // Under the umbrella there is nothing to catch.
@@ -174,10 +247,10 @@ public static class Road {
         if (m.Crown) Strike("crown", W("crown"));
         if (m.BossMissed) Strike("salt", W("salt"));
         Strike("cat", W("cat") * m.Others);
-        if (m.Won == 0) Mend("slippers");
-        Mend("herbs");
-        hit += m.Loss;
-        double hurt = own + m.Gain + m.Stomp;
+        if (m.Won == 0) Mend("slippers", W("slippers"));
+        Mend("herbs", W("herbs"));
+        double hurt = own + m.Gain + m.Stomp, brittle = Has("glass") ? Math.Floor(hurt * Math.Pow(W("brittle"), N("glass")) + .5) - hurt : 0;
+        hurt += brittle;
         // So much less of it.
         void Ward(string id, double less) { if (Has(id) && less > 0) { hurt -= less; deeds.Add(new(id, Hurt: -Rules.Round(less))); } }
         if (kept) Ward("bridge", hurt / 2);
@@ -185,27 +258,53 @@ public static class Road {
         Ward("lid", hurt - W("lid") / m.Factor);
         if (dry) { Ward("umbrella", hurt); own = 0; }
         Strike("hedgehog", hurt / 3);
-        Strike("shell", deeds.Sum(d => d.Hit) / 2.0);
-        return new(hit, hurt, heal, own, kept, near, deeds);
+        if (Has("shadow") && most > 0) { hit += most; deeds.Add(new("shadow", Hit: (long)most)); }
+        // Everything is added up: now it is multiplied (D-176).
+        void Grow(string id, double by) { if (Has(id) && by > 1 && hit > 0) { times *= by; deeds.Add(new(id, Times: by)); } }
+        double Power(string id, int n) => Math.Pow(W(id), n);
+        if (kept) {
+            if (m.Bid == 0) Grow("throne", Power("throne", N("throne")));
+            if (m.Bid == m.BossBid) Grow("mirror", Power("mirror", N("mirror")));
+            if (m.Life < m.Max / 3.0) Grow("rat", Power("rat", N("rat")));
+            Grow("paper", Power("paper", N("paper")));
+            Grow("drum", 1 + W("drum") * N("drum") * (m.Beads + 1));
+        }
+        Grow("boots", 1 + W("boots") * N("boots") * m.Won);
+        Grow("star", Power("star", N("star") * m.Sorcerers));
+        if (m.Past % 2 == 1) Grow("jar", Power("jar", N("jar")));
+        Grow("pack", 1 + W("pack") * N("pack") * kit.Count);
+        Grow("shell", Power("shell", N("shell")));
+        Grow("glass", Power("glass", N("glass")));
+        if (brittle > 0) deeds.Add(new("glass", Hurt: Rules.Round(brittle)));
+        hit = Math.Min(Huge, times > 1 ? Math.Floor(hit * times + .5) : hit);
+        if (Has("leech") && hit > 0) Mend("leech", Math.Min(W("sip"), Math.Floor(hit * W("leech") + .5)));
+        // What it does to itself, and what is eaten away, is not your blow.
+        double eaten = Math.Floor(m.BossMax * W("worm") * N("worm") + .5);
+        if (eaten > 0) deeds.Add(new("worm", Hit: (long)eaten));
+        hit += m.Loss + eaten;
+        return new((long)start, hit, hurt, heal, own, kept, near, deeds);
     }
-    internal static int Candle => worth["candle"];
+    internal static int Candle => (int)worth["candle"];
+    internal static double Feather => worth["feather"];
 }
 
 /// <summary>How you come to a fight. `Burnt`: candles that have burnt down. `Seed`: of the fight, for whom the Siren sings to sleep.</summary>
 public readonly record struct RoadStart(int Life, int Beads, int Burnt, int Beaten, uint Seed);
 /// <summary>A round that is over. `Tricks`: what the result doesn't say. `Doubled`: how the coin fell, if you tossed it. `Undone`: the hourglass was turned. `Taken`: you leave it at that.</summary>
 public sealed record RoadRound(RoundResult Result, IReadOnlyList<Trick> Tricks, bool? Doubled = null, bool Undone = false, bool Taken = false);
-/// <summary>What a keepsake did in a round.</summary>
-public sealed record Deed(string Id, int Hit = 0, int Hurt = 0, int Heal = 0, string? Text = null);
+/// <summary>What a keepsake did in a round. `Times`: it has multiplied the whole blow; 0: it hasn't.</summary>
+public sealed record Deed(string Id, long Hit = 0, int Hurt = 0, int Heal = 0, string? Text = null, double Times = 0);
+/// <summary>What a fight is worth: for the boss, the bids you kept, the life you have left, being quick, and the whole road, all of it as many times as the road is hard.</summary>
+public readonly record struct RoadPoints(int Boss, int Bids, int Life, int Fast, int End, double Times, long All);
 public enum Afterwards { None, Double, Nothing, Undone }
-/// <summary>`Mended`: what you got back. `Bounced`, `Stomped`, `Asleep`: what the boss's own rules did. `After`: this one is the coin or the hourglass, after the round itself.</summary>
-public sealed record RoadBlow(int Round, int ToBoss, int ToYou, int Healed, int You, int Boss, bool Rose, int Mended, Deed[] Deeds, int Bounced = 0, int Stomped = 0, string? Asleep = null, Afterwards After = Afterwards.None)
+/// <summary>`Base`: what the round was worth by the card game alone; `Slip`: what the boss has done to itself. `Mended`: what you got back. `Bounced`, `Stomped`, `Asleep`: what the boss's own rules did. `After`: this one is the coin or the hourglass, after the round itself.</summary>
+public sealed record RoadBlow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose, int Mended, Deed[] Deeds, long Base = 0, double Slip = 0, int Bounced = 0, int Stomped = 0, string? Asleep = null, Afterwards After = Afterwards.None)
     : Blow(Round, ToBoss, ToYou, Healed, You, Boss, Rose);
 
 /// <summary>The fight after these rounds: as in the story, but with what you brought and carry.</summary>
 public sealed class RoadBattle {
     public int You { get; private set; }
-    public int Boss { get; private set; }
+    public long Boss { get; private set; }
     public Life Max { get; }
     public List<RoadBlow> Blows { get; } = [];
     public bool? Won { get; private set; }
@@ -214,6 +313,8 @@ public sealed class RoadBattle {
     /// <summary>For the next fight.</summary>
     public int Beads { get; private set; }
     public int Burnt { get; private set; }
+    /// <summary>Phoenix Feathers burnt in this one.</summary>
+    public int Ashes { get; private set; }
     /// <summary>What can still be done about the last round.</summary>
     public bool MayToss { get; private set; }
     public bool MayUndo { get; private set; }
@@ -249,25 +350,26 @@ public sealed class RoadBattle {
                 Small = mine.Count(c => c.IsNumber && c.Rank <= 6), Crown = mine.Any(c => c.IsCrown), Jesters = played.Count(c => c.Kind == Kind.Jester), Sorcerers = played.Count(c => c.Kind == Kind.Wizard),
                 First = tricks.Count > 0 && tricks[0].Winner == me, Last = tricks.Count > 0 && tricks[^1].Winner == me, Even = r.Bids.Sum() == tricks.Count, Yours = r.Delta[me], Doubled = r.Wild == Wild.DoublePoints,
                 Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = loss,
-                Stomp = stomp, Factor = factor, Life = You, Max = Max.You, Beads = Beads, Past = i - turned, Missed = missed, Beaten = start.Beaten,
+                Stomp = stomp, Factor = factor, Life = You, Max = Max.You, BossMax = Max.Boss, Beads = Beads, Past = i - turned, Missed = missed, Beaten = start.Beaten,
             });
             // Stone stops your blows, not what he does to himself.
             double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - loss));
-            var before = (You, Boss, Beads, missed, Burnt, Risen);
-            int toBoss = Rules.Round((o.Hit - bounced) * factor), toYou = Rules.Round(o.Hurt * factor);
+            var before = (You, Boss, Beads, missed, Burnt, Risen, Ashes);
+            long toBoss = (long)Math.Min(Road.Huge, Math.Floor((o.Hit - bounced) * factor + .5));
+            int toYou = Rules.Round(o.Hurt * factor);
             // What is left of both after this much damage to you.
             RoadBlow Land(int damage) {
                 (Boss, Risen, Burnt) = (Math.Max(0, before.Boss - toBoss), before.Risen, before.Burnt);
                 int mended = Math.Min(o.Heal, Math.Max(0, Max.You - before.You + damage));
                 You = Math.Max(0, before.You + mended - damage);
-                int healed = boss.Drains && Boss > 0 ? Math.Min(Max.Boss - Boss, Rules.Round(Math.Min(o.Own * factor, damage))) : 0;
+                int healed = boss.Drains && Boss > 0 ? (int)Math.Min(Max.Boss - Boss, Rules.Round(Math.Min(o.Own * factor, damage))) : 0;
                 Boss += healed;
                 bool rose = boss.Rises is not null && !Risen && Boss == 0;
-                if (rose) { Risen = true; Boss = Rules.Round(Max.Boss * boss.Rises!.Value.Life); }
+                if (rose) { Risen = true; Boss = Rules.Whole(Max.Boss * boss.Rises!.Value.Life); }
                 return new(r.Round, toBoss, damage, healed, You, Boss, rose, mended, [.. o.Deeds]);
             }
             bool last = i == rounds.Count - 1;
-            Blows.Add(Land(toYou) with { Bounced = (int)bounced, Stomped = Rules.Round(stomp * factor), Asleep = sleeps });
+            Blows.Add(Land(toYou) with { Base = o.Base, Slip = loss, Bounced = (int)bounced, Stomped = Rules.Round(stomp * factor), Asleep = sleeps });
             // A string that sleeps neither grows nor breaks, and a net that sleeps or stays dry catches nobody.
             if (sleeps != "beads") Beads = o.Kept ? before.Beads + 1 : o.Near ? before.Beads : 0;
             if (!o.Kept && !o.Near && sleeps != "net" && !dry) missed++;
@@ -279,7 +381,7 @@ public sealed class RoadBattle {
             }
             if (undone) {
                 turned++;
-                (You, Boss, Beads, missed, Burnt, Risen) = before;
+                (You, Boss, Beads, missed, Burnt, Risen, Ashes) = before;
                 Blows.Add(new(r.Round, 0, 0, 0, You, Boss, false, 0, [new("hourglass", Text: "this round never happened")], After: Afterwards.Undone));
             }
             // What can still be done, as long as you haven't left it at that.
@@ -288,11 +390,10 @@ public sealed class RoadBattle {
                 MayUndo = turned < Road.Many(kit, "hourglass");
             }
             bool can = MayToss || MayUndo;
-            if (You == 0 && Burnt < Road.Many(kit, "candle") && !(last && can)) {
-                Burnt++;
-                You = Math.Min(Max.You, Road.Candle);
-                Blows[^1] = Blows[^1] with { You = You, Deeds = [.. Blows[^1].Deeds, new("candle", Text: $"you go on with {You}")] };
-            }
+            // The feather first: there is a new one in the next fight, but a candle is gone for good.
+            void GoOn(string id, int life) { You = Math.Min(Max.You, life); Blows[^1] = Blows[^1] with { You = You, Deeds = [.. Blows[^1].Deeds, new(id, Text: $"you go on with {You}")] }; }
+            if (You == 0 && Ashes < Road.Many(kit, "feather") && !(last && can)) { Ashes++; GoOn("feather", Rules.Round(Max.You * Road.Feather)); }
+            if (You == 0 && Burnt < Road.Many(kit, "candle") && !(last && can)) { Burnt++; GoOn("candle", Road.Candle); }
             if (You == 0 && last && can) LastChance = true;
             else if (You == 0 && Boss == 0) Draw = true;
             else if (Boss == 0) Won = true;
@@ -300,7 +401,7 @@ public sealed class RoadBattle {
         }
         // Out of rounds: the greater share of life wins.
         if (Won is null && !Draw && !LastChance && rounds.Count >= boss.Rounds) {
-            int lead = You * Max.Boss - Boss * Max.You;
+            double lead = (double)You * Max.Boss - (double)Boss * Max.You;
             if (lead != 0) Won = lead > 0; else Draw = true;
         }
         if (Draw && tossedWon is { } w) Won = w;

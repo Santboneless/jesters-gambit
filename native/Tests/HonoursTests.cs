@@ -31,7 +31,7 @@ static class HonoursTests {
     static Past PastOf(JsonElement e) => new(Stats.Read(e.GetProperty("stats").GetString()),
         e.GetProperty("story").EnumerateObject().ToDictionary(b => b.Name, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.GetProperty("stars").EnumerateObject().ToDictionary(s => Enum.Parse<Difficulty>(s.Name, true), s => s.Value.GetInt32())),
         StreakOf(e.GetProperty("streak")), [.. e.GetProperty("days").EnumerateArray().Select(d => new DailyResult(0, d.GetProperty("hits").GetInt32(), d.GetProperty("rounds").GetInt32()))],
-        e.GetProperty("run").GetInt32(), [.. Words(e.GetProperty("walked")).Select(w => Enum.Parse<Difficulty>(w, true))]);
+        e.GetProperty("run").GetInt32(), [.. Words(e.GetProperty("walked")).Select(w => Enum.Parse<RoadLevel>(w, true))]);
     static Streak StreakOf(JsonElement e) => new(e.GetProperty("now").GetInt32(), e.GetProperty("best").GetInt32());
     static string Everything(Achieved a, Past past) => $"{a.Text()}|{string.Join(';', Achieved.All.Select(x => a.WayTo(x.Id, past) is { } w ? $"{w.Done}/{w.Of}{string.Join(',', w.Left ?? [])}" : ""))}";
 

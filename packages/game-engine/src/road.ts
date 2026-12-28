@@ -82,7 +82,8 @@ export const WORTH = {
 } as const;
 const W = WORTH;
 
-const WRITTEN: readonly Written[] = [
+/** (Also for the C# version: native/tools/share.mjs.) */
+export const WRITTEN: readonly Written[] = [
   { id: 'stone', kind: 'blade', most: 5, name: 'Whetstone', gain: `+{${W.stone}} damage`, when: 'every time you keep your bid.', tale: 'Every blade starts somewhere.' },
   { id: 'purse', kind: 'blade', most: 3, name: 'Empty Purse', gain: `+{${W.purse}} damage`, when: 'when you bid 0 and keep it.', tale: 'Nothing in it. That is the point.' },
   { id: 'horn', kind: 'blade', most: 3, name: 'War Horn', gain: `+{${W.horn}} damage per trick bid`, when: 'when you keep your bid.', tale: 'The louder the promise, the harder the blow.' },
@@ -211,13 +212,18 @@ export const FIERCER = 0.04;
 export function strengthAt({ bosses, from, to }: RoadPlan, beaten: number): number {
   const n = Number.isFinite(bosses) ? bosses : LAP;
   const past = Number.isFinite(bosses) ? 0 : Math.max(0, beaten - (LAP - 1));
-  return from * (to / from) ** (beaten / (n - 1)) * (1 + STEEPER) ** ((past * (past + 1)) / 2);
+  // Step by step, so that C# comes to the very same number.
+  let [step, all] = [1, 1];
+  for (let i = 0; i < past; i++) { step *= 1 + STEEPER; all *= step; }
+  return from * (to / from) ** (beaten / (n - 1)) * all;
 }
 
 /** In steps of a tenth, so that it can be said. */
 export function mightAt({ bosses, might }: RoadPlan, beaten: number): number {
   const n = Number.isFinite(bosses) ? bosses : LAP;
-  return Math.round(10 * (1 + ((might - 1) * beaten) / (n - 1)) * (1 + FIERCER) ** (Number.isFinite(bosses) ? 0 : Math.max(0, beaten - (LAP - 1)))) / 10;
+  let all = 1 + ((might - 1) * beaten) / (n - 1);
+  for (let i = LAP; i <= beaten && !Number.isFinite(bosses); i++) all *= 1 + FIERCER;
+  return Math.round(10 * all) / 10;
 }
 /** No life and no blow is bigger than this: far enough away, and every computer can count it. */
 export const HUGE = 1e15;
@@ -261,6 +267,13 @@ export function roadOffer(seed: number, beaten: number, kit: Kit, level: RoadLev
   return [...new Set(shuffle(pool.flatMap(({ id, behind }) => (behind || (kit.includes(id) && !treasure) ? [id, id] : [id])), rng))].slice(0, 3);
 }
 
+/** In fives, and in bigger steps where it gets long: nobody needs to know the last digit of a million. */
+function roundLife(life: number): number {
+  life = Math.min(HUGE, life);
+  let unit = 5;
+  while (life / unit > 20_000) unit *= 10;
+  return Math.min(HUGE, Math.max(5, Math.round(life / unit) * unit));
+}
 /** The boss as it stands at this place of the road. `you`: the life you bring, and the most you can have. */
 export function roadBoss(id: BossId, beaten: number, kit: Kit, level: RoadLevel): Boss {
   const boss = bossAt(bossById(id), level === 'endless' ? 'challenge' : level);
@@ -270,7 +283,7 @@ export function roadBoss(id: BossId, beaten: number, kit: Kit, level: RoadLevel)
     ...boss,
     ...(might > 1 ? { might } : {}),
     rounds: ROAD_HANDS.length,
-    life: { you: lifeWith(kit, beaten), boss: Math.min(HUGE, Math.max(5, Math.round((bossById(id).life.boss * strength) / 5) * 5)) },
+    life: { you: lifeWith(kit, beaten), boss: roundLife(bossById(id).life.boss * strength) },
     options: { ...boss.options, hands: ROAD_HANDS },
     // The fire starts at five cards, as in the story; here that is the third round.
     ...(boss.fierceFrom === undefined ? {} : { fierceFrom: ROAD_HANDS.indexOf(boss.fierceFrom) + 1, twists: boss.twists.map((t) => ({ ...t, text: t.text.replace(`round ${boss.fierceFrom}`, `round ${ROAD_HANDS.indexOf(boss.fierceFrom!) + 1}`) })) }),
@@ -523,7 +536,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   let times = 1;
   /** `much`: for each of them. */
   const strike = (id: KeepsakeId, much: number) => { const all = Math.round(much * n(id)); if (all > 0) { hit += all; most = Math.max(most, all); deeds.push({ id, hit: all }); } };
-  const mend = (id: KeepsakeId, much: number) => { if (has(id)) { heal += much * n(id); deeds.push({ id, heal: much * n(id) }); } };
+  const mend = (id: KeepsakeId, much: number) => { if (has(id) && much > 0) { heal += much * n(id); deeds.push({ id, heal: much * n(id) }); } };
   if (kept) {
     strike('stone', W.stone);
     if (m.bid === 0) strike('purse', W.purse);

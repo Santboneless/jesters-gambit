@@ -29,13 +29,20 @@ public static class Keeps {
     /// <summary>What you use yourself while cards are played. (The coin and the hourglass belong to the results of a round.)</summary>
     public static bool IsPower(string id) => Road.Of(id).Use is { } use && use != "afterRound";
 
-    /// <summary>What stands at the lower corner of its tile: how long the string is, how many candles are left, and who sleeps. `Off`: it does nothing now.</summary>
-    public static (string? Text, bool Off) MarkOf(IReadOnlyList<string> kit, string id, int beads, int burnt, string? asleep) =>
-        id == asleep ? ("zzz", true) : id == "beads" && beads > 0 ? ($"{beads}", false) : id == "candle" && burnt > 0 ? Road.Many(kit, id) - burnt is > 0 and var left ? ($"{left} left", false) : ("out", true) : (null, false);
+    /// <summary>What stands at the lower corner of its tile: how long the string is (the drum counts the same), whether there is thunder in this round, how many candles are left, whether the feather is burnt, and who sleeps. `Off`: it does nothing now.</summary>
+    public static (string? Text, bool Off) MarkOf(IReadOnlyList<string> kit, string id, int beads, int burnt, string? asleep, bool ash = false, bool thunder = false) =>
+        id == asleep ? ("zzz", true) : id is "beads" or "drum" && beads > 0 ? ($"{beads}", false) : id == "jar" && thunder ? ("now!", false) : id == "feather" && ash ? ("ash", true) : id == "candle" && burnt > 0 ? Road.Many(kit, id) - burnt is > 0 and var left ? ($"{left} left", false) : ("out", true) : (null, false);
 
     /// <summary>What it says when somebody points at it, or in the list of what you carry.</summary>
     public static Tip TipOf(Keepsake k) => new($"{Theme.Say(k.Name)}{(k.Many > 1 ? $" ×{k.Many}" : "")}{(k.Treasure ? " (a treasure)" : "")}", k.Text, k.Tale);
 
+    /// <summary>One that nobody has found yet: only its outline, on an empty place.</summary>
+    public static void Unknown(Draw d, string id, Box b, bool lit = false) {
+        d.Fill(b, Ink.At(.55));
+        d.Fill(b.Grow(-2), lit ? "#d9c79c" : "#c9b88c");
+        float side = MathF.Min(b.W, b.H) * .92f;
+        d.Put($"thing/{id}", Box.Mid(b.Cx, b.Cy, side, side), .6, new Color(0, 0, 0));
+    }
     /// <summary>The thing on a small dark tile in the colour of its kind; a treasure has a golden frame. `many`: how many of it, at the upper corner; `mark` at the lower one.</summary>
     public static void Tile(Draw d, string id, Box b, int many = 1, string? mark = null, bool off = false, bool lit = false) {
         var k = Road.Of(id);

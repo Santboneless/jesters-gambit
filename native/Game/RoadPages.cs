@@ -12,8 +12,8 @@ public static partial class RoadWay {
     public static Runs Load(App app) => Runs.Read(app.Save[Key]);
     public static void Keep(App app, Runs runs) => app.Save[Key] = runs.Over(app.Save[Key]);
     /// <summary>The road chosen last on the first page.</summary>
-    public static Difficulty? Chosen(App app) => Enum.TryParse<Difficulty>(app.Save[LevelKey], true, out var d) && Enum.IsDefined(d) ? d : null;
-    public static void Choose(App app, Difficulty d) => app.Save[LevelKey] = d.ToString().ToLowerInvariant();
+    public static RoadLevel? Chosen(App app) => Enum.TryParse<RoadLevel>(app.Save[LevelKey], true, out var d) && Enum.IsDefined(d) ? d : null;
+    public static void Choose(App app, RoadLevel d) => app.Save[LevelKey] = d.ToString().ToLowerInvariant();
 
     /// <summary>To where the run stands: the four roads, a choice, the next boss, or the table of a fight that was left.</summary>
     public static void Go(App app) => app.Go(Load(app).Run is not { } run ? new RoadStart(app) : run.Steps > 0 ? TableOf(app) : run.Choosing ? new RoadChoose(app) : new Meet(app, run));
@@ -21,7 +21,7 @@ public static partial class RoadWay {
     public static Table TableOf(App app) => RoadPlay.Open(app);
 
     /// <summary>Another run on this road; one that is still on ends as it stands.</summary>
-    public static void Begin(App app, Difficulty level) {
+    public static void Begin(App app, RoadLevel level) {
         var (saved, now, seed) = (Load(app), DateTimeOffset.UtcNow.ToUnixTimeMilliseconds(), app.Seed());
         Keep(app, saved.Run is null ? saved with { Run = saved.Fresh(now, seed, level) } : saved.StartOver(now, seed, level));
         Go(app);
@@ -39,10 +39,10 @@ public static partial class RoadWay {
     /// <summary>The further down the road, the harder they hit.</summary>
     public static string? Harder(Boss b) => b.Might > 1 ? $"This far down the road, what {b.Name} scores costs you {b.Might.ToString(CultureInfo.InvariantCulture)} times as much life." : null;
     /// <summary>For the boss's page: what both have, and what it is about.</summary>
-    public static string LifeOf(Run run, Boss b) => $"You {run.Life} of {Road.LifeWith(run.Kit)}, {b.Name} {b.Life.Boss}. {Harder(b) ?? "Whoever runs out first loses."} A draw is settled with the coin.";
+    public static string LifeOf(Run run, Boss b) => $"You {Numbers.Big(run.Life)} of {Numbers.Big(run.Most)}, {b.Name} {Numbers.Big(b.Life.Boss)}. {Harder(b) ?? "Whoever runs out first loses."} A draw is settled with the coin.";
     /// <summary>What starting over means. Asked on the pages between the fights and in the Menu of the table.</summary>
     public const string Over = "Start over", OverTitle = "Start the Road over?";
-    public static string Ending(RoadScore score, Difficulty level) => $"This run ends here, with {{b {score.Text(level)}}}. It still counts for your best.\nA new one begins: full life, no keepsakes, and the bosses in another order.";
+    public static string Ending(RoadScore score, RoadLevel level) => $"This run ends here, with {{b {score.Text(level)}}}. It still counts for your best.\nA new one begins: full life, no keepsakes, and the bosses in another order.";
 
     // ---- how the run stands ----------------------------------------------------------------------------
     /// <summary>The way so far: the faces of those you have beaten, "?" for those to come, gold for those that guard a treasure. (x, y) is its upper left corner; returns how long it is.</summary>
@@ -52,7 +52,7 @@ public static partial class RoadWay {
         for (int i = 0; i < order.Length; i++) {
             var b = new Box(x + i * (cell + gap), y, cell, h);
             if (i > 0) for (float q = b.X - gap; q < b.X - 1; q += 5) d.Fill(q, b.Cy - 1.5f, 3, 3, Ink);
-            bool beaten = i < run.Bosses, here = i == run.Bosses, guards = Road.TreasureAt(i + 1);
+            bool beaten = run.First + i < run.Bosses, here = run.First + i == run.Bosses, guards = Road.TreasureAt(run.First + i + 1);
             if (here) d.Fill(b.Grow(4), Gold);
             d.Fill(b, Ink);
             if (guards) { d.Fill(b, "#a3621b"); d.Fill(b.Grow(-1.5f), Gold); }
@@ -68,9 +68,9 @@ public static partial class RoadWay {
         }
         return order.Length * (cell + gap) - gap;
     }
-    /// <summary>"130 of 190 life" with its bar, ending at x.</summary>
+    /// <summary>"130 of 190 life" with its bar, ending at x; without an end also which boss it is.</summary>
     public static void LifeLine(Draw d, Run run, float right, float cy, float bar) {
-        int most = Road.LifeWith(run.Kit);
+        int most = run.Most;
         if (bar >= 40) {
             var b = new Box(right - bar, cy - 8, bar, 16);
             d.Fill(b, Ink);
@@ -81,12 +81,14 @@ public static partial class RoadWay {
             d.Fill(b.X, b.Y + b.H * .45f, w, b.H * .55f, "#2f8f45");
             right = b.X - 12;
         }
-        right -= d.Text($" of {most} life", right, cy + 1, 20, Ink, 1);
-        d.Text($"{run.Life}", right, cy, 26, Ink, 1);
+        right -= d.Text($" of {Numbers.Big(most)} life", right, cy + 1, 20, Ink, 1);
+        right -= d.Text(Numbers.Big(run.Life), right, cy, 26, Ink, 1);
+        if (run.Level == RoadLevel.Endless) d.Text($"Boss {run.Bosses + 1}", right - 16, cy + 1, 20, Crimson, 1);
     }
     /// <summary>What you carry, one tile for each kind. Returns what is pointed at, with its tile.</summary>
-    public static (Keepsake What, Box At)? Carried(App app, IReadOnlyList<string> kit, int beads, int burnt, float x, float y, float room, float size) {
+    public static (Keepsake What, Box At)? Carried(App app, Run run, float x, float y, float room, float size) {
         (Keepsake, Box)? seen = null;
+        var kit = run.Kit;
         string[] all = [.. kit.Distinct()];
         float step = Math.Min(size + 6, (room + 6) / Math.Max(1, all.Length));
         size = Math.Min(size, step - 5);
@@ -96,7 +98,7 @@ public static partial class RoadWay {
             int many = Road.Many(kit, all[i]);
             app.Ui.Hit(id, b);
             bool lit = app.Ui.Hover(id) || app.Ui.Marked(id);
-            var (mark, off) = Keeps.MarkOf(kit, all[i], beads, burnt, null);
+            var (mark, off) = Keeps.MarkOf(kit, all[i], run.Beads, run.Burnt, null);
             Keeps.Tile(app.Draw, all[i], b, many, mark, off, lit);
             app.Ui.Mark(id, b);
             if (lit && app.Ui.Active) seen = (Road.Of(all[i], many), b);
@@ -111,81 +113,144 @@ public abstract class RoadPage(App app) : Page(app) {
     public static float Broad(Draw d) => Math.Min(d.W - 260, 1160);
 }
 
-/// <summary>The first page: which of the four roads, what it is about, and what there is to find.</summary>
+/// <summary>The first page: which of the four roads or the endless one behind them (D-179), what it is about, what there is to find, and your best runs (D-178).</summary>
 public sealed class RoadStart(App app) : RoadPage(app) {
     readonly Runs saved = RoadWay.Load(app);
     readonly Pointed pointed = new(app.Ui);
-    Difficulty level = RoadWay.Load(app).Suggested(RoadWay.Chosen(app));
-    /// <summary>The colours of the four: chosen, and how far you were.</summary>
-    static readonly (Color On, Color Lit)[] colours = [("#277a3a", "#2f8f45"), ("#24549c", "#24549c"), ("#b3281c", "#b3281c"), ("#442b74", "#6a46a8")];
+    RoadLevel level = RoadWay.Load(app).Suggested(RoadWay.Chosen(app));
+    /// <summary>The colours of the roads: chosen, and how far you were.</summary>
+    static readonly (Color On, Color Lit)[] colours = [("#277a3a", "#2f8f45"), ("#24549c", "#24549c"), ("#b3281c", "#b3281c"), ("#442b74", "#6a46a8"), ("#7a4a12", "#c98a1b")];
     static readonly string[] about = [
         "A walk. The bosses make more mistakes, and never hit harder than usual.", "The way it is meant to be. Towards the end the bosses hit a little harder.",
         "A long way. The bosses remember every card, and the last ones hit hard: you will need more life.", "All fifteen bosses at their very best, and the whole table helps them. Stack what you find.",
+        "No end. Every boss is stronger than the one before, and you can carry as much of a kind as you like. How far do you get?",
     ];
     static readonly (string Thing, string Text)[] how = [
-        ("heart", "Your life has to last for all of them: a win gives only a little back."), ("beads", "Before every fight you choose {b a keepsake}, a small rule that only you have. Found again, most of them {b count twice}."),
-        ("crown", "Every third boss guards {b a treasure}."),
+        ("heart", "Your life has to last for all of them: a win gives only a little back."), ("beads", "Before every fight you choose {b a keepsake}, a rule that only you have. Found again, most {b count twice}."),
+        ("crown", "Every third boss guards {b a treasure}."), ("shell", "What you carry is added up first. Then every {b ×} multiplies it."),
     ];
 
     protected override void Inside() {
         Head("The Road", "One life, boss after boss, and whatever you pick up on the way.");
         const float gap = 14;
-        float y = Top + 92, w = (Full - 3 * gap) / 4;
-        foreach (var l in Enum.GetValues<Difficulty>()) {
-            int far = saved.Best.TryGetValue(l, out var b) ? b.Bosses : 0, length = Road.Plan(l).Bosses;
-            bool on = l == level;
+        float y = Top + 92, w = (Full - 4 * gap) / 5;
+        var walked = saved.Walked;
+        bool shut = !saved.EndlessOpen;
+        foreach (var l in Enum.GetValues<RoadLevel>()) {
+            RoadScore? been = saved.Best.TryGetValue(l, out var b) ? b : null;
+            bool on = l == level, endless = l == RoadLevel.Endless, closed = endless && shut;
+            int length = endless ? Road.Four.Length : Road.Plan(l).Bosses, far = endless ? walked.Length : been?.Bosses ?? 0;
             if (Ui.Button($"road:{l}", new(X + (int)l * (w + gap), y, w, 86), "", Desktop.Look.Paper, inside: (q, c) => {
                 var (back, lit) = colours[(int)l];
-                Color ink = !on ? c : l == Difficulty.Challenge ? Gold : "#fff8e6";
-                if (on) D.Fill(q.Grow(-3), back);
-                D.Text(l.ToString(), q.X + 16, q.Y + 28, 28, ink);
-                D.Text($"{length} bosses", q.R - 16, q.Y + 30, 19, ink, 1);
-                // One for every boss, filled as far as you have been.
-                float step = (q.W - 32 + 4) / 15;
+                Color ink = !on ? c : l >= RoadLevel.Challenge ? Gold : "#fff8e6";
+                if (on) D.Fill(q.Grow(-3), back); else if (closed) D.Fill(q.Grow(-3), "#cfc6b4");
+                D.Text(l.ToString(), q.X + 14, q.Y + 23, 26, ink);
+                D.Text(!endless ? $"{length} bosses" : closed ? "Locked" : been is { } x ? $"{x.Bosses} beaten" : "No end", q.X + 14, q.Y + 46, 17, ink);
+                float room = q.W - 28;
+                if (endless && !closed) {
+                    // It goes on behind the edge.
+                    D.Fill(q.X + 14, q.Y + 60, room, 14, Ink.At(.6));
+                    for (int i = 0; i < 24; i++) D.Fill(q.X + 15.5f + i * (room - 3) / 24, q.Y + 61.5f, (room - 3) / 24 + .5f, 11, (on ? Gold : lit).Mix(on ? back : "#d9c9a0", Math.Max(0, (i - 11) / 13.0)));
+                    return;
+                }
+                // One for every boss, filled as far as you have been; for the endless one the four roads before it.
+                float step = (room + 4) / (endless ? 4 : 15);
                 for (int i = 0; i < length; i++) {
-                    var p = new Box(q.X + 16 + i * step, q.Y + 54, step - 4, 14);
+                    var p = new Box(q.X + 14 + i * step, q.Y + 60, step - 4, 14);
                     D.Fill(p, on ? Ink.At(.75) : Ink.At(.6));
                     D.Fill(p.Grow(-1.5f), i < far ? on ? Gold : lit : on ? back.Mix(Ink, .45) : "#d9c9a0");
                 }
             })) RoadWay.Choose(App, level = l);
         }
+        bool locked = level == RoadLevel.Endless && shut;
         y += 104;
-        D.Para(about[(int)level], X, y, Full, D.Fit(about[(int)level], Full, 21), Ink, 1.1f);
+        var what = locked ? $"Walk all four roads to their ends, and this one opens. {(walked.Length > 0 ? $"You have walked {walked.Length} of them." : "It never ends, and the bosses never stop growing.")}"
+            : about[(int)level] + (level != RoadLevel.Endless && !walked.Contains(level) ? " At its end wait three new keepsakes." : "");
+        D.Para(what, X, y, Full, D.Fit(what, Full, 21), Ink, 1.1f);
 
         // All there is to find; beside it what it is about, or the one that is pointed at.
         y += 40;
         D.Text("What there is to find", X, y + 10, 20, Muted);
         if (saved.Best.TryGetValue(level, out var best)) D.Text("Your best: ", X + Full - D.Text($"{best.Text(level)}", X + Full, y + 10, 20, Crimson, 1), y + 10, 20, Muted, 1);
         y += 28;
-        const int across = 9;
-        float end = Bottom - 62, size = Math.Min((end - y - 4 * 8) / 5, 56), tiles = across * (size + 8) - 8;
+        const int across = 12, down = 5;
+        float end = Bottom - 62, size = Math.Min((end - y - (down - 1) * 8) / down, 50), tiles = across * (size + 8) - 8;
         (Keepsake, Box)? seen = null;
+        RoadLevel? hidden = null;
         for (int i = 0; i < Road.Ids.Length; i++) {
             var q = new Box(X + i % across * (size + 8), y + i / across * (size + 8), size, size);
             var id = $"find:{Road.Ids[i]}";
             Ui.Hit(id, q);
             bool lit = Ui.Hover(id) || Ui.Marked(id);
-            Keeps.Tile(D, Road.Ids[i], q, lit: lit);
+            var k = Road.Of(Road.Ids[i]);
+            if (k.Behind is { } behind && !walked.Contains(behind)) {
+                Keeps.Unknown(D, k.Id, q, lit);
+                Ui.Mark(id, q);
+                if (lit) hidden = behind;
+                continue;
+            }
+            Keeps.Tile(D, k.Id, q, lit: lit);
             Ui.Mark(id, q);
-            if (lit) seen = (Road.Of(Road.Ids[i]), q);
+            if (lit) seen = (k, q);
         }
-        float bottom = y + 5 * (size + 8) - 8;
+        float bottom = y + down * (size + 8) - 8;
         var side = new Box(X + tiles + 26, y, Full - tiles - 26, bottom - y);
-        if (pointed.Now(seen) is { } tip) Keeps.Sheet(D, tip.What, side); else {
+        if (pointed.Now(seen) is { } tip) Keeps.Sheet(D, tip.What, side); else if (hidden is { } road) {
             D.Sheet(side, Light, 3, 4);
-            float tile = 58, each = (side.H - 30) / 3;
+            D.Text("Not found yet", side.Cx, side.Cy - 34, 26, Crimson, .5f);
+            D.Para($"Walk {road} to its end to find it.", side.X + 20, side.Cy - 8, side.W - 40, 21, Ink, 1.15f, .5f);
+        } else {
+            D.Sheet(side, Light, 3, 4);
+            // Each as high as its words, and the rest of the room between them.
+            float tile = 46, wide = side.W - tile - 44, size1 = 19;
+            float High(int i) => Math.Max(tile, D.Height(how[i].Text, size1, wide, 1.12f));
+            float Sum() => Enumerable.Range(0, how.Length).Sum(High);
+            while (size1 > 14 && Sum() + 5 * 6 > side.H) size1 -= .5f;
+            float space = (side.H - Sum()) / (how.Length + 1), at = side.Y + space;
             for (int i = 0; i < how.Length; i++) {
-                float at = side.Y + 15 + i * each, room = side.W - tile - 54, high = D.Height(how[i].Text, 21, room, 1.15f);
-                Keeps.Tile(D, how[i].Thing, new(side.X + 18, at + (each - tile) / 2, tile, tile));
-                D.Para(how[i].Text, side.X + 36 + tile, at + (each - high) / 2, room, 21, Ink, 1.15f);
+                float each = High(i), high = D.Height(how[i].Text, size1, wide, 1.12f);
+                Keeps.Tile(D, how[i].Thing, new(side.X + 14, at + (each - tile) / 2, tile, tile));
+                D.Para(how[i].Text, side.X + 28 + tile, at + (each - high) / 2, wide, size1, Ink, 1.12f);
+                at += each + space;
             }
         }
-        Press("set", new(X, Bottom - 44, 170, 44), "Set out", () => RoadWay.Begin(App, level), Desktop.Look.Gold, 22);
-        float watch = Watch.Wide(D, "Watch an example", 19);
-        if (Watch.Button(App, "watch:road", new(X + 184, Bottom - 44, watch, 44), "Watch an example", size: 19)) Then = () => Watch.Open(App, "road", () => App.Go(new RoadStart(App)), true);
-        Press("back", new(X + 198 + watch, Bottom - 44, 84, 44), "Back", App.Home);
-        if (Ui.Pressed(Key.Esc)) Then = App.Home;
-        Ui.First("set");
+        float bx = X;
+        Box Next(float wide) { var q = new Box(bx, Bottom - 44, wide, 44); bx += wide + 14; return q; }
+        var set = Next(170);
+        if (Ui.Button("set", set, "Set out", Desktop.Look.Gold, !locked, 22)) Then = () => RoadWay.Begin(App, level);
+        if (Watch.Button(App, "watch:road", Next(Watch.Wide(D, "Watch an example", 19)), "Watch an example", size: 19)) Then = () => Watch.Open(App, "road", () => App.Go(new RoadStart(App)), true);
+        if (saved.Top.Length > 0) Press("best", Next(Ui.Wide("Best runs")), "Best runs", () => list = true);
+        Press("back", Next(84), "Back", App.Home);
+        if (Ui.Pressed(Key.Esc) && !list) Then = App.Home;
+        Ui.First(locked ? "road:Endless" : "set");
+        if (list) using (Ui.Layer()) TopRuns();
+    }
+    bool list, copied;
+    double copiedAt = -1e9;
+    /// <summary>The best runs on all roads together.</summary>
+    void TopRuns() {
+        const float row = 30, wide = 660;
+        const string points = "Points: 100 and more for every boss, 10 for every bid you keep, and some for life left and for quick fights. A harder road counts up to three times.";
+        float words = D.Height(points, 17, wide - 60, 1.15f);
+        var b = Ui.Panel(wide, 72 + 28 + saved.Top.Length * row + 16 + words + 18 + 44 + 26, "Your best runs");
+        (float At, float Align)[] cols = [(b.X + 34, 1), (b.X + 150, 1), (b.X + 178, 0), (b.X + 340, 0), (b.R - 14, 1)];
+        void Row(float y, float size, Color c, params string[] cells) { for (int i = 0; i < cells.Length; i++) D.Text(cells[i], cols[i].At, y, size, c, cols[i].Align); }
+        float y = b.Y + 12;
+        Row(y, 17, Muted, "", "Points", "Road", "Bosses", "Day");
+        y += 16;
+        for (int i = 0; i < saved.Top.Length; i++, y += row) {
+            var (score, began, on) = saved.Top[i];
+            if (began == saved.Last?.Began) D.Fill(b.X, y + 1, b.W, row - 1, "#fff3cf");
+            D.Fill(b.X, y, b.W, 1, Edge);
+            Row(y + row / 2 + 1, 20, Ink, $"{i + 1}.", Numbers.Big(score.Points), $"{on}", on == RoadLevel.Endless ? $"{score.Bosses}" : $"{score.Bosses} of {Road.Plan(on).Bosses}", DateTimeOffset.FromUnixTimeMilliseconds(began).ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture));
+        }
+        y += 14;
+        D.Para(points, b.X, y, b.W, 17, Muted, 1.15f);
+        const string failed = "It could not be copied";
+        float cw = Ui.Wide(failed);
+        if (Ui.Button("copy", new(b.Cx - (cw + 14 + 110) / 2, b.B - 44, cw, 44), Ui.Now - copiedAt > 2000 ? "Copy the best" : copied ? "Copied!" : failed)) (copied, copiedAt) = (App.Copy(saved.Top[0].Score.Share(saved.Top[0].Level, [])), Ui.Now);
+        if (Ui.Button("shut", new(b.Cx - (cw + 14 + 110) / 2 + cw + 14, b.B - 44, 110, 44), "Close", Desktop.Look.Gold) || Ui.Shut()) list = false;
+        Ui.First("shut");
     }
 }
 
@@ -247,17 +312,17 @@ public sealed class RoadChoose : RoadPage {
         float low = show is null ? Bottom - 58 : show.PageEnd, end = low;
         if (run.Kit.Length > 0) end -= 58;
         Offers(new(X, y + 6, Full, end - y - 6), treasure);
-        if (show is not null) { RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, X + 2, low - 46, Full - 4, 46); show.OnPage(); return; }
+        if (show is not null) { RoadWay.Carried(App, run, X + 2, low - 46, Full - 4, 46); show.OnPage(); return; }
 
         float x = X;
         void Next(string id, string label, Action go, Desktop.Look look = Desktop.Look.Wood) { float w = Ui.Wide(label); Press(id, new(x, Bottom - 44, w, 44), label, go, look); x += w + 14; }
-        int rest = Math.Min(Road.Rest, Road.LifeWith(run.Kit) - run.Life);
+        int rest = Math.Min(Road.Rest, run.Most - run.Life);
         if (rest > 0 && run.Bosses > 0) Next("rest", $"Rest instead: {rest} life back", () => Take(null), Desktop.Look.Paper);
         // On the first page of a run nothing has happened yet: back to the four roads.
         void Leave() { if (run.Begun) { App.Home(); return; } RoadWay.Keep(App, saved.GiveUp()); RoadWay.Go(App); }
         Next("back", run.Begun ? "Stop for today" : "Back", Leave);
         if (run.Begun && (Ui.Button("over", new(x, Bottom - 44, Ui.Wide(RoadWay.Over) + 40, 44), RoadWay.Over, key: Shortcut.Cap(Cmd.Again)) || Ui.Pressed(Cmd.Again))) asking = true;
-        if (pointed.Now(run.Kit.Length == 0 ? null : RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, X + 2, Bottom - 104, Full - 4, 46)) is { } tip) Keeps.Popup(D, tip.What, tip.At);
+        if (pointed.Now(run.Kit.Length == 0 ? null : RoadWay.Carried(App, run, X + 2, Bottom - 104, Full - 4, 46)) is { } tip) Keeps.Popup(D, tip.What, tip.At);
         if (offer.Length > 0) Ui.First($"take:{offer[0].What.Id}", atOnce: false);
         if (Ui.Pressed(Key.Esc)) Then = Leave;
         if (asking) using (Ui.Layer()) App.Ask(RoadWay.OverTitle, RoadWay.Ending(run.Score, run.Level), RoadWay.Over, Cmd.Again, () => RoadWay.Begin(App, run.Level), () => asking = false, "Keep going");
@@ -314,7 +379,7 @@ public sealed class RoadChoose : RoadPage {
     float Words((Keepsake What, int Have) o, float x, float y, float w, float big, bool draw, float foot = 0) {
         float from = y;
         if (o.Have > 0) {
-            if (draw) D.Text($"With the {(o.Have switch { 1 => "one", 2 => "two", 3 => "three", 4 => "four", _ => "five" })} you have:", x + w / 2, y + 9, 17, Muted, .5f);
+            if (draw) D.Text($"With the {(o.Have switch { 1 => "one", 2 => "two", 3 => "three", 4 => "four", 5 => "five", var n => $"{n}" })} you have:", x + w / 2, y + 9, 17, Muted, .5f);
             y += 21;
         }
         return y - from + Keeps.Says(D, o.What, x, y, w, big, .5f, draw, foot);

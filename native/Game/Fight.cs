@@ -80,19 +80,19 @@ public sealed class Fight {
         var (yours, bosses) = Bars();
         Move(you, seen.YourLife, yours, false);
         Move(his, fallen ? 0 : seen.BossLife, bosses, true);
-        void Move(Life l, int to, Box bar, bool boss) {
-            float from = l.At(now);
-            if (l.Set(to, now, app.Calm)) app.Particles.Life(bar, from / l.Most, to / (float)l.Most, boss, Life.Ms);
+        void Move(Life l, long to, Box bar, bool boss) {
+            double from = l.At(now);
+            if (l.Set(to, now, app.Calm)) app.Particles.Life(bar, (float)(from / l.Most), (float)(to / (double)l.Most), boss, Life.Ms);
         }
     }
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
-    sealed class Life(int most, float at) {
+    sealed class Life(long most, double at) {
         public const double Ms = 700;
-        public readonly int Most = most;
-        float from = at, to = at;
+        public readonly long Most = most;
+        double from = at, to = at;
         double since = -1e9;
-        public float At(double now) => from + (to - from) * (float)Math.Clamp((now - since) / Ms, 0, 1);
-        public bool Set(float goal, double now, bool atOnce) {
+        public double At(double now) => from + (to - from) * Math.Clamp((now - since) / Ms, 0, 1);
+        public bool Set(double goal, double now, bool atOnce) {
             if (goal == to) return false;
             (from, to, since) = (atOnce ? goal : At(now), goal, now);
             return true;
@@ -145,21 +145,21 @@ public sealed class Fight {
         d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
         d.Speak(say, q.X + 15, q.Y + 9, 300, size, 1.2f, since);
     }
-    static void Side(Draw d, Box b, string name, float shown, int life, int max, Color light, Color dark, bool right, int hit, int healed, double t) {
+    static void Side(Draw d, Box b, string name, double shown, long life, long max, Color light, Color dark, bool right, long hit, int healed, double t) {
         d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
-        float w = d.Text($" / {max}", b.R, b.Y + 12, 16, Muted, 1);
-        d.Text($"{(int)MathF.Round(shown)}", b.R - w, b.Y + 11, 20, life <= max * .3f ? Red : Ink, 1);
+        float w = d.Text($" / {Numbers.Big(max)}", b.R, b.Y + 12, 16, Muted, 1);
+        d.Text(Numbers.Big((long)Math.Round(shown)), b.R - w, b.Y + 11, 20, life <= max * .3f ? Red : Ink, 1);
         var bar = new Box(b.X, b.Y + 26, b.W, 16);
         d.Sheet(bar, "#3a2b33", 3, 0);
         var inner = bar.Grow(-3);
         void Fill(float share, Color c, float y, float h) => d.Fill(right ? inner.R - inner.W * share : inner.X, inner.Y + y, inner.W * share, h, c);
-        float now = Math.Clamp(shown / max, 0, 1), end = Math.Clamp(life / (float)max, .02f, .88f);
+        float now = (float)Math.Clamp(shown / max, 0, 1), end = Math.Clamp(life / (float)max, .02f, .88f);
         Fill(now, light, 0, 4.5f); Fill(now, dark, 4.5f, 5.5f);
         if (hit <= 0 && healed <= 0) return;
         using var _ = d.With(t < .1 ? (float)t * 10 : t > .7 ? (float)(1 - t) / .3f : 1);
         float x = right ? inner.R - inner.W * end : inner.X + inner.W * end, y = bar.Cy + 16 - (d.Calm ? 1 : (float)Math.Min(1, t * 2)) * 12;
         x += (right ? -1 : 1) * 30;
-        if (hit > 0) d.Outlined($"−{hit}", x, y, 32, "#ffe9a8", Ink, 3);
+        if (hit > 0) d.Outlined($"−{Numbers.Big(hit)}", x, y, 32, "#ffe9a8", Ink, 3);
         if (healed > 0) d.Outlined($"+{healed}", x + (right ? 1 : -1) * 64, y, 32, "#9be38d", Ink, 3);
     }
 

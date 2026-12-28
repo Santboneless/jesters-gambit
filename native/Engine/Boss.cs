@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace JestersGambit.Engine;
 
 public enum Difficulty { Easy, Medium, Hard, Challenge }
-public readonly record struct Life(int You, int Boss);
+public readonly record struct Life(int You, long Boss);
 public sealed record Twist(string Title, string Text, bool Modifier);
 
 public sealed record Boss {
@@ -116,13 +116,13 @@ public static class Bosses {
 }
 
 /// <summary>What one round did to both sides, and the life left after it.</summary>
-public record Blow(int Round, int ToBoss, int ToYou, int Healed, int You, int Boss, bool Rose);
+public record Blow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose);
 
 /// <summary>How a battle stands after the rounds played so far.</summary>
 public sealed class Battle {
     public const string You = "you", TheBoss = "boss";
     public int YourLife { get; }
-    public int BossLife { get; }
+    public long BossLife { get; }
     public Life Max { get; }
     public IReadOnlyList<Blow> Blows { get; }
     /// <summary>True: you have won. Null while it goes on.</summary>
@@ -137,11 +137,12 @@ public sealed class Battle {
     internal static bool BossSide(string id) => id == TheBoss || id.StartsWith("head", StringComparison.Ordinal);
 
     /// <summary>A fight on the Road, where more than the points counts: Road.cs has worked it out.</summary>
-    internal Battle(int you, int boss, Life max, IReadOnlyList<Blow> blows, bool? won, bool draw, bool risen) => (YourLife, BossLife, Max, Blows, Won, Draw, Risen) = (you, boss, max, blows, won, draw, risen);
+    internal Battle(int you, long boss, Life max, IReadOnlyList<Blow> blows, bool? won, bool draw, bool risen) => (YourLife, BossLife, Max, Blows, Won, Draw, Risen) = (you, boss, max, blows, won, draw, risen);
     /// <summary>`diceWinner`: the seat that won the dice after a draw.</summary>
     public Battle(Boss boss, IReadOnlyList<Player> players, IReadOnlyList<RoundResult> history, int? diceWinner = null) {
         Max = boss.Life;
-        int you = Max.You, his = Max.Boss, me = Seat(players, You);
+        int you = Max.You, me = Seat(players, You);
+        long his = Max.Boss;
         var blows = new List<Blow>();
         int[] theirs = [.. Enumerable.Range(0, players.Count).Where(s => BossSide(players[s].Id))];
         foreach (var r in history) {
@@ -152,7 +153,7 @@ public sealed class Battle {
             int toBoss = Rules.Round((Math.Max(0, yours) + loss) * factor), toYou = Rules.Round((Math.Max(0, -yours) + gain) * factor);
             his = Math.Max(0, his - toBoss);
             you = Math.Max(0, you - toYou);
-            int healed = boss.Drains && his > 0 ? Math.Min(Max.Boss - his, Rules.Round(Math.Max(0, -yours) * factor)) : 0;
+            int healed = boss.Drains && his > 0 ? (int)Math.Min(Max.Boss - his, Rules.Round(Math.Max(0, -yours) * factor)) : 0;
             his += healed;
             bool rose = boss.Rises is not null && !Risen && his == 0;
             if (rose) { Risen = true; his = Rules.Round(Max.Boss * boss.Rises!.Value.Life); }
@@ -163,7 +164,7 @@ public sealed class Battle {
         }
         // Out of rounds: the greater share of life wins.
         if (Won is null && !Draw && history.Count >= boss.Rounds) {
-            int lead = you * Max.Boss - his * Max.You;
+            long lead = you * Max.Boss - his * Max.You;
             if (lead != 0) Won = lead > 0; else Draw = true;
         }
         if (Draw && diceWinner is { } w) Won = w == me;

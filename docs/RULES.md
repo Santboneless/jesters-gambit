@@ -217,11 +217,14 @@ Battles as in §11, one after the other, with one life for all of them, against 
 2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a quarter of their life in the story; the last one has 0.7 times as much as there on *Easy*, 1.05 times on *Medium*, 1.7 times on *Hard* and 2.2 times on *Challenge*.
 3. **The further, the harder they hit:** what a boss scores costs you more and more life, up to 1.2 times on *Medium*, 1.6 times on *Hard* and twice as much on *Challenge*. Your own missed bids always cost what they cost.
 4. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After every third boss the three are **treasures**: rare and strong.
-5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up; what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
-6. **Damage** is counted from the points of the round, then your keepsakes add to it, then those that protect you, then what heals. No side hits for less than nothing.
-7. Keepsakes that you press yourself can be used once in a fight or once in a round for each one you have, at the moment their text says. A saved run remembers what was used.
+5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up, what multiplies multiplies again (6); what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
+6. **Damage** (D-176): first what the round was worth to you by the card game, then everything your keepsakes add, whatever kind they are, and then every × multiplies it, one after the other: two Paper Swords are ×2.25, with an Echo Shell ×3.38. What the boss's own missed bid costs it, and what the Bookworm eats, comes on top and is not multiplied. Then what protects you, then what heals. No side hits for less than nothing.
+7. Keepsakes that you press yourself can be used once in a fight or once in a round for each one you have, at the moment their text says. A saved run remembers what was used. **The Spyglass** opens a hand of your choice until the round is over; in the next round you choose again, somebody else or the same.
 8. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump. Under chaos it comes into the hand you play, after the hands have moved. **The Weathercock** makes another colour trump before you bid; bids that are made already stay, and the Crown changes with it.
-9. **Score:** bosses beaten, then all the damage you dealt. The best on each road and the last run are kept in the browser. You can start over at any time (D-159): the run ends as it stands, and counts.
+9. **Behind the end of a road** (D-177) wait three keepsakes that are not found before: from the next run on they can turn up on every road, and twice as often as others. *Easy:* Marching Drum, Acorn, Seven-League Boots. *Medium:* Empty Throne, Friendly Leech, Long Shadow. *Hard:* Falling Star, Bookworm, Phoenix Feather. *Challenge:* Stuffed Backpack, Bottled Thunder, Glass Sword.
+10. **The endless road** (D-179) opens when all four were walked to their ends, in any order. The first fifteen bosses are those of *Challenge*; then all fifteen come again and again in another order, the Sorcerer always as the last of them. Every boss has more life than the one before, and the steps grow, too; they also hit harder and harder. What hits harder and what gives life can be in your bag as often as you find it (what multiplies five times); what protects you as often as elsewhere, and the Pot Lid isn't there at all. It ends when you do.
+11. **Points** (D-178), for every fight: 100 for the boss and 10 more for each one before it; 10 for every bid you kept; up to 50 for the share of life you have left; 10 for every round it took less than five. A lost fight: up to 50 for what the boss has lost, and the bids. The end of a road: 500. All of it ×1 on *Easy*, ×1.5 on *Medium*, ×2 on *Hard*, ×3 on *Challenge* and *Endless*.
+12. **Score:** bosses beaten, then points, then all the damage you dealt. The best on each road, the last run and the ten with the most points (*Best runs*) are kept in the browser, and a run can be copied as text for your friends. You can start over at any time (D-159): the run ends as it stands, and counts.
 
 **Five bosses live on the Road only:**
 
@@ -233,7 +236,7 @@ Battles as in §11, one after the other, with one life for all of them, against 
 | Bertram, the Giant | Every trick he wins costs you 6 life, whatever he bid |
 | Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing, all you have of it. Never one that would take away life, a boss's lost third or what you see or press |
 
-The texts of all 45 keepsakes are in `packages/game-engine/src/road.ts`, and what each is worth is in [BALANCE.md](BALANCE.md) §9.
+The texts of all 57 keepsakes are in `packages/game-engine/src/road.ts`, and what each is worth is in [BALANCE.md](BALANCE.md) §9.
 
 ## Decided questions
 

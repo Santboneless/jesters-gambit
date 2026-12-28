@@ -6,7 +6,7 @@
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, KEEPSAKES, LESSONS, MODE_LESSONS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, TRICK_LESSONS, WORTH, YOURS, answerTo, keepsake, lessonMove, mostOf, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STEEPER, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
@@ -29,9 +29,9 @@ function lines(v, indent = '') {
   return `${open}\n${parts.map((p) => more + p).join(',\n')}\n${indent}${close}`;
 }
 
-// ---- the Road (D-157, D-162): a keepsake in the words for one of them, for two, and so on
-const keepsakes = KEEPSAKES.map(({ gain, when, ...k }) => ({ ...k, most: mostOf(k.id), words: Array.from({ length: mostOf(k.id) }, (_, i) => { const many = keepsake(k.id, i + 1); return [many.gain, many.when]; }) }));
-writeFileSync(at('../Engine/data/road.json'), lines({ road: ROAD, levels: ROADS, hands: ROAD_HANDS, worth: WORTH, keepsakes, bosses: ROAD_BOSSES }) + '\n');
+// ---- the Road (D-157, D-162, D-179): the keepsakes with their words as they are written there, {} for what is added and [] for what is multiplied
+const road = { lap: LAP, steeper: STEEPER, fiercer: FIERCER, huge: HUGE, points: POINTS };
+writeFileSync(at('../Engine/data/road.json'), lines({ road: ROAD, levels: ROADS, endless: road, hands: ROAD_HANDS, worth: WORTH, keepsakes: WRITTEN, bosses: ROAD_BOSSES }) + '\n');
 
 // ---- the lessons ---------------------------------------------------------------------------------------
 const YOU = 'you';

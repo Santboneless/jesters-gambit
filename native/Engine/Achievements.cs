@@ -18,7 +18,7 @@ public sealed record Earnable(string Kind, string Id, string Name, string? Achie
 public sealed record Way(int Done, int Of, string[]? Left = null);
 
 /// <summary>What other parts of the game keep. `Story`: the stars of every boss at every difficulty. `Days`: the daily deals that are still known. `Run`: the most bosses beaten on one Road; `Walked`: the Roads that were walked to the end.</summary>
-public sealed record Past(Stats Stats, IReadOnlyDictionary<string, IReadOnlyDictionary<Difficulty, int>> Story, Streak Streak, IReadOnlyCollection<DailyResult> Days, int Run = 0, IReadOnlyCollection<Difficulty>? Walked = null) {
+public sealed record Past(Stats Stats, IReadOnlyDictionary<string, IReadOnlyDictionary<Difficulty, int>> Story, Streak Streak, IReadOnlyCollection<DailyResult> Days, int Run = 0, IReadOnlyCollection<RoadLevel>? Walked = null) {
     public int Stars(string boss, Difficulty at) => Story.TryGetValue(boss, out var s) && s.TryGetValue(at, out int n) ? n : 0;
     public bool Beaten(string boss) => Story.TryGetValue(boss, out var s) && s.Values.Any(n => n > 0);
 }
@@ -152,7 +152,7 @@ public sealed class Achieved {
             "run" => past.Run >= Three,
             "road" => past.Run >= nine.Length,
             "walked" => past.Walked is { Count: > 0 },
-            "fifteen" => past.Walked?.Contains(Difficulty.Challenge) == true,
+            "fifteen" => past.Walked?.Contains(RoadLevel.Challenge) == true,
             "week" => past.Streak.Best >= Week,
             "friends" => past.Stats[Opponents.People].Games > 0,
             "rival" => past.Stats[Opponents.People].Wins > 0,
@@ -232,7 +232,7 @@ public sealed class Achieved {
             with[battle.Level] = Math.Max(stars, with.GetValueOrDefault(battle.Level));
             now = now with { Story = new Dictionary<string, IReadOnlyDictionary<Difficulty, int>>(past.Story) { [battle.Boss] = with } };
         }
-        if (battle?.Run is { } road) now = now with { Run = Math.Max(past.Run, road.Beaten), Walked = road.Beaten == Road.Plan(battle.Level).Bosses ? [.. past.Walked ?? [], battle.Level] : past.Walked };
+        if (battle?.Run is { } road) now = now with { Run = Math.Max(past.Run, road.Beaten), Walked = road.Beaten == Road.Plan((RoadLevel)battle.Level).Bosses ? [.. past.Walked ?? [], (RoadLevel)battle.Level] : past.Walked };
         return With(got, now, seen.Game, over && battle is null ? modes : []);
     }
     /// <summary>The same for a table of Sealed Fate.</summary>
