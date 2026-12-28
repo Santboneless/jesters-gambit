@@ -17,7 +17,23 @@ public sealed partial class Table {
     /// <summary>The tricks as the table shows them: a finished one counts once it has been said who won it.</summary>
     int Won(int s) => g.Won[s] - (done is not null && done.Winner == s && now < done.SaidAt ? 1 : 0);
     Stand? StandOf(int s) => g.Phase is Phase.Playing or Phase.RoundOver or Phase.GameOver or Phase.Duel && v.PlayBids[s] is { } bid ? Rules.Stands(bid, Won(s), g.Cards - Enumerable.Range(0, g.Seats).Sum(Won)) : null;
-    Box PlateOf(int s) { var p = l.Places[Order(s)]; return Box.Mid(l.Arena.X + p.X, l.Arena.Y + p.Y, l.PlateW, l.PlateH); }
+    /// <summary>A plate is a line higher only while there is something to read in it (D-175), and as high as everywhere else again after that.</summary>
+    const float Line = 22;
+    float[] grown = [];
+    bool Marked(int s) => g.InTeams || v.OthersHidden[s].Count > 0 || v.MySideBet?.Target == s || (g.OriginalBids[s] is { } first && g.Bids[s] != first) || g.HandFrom is not null;
+    void Grow(double ms) {
+        bool fresh = grown.Length != g.Seats;
+        if (fresh) grown = new float[g.Seats];
+        for (int s = 0; s < g.Seats; s++) {
+            float to = Marked(s) ? Line : 0, step = fresh || app.Calm ? Line : (float)ms * Line / 160;
+            grown[s] += Math.Clamp(to - grown[s], -step, step);
+        }
+    }
+    Box PlateOf(int s) {
+        var p = l.Places[Order(s)];
+        float tall = (g.Seats > 6 ? 54 : 61) + grown[s], y = l.Arena.Y + p.Y - tall / 2;
+        return new(l.Arena.X + p.X - l.PlateW / 2, Math.Max(y, l.Arena.Y + 2), l.PlateW, tall); // never up into the life bars
+    }
 
     void Stakes() {
         var stands = Enumerable.Range(0, g.Seats).Select(StandOf).ToArray();

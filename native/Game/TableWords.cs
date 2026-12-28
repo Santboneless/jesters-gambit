@@ -21,7 +21,7 @@ public sealed partial class Table {
         // The wheel first: when the words need more room it is still on its way up, and goes behind them.
         var words = Say();
         float wheelY = wordsTop - Desktop.Wheel.H - 2;
-        if (wheelY > l.Arena.Y + l.PlateH + 6 && !Revealing && herald is null) {
+        if (wheelY > l.Arena.Y + Math.Max(l.PlateH, (g.Seats > 6 ? 54 : 61) + grown.DefaultIfEmpty().Max()) + 6 && !Revealing && herald is null) {
             wheel.Draw(d, d.W / 2, wheelY, [.. g.Players.Select(p => p.Name)], me, now, ms);
             if (wheel.Shown) Parts.Add(("wheel", new(d.W / 2 - Desktop.Wheel.W / 2, wheelY, Desktop.Wheel.W, Desktop.Wheel.H)));
         }

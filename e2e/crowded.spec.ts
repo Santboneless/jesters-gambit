@@ -116,14 +116,18 @@ test('twelve players in six teams with every mode: on a small laptop the numbers
     await expect(page.locator('.team-score')).toHaveCount(6);
     expect(await cut(page, '.de-marker, .seat-away, .team-score'), `${size}`).toEqual([]);
     for (const score of await page.locator('.team-score').all()) await expect(score).toBeInViewport({ ratio: 1 });
-    // Nothing of a plate lies on something else of it: "away" beside the points.
-    const [away, points] = [await boxes(page, '.seat:not(.me) .seat-away'), await boxes(page, '.seat:not(.me) .seat-score')];
+    // Nothing of a plate lies on something else of it: "away" beside the points, which stand on the shield in a window and at the end of the line on a phone.
+    const phone = size[1] < 500;
+    const [away, points] = [await boxes(page, '.seat:not(.me) .seat-away'), await boxes(page, `.seat:not(.me) ${phone ? '.seat-score' : '.shield-frame'}`)];
+    expect(points).toHaveLength(11);
     expect(away).toHaveLength(size[1] === 331 ? 0 : 11); // on the smallest phone a faded plate says it
-    away.forEach((a, i) => expect(a.right, a.text).toBeLessThanOrEqual(points[i]!.x));
+    away.forEach((a, i) => phone ? expect(a.right, a.text).toBeLessThanOrEqual(points[i]!.x) : expect(a.x, a.text).toBeGreaterThanOrEqual(points[i]!.right));
+    const plates = await boxes(page, '.seat');
+    for (const [i, a] of plates.entries()) for (const b of plates.slice(i + 1)) expect(a.right <= b.x + 1 || b.right <= a.x + 1 || a.bottom <= b.y + 1 || b.bottom <= a.y + 1, `${size}: ${a.text} | ${b.text}`).toBe(true);
   }
 });
 
-for (const [w, h] of [[844, 390], [667, 331], [568, 320], [1280, 585]] as const) {
+for (const [w, h] of [[844, 390], [667, 331], [568, 320], [1280, 585], [1366, 625], [1530, 726], [1366, 768]] as const) {
   test(`Sealed Fate with five at ${w} x ${h}: while you choose, everybody's seals are in sight`, async ({ browser }) => {
     let s = createExtremeGame({ players: seats(5), config: createExtremeConfig(5), seed: 3 });
     // In the second round Ana is the last to choose, and the others have all colours.
@@ -187,3 +191,47 @@ for (const [w, h, ties] of [
     });
   }
 }
+
+test('a window that is not on full screen shows the same table, only smaller (D-174)', async ({ browser }) => {
+  const game = played({ playerCount: 4, firstDealer: 3 }, (s) => s.round >= 4 && s.phase === 'playing' && currentPlayerId(s) === 'p0' && s.currentTrick.length === 3);
+  /** The middle of each part, in hundredths of the window. */
+  const parts = async (size: readonly [number, number]) => {
+    const page = await sit(browser, game, size);
+    await expect(page.locator('.trick figure')).toHaveCount(3);
+    const all = [...await boxes(page, '.seat'), ...await boxes(page, '.turn-wheel'), ...await boxes(page, '.action-main'), ...await boxes(page, '.hand .cardbtn')];
+    const cards = await boxes(page, '.trick figure .pcard');
+    return { at: all.map((b) => [(b.x + b.right) / 2 / size[0], (b.y + b.bottom) / 2 / size[1]].map((k) => k * 100)), card: Math.min(...cards.map((c) => c.right - c.x)) / size[1] };
+  };
+  const full = await parts([1536, 864]);
+  for (const size of [[1530, 726], [1366, 625], [1280, 585]] as const) {
+    const low = await parts(size);
+    expect(low.at).toHaveLength(full.at.length);
+    // The two at the sides (1 and 3) may slide along the table's edge with the window's shape, as they do between two full screens; nothing else moves.
+    low.at.forEach(([x, y], i) => { expect(Math.abs(x! - full.at[i]![0]!), `${size}: ${i} across`).toBeLessThan(9); expect(Math.abs(y! - full.at[i]![1]!), `${size}: ${i} down`).toBeLessThan(i === 1 || i === 3 ? 20 : 7); });
+    // The cards on the table get smaller with the window, not faster.
+    expect(low.card / full.card, `${size}`).toBeGreaterThan(0.85);
+  }
+});
+
+test('half-blind: a plate is higher only while it shows cards (D-175)', async ({ browser }) => {
+  const mine = (phase: string) => (s: GameState) => s.round === 4 && s.phase === phase && currentPlayerId(s) === 'p0';
+  const height = async (modifiers: ConfigOptions['modifiers'], phase: string) => {
+    const page = await sit(browser, played({ playerCount: 4, firstDealer: 3, ...(modifiers ? { modifiers } : {}) }, mine(phase)), [1366, 625]);
+    return Math.max(...(await boxes(page, '.seat:not(.me)')).map((b) => b.bottom - b.y));
+  };
+  const usual = await height(undefined, 'playing');
+  expect(await height({ halfBlind: true }, 'bidding')).toBeGreaterThan(usual + 10);
+  expect(await height({ halfBlind: true }, 'playing')).toBeCloseTo(usual, 0);
+});
+
+for (const n of [4, 6]) test(`${n} players in teams with every mode in low windows: no card lies under a plate, the wheel or the words`, async ({ browser }) => {
+  const game = played({ playerCount: n, firstDealer: n - 1, modifiers: { chaos: true, doubleEdge: true, sideBets: true, teams: true } }, (s) => s.round === 4 && s.phase === 'playing' && currentPlayerId(s) === 'p0' && s.currentTrick.length >= 2);
+  for (const size of [[1530, 726], [1366, 625], [1280, 585], [1100, 560], [900, 640]] as const) {
+    const page = await sit(browser, game, size, 'medieval', false);
+    // First a sign says that the hands move.
+    await expect(page.locator('.actionbar .follow-note')).toBeVisible();
+    const [cards, others] = [await boxes(page, '.trick figure .pcard'), await boxes(page, '.seat, .action-main, .turn-wheel')];
+    expect(cards.length).toBeGreaterThanOrEqual(2);
+    for (const c of cards) for (const o of others) expect(c.right <= o.x + 1 || o.right <= c.x + 1 || c.bottom <= o.y + 1 || o.bottom <= c.y + 1, `${size}: ${JSON.stringify([c, o])}`).toBe(true);
+  }
+});

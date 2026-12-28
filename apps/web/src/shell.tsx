@@ -1,6 +1,6 @@
 // The in-game screen layout shared by the classic table (table.tsx) and Sealed Fate (extreme.tsx):
 //
-// Low, wide windows (small laptops, phones on their side) have the same four, laid out flatter: lowLayout, low.css (D-141).
+// Phones on their side have the same four, laid out flatter: lowLayout, low.css (D-141). Low windows on a computer show the big table smaller (D-174).
 //
 //   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
@@ -102,15 +102,15 @@ export type Seating = {
   table: Ellipse | null;
   /** For the table's element: where the words go, and the plates' size on phones. */
   vars?: CSSProperties;
-  /** Low windows with many players: narrow plates without the shield. */
+  /** Phones on their side with many players: narrow plates without the shield. */
   slim?: boolean;
-  /** Low windows: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
+  /** Small tables: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
   wheelAway?: boolean;
 };
 /**
  * Who sits where, measured from the arena; it changes only with the window and the number of players.
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
- * `low`: the flat layout for low windows; `talk` when somebody speaks there (lessons).
+ * `low`: the flat layout for phones on their side; `talk` when somebody speaks there (lessons).
  */
 export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number; /** Sealed Fate: the question is high, and what the others have must stay in sight above it. */ high?: boolean }): Seating {
   const [box, setBox] = useState<Box | null>(null);
@@ -158,7 +158,9 @@ function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact
   }
   if (!compact) {
     const t = textScale(s);
-    const lay = (high: number) => ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, high ? { w: (w < NARROW ? 520 : 640) * t, h: high } : null);
+    // A low window is a big one made smaller, not a narrow one. The notes on a plate (a third line: from 70 px) are the smallest words there are and don't shrink any more.
+    const narrow = w / Math.min(1, s) < NARROW;
+    const lay = (high: number) => ringLayout(n, w, h, below, { w: (narrow ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t + (plate.h > 70 ? Math.max(0, 1 - t) * 16 : 0) }, s, high ? { w: (narrow ? 520 : 640) * t, h: high } : null);
     let l = lay(words);
     const wheelAway = words > 0 && l.zoom < SMALLEST * s;
     if (wheelAway) l = lay(words - wheel);

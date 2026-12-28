@@ -1,7 +1,7 @@
 // All that a browser keeps, seen from outside: whatever is damaged in it, every page opens. And the pages that show it: with
 // everything on them, the way back is in sight (D-140). How each part reads its own saves: apps/web/test.
 import { expect, test } from '@playwright/test';
-import type { Browser, Locator, Page } from '@playwright/test';
+import type { Browser, BrowserContext, Locator, Page } from '@playwright/test';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -10,10 +10,16 @@ let server: TestServer;
 test.beforeEach(async ({}, info) => {
   server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
 });
-test.afterEach(async () => { await server.stop(); });
+/** Closed after each test: pages left open go on playing, at forty times the speed, and Firefox had nothing left for the test after them. */
+const open: BrowserContext[] = [];
+test.afterEach(async () => {
+  await Promise.all(open.splice(0).map((c) => c.close()));
+  await server.stop();
+});
 
 async function openPage(browser: Browser, saves: Record<string, unknown> = {}, width = 1366, height = 768): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width, height } });
+  open.push(ctx);
   await ctx.addInitScript((saves) => {
     try {
       sessionStorage.setItem('jg-entered', '1');
@@ -90,6 +96,7 @@ test('where nothing may be saved at all, every page opens', async ({ browser }) 
 });
 
 test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
+  test.setTimeout(180_000);
   const page = await openPage(browser);
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
@@ -98,11 +105,12 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   await expect(page.locator('.round')).toBeVisible();
   // Meanwhile, in the other window.
   await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: { hard: 3 }, losses: 5 }, witch: { stars: { easy: 2 }, losses: 0 } })));
+  // Always the highest bid: who bids 0 loses so slowly (six to nine rounds) that a busy computer needs more than a minute for it.
   await page.evaluate(() => {
-    const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
+    const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
     setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
   });
-  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 120_000 });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
   expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);

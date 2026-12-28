@@ -177,7 +177,7 @@ for (const touch of [true, false]) test(`${touch ? 'by touch, on phones on their
     // Every card: in the window, and not under the words. In low, wide windows (D-141) the words stand beside the cards and touch none.
     const hidden = await page.evaluate(() => {
       const words = window.rectOf(document.querySelector('.replay h2')!);
-      const share = matchMedia('(min-aspect-ratio: 13/10) and (max-height: 760px)').matches ? 0 : 0.5;
+      const share = matchMedia('(min-aspect-ratio: 13/10) and (max-height: 520px)').matches ? 0 : 0.5;
       return [...document.querySelectorAll('.replay .trick figure .cardwrap')].map((c) => window.rectOf(c))
         .filter((r) => r.left < 0 || r.top < 0 || r.right > innerWidth || r.bottom > innerHeight || r.width < 16
           || (Math.min(r.right, words.right) - Math.max(r.left, words.left) > r.width * share && Math.min(r.bottom, words.bottom) - Math.max(r.top, words.top) > r.height * share)).length;
