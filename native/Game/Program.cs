@@ -602,7 +602,7 @@ public sealed unsafe class App {
                     case "road": { // a fight on the Road: level, bosses beaten, life, what you carry, and the seed
                         var q = what.Split(' ');
                         string[] bag = q.Length > 3 && q[3] != "-" ? q[3].Split(',') : [];
-                        RoadWay.Keep(app, new Runs(new Run(1, Enum.Parse<Difficulty>(q[0], true), uint.Parse(q.Length > 4 ? q[4] : "7"), new(int.Parse(q[1]), 100 * int.Parse(q[1])), bag, int.Parse(q[1]) + 1, Math.Min(int.Parse(q[2]), Road.LifeWith(bag)), 0, 0, [], 0), Runs.Nothing.Best, null));
+                        RoadWay.Keep(app, RoadWay.Load(app) with { Run = new(1, Enum.Parse<RoadLevel>(q[0], true), RoadWay.Load(app).Walked, uint.Parse(q.Length > 4 ? q[4] : "7"), new(int.Parse(q[1]), 150 * int.Parse(q[1]), 100 * int.Parse(q[1])), bag, int.Parse(q[1]) + 1, Math.Min(int.Parse(q[2]), Road.LifeWith(bag, int.Parse(q[1]))), 0, 0, [], 0) });
                         app.Go(RoadWay.TableOf(app));
                         Step(2);
                         break;

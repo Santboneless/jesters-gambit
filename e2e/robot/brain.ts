@@ -2,11 +2,12 @@
 // knows nothing about browsers: the same functions as the game (apps/web/src/road.ts) play the same run beside the page, from
 // one number. So a run can be played again from its seed, or in a hundredth of a second without any page (`--dry`).
 import {
-  YOU_ID, battlePlayers, createRng, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, lifeWith, roadOrder, roadView, roundSeed, sortHand,
+  DIFFICULTIES, LAP, YOU_ID, battlePlayers, createRng, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, lifeWith, ROAD_LEVELS, roadOrder, roadView, roundSeed, sortHand,
 } from '@wizard/game-engine';
 import type { BossId, Card, KeepsakeId, PlayerView, PowerChoice, RoadLevel, Suit } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, choose, choosing, lengthOf, nextStep, offerOf, openFight, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../../apps/web/src/road.ts';
+import { big } from '../../apps/web/src/numbers.ts';
 import { move as wellPlayed, taste } from '../../tools/balance/road.ts';
 
 /** Three of four runs are played well, or nobody would ever see the later bosses; the others by chance. */
@@ -36,6 +37,8 @@ export class Walk {
   /** Roads begun: a second one after "Start over". */
   roads = 0;
   over = false;
+  /** What is saved before the first page is opened. */
+  readonly begins: Saved;
   /** When it starts over, if it does: at this step. */
   readonly tiredAt: number;
   /** What was met, for the report. */
@@ -44,6 +47,9 @@ export class Walk {
   constructor(seed: number, level: RoadLevel) {
     this.seed = seed;
     this.level = level;
+    // Every other player has walked all four roads: only then there is everything to find, and the endless road.
+    if (seed % 2 || level === 'endless') this.saved = { ...NOTHING, best: Object.fromEntries(DIFFICULTIES.map((d) => [d, { bosses: lengthOf(d), points: 9e6, damage: 1 }])) };
+    this.begins = this.saved;
     const dice = createRng(roundSeed(seed, 0x20b0));
     this.style = dice() < 0.75 ? 'well' : 'chance';
     this.tiredAt = dice() < 0.3 ? 3 + Math.floor(dice() * 50) : -1;
@@ -72,8 +78,7 @@ export class Walk {
   }
   /** After a reload or a visit to the solo page: the results of a fight that is decided are gone. */
   cameBack(): void {
-    // A fight in which nobody has made a move yet begins on the page before it, with the same cards.
-    if (this.fight && !this.fight.run.steps) this.fight = null;
+    // (A fight in which nobody has made a move yet goes on at its table, as long as it is the same tab: D-173.)
     if (this.place() !== 'end') return;
     this.fight = null;
     if (!this.saved.run) this.over = true;
@@ -90,8 +95,8 @@ export class Walk {
     if (at === 'meet') return { do: 'fight' };
     if (at === 'choose') {
       const three = offerOf(run);
-      const hurt = lifeWith(run.kit) - run.life;
-      if (run.bosses && hurt && dice() < (run.life < lifeWith(run.kit) * 0.35 ? 0.7 : 0.04)) return { do: 'take', what: 'rest' };
+      const hurt = lifeWith(run.kit, run.bosses) - run.life;
+      if (run.bosses && hurt && dice() < (run.life < lifeWith(run.kit, run.bosses) * 0.35 ? 0.7 : 0.04)) return { do: 'take', what: 'rest' };
       return { do: 'take', what: this.style === 'well' && dice() < 0.8 ? three.reduce((a, b) => (taste(run, b) > taste(run, a) ? b : a)) : any(three) };
     }
     const f = this.fight!;
@@ -208,15 +213,19 @@ export class Walk {
 /** What the page shows, as `look` (hands.ts) reads it. Only what belongs to the place is there. */
 export type Looks = Record<string, unknown> & { place: Place | string };
 const SUITS: Record<Suit, string> = { hearts: 'Crimson', spades: 'Azure', clubs: 'Verdant', diamonds: 'Gold', white: 'Pearl', black: 'Onyx' };
+/** A number as the page shows it (149.3K), without commas. */
+const short = (n: number): string => big(n).replaceAll(',', '');
 /** Special cards have other names in every theme. */
 export const cardWord = (c: Card): string => (c.kind !== 'number' ? 'special' : isCrown(c) ? `The Crown (${SUITS[c.suit]})` : `${SUITS[c.suit]} ${c.rank}`);
 
-const keeps = (run: Run, marks: { beads: number; burnt: number }, asleep: KeepsakeId | null, table: boolean): string[] =>
+const keeps = (run: Run, marks: { beads: number; burnt: number; ashes?: number }, asleep: KeepsakeId | null, table: boolean, thunder = false): string[] =>
   [...new Set(run.kit)].filter((id) => !table || !keepsake(id).use || keepsake(id).use === 'afterRound').map((id) => {
     const many = howMany(run.kit, id);
     const left = many - marks.burnt;
+    const { beads } = marks;
     // What stands at its corner, and the same in words for whoever hears the page.
-    const mark = id === asleep ? 'zzz (does nothing in this round)' : id === 'beads' && marks.beads ? `${marks.beads} (${marks.beads} on the string)`
+    const mark = id === asleep ? 'zzz (does nothing in this round)' : id === 'beads' && beads ? `${beads} (${beads} on the string)`
+      : id === 'drum' && beads ? `${beads} (${beads} ${beads === 1 ? 'bid' : 'bids'} in a row)` : id === 'jar' && thunder ? 'now! (thunder in this round)' : id === 'feather' && marks.ashes ? 'ash (burnt in this fight)'
       : id === 'candle' && marks.burnt ? (left ? `${left} left (${left} left)` : 'out (burnt down)') : '';
     return `${id}${many > 1 ? ` ×${many}` : ''}${mark ? ` ${mark}` : ''}`;
   });
@@ -224,12 +233,12 @@ const keeps = (run: Run, marks: { beads: number; burnt: number }, asleep: Keepsa
 export function expected(w: Walk): Looks {
   const place = w.place();
   const { run, best } = w.saved;
-  if (place === 'start') return { place, best: (['easy', 'medium', 'hard', 'challenge'] as const).map((d) => (best[d] ? scoreText(best[d], d) : '')) };
+  if (place === 'start') return { place, best: ROAD_LEVELS.map((d) => (d !== 'endless' && best[d] ? scoreText(best[d], d) : '')) };
   if (place === 'choose') {
-    const rest = Math.min(50, lifeWith(run!.kit) - run!.life);
-    return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit)} life`, beaten: run!.bosses, bosses: lengthOf(run!.level), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
+    const rest = Math.min(50, lifeWith(run!.kit, run!.bosses) - run!.life);
+    return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)} life`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
   }
-  if (place === 'meet') return { place, life: `${run!.life} of ${lifeWith(run!.kit)}, ${bossOf(run!)!.life.boss}`, beaten: run!.bosses, bosses: lengthOf(run!.level), keeps: keeps(run!, run!, null, false) };
+  if (place === 'meet') return { place, life: `${short(run!.life)} of ${short(lifeWith(run!.kit, run!.bosses))}, ${short(bossOf(run!)!.life.boss)}`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), keeps: keeps(run!, run!, null, false) };
 
   const f = w.fight!;
   const { game } = f;
@@ -240,7 +249,7 @@ export function expected(w: Walk): Looks {
     place, round: game.round,
     you: [b.you, b.max.you], boss: [b.boss, b.max.boss],
     seats: v.players.map((p) => `${p.id}: bid ${(p.holdsHandOf ? p.playBid : p.bid) ?? '-'}, won ${p.tricksWon}, ${p.score} points${v.othersHidden[p.id]?.length ? `, holds ${v.othersHidden[p.id]!.map(cardWord).join(' + ')}` : ''}`),
-    keeps: keeps(f.run, b, b.winner ? null : sleeping(f), true),
+    keeps: keeps(f.run, b, b.winner ? null : sleeping(f), true, !b.winner && f.rounds.filter((x) => !x.undone).length % 2 === (game.phase === 'roundOver' ? 0 : 1)),
     powers: [...new Set(f.run.kit)].filter((id) => keepsake(id).use && keepsake(id).use !== 'afterRound').map((id) => { const left = usesLeft(f, id); return `${id}${left > 1 ? ` ×${left}` : ''}${canUse(f, id) ? '' : ' (off)'}`; }),
   };
   if (place === 'turn') return {
@@ -261,7 +270,7 @@ export function expected(w: Walk): Looks {
   if (place === 'round') return { ...table, result, buttons: [...b.can, b.lastChance ? 'take' : 'deal'] };
   const score = scoreOf(f);
   const won = b.winner === 'you';
-  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${run.life} life.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}` };
+  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${big(run.life)} life.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}` };
 }
 /** The order of the seats, for whoever has to find a name. */
 export const seatsOf = (f: Fight): string[] => battlePlayers(bossOf(f.run)!, 'You').map((p) => p.id);

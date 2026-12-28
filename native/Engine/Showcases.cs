@@ -32,8 +32,8 @@ public sealed record ShowState(Showcase Show, int At, Game? Game, SealedGame? Se
     static Run RunOf(Showcase s) {
         var (beaten, life, kit) = s.Road!.Value;
         uint seed = 1;
-        while (Engine.Road.Order(seed, Difficulty.Medium)[beaten] != s.Boss || !s.Beats.OfType<Beat.Take>().All(t => Engine.Road.Offer(seed, beaten, kit).Contains(t.Id))) seed++;
-        return new(1, Difficulty.Medium, seed, new(beaten, 96), kit, beaten, life, 0, 0, [], 0);
+        while (Engine.Road.Order(seed, RoadLevel.Medium)[beaten] != s.Boss || !s.Beats.OfType<Beat.Take>().All(t => Engine.Road.Offer(seed, beaten, kit).Contains(t.Id))) seed++;
+        return new(1, RoadLevel.Medium, [], seed, new(beaten, 0, 96), kit, beaten, life, 0, 0, [], 0);
     }
     public ShowState Next() {
         var next = this with { At = At + 1 };

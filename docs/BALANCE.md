@@ -220,10 +220,32 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 
 **Who ends the most runs** (`… bosses 300`, all four roads together; for how often each is met, in %): Wanda 3, Grik 4, Queen Maud 5, Sir Cole 6, Little Dot 7, the Hydra 9, Vesper and Mortimer 10, Old Clod 11, Neferu and Bertram 14, Nerine 15, Ignara 16, the Jester 19, the Sorcerer 35. (Those further back are met later, too: part of it is the place.)
 
+**After D-176 to D-179** (28 Dec 2026, 300 runs each, the wise one). Now that everything is added first and then multiplied, and the Spyglass works in every round, the roads are as hard as before; with everything found that waits behind them (`OPEN=1`) the long ones get easier, as they should:
+
+| | Easy | Medium | Hard | Challenge |
+|---|---|---|---|---|
+| nothing found yet: whole road | 70 | 51 | 29 | 14 |
+| everything found: whole road | 73 | 49 | 37 | 30 |
+| points of a run, on average | 1,430 | 2,730 | 3,900 | 6,450 |
+
+**The endless road** (`OPEN=1 … far 300 endless`), at least so many bosses, of 100 runs:
+
+| You | 1 | 5 | 10 | 15 | 20 | 25 | 30 | 40 | longest |
+|---|---|---|---|---|---|---|---|---|---|
+| medium bot | 95 | 49 | 16 | 6 | 3 | 3 | 2 | 2 | 58 |
+| hard bot | 94 | 54 | 23 | 6 | 4 | 3 | 2 | 2 | 66 |
+| medium, knows | 97 | 58 | 26 | 10 | 7 | 3 | 2 | 1 | 55 |
+| medium, knows and is wise | 98 | 72 | 48 | 27 | 20 | 15 | 8 | 3 | 45 |
+
+- Every run ended, 1,200 of 1,200. A fight takes as long as elsewhere, 2.4 rounds: the blows grow with the bosses.
+- **What was tried and never ended for some:** factors without a limit (now five of a kind), the Pot Lid (now not on this road), a Friendly Leech that gives back a share of any blow (now at most 40 in a round), a life of the bosses that grows by the same step for ever (now the step grows by 0.8 %).
+- Who gets past the fifteenth has a bag that fits together, whoever plays: the longest runs belong to bots that take keepsakes by chance and were lucky.
+
 **What one keepsake is worth** (`… each 200`, on the medium road): bosses more than with nothing at all, for a medium bot that knows, has this one from the first fight on, and never finds another. With nothing it beats 3.2. The numbers are good to about ±0.2.
 
 - **Ordinary:** Old Umbrella +1.2, Thick Coat +1.0, Hedgehog, Full Basket and Soft Slippers +0.9, String of Beads, Pinch of Salt and Dealer's Chair +0.8, Empty Purse, Magpie, Black Cat, Double or Nothing and Warm Soup +0.7, Paper Sword, Stack of Plates, Bear Hug, Big Heart and Bunch of Herbs +0.6, Odd Sock +0.5, Whetstone, Early Bird, Last Word, Small Folk, Fool's Rattle, Hand Mirror, Safety Net, Pot Lid, Pointed Hat, Spyglass, Wide Sleeve and Second Thoughts +0.4, War Horn, Cornered Rat and Snowball +0.3, Handful of Sand +0.2, Keyhole +0.1.
 - **Treasures:** The Crown +1.9, Steady Hand +1.5, Second Candle +1.3, Giant's Thumb +1.0, Drawbridge +0.9, Cracked Hourglass +0.8, Quick Fingers +0.6, Echo Shell 0 (alone it has nothing to repeat; with a String of Beads +0.4 on top), Weathercock −0.1.
+- **Behind the roads** (28 Dec): Phoenix Feather +1.3, Glass Sword +1.1, Empty Throne +0.7, Bookworm and Bottled Thunder +0.6, Marching Drum +0.5, Acorn and Friendly Leech +0.4, Falling Star +0.3, Seven-League Boots +0.2, Stuffed Backpack +0.1, Long Shadow 0 (the last two need a full bag, which nobody has in this test). Those that multiply now, measured again: Echo Shell +0.9, Paper Sword +0.6, Hand Mirror +0.4, Cornered Rat +0.3.
 - The ones that show you cards or let you change them come last here, because a bot makes little of what it sees. Watch what people pick (TEST-16).
 
 **As many of one as there can be** (`… more 200`): Big Heart × 6 +2.6, Whetstone × 5 +2.3, String of Beads × 3 and Second Candle × 2 +2.2, Warm Soup × 3 +2.1, Black Cat × 3, Thick Coat × 2 and Bunch of Herbs × 3 +2.0, Soft Slippers × 3 +1.8, Empty Purse × 3 and Full Basket × 3 +1.7, Magpie × 3 +1.6, Pinch of Salt × 3, Stack of Plates × 3 and Cracked Hourglass × 2 +1.5, Early Bird, Last Word, Odd Sock and Snowball × 3 +1.1, Paper Sword × 2 +1.0, War Horn × 3 +0.9, Small Folk and Fool's Rattle × 3 +0.8, Safety Net × 3 +0.7, Keyhole × 3 +0.4, Wide Sleeve × 3 +0.3, Handful of Sand × 2 +0.2. No stack wins the road by itself (String of Beads × 3 from the first fight on: 5 of 100).

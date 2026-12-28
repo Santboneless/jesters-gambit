@@ -179,14 +179,14 @@ public sealed class Solo(App app) : Page(app) {
             next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
             "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
         // The hardest road you have been on says the most.
-        Difficulty? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
+        RoadLevel? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
         bool never = road.Run is null && top is null && road.Last is null;
         Choice(1, "The Road", b => {
             float x = b.Cx - (4 * 56 + 80 + 4 * 6) / 2f;
             for (int i = 0; i < finds.Length; i++) { float s = i == 2 ? 80 : 56; D.Put($"thing/{finds[i]}", new(x, b.B - 9 - s, s, s)); x += s + 6; }
             if (never) Fresh(D, b.R - 54, b.Y + 8);
         }, "Up to 15 bosses, one life, and a keepsake before every fight.",
-            road.Run is { } run ? $"On the way ({run.Level}): {run.Bosses} of {Road.Plan(run.Level).Bosses} bosses, {run.Life} life" : top is { } d ? $"Best ({d}): {road.Best[d].Bosses} of {Road.Plan(d).Bosses} bosses" : "No road is like the last one.",
+            road.Run is { } run ? $"On the way ({run.Level}): {RoadScore.BossesText(run.Bosses, run.Level)}, {Numbers.Big(run.Life)} life" : top is { } d ? $"Best ({d}): {RoadScore.BossesText(road.Best[d].Bosses, d)}" : "No road is like the last one.",
             "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App), "road");
         Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)), "round");
 
@@ -540,11 +540,11 @@ public sealed class Meet : Page {
         (Keepsake What, Box At)? tip = null;
         if (run is not null) {
             // The way so far, your life, and what you carry.
-            bool far = run.Order.Length > 12;
-            float cell = far ? 36 : 42, gap = far ? 5 : 7, way = RoadWay.Way(D, run, x + 4, y + 3, cell, gap);
-            RoadWay.LifeLine(D, run, x + w, y + 22, Math.Min(200, w - way - 190));
+            bool far = run.Order.Length > 12, on = run.Level == RoadLevel.Endless;
+            float cell = on ? 31 : far ? 36 : 42, gap = on ? 4 : far ? 5 : 7, way = RoadWay.Way(D, run, x + 4, y + 3, cell, gap);
+            RoadWay.LifeLine(D, run, x + w, y + 22, Math.Min(200, w - way - (on ? 330 : 190)));
             y += 52;
-            if (run.Kit.Length > 0) { tip = RoadWay.Carried(App, run.Kit, run.Beads, run.Burnt, x + 2, y, w - 4, 44); y += 56; }
+            if (run.Kit.Length > 0) { tip = RoadWay.Carried(App, run, x + 2, y, w - 4, 44); y += 56; }
             D.Fill(x, y, w, 3, Gold);
             y += 12;
         }

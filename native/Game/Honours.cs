@@ -31,10 +31,10 @@ public static class Honours {
         int run = Math.Max(runs.Run?.Bosses ?? 0, runs.Best.Values.Select(b => b.Bosses).DefaultIfEmpty(0).Max());
         try {
             using var doc = JsonDocument.Parse(app.Save[OldRun] ?? "{}");
-            if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(Difficulty.Medium).Bosses));
+            if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(RoadLevel.Medium).Bosses));
         } catch (JsonException) { }
         return new(Stats.Read(app.Save[Counter.Key]), app.Save.Story.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
-            [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, [.. runs.Best.Where(b => b.Value.Bosses == Road.Plan(b.Key).Bosses).Select(b => b.Key)]);
+            [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, runs.Walked);
     }
     /// <summary>The days that were played, with those that only the lists of games know: today's, and the one from before the days had four rounds.</summary>
     static PlayedDays Played(App app, SortedDictionary<string, SavedDay> days) => PlayedDays.Read(app.Save[PlayedDays.Key]).With(Daily.ReadDays(app.Save[OldDays])).With(days);

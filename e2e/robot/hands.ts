@@ -28,14 +28,17 @@ export type Options = {
 const PATIENCE = 10_000;
 
 /** Everything on the page that has to be right. Runs in the page. */
-function look(names: Record<string, string>): Looks & { junk: string | null; sums: string[]; error: string | null } {
+function look(names: Record<string, string>): Looks & { junk: string | null; sums: string[]; adding: boolean; error: string | null } {
   const $ = (sel: string, from: ParentNode = document) => from.querySelector<HTMLElement>(sel);
   const all = (sel: string, from: ParentNode = document) => [...from.querySelectorAll<HTMLElement>(sel)];
-  const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').trim();
+  // 1,412 is one number.
+  const text = (e: Element | null | undefined) => (e?.textContent ?? '').replace(/\s+/g, ' ').replace(/(\d),(?=\d{3}(?!\d))/g, '$1').trim();
   const label = (e: Element) => e.getAttribute('aria-label') ?? '';
   const words = document.body.innerText;
   const junk = /\bNaN\b|\bundefined\b|\[object|\bnull\b|\bInfinity\b/.exec(words);
-  const more = { junk: junk && words.slice(Math.max(0, junk.index - 40), junk.index + 40).replace(/\s+/g, ' '), sums: all('.battle-damage > span').map(text), error: text($('.error')) || null };
+  const more = { junk: junk && words.slice(Math.max(0, junk.index - 40), junk.index + 40).replace(/\s+/g, ' '), sums: all('.battle-damage > span').map(text), adding: !!$('.sum.adding'), error: text($('.error')) || null };
+  // From a hundred thousand on: 149.3K (numbers.ts).
+  const short = (n: number) => { for (const [least, unit, sign] of [[1e12, 1e12, 'T'], [1e9, 1e9, 'B'], [1e6, 1e6, 'M'], [1e5, 1e3, 'K']] as const) if (n >= least) return `${Math.floor((10 * n) / unit) / 10}${sign}`; return String(n); };
   const number = (s: string, at = 0) => Number(s.match(/\d+/g)?.[at] ?? NaN);
   const card = (e: Element) => {
     const l = label(e).replace(/, winning$/, '');
@@ -55,12 +58,12 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
     const rest = all('.setup-actions button').map(text).find((t) => t.startsWith('Rest instead'));
     return { place: 'choose', offers: all('.offer').map((e) => e.dataset['id']), life: /\d+ of \d+ life/.exec(text($('.life-line')))?.[0], ...path, rest: rest ? number(rest) : null, keeps, ...more };
   }
-  if ($('.boss-meet')) return { place: 'meet', life: /You (\d+ of \d+), .*? (\d+)\./.exec(text($('.boss-about')))?.slice(1).join(', '), ...path, keeps, ...more };
+  if ($('.boss-meet')) return { place: 'meet', life: /You ([\d.]+[KMBT]? of [\d.]+[KMBT]?), .*? (\d+(?:\.\d+)?[KMBT]?)\. /.exec(text($('.boss-about')))?.slice(1).join(', '), ...path, keeps, ...more };
   if (!$('.table.game')) return { place: `another page: ${words.slice(0, 80).replace(/\s+/g, ' ')}`, ...more };
 
   const life = (who: string) => { const e = $(`.life.${who} .life-bar`); return [Number(e?.getAttribute('aria-valuenow')), Number(e?.getAttribute('aria-valuemax'))]; };
   // The number beside the bar has to say the same.
-  const said = (who: string) => { const t = text($(`.life.${who} .life-num`)); const [now, max] = life(who); return number(t) === now && number(t, 1) === max ? [now, max] : [now, max, `beside it: ${t}`]; };
+  const said = (who: string) => { const t = text($(`.life.${who} .life-num`)); const [now, max] = life(who); const [n, m] = t.split('/').map((x) => x.trim()); return n === short(now!) && m === short(max!) ? [now, max] : [now, max, `beside it: ${t}`]; };
   const table = {
     round: number(text($('.round'))), you: said('you'), boss: said('boss'),
     seats: all('.seat').map((e) => {
@@ -76,7 +79,7 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
     const says = text($('.coin-says'));
     const result = { after: says.startsWith('This round never') ? 'undone' : says.startsWith('Nothing') ? 'nothing' : says.startsWith('Double') ? 'double' : null, bids: Object.fromEntries(all('.seat').map((e) => [e.dataset['seat'], number(text($('.delta', e))) * (/^[-−]/.test(text($('.delta', e))) ? -1 : 1)])) };
     if (run) return { place: 'end', ...table, result, says: (run.firstChild ? [...run.childNodes].filter((n) => !(n instanceof HTMLElement && n.classList.contains('muted'))).map((n) => n.textContent).join('') : '').replace(/^(You have walked the whole Road) on \w+/, '$1').trim(), ...more };
-    return { place: 'round', ...table, result, buttons: foot.map((t) => (t.startsWith('Double or nothing') ? 'coin' : t.startsWith('It never happened') ? 'hourglass' : /^(Give up|Let a candle burn)/.test(t) ? 'take' : t.startsWith('Next round') ? 'deal' : t)), ...more };
+    return { place: 'round', ...table, result, buttons: foot.map((t) => (t.startsWith('Double or nothing') ? 'coin' : t.startsWith('It never happened') ? 'hourglass' : /^(Give up|Let (a candle|the feather) burn)/.test(t) ? 'take' : t.startsWith('Next round') ? 'deal' : t)), ...more };
   }
   const bids = all('.prompt button.bid:enabled').map((e) => e.dataset['n']);
   const calls = all('.coin-calls button:enabled').length;
@@ -117,7 +120,8 @@ export class Hands {
   async open(browser: Browser): Promise<void> {
     const { window = { width: 1366, height: 768 }, touch = false, url } = this.o;
     this.ctx = await browser.newContext({ reducedMotion: this.o.motion ? 'no-preference' : 'reduce', viewport: window, hasTouch: touch });
-    await this.ctx.addInitScript((look) => {
+    await this.ctx.addInitScript(({ look, saved }) => {
+      if (!localStorage.getItem('jg-road')) localStorage.setItem('jg-road', saved);
       if (!localStorage.getItem('jg-look')) localStorage.setItem('jg-look', look);
       localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
       sessionStorage.setItem('jg-entered', '1');
@@ -130,7 +134,7 @@ export class Hands {
         a.fill(seed);
         return a;
       }) as typeof crypto.getRandomValues;
-    }, this.worn);
+    }, { look: this.worn, saved: JSON.stringify(this.walk.begins) });
     const page = (this.page = await this.ctx.newPage());
     page.setDefaultTimeout(PATIENCE);
     page.on('console', (m) => { if (m.type() === 'error' || m.type() === 'warning') void this.fault(`console ${m.type()}`, `${m.text()} (${m.location().url.replace(url, '')})`); });
@@ -154,7 +158,7 @@ export class Hands {
     }
   }
   private look() { return this.page.evaluate(look, NAMES); }
-  private saved(): Promise<Saved> { return this.page.evaluate(() => JSON.parse(localStorage.getItem('jg-road') ?? '{"run":null,"best":{},"last":null}') as Saved); }
+  private saved(): Promise<Saved> { return this.page.evaluate(() => JSON.parse(localStorage.getItem('jg-road') ?? '{"run":null,"best":{},"last":null,"top":[]}') as Saved); }
 
   /** Waits until everything is as it should be. If it never is, that is a fault, and the robot goes on from what the page says. */
   private async arrive(): Promise<boolean> {
@@ -162,7 +166,7 @@ export class Hands {
     const end = Date.now() + PATIENCE;
     let got = await this.look().catch(() => null);
     // A page that is just being loaded can't be asked.
-    while (!got || differences(want, got).length) {
+    while (!got || got.adding || differences(want, got).length) {
       if (Date.now() > end) {
         const wrong = got ? differences(want, got) : ['the page does not answer'];
         await this.fault(got && got.place !== want.place ? 'stuck' : 'the page is not what the rules say', wrong.join('\n      '), true);
@@ -175,7 +179,7 @@ export class Hands {
     if (got.error) await this.fault('an error in red', got.error, true);
     await this.sums(got);
     // It is written down a moment after it is shown.
-    const plain = (s: Saved) => plainly([s.run && { ...s.run, began: 0 }, s.best, s.last && { ...s.last, began: 0 }]);
+    const plain = (s: Saved) => plainly([s.run && { ...s.run, began: 0 }, s.best, s.last && { ...s.last, began: 0 }, s.top.map((t) => ({ ...t, began: 0 }))]);
     const saved = plain(this.walk.saved);
     for (;;) {
       const there = plain(await this.saved());
@@ -195,14 +199,18 @@ export class Hands {
     if (got.place === 'turn') { if (!before) this.before = { you, boss }; return; }
     if (!before || (this.walk.fight?.drawn ?? false)) return;
     const n = (is: RegExp) => Number(is.exec(got.sums.find((s) => is.test(s)) ?? '')?.[1] ?? 0);
-    const [hit, hurt] = got.sums.slice(0, 2).map((s) => Number(/\d+/.exec(s)?.[0] ?? 0)) as [number, number];
+    // 149.3K is something between 149,300 and 149,400.
+    const unit = { K: 1e3, M: 1e6, B: 1e9, T: 1e12 };
+    const amount = (s = ''): [number, number] => { const m = /(\d+(?:\.\d+)?)([KMBT]?)(?= )/.exec(s); const u = unit[m?.[2] as keyof typeof unit]; return [Number(m?.[1] ?? 0) * (u ?? 1), u ? u / 10 : 0]; };
+    const [[hit, slack], [hurt]] = [amount(got.sums[0]), amount(got.sums[1])];
     const rose = got.sums.some((s) => s.includes('rises again'));
     const mended = n(/^\+(\d+) life/);
     let me = Math.max(0, Math.min(max!, before.you + mended - hurt));
     if (!me && you === Math.min(max!, 75) && this.walk.fight!.run.kit.includes('candle')) me = you;
+    if (!me && you === Math.round(max! / 5) && this.walk.fight!.run.kit.includes('feather')) me = you;
     const it = rose ? Math.round(most! * 0.6) : Math.min(most!, Math.max(0, before.boss - hit) + n(/^\+(\d+) drained/));
     if (me !== you) await this.fault('the results do not add up to your life', `${before.you} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${you}`, true);
-    if (it !== boss) await this.fault('the results do not add up to the life of the boss', `${before.boss} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${boss}`, true);
+    if (Math.abs(it - boss) > slack) await this.fault('the results do not add up to the life of the boss', `${before.boss} before, results ${JSON.stringify(got.sums)} ${JSON.stringify(got['result'])}, bar ${boss}`, true);
   }
 
   // ---- the mouse ------------------------------------------------------------------------------
@@ -241,7 +249,7 @@ export class Hands {
         if (step.reload) { this.count('reload in the toss'); await page.reload(); } else await page.locator('.coin-stage.bet').waitFor({ state: 'detached' }); // (after it the coin for a draw may come)
         return;
       case 'hourglass': return this.press(this.button('It never happened'));
-      case 'take': return this.press(this.button(/^(Give up|Let a candle burn)$/));
+      case 'take': return this.press(this.button(/^(Give up|Let (a candle|the feather) burn)$/));
       case 'bid':
         if (move.sideBet) {
           const box = page.locator('.side-bet');

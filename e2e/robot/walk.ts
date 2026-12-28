@@ -2,7 +2,7 @@
 import { chromium } from '@playwright/test';
 import type { Browser } from '@playwright/test';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { DIFFICULTIES } from '@wizard/game-engine';
+import { DIFFICULTIES, ROAD_LEVELS } from '@wizard/game-engine';
 import type { RoadLevel } from '@wizard/game-engine';
 import { lengthOf } from '../../apps/web/src/road.ts';
 import { startServer } from '../server.ts';
@@ -13,7 +13,7 @@ import type { Fault, Options } from './hands.ts';
 const flags = Object.fromEntries(process.argv.slice(2).filter((a) => a.startsWith('--')).map((a) => { const [k, ...v] = a.slice(2).split('='); return [k!, v.join('=') || 'yes']; }));
 const [which = 'all', count = '1'] = process.argv.slice(2).filter((a) => !a.startsWith('--'));
 const levels: RoadLevel[] = which === 'all' ? [...DIFFICULTIES] : [which as RoadLevel];
-if (levels.some((l) => !DIFFICULTIES.includes(l))) throw new Error(`which road? ${DIFFICULTIES.join(', ')} or all`);
+if (levels.some((l) => !ROAD_LEVELS.includes(l))) throw new Error(`which road? ${ROAD_LEVELS.join(', ')} or all (the four that end)`);
 /** What a run was like: also for the choice of runs that see everything. */
 export type Record = { level: RoadLevel; seed: number; style: string; steps: number; bosses: number; whole: boolean; roads: number; met: Walk['met'] };
 const recordOf = (w: Walk): Record => { const bosses = w.saved.last?.bosses ?? 0; return { level: w.level, seed: w.seed, style: w.style, steps: w.n, bosses, whole: bosses === lengthOf(w.level), roads: w.roads, met: w.met }; };

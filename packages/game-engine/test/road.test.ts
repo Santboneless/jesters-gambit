@@ -2,15 +2,15 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROAD, ROADS, ROAD_BOSSES, YOU_ID, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
-  lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadOffer, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
+  BOSSES, BOSS_ID, DIFFICULTIES, HUGE, KEEPSAKES, KEEPSAKE_IDS, LAP, ROAD, ROADS, ROAD_BOSSES, YOU_ID, afterWin, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
+  foundBehind, lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
-import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadRound, RoundResult } from '../src/index.ts';
+import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadBattle, RoadLevel, RoadRound, RoundResult } from '../src/index.ts';
 
 type M = Parameters<typeof roadRound>[1];
 const moment = (bid: number, won: number, more: Partial<M> = {}): M => ({
   bid, won, bossBid: 9, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: false,
-  yours: scoreForRound(bid, won), doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: 100, max: 150, beads: 0, past: 1, missed: 0, beaten: 0, ...more,
+  yours: scoreForRound(bid, won), doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: 100, max: 150, bossMax: 200, beads: 0, past: 1, missed: 0, beaten: 0, ...more,
 });
 /** What the round comes to with this keepsake, and without any. */
 const both = (id: KeepsakeId, m: M) => {
@@ -26,14 +26,17 @@ describe('the keepsakes, one by one', () => {
     for (const id of KEEPSAKE_IDS) {
       for (let many = 1; many <= mostOf(id); many++) {
         const k = keepsake(id, many);
-        assert.match(k.gain, /^[+A-Z\d][^.{]*$/, id);
+        assert.match(k.gain, /^[+×A-Z\d][^{[]*$/, id);
         assert.ok(k.gain.length <= 26, `${id}: the big line has to fit on its card`);
-        assert.match(keepsakeText(k, many), /^[+A-Z\d][^{]*[.!?]$/, id);
+        assert.match(keepsakeText(k, many), /^[+×A-Z\d][^{[]*[.!?]$/, id);
         assert.match(k.tale, /^[A-Z].*[.!?]$/, id);
         assert.ok(many === 1 || k.per || keepsakeText(k, many) !== keepsakeText(keepsake(id, many - 1), many - 1), `${id}: one more says more`);
       }
     }
-    assert.equal(KEEPSAKES.filter((k) => k.treasure).length, 9);
+    assert.deepEqual([KEEPSAKES.length, KEEPSAKES.filter((k) => k.treasure).length], [57, 15]);
+    // Three wait behind the end of each road.
+    for (const d of DIFFICULTIES) assert.equal(foundBehind(d).length, 3, d);
+    assert.deepEqual(foundBehind('endless'), []);
   });
   test('found again they count again, and say so', () => {
     assert.equal(keepsake('purse', 3).gain, '+60 damage');
@@ -42,7 +45,10 @@ describe('the keepsakes, one by one', () => {
     const hit = (kit: Kit, m: M) => roadRound(kit, m).hit;
     assert.equal(hit(['stone', 'stone', 'stone'], moment(1, 1)), 30 + 24);
     assert.equal(hit(['beads', 'beads'], moment(1, 1, { beads: 2 })), 30 + 36);
-    assert.equal(hit(['paper', 'paper'], moment(2, 2)), 80);
+    assert.equal(hit(['paper', 'paper'], moment(2, 2)), 90);
+    assert.equal(keepsake('paper', 2).gain, '×2.25 damage');
+    assert.match(keepsake('paper', 2).when, /hurts you 100% more/);
+    assert.equal(keepsake('star', 5).gain, '×32 damage');
     assert.equal(roadRound(['coat', 'coat'], moment(1, 2, { gain: 30 })).hurt, 26);
     assert.equal(roadRound(['net', 'net'], moment(3, 1, { missed: 1 })).hurt, 0);
     assert.equal(roadRound(['herbs', 'soup', 'herbs', 'soup'], moment(1, 1)).heal, 24);
@@ -95,6 +101,18 @@ describe('the keepsakes, one by one', () => {
     ['slippers', moment(1, 0), [0, 10, 0], [0, 10, 15]],
     ['chair', moment(1, 1, { even: true }), [30, 0, 0], [45, 0, 0]],
     ['crown', moment(1, 2, { crown: true }), [0, 10, 0], [20, 10, 0]],
+    ['drum', moment(1, 1, { beads: 3 }), [30, 0, 0], [48, 0, 0]], // the fourth in a row: + 60 %
+    ['drum', moment(1, 2, { beads: 3 }), [0, 10, 0], [0, 10, 0]],
+    ['boots', moment(3, 3), [50, 0, 0], [95, 0, 0]],
+    ['throne', moment(0, 0), [20, 0, 0], [40, 0, 0]],
+    ['throne', moment(1, 1), [30, 0, 0], [30, 0, 0]],
+    ['leech', moment(2, 2), [40, 0, 0], [40, 0, 6]],
+    ['star', moment(1, 1, { sorcerers: 1 }), [30, 0, 0], [60, 0, 0]],
+    ['worm', moment(1, 0), [0, 10, 0], [20, 10, 0]], // a tenth of 200
+    ['pack', moment(1, 1), [30, 0, 0], [32, 0, 0]],
+    ['jar', moment(1, 1, { past: 1 }), [30, 0, 0], [90, 0, 0]],
+    ['jar', moment(1, 1, { past: 2 }), [30, 0, 0], [30, 0, 0]],
+    ['glass', moment(1, 1, { gain: 20 }), [30, 20, 0], [90, 30, 0]],
     ['steady', moment(2, 3), [0, 10, 0], [20, 0, 0]],
     ['steady', moment(2, 1), [0, 10, 0], [20, 0, 0]],
     ['steady', moment(3, 1), [0, 20, 0], [0, 20, 0]],
@@ -108,16 +126,38 @@ describe('the keepsakes, one by one', () => {
     const hit = (won: number, yours: number) => roadRound(['steady'], moment(2, won, { yours, passed: true })).hit;
     assert.deepEqual([hit(1, 30), hit(3, 30 - 10)], [30 + 20, 30 + 20]);
   });
-  test('several together: added first, then doubled, then what everybody loses', () => {
-    // Kept 0 (20) + purse 20 + first bead 6 = 46, cornered: 92, paper: 138; the boss missed by one: + 10 + 15.
+  test('several together: everything is added first, then multiplied, and what the boss does to itself comes last', () => {
+    // Kept 0 (20) + purse 20 + first bead 6 + salt 15 = 61, cornered: 122, paper: 183; the boss missed by one: + 10.
     const o = roadRound(['purse', 'beads', 'rat', 'paper', 'salt'], moment(0, 0, { life: 10, bossMissed: true, loss: 10 }));
-    assert.equal(o.hit, 163);
-    // Every deed says its own part, and they add up.
-    assert.equal(o.deeds.reduce((n, d) => n + (d.hit ?? 0), 0), 163 - 20 - 10);
+    assert.equal(o.hit, 193);
+    // Every deed says its own part, in this order.
+    assert.equal(o.base, 20);
+    assert.deepEqual(o.deeds.map((d) => [d.id, d.hit ?? `×${d.times}`]), [['purse', 20], ['beads', 6], ['salt', 15], ['rat', '×2'], ['paper', '×1.5']]);
   });
-  test('the Echo Shell: half of what the others hit for, once more', () => {
-    assert.deepEqual(both('shell', moment(1, 1)), [[30, 0, 0], [30, 0, 0]]); // nothing of its own
-    assert.equal(roadRound(['shell', 'purse', 'beads'], moment(0, 0)).hit, 20 + 26 + 13);
+  test('those that multiply, multiply each other, whatever they are and however many', () => {
+    assert.deepEqual(both('shell', moment(1, 1)), [[30, 0, 0], [45, 0, 0]]);
+    assert.equal(roadRound(['shell', 'purse', 'beads'], moment(0, 0)).hit, 1.5 * 46);
+    assert.equal(roadRound(['throne', 'throne', 'purse'], moment(0, 0)).hit, 160);
+    // Two Sorcerers with two stars: ×16.
+    assert.equal(roadRound(['star', 'star'], moment(1, 1, { sorcerers: 2 })).hit, 480);
+    assert.equal(roadRound(['jar', 'jar', 'shell', 'glass'], moment(1, 1)).hit, 30 * 9 * 1.5 * 3);
+    // Nothing times three is nothing.
+    assert.deepEqual(roadRound(['glass', 'shell'], moment(1, 0)).deeds.filter((d) => d.times), []);
+  });
+  test('the Long Shadow takes the best of those that add: all of a kind together, and before anything multiplies', () => {
+    assert.equal(roadRound(['shadow'], moment(1, 1)).hit, 30);
+    assert.equal(roadRound(['shadow', 'stone', 'stone', 'stone', 'purse', 'shell'], moment(0, 0)).hit, 1.5 * (20 + 24 + 20 + 24));
+    assert.equal(roadRound(['shadow', 'steady'], moment(2, 3)).hit, 40);
+  });
+  test('Steady Hand says what it really adds, also with a side bet that was lost: the lines come to the blow', () => {
+    const o = roadRound(['steady'], moment(2, 3, { yours: -20 }));
+    assert.deepEqual([o.base, o.hit, o.deeds], [0, 10, [{ id: 'steady', hit: 10 }]]);
+  });
+  test('on the endless road there is no end to what adds and what gives life, five of what multiplies, and the rest as ever', () => {
+    assert.deepEqual((['stone', 'heart', 'herbs', 'drum'] as const).map((id) => mostOf(id, 'endless')), [Infinity, Infinity, Infinity, Infinity]);
+    assert.deepEqual((['paper', 'star', 'shell', 'jar'] as const).map((id) => mostOf(id, 'endless')), [5, 5, 5, 5]);
+    assert.deepEqual((['worm', 'leech', 'net', 'hourglass', 'glass', 'crown', 'keyhole', 'bear'] as const).map((id) => mostOf(id, 'endless') === mostOf(id)), Array(8).fill(true));
+    assert.equal(keepsake('stone', 12).gain, '+96 damage');
   });
   test('a bid that is off by one with a Steady Hand is no bead, but breaks no string either', () => {
     const { kept, near } = roadRound(['steady', 'beads'], moment(2, 3, { beads: 3 }));
@@ -169,6 +209,54 @@ describe('the road', () => {
       assert.ok(KEEPSAKE_IDS.every((id) => howMany(kit, id) <= mostOf(id)));
     }
     assert.ok(again > 400, `what you have comes again now and then: ${again} of 2700`);
+  });
+  test('what was found behind a road only turns up once it was walked, and then more often than other things', () => {
+    const seen = (open: RoadLevel[], level: RoadLevel = 'medium') => {
+      const by = new Map<KeepsakeId, number>();
+      for (let seed = 0; seed < 400; seed++) for (const beaten of [1, 3]) for (const id of roadOffer(seed, beaten, [], level, open)) by.set(id, (by.get(id) ?? 0) + 1);
+      return by;
+    };
+    assert.ok([...seen([]).keys()].every((id) => !keepsake(id).behind));
+    const easy = seen(['easy']);
+    assert.deepEqual([...easy.keys()].filter((id) => keepsake(id).behind).sort(), [...foundBehind('easy')].sort());
+    assert.ok(easy.get('drum')! > 1.4 * easy.get('purse')!, `${easy.get('drum')} and ${easy.get('purse')}`);
+    const all = seen([...DIFFICULTIES], 'endless');
+    // With the Pot Lid no boss could ever hurt you there.
+    assert.deepEqual(KEEPSAKE_IDS.filter((id) => !all.has(id)), ['lid']);
+  });
+  test('the endless road: all fifteen again and again, always stronger, with something to choose every time', () => {
+    for (let seed = 0; seed < 20; seed++) {
+      assert.deepEqual(roadOrder(seed, 'endless'), roadOrder(seed, 'challenge'));
+      const laps = [1, 2, 3].map((lap) => roadOrder(seed, 'endless', lap));
+      for (const lap of laps) { assert.equal(new Set(lap).size, LAP); assert.equal(lap.at(-1), 'wizard'); }
+      assert.notDeepEqual(laps[0], laps[1]);
+      assert.equal(roadBossId(seed, 'endless', 2 * LAP + 4), laps[1]![4]);
+      assert.equal(roadBossId(seed, 'challenge', 15), undefined);
+      const kit: KeepsakeId[] = [];
+      for (let beaten = 0; beaten < 150; beaten++) {
+        const offer = roadOffer(seed, beaten, kit, 'endless', DIFFICULTIES);
+        // In the end there are few treasures left.
+        assert.ok(offer.length === 3 || (treasureAt(beaten) && offer.length > 0), `${beaten}: ${offer}`);
+        kit.push(offer[beaten % offer.length]!);
+      }
+    }
+    const plan = ROADS.endless;
+    for (let i = 0; i < LAP; i++) assert.ok(Math.abs(strengthAt(plan, i) - strengthAt(ROADS.challenge, i)) < 1e-9);
+    let step = 0;
+    for (let i = LAP; i < 200; i++) {
+      const more = strengthAt(plan, i) / strengthAt(plan, i - 1);
+      assert.ok(more > step, 'the steps grow, too');
+      assert.ok(mightAt(plan, i) > mightAt(plan, i - 1));
+      step = more;
+    }
+    const far = roadBoss('goblin', 400, [], 'endless');
+    assert.ok(far.life.boss === HUGE && Number.isSafeInteger(far.life.boss));
+  });
+  test('an acorn grows with every boss, and what it adds is there at once', () => {
+    assert.equal(lifeWith(['acorn', 'acorn'], 4), ROAD.life + 80);
+    const b = { you: 40 } as RoadBattle;
+    assert.equal(afterWin(b, ['acorn'], 5), 40 + ROAD.heal + 10);
+    assert.equal(roadBoss('goblin', 3, ['acorn'], 'easy').life.you, ROAD.life + 30);
   });
   test('the bosses grow, on a harder road further, and hit harder in the end; a heart is 40 life', () => {
     assert.equal(lifeWith(['heart', 'purse', 'heart']), ROAD.life + 80);
@@ -498,6 +586,31 @@ describe('a fight', () => {
   test('far down the road what the boss scores costs you more, your own missed bid does not', () => {
     const far = { ...boss, might: 1.5 };
     assert.deepEqual(roadBattle(far, start, [], [round(1, 1, 0, 30)]).blows[0]!.toYou, 10 + 45);
+  });
+  test('the feather burns first and is there again in the next fight; an undone round gives it back', () => {
+    const kit: Kit = ['feather', 'candle', 'hourglass'];
+    const big = [round(1, 3, 0, 200, { taken: true }), round(2, 3, 0, 200, { taken: true })];
+    const one = roadBattle(boss, start, kit, big.slice(0, 1));
+    assert.deepEqual([one.you, one.ashes, one.burnt], [30, 1, 0]);
+    const two = roadBattle(boss, start, kit, big);
+    assert.deepEqual([two.you, two.ashes, two.burnt, two.winner], [75, 1, 1, null]);
+    const undone = roadBattle(boss, start, kit, [{ ...big[0]!, undone: true }]);
+    assert.deepEqual([undone.you, undone.ashes], [100, 0]);
+  });
+  test('the points: more for later bosses, bids that were kept, life left, quick fights and the whole road, times the road', () => {
+    const quick = [round(1, 4, 4, 0), round(2, 5, 5, 0), round(3, 5, 5, 0)];
+    const b = roadBattle(boss, start, [], quick);
+    assert.equal(b.winner, 'you');
+    const { you, max } = b;
+    const life = Math.round((50 * you) / max.you);
+    const kept = b.blows.length;
+    const p = roadPoints('hard', 4, b, quick.slice(0, kept));
+    assert.deepEqual(p, { boss: 140, bids: 10 * kept, life, fast: 10 * (5 - kept), end: 0, times: 2, all: 2 * (140 + 10 * kept + life + 10 * (5 - kept)) });
+    assert.equal(roadPoints('easy', 5, b, quick.slice(0, kept)).end, 500);
+    assert.equal(roadPoints('endless', 500, b, quick).end, 0);
+    // Lost: for what the boss has lost. Undone: nothing.
+    const half = { ...b, winner: 'boss' as const, boss: b.max.boss / 2 };
+    assert.deepEqual(roadPoints('easy', 3, half, [round(1, 1, 1, 0), round(2, 1, 1, 0, { undone: true })]), { boss: 25, bids: 10, life: 0, fast: 0, end: 0, times: 1, all: 35 });
   });
   test('Nerine sings one of your keepsakes to sleep, another one in every round, and never one that would take life or cards away', () => {
     const siren = at('siren', 6);

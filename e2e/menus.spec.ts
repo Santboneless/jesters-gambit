@@ -117,6 +117,8 @@ test('Settings during a game: it goes on where it was, and nothing of it is chan
 
 test('your own keys: at the table, on its buttons, after a reload, and back to the usual ones', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
+  // WebKit can be done with loading before the page is there: a key would be lost.
+  await expect(button(page, 'Settings')).toBeVisible();
   await page.keyboard.press('k');
   await expect(tab(page, 'Keys')).toHaveAttribute('aria-selected', 'true');
   const said = settings(page).getByRole('status');

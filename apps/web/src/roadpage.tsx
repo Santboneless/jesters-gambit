@@ -2,8 +2,8 @@
 // table are those of story mode (boss.tsx); how a run goes and is kept: road.ts; the keepsakes: keepsakes.tsx.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, howMany, keepsake, lifeWith, roadOrder, roadView, treasureAt } from '@wizard/game-engine';
-import type { Boss, BossId, Deed, KeepsakeId, PowerChoice, RoadBattle, RoadBlows, RoadLevel } from '@wizard/game-engine';
+import { LAP, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, foundBehind, howMany, inShort, keepsake, lifeWith, roadOrder, roadView, treasureAt } from '@wizard/game-engine';
+import type { Boss, BossId, Deed, KeepsakeId, Points, PowerChoice, RoadBattle, RoadBlows, RoadLevel } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BattleView, Meet, SecretEntrance, arrive, yourName } from './boss.tsx';
@@ -12,10 +12,15 @@ import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CoinBet } from './cointoss.tsx';
 import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { atStake, battleOf, begun, bossOf, canUse, candlesLeft, choose, choosing, fightId, giveUp, lastRound, lengthOf, loadRuns, nextStep, offerOf, openFight, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
+import { atStake, battleOf, begun, bossOf, canUse, bossesText, choose, choosing, endlessOpen, fightId, giveUp, lastRound, loadRuns, nextStep, offerOf, openFight, opened, pointsOf, rescue, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { keptWords } from './kept.ts';
-import { tabStorage } from './platform.ts';
+import { big } from './numbers.ts';
+import { ShareResult } from './shareresult.tsx';
+import { roadText } from './roadtext.ts';
+import { linkFrom } from './sharetext.ts';
+import { useSum } from './roadsum.ts';
+import { desktop, tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
 import { PACKS, chosenLook, inCostume, say } from './art/theme.ts';
@@ -197,7 +202,7 @@ export function Road({ onExit, onBack, onRules }: { onExit: () => void; onBack: 
       <>
         {over}{ask}
         <Meet key={boss.id} boss={dressed(boss)} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})}
-          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {run.life} of {lifeWith(run.kit)}, {dressed(boss).name} {boss.life.boss}. {harder(dressed(boss)) ?? 'Whoever runs out first loses.'} A draw is settled with the coin.</> }}
+          run={{ head: <Head run={run} note={note} />, back: 'Stop for today', more, life: <>You {big(run.life)} of {big(lifeWith(run.kit, run.bosses))}, {dressed(boss).name} {big(boss.life.boss)}. {harder(dressed(boss)) ?? 'Whoever runs out first loses.'} A draw is settled with the coin.</> }}
           onFight={() => (reducedMotion() ? toTable() : setVersus(boss))} onBack={onBack} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
@@ -251,13 +256,13 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
     <BattleView
       key={fightId(run)}
       {...show}
-      boss={boss} level={run.level} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
+      boss={boss} level={run.level === 'endless' ? 'challenge' : run.level} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
       onAction={act} onNextRound={onDeal} onRules={onRules}
       road={{
         battle, from: Math.min(run.life, battle.max.you), ...(sees ? { open } : {}),
         see: (v) => roadView(v, game, run.kit, fight.spied),
         beside: {
-          left: <Carried kit={run.kit} marks={marksOf(run.kit, battle, battle.winner ? null : sleeps)} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
+          left: <Carried kit={run.kit} marks={marksOf(run.kit, battle, battle.winner ? null : sleeps, !battle.winner && run.kit.includes('jar') && sleeps !== 'jar' && fight.rounds.filter((x) => !x.undone).length % 2 === (game.phase === 'roundOver' ? 0 : 1))} leave={run.kit.filter(isPower)} onPin={hold('tip')} />,
           right: <Powers kit={run.kit} game={game} names={names} canUse={(id) => canUse(fight, id)} left={(id) => usesLeft(fight, id)}
             onUse={(id: KeepsakeId, choice: PowerChoice) => onAct({ type: 'power', id, ...choice })} onOpen={hold('ask')} />,
           ...(sleeps && !battle.winner ? { dealt: `${say(keepsake(sleeps).name)}: does nothing in this round.` } : {}),
@@ -266,13 +271,13 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
           { title: `The Road: ${boss.name}`, points: [boss.strategy, ...[harder(boss) ?? []].flat(), ...HOW] },
           ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}{k.many > 1 && ` ×${k.many}`}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
-        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} candle={candlesLeft(fight) > 0} /> : null,
+        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} saves={rescue(fight)} /> : null,
         next: (
           <div className="row center road-next">
-            {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{2 * last!.toYou} or 0</span></button>}
+            {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{big(2 * last!.toYou)} or 0</span></button>}
             {battle.can.includes('hourglass') && <button className="after-round" title={wordsOf(keepsake('hourglass'))} onClick={() => { play('page'); onAct({ type: 'hourglass' }); }}><Thing id="hourglass" /><span>It never happened</span></button>}
             {battle.lastChance
-              ? <button className={candlesLeft(fight) ? '' : 'danger'} onClick={() => onAct({ type: 'take' })}>{candlesLeft(fight) ? 'Let a candle burn' : 'Give up'}</button>
+              ? <button className={rescue(fight) ? '' : 'danger'} onClick={() => onAct({ type: 'take' })}>{{ feather: 'Let the feather burn', candle: 'Let a candle burn', none: 'Give up' }[rescue(fight) ?? 'none']}</button>
               : <button className="primary next-round-btn" autoFocus onClick={onDeal}>Next round</button>}
           </div>
         ),
@@ -285,13 +290,11 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
         ...(battle.winner ? {} : { leaveMessage: keptWords('run') }),
         onOpenChange: hold('menu'),
       }}
-      note={battle.winner && (
-        <p className="run-result">{won && saved.run ? <>So far: <b>{scoreText(score, run.level)}</b>. You go on with <b>{saved.run.life}</b> life.</> : <>{won ? `You have walked the whole Road on ${LEVEL_NAME[run.level]}` : 'Your road ends here'}: <b>{scoreText(score, run.level)}</b></>}
-          {ended && best && <span className="muted">{best.bosses === score.bosses && best.damage === score.damage ? `Your best on ${LEVEL_NAME[run.level]} so far.` : `Your best on ${LEVEL_NAME[run.level]}: ${scoreText(best, run.level)}`}</span>}</p>
-      )}
+      note={battle.winner && <RunNote fight={fight} saved={saved} score={score} won={won} ended={ended} />}
       end={battle.winner && (
         <div className="row center">
           <button className="primary" autoFocus onClick={onGoOn}>{saved.run ? (treasureAt(saved.run.bosses) ? 'To the treasure' : 'Choose a keepsake') : 'New run'}</button>
+          {ended && <ShareResult className="" text={roadText(score, run.level, run.kit, desktop ? null : linkFrom(location))} />}
           <button onClick={onBack}>{saved.run ? 'Stop for today' : 'Back to Solo'}</button>
         </div>
       )}
@@ -300,33 +303,63 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
   );
 }
 
+/** What the fight was worth (D-178), and at the end of a run how it stands beside your others, and what you have found behind it. */
+function RunNote({ fight, saved, score, won, ended }: { fight: Fight; saved: Saved; score: Score; won: boolean; ended: boolean }) {
+  const { run } = fight;
+  const name = LEVEL_NAME[run.level];
+  const best = saved.best[run.level];
+  const same = best && best.bosses === score.bosses && best.points === score.points && best.damage === score.damage;
+  const found = ended && won ? opened(run.open, saved) : null;
+  return (
+    <div className="run-note">
+      <p className="run-result">{saved.run ? <>So far: <b>{scoreText(score, run.level)}</b>. You go on with <b>{big(saved.run.life)}</b> life.</> : <>{won ? `You have walked the whole Road on ${name}` : 'Your road ends here'}: <b>{scoreText(score, run.level)}</b></>}
+        {ended && best && <span className="muted">{same ? `Your best on ${name} so far.` : `Your best on ${name}: ${scoreText(best, run.level)}`}</span>}</p>
+      <Worth points={pointsOf(fight)} />
+      {found && (
+        <div className="found" role="status">
+          <p><b>Behind the end of this road you find three new keepsakes.</b> From now on they can turn up on every road.</p>
+          <ul>{foundBehind(found).map((id) => <li key={id} className={keepsake(id).treasure ? 'treasure' : keepsake(id).kind}><span className="tile"><Thing id={id} /></span>{say(keepsake(id).name)}</li>)}</ul>
+          {endlessOpen(saved) && <p className="found-endless"><b>And there is a fifth road, one without an end.</b></p>}
+        </div>
+      )}
+    </div>
+  );
+}
+/** "This fight: 183 points (boss 130, kept bids 30 …)" */
+function Worth({ points: p }: { points: Points }) {
+  const parts = [p.boss && `${p.boss} for the boss`, p.bids && `${p.bids} for kept bids`, p.life && `${p.life} for life left`, p.fast && `${p.fast} for a quick fight`, p.end && `${p.end} for the whole road`].filter(Boolean);
+  return <p className="worth muted">This fight: <b>+{big(p.all)} points</b>. {parts.length > 1 || p.times > 1 ? `${parts.join(', ')}${p.times > 1 ? `, all ×${p.times}` : ''}.` : ''}</p>;
+}
+
 /** Double or Nothing, on its stage. */
 function Bet({ fight, boss, fall, onToss, onClose }: { fight: Fight; boss: Boss; fall: 'double' | 'nothing' | null; onToss: () => void; onClose: () => void }) {
   const { hurt, ...after } = atStake(fight);
-  return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} candle={candlesLeft(fight) > 0} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
+  return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} candle={!!rescue(fight)} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
 }
 
 /** What the last round did to both sides, and what your keepsakes had to do with it. */
-function Result({ battle, boss, from, candle }: { battle: RoadBattle; boss: Boss; from: number; /** One is left to burn. */ candle: boolean }) {
+function Result({ battle, boss, from, saves }: { battle: RoadBattle; boss: Boss; from: number; /** What is left to burn. */ saves: 'feather' | 'candle' | null }) {
   const now = battle.blows.at(-1)!;
   const all = battle.blows.filter((b) => b.round === now.round);
   const first = all[0]!;
   const undone = now.after === 'undone';
   const coin = all.find((b) => b.after === 'double' || b.after === 'nothing');
   const { toBoss, toYou, mended, healed, deeds, fierce } = lastRound(battle, boss, from);
+  // The blow is added up before your eyes: what your bid was worth, then one keepsake after the other (D-176).
+  const { shown, at } = useSum(first.base ?? 0, deeds, toBoss, `${battle.blows.length}`);
   return (
     <div className="road-result">
       <p className="battle-damage">
-        <span><b className={toBoss ? 'pos' : ''}>{toBoss ? `−${toBoss}` : 0}</b> {boss.name}</span>
-        <span><b className={toYou ? 'neg' : ''}>{toYou ? `−${toYou}` : 0}</b> you</span>
+        <span><b className={`sum ${toBoss ? 'pos' : ''} ${at < deeds.length ? 'adding' : ''}`} style={{ minWidth: `${big(toBoss).length + 1}ch` }} aria-label={toBoss ? `−${big(toBoss)}` : '0'}>{shown ? `−${big(shown)}` : 0}</b> {boss.name}</span>
+        <span><b className={toYou ? 'neg' : ''}>{toYou ? `−${big(toYou)}` : 0}</b> you</span>
         {mended > 0 && <span><b className="pos">+{mended}</b> life</span>}
         {healed > 0 && <span><b className="neg">+{healed}</b> drained by {boss.name}</span>}
         {!undone && first.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
       </p>
       {!undone && <Why blows={first} boss={boss} fierce={fierce} />}
       {(undone || coin) && <p className="coin-says" role="status">{undone ? 'This round never happened.' : coin!.after === 'nothing' ? 'Nothing! The coin is on your side.' : 'Double. The coin has no heart.'}</p>}
-      {battle.lastChance && <p className="last-chance" role="status">{candle ? 'Your life has run out, but a candle is left to burn.' : 'That would be the end of your road. One thing is left to try.'}</p>}
-      <Deeds deeds={deeds} />
+      {battle.lastChance && <p className="last-chance" role="status">{saves ? `Your life has run out, but ${saves === 'feather' ? 'the feather' : 'a candle'} is left to burn.` : 'That would be the end of your road. One thing is left to try.'}</p>}
+      <Deeds deeds={deeds} upTo={at} />
     </div>
   );
 }
@@ -338,14 +371,15 @@ function Why({ blows: { bounced, stomped, asleep }, boss, fierce }: { blows: Roa
   ].filter(Boolean).join(' ');
   return said ? <p className="road-why"><b>{(boss.rises ? boss.twists.at(-1) : boss.twists[0])!.title}:</b> {said}</p> : null;
 }
-const did = ({ hit, hurt, heal, text }: Deed): ReactNode => (
-  <>{hit ? <b className="pos">+{hit}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${hurt}` : `blocks ${-hurt}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
+const did = ({ hit, times, hurt, heal, text }: Deed): ReactNode => (
+  <>{hit ? <b className="pos">+{big(hit)}</b> : null}{times ? <b className="times">×{inShort(times)}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${big(hurt)}` : `blocks ${big(-hurt)}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
 );
-function Deeds({ deeds }: { deeds: readonly Deed[] }) {
+/** `upTo`: so many of them have had their turn. */
+function Deeds({ deeds, upTo }: { deeds: readonly Deed[]; upTo: number }) {
   if (!deeds.length) return null;
   return (
     <ul className="deeds" aria-label="Your keepsakes">
-      {deeds.map((d) => <li key={d.id} className={keepsake(d.id).kind} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
+      {deeds.map((d, i) => <li key={`${d.id} ${i}`} className={`${keepsake(d.id).kind} ${i < upTo ? 'came' : 'waits'} ${d.times ? 'multiplies' : ''}`} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
     </ul>
   );
 }
@@ -353,10 +387,14 @@ function Deeds({ deeds }: { deeds: readonly Deed[] }) {
 // ---- the pages between ------------------------------------------------------------------------
 /** The way so far: the faces of those you have beaten, and how many are still to come. */
 function Way({ run }: { run: Run }) {
-  const order = roadOrder(run.seed, run.level);
+  // Without an end: the fifteen you are walking through now.
+  const lap = run.level === 'endless' ? Math.floor(run.bosses / LAP) : 0;
+  const order = roadOrder(run.seed, run.level, lap);
+  const first = lap * LAP;
   return (
-    <ol className={`way n${order.length}`} aria-label={`${LEVEL_NAME[run.level]}: ${run.bosses} of ${lengthOf(run.level)} bosses beaten`}>
-      {order.map((id: BossId, i) => {
+    <ol className={`way n${order.length}`} start={first + 1} aria-label={`${LEVEL_NAME[run.level]}: ${bossesText(run.bosses, run.level)} beaten`}>
+      {order.map((id: BossId, n) => {
+        const i = first + n;
         const beaten = i < run.bosses;
         const b = dressed(bossById(id));
         return (
@@ -369,9 +407,9 @@ function Way({ run }: { run: Run }) {
   );
 }
 function LifeLine({ run }: { run: Run }) {
-  const max = lifeWith(run.kit);
+  const max = lifeWith(run.kit, run.bosses);
   return (
-    <p className="life-line"><b>{run.life}</b> of {max} life<span className="life-line-bar" aria-hidden="true"><span style={{ width: `${(100 * run.life) / max}%` }} /></span></p>
+    <p className="life-line">{run.level === 'endless' && <><span className="nth">Boss {run.bosses + 1}</span>{' '}</>}<b>{big(run.life)}</b> of {big(max)} life<span className="life-line-bar" aria-hidden="true"><span style={{ width: `${(100 * run.life) / max}%` }} /></span></p>
   );
 }
 function Head({ run, note }: { run: Run; note: string | null }) {
@@ -407,7 +445,7 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
   const first = useRef<HTMLButtonElement>(null);
   useEffect(() => { if (usingKeyboard()) focusOn(first.current); }, []);
   const tip = isFirst ? firstTime(run) : null;
-  const max = lifeWith(run.kit);
+  const max = lifeWith(run.kit, run.bosses);
   const rest = Math.min(ROAD.rest, max - run.life);
   return (
     <div className="setup setup-wide road-choose">
@@ -431,7 +469,7 @@ export function Choose({ run, note, first: isFirst = false, onTake, onBack, more
                 <Many n={have + 1} />
               </InRoom>
               <span className="offer-name">{say(k.name)}</span>
-              <span className="offer-text">{have > 0 && <span className="again">With the {have === 1 ? 'one' : ['', '', 'two', 'three', 'four', 'five'][have]} you have:</span>}<Says what={k} tale /></span>
+              <span className="offer-text">{have > 0 && <span className="again">With the {['', 'one', 'two', 'three', 'four', 'five'][have] ?? have} you have:</span>}<Says what={k} tale /></span>
             </button>
           );
         })}

@@ -602,6 +602,51 @@ until take:*|set
 wait 900
 shot 77-road-goes-on
 key esc
+# What a walked road opens (D-177), the best runs (D-178) and the endless road (D-179), and the Spyglass again in the next round (D-176).
+until road
+save jg-road {"run":null,"best":{"easy":{"bosses":5,"points":620,"damage":9},"medium":{"bosses":9,"points":3410,"damage":9},"hard":{"bosses":12,"points":7200,"damage":9},"challenge":{"bosses":15,"points":14210,"damage":9}},"last":null,"top":[{"bosses":15,"points":14210,"damage":9,"began":1798200000000,"level":"challenge"}]}
+click road
+until set
+click road:Endless
+hover find:boots
+wait 300
+shot 103-road-endless-shut
+road Easy 5 200 stone,stone,horn,crown,shell,thumb,heart,heart 3
+wait 300
+play 99
+wait 5000
+shot 104-road-found
+click copy
+copied Jester's Gambit, the Road (Easy)
+click on
+until set
+click road:Endless
+click best
+wait 300
+shot 105-road-best-runs
+click shut
+road Endless 16 260 spyglass,stone,stone,horn,paper,paper,drum,pack,shell,jar,heart,heart,heart,heart,steady,feather,magpie 9
+until bid:*
+wait 900
+click power:spyglass
+until for:*
+click for:boss
+wait 600
+play 1
+until next
+wait 700
+shot 106-road-adding-up
+wait 2600
+click next
+until bid:*
+wait 900
+click power:spyglass
+until for:*
+click for:guest1
+wait 600
+shot 107-road-spyglass-again
+key esc
+click leave
 # The weekly challenge: its odd rules before the first cards, begun with a side bet, left, and finished a week later. It counts once.
 key q
 wait 100

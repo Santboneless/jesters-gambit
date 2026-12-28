@@ -334,7 +334,9 @@ public sealed partial class Table {
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
         rest += Extras(w - 60, bottom - top - 6 - rest - (last.Chaos is null ? 27 : 35) * order.Length); // (after chaos every row has two lines)
-        float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / order.Length), h = rest + order.Length * row;
+        // At the end of a fight on the Road there may be more to say than there is room for: then who had how many points can be read on the plates.
+        if (road is not null && over && (bottom - top - 6 - rest) / order.Length < (last.Chaos is null ? 23 : 30)) { order = []; rest -= 35; }
+        float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / Math.Max(1, order.Length)), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
         using var _ = d.With(pop);
@@ -351,7 +353,7 @@ public sealed partial class Table {
         d.Text(sub, b.Cx, ribbon.Y + 68, 20, "#f7dc8c", .5f);
         y = ribbon.B + 18;
         float x0 = b.Cx - wide.Sum() / 2;
-        for (int r = -1; r < order.Length; r++) {
+        for (int r = order.Length > 0 ? -1 : 0; r < order.Length; r++) {
             float x = x0, hh = r < 0 ? 35 : row, t = r < 0 || app.Calm ? 1 : (float)Math.Clamp((now - scoresAt - 150 - r * 90) / 220, 0, 1);
             using var __ = d.With(t);
             if (r >= 0 && order[r] == me) d.Fill(x0, y + 1, wide.Sum(), hh - 2, new(244, 197, 66, 60));
@@ -431,7 +433,7 @@ public sealed partial class Table {
         }
 
         // The stage: the coin in the middle, everybody on one side of it.
-        float top = fight is null ? 66 : 138;
+        float top = fight is null ? 66 : 152;
         var b = new Box(18, top, d.W - 36, d.H - 18 - top);
         Parts.Add(("coin", b));
         d.Fill(b, new Color(18, 12, 24, 244));

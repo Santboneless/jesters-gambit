@@ -3,14 +3,15 @@
 // packages/game-engine/test/road.test.ts; the controller: controller.spec.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import { ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
+import { DIFFICULTIES, ROAD, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, foundBehind, getPlayerView, keepsake, lifeWith, roadOrder, roadView, sortHand } from '@wizard/game-engine';
 import type { BossId, KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import type { ClassicClientAction } from '@wizard/shared-types';
 import { NOTHING, atStake, battleOf, bossOf, choose, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../apps/web/src/road.ts';
+import { big } from '../apps/web/src/numbers.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
-import { SKIP, installSpeed, setSpeed } from './speed.ts';
+import { SKIP, installSpeed, setSpeed, stopAt } from './speed.ts';
 
 let server: TestServer;
 test.beforeEach(async ({}, info) => {
@@ -149,7 +150,7 @@ test('from the solo page over a win to a loss: a keepsake before every fight, sa
   expect((await kept(page)).run!.moves.slice(0, moves.length)).toEqual(moves);
 
   await play(page, true);
-  await expect(page.locator('.run-result')).toContainText(/So far: 1 of 6 bosses, \d+ damage/);
+  await expect(page.locator('.run-result')).toContainText(/So far: 1 of 6 bosses, \d+ points/);
   const run = (await kept(page)).run!;
   // Another boss than the one of the story, so it doesn't count there.
   expect(await page.evaluate(() => localStorage.getItem('jg-bosses'))).toBeNull();
@@ -218,11 +219,21 @@ test('what you use yourself: the Spyglass, a swapped card, one more trick, and n
   await dialog.getByRole('button', { name: 'One more: 2' }).click();
   await expect(page.locator('.bar .bid-meter, .topbar').first()).toContainText(/Bids/);
   expect((await now()).game.bids[YOU_ID]).toBe(2);
+  await expect(button(page, 'Spyglass, used')).toBeDisabled();
   // After a reload everything is as it was: used, seen, changed.
   await page.reload();
   await expect(button(page, 'Second Thoughts, used')).toBeDisabled();
   await expect(page.locator('.seat[data-seat="boss"] .seat-hidden .mcard').first()).toBeVisible();
   expect((await now()).game.bids[YOU_ID]).toBe(2);
+
+  // In the next round it can look at somebody else (D-176).
+  while ((await now()).game.round === 1) await play(page, false, 1);
+  await expect(page.locator('.seat .seat-hidden')).toHaveCount(0);
+  await button(page, 'Spyglass').click();
+  const other = game.players.find((p) => p.id === 'guest1')!;
+  await dialog.getByRole('button', { name: other.name }).click();
+  await expect(page.locator('.seat .seat-hidden')).toHaveCount(1);
+  await expect(page.locator('.seat[data-seat="guest1"] .seat-hidden')).toHaveAttribute('aria-label', `${other.name} holds:`);
 });
 
 test('after a round: the coin and the hourglass can turn the last one, and giving up is final', async ({ browser }) => {
@@ -316,6 +327,8 @@ test('with a candle left it is not the end: the words say so, and what it did st
   await button(other, 'Let a candle burn').click();
   await expect(other.locator('.deeds')).toContainText('you go on with 75');
   await expect(other.locator('.next-round-btn')).toBeVisible();
+  // The candle is one line more: the damage was added up before.
+  await expect(other.locator('.sum.adding')).toHaveCount(0);
 });
 
 test('however long the road is, the page before a fight stays on its paper', async ({ browser }) => {
@@ -339,6 +352,27 @@ test('however long the road is, the page before a fight stays on its paper', asy
       }
     }
   }
+});
+
+test('from one offer to the next and off the cards: no picture lands a second time', async ({ browser }) => {
+  const page = await newPage(await profile(browser, { ...NOTHING, run: startRun(NOTHING, 1, 7, 'easy') }, 1, { reducedMotion: 'no-preference' }));
+  await expect(offers(page)).toHaveCount(3);
+  await page.evaluate(async () => { await Promise.all(document.getAnimations().filter((a) => a.effect!.getComputedTiming().iterations !== Infinity).map((a) => a.finished.catch(() => null))); });
+  // From now on every animation that begins is written down, and how much of each picture is to be seen.
+  await page.evaluate(() => {
+    const w = window as unknown as { began: string[]; faint: number };
+    Object.assign(w, { began: [], faint: 1 });
+    document.addEventListener('animationstart', (e) => w.began.push(e.animationName));
+    const look = () => { for (const t of document.querySelectorAll('.offer .thing')) w.faint = Math.min(w.faint, Number(getComputedStyle(t).opacity)); requestAnimationFrame(look); };
+    look();
+  });
+  for (const i of [0, 1, 2, 1]) { await offers(page).nth(i).hover(); await page.waitForTimeout(150); }
+  await page.mouse.move(2, 2);
+  await page.waitForTimeout(300);
+  const { began, faint } = await page.evaluate(() => { const { began, faint } = window as unknown as { began: string[]; faint: number }; return { began, faint }; });
+  expect(began).toContain('thing-hops'); // it does hop under the mouse
+  expect(began.filter((a) => a.startsWith('thing-lands'))).toEqual([]);
+  expect(faint).toBe(1);
 });
 
 test('an offer that rises under the mouse stays up, also with the mouse on its lowest edge', async ({ browser }) => {
@@ -404,7 +438,7 @@ test('a drawn fight: it is called a draw, also aloud, and nothing on the page te
 
 test('one life: a reload before the last card ends the same way, and a second window can not play on', async ({ browser }) => {
   const before = playOut(ready(SEED + 1, { life: 20 }), false).before.run;
-  const best = { medium: { bosses: 4, damage: 500 } };
+  const best = { medium: { bosses: 4, points: 0, damage: 500 } };
   const ctx = await profile(browser, { ...NOTHING, run: before, best });
   const page = await newPage(ctx);
   const other = await newPage(ctx);
@@ -606,7 +640,7 @@ test('start over (D-159): from the page before a fight, from the Menu during one
   await expect(page.getByRole('list', { name: 'Medium: 0 of 9 bosses beaten' })).toBeVisible();
   await expect(button(page, 'Start over')).toHaveCount(0); // nothing to lose yet
   const first = await kept(page);
-  expect([first.best, first.last]).toEqual([{ medium: { bosses: 2, damage: 150 } }, { bosses: 2, damage: 150, began: run.began, level: 'medium' }]);
+  expect([first.best, first.last]).toEqual([{ medium: { bosses: 2, points: 0, damage: 150 } }, { bosses: 2, points: 0, damage: 150, began: run.began, level: 'medium' }]);
 
   // In the middle of a fight, from the Menu.
   await offers(page).first().click();
@@ -614,13 +648,13 @@ test('start over (D-159): from the page before a fight, from the Menu during one
   await play(page, true, 2);
   await page.getByRole('button', { name: /Menu$/ }).click();
   await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Start over' }).click();
-  await expect(dialog).toContainText(/This run ends here, with 0 of 9 bosses, \d+ damage/);
+  await expect(dialog).toContainText(/This run ends here, with 0 of 9 bosses, \d+ points/);
   await dialog.getByRole('button', { name: 'Start over' }).click();
   await expect(offers(page)).toHaveCount(3);
   const second = await kept(page);
   expect(second.run!.began).toBeGreaterThan(first.run!.began);
   expect(second.run!.kit).toEqual([]);
-  expect(second.best).toEqual({ medium: { bosses: 2, damage: 150 } });
+  expect(second.best).toEqual({ medium: { bosses: 2, points: 0, damage: 150 } });
   // A reload doesn't bring the old one back.
   await page.reload();
   await expect(offers(page)).toHaveCount(3);
@@ -760,4 +794,81 @@ test('loaded again before your first bid you sit at the table, not in front of t
   await page.reload();
   await expect(page.locator('.prompt button.bid').first()).toBeVisible();
   await expect(button(page, 'Fight')).toHaveCount(0);
+});
+
+const done = (level: Exclude<RoadLevel, 'endless'>, points: number) => ({ bosses: ROADS[level].bosses, points, damage: 900 });
+const FOUR = { easy: done('easy', 1620), medium: done('medium', 3410), hard: done('hard', 7200), challenge: done('challenge', 14210) };
+const pick = (page: Page, name: string) => page.getByRole('radio', { name: new RegExp(`^${name},`) });
+
+test('the endless road is shut until all four were walked, and then has no end (D-179)', async ({ browser }) => {
+  const { challenge: _, ...three } = FOUR;
+  const shut = await newPage(await profile(browser, { ...NOTHING, best: three }));
+  await expect(pick(shut, 'Endless')).toHaveAccessibleName(/Locked/);
+  await pick(shut, 'Endless').click();
+  await expect(shut.locator('.road-about')).toContainText('You have walked 3 of them');
+  await expect(button(shut, 'Set out')).toBeDisabled();
+  await expect(shut.locator('.finds .hidden')).toHaveCount(3); // what waits behind Challenge
+
+  const kit: KeepsakeId[] = ['stone', 'stone', 'horn', 'heart', 'heart', 'crown', 'shell', 'jar', 'purse', 'salt', 'stone', 'boots'];
+  const more = { level: 'endless' as const, bosses: 14, points: 9000, kit, open: DIFFICULTIES };
+  const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && battleOf(f).winner === 'you'; });
+  const page = await newPage(await profile(browser, { ...NOTHING, best: FOUR, run: playOut(ready(seed, more), true).before.run }));
+  await play(page, true);
+  // The fifteenth boss is beaten, and it goes on.
+  await expect(page.locator('.run-result')).toContainText(/So far: 15 bosses, [\d,]+ points/);
+  await button(page, 'To the treasure').click();
+  await expect(page.locator('.life-line')).toContainText('Boss 16');
+  await offers(page).first().click();
+  const run = (await kept(page)).run!;
+  await expect(page.getByRole('main')).toContainText(`, ${bossOf(run)!.name} ${big(bossOf(run)!.life.boss)}.`);
+  await expect(page.locator('.way > li')).toHaveCount(15); // the second round of all fifteen
+  await expect(page.locator('.way .beaten')).toHaveCount(0);
+});
+
+test('a road walked to its end: three new keepsakes, the result to send, and its place among the best runs', async ({ browser }) => {
+  const more = { level: 'easy' as const, bosses: 5, points: 700, kit: ['stone', 'stone', 'heart', 'horn', 'crown', 'shell'] as KeepsakeId[] };
+  const seed = seedFor((s) => { const f = playOut(ready(s, more), true).end; return !f.drawn && battleOf(f).winner === 'you'; });
+  const other = { ...done('medium', 3410), began: 0, level: 'medium' as const };
+  const page = await newPage(await profile(browser, { ...NOTHING, best: { medium: FOUR.medium }, last: other, top: [other], run: playOut(ready(seed, more), true).before.run }));
+  await page.evaluate(() => {
+    const w = window as unknown as { copied: string };
+    Object.defineProperty(navigator, 'clipboard', { value: { writeText: async (t: string) => { w.copied = t; } } });
+    Object.defineProperty(navigator, 'share', { value: undefined });
+  });
+  await play(page, true);
+  await expect(page.locator('.found')).toContainText('three new keepsakes');
+  for (const id of foundBehind('easy')) await expect(page.locator('.found')).toContainText(keepsake(id).name);
+  const { points } = (await kept(page)).last!;
+  expect(points).toBeGreaterThan(700 + 500);
+  await button(page, 'Copy result').click();
+  await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(`the Road (Easy)\n6 of 6 bosses, ${big(points)} points\nWith Whetstone ×2,`);
+  await button(page, 'New run').click();
+  await expect(page.locator('.finds .hidden')).toHaveCount(6);
+  await button(page, 'Best runs').click();
+  const rows = page.getByRole('dialog', { name: 'Your best runs' }).locator('tbody tr');
+  await expect(rows).toHaveCount(2);
+  await expect(rows.nth(0)).toContainText('3,410');
+  await expect(rows.nth(1)).toContainText(`${big(points)}`);
+  await expect(rows.nth(1)).toHaveClass('newest');
+});
+
+test('the damage counts up keepsake by keepsake, and nothing moves meanwhile', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'jar', 'glass', 'paper', 'purse', 'bear'];
+  const more = { level: 'challenge' as const, bosses: 14, kit };
+  const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && battleOf(f).you > 0 && battleOf(f).boss > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2; });
+  const { before, end } = playOut(ready(seed, more), true, (x) => x.rounds.length === 2);
+  const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
+  await stopAt(page, '.sum', 1);
+  await play(page, true, 1);
+  const total = page.locator('.sum');
+  await expect(total).toBeVisible({ timeout: 30_000 });
+  const seen = await total.evaluate(async (e) => {
+    const all: { n: string; top: number }[] = [];
+    const until = performance.now() + 3500;
+    while (performance.now() < until) { await new Promise(requestAnimationFrame); if (e.textContent !== all.at(-1)?.n) all.push({ n: e.textContent!, top: Math.round(document.querySelector('.deeds')!.getBoundingClientRect().height) }); }
+    return all;
+  });
+  expect(seen.at(-1)!.n).toContain(big(battleOf(end).blows.at(-1)!.toBoss));
+  expect(seen.length).toBeGreaterThan(3);
+  expect(new Set(seen.map((s) => s.top)).size).toBe(1);
 });
