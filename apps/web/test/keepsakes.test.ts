@@ -3,12 +3,12 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROADS, ROAD_HANDS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, isBossSide, isCrown, lifeWith, mostOf, roadBattle, roadBoss, roadView } from '@wizard/game-engine';
-import type { Boss, KeepsakeId, Kit, RoadRound } from '@wizard/game-engine';
+import type { Boss, KeepsakeId, Kit, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, lastRound, lengthOf, nextStep, openFight, sleeping, startRun, usesLeft, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run } from '../src/road.ts';
 
-type Before = { life: number; max: number; beads: number; caught: number; first: boolean; beaten: number; risen: boolean };
-type Promise_ = { hit: number; hurt: number; heal: number; kept: boolean; near: boolean };
+type Before = { life: number; max: number; bossMax: number; beads: number; caught: number; past: number; beaten: number; risen: boolean };
+type Promise_ = { hit: number; loose: number; hurt: number; heal: number; leech: number; kept: boolean; near: boolean };
 
 /** What the words promise for this round, in exact numbers. `bag`: without what sleeps. */
 function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Before): Promise_ {
@@ -30,47 +30,65 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
 
   // Your points. With a Steady Hand a bid that is off by one costs nothing and brings half of what it would have been worth.
   // Under chaos too few tricks cost the one who bid, not you. (What your own bid costs you in other hands goes off it, as in the card game.)
-  let keepsakes = near ? (10 + 5 * bid) * twice : 0;
-  const points = r.scoreDelta[YOU_ID]! + (near && !(r.handFrom && won < bid) ? 10 * twice : 0) + keepsakes;
-  const base = Math.max(0, points) - keepsakes;
-  let own = Math.max(0, -points);
+  const half = near ? (10 + 5 * bid) * twice : 0;
+  const own0 = r.scoreDelta[YOU_ID]! + (near && !(r.handFrom && won < bid) ? 10 * twice : 0);
+  const base = Math.max(0, own0);
+  let own = Math.max(0, -(own0 + half));
+  /** What each kind adds, all of a kind together. */
+  const adds: number[] = [Math.max(0, own0 + half) - base];
+  const add = (id: KeepsakeId, much: number) => { adds.push(much * n(id)); };
   if (kept) {
-    let more = 8 * n('stone') + 10 * bid * n('horn') + 6 * (at.beads + 1) * n('beads') + 3 * at.beaten * n('snowball');
-    if (bid === 0) more += 20 * n('purse');
-    if ([1, 3, 5, 7].includes(bid)) more += 15 * n('sock');
-    if (n('chair') && Object.values(r.bids).reduce((a, b) => a + b, 0) === tricks.length) more += 15;
-    if (n('bear')) more += Math.floor(at.life / 10);
-    let all = base + more;
-    if (n('mirror') && bid === r.bids[BOSS_ID]) all *= 2;
-    if (n('rat') && at.life < at.max / 3) all *= 2;
-    all *= 1 + 0.5 * n('paper');
-    keepsakes += all - base;
+    add('stone', 8);
+    add('horn', 10 * bid);
+    add('beads', 6 * (at.beads + 1));
+    add('snowball', 3 * at.beaten);
+    if (bid === 0) add('purse', 20);
+    if ([1, 3, 5, 7].includes(bid)) add('sock', 15);
+    if (Object.values(r.bids).reduce((a, b) => a + b, 0) === tricks.length) add('chair', 15);
+    add('bear', Math.floor(at.life / 10));
   }
-  keepsakes += 5 * won * n('magpie') + 15 * n('folk') * mine.filter((c) => c.kind === 'number' && c.rank <= 6).length;
-  if (tricks[0]!.winner === YOU_ID) keepsakes += 12 * n('bird');
-  if (tricks.at(-1)!.winner === YOU_ID) keepsakes += 15 * n('word');
-  if (theirs.some(missed)) keepsakes += 15 * n('salt');
-  keepsakes += 6 * n('cat') * everybody.filter((id) => id !== YOU_ID && missed(id)).length;
-  if (missedIt) keepsakes += 10 * n('plates');
-  keepsakes += 15 * n('rattle') * played.filter((c) => c.kind === 'jester').length + 15 * n('hat') * played.filter((c) => c.kind === 'wizard').length;
-  if (n('crown') && mine.some(isCrown)) keepsakes += 20;
+  add('magpie', 5 * won);
+  add('folk', 15 * mine.filter((c) => c.kind === 'number' && c.rank <= 6).length);
+  if (tricks[0]!.winner === YOU_ID) add('bird', 12);
+  if (tricks.at(-1)!.winner === YOU_ID) add('word', 15);
+  if (theirs.some(missed)) add('salt', 15);
+  add('cat', 6 * everybody.filter((id) => id !== YOU_ID && missed(id)).length);
+  if (missedIt) add('plates', 10);
+  add('rattle', 15 * played.filter((c) => c.kind === 'jester').length);
+  const sorcerers = played.filter((c) => c.kind === 'wizard').length;
+  add('hat', 15 * sorcerers);
+  if (mine.some(isCrown)) add('crown', 20);
 
   const factor = (boss.fierceFrom && r.round >= boss.fierceFrom) || at.risen ? 1.5 : 1;
   if (missedIt) own *= 1 + 0.5 * n('paper');
-  if (missedIt && at.caught < n('net') && !(at.first && n('umbrella'))) own = 0;
+  if (missedIt && at.caught < n('net') && !(at.past === 0 && n('umbrella'))) own = 0;
   const might = boss.might ?? 1;
   let hurt = own + part((d) => d) * might + (boss.stomps ?? 0) * might * theirs.reduce((sum, id) => sum + r.tricksWon[id]!, 0);
+  if (n('glass')) hurt = Math.round(hurt * 1.5);
   if (kept && n('bridge')) hurt /= 2;
   hurt = Math.max(0, hurt - 7 * n('coat'));
   if (n('lid')) hurt = Math.min(hurt, 35 / factor);
-  if (n('umbrella') && at.first) hurt = 0;
-  if (n('hedgehog')) keepsakes += hurt / 3;
-  if (n('shell')) keepsakes *= 1.5;
+  if (n('umbrella') && at.past === 0) hurt = 0;
+  add('hedgehog', hurt / 3);
+  // First everything is added up, then it is multiplied.
+  if (n('shadow')) adds.push(Math.max(...adds));
+  let times = 1;
+  if (kept) {
+    times *= 1.5 ** n('paper') * (1 + 0.15 * n('drum') * (at.beads + 1));
+    if (bid === 0) times *= 2 ** n('throne');
+    if (bid === r.bids[BOSS_ID]) times *= 2 ** n('mirror');
+    if (at.life < at.max / 3) times *= 2 ** n('rat');
+  }
+  times *= (1 + 0.3 * n('boots') * won) * 2 ** (n('star') * sorcerers) * (1 + 0.06 * n('pack') * bag.length) * 1.5 ** n('shell') * 3 ** n('glass');
+  if (at.past % 2) times *= 3 ** n('jar');
+  const blow = (base + adds.reduce((a, b) => a + b, 0)) * times;
   // Stone skin takes from your blows only; what he loses by his own bid he loses.
-  const hit = Math.max(0, base + keepsakes - (boss.armour ?? 0)) + part((d) => -d);
+  const hit = Math.max(0, blow + 0.1 * n('worm') * at.bossMax - (boss.armour ?? 0)) + part((d) => -d);
   return {
     hit: hit * factor, hurt: hurt * factor, kept, near,
-    heal: 4 * n('herbs') + (kept ? 8 * n('soup') : 0) + (won === 0 ? 15 * n('slippers') : 0),
+    // The blow, the worm and what the hedgehog gives back are rounded once each.
+    loose: 1 + factor * (0.5 + (n('worm') ? 0.5 : 0) + (n('hedgehog') ? times : 0)),
+    heal: 4 * n('herbs') + (kept ? 8 * n('soup') : 0) + (won === 0 ? 15 * n('slippers') : 0), leech: n('leech') * Math.min(40, 0.15 * blow),
   };
 }
 
@@ -83,18 +101,20 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
   let checked = 0;
   let beads = run.beads;
   let caught = 0;
+  const goOn = (b: ReturnType<typeof battleOf>) => ({ feather: Math.round(b.max.you / 5), candle: 75 });
   /** What stands under the results comes to the change of both lives. */
   const told = (say: (what: string) => void) => {
     const now = battleOf(f);
     const was = battleOf({ ...f, rounds: f.rounds.slice(0, -1) });
     const t = lastRound(now, boss, Math.min(run.life, now.max.you));
     const you = Math.max(0, was.you - t.toYou + t.mended);
-    const burns = now.burnt > was.burnt;
-    if (burns ? you !== 0 || now.you !== 75 || !t.deeds.some((d) => d.id === 'candle') : you !== now.you) say(`TOLD you: ${was.you} - ${t.toYou} + ${t.mended} is not ${now.you}`);
-    if (now.burnt > howMany(run.kit, 'candle') || now.burnt > was.burnt + 1) say('CANDLE burns too often');
+    // The feather burns first.
+    const burns = now.ashes ? 'feather' : now.burnt > was.burnt ? 'candle' : null;
+    if (burns && !was.ashes ? you !== 0 || now.you !== goOn(now)[burns] || !t.deeds.some((d) => d.id === burns) : you !== now.you && !(now.burnt > was.burnt && you === 0 && now.you === 75)) say(`TOLD you: ${was.you} - ${t.toYou} + ${t.mended} is not ${now.you}`);
+    if (now.burnt > howMany(run.kit, 'candle') || now.burnt > was.burnt + 1 || now.ashes > howMany(run.kit, 'feather')) say('CANDLE burns too often');
     const hit = Math.max(0, was.boss - t.toBoss);
     if (now.risen === was.risen && hit + t.healed !== now.boss) say(`TOLD boss: ${was.boss} - ${t.toBoss} + ${t.healed} is not ${now.boss}`);
-    if (t.fierce !== (was.risen || (boss.fierceFrom !== undefined && f.rounds.length >= boss.fierceFrom))) say('TOLD fierce');
+    if (!f.rounds.at(-1)!.undone && t.fierce !== (was.risen || (boss.fierceFrom !== undefined && f.rounds.length >= boss.fierceFrom))) say('TOLD fierce');
   };
   for (let steps = 0; steps < 3000; steps++) {
     const b = battleOf(f);
@@ -102,33 +122,29 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
     assert.ok(b.you >= 0 && b.you <= b.max.you && b.boss >= 0 && b.boss <= b.max.boss, 'life stays in its bounds');
     if (f.rounds.length > checked) {
       checked = f.rounds.length;
-      // The first round that has happened.
-      const first = f.rounds.slice(0, -1).every((r) => r.undone);
+      // Rounds that have happened before this one.
+      const past = f.rounds.slice(0, -1).filter((r) => !r.undone).length;
       const now = f.rounds.at(-1)!;
       const was = battleOf({ ...f, rounds: f.rounds.slice(0, -1) });
       const sleeps = sleeping(f);
       const bag = run.kit.filter((k) => k !== sleeps);
-      const p = promised(bag, boss, now, { life: was.you, max: was.max.you, beads, caught, first, beaten: run.bosses, risen: was.risen });
+      const p = promised(bag, boss, now, { life: was.you, max: was.max.you, bossMax: was.max.boss, beads, caught, past, beaten: run.bosses, risen: was.risen });
       const blow = b.blows.at(-1)!;
-      // Every keepsake that has to do with a third or a half may round once.
-      const loose = 1 + 1.5 * ['paper', 'hedgehog', 'shell'].filter((k) => bag.includes(k as KeepsakeId)).length;
-      const about = `bid ${now.result.bids[YOU_ID]} won ${now.result.tricksWon[YOU_ID]}${now.result.handFrom ? ' chaos' : ''} ${now.result.wild ?? ''} deeds ${blow.deeds.map((d) => `${d.id}:${d.hit ?? ''}/${d.hurt ?? ''}/${d.heal ?? ''}`).join(' ')}`;
-      if (Math.abs(p.hit - blow.toBoss) > loose) say(`HIT ${blow.toBoss}, promised ${p.hit.toFixed(1)}; ${about}`);
+      const about = `bid ${now.result.bids[YOU_ID]} won ${now.result.tricksWon[YOU_ID]}${now.result.handFrom ? ' chaos' : ''} ${now.result.wild ?? ''} deeds ${blow.deeds.map((d) => `${d.id}:${d.hit ?? ''}/${d.hurt ?? ''}/${d.heal ?? ''}/${d.times ?? ''}`).join(' ')}`;
+      if (Math.abs(p.hit - blow.toBoss) > p.loose) say(`HIT ${blow.toBoss}, promised ${p.hit.toFixed(1)}; ${about}`);
       if (Math.abs(p.hurt - blow.toYou) > 0.51 + (bag.includes('coat') ? 0.5 : 0)) say(`HURT ${blow.toYou}, promised ${p.hurt.toFixed(1)}; ${about}`);
-      const life = Math.max(0, Math.min(was.max.you, was.you - blow.toYou + p.heal));
-      if (life !== b.you && !(b.you === 75 && life === 0 && b.burnt === was.burnt + 1)) say(`LIFE ${b.you}, promised ${life}; ${about}`);
       const deedHeal = blow.deeds.reduce((sum, d) => sum + (d.heal ?? 0), 0);
-      if (deedHeal !== p.heal) say(`HEAL ${deedHeal}, promised ${p.heal}`);
-      const hits = blow.deeds.reduce((sum, d) => sum + (d.hit ?? 0), 0);
-      const yours = now.result.scoreDelta[YOU_ID]!;
-      const theirs = Object.keys(now.result.bids).filter(isBossSide);
+      if (Math.abs(deedHeal - p.heal - p.leech) > (p.leech ? 1 + 0.15 * howMany(bag, 'leech') * p.loose : 0)) say(`HEAL ${deedHeal}, promised ${p.heal} + ${p.leech.toFixed(1)}; ${about}`);
+      const life = Math.max(0, Math.min(was.max.you, was.you - blow.toYou + deedHeal));
+      const up = b.ashes > was.ashes ? goOn(b).feather : b.burnt === was.burnt + 1 ? 75 : -1;
+      if (life !== b.you && !(b.you === up && life === 0)) say(`LIFE ${b.you}, promised ${life}; ${about}`);
+      // What stands under the results, one after the other, comes to the blow.
       const factor = (boss.fierceFrom && now.result.round >= boss.fierceFrom) || was.risen ? 1.5 : 1;
-      const cost = p.near && !(now.result.handFrom && now.result.tricksWon[YOU_ID]! < now.result.bids[now.result.handFrom[YOU_ID]!]!) ? 10 * (now.result.wild === 'doublePoints' ? 2 : 1) : 0;
-      const lines = (Math.max(0, yours + cost + (yours + cost < 0 ? hits : 0)) + (yours + cost < 0 ? 0 : hits) + theirs.reduce((sum, id) => sum + Math.max(0, -now.result.scoreDelta[id]!), 0) / theirs.length - (blow.bounced ?? 0)) * factor;
-      if (yours + cost >= 0 && Math.abs(lines - blow.toBoss) > 1) say(`LINES ${lines}, hit ${blow.toBoss}; ${about}`);
+      const lines = (blow.deeds.reduce((sum, d) => Math.round((sum + (d.hit ?? 0)) * (d.times ?? 1)), blow.base ?? 0) + (blow.slip ?? 0) - (blow.bounced ?? 0)) * factor;
+      if (Math.abs(lines - blow.toBoss) > 1 + blow.deeds.reduce((n, d) => n * (d.times ?? 1), blow.deeds.some((d) => d.times) ? 1 : 0) * factor) say(`LINES ${lines}, hit ${blow.toBoss}; ${about}`);
       if (!sleeps || sleeps !== 'beads') beads = p.kept ? beads + 1 : p.near ? beads : 0;
       if (b.beads !== beads) say(`BEADS ${b.beads}, promised ${beads}`);
-      if (!p.kept && !p.near && bag.includes('net') && !(first && bag.includes('umbrella'))) caught++;
+      if (!p.kept && !p.near && bag.includes('net') && !(past === 0 && bag.includes('umbrella'))) caught++;
       told(say);
       // The order in which things were found makes no difference.
       const other = [...run.kit].sort(() => dice() - 0.5);
@@ -182,7 +198,7 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
   throw new Error('the fight does not end');
 }
 
-const runWith = (seed: number, kit: Kit, bosses: number, dice: () => number, level = DIFFICULTIES[seed % 4]!): Run =>
+const runWith = (seed: number, kit: Kit, bosses: number, dice: () => number, level: RoadLevel = DIFFICULTIES[seed % 4]!): Run =>
   ({ ...startRun(NOTHING, 1000, seed, level), kit, bosses, picked: bosses + 1, life: Math.max(1, Math.ceil(dice() * lifeWith(kit))), beads: Math.floor(dice() * 4) });
 const count = (n: number) => Number(process.env['BAGS'] ?? n);
 
@@ -198,9 +214,9 @@ describe('every keepsake does what it says', () => {
       assert.deepEqual(wrong, []);
     });
   }
-  const bagOf = (dice: () => number, kit: KeepsakeId[] = []) => {
-    const size = 5 + Math.floor(dice() * 11);
-    while (kit.length < size) { const id = KEEPSAKE_IDS[Math.floor(dice() * KEEPSAKE_IDS.length)]!; if (howMany(kit, id) < mostOf(id)) kit.push(id); }
+  const bagOf = (dice: () => number, level?: RoadLevel, size = 5 + Math.floor(dice() * 11)) => {
+    const kit: KeepsakeId[] = [];
+    while (kit.length < size) { const id = KEEPSAKE_IDS[Math.floor(dice() * KEEPSAKE_IDS.length)]!; if (howMany(kit, id) < mostOf(id, level)) kit.push(id); }
     return kit;
   };
   test('bags of 5 to 15, on every road and against every boss', () => {
@@ -217,6 +233,19 @@ describe('every keepsake does what it says', () => {
     }
     assert.deepEqual(wrong, []);
     assert.equal(met.size, 15);
+  });
+  test('far down the endless road, with more in the bag than anybody can carry elsewhere', () => {
+    const wrong: string[] = [];
+    let biggest = 0;
+    for (let i = 0; i < count(2) * 8; i++) {
+      const dice = createRng(900 + i);
+      const bosses = 15 + 5 * i;
+      const { fight, wrong: w } = fightWith(runWith(i, bagOf(dice, 'endless', bosses), bosses, dice, 'endless'), dice);
+      wrong.push(...w);
+      biggest = Math.max(biggest, ...battleOf(fight).blows.map((b) => b.toBoss));
+    }
+    assert.deepEqual(wrong, []);
+    assert.ok(biggest > 10_000, `the biggest blow: ${biggest}`);
   });
   test('under the results stands what is true after the coin', () => {
     const start = { life: 150, beads: 0, burnt: 0, beaten: 0, seed: 1 };
@@ -237,6 +266,8 @@ describe('every keepsake does what it says', () => {
     const together: KeepsakeId[][] = [
       ['net', 'paper'], ['net', 'net', 'paper', 'paper', 'steady'], ['umbrella', 'lid'], ['umbrella', 'net', 'paper'], ['candle', 'coin'], ['candle', 'candle', 'hourglass'], ['candle', 'coin', 'hourglass'],
       ['crown', 'sleeve', 'sleeve', 'sleeve'], ['crown', 'fingers'], ['crown', 'sand', 'sand'], ['crown', 'vane', 'vane'], ['crown', 'sand', 'vane', 'fingers', 'sleeve'],
+      ['throne', 'throne', 'purse', 'mirror', 'shadow'], ['star', 'star', 'hat', 'crown'], ['glass', 'net', 'coat', 'bridge'], ['glass', 'paper', 'paper', 'lid'], ['feather', 'candle', 'coin', 'hourglass'], ['drum', 'drum', 'beads', 'steady'],
+      ['shadow', 'hedgehog', 'shell', 'pack', 'pack'], ['shadow', 'steady'], ['worm', 'worm', 'thumb'], ['leech', 'leech', 'jar', 'jar', 'hourglass'], ['boots', 'boots', 'boots', 'magpie'],
       ['hedgehog', 'coin', 'lid'], ['shell', 'hedgehog', 'steady'], ['mirror', 'rat', 'paper', 'bear'], ['soup', 'slippers', 'herbs', 'coin'], ['beads', 'steady', 'hourglass'],
     ];
     const wrong: string[] = [];

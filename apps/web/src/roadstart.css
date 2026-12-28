@@ -1,11 +1,16 @@
 /* The first page of the Road (roadstart.tsx): the four roads, what it is about, and what there is to find. */
 .road-start-panel { display: grid; gap: var(--sp-3); }
-.roads { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+.roads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 button.road-pick {
   --lit: #2f8f45;
   display: grid; gap: 5px; min-height: 0; padding: 8px 12px 11px; text-align: left; white-space: normal;
 }
-.road-pick.medium { --lit: #24549c; } .road-pick.hard { --lit: #b3281c; } .road-pick.challenge { --lit: #6a46a8; }
+.road-pick.medium { --lit: #24549c; } .road-pick.hard { --lit: #b3281c; } .road-pick.challenge { --lit: #6a46a8; } .road-pick.endless { --lit: #c98a1b; }
+.road-pick.shut:not(.on) { filter: saturate(0.35) brightness(0.86); }
+.road-pick.endless .road-pips { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+/* It goes on behind the edge. */
+.road-forever { height: 9px; border: 1px solid rgb(0 0 0 / 0.5); background: linear-gradient(90deg, var(--lit), var(--lit) 55%, rgb(0 0 0 / 0.1)); border-right: 0; }
+.road-pick.on .road-forever { background: linear-gradient(90deg, var(--gold), var(--gold) 55%, rgb(0 0 0 / 0.2)); }
 .road-pick-name { font-size: 24px; line-height: 1; }
 .road-pick-count { font-size: 17px; font-weight: 400; line-height: 1; white-space: nowrap; }
 /* One for every boss, filled as far as you have been. */
@@ -17,6 +22,15 @@ button.road-pick {
 .road-about { margin: 0; min-height: 1.3em; }
 .finds { display: flex; flex-wrap: wrap; justify-content: center; gap: 5px; margin: 0; padding: 0; list-style: none; }
 .finds button.tip-chip.keep { width: 42px; height: 42px; } .finds .thing { width: 36px; height: 36px; }
+/* Not found yet: only its outline. */
+.finds .hidden .thing { filter: brightness(0) opacity(0.62); } .finds button.tip-chip.keep.hidden { background: rgb(0 0 0 / 0.16); border-style: dashed; }
+/* The best runs. */
+.modal.top-runs { width: min(620px, 100%); }
+.top-list { overflow: auto; max-height: min(420px, 48vh); }
+.top-runs table { width: 100%; border-collapse: collapse; font-size: 18px; font-variant-numeric: tabular-nums; }
+.top-runs :is(th, td) { padding: 4px 10px 5px; text-align: left; white-space: nowrap; } .top-runs th { font-size: 15px; color: var(--muted); }
+.top-runs :is(td, th):nth-child(-n + 2) { text-align: right; } .top-runs tbody tr { border-top: 1px solid rgb(0 0 0 / 0.18); } .top-runs .newest { background: #fff3cf; }
+.top-runs p { margin: 0; font-size: 16px; }
 .road-how { margin: 0; padding-left: 1.2em; display: grid; gap: 6px; }
 
 @media (max-height: 760px) and (min-aspect-ratio: 13/10) {
@@ -39,7 +53,8 @@ button.road-pick {
 }
 /* Upright phones: two and two. */
 @media (max-width: 640px) and (max-aspect-ratio: 13/10) {
-  .roads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .roads { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; } .road-pick.endless { grid-column: 1 / -1; }
+  .top-runs :is(th, td) { padding-inline: 5px; } .top-runs table { font-size: 16px; }
   button.road-pick { padding: 7px 9px 9px; } .road-pick-name { font-size: 20px; } .road-pick-count { font-size: 15px; }
   .finds { gap: 4px; }
 }

@@ -47,8 +47,9 @@ button.offer:hover:not(:disabled) { background: #fff6dd; }
 /* They are laid before you one after the other, and each thing lands on its ledge; under the mouse it hops. */
 :where(:root:not(.calm)) {
   .offer { animation: offered 0.32s cubic-bezier(0.2, 0.9, 0.3, 1) backwards; animation-delay: calc(0.06s + var(--i, 0) * 0.13s); }
-  .offer .thing { animation: thing-lands 0.42s cubic-bezier(0.3, 0, 0.7, 1) backwards; animation-delay: calc(0.18s + var(--i, 0) * 0.13s); }
-  .offer:is(:hover, :focus-visible) .thing { animation: thing-hops 0.5s ease-out; }
+  /* The hop comes on top of the landing, it doesn't take its place: or the thing would land once more when the mouse leaves it. */
+  .offer .thing { --lands: thing-lands 0.42s cubic-bezier(0.3, 0, 0.7, 1) calc(0.18s + var(--i, 0) * 0.13s) backwards; animation: var(--lands); }
+  .offer:is(:hover, :focus-visible) .thing { animation: var(--lands), thing-hops 0.5s ease-out; }
 }
 @keyframes offered { from { opacity: 0; transform: translateY(26px); } }
 @keyframes thing-lands { 0% { opacity: 0; transform: translateY(-46px); } 30% { opacity: 1; } 62% { transform: none; } 74% { transform: scale(1.08, 0.9); } 88% { transform: scale(0.97, 1.04); } }
@@ -119,6 +120,21 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 .deeds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 18px; }
 .deeds li { display: flex; align-items: center; gap: 4px; }
 .deeds .tile { width: 36px; height: 36px; } .deeds .thing { width: 32px; height: 32px; }
+/* Added up one after the other (roadsum.ts): who hasn't had a turn yet is only hinted at; the places are there from the start (D-085). */
+.battle-damage .sum { display: inline-block; text-align: right; }
+.battle-damage .sum.adding { color: var(--ink); }
+.deeds .waits { opacity: 0.25; }
+.deeds .times { padding: 0 6px 1px; color: #fff3d2; background: #b3281c; border: 2px solid var(--ink); }
+:where(:root:not(.calm)) { .deeds .came { animation: deed 0.2s ease-out; } .deeds .came.multiplies { animation: deed-times 0.3s ease-out; } }
+@keyframes deed { from { transform: translateY(-5px); } }
+@keyframes deed-times { 0% { transform: scale(1); } 40% { transform: scale(1.28); } }
+.run-note { display: grid; justify-items: center; gap: 4px; }
+.run-note p { margin: 0; text-align: center; } .worth { font-size: 17px; }
+.found { display: grid; justify-items: center; gap: 6px; margin-top: 4px; padding: 8px 14px 10px; background: #fff3cf; border: 3px solid var(--gold); outline: 2px solid var(--ink); }
+.found ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-weight: 700; }
+.found li { display: flex; align-items: center; gap: 7px; }
+.found .tile { width: 48px; height: 48px; } .found .thing { width: 44px; height: 44px; }
+.life-line .nth { margin-right: 0.8em; font-weight: 700; }
 button.after-round { display: inline-flex; align-items: center; gap: 6px; white-space: nowrap; }
 @media (min-width: 900px) { .row.road-next { flex-wrap: nowrap; gap: 10px; } .road-next > button { font-size: 18px; padding-inline: 12px; } }
 .after-round .thing { width: 32px; height: 32px; margin-block: -4px; }

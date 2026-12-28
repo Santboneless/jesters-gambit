@@ -161,14 +161,14 @@ describe('from a newer version, opened by this one', () => {
     assert.deepEqual(kept('jg-achievements'), { have: { later: 'g9', win: 'g' }, modes: ['teams', 'chaos', 'chess'], shown: 4 });
   });
   test('the Road: its best stays, and a run on a road that is not known here waits', () => {
-    const theirs = { ...startRun(NOTHING, 5, 9, 'easy'), level: 'endless', bosses: 21 };
-    keep('jg-road', { run: theirs, best: { easy: { bosses: 2, damage: 9 }, endless: { bosses: 30, damage: 1 } }, last: null });
+    const theirs = { ...startRun(NOTHING, 5, 9, 'easy'), level: 'backwards', bosses: 21 };
+    keep('jg-road', { run: theirs, best: { easy: { bosses: 2, points: 300, damage: 9 }, backwards: { bosses: 30, damage: 1 } }, last: null });
     assert.equal(loadRuns().run, null, 'not taken for another road');
     // A run of this version comes, goes on and ends in between.
     saveRuns({ ...loadRuns(), run: startRun(loadRuns(), 6, 1, 'easy') });
     saveRuns(startOver(loadRuns(), 7, 2, 'hard'));
     saveRuns(giveUp(loadRuns()));
-    assert.deepEqual(kept('jg-road'), { run: null, best: { easy: { bosses: 2, damage: 9 }, endless: { bosses: 30, damage: 1 } }, last: null, waiting: theirs });
+    assert.deepEqual(kept('jg-road'), { run: null, best: { easy: { bosses: 2, points: 300, damage: 9 }, backwards: { bosses: 30, damage: 1 } }, last: null, top: [], waiting: theirs });
     // As the newer version will find it, which knows that road: it goes on, and doesn't wait any more.
     const known = { ...theirs, level: 'hard', bosses: 3, picked: 3 };
     keep('jg-road', { ...(kept('jg-road') as object), waiting: known });
@@ -179,7 +179,7 @@ describe('from a newer version, opened by this one', () => {
   test('what was saved before there were four roads is written anew, not kept beside it', () => {
     keep('jg-road', { run: null, best: { bosses: 4, damage: 500 }, last: null });
     saveRuns(loadRuns());
-    assert.deepEqual(kept('jg-road'), { run: null, best: { medium: { bosses: 4, damage: 500 } }, last: null });
+    assert.deepEqual(kept('jg-road'), { run: null, best: { medium: { bosses: 4, points: 0, damage: 500 } }, last: null, top: [] });
   });
 });
 

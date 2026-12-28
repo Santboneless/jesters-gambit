@@ -3,9 +3,12 @@ import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import { BOSS_ID, DIFFICULTIES, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
 import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
-import { NOTHING, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
+import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
+import { big } from '../src/numbers.ts';
+import { sums } from '../src/roadsum.ts';
+import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
 const MEDIUM = lengthOf('medium');
@@ -104,7 +107,7 @@ describe('the run', () => {
   test('a loss ends it: best and last are kept, and the next run is a later one, whatever the clock says', () => {
     const end = lost.at(-1)!;
     assert.equal(winner(end), 'boss');
-    const before = { easy: { bosses: 6, damage: 9 }, medium: { bosses: 2, damage: 5 } };
+    const before = { easy: { bosses: 6, points: 900, damage: 9 }, medium: { bosses: 2, points: 500, damage: 5 } };
     const s = withFight({ ...NOTHING, best: before }, end);
     assert.deepEqual([s.run, s.best, s.last], [null, before, { ...scoreOf(end), began: run.began, level: 'medium' }]);
     // On every road for itself.
@@ -131,15 +134,15 @@ describe('the run', () => {
   test('which road is ticked: the shortest at first, then the one you chose, then the one you were on', () => {
     assert.equal(suggested(NOTHING, null), 'easy');
     assert.equal(suggested(NOTHING, 'hard'), 'hard');
-    assert.equal(suggested({ ...NOTHING, last: { bosses: 1, damage: 3, began: 1, level: 'medium' } }, null), 'medium');
-    assert.equal(suggested({ ...NOTHING, best: { easy: { bosses: 1, damage: 3 }, medium: { bosses: 1, damage: 3 } } }, 'nonsense'), 'medium');
+    assert.equal(suggested({ ...NOTHING, last: { bosses: 1, points: 0, damage: 3, began: 1, level: 'medium' } }, null), 'medium');
+    assert.equal(suggested({ ...NOTHING, best: { easy: { bosses: 1, points: 0, damage: 3 }, medium: { bosses: 1, points: 0, damage: 3 } } }, 'nonsense'), 'medium');
   });
   test('with everything in the bag, against every boss: a reload at any moment changes neither cards, bots, coin nor powers', () => {
     const used = new Set<KeepsakeId>();
     for (let bosses = 0; bosses < 15; bosses++) {
-      // Every other time without what keeps the blows away: there is nothing to toss the coin for then.
+      // Every other time without what keeps the blows away, and without what ends a fight at once: there is nothing to toss the coin for then.
       const bag = everything(40 + bosses, bosses, 'challenge');
-      const all = tables(bosses % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady'].includes(id)) } : bag);
+      const all = tables(bosses % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady', 'jar', 'shell', 'pack', 'boots', 'thumb', 'worm'].includes(id)) } : bag);
       for (const f of all) for (const u of f.used) used.add(u.id);
       if (all.some((f) => f.rounds.some((r) => r.coin))) used.add('coin');
       for (let i = 0; i < all.length - 1; i += 5) {
@@ -148,6 +151,25 @@ describe('the run', () => {
       }
     }
     for (const id of ['spyglass', 'fingers', 'sleeve', 'sand', 'vane', 'thoughts', 'coin'] as const) assert.ok(used.has(id), id);
+  });
+  test('the Spyglass: another hand in every round, or the same one again (D-176)', () => {
+    let f = openFight({ ...begin(6, 'challenge'), kit: ['spyglass', 'heart', 'heart', 'heart'], bosses: 9, picked: 10, life: 270 }, 'Ana');
+    const looked: string[] = [];
+    for (let i = 0; i < 400 && looked.length < 3; i++) {
+      if (canUse(f, 'spyglass')) {
+        assert.equal(f.spied, null, 'a new round begins with every hand closed');
+        const target = [BOSS_ID, 'guest1', BOSS_ID][looked.length]!;
+        const r = yourMove(f, { type: 'power', id: 'spyglass', target });
+        assert.ok(r.ok);
+        f = r.fight;
+        assert.equal(f.spied, target);
+        assert.deepEqual(roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied).othersHidden[target], f.game.hands[target]);
+        assert.ok(!canUse(f, 'spyglass'), 'once in every round');
+        looked.push(target);
+      }
+      f = nextStep(f) ?? play(f);
+    }
+    assert.equal(looked.length, 3);
   });
   test('double or nothing says beforehand what is at stake, and it comes true', () => {
     let tossed = 0;
@@ -201,7 +223,7 @@ describe('the run', () => {
     // In the middle of a fight, after a round that hurt the boss: that counts as well.
     const hit = won.findLast((f) => scoreOf(f).damage > f.run.damage && !battleOf(f).winner)!;
     assert.ok(hit);
-    for (const [saved, score] of [[before, { bosses: 1, damage: before.run!.damage }], [withFight(NOTHING, hit), scoreOf(hit)]] as const) {
+    for (const [saved, score] of [[before, { bosses: 1, points: before.run!.points, damage: before.run!.damage }], [withFight(NOTHING, hit), scoreOf(hit)]] as const) {
       const after = reload(startOver(saved, 5, 77, 'medium'));
       assert.deepEqual(after.best, { medium: score });
       assert.deepEqual(after.last, { ...score, began: saved.run!.began, level: 'medium' });
@@ -210,7 +232,7 @@ describe('the run', () => {
       assert.ok(wentOn(after, saved.run!)); // in a second window it is over as well
     }
     // A better one from before stays the best; a run without a single hit leaves no trace.
-    const best = { medium: { bosses: 7, damage: 1000 } };
+    const best = { medium: { bosses: 7, points: 1000, damage: 1000 } };
     assert.deepEqual(startOver({ ...before, best }, 5, 1, 'medium').best, best);
     const fresh: Saved = { ...NOTHING, best, run: choose(startRun(NOTHING, 9, 3, 'medium'), offerOf(startRun(NOTHING, 9, 3, 'medium'))[0]!) };
     assert.deepEqual({ ...startOver(fresh, 5, 1, 'medium'), run: null }, { ...fresh, run: null });
@@ -229,6 +251,64 @@ describe('the run', () => {
   });
 });
 
+describe('the endless road and what a walked road opens', () => {
+  const done = (level: RoadLevel) => ({ bosses: lengthOf(level), points: 1000, damage: 9 });
+  const three = { easy: done('easy'), medium: done('medium'), hard: done('hard') };
+  test('it opens when all four were walked, and is ticked only then', () => {
+    assert.ok(!endlessOpen({ ...NOTHING, best: three }));
+    assert.equal(suggested({ ...NOTHING, best: three }, 'endless'), 'hard');
+    const all: Saved = { ...NOTHING, best: { ...three, challenge: done('challenge') } };
+    assert.ok(endlessOpen(all));
+    assert.equal(suggested(all, 'endless'), 'endless');
+    assert.equal(suggested({ ...all, last: { ...done('challenge'), began: 1, level: 'challenge' } }, null), 'endless');
+    assert.equal(opened(['easy', 'medium', 'hard'], all), 'challenge');
+    assert.equal(opened(DIFFICULTIES, all), null);
+  });
+  test('a win there always leads on to the next boss, and a reload far out changes nothing', () => {
+    for (const bosses of [15, 29, 44]) {
+      const start: Run = { ...startRun(NOTHING, 1000, 3, 'endless'), bosses, picked: bosses + 1, kit: [...KEEPSAKES.map((k) => k.id), ...Array<KeepsakeId>(12).fill('stone'), ...Array<KeepsakeId>(9).fill('heart')], life: 500 };
+      const all = tables(start);
+      const end = all.at(-1)!;
+      assert.deepEqual(openFight(reload(withFight(NOTHING, all[4]!)).run!, 'Ana'), all[4]);
+      const s = withFight(NOTHING, end);
+      if (winner(end) === 'you') { assert.equal(s.run!.bosses, bosses + 1); assert.deepEqual(reload(s), s); }
+      else assert.equal(s.best.endless!.bosses, bosses);
+    }
+  });
+  test('a run knows which roads were walked when it began: a win in a second window changes none of its choices', () => {
+    const r = startRun({ ...NOTHING, best: three }, 5, 11, 'medium');
+    assert.deepEqual(r.open, ['easy', 'medium', 'hard']);
+    assert.deepEqual(reload({ ...NOTHING, run: r }).run, r);
+    const offers = Array.from({ length: 60 }, (_, seed) => offerOf({ ...r, seed })).flat();
+    assert.ok(offers.some((id) => keepsake(id).behind === 'hard') && !offers.some((id) => keepsake(id).behind === 'challenge'));
+  });
+  test('the best runs: ten of them, by points, whatever road they were on', () => {
+    let s = NOTHING;
+    for (let i = 1; i <= 14; i++) s = giveUp({ ...s, run: { ...startRun(s, i, i, i % 2 ? 'easy' : 'hard'), bosses: 1, points: (i * 37) % 100, damage: 5, picked: 1 } });
+    assert.equal(s.top.length, 10);
+    assert.deepEqual(s.top.map((t) => t.points), s.top.map((t) => t.points).sort((a, b) => b - a));
+    assert.equal(s.top[0]!.points, 96);
+    assert.deepEqual(reload(s), s);
+    assert.deepEqual(readRuns(JSON.stringify({ ...s, top: [7, null, { bosses: 1 }, { ...s.top[1], level: 'backwards' }, ...s.top] })).top, s.top);
+  });
+  test('the points of a run are those of its fights', () => {
+    const end = won.at(-1)!;
+    const s = withFight(NOTHING, end);
+    assert.ok(s.run!.points >= 150 && s.run!.points === pointsOf(end).all);
+    // Written as other people read them.
+    assert.equal(roadText({ bosses: 23, points: 18531, damage: 9 }, 'endless', ['stone', 'rat', 'stone', 'cat', 'word', 'folk', 'sock'], 'https://x.y'),
+      "Jester's Gambit, the Road (Endless)\n23 bosses, 18,531 points\nWith Whetstone ×2, Cornered Rat, Black Cat, Last Word, Small Folk and 1 more\nhttps://x.y");
+    assert.equal(roadText({ bosses: 0, points: 12, damage: 9 }, 'easy'), "Jester's Gambit, the Road (Easy)\n0 of 6 bosses, 12 points");
+  });
+  test('big numbers stay short, and never say more than there is', () => {
+    assert.deepEqual([0, 999, 1000, 99_999, 100_000, 999_999, 1e6, 1_250_000, 4.29e9, 3e12, 1e15].map(big), ['0', '999', '1,000', '99,999', '100K', '999.9K', '1M', '1.2M', '4.2B', '3T', '1,000T']);
+  });
+  test('the damage counts up keepsake by keepsake, and ends at what the boss lost', () => {
+    assert.deepEqual(sums(20, [{ id: 'purse', hit: 20 }, { id: 'soup', heal: 8 }, { id: 'throne', times: 2 }, { id: 'shell', times: 1.5 }], 126), [20, 40, 40, 80, 126]);
+    assert.deepEqual(sums(20, [], 20), [20]);
+  });
+});
+
 describe('what is saved', () => {
   test('a round that the hourglass has undone counts for no damage', () => {
     let hits = 0;
@@ -237,7 +317,7 @@ describe('what is saved', () => {
       const r = yourMove(f, { type: 'hourglass' });
       assert.ok(r.ok);
       if (scoreOf(f).damage) hits++;
-      assert.deepEqual(scoreOf(r.fight), { bosses: 0, damage: 0 });
+      assert.deepEqual(scoreOf(r.fight), { bosses: 0, points: 0, damage: 0 });
     }
     assert.ok(hits > 10);
   });
@@ -248,7 +328,7 @@ describe('what is saved', () => {
     const broken = (change: Record<string, unknown>) => readRuns(JSON.stringify({ ...saved, run: { ...saved.run, ...change } })).run!;
     assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 'x' }, ...at.run.moves.slice(2)] }), 'Ana').run.moves.length, 2);
     assert.equal(openFight(broken({ moves: [...at.run.moves.slice(0, 2), { at: 0, move: { type: 'play', cardId: 'nothing' } }] }), 'Ana').run.moves.length, 2);
-    assert.deepEqual(broken({ kit: ['purse', 'purse', 'nonsense', 'rat', 'rat', 'heart', 'heart', 7] }).kit, ['purse', 'purse', 'rat', 'heart', 'heart']);
+    assert.deepEqual(broken({ kit: ['purse', 'purse', 'nonsense', 'crown', 'crown', 'heart', 'heart', 7] }).kit, ['purse', 'purse', 'crown', 'heart', 'heart']);
     assert.equal(broken({ life: 1e9, kit: [] }).life, ROAD.life);
     assert.equal(broken({ life: 0 }).life, 1);
     assert.equal(broken({ picked: 99 }).picked, 1);
@@ -258,19 +338,24 @@ describe('what is saved', () => {
     const run = { began: 5, seed: 9, bosses: 4, damage: 300, kit: ['heart', 'purse', 'candle'], picked: 5, life: 120, beads: 2, burnt: true, moves: [{ at: 0, move: { type: 'bid', bid: 1 } }], steps: 7 };
     const old = (more: object = {}) => readRuns(JSON.stringify({ run: { ...run, ...more }, best: { bosses: 10, damage: 2000 }, last: { bosses: 4, damage: 500, began: 3 } }));
     const s = old();
-    assert.deepEqual([s.best, s.last], [{ medium: { bosses: MEDIUM, damage: 2000 } }, { bosses: 4, damage: 500, began: 3, level: 'medium' }]);
-    assert.deepEqual(s.run, { ...run, level: 'medium', burnt: 1, moves: [], steps: 0 });
+    assert.deepEqual([s.best, s.last], [{ medium: { bosses: MEDIUM, points: 0, damage: 2000 } }, { bosses: 4, points: 0, damage: 500, began: 3, level: 'medium' }]);
+    assert.deepEqual(s.run, { ...run, points: 0, level: 'medium', open: [], burnt: 1, moves: [], steps: 0 });
     assert.ok(!choosing(s.run!) && winner(tables(s.run!).at(-1)!));
     // In front of the last of ten: now in front of the last of nine, the same one.
     const last = old({ bosses: 9, picked: 10 }).run!;
     assert.deepEqual([last.bosses, bossOf(last)!.id, choosing(last)], [8, 'wizard', false]);
     assert.deepEqual(readRuns(JSON.stringify(s)), s, 'and written down as it is now');
   });
-  test('bosses count more than damage, and an equal score is no new best', () => {
-    assert.ok(better({ bosses: 3, damage: 10 }, { bosses: 2, damage: 900 }));
-    assert.ok(better({ bosses: 2, damage: 11 }, { bosses: 2, damage: 10 }));
-    assert.ok(!better({ bosses: 2, damage: 10 }, { bosses: 2, damage: 10 }));
-    assert.equal(scoreText({ bosses: 1, damage: 40 }, 'hard'), '1 of 12 bosses, 40 damage');
+  test('bosses count more than points, points more than damage, and an equal score is no new best', () => {
+    const of = (bosses: number, points: number, damage: number) => ({ bosses, points, damage });
+    assert.ok(better(of(3, 10, 0), of(2, 900, 900)));
+    assert.ok(better(of(2, 11, 0), of(2, 10, 90)));
+    assert.ok(better(of(2, 10, 11), of(2, 10, 10)));
+    assert.ok(!better(of(2, 10, 10), of(2, 10, 10)));
+    assert.equal(scoreText(of(1, 1412, 40), 'hard'), '1 of 12 bosses, 1,412 points');
+    assert.equal(scoreText(of(23, 236_812, 40), 'endless'), '23 bosses, 236.8K points');
+    // From before there were points.
+    assert.equal(scoreText(of(1, 0, 40), 'hard'), '1 of 12 bosses, 40 damage');
   });
 });
 

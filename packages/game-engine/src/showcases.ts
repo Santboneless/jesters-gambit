@@ -90,7 +90,7 @@ export const SHOWCASES: readonly Showcase[] = [
       say('One life has to last for all the bosses. But before every fight you choose one of three keepsakes.'),
       say('The War Horn hits harder with every trick you bid. That could be fun.'),
       { take: 'horn', ask: 'Take the War Horn.' },
-      say('Some of them you press yourself. The Spyglass shows you all the cards of one opponent.'),
+      say('Some of them you press yourself. The Spyglass shows you all the cards of one opponent, in every round of another one if you like.'),
       { use: 'spyglass', who: 'boss', ask: 'Press the Spyglass, and then Wanda: a boss is the one to look at.' },
       say('Nothing there beats your trumps. So take them all!', { at: ['boss'], on: true }),
       ...moves(['guest1', { bid: 1 }], ['boss', { bid: 0 }], ['guest2', { bid: 0 }]),

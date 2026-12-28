@@ -14,7 +14,7 @@ const CHECKS = /^\.github\/(workflows|checks)\//;
 const NOT_THE_BROWSER = /^(native|desktop|tools|\.github|(apps|packages)\/[^/]+\/test)\/|^(Dockerfile|\.dockerignore|fly\.toml|render\.yaml|\.editorconfig|\.gitignore|\.gitattributes)$/;
 
 /** What C# and TypeScript share: the rules, the server's messages, and the pages of the web app that native/tools read (choose.test.mjs finds a missing one). */
-const COMPARED = /^(native|packages\/[^/]+\/src|apps\/server\/src)\/|^(package|package-lock)\.json$|^packages\/[^/]+\/package\.json$|^e2e\/server\.ts$|^apps\/web\/src\/(botnames|coverlist|daily|decided|modes|newer|platform|road|sharetext|story|streak|weekly)\.ts$|^apps\/web\/src\/art\/(data|homesigns|modesigns)\.ts$|^apps\/web\/src\/(howto|intro)\.tsx$|^apps\/web\/src\/art\/Pixel(Card)?\.tsx$|^apps\/web\/src\/themes\/clockwork\/(road)?bosses\.ts$/;
+const COMPARED = /^(native|packages\/[^/]+\/src|apps\/server\/src)\/|^(package|package-lock)\.json$|^packages\/[^/]+\/package\.json$|^e2e\/server\.ts$|^apps\/web\/src\/(botnames|coverlist|daily|decided|modes|newer|numbers|platform|road|sharetext|story|streak|weekly)\.ts$|^apps\/web\/src\/art\/(data|homesigns|modesigns)\.ts$|^apps\/web\/src\/(howto|intro)\.tsx$|^apps\/web\/src\/art\/Pixel(Card)?\.tsx$|^apps\/web\/src\/themes\/clockwork\/(road)?bosses\.ts$/;
 
 /**
  * `quick`: types, unit tests, build. `browser`: the short browser tests (@quick) in Chromium. `compare`: C# against TypeScript.

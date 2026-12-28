@@ -48,6 +48,7 @@ import { storage } from './platform.ts';
 import { useKeys } from './keys.ts';
 import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadProgress, record } from './story.ts';
 import { LEVEL_NAME } from './levelname.ts';
+import { big } from './numbers.ts';
 import { Spoken } from './spoken.tsx';
 import { newGameId, useStats } from './stats.ts';
 
@@ -571,13 +572,13 @@ function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'bo
   return (
     <div className={`life ${who} ${share <= 0.3 ? 'low' : ''}`}>
       <span className="life-name">{name}</span>
-      <span className="life-num"><b>{shown}</b> / {max}</span>
+      <span className="life-num"><b>{big(shown)}</b> / {big(max)}</span>
       <span className="life-bar" ref={bar} role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>
         <span className="life-fill" style={{ width: `${share * 100}%` }} />
       </span>
       {(hit > 0 || healed > 0) && (
         <span className="life-hit" key={`h${blow}`} aria-hidden="true" style={{ [who === 'you' ? 'left' : 'right']: `${Math.min(88, Math.max(2, share * 100))}%` }}>
-          {hit > 0 && <b>−{hit}</b>}{healed > 0 && <b className="heal">+{healed}</b>}
+          {hit > 0 && <b>−{big(hit)}</b>}{healed > 0 && <b className="heal">+{big(healed)}</b>}
         </span>
       )}
     </div>

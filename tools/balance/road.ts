@@ -6,20 +6,23 @@
 // counts finds them useful.
 //
 //   node tools/balance/road.ts far [runs] [level] [wise] [0.3-2-1.5]     how far on this road (or on all four): medium, one that knows, one that is wise too
+//   OPEN=1 node tools/balance/road.ts far …                              the same with everything found that waits behind the four roads (D-177)
+//   OPEN=1 node tools/balance/road.ts far [runs] endless wise            how far without an end (D-179)
 //   node tools/balance/road.ts each [runs] [ids]      every keepsake alone, from the start of the medium road, against a run without any
 //   node tools/balance/road.ts more [runs] [ids]      the same with as many of it as there can be
 //   node tools/balance/road.ts pairs [runs]           some pairs that should go together
 //   node tools/balance/road.ts bosses [runs]          who ends the most runs, for how often it is met
-import { DIFFICULTIES, Imagined, KEEPSAKES, ROADS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, howMany, keepsake, lifeWith, mostOf, roadRound, roadView, roundSeed, scoreForRound } from '@wizard/game-engine';
+import { DIFFICULTIES, Imagined, KEEPSAKES, ROADS, ROAD_LEVELS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, howMany, keepsake, lifeWith, mostOf, roadRound, roadView, roundSeed, scoreForRound } from '@wizard/game-engine';
 import type { BossId, BotLevel, KeepsakeId, Persona, PlayerView, RoadLevel, Suit } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, choose, choosing, lengthOf, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run } from '../../apps/web/src/road.ts';
 
 export type Player = { level: BotLevel; knows: boolean; wise?: boolean };
-export type Plan = { player: Player; road?: RoadLevel; /** Carried from the start, and nothing found on the way. */ only?: KeepsakeId[] };
+export type Plan = { player: Player; road?: RoadLevel; /** Carried from the start, and nothing found on the way. */ only?: KeepsakeId[]; /** Everything is found that waits behind the four roads. */ open?: boolean };
 /** What a wise bot thinks they are worth: bosses more than without any (`each`, docs/BALANCE.md §9). The next one of a kind a little less. */
 const TASTE: Partial<Record<KeepsakeId, number>> = {
-  umbrella: 1.1, slippers: 1, coat: 1, purse: 0.8, beads: 0.9, basket: 0.8, hedgehog: 0.7, soup: 0.8, herbs: 0.7, salt: 0.6, cat: 0.6, bear: 0.6, plates: 0.6, magpie: 0.6, heart: 0.6, stone: 0.5, crown: 1.6, steady: 1.5, candle: 1.3, thumb: 1.2, bridge: 1, shell: 1, hourglass: 0.8, fingers: 0.6, vane: 0.6,
+  umbrella: 1.1, slippers: 1, coat: 1, purse: 0.8, beads: 0.9, basket: 0.8, hedgehog: 0.7, soup: 0.8, herbs: 0.7, salt: 0.6, cat: 0.6, bear: 0.6, plates: 0.6, magpie: 0.6, heart: 0.6, stone: 0.5, crown: 1.6, steady: 1.5, candle: 1.3, thumb: 1.2, bridge: 1.1, shell: 1.3, hourglass: 0.8, fingers: 0.6, vane: 0.6,
+  drum: 0.8, acorn: 0.6, boots: 0.4, throne: 1.1, leech: 0.6, shadow: 0.9, star: 0.4, worm: 1.2, feather: 1.4, pack: 1.1, jar: 1, glass: 0.9, paper: 0.9,
 };
 export const taste = (run: Run, id: KeepsakeId) => (TASTE[id] ?? 0.4) * 0.9 ** howMany(run.kit, id);
 
@@ -30,7 +33,7 @@ function extra(f: Fight): NonNullable<Persona['extra']> {
   const awake = f.run.kit.filter((k) => k !== sleeping(f));
   return (bid, won) => {
     const yours = scoreForRound(bid, won);
-    const o = roadRound(awake, { bid, won, bossBid, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: f.game.players.reduce((n, p) => n + (p.id === YOU_ID ? bid : (f.game.bids[p.id] ?? 0)), 0) === f.game.hands[YOU_ID]!.length + f.game.completedTricks.length, yours, doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: b.you, max: b.max.you, beads: b.beads, past: f.rounds.length, missed: f.rounds.length, beaten: f.run.bosses });
+    const o = roadRound(awake, { bid, won, bossBid, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: f.game.players.reduce((n, p) => n + (p.id === YOU_ID ? bid : (f.game.bids[p.id] ?? 0)), 0) === f.game.hands[YOU_ID]!.length + f.game.completedTricks.length, yours, doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: b.you, max: b.max.you, bossMax: b.max.boss, beads: b.beads, past: f.rounds.length, missed: f.rounds.length, beaten: f.run.bosses });
     return o.hit - o.hurt + o.heal - yours;
   };
 }
@@ -87,7 +90,7 @@ export function move(f: Fight, p: Player): RoadMove {
 export function play(plan: Plan, seed: number, look?: (f: Fight) => void) {
   const dice = createRng(roundSeed(seed, 77));
   const road = plan.road ?? 'medium';
-  let run: Run = startRun(NOTHING, 1, seed, road);
+  let run: Run = { ...startRun(NOTHING, 1, seed, road), open: plan.open ? DIFFICULTIES : [] };
   if (plan.only) run = { ...run, kit: plan.only, picked: 99, life: lifeWith(plan.only) };
   let [clicks, rounds, fights] = [0, 0, 0];
   const met: BossId[] = [];
@@ -98,7 +101,7 @@ export function play(plan: Plan, seed: number, look?: (f: Fight) => void) {
       const three = offerOf(run);
       clicks++;
       const best = three.reduce((a, b) => (taste(run, b) > taste(run, a) ? b : a));
-      run = choose(run, run.life < lifeWith(run.kit) * 0.35 && dice() < 0.7 ? 'rest' : plan.player.wise ? best : three[Math.floor(dice() * three.length)]!);
+      run = choose(run, run.life < lifeWith(run.kit, run.bosses) * 0.35 && dice() < 0.7 ? 'rest' : plan.player.wise ? best : three[Math.floor(dice() * three.length)]!);
     }
     let f = openFight(run, 'You');
     fights++;
@@ -123,7 +126,7 @@ export function play(plan: Plan, seed: number, look?: (f: Fight) => void) {
     met.push(bossOf(run)!.id);
     const end = battleOf(f);
     took.push({ rounds: f.rounds.length, lost: end.blows.reduce((n, b) => n + b.toYou, 0) / f.rounds.length, hit: end.blows.reduce((n, b) => n + b.toBoss, 0) / f.rounds.length, max: end.max.you, boss: end.max.boss });
-    if (!s.run) return { bosses: s.last!.bosses, damage: s.last!.damage, clicks, rounds: rounds / fights, all: s.last!.bosses === lengthOf(road), kit: f.run.kit, met, took };
+    if (!s.run) return { bosses: s.last!.bosses, points: s.last!.points, damage: s.last!.damage, clicks, rounds: rounds / fights, all: s.last!.bosses === lengthOf(road), kit: f.run.kit, met, took };
     run = s.run;
   }
 }
@@ -132,30 +135,30 @@ export function many(plan: Plan, runs: number, from = 1) {
   const all = Array.from({ length: runs }, (_, i) => play(plan, from + i));
   const avg = (f: (r: (typeof all)[number]) => number) => all.reduce((a, r) => a + f(r), 0) / runs;
   const whole = all.filter((r) => r.all);
-  return { runs: all, bosses: avg((r) => r.bosses), all: whole.length / runs, clicks: avg((r) => r.clicks), whole: whole.reduce((a, r) => a + r.clicks, 0) / Math.max(1, whole.length), rounds: avg((r) => r.rounds) };
+  return { runs: all, bosses: avg((r) => r.bosses), all: whole.length / runs, points: avg((r) => r.points), clicks: avg((r) => r.clicks), whole: whole.reduce((a, r) => a + r.clicks, 0) / Math.max(1, whole.length), rounds: avg((r) => r.rounds) };
 }
 
 if (process.argv[1]?.endsWith('road.ts')) {
   const what = process.argv[2] ?? 'far';
   const runs = Number(process.argv[3] ?? 100);
   const line = (name: string, r: ReturnType<typeof many>, zero?: number) =>
-    console.log(`| ${name} | ${r.bosses.toFixed(1)}${zero === undefined ? '' : ` (${r.bosses - zero >= 0 ? '+' : ''}${(r.bosses - zero).toFixed(1)})`} | ${Math.round(100 * r.all)} % | ${r.rounds.toFixed(1)} | ${Math.round(r.clicks)} | ${r.whole ? Math.round(r.whole) : '-'} |`);
+    console.log(`| ${name} | ${r.bosses.toFixed(1)}${zero === undefined ? '' : ` (${r.bosses - zero >= 0 ? '+' : ''}${(r.bosses - zero).toFixed(1)})`} | ${Math.round(100 * r.all)} % | ${r.rounds.toFixed(1)} | ${Math.round(r.clicks)} | ${r.whole ? Math.round(r.whole) : '-'} | ${Math.round(r.points)} |`);
   const by: Record<string, Player> = {
     'medium': { level: 'medium', knows: false }, 'medium, knows': { level: 'medium', knows: true }, 'medium, knows and is wise': { level: 'medium', knows: true, wise: true }, 'hard': { level: 'hard', knows: false },
   };
-  const top = () => console.log('| Who | Bosses | Whole road | Rounds a fight | Clicks | Clicks, whole road |\n|---|---|---|---|---|---|');
+  const top = () => console.log('| Who | Bosses | Whole road | Rounds a fight | Clicks | Clicks, whole road | Points |\n|---|---|---|---|---|---|---|');
   if (what === 'far') {
     // To try another strength of the first and of the last boss, and how hard that one hits.
     const [from, to, might] = (process.argv[6] ?? '').split('-').map(Number);
     if (from && to && might) Object.assign(ROADS[process.argv[4] as RoadLevel], { from, to, might });
-    for (const road of process.argv[4] ? [process.argv[4] as RoadLevel] : DIFFICULTIES) {
+    for (const road of process.argv[4] ? [process.argv[4] as RoadLevel] : ROAD_LEVELS.slice(0, 4)) {
       console.log(`\n${road}, ${lengthOf(road)} bosses`);
       top();
       for (const [name, player] of Object.entries(by)) {
         if (process.argv[5] && !name.endsWith(process.argv[5])) continue;
-        const r = many({ player, road }, runs);
+        const r = many({ player, road, open: !!process.env['OPEN'] }, runs);
         line(name, r);
-        console.log(`  at least 1, 2, 3 …: ${Array.from({ length: lengthOf(road) }, (_, i) => `${Math.round((100 * r.runs.filter((x) => x.bosses > i).length) / runs)}`).join(' ')} %`);
+        console.log(`  at least 1, 2, 3 …: ${Array.from({ length: Math.min(lengthOf(road), Math.max(...r.runs.map((x) => x.bosses)) + 1) }, (_, i) => `${Math.round((100 * r.runs.filter((x) => x.bosses > i).length) / runs)}`).join(' ')} %`);
       }
     }
   } else if (what === 'bosses') {

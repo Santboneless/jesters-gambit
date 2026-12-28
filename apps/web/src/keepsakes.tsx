@@ -41,10 +41,12 @@ export const tipOf = (k: Keepsake, many = 1, now?: string): RuleTip => ({
 
 /** What stands at its lower corner: how long the string is, how many candles are left, and who sleeps. `off`: it does nothing now. `says`: the same in words. */
 export type Marks = Partial<Record<KeepsakeId, { mark: string; says: string; off?: boolean }>>;
-export function marksOf(kit: Kit, { beads, burnt }: { beads: number; burnt: number }, asleep: KeepsakeId | null = null): Marks {
+export function marksOf(kit: Kit, { beads, burnt, ashes = 0 }: { beads: number; burnt: number; /** Feathers burnt in this fight. */ ashes?: number }, asleep: KeepsakeId | null = null, /** This round counts for the thunder. */ thunder = false): Marks {
   const candles = howMany(kit, 'candle') - burnt;
   return {
-    ...(beads ? { beads: { mark: String(beads), says: `${beads} on the string` } } : {}),
+    ...(beads ? { beads: { mark: String(beads), says: `${beads} on the string` }, drum: { mark: String(beads), says: `${beads} ${beads === 1 ? 'bid' : 'bids'} in a row` } } : {}),
+    ...(ashes ? { feather: { mark: 'ash', says: 'burnt in this fight', off: true } } : {}),
+    ...(thunder ? { jar: { mark: 'now!', says: 'thunder in this round' } } : {}),
     ...(burnt ? { candle: candles ? { mark: `${candles} left`, says: `${candles} left` } : { mark: 'out', says: 'burnt down', off: true } } : {}),
     ...(asleep ? { [asleep]: { mark: 'zzz', says: 'does nothing in this round', off: true } } : {}),
   };

@@ -1,6 +1,6 @@
 /* The keepsakes' pictures (art/thing.tsx) and what their words look like, wherever they stand (D-160). */
 .thing { display: block; width: 44px; height: 44px; flex: none; }
-:is(.offer, .keep, .power, .thing-tip, .ask, .deeds li, .carry-list li, .all-finds li) {
+:is(.offer, .keep, .power, .thing-tip, .ask, .deeds li, .carry-list li, .all-finds li, .found li) {
   --kind: #8a5a12; --deep: #4a3020;
   &.blade { --kind: #a3261d; --deep: #5a1f24; --wall: #34141f; }
   &.shield { --kind: #1f5aa8; --deep: #21406b; --wall: #16253f; }

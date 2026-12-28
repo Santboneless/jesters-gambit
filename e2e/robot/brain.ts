@@ -90,8 +90,8 @@ export class Walk {
     if (at === 'meet') return { do: 'fight' };
     if (at === 'choose') {
       const three = offerOf(run);
-      const hurt = lifeWith(run.kit) - run.life;
-      if (run.bosses && hurt && dice() < (run.life < lifeWith(run.kit) * 0.35 ? 0.7 : 0.04)) return { do: 'take', what: 'rest' };
+      const hurt = lifeWith(run.kit, run.bosses) - run.life;
+      if (run.bosses && hurt && dice() < (run.life < lifeWith(run.kit, run.bosses) * 0.35 ? 0.7 : 0.04)) return { do: 'take', what: 'rest' };
       return { do: 'take', what: this.style === 'well' && dice() < 0.8 ? three.reduce((a, b) => (taste(run, b) > taste(run, a) ? b : a)) : any(three) };
     }
     const f = this.fight!;
@@ -226,10 +226,10 @@ export function expected(w: Walk): Looks {
   const { run, best } = w.saved;
   if (place === 'start') return { place, best: (['easy', 'medium', 'hard', 'challenge'] as const).map((d) => (best[d] ? scoreText(best[d], d) : '')) };
   if (place === 'choose') {
-    const rest = Math.min(50, lifeWith(run!.kit) - run!.life);
-    return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit)} life`, beaten: run!.bosses, bosses: lengthOf(run!.level), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
+    const rest = Math.min(50, lifeWith(run!.kit, run!.bosses) - run!.life);
+    return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)} life`, beaten: run!.bosses, bosses: lengthOf(run!.level), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
   }
-  if (place === 'meet') return { place, life: `${run!.life} of ${lifeWith(run!.kit)}, ${bossOf(run!)!.life.boss}`, beaten: run!.bosses, bosses: lengthOf(run!.level), keeps: keeps(run!, run!, null, false) };
+  if (place === 'meet') return { place, life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)}, ${bossOf(run!)!.life.boss}`, beaten: run!.bosses, bosses: lengthOf(run!.level), keeps: keeps(run!, run!, null, false) };
 
   const f = w.fight!;
   const { game } = f;
