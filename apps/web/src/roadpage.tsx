@@ -409,7 +409,7 @@ function Way({ run }: { run: Run }) {
 function LifeLine({ run }: { run: Run }) {
   const max = lifeWith(run.kit, run.bosses);
   return (
-    <p className="life-line">{run.level === 'endless' && <span className="nth">Boss {run.bosses + 1}</span>}<b>{big(run.life)}</b> of {big(max)} life<span className="life-line-bar" aria-hidden="true"><span style={{ width: `${(100 * run.life) / max}%` }} /></span></p>
+    <p className="life-line">{run.level === 'endless' && <><span className="nth">Boss {run.bosses + 1}</span>{' '}</>}<b>{big(run.life)}</b> of {big(max)} life<span className="life-line-bar" aria-hidden="true"><span style={{ width: `${(100 * run.life) / max}%` }} /></span></p>
   );
 }
 function Head({ run, note }: { run: Run; note: string | null }) {
