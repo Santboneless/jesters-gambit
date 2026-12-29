@@ -43,6 +43,15 @@ public sealed class RoadPlay {
         RoadWay.Go(app);
     }
 
+    /// <summary>What the last round did, line by line: your keepsakes, and what the boss itself did to your blow comes last.</summary>
+    public Gain[] Gains() {
+        static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
+        static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
+        var (_, _, _, _, did, _, own) = At.LastRound();
+        return [.. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0)), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..]))];
+    }
+    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou); }
+
     // ---- words ----------------------------------------------------------------------------------------
     /// <summary>What starting over means.</summary>
     public string Ending => RoadWay.Ending(saved.Run is { } r && At.Battle.Won is not null ? r.Score : At.Score, At.Run.Level);
@@ -107,6 +116,8 @@ public sealed partial class Table {
     string? asks;
     /// <summary>From one you can use to the next.</summary>
     string? PowerKey() { string[] all = [.. road!.At.Run.Kit.Distinct().Where(Keeps.IsPower).Where(road.At.CanUse).Select(id => $"power:{id}")]; return all.Length == 0 ? null : all[(Array.IndexOf(all, ui.Focus) + 1) % all.Length]; }
+    /// <summary>Where each of them lies, for those that fly from there.</summary>
+    readonly Dictionary<string, Box> bag = [];
     void Bag() {
         if (road is null) return;
         var f = road.At;
@@ -127,7 +138,9 @@ public sealed partial class Table {
             var id = $"keep:{still[i]}";
             ui.Hit(id, b);
             bool lit = ui.Hover(id) || ui.Marked(id);
-            Keeps.Tile(d, still[i], b, many, mark, off, lit);
+            var (up, z) = fight!.Hop(still[i]);
+            using (d.With(1, z, b.Cx, b.Cy)) Keeps.Tile(d, still[i], b with { Y = b.Y - up }, many, mark, off, lit);
+            bag[still[i]] = b;
             ui.Mark(id, b);
             if (lit) shown = (Road.Of(still[i], many), b);
         }
@@ -140,6 +153,7 @@ public sealed partial class Table {
             bool can = f.CanUse(k.Id) && !Sending && !Holding && !Announcing;
             var b = new Box(d.W - 30 - wide - i % 2 * (wide + 8), floor - high - i / 2 * (high + 8), wide, high);
             var id = $"power:{k.Id}";
+            bag[k.Id] = b;
             bool lit = ui.Hover(id) || ui.Marked(id), hit = ui.Hit(id, b);
             using (d.With(can ? 1 : left > 0 ? .72f : .5f)) {
                 d.Sheet(b, can ? lit ? "#fff6dd" : Light : "#d9c79c", 3, can ? 4 : 0);
@@ -247,20 +261,16 @@ public sealed partial class Table {
         bool undone = last.After == Afterwards.Undone;
         var coin = all.FirstOrDefault(x => x.After is Afterwards.Double or Afterwards.Nothing);
         var (toBoss, toYou, mended, healed, did, fierce, own) = road.At.LastRound();
-        // Each with what it did; what the boss itself did to your blow comes last.
-        static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
-        static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
-        Gain[] parts = [.. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x))), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x)))];
+        var parts = road.Gains();
         float y0 = y;
-        var (sum, came) = fight.Count.Count(first.Base, parts, toBoss, to is not null);
         if (to is not null) {
-            var rest = new List<(string, string, Color, bool)> { (toYou > 0 ? $"−{Numbers.Big(toYou)}" : "0", "you", toYou > 0 ? Red : Ink, false) };
-            if (mended > 0) rest.Add(($"+{mended}", "life", Green, false));
-            if (healed > 0) rest.Add(($"+{healed}", $"drained by {boss.Name}", Red, false));
-            if (!undone && first.Rose) rest.Add(($"{boss.Name} rises again!", "", Red, true));
-            fight.Count.Line(d, cx, y + 20, boss.Name, sum, came, parts, toBoss, rest);
+            var rest = new List<(string, string, Color)> { (toYou > 0 ? $"−{Numbers.Big(toYou)}" : "0", "you", toYou > 0 ? Red : Ink) };
+            if (mended > 0) rest.Add(($"+{mended}", "life", Green));
+            if (healed > 0) rest.Add(($"+{healed}", $"drained by {boss.Name}", Red));
+            if (!undone && first.Rose) rest.Add(($"{boss.Name} rises again!", "", Red));
+            Blow.Line(d, cx, y + 16, boss.Name, toBoss, rest);
         }
-        y += 44;
+        y += 38;
         void Line(string text, float size, Color c) { if (to is not null) d.Text(text, cx, y + size * .6f, d.Fit(text, w == 0 ? 700 : w, size), c, .5f); y += size * 1.3f; }
         if (!undone) {
             var said = new List<string>();
@@ -289,13 +299,11 @@ public sealed partial class Table {
                 float at = cx - (line.Sum(x => x.W) - 14) / 2;
                 if (to is not null) foreach (var (i, wide) in line) {
                     var p = parts[i];
-                    var place = new Box(at, y + 3, wide - 14 - d.Width(After(i), 18), tile);
-                    var (up, z) = fight.Count.Place(i, place);
-                    using (d.With(i < came ? 1f : .25f, z, place.Cx, place.Cy)) {
-                        float top = y + 3 - up, mid = top + tile / 2, says = d.Width(p.Says, 18);
+                    {
+                        float top = y + 3, mid = top + tile / 2, says = d.Width(p.Says, 18);
                         if (p.Id is { } id) Keeps.Tile(d, id, new(at, top, tile, tile)); else { d.Fill(new(at, top, tile, tile), Ink); d.Portrait(Story.CardOf(boss), new(at + 1.5f, top + 1.5f, tile - 3, tile - 3)); }
                         if (p.Times > 0) { Blow.Tag(d, new(at + tile + 2, top + 2, says + 10, tile - 4), p.Says); says += 8; }
-                        else d.Text(p.Says, at + tile + 6, mid, 18, p.Hit < 0 || i < did.Length && did[i].Hurt > 0 ? Red : Green);
+                        else d.Text(p.Says, at + tile + 6, mid, 18, p.Hit < 0 || p.Bad ? Red : Green);
                         if (After(i) is { Length: > 0 } more) d.Text(more, at + tile + 8 + says, mid, 18, Ink);
                     }
                     at += wide;
@@ -313,7 +321,7 @@ public sealed partial class Table {
                 if (to is not null) {
                     var more = stars < 3 ? $"{(stars > 0 ? "The next star" : "The first star")}: {Numbers.Big(Road.StarsAt(level)[stars])} points" : "";
                     float room1 = more == "" ? 0 : d.Width(more, 17) + 18;
-                    app.Stars(cx - room1 / 2, y + 16, stars, 34, now - scoresAt - 500);
+                    app.Stars(cx - room1 / 2, y + 16, stars, 34, now - ResultsAt - 500);
                     d.Text(more, cx - room1 / 2 + 74, y + 17, 17, Muted);
                 }
                 y += 38;

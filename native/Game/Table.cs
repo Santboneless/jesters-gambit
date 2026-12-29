@@ -228,7 +228,10 @@ public sealed partial class Table : IScreen {
         Receive();
         Prepare();
         Bots(ms);
+        bool made = fight is { Making: true };
         fight?.Update(this);
+        // (How a battle ends is heard when its last blow has landed.)
+        if (made && fight is { Making: false, Over: true } && g.Phase != Phase.Duel) app.Sound.Play(fight.Won ? "game-over" : "round-bad");
         if (tutor is not null) { HoldTrick(); tutor.Update(this, ms); }
         goal = Goal();
         counter?.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
@@ -257,7 +260,7 @@ public sealed partial class Table : IScreen {
         Trick();
         StakeWord();
         if (!results) { Hand(); Bag(); }
-        if (tutor is null && !results) Panel(ms);
+        if (tutor is null && !results && fight is not { Making: true }) Panel(ms);
         if (tutor is not null && !results) Coach(ms);
         Reveal();
         Herald();
@@ -269,6 +272,7 @@ public sealed partial class Table : IScreen {
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         TopBar();
         fight?.Bar(this);
+        fight?.Show(id => bag.TryGetValue(id, out var b) ? b : null);
         app.Particles.Show(false);
         Popup();
         PowerAsk();
@@ -280,14 +284,16 @@ public sealed partial class Table : IScreen {
         act?.Invoke();
     }
     Action? then;
-    /// <summary>The round is over and its last trick has gone: time for the results.</summary>
-    public bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding;
+    /// <summary>The round is over, its last trick has gone, and in a battle its blow has landed: time for the results.</summary>
+    public bool Results => (g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel || Over) && !Holding && fight is not { Making: true };
+    /// <summary>Since when they are there.</summary>
+    double ResultsAt => Math.Max(scoresAt, fight?.ToldAt ?? -1e9);
 
     /// <summary>The points of a round come in: a jingle, and coins or smoke over every shield.</summary>
     void Scored() {
         var last = g.History[^1];
         bool good = last.Delta[me] >= 0;
-        app.Sound.Play(Over && g.Phase != Phase.Duel ? fight is { Won: false } ? "round-bad" : "game-over" : good ? "round-good" : "round-bad");
+        app.Sound.Play(Over && g.Phase != Phase.Duel && fight is not { Making: true } ? fight is { Won: false } ? "round-bad" : "game-over" : good ? "round-good" : "round-bad");
         app.Sound.Play(good ? "score-up" : "score-down", 250);
         if (good) app.Sound.Play("coins", 400);
         for (int k = 0; k < g.Seats; k++) {
@@ -302,6 +308,7 @@ public sealed partial class Table : IScreen {
     /// <summary>A hard blow in a fight.</summary>
     public void Quake() => (shakeAt, strong) = (now, true);
     void Shake() {
+        if (fight is { Making: true } && app.Prefs.Shake) (d.Dx, d.Dy) = fight.Nudge;
         double t = (now - shakeAt) / (strong ? 520 : 380);
         if (app.Calm || !app.Prefs.Shake || t is < 0 or > 1) return;
         float k = (float)(1 - t) * (strong ? 9 : 5);

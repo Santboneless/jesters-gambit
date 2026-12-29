@@ -7,7 +7,7 @@ import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, boss
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { big } from '../src/numbers.ts';
-import { sums, timing } from '../src/roadsum.ts';
+import { blowMs, plainBlow, sums, timing } from '../src/roadsum.ts';
 import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
@@ -303,12 +303,16 @@ describe('the endless road and what a walked road opens', () => {
   test('big numbers stay short, and never say more than there is', () => {
     assert.deepEqual([0, 999, 1000, 99_999, 100_000, 999_999, 1e6, 1_250_000, 4.29e9, 3e12, 1e15].map(big), ['0', '999', '1,000', '99,999', '100K', '999.9K', '1M', '1.2M', '4.2B', '3T', '1,000T']);
   });
-  test('the blow is counted in time: a × has longer than what is added, and nobody waits for more than four seconds', () => {
-    const [add, times] = [{ hit: 5 }, { times: 2 }];
-    assert.deepEqual(timing([], 0), { counts: [], goes: 640, lands: 640 });
-    const { counts, goes, lands } = timing([add, add, times, times], 80);
-    assert.ok(counts[3]! - counts[2]! > 2 * (counts[1]! - counts[0]!) && goes > counts[3]! && lands > goes);
-    for (const n of [1, 5, 40]) assert.ok(timing([...Array(n).fill(add), ...Array(n).fill(times)], 1e6).lands < 4500);
+  test('the blow is made in time: a × has longer than what is added, what doesn\'t count takes none, and nobody waits longer than five seconds', () => {
+    const [add, times, heal] = [{ hit: 5 }, { times: 2 }, { heal: 8 }];
+    const none = timing({ parts: [] });
+    assert.deepEqual([none.at, none.goes < none.lands, none.lands < none.ends, none.ends < 2200], [[], true, true, true]);
+    const { at, goes } = timing({ parts: [add, add, heal, times, times] });
+    assert.ok(at.length === 4 && at[3]! - at[2]! > 2 * (at[1]! - at[0]!) && goes > at[3]!);
+    assert.deepEqual(timing({ parts: [heal, heal, heal] }), none);
+    for (const n of [1, 5, 40]) assert.ok(timing({ parts: [...Array(n).fill(add), ...Array(n).fill(times)] }).ends < 5300);
+    assert.deepEqual([blowMs(null), blowMs(plainBlow({ toBoss: 0, toYou: 0 }))], [0, 0]);
+    assert.equal(blowMs(plainBlow({ toBoss: 0, toYou: 9 })), none.ends);
   });
   test('stars are for points alone: a harder road wants more of them, and the end of a road is worth about two', () => {
     for (const level of ROAD_LEVELS) {
@@ -319,8 +323,10 @@ describe('the endless road and what a walked road opens', () => {
     assert.match(roadText({ bosses: 9, points: 3400, damage: 9 }, 'medium'), /3,400 points ★★☆$/);
   });
   test('the damage counts up keepsake by keepsake, and ends at what the boss lost', () => {
-    assert.deepEqual(sums(20, [{ id: 'purse', hit: 20 }, { id: 'soup', heal: 8 }, { id: 'throne', times: 2 }, { id: 'shell', times: 1.5 }], 126), [20, 40, 40, 80, 126]);
-    assert.deepEqual(sums(20, [], 20), [20]);
+    assert.deepEqual(sums({ base: 20, parts: [{ id: 'purse', hit: 20 }, { id: 'soup', heal: 8 }, { id: 'throne', times: 2 }, { id: 'shell', times: 1.5 }], total: 126 }), [20, 40, 80, 126]);
+    assert.deepEqual(sums({ base: 20, parts: [], total: 20 }), [20]);
+    // Everything that multiplies is one factor, as in the rules: 30 × 1.15 × 3 ends at 103, and not at 35 × 3 = 105.
+    assert.deepEqual(sums({ base: 30, parts: [{ times: 1.15 }, { times: 3 }, { hit: 10 }], total: 113 }), [30, 35, 103, 113]);
   });
 });
 

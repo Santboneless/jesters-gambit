@@ -1,135 +1,133 @@
-// The blow at the end of a round (blow.tsx and roadsum.ts, D-181): the number grows by what your keepsakes add, every × flies
-// into it and shakes it a little harder than the one before, and then it flies up to the boss. The life bars wait for it (Fight.cs).
+// The blow at the end of a round, on the table and before the results (blow.tsx and roadsum.ts, D-183), so that nothing gives away
+// how it ends: your damage stands in the middle; every keepsake that has something to do with it hops in your bag and flies into
+// the number, each × harder than the one before; then the number flies to the boss, and in the same moment his to you (Fight.cs).
 namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
-/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it.</summary>
-public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "");
+/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it. `Says`: "×1.5"; `Bad`: it hurts you.</summary>
+public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "", string Name = "", bool Bad = false) {
+    /// <summary>It changes the number. Everything else (what protects, heals or hurts you) goes to your life in the moment of the blow.</summary>
+    public bool Counts => Hit != 0 || Times > 0;
+}
+/// <summary>A round: what your bid was worth, what came to it, and what both lose in the end.</summary>
+public sealed record RoundBlow(long From, Gain[] Parts, long Total, int Hurt);
 
-public sealed class Blow(App app) {
-    /// <summary>The number stands alone for so long; what is added comes this fast, and every × has its moment. Then it hangs in the air, and flies.</summary>
-    const double First = 640, Hang = 280, Strike = 210, Flight = 190;
-    /// <summary>When each part counts, when the number sets off, and when it lands (ms after the results came).</summary>
-    public static (double[] Counts, double Goes, double Lands) Timing(Gain[] parts, long total) {
-        int many = parts.Count(p => p.Times > 0);
-        double times = Math.Min(430, 2300.0 / Math.Max(1, many)), adds = Math.Min(150, 900.0 / Math.Max(1, parts.Length - many)), at = First;
-        var counts = new double[parts.Length];
-        for (int i = 0; i < parts.Length; i++) { if (i > 0 || parts[i].Times > 0) at += parts[i].Times > 0 ? times : adds; counts[i] = at; }
-        double goes = at + (total > 0 ? Hang : 0);
-        return (counts, goes, goes + (total > 0 ? Strike : 0));
+public sealed class Blow(App app, RoundBlow blow) {
+    /// <summary>The number stands alone for so long; what is added comes this fast, and every × has its moment. Then it hangs in the air, both blows fly, and everybody sees what they did.</summary>
+    const double First = 560, Hang = 220, Strike = 240, Flight = 230, Settle = 950, Rises = 1100;
+    readonly record struct Plan(double[] At, double Goes, double Lands, double Ends);
+    /// <summary>When each part counts (those that do), when both blows set off, when they land, and when the results come (ms).</summary>
+    static Plan Timing(Gain[] parts) {
+        Gain[] real = [.. parts.Where(p => p.Counts)];
+        int many = real.Count(p => p.Times > 0);
+        double times = Math.Min(430, 2300.0 / Math.Max(1, many)), adds = Math.Min(150, 900.0 / Math.Max(1, real.Length - many)), now = First;
+        var at = new double[real.Length];
+        for (int i = 0; i < at.Length; i++) { if (i > 0 || real[i].Times > 0) now += real[i].Times > 0 ? times : adds; at[i] = now; }
+        double goes = now + Hang;
+        return new(at, goes, goes + Strike, goes + Strike + Settle);
     }
+    /// <summary>The results come so much later than without a blow (ms).</summary>
+    public static double Ms(RoundBlow b) => b.Total + b.Hurt > 0 ? Timing(b.Parts).Ends : 0;
 
-    /// <summary>Since when it is counted (before that it waits for the results), and how far that was in the frame before.</summary>
-    double began = -1, was;
-    bool done = true;
-    long from, total;
-    Gain[] parts = [];
-    (double[] Counts, double Goes, double Lands) plan = ([], 0, 0);
-    /// <summary>Where the number and the parts stand on the screen just now.</summary>
-    Box number;
-    Box[] places = [];
-    /// <summary>The last × that struck, and which one it was.</summary>
-    double struck = -1e9;
+    readonly Plan plan = Timing(blow.Parts);
+    readonly Gain[] real = [.. blow.Parts.Where(p => p.Counts)];
+    readonly double began = app.Ui.Now;
+    double was = -1, struck = -1e9;
     int strikes;
-
-    /// <summary>A round is over: what it did is still to be counted.</summary>
-    public void Due() => (began, was, done, strikes) = (-1, -1, false, 0);
-    public bool Counting => !done;
-    public bool Begun => began >= 0;
-    public void Land() => done = true;
-    public bool Lands(double now) => began >= 0 && now - began >= plan.Lands;
-
-    /// <summary>What it stands at, and how many of the parts are in it. `drawn`: the results are really on the screen, so it begins.</summary>
-    public (long Sum, int Came) Count(long from, Gain[] parts, long total, bool drawn) {
-        double now = app.Ui.Now;
-        if (done) return (total, parts.Length);
-        if (began < 0) {
-            if (!drawn) return (from, 0);
-            (began, this.from, this.parts, this.total, plan, places) = (now, from, parts, total, Timing(parts, total), new Box[parts.Length]);
+    double T => app.Ui.Now - began;
+    public bool Landed => T >= plan.Lands;
+    /// <summary>`rises`: the results wait until his second life covers the table.</summary>
+    public bool Over(bool rises) => T >= plan.Ends + (rises ? Rises : 0);
+    int Came => plan.At.Count(at => T >= at);
+    long Sum(int came) {
+        double sum = blow.From, by = 1; // everything that multiplies becomes one factor first, as in the rules
+        foreach (var p in real.Take(came)) {
+            if (p.Hit != 0) (sum, by) = (Math.Max(0, Math.Floor(sum * by + .5) + p.Hit), 1);
+            if (p.Times > 0) by *= p.Times;
         }
-        double t = now - began;
-        int came = plan.Counts.Count(at => t >= at);
-        double sum = from;
-        for (int i = 0; i < came && i < parts.Length; i++) sum = Math.Max(0, Math.Floor((sum + parts[i].Hit) * (parts[i].Times > 0 ? parts[i].Times : 1) + .5));
-        return (parts.Length > 0 && came == parts.Length ? total : (long)sum, came);
+        return came > 0 && came == real.Length ? blow.Total : (long)Math.Floor(sum * by + .5);
     }
-    static int Heat(Gain[] parts, int came) => Math.Min(4, parts.Take(came).Count(p => p.Times > 0));
-    static readonly Color[] hot = [Ink, "#a8480f", "#c4330f", "#b3131c", "#8f0d2c"];
-    /// <summary>Its sounds, sparks and strokes, once a frame.</summary>
-    public void Tick() {
-        if (done || began < 0) return;
-        double now = app.Ui.Now, t = now - began;
-        for (int i = 0; i < parts.Length; i++) {
-            if (was >= plan.Counts[i] || t < plan.Counts[i]) continue;
-            if (parts[i].Times > 0) {
-                (struck, strikes) = (now, strikes + 1);
-                app.Sound.Play("times", 0, Math.Min(1, .7 + .08 * strikes), Math.Pow(2, Math.Min(12, 2 * (strikes - 1)) / 12.0));
-                app.Particles.Embers(number, strikes);
-            } else if (parts[i].Hit != 0) { app.Sound.Play("chip", 0, .35); struck = now - 1e6; }
-        }
-        was = t;
-    }
-    /// <summary>The results shake a little with every × but the first.</summary>
+
+    static readonly Color[] hot = ["#fff2cf", "#ffd95e", "#ffb13b", "#ff7d2e", "#ff4a2e"];
+    const float Big = 88;
+    static float Cx(Draw d) => d.W / 2;
+    static float Cy(Draw d) => (152 + d.H) / 2 - 24;
+
+    /// <summary>The table shakes a little with every × but the first.</summary>
     public (float X, float Y) Nudge {
         get {
             double t = (app.Ui.Now - struck) / 240;
-            if (done || strikes < 2 || t is < 0 or > 1) return (0, 0);
+            if (strikes < 2 || t is < 0 or > 1) return (0, 0);
             float far = Math.Min(7, 1.5f * strikes) * (float)(1 - t) * MathF.Sin((float)t * 16);
             return (far, far * .6f);
         }
     }
-    /// <summary>What the round did, in a line: the number, large, and then the rest. `Later`: isn't told before it lands; it has its room.</summary>
-    public void Line(Draw d, float cx, float y, string boss, long sum, int came, Gain[] parts, long total, IReadOnlyList<(string N, string Who, Color C, bool Later)> rest) {
-        const float big = 40, size = 22;
-        string all = total > 0 ? $"−{Numbers.Big(total)}" : "0", now = sum > 0 ? $"−{Numbers.Big(sum)}" : "0";
-        float room = Math.Max(d.Width(all, big), d.Width(now, big)), wide = room + 8 + d.Width(boss, size) + rest.Sum(x => 22 + d.Width($"{x.N} {x.Who}", size)), at = cx - wide / 2;
-        number = new(at, y - big / 2, room, big);
-        int heat = Heat(parts, came);
-        // It swells and falls back with every ×: only as a picture, nothing around it moves.
-        double t = (app.Ui.Now - struck) / 300;
-        float z = !done && t is >= 0 and < 1 ? 1 + Math.Min(.75f, .3f + .09f * strikes) * MathF.Sin(MathF.PI * MathF.Sqrt((float)t)) : 1;
-        using (d.With(1, z, at + room * .6f, y)) {
-            if (heat > 1) d.Text(now, at + room, y + 2, big, "#ffd95e", 1);
-            d.Text(now, at + room, y, big, heat > 0 ? hot[heat] : done && total > 0 ? Green : Ink, 1);
+    /// <summary>How far a keepsake is out of its place in the bag just now: it hops when it sets off.</summary>
+    public (float Up, float Z) Hop(string id) {
+        for (int i = 0, k = 0; i < blow.Parts.Length; i++) {
+            var p = blow.Parts[i];
+            double at = p.Counts ? plan.At[k++] - Flight : plan.Goes;
+            float t = (float)((T - at) / 380);
+            if (p.Id != id || t is < 0 or > 1) continue;
+            float up = MathF.Sin(MathF.PI * MathF.Min(1, t * 1.35f));
+            return (12 * up, 1 + (p.Times > 0 ? .35f : .18f) * up);
         }
-        at += room + 8;
-        at += d.Text(boss, at, y + 3, size, Ink) + 22;
-        foreach (var (n, who, c, later) in rest) {
-            if (later && !done) { at += d.Width($"{n} {who}", size) + 22; continue; }
-            at += d.Text(n + " ", at, y + 3, size, c);
-            at += d.Text(who, at, y + 3, size, Ink) + 22;
+        return (0, 1);
+    }
+
+    /// <summary>The number in the middle, and what is in the air. `home`: where a keepsake lies; without one, the boss's face.</summary>
+    public void Show(Draw d, Func<string, Box?> home, Box face, Box you) {
+        double t = T;
+        // Its sounds, sparks and strokes, once each.
+        var number = Box.Mid(Cx(d), Cy(d), d.Width($"{Numbers.Big(Sum(Came))}", Big), Big);
+        for (int i = 0; i < real.Length; i++) {
+            if (was >= plan.At[i] || t < plan.At[i]) continue;
+            if (real[i].Times > 0) {
+                (struck, strikes) = (app.Ui.Now, strikes + 1);
+                app.Sound.Play("times", 0, Math.Min(1, .7 + .08 * strikes), Math.Pow(2, Math.Min(12, 2 * (strikes - 1)) / 12.0));
+                app.Particles.Embers(number, strikes);
+            } else { app.Sound.Play("chip", 0, .4); }
         }
-    }
-    /// <summary>Where this part stands, so that it can fly from there; and how far it is out of its place just now: it hops when its turn has come.</summary>
-    public (float Up, float Z) Place(int i, Box b) {
-        if (done || began < 0 || i >= places.Length) return (0, 1);
-        places[i] = b;
-        double t = (app.Ui.Now - began - plan.Counts[i]) / (parts[i].Times > 0 ? 420 : 200);
-        if (t is < 0 or > 1) return (0, 1);
-        float k = MathF.Sin(MathF.PI * (float)Math.Min(1, t * 1.4));
-        return parts[i].Times > 0 ? (9 * k, 1 + .22f * k) : (4 * k, 1);
-    }
-    /// <summary>What is in the air: a keepsake with its ×, or in the end the number, on its way to the boss's face.</summary>
-    public void Fly(Draw d, Box face) {
-        if (done || began < 0) return;
-        double t = app.Ui.Now - began;
-        for (int i = 0; i < parts.Length; i++) {
-            float k = (float)((t - plan.Counts[i] + Flight) / Flight);
-            if (k is < 0 or >= 1 || parts[i] is { Hit: 0, Times: <= 0 } || places[i].W == 0) continue;
-            var (p, q) = (places[i], parts[i]);
-            float e = k * k, x = p.Cx + (number.Cx - p.Cx) * e, y = p.Cy + (number.Cy - p.Cy) * e - (q.Times > 0 ? 26 : 10) * 4 * k * (1 - k);
-            if (q.Times > 0) {
-                float w = d.Width(q.Says, 18) + 10, left = x - (w + 32) / 2;
-                if (q.Id is { } id) Keeps.Tile(d, id, new(left, y - 15, 30, 30));
-                Tag(d, new(left + 32, y - 13, w, 26), q.Says);
-            } else d.Outlined(q.Says, x, y, 20, "#ffd95e", Ink, 2);
+        was = t;
+        int came = Came;
+        if (t < plan.Goes) {
+            float a = (float)Math.Clamp(t / 160, 0, 1);
+            using var _ = d.With(a);
+            for (int i = 0; i < 3; i++) d.Glow(Cx(d), Cy(d) - 10, 330 - 60 * i, 165 - 30 * i, new Color(12, 8, 18, 120));
+            d.Outlined(came > 0 ? real[came - 1].Name : "Your damage", Cx(d), Cy(d) - 62, 24, hot[0], Ink, 2);
+            double since = came > 0 && real[came - 1].Times > 0 ? (app.Ui.Now - struck) / 300 : t / 300;
+            float much = came > 0 ? Math.Min(.6f, .24f + .07f * strikes) : .3f, z = since is >= 0 and < 1 ? 1 + much * MathF.Sin(MathF.PI * MathF.Sqrt((float)since)) : 1;
+            d.Outlined(Numbers.Big(Sum(came)), Cx(d), Cy(d), Big * z, hot[Math.Min(4, real.Take(came).Count(p => p.Times > 0))], Ink, 4);
+        }
+        for (int i = 0, k = 0; i < blow.Parts.Length; i++) {
+            var p = blow.Parts[i];
+            double sets = p.Counts ? plan.At[k++] - Flight : plan.Goes, takes = p.Counts ? Flight : Strike;
+            float f = (float)((t - sets) / takes);
+            if (f is < 0 or >= 1 || (p.Id is { } id ? home(id) : face) is not { } from) continue;
+            var to = p.Counts ? number : you;
+            float e = f * f, x = from.Cx + (to.Cx - from.Cx) * e, y = from.Cy + (to.Cy - from.Cy) * e - 46 * 4 * f * (1 - f), w = d.Width(p.Says, 20) + 12;
+            var b = Box.Mid(x, y, 40 + w, 42);
+            d.Sheet(b, Light, 2, 3);
+            if (p.Id is { } it) Keeps.Tile(d, it, new(b.X + 4, b.Y + 4, 34, 34));
+            if (p.Times > 0) { d.Fill(new(b.X + 40, b.Y + 7, w - 4, 28), "#b3281c"); d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, "#fff3d2", .5f); }
+            else d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, p.Bad || p.Hit < 0 ? Red : Green, .5f);
         }
         float go = (float)((t - plan.Goes) / Strike);
-        if (total <= 0 || go is < 0 or >= 1) return;
-        float f = go * go;
-        d.Outlined($"−{Numbers.Big(total)}", number.Cx + (face.Cx - number.Cx) * f, number.Cy + (face.Cy - number.Cy) * f, 40 * (1 + .5f * go), "#ffd95e", Ink, 3);
+        if (go is < 0 or >= 1) return;
+        float q = go * go;
+        if (blow.Total > 0) d.Outlined($"−{Numbers.Big(blow.Total)}", Cx(d) + (face.Cx - Cx(d)) * q, Cy(d) + (face.Cy - Cy(d)) * q, Big * (1 - .25f * go), "#ffd95e", Ink, 4);
+        if (blow.Hurt > 0) d.Outlined($"−{Numbers.Big(blow.Hurt)}", face.Cx + (you.Cx - face.Cx) * q, face.Cy + (you.Cy - face.Cy) * q, 54, "#ff8b6e", Ink, 3);
     }
     /// <summary>The red tag of what multiplies.</summary>
     public static void Tag(Draw d, Box b, string says) { d.Fill(b, Ink); d.Fill(b.Grow(-2), "#b3281c"); d.Text(says, b.Cx, b.Cy, 18, "#fff3d2", .5f); }
+    /// <summary>What a round did, in a line of the results: the number a little larger, and then the rest.</summary>
+    public static void Line(Draw d, float cx, float y, string boss, long total, IReadOnlyList<(string N, string Who, Color C)> rest) {
+        const float big = 32, size = 22;
+        string all = total > 0 ? $"−{Numbers.Big(total)}" : "0";
+        float at = cx - (d.Width(all, big) + 8 + d.Width(boss, size) + rest.Sum(x => 22 + d.Width($"{x.N} {x.Who}", size))) / 2;
+        at += d.Text(all, at, y, big, total > 0 ? Green : Ink) + 8;
+        at += d.Text(boss, at, y + 2, size, Ink) + 22;
+        foreach (var (n, who, c) in rest) { at += d.Text(n + " ", at, y + 2, size, c); at += d.Text(who, at, y + 2, size, Ink) + 22; }
+    }
 }

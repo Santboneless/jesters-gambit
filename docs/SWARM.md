@@ -1,14 +1,14 @@
 # The swarm list: what many agents can test and build at once
 
-*26 December 2026.* A lot is new since yesterday, and most of it was only played by its makers. This page is made for somebody with several coding agents: every line is one job for one agent, and jobs of different blocks don't touch the same files.
+*29 December 2026.* A lot is new, and most of it was only played by its makers. This page is made for somebody with several coding agents: every line is one job for one agent, and jobs of different blocks don't touch the same files.
 
-**New in the last 24 hours:** the Road with four levels, 15 bosses and 45 keepsakes that add up (#11, #14, #16; D-157 to D-162) · the coin instead of the dice, Double or Nothing (#15) · weekly challenge, achievements, card backs (#3) · new menus, examples that play by themselves, more lessons (#12) · smoother moves (#13) · chat, emotes, ranked play (#6) · taking somebody out of a room, a bot for somebody who sleeps (#10). In C#: nearly all of it, on the branch `native-road`.
+**New in the last days:** the Road with four levels and an endless one, 57 keepsakes, points, stars for a whole road (#14, #46, #47) · the blow that is made on the table before anybody sees the result (D-183) · one coin for draws and Double or Nothing (#47) · new menus, examples that play by themselves, lessons, Settings with your own keys (#12 and later) · chat, emotes, ranked play (#6). In C#: all of it except chat, emotes and ranked play.
 
 ## Start (5 minutes)
 
 Give this to the agent that leads the others:
 
-> Read AGENTS.md and docs/SWARM.md of github.com/Santboneless/jesters-gambit. You lead several agents. Take the blocks A, B and C from the top, one line for each agent, each with a clone (or git worktree) and a branch of its own from the newest `main`. Before an agent starts, open an issue with its code in the title, e.g. "TEST-20: whole roads", so that nobody does it twice, and look first whether there is one. Collect what they find, throw out what is there twice, and tell me at the end: what is broken, what you repaired (pull requests), what is a matter of taste for the owner.
+> Read AGENTS.md and docs/SWARM.md of github.com/Santboneless/jesters-gambit. You lead several agents. Take the blocks A, B, C and E from the top, one line for each agent, each with a clone (or git worktree) and a branch of its own from the newest `main`. Before an agent starts, open an issue with its code in the title, e.g. "TEST-20: whole roads", so that nobody does it twice, and look first whether there is one. Collect what they find, throw out what is there twice, and tell me at the end: what is broken, what you repaired (pull requests), what is a matter of taste for the owner.
 
 And this to every agent:
 
@@ -20,7 +20,7 @@ And this to every agent:
 - **Windows to look at:** 1366 × 625, 1366 × 768, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch. Always both themes. Look at the pictures, don't only measure them.
 - CI on a branch is short; the big run is only for `main` (D-155). Run what your change can break on your own computer.
 
-**Taken at the moment, please leave alone:** the Solo page, the set-up page, How to play, a settings page and key bindings (`clear-menus`) · tips and the table's CSS (`fix-table-layout`) · everything in `native/` except what block D says (`native-road` and its helpers) · `night/*` (Torvikat).
+**Taken at the moment, please leave alone:** `night/*` (Torvikat). What else is taken stands in [the plan](PLAN.md#for-your-agent) and in the open pull requests.
 
 ## A. Stress: does it break?
 
@@ -38,10 +38,10 @@ For every job: pictures of all windows and both themes, then a list with *what, 
 | Code | Job | Look for |
 |---|---|---|
 | **TEST-31** | **The table, everywhere** | Every mode, 3 to 12 players, every phase (trump, bids, 1 to 12 cards on the table, results, coin). Measure: does anything lie on something else, is any text cut or smaller than 12 px, does anything move or change its size during a round (D-085)? On the 26th one wrong class name moved the whole table (#17): look for more of that kind, names of classes that two pages use |
-| **TEST-32** | **The Road from start to end** | The four levels, the choice (also with ×2 to ×6), the way with 15 faces, the boss's page, a table with 15 items and 7 powers, long results with many items, the end. Do you know at every moment what to do, what an item does, and why you lost that much life? |
+| **TEST-32** | **The Road from start to end** | The four levels, the choice (also with ×2 to ×6), the way with 15 faces, the boss's page, a table with 15 items and 7 powers, long results with many items, the end. Do you know at every moment what to do, what an item does, and why you lost that much life? And the blow on the table (D-183): can you follow which item did what, does anything give the result away before it has landed? |
 | **TEST-33** | **Movement** | Film the deal, a card played, a trick taken, the results counting up, items and tips under the mouse, the coin, entrances: 30 pictures a second, side by side. What jumps, starts again, stops too early, comes too late, overlaps? With *less motion* nothing may be missing |
 | **TEST-34** | **Slow computers** | Processor slowed down 4 and 6 times: every page and a whole round. Which single piece of work takes longer than 80 ms, which movement gets below 30 pictures a second, does memory grow in two hours? |
-| **TEST-35** | **All pictures beside each other** | 30 ranks, Sorcerer, Jester, Crown and 45 items in both themes at the size at which they are really seen. The five weakest of each, and why (outline, light, shape at first sight, faces and arms). Read *Faces and arms* and *The keepsakes* in [DESIGN.md](DESIGN.md) first: the owner likes some old drawings better than newer ones. Only a list; drawing comes after his yes |
+| **TEST-35** | **All pictures beside each other** | 30 ranks, Sorcerer, Jester, Crown and 57 items in both themes at the size at which they are really seen. The five weakest of each, and why (outline, light, shape at first sight, faces and arms). Read *Faces and arms* and *The keepsakes* in [DESIGN.md](DESIGN.md) first: the owner likes some old drawings better than newer ones. Only a list; drawing comes after his yes |
 | **TEST-36** | **Words** | Every text in the game once: spelling, the same name for the same thing everywhere, sentences that are too long for their place, numbers that don't fit the rules |
 | **TEST-37** | **Without a mouse** | Keyboard alone, a controller (pretended), a screen reader: every page and a whole road. Can you reach everything, do you always see where you are, does Esc lead one step back everywhere? |
 | **TEST-38** | **Safari and Firefox** | The new pages (Road, weekly, achievements, coin) in `webkit` and `firefox`: pictures against Chromium |
@@ -54,22 +54,25 @@ One pull request each. Ask the owner first where it says so.
 |---|---|---|
 | **NEW-16** | A free game and a story battle survive a reload | The Road, the daily deal and the weekly challenge do it already: seed and moves are saved and played again (`apps/web/src/road.ts`, `daily.ts`) |
 | **NEW-17** | Drag a card onto the table | It follows the mouse or the finger, legal ones only, and flies back if you let go over your hand. Click, tap and keys stay as they are |
-| **NEW-22** | What an item did, shown and not only written | After a round the items that did something light up one after the other, and their numbers fly at the boss (or at you). Together under 2 seconds, a click ends it, quiet for less motion. `Result` in `roadpage.tsx`. *Show the owner a film before the pull request* |
 | **NEW-23** | Your roads in numbers | On the statistics page: roads walked, how far on each level, which boss ended them most often, the items you took most and won with most. `stats.ts`, `road.ts`; the same storage has to work for C# |
 | **NEW-24** | Tools for testers | `?robot` in a development build: the game plays itself with a seed, at any speed, and shows every error. It makes half of block A shorter |
 | **FIX-14** | The upright phone layout | Nobody plays upright any more; see [the plan](PLAN.md#for-your-agent) |
 | **FIX-16** | The first look at the table | No single piece of work over 80 ms when a game opens; see [the plan](PLAN.md#for-your-agent) |
 | **FIX-17** | Balance of the Road | Only after TEST-21: `tools/balance/road.ts each` for every item. Aims: no item is taken always or never, no boss ends more than a fifth of the runs, a run of bots that choose well ends well in about 75, 50, 25 and 12 of 100 (now 73, 48, 26, 13). Write the numbers into [BALANCE.md](BALANCE.md) |
 
-## D. The C# version (branch `native-road`, soon in `main`)
+## D. The C# version
 
 | Code | Job | How |
 |---|---|---|
-| **TEST-40** | On a real Windows computer | Actions > *C# version* > newest run on `native-road` > `Jesters-Gambit-Windows`: starts, full screen, a second monitor, other scaling (125 %, 150 %), sleep and wake, unplugged headphones, a controller. An hour of play: does it stutter, does memory grow? |
+| **TEST-40** | On a real Windows computer | Actions > *C# version* > newest run on `main` > `Jesters-Gambit-Windows`: starts, full screen, a second monitor, other scaling (125 %, 150 %), sleep and wake, unplugged headphones, a controller. An hour of play: does it stutter, does memory grow? |
 | **TEST-41** | Beside the browser | Every page and the same moments at the table in both, with the same seed and save, side by side: what is missing, what looks worse? The list goes into one issue |
 | **TEST-42** | Whole roads, weeks and Sealed Fate by the robot | 20 roads on each level, 60 weeks, 100 games of Sealed Fate, both themes, five window sizes. The robot finds buttons outside the window and things that lie on each other by itself |
 | **TEST-43** | One save for two programs | Play in turns in the Electron version and in C# with the same save file: runs, achievements, weeks, statistics stay whole |
 | **NEW-14** | Chat, emotes and ranked play in C# | `native/Engine/Wire.cs`, `native/Game/OnlineTable.cs`; the browser's `chatstate.tsx` shows what to keep in mind (D-153) |
+
+## E. Items together
+
+57 items, 1,596 pairs: twelve jobs, **ITEM-1 to ITEM-12**, with every bag to try and what has to come out, on a page of their own: **[ITEM-TESTS.md](ITEM-TESTS.md)**. A computer has checked the numbers; what is left needs somebody who looks. The best block for a swarm: no job touches another one, and nothing has to be built first.
 
 ## When it is done
 

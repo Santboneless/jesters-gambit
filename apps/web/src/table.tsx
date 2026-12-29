@@ -83,6 +83,8 @@ type Props = {
   /** Boss battles: a draw, instead of the tie on points; and the boss's face for it. */
   drawText?: string;
   drawFace?: string;
+  /** Boss battles: what the round did to both sides is made here on the table, before the results (blow.tsx). They wait until it is gone. */
+  blow?: ReactNode;
   /** The Road: Double or Nothing is tossed for, on the stage of a draw. What lies under it waits. */
   stage?: ReactNode;
   /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt. */
@@ -179,7 +181,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, drawFace, stage, coach, record, replay, example, beside, open, endless }: Props) {
+export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, drawFace, blow, stage, coach, record, replay, example, beside, open, endless }: Props) {
   // A tie: the game is over for this table when the coin has been seen to fall (D-161), not when the news of it comes.
   const [trickGone, setTrickGone] = useState(given.phase !== 'playing');
   const toss = useTosses(replay ? null : given.duel, trickGone);
@@ -230,7 +232,9 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
     you: hotseat ? null : view.you, waits: !!coach?.holds || !!replay,
   });
   const { cards: trickCards, mode: trickMode, winner, said, endHolding } = show;
-  useEffect(() => setTrickGone(roundOver && !endHolding), [roundOver && !endHolding]); // eslint-disable-line react-hooks/exhaustive-deps
+  /** The last trick is gone, and in a battle the blow has landed: time for the results. */
+  const results = roundOver && !endHolding && !blow;
+  useEffect(() => setTrickGone(results), [results]);
   /** The tricks as the table shows them: the last one counts once it has been said who won it. */
   const shownWon = (p: { id: string; tricksWon: number }) => p.tricksWon - (winner === p.id && !said && !(roundOver && !endHolding) ? 1 : 0);
 
@@ -305,12 +309,19 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
     const good = mine === null || mine >= 0;
     roundEndEffects({
       table: tableRef, heldMs: show.endHoldMs.current, good, later,
-      jingle: view.phase === 'gameOver' ? (verdict && !verdict.won ? 'round-bad' : 'game-over') : good ? 'round-good' : 'round-bad',
+      // (How a battle ends is heard when its last blow has landed.)
+      jingle: view.phase === 'gameOver' && !blow ? (verdict && !verdict.won ? 'round-bad' : 'game-over') : good ? 'round-good' : 'round-bad',
       seats: view.players.map(({ id }) => ({ id, good: (last.scoreDelta[id] ?? 0) >= 0, chip: (last.scoreDelta[id] ?? 0) > 0 })),
       // Compact seats (many players on a phone) have no shield: the coins rise from the score.
       spots: ['.shield-frame', '.seat-score'],
     });
   }, [roundOver, view.phase, last?.round]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const blown = useRef(false);
+  useEffect(() => {
+    if (blown.current && !blow && verdict && !view.duel) play(verdict.won ? 'game-over' : 'round-bad');
+    blown.current = !!blow;
+  }, [!blow]); // eslint-disable-line react-hooks/exhaustive-deps
 
   // Your turn (online): a soft pluck.
   useEffect(() => {
@@ -406,7 +417,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   // The words lie on the table, except where they need more room than it has, or where the results lie over it.
   const short = useShortScreen();
   const low = useLowWindow();
-  const apart = short || (coach ? !low : roundOver && !endHolding && !idle);
+  const apart = short || (coach ? !low : results && !idle);
   const m = view.config.modifiers;
   // These have a line to say in the action bar in every round: it gets the room from the start.
   const blind = m?.halfBlind || view.wild === 'halfBlind';
@@ -418,7 +429,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const seatW = n > 4 ? 212 : 244; // with room for long names where few sit
   const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20) });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, roundOver && !endHolding)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, results)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
       style={{ '--seat-w': `${seatW}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
@@ -521,7 +532,8 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
           </div>
         )}
       </section>
-      {roundOver && last && !endHolding && (
+      {roundOver && !endHolding && blow}
+      {results && last && (
         <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle} under={!!stage}
           foot={view.phase === 'duel' ? null : view.phase === 'roundOver' ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />) : gameOverExtra}>
           {view.phase !== 'duel' && (
@@ -675,7 +687,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {dealing && <span className="deal-back" ref={backRef} aria-hidden="true"><span className="cardwrap"><CardBack /></span></span>}
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
-      <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={roundOver && !endHolding && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
+      <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={results && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
         notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} dealt={beside?.dealt ?? ''} />
     </div>
   );

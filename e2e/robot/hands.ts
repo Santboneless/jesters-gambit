@@ -36,7 +36,7 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
   const label = (e: Element) => e.getAttribute('aria-label') ?? '';
   const words = document.body.innerText;
   const junk = /\bNaN\b|\bundefined\b|\[object|\bnull\b|\bInfinity\b/.exec(words);
-  const more = { junk: junk && words.slice(Math.max(0, junk.index - 40), junk.index + 40).replace(/\s+/g, ' '), sums: all('.battle-damage > span').map(text), adding: !!$('.sum.adding'), error: text($('.error')) || null };
+  const more = { junk: junk && words.slice(Math.max(0, junk.index - 40), junk.index + 40).replace(/\s+/g, ' '), sums: all('.battle-damage > span').map(text), adding: !!$('.blow-stage'), error: text($('.error')) || null };
   // From a hundred thousand on: 149.3K (numbers.ts).
   const short = (n: number) => { for (const [least, unit, sign] of [[1e12, 1e12, 'T'], [1e9, 1e9, 'B'], [1e6, 1e6, 'M'], [1e5, 1e3, 'K']] as const) if (n >= least) return `${Math.floor((10 * n) / unit) / 10}${sign}`; return String(n); };
   const number = (s: string, at = 0) => Number(s.match(/\d+/g)?.[at] ?? NaN);

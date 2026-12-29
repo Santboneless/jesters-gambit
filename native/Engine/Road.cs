@@ -356,7 +356,8 @@ public sealed class RoadBattle {
                 Stomp = stomp, Factor = factor, Life = You, Max = Max.You, BossMax = Max.Boss, Beads = Beads, Past = i - turned, Missed = missed, Beaten = start.Beaten,
             });
             // Stone stops your blows, not what he does to himself.
-            double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - loss));
+            double eaten = o.Deeds.FirstOrDefault(d => d.Id == "worm")?.Hit ?? 0; // through stone too
+            double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - loss - eaten));
             var before = (You, Boss, Beads, missed, Burnt, Risen, Ashes);
             long toBoss = (long)Math.Min(Road.Huge, Math.Floor((o.Hit - bounced) * factor + .5));
             int toYou = Rules.Round(o.Hurt * factor);
