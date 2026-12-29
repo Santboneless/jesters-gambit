@@ -310,7 +310,7 @@ button.watch svg { flex: none; }
 .setup-head { display: grid; gap: var(--sp-2); }
 .setup-head p { margin: 0; }
 .setup-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: var(--sp-4); align-items: start; }
-.setup-col { display: grid; gap: var(--sp-3); align-content: start; min-width: 0; }
+.setup-col { display: grid; grid-template-columns: minmax(0, 1fr); gap: var(--sp-3); align-content: start; min-width: 0; }
 .col-title { margin: 0; font-size: var(--fs-l); }
 .setup-actions { padding: var(--sp-2) 0; }
 @media (max-width: 860px) {
@@ -742,6 +742,8 @@ h2.ribbon {
 .ready-mark.yes { background: #7bd34a; color: #1f3a10; }
 .ready-mark.no { background: #e9dcc0; color: #6b5a44; }
 .plist li .ready-mark { margin-left: auto; }
+/* A long name with all its marks is wider than a small phone: then they go on below it. */
+@media (max-width: 860px) { .plist li { flex-wrap: wrap; } }
 .badge.clash { background: #c8352a; color: #fff; }
 .you-box { display: grid; gap: 8px; }
 .you-box .row { display: flex; gap: 8px; flex-wrap: wrap; }

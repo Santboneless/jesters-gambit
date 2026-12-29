@@ -435,3 +435,16 @@ test('the lobby has the same boxes, and they stay where they are; Sealed Fate ch
   await expect(page.locator('.game-facts')).toContainText('Crimson');
   expect(await upper()).toEqual(before);
 });
+
+test('small phones: the longest name fits in the lobby, with all its marks', async ({ browser }) => {
+  for (const width of [320, 360, 375, 390, 414]) {
+    const page = await openPage(browser, '', { width, height: 640, touch: true });
+    await page.getByLabel('Your name').fill('Maximiliane-Wilhelmi');
+    await button(page, 'Create room').click();
+    await expect(page.locator('.plist li')).toHaveCount(1);
+    expect(await page.evaluate(() => {
+      const paper = document.querySelector('.setup')!.getBoundingClientRect();
+      return [...document.querySelectorAll('.you-box, .you-box *, .plist *')].filter((e) => e.getBoundingClientRect().right > paper.right + 0.5).map((e) => e.outerHTML.slice(0, 80));
+    }), `at ${width}`).toEqual([]);
+  }
+});
