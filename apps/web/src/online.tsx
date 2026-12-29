@@ -240,7 +240,12 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
   }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const send = (msg: ClientMessage) => {
-    if (!conn.current?.send(msg)) showError('Not connected, retrying…');
+    if (conn.current?.send(msg)) return;
+    if (msg.t !== 'leave') return showError('Not connected, retrying…');
+    // Without a line it is enough to forget the seat: the server sees that you are away.
+    conn.current?.forget();
+    setUrlRoom(null);
+    outOfRoom();
   };
   const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action, ...(step ? { step } : {}) });
   const findMatch = (name: string) => {

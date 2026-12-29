@@ -363,3 +363,25 @@ test('"Find another match" on a line that is dead: the search begins when it is 
   await expect(search).toBeVisible();
   expect(line.sent.filter((m) => m.t === 'resume')).toEqual([]);
 });
+
+test('whoever wants to leave while the server is away gets out, and is not brought back when it returns', async ({ browser }) => {
+  const page = await (await profile(browser)).newPage();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  await startWithBots(page);
+  await page.waitForTimeout(600); // the room is written
+  await server.crash();
+  await expect(banner(page)).toBeVisible();
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: /Main menu/ }).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  const home = page.getByRole('button', { name: 'Create room' });
+  await expect(home).toBeVisible();
+  expect(codeOf(page)).toBeNull();
+  await server.restart();
+  await expect(home).toBeEnabled({ timeout: 30_000 });
+  await page.waitForTimeout(500);
+  await expect(home).toBeVisible();
+  expect(line.sent.filter((m) => m.t === 'resume')).toEqual([]);
+});
