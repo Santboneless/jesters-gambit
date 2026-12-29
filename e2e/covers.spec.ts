@@ -2,13 +2,12 @@
 // which one, and what a choice that no longer counts gives, is tested in apps/web/test/covers.test.ts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
-import {
-  YOU_ID, applyAction, battleBot, battlePlayers, battleState, bossAt, bossById, cardsPlayedThisRound, chooseBotMove, createBattle, createRng, currentPlayerId, getPlayerView,
-  nextBattleRound, sortHand,
-} from '@wizard/game-engine';
-import type { ActionResult, BotMove } from '@wizard/game-engine';
-import { YOU, newDaily, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
+import { cardsPlayedThisRound, chooseBotMove, createRng, getPlayerView, sortHand } from '@wizard/game-engine';
+import { YOU, botMove, newDaily, nextStep, withGame, yourMove } from '../apps/web/src/daily.ts';
 import type { Daily } from '../apps/web/src/daily.ts';
+import { begin, isOver, nextStep as nextTurn, write, yourMove as turn } from '../apps/web/src/savegame.ts';
+import { BATTLE, battleOf } from '../apps/web/src/savekinds.ts';
+import type { BattleFrom } from '../apps/web/src/savekinds.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed, setSpeed } from './speed.ts';
@@ -54,34 +53,23 @@ function oneCardLeft(): string {
   }
   return JSON.stringify(withGame({}, before));
 }
-/** The page's dice: a battle in which every chance is this one can be played beforehand, move by move. */
-const CHANCE = 0.5;
-/** A battle of the story against the witch that a hard bot wins in your seat: what the page has to be given as its seed, and your moves. */
-function wonBattle(): { seed: number; moves: { hand: number; move: BotMove }[] } {
-  const boss = bossAt(bossById('witch'), 'medium');
-  const random = Math.random;
-  Math.random = () => CHANCE;
-  try {
-    for (let seed = 1; seed < 100; seed++) {
-      let g = createBattle(boss, 'You', seed, Math.floor(CHANCE * battlePlayers(boss, 'You').length));
-      const moves: { hand: number; move: BotMove }[] = [];
-      while (!battleState(boss, g.history).winner && !battleState(boss, g.history).draw) {
-        const id = currentPlayerId(g);
-        let r: ActionResult;
-        if (!id) r = nextBattleRound(boss, g);
-        else {
-          const seen = cardsPlayedThisRound(g);
-          const v = getPlayerView(g, id);
-          const move = id === YOU_ID ? chooseBotMove(v, 'hard', { rng: createRng(moves.length + 1), seen })! : chooseBotMove(v, battleBot(boss, id).level, { seen, persona: battleBot(boss, id).persona })!;
-          if (id === YOU_ID) moves.push({ move, hand: move.type === 'play' ? sortHand(v.hand).findIndex((c) => c.id === move.cardId) : -1 });
-          r = applyAction(g, { ...move, playerId: id });
-        }
-        if (!r.ok) throw new Error(r.error.message);
-        g = r.state;
-      }
-      if (battleState(boss, g.history).winner === 'you') return { seed, moves };
+/** A battle of the story against the witch, saved (D-191) just before the move with which a hard bot in your seat wins it, and the place of that card in the hand. */
+function almostWon(): { save: string; hand: number } {
+  for (let seed = 1; seed < 100; seed++) {
+    const from: BattleFrom = { boss: 'witch', level: 'medium', name: 'You', dealer: 1, seed };
+    let t = begin(BATTLE, from);
+    let last = { save: '', hand: -1 };
+    while (!isOver(BATTLE, t)) {
+      const { game } = t.state;
+      if (BATTLE.actor(t.state, t.from) !== YOU) { t = nextTurn(BATTLE, t)!; continue; }
+      const move = game.phase === 'duel' ? BATTLE.quick(t.state, YOU, Math.random)! : botMove(game, YOU, `you ${seed}`, 'hard')!;
+      last = { save: write(BATTLE, t), hand: 'cardId' in move ? sortHand(getPlayerView(game, YOU).hand).findIndex((c) => c.id === move.cardId) : -1 };
+      const r = turn(BATTLE, t, move);
+      if (!r.ok) throw new Error(r.error.message);
+      t = r.table;
     }
-  } finally { Math.random = random; }
+    if (last.hand >= 0 && battleOf(t.state, t.from).winner === 'you') return last;
+  }
   throw new Error('no battle is won');
 }
 const won = (...ids: string[]) => JSON.stringify({ have: Object.fromEntries(ids.map((id) => [id, 'before'])), modes: [] });
@@ -162,25 +150,13 @@ test('a won game earns a card back: chosen in Settings, it lies on the table, al
 });
 
 test('the first win against a boss of the story says which card back it brings, in sight; the next win says nothing', async ({ browser }) => {
-  const { seed, moves } = wonBattle();
+  const { save, hand } = almostWon();
   for (const before of [beaten('goblin'), beaten('goblin', 'witch')]) {
-    const page = await openPage(browser, { 'jg-bosses': before, 'jg-achievements': won('start', 'boss', 'win') }, { viewport: { width: 1366, height: 650 } });
-    await page.addInitScript(([seed, chance]) => {
-      crypto.getRandomValues = (<T extends ArrayBufferView | null>(a: T) => { (a as unknown as Uint32Array).fill(seed); return a; }) as typeof crypto.getRandomValues;
-      Math.random = () => chance;
-    }, [seed, CHANCE] as const);
+    const page = await openPage(browser, { 'jg-bosses': before, 'jg-achievements': won('start', 'boss', 'win'), 'jg-battle': save }, { viewport: { width: 1366, height: 650 } });
     await page.goto(`${server.url}/#story`);
-    await page.locator('.boss-tile').nth(1).click();
-    await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
-    await page.getByRole('button', { name: 'Fight' }).click();
-    for (const { move, hand } of moves) {
-      const next = page.locator('.next-round-btn');
-      const turn = move.type === 'bid' ? page.locator('.prompt').getByRole('button', { name: String(move.bid), exact: true }) : page.locator('.hand .cardbtn.legal').first();
-      await expect(next.or(turn).first()).toBeVisible({ timeout: 30_000 });
-      if (await next.isVisible()) await next.click();
-      if (move.type === 'bid') await turn.click();
-      else if (move.type === 'play') { await expect(turn).toBeVisible(); await page.locator('.hand .cardbtn').nth(hand).click(); }
-    }
+    await page.getByRole('button', { name: 'Go on fighting' }).click();
+    await expect(page.locator('.hand .cardbtn.legal').first()).toBeVisible();
+    await page.locator('.hand .cardbtn').nth(hand).click();
     await expect(page.locator('.overlay-panel h2.ribbon')).toContainText('Victory!', { timeout: 30_000 });
     await expect(page.locator('.battle-end .stars')).toBeInViewport({ ratio: 1 });
     if (before === beaten('goblin')) await expect(page.locator('.new-covers')).toContainText('card back “Night moth”');

@@ -649,7 +649,7 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   // Leaving asks first, then goes back to the home page.
   await page.getByRole('button', { name: 'Menu' }).click();
   await page.getByRole('button', { name: 'Main menu' }).click();
-  await expect(page.getByText("This battle ends and can't be continued.")).toBeVisible();
+  await expect(page.getByText("Your battle is kept. Next time it goes on right here.")).toBeVisible();
   expect(errors).toEqual([]);
 });
 
@@ -2092,12 +2092,12 @@ test('"How to play" that does not load over a solo game (D-119): it opens once t
   const page = await openPage(browser, {}, FAST);
   const line = await lostRules(page);
   const rules = async () => {
-    await page.getByRole('button', { name: /^Start: you vs/ }).click();
     await expect(page.getByText('Round 1 / 15')).toBeVisible();
     await page.getByRole('button', { name: 'Menu' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'How to play' }).click();
   };
   await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await rules();
   await expect(page.getByRole('alert')).toContainText('Your game is still there');
   // The connection comes back only after a while.
@@ -2105,7 +2105,7 @@ test('"How to play" that does not load over a solo game (D-119): it opens once t
   Object.assign(line, { file: 'ok', asked: 0 });
   await expect.poll(() => line.asked).toBeGreaterThan(0); // POLL
   await page.waitForTimeout(500);
-  await page.reload();
+  await page.reload(); // back at the same table (D-191)
   await rules();
   await expect(page.locator('.how')).toBeVisible();
   await expect(page.getByRole('alert')).toHaveCount(0);
@@ -2721,6 +2721,7 @@ test('choosing a boss: it makes its entrance, once in full; any key skips it, an
   await expect(page.locator('.vs')).toHaveCount(0);
 
   // The second time: the short one. Enter skips it and doesn't press the button below.
+  await page.evaluate(() => localStorage.removeItem('jg-battle')); // otherwise it would go on (D-191)
   await page.reload();
   await slowly();
   await grik.click();

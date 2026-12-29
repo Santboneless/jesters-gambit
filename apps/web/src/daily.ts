@@ -6,7 +6,7 @@
 // move come from the date and the place in the game, never from a stream that runs on, so it makes no difference how long
 // anybody thinks, how often a bot is asked, or whether the page was loaded again in between.
 import { applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, createRng, currentPlayerId, getPlayerView, roundSeed, shuffle } from '@wizard/game-engine';
-import type { BotLevel, CoinSide, ConfigOptions, EngineError, GameState, Player, RoundResult } from '@wizard/game-engine';
+import type { BotLevel, BotMove, CoinSide, ConfigOptions, EngineError, GameState, Persona, Player, PlayerId, RoundResult } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { BOT_NAMES } from './botnames.ts';
@@ -81,15 +81,16 @@ export function newTable(kind: 'daily' | 'weekly', date: string, yourName: strin
   return { date, dice: `${kind} dice ${date}`, game: createGame({ players, config, seed }), moves: [], steps: 0 };
 }
 
+/** A bot's move with dice from a text and the place in the game. (Free play and the story go by it, too: savekinds.ts.) */
+export const botMove = (game: GameState, id: PlayerId, dice: string, level: BotLevel, persona: Persona = {}): BotMove | null =>
+  chooseBotMove(getPlayerView(game, id), level, { seen: cardsPlayedThisRound(game), persona, rng: createRng(seedFrom(`${dice} ${turnKey(game, id)}`)) });
+
 /** The game's next step if it isn't yours: a bot's move, or the next deal. Null when it is your turn or the game is over. */
 export function nextStep(d: Daily): Daily | null {
   const { game } = d;
   const id = currentPlayerId(game);
   if (id === YOU || game.phase === 'gameOver') return null;
-  const move = id && chooseBotMove(getPlayerView(game, id), DAILY_LEVEL, {
-    seen: cardsPlayedThisRound(game),
-    rng: createRng(seedFrom(`${d.dice} ${turnKey(game, id)}`)),
-  });
+  const move = id && botMove(game, id, d.dice, DAILY_LEVEL);
   const r = applyAction(game, id && move ? { ...move, playerId: id } : { type: 'startNextRound' });
   return r.ok ? { ...d, game: r.state, steps: d.steps + 1 } : null;
 }

@@ -1,6 +1,7 @@
 // The solo page (D-158, D-172): story mode, the Road and free play, each with a picture; the daily deal, the weekly challenge
 // and Sealed Fate below them; and the additional modes for free play. Pointing at one of these says what it is (with a finger
 // its words are there from the start), and a click leads straight to setting up a game with it.
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { bossById } from '@wizard/game-engine';
 import type { Card, KeepsakeId, ShowId } from '@wizard/game-engine';
@@ -12,6 +13,8 @@ import { Thing } from './art/thing.tsx';
 import { inCostume, say } from './art/theme.ts';
 import { useKeys } from './keys.ts';
 import { SEALED, TWISTS } from './modes.ts';
+import { waiting } from './savegame.ts';
+import { BATTLE, FREE, bossOf } from './savekinds.ts';
 import type { Twist } from './modes.ts';
 import { ModeSign } from './modesign.tsx';
 import { WithTip } from './ruletips.tsx';
@@ -44,6 +47,7 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
 }) {
   const { beaten, total, next: upNext, faces, secret } = storySoFar();
   const next = upNext && inCostume(upNext);
+  const [open] = useState(() => ({ free: waiting(FREE)?.state, battle: waiting(BATTLE) }));
   useKeys({ Escape: onBack });
   return (
     <div className="setup setup-wide roomy solo-menu">
@@ -55,14 +59,14 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
         <section className="panel choice" aria-labelledby="solo-story">
           <Scene id="solo-story" show="story" of="a boss battle" name="Story mode"><CardFan cards={faces.map(bossCard)} /></Scene>
           <p>Nine bosses with tricks of their own, and {inCostume(bossById('jester')).name.replace(/^The /, 'the ')} at the end.</p>
-          <p className="muted small choice-note">{secret ? 'All nine beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
+          <p className="muted small choice-note">{open.battle ? `Your battle is waiting: ${inCostume(bossOf(open.battle.from)).name}, round ${open.battle.state.game.round}` : secret ? 'All nine beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
           <button className="primary" onClick={onStory}>{beaten === 0 ? 'Start the story' : 'Continue the story'}</button>
         </section>
         <RoadPanel onPlay={onRoad} head={(name) => <Scene id="solo-road" show="road" of="the Road" name={name}><span className="solo-finds">{FINDS.map((id) => <Thing key={id} id={id} />)}</span></Scene>} />
         <section className="panel choice" aria-labelledby="solo-free">
           <Scene id="solo-free" show="round" of="a round of the game" name="Free play"><CardFan cards={FREE_CARDS} /></Scene>
           <p>A normal game against bots: you choose how many and how strong.</p>
-          <p className="muted small choice-note">Or with one of the twists below.</p>
+          <p className="muted small choice-note">{open.free ? `Your game is waiting: round ${open.free.round} of ${open.free.config.rounds}` : 'Or with one of the twists below.'}</p>
           <button className="primary" onClick={onFree}>Set up a game</button>
         </section>
       </div>

@@ -9,23 +9,15 @@ import {
   BOSS_ID,
   DIFFICULTIES,
   YOU_ID,
-  applyAction,
-  battleBot,
-  battleDuel,
-  nextBattleRound,
   battlePlayers,
   battleStars,
   battleState,
   bossAt,
   bossById,
-  cardsPlayedThisRound,
-  chooseBotMove,
-  createBattle,
-  currentPlayerId,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult } from '@wizard/game-engine';
-import { MAX_NAME_LENGTH, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
+import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, StoryBossId } from '@wizard/game-engine';
+import { MAX_NAME_LENGTH } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
@@ -54,7 +46,10 @@ import { NINE, OPEN_AFTER_LOSSES, allBeaten, bossCard, isBeaten, isOpen, loadPro
 import { LEVEL_NAME } from './levelname.ts';
 import { big } from './numbers.ts';
 import { Spoken } from './spoken.tsx';
-import { newGameId, useStats } from './stats.ts';
+import { BATTLE, battleBegun, battleOf, bossOf } from './savekinds.ts';
+import type { BattleTable } from './savekinds.ts';
+import { useStats } from './stats.ts';
+import { Waiting, useSavedGame } from './usesave.tsx';
 
 // ---- what is remembered in this browser (the progress itself: story.ts) -------------------------
 const LEVEL_KEY = 'jg-boss-level';
@@ -124,10 +119,13 @@ type Props = { onExit: () => void; onRules: OpenRules };
 
 export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => void }) {
   const [progress, setProgress] = useState(loadProgress);
-  const [level, setLevel] = useState(loadLevel);
-  const [chosen, setChosen] = useState<BossId | null>(null);
-  /** Counts the battles, so that a rematch is a new table. */
-  const [battle, setBattle] = useState(0);
+  const { table, over: decided, error, offer, goOn, start, leave, act, next: nextRound, makeRoom, question, menu } = useSavedGame(BATTLE, {
+    what: 'battle', begun: battleBegun, lost: (t) => <>Your last battle is still open: {foeOf(t)}, {standOf(t)} It can't be continued after that, and doesn't count as a loss.</>,
+    // Written down once, as soon as it is decided.
+    onEnd: ({ state, from }) => setProgress(record(from.boss, from.level, battleStars(battleOf(state, from)))),
+  });
+  const [level, setLevel] = useState(() => table?.from.level ?? loadLevel());
+  const [chosen, setChosen] = useState<BossId | null>(() => table?.from.boss ?? null);
   const [summon, setSummon] = useState(false);
   /** A boss was chosen: its entrance lies over the page, which becomes the boss's own as soon as it is covered. */
   const [entering, setEntering] = useState<Arrival | null>(null);
@@ -135,25 +133,31 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   const [versus, setVersus] = useState<BossId | null>(null);
   const [fought] = useState(() => new Set<BossId>());
   const boss = chosen && inCostume(bossById(chosen));
-  useEffect(() => { window.scrollTo(0, 0); }, [chosen, battle]);
+  useEffect(() => { window.scrollTo(0, 0); }, [chosen, table?.id]);
 
   const meet = (b: Boss | null, from: Element | null = null) => {
-    if (!b || b.secret || reducedMotion()) { setEntering(null); setChosen(b?.id ?? null); setBattle(0); return; }
+    if (!b || b.secret || reducedMotion()) { setEntering(null); setChosen(b?.id ?? null); leave(); return; }
     setEntering(arrive(b, from));
   };
   // Back, one page at a time (a battle has its Menu).
-  useKeys({ Escape: () => (boss && battle ? false : boss ? meet(null) : onBack()) });
-  const fight = () => {
-    if (!chosen || reducedMotion() || fought.has(chosen)) return setBattle(1);
+  useKeys({ Escape: () => (boss && table ? false : boss ? meet(null) : onBack()) });
+  const begin = (id = chosen, at = level) => id && start({ boss: id as StoryBossId, level: at, name: yourName(), dealer: Math.floor(Math.random() * battlePlayers(bossById(id), '').length), seed: randomSeed() });
+  const fight = () => makeRoom(() => {
+    if (!chosen || reducedMotion() || fought.has(chosen)) return begin();
     fought.add(chosen);
     setVersus(chosen);
+  });
+  /** Back to the battle that waits, whichever boss it is against. */
+  const goBack = () => {
+    const t = goOn();
+    if (t) { setChosen(t.from.boss); setLevel(t.from.level); }
   };
   const over = entering ? (
     <BossEntrance key={`enter-${entering.boss.id}`} boss={inCostume(entering.boss)} card={bossCard(entering.boss)} from={entering.from} line={entering.line} short={entering.short}
-      onCover={() => { setChosen(entering.boss.id); setBattle(0); }} onDone={() => setEntering(null)} />
+      onCover={() => { setChosen(entering.boss.id); leave(); }} onDone={() => setEntering(null)} />
   ) : versus ? (
     <Versus boss={bossAt(inCostume(bossById(versus)), level)} card={bossCard(bossById(versus))} you={yourName()}
-      onCover={() => setBattle(1)} onDone={() => setVersus(null)} />
+      onCover={() => begin(versus)} onDone={() => setVersus(null)} />
   ) : null;
   /** The nine are beaten: he comes by himself, once. After that he waits on the list. */
   const secretWaits = allBeaten(progress) && !store.get(SEEN_KEY);
@@ -161,23 +165,15 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   useEffect(() => { if (!chosen && secretWaits) callWizard(); }, [chosen]); // eslint-disable-line react-hooks/exhaustive-deps
 
   if (summon) return <SecretEntrance onDone={() => { setSummon(false); meet(WIZARD); }} />;
-  if (boss && battle) {
+  if (boss && table) {
     const after = boss.secret ? undefined : NINE[NINE.findIndex((b) => b.id === boss.id) + 1];
     const next = after && isOpen(progress, after) ? { label: 'Next boss', go: () => meet(after) } : secretWaits ? { label: 'Who is there?', go: callWizard } : null;
     return (
       <>
       {over}
-      <BattleTable
-        key={battle}
-        boss={bossAt(boss, level)}
-        level={level}
-        onEnd={(stars) => setProgress(record(boss.id, level, stars))}
-        onAgain={() => setBattle((n) => n + 1)}
-        next={next}
-        onList={() => meet(null)}
-        onExit={onExit}
-        onRules={onRules}
-      />
+      {question}
+      <StoryBattle key={table.id} table={table} over={decided} error={error} menu={menu} next={next} onAction={act} onNextRound={nextRound}
+        onAgain={() => makeRoom(() => begin(table.from.boss, table.from.level))} onList={() => meet(null)} onExit={onExit} onRules={onRules} />
       </>
     );
   }
@@ -185,8 +181,9 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     return (
       <>
       {over}
+      {question}
       <Meet key={boss.id} arriving={entering ? (entering.short ? 'short' : 'long') : null} {...(entering ? { said: entering.line } : {})} boss={bossAt(boss, level)} level={level} onLevel={setLevel} stars={progress[boss.id]?.stars[level] ?? 0}
-        onFight={fight} onBack={() => meet(null)} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
+        onFight={fight} onBack={() => meet(null)} {...(offer?.from.boss === boss.id ? { waits: { label: `Go on: round ${offer.state.game.round}`, go: goBack } } : {})} {...(boss.secret ? { onSummon: () => setSummon(true) } : {})} />
       </>
     );
   }
@@ -206,6 +203,7 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
           {story ? (all ? story.after : story.before) : all ? 'The Jester was only the messenger. The one who dealt the first card has taken his seat.'
             : 'The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you.'}
         </p>
+        {offer && <Waiting title="Your battle is waiting:" label="Go on fighting" onGo={goBack}>{foeOf(offer)}, {standOf(offer)}</Waiting>}
         <div className="row"><WatchButton id="story">Watch a battle</WatchButton><LessonButton id="battle" of="your first boss">Play the lesson</LessonButton></div>
       </header>
       <LevelPicker level={level} onChange={setLevel} />
@@ -231,6 +229,14 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
   );
 }
 
+/** "Grik (Medium)" */
+const foeOf = ({ from }: BattleTable): string => `${inCostume(bossOf(from)).name} (${LEVELS[from.level].name})`;
+/** "round 3. Life: you 240, Grik 90." */
+function standOf({ state, from }: BattleTable): string {
+  const { you, boss } = battleOf(state, from);
+  return `round ${state.game.round}. Life: you ${you}, ${inCostume(bossOf(from)).name} ${boss}.`;
+}
+
 /** The rules of a battle, for the pop-ups at the table: how it works, then the boss's own rules. */
 function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
   return [
@@ -246,7 +252,7 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
 }
 
 /** Before the battle: who it is, how it plays, what its own rules do. */
-export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 0, run, onFight, onBack, onSummon }: {
+export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 0, run, waits, onFight, onBack, onSummon }: {
   /** Its entrance is still on: the card isn't on the page yet. After the long one it has already shown what it can do. */
   arriving: 'long' | 'short' | null;
   /** The greeting it came with. */
@@ -254,6 +260,8 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
   boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
   /** On the Road (D-157): how the run stands, instead of the choice of a difficulty, the words about life, and what the way back is called. */
   run?: { head: ReactNode; life: ReactNode; back: string; more: ReactNode };
+  /** A battle against this boss that can be continued. */
+  waits?: { label: string; go: () => void };
   /** The Sorcerer: his entrance again. */
   onSummon?: () => void;
 }) {
@@ -283,7 +291,8 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
         <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         {onLevel && <LevelPicker level={level} onChange={onLevel} />}
         <div className="row setup-actions">
-          <button className="primary" ref={fightRef} onClick={onFight}>Fight</button>
+          {waits && <button className="primary" ref={fightRef} onClick={waits.go}>{waits.label}</button>}
+          <button {...(waits ? {} : { className: 'primary', ref: fightRef })} onClick={onFight}>Fight</button>
           <button onClick={onBack}>{run?.back ?? 'All bosses'}</button>
           {run?.more}
           {stars > 0 && <Stars n={stars} />}
@@ -297,81 +306,32 @@ export function Meet({ boss, arriving, said, level = 'medium', onLevel, stars = 
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 }
-function newBattle(boss: Boss): GameState {
-  const name = yourName();
-  return createBattle(boss, name, randomSeed(), Math.floor(Math.random() * battlePlayers(boss, name).length));
-}
 
-function BattleTable({ boss, level, onEnd, onAgain, next, onList, onExit, onRules }: {
-  /** As it plays at this difficulty. */
-  boss: Boss;
-  level: Difficulty;
-  onEnd: (stars: number) => void;
+/** The table of a battle of the story. */
+function StoryBattle({ table: { id, state, from }, over, error, menu, onAction, onNextRound, onAgain, next, onList, onExit, onRules }: {
+  table: BattleTable; over: boolean; error: string | null;
+  /** What the Menu says about leaving. */
+  menu: Pick<MenuOptions, 'leaveMessage'> & { onOpenChange: (open: boolean) => void };
+  onAction: (a: ClientAction) => void; onNextRound: () => void;
   onAgain: () => void;
   next: { label: string; go: () => void } | null;
   onList: () => void;
 } & Props) {
-  const [game, setGame] = useState(() => newBattle(boss));
-  const [error, setError] = useState<string | null>(null);
-  const [paused, setPaused] = useState(false);
-  /** The coin toss after a draw, once it has begun (the card game may have a tie of its own: that one doesn't count). */
-  const [drawn, setDrawn] = useState(false);
-  const battle = battleState(boss, game.history, drawn ? (game.duel?.winner ?? null) : null);
-  const over = battle.winner !== null;
-  // A draw: you and the boss toss the coin for it.
-  if (battle.draw && !drawn) {
-    setDrawn(true);
-    setGame(battleDuel(game));
-  }
-
-  // The others move after a short, readable pause (as in solo mode).
-  const key = turnKey(game, currentPlayerId(game));
-  useEffect(() => {
-    const id = currentPlayerId(game);
-    if (paused || over || !id || id === YOU_ID || !awaitsMove(game)) return;
-    const t = setTimeout(() => {
-      setGame((g) => {
-        if (currentPlayerId(g) !== id) return g;
-        const { level, persona } = battleBot(boss, id);
-        const move = chooseBotMove(getPlayerView(g, id), level, { seen: cardsPlayedThisRound(g), persona });
-        const r = move && applyAction(g, { ...move, playerId: id });
-        return r && r.ok ? r.state : g;
-      });
-    }, botDelay(game));
-    return () => clearTimeout(t);
-  }, [key, paused, over]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const [id] = useState(newGameId);
-  // Written down once, as soon as it is decided.
-  useEffect(() => {
-    if (over) onEnd(battleStars(battle));
-  }, [over]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const act = (a: ClientAction) => {
-    const r = applyAction(game, { ...a, playerId: YOU_ID });
-    if (r.ok) {
-      setError(null);
-      setGame(r.state);
-    } else setError(r.error.message);
-  };
-  const nextRound = () => {
-    const r = nextBattleRound(boss, game);
-    if (r.ok) setGame(r.state);
-  };
-
-  const won = battle.winner === 'you';
+  const boss = inCostume(bossOf(from));
+  const { level } = from;
+  const { game, drawn } = state;
+  const won = battleOf(state, from).winner === 'you';
   return (
     <BattleView
       {...{ boss, level, id, game, drawn, error, onRules }}
-      onAction={act}
-      onNextRound={nextRound}
+      onAction={onAction}
+      onNextRound={onNextRound}
       menu={{
         title: `Battle: ${boss.name}, ${LEVELS[level].name}`,
         again: { label: 'Restart battle', title: 'Restart this battle?', message: `You start again from round 1 against ${boss.name}, with full life and fresh cards. It doesn't count as a loss.` },
         onNewGame: onAgain,
         onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: "This battle ends and can't be continued." }),
-        onOpenChange: setPaused,
+        ...menu,
       }}
       end={
         <div className="row center">

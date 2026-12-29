@@ -2,20 +2,10 @@
 import type { OpenRules } from './howto.tsx';
 import type { Twist } from './modes.ts';
 import { useEffect, useState } from 'react';
-import {
-  applyAction,
-  cardsInRound,
-  cardsPlayedThisRound,
-  chooseBotMove,
-  createConfig,
-  createGame,
-  currentPlayerId,
-  gameWinner,
-  getPlayerView,
-} from '@wizard/game-engine';
-import type { BotLevel, GameConfig, GameState } from '@wizard/game-engine';
-import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, awaitsMove, botDelay, deckOptions, turnKey } from '@wizard/shared-types';
-import type { ClassicClientAction as ClientAction, GameSettings } from '@wizard/shared-types';
+import { cardsInRound, createConfig, gameWinner, getPlayerView } from '@wizard/game-engine';
+import type { BotLevel, GameState, Player } from '@wizard/game-engine';
+import { DEFAULT_SETTINGS, MAX_NAME_LENGTH, deckOptions } from '@wizard/shared-types';
+import type { GameSettings } from '@wizard/shared-types';
 import { BOT_NAMES } from './botnames.ts';
 import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { loadName, onNameSaved } from './connection.ts';
@@ -23,12 +13,11 @@ import { GameFacts, GameLength, ModeBox, OptionFields, OptionsPanel, Problem, ac
 import { GameTable } from './table.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 import { useKeys } from './keys.ts';
-import { newGameId, useStats } from './stats.ts';
-
-const YOU = 'you';
-
-/** A running solo game, and what is needed to start the same game again ("New game"). */
-type Solo = { /** For your statistics: every game has its own, also with the same cards. */ id: string; game: GameState; levels: Record<string, BotLevel>; players: GameState['players']; config: GameConfig };
+import { YOU } from './daily.ts';
+import { FREE, freeBegun } from './savekinds.ts';
+import type { FreeFrom, FreeTable } from './savekinds.ts';
+import { useStats } from './stats.ts';
+import { Waiting, useSavedGame } from './usesave.tsx';
 
 function randomSeed(): number {
   return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
@@ -39,104 +28,85 @@ function randomSeed(): number {
  * about five minutes. You bid and lead first, so nobody has to be waited for.
  */
 const FIRST = { bots: 2, rounds: 5, level: 'easy' } as const;
-function firstGame(): Solo {
+function firstGame(): FreeFrom {
   const names = [...BOT_NAMES].sort(() => Math.random() - 0.5);
-  const players = [{ id: YOU, name: loadName() || 'You' }, ...names.slice(0, FIRST.bots).map((name, i) => ({ id: `bot${i + 1}`, name, bot: true as const }))];
+  const players: Player[] = [{ id: YOU, name: loadName() || 'You' }, ...names.slice(0, FIRST.bots).map((name, i) => ({ id: `bot${i + 1}`, name, bot: true as const }))];
   const config = createConfig({ playerCount: players.length, ...deckOptions({ ...DEFAULT_SETTINGS, rounds: FIRST.rounds }), firstDealer: FIRST.bots });
-  return { id: newGameId(), players, config, game: createGame({ players, config, seed: randomSeed() }), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
+  return { players, config, seed: randomSeed(), levels: Object.fromEntries(players.slice(1).map((p) => [p.id, FIRST.level])) };
 }
 
 /** `onExit`: to the home page. `onBack`: to the solo page. `first`: starts with the first game instead of the settings. `preset`: the settings open with this mode switched on. */
 export function SoloMode({ onExit, onBack, onRules, first = false, preset = null }: { onExit: () => void; onBack: () => void; onRules: OpenRules; first?: boolean; preset?: Twist | null }) {
-  const [solo, setSolo] = useState<Solo | null>(() => (first ? firstGame() : null));
-  const [error, setError] = useState<string | null>(null);
-  /** The bots wait while the menu is open. */
-  const [paused, setPaused] = useState(false);
-  const game = solo?.game;
-
-  // Bots take their turns after a short, readable pause (the same pacing as online).
-  const key = game ? turnKey(game, currentPlayerId(game)) : '';
+  const { table: solo, over, error, offer, goOn, start, leave, act, next, makeRoom, question, menu } = useSavedGame(FREE, {
+    what: 'game', begun: freeBegun, lost: (t) => <>Your last game is still open: {standOf(t)} It can't be continued after that.</>,
+  });
+  // Straight to the first game. A page that is loaded again is at its table already; and if an older game waits, that comes first.
+  const [opening, setOpening] = useState(first && !solo);
   useEffect(() => {
-    if (!solo || paused) return;
-    const g = solo.game;
-    const id = currentPlayerId(g);
-    if (!id || id === YOU || !awaitsMove(g)) return;
-    const delay = botDelay(g);
-    const t = setTimeout(() => {
-      setSolo((s) => {
-        if (!s || currentPlayerId(s.game) !== id) return s;
-        const move = chooseBotMove(getPlayerView(s.game, id), s.levels[id] ?? 'medium', { seen: cardsPlayedThisRound(s.game) });
-        const r = move && applyAction(s.game, { ...move, playerId: id });
-        return r && r.ok ? { ...s, game: r.state } : s;
-      });
-    }, delay);
-    return () => clearTimeout(t);
-  }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
+    if (!opening) return;
+    makeRoom(() => start(firstGame()));
+    setOpening(false);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  useStats(solo && { id: solo.id, against: 'bots', you: YOU, config: solo.config, history: solo.game.history, won: solo.game.phase === 'gameOver' ? gameWinner(solo.game) === YOU : null });
+  useStats(solo && { id: solo.id, against: 'bots', you: YOU, config: solo.from.config, history: solo.state.history, won: over ? gameWinner(solo.state) === YOU : null });
 
-  if (!solo || !game) return <SoloSetup onStart={setSolo} onBack={onBack} onRules={onRules} preset={preset} />;
+  if (!solo) return opening ? null : <>{question}<SoloSetup onStart={(from) => makeRoom(() => start(from))} onBack={onBack} onRules={onRules} preset={preset} offer={offer} onGoOn={goOn} /></>;
 
+  const game = solo.state;
+  const { players, levels } = solo.from;
   const view = getPlayerView(game, YOU);
-  const act = (a: ClientAction) => {
-    const r = applyAction(game, { ...a, playerId: YOU });
-    if (r.ok) {
-      setError(null);
-      setSolo({ ...solo, game: r.state });
-    } else setError(r.error.message);
-  };
   // Same players, same rules, a new shuffle and a new first dealer.
-  const restart = () => {
-    setError(null);
-    const config = { ...solo.config, firstDealer: Math.floor(Math.random() * solo.players.length) };
-    setSolo({ ...solo, id: newGameId(), config, game: createGame({ players: solo.players, config, seed: randomSeed() }) });
-  };
-  const tags = Object.fromEntries(Object.entries(solo.levels).map(([id, l]) => [id, botTag(l)]));
-  const over = game.phase === 'gameOver';
+  const restart = () => makeRoom(() => start({ ...solo.from, config: { ...solo.from.config, firstDealer: Math.floor(Math.random() * players.length) }, seed: randomSeed() }));
+  const tags = Object.fromEntries(Object.entries(levels).map(([id, l]) => [id, botTag(l)]));
 
   return (
+    <>
+    {question}
     <GameTable
       key={solo.id}
       view={view}
       onAction={act}
       error={error}
       seatTags={tags}
-      record={{ id: solo.id, against: 'bots', bots: Object.values(solo.levels) }}
+      record={{ id: solo.id, against: 'bots', bots: Object.values(levels) }}
       menu={{
-        title: `Free play vs ${solo.players.length - 1} bots`,
+        title: `Free play vs ${players.length - 1} bots`,
         onNewGame: restart,
         onRules: () => onRules('glance'),
         onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
-        onOpenChange: setPaused,
-        beside: { label: 'Emotes', button: <SoloEmotes players={solo.players} you={YOU} /> },
+        ...menu,
+        beside: { label: 'Emotes', button: <SoloEmotes players={players} you={YOU} /> },
       }}
       roundOverExtra={
         // Solo: you decide when to move on (online, the server deals after a short countdown).
-        <button
-          className="primary next-round-btn"
-          autoFocus
-          onClick={() => {
-            const r = applyAction(game, { type: 'startNextRound' });
-            if (r.ok) setSolo({ ...solo, game: r.state });
-          }}
-        >
+        <button className="primary next-round-btn" autoFocus onClick={next}>
           Next round: deal {cardsInRound(game.config, game.round + 1)} {cardsInRound(game.config, game.round + 1) === 1 ? 'card' : 'cards'}
         </button>
       }
       gameOverExtra={
         <div className="row center">
           <button className="primary" onClick={restart}>Play again</button>
-          <button onClick={() => setSolo(null)}>Change settings</button>
+          <button onClick={leave}>Change settings</button>
           <button onClick={onExit}>Main menu</button>
         </div>
       }
     />
+    </>
   );
 }
 
+/** "round 3 of 15 against 3 bots, 40 points so far." */
+function standOf({ state: g, from }: FreeTable): string {
+  const points = g.scores[YOU] ?? 0;
+  return `round ${g.round} of ${g.config.rounds} against ${from.players.length - 1} bots${g.history.length ? `, ${points} ${Math.abs(points) === 1 ? 'point' : 'points'} so far` : ''}.`;
+}
+
 /** `preset`: the page opens with this mode switched on. It stands at the top, with its example and its lesson, and stays there if it is switched off. */
-function SoloSetup({ onStart, onBack, onRules, preset }: { onStart: (s: Solo) => void; onBack: () => void; onRules: OpenRules; preset: Twist | null }) {
+function SoloSetup({ onStart, onBack, onRules, preset, offer, onGoOn }: {
+  onStart: (from: FreeFrom) => void; onBack: () => void; onRules: OpenRules; preset: Twist | null;
+  /** The game that waits here. */
+  offer: FreeTable | null; onGoOn: () => void;
+}) {
   // Your online name if you have one; solo names are never saved, so "You" can't leak into online play.
   const [name, setName] = useState(() => loadName() || 'You');
   useEffect(() => onNameSaved((saved) => setName(saved || 'You')), []);
@@ -157,8 +127,7 @@ function SoloSetup({ onStart, onBack, onRules, preset }: { onStart: (s: Solo) =>
     const seats: GameState['players'] = [...botPlayers];
     seats.splice(Math.floor(Math.random() * count), 0, { id: YOU, name: me });
     const config = configOf(s, count, Math.floor(Math.random() * count));
-    const game = createGame({ players: seats, config, seed: randomSeed() });
-    onStart({ id: newGameId(), game, players: seats, config, levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
+    onStart({ players: seats, config, seed: randomSeed(), levels: Object.fromEntries(botPlayers.map((b) => [b.id, level])) });
   };
   const same = { settings: s, onChange: change, onPlayers: setCount, playerCount: count };
 
@@ -168,6 +137,7 @@ function SoloSetup({ onStart, onBack, onRules, preset }: { onStart: (s: Solo) =>
         <h1>Free play</h1>
         <p className="muted">You against bots. They see no more than a player in their seat would.</p>
       </header>
+      {offer && <Waiting title="Your game is waiting:" label="Go on playing" onGo={onGoOn}>{standOf(offer)}</Waiting>}
       {preset && <ModeBox id={preset.id} {...same} big />}
       <div className="setup-cols">
         <section className="setup-col" aria-labelledby="setup-players">

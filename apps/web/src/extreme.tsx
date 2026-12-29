@@ -8,20 +8,16 @@ import type { CSSProperties, ReactNode } from 'react';
 import {
   EXTREME_COLOURS,
   EXTREME_TRUMP,
-  applyExtremeAction,
-  chooseExtremeBotMove,
   createExtremeConfig,
   MAGICIAN_START,
   MAGICIAN_START_LOW,
-  createExtremeGame,
-  extremeCurrentPlayer,
   getExtremeView,
   sortHand,
   viewSealSources,
   trickWinnerIndex,
 } from '@wizard/game-engine';
-import type { ExtremeAction, ExtremeBotMove, ExtremeState, ExtremeView, SealSet } from '@wizard/game-engine';
-import { BOT_DELAY, DEFAULT_SETTINGS, MAX_NAME_LENGTH } from '@wizard/shared-types';
+import type { ExtremeBotMove, ExtremeView, SealSet } from '@wizard/game-engine';
+import { DEFAULT_SETTINGS, MAX_NAME_LENGTH } from '@wizard/shared-types';
 import { DealerCoin, SUIT_NAME, SuitIcon, suitVars } from './art/Pixel.tsx';
 import { CardBack, PixelCard, cardName } from './art/PixelCard.tsx';
 import { loadName } from './connection.ts';
@@ -47,89 +43,64 @@ import type { MenuOptions } from './menu.tsx';
 import type { RuleTip } from './ruletips.tsx';
 import { NewAchievements, newsWords, useAchievements } from './achievements.tsx';
 import type { GameRecord } from './achievements.tsx';
-import { newGameId } from './stats.ts';
+import { YOU } from './daily.ts';
+import { SEALED_GAME, sealedBegun } from './savesealed.ts';
+import type { SealedFrom, SealedTable } from './savesealed.ts';
+import { Waiting, useSavedGame } from './usesave.tsx';
 import { SoloEmotes } from './soloemotes.tsx';
 
 const EXTREME_TIP: RuleTip = { title: 'Sealed Fate', points: ['Predict the tricks you will win by colour, with seals.', 'Every trick you win hands back one seal of its colour. No fitting seal: you take a black one.', 'At the end of the round every colour seal you still have costs 2 points, black 3, white 4. The fewest points win.', 'No seal of a colour left? You take one from whoever has the most, and they get a white one, which fits any trick.', 'The doomsayer takes none, and gets fewer points the more black seals the others have.', 'Crimson is always trump.'] };
 
-const YOU = 'you';
 const BOT_NAMES = ['Gnome Gus', 'Witch Wanda', 'Sir Kay', 'Necro Nell'];
 
-function randomSeed(): number {
-  return crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
-}
-
-type ExtremeSolo = { /** Every game has its own. */ id: string; game: ExtremeState; setup: { players: ExtremeState['players']; config: ExtremeState['config'] } };
+const randomSeed = (): number => crypto.getRandomValues(new Uint32Array(1))[0] ?? 1;
 
 export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; onBack: () => void; onRules: OpenRules }) {
-  const [solo, setSolo] = useState<ExtremeSolo | null>(null);
-  const [error, setError] = useState<string | null>(null);
-  /** The bots wait while the menu is open. */
-  const [paused, setPaused] = useState(false);
-  const game = solo?.game ?? null;
-  const setGame = (f: (g: ExtremeState) => ExtremeState) => setSolo((s) => (s ? { ...s, game: f(s.game) } : s));
-
-  // Bots move after a readable pause, like in the other modes.
-  const actor = game ? extremeCurrentPlayer(game) : null;
-  const key = game ? `${game.round}|${game.phase}|${actor}|${game.currentTrick.length}|${game.players.map((p) => game.tricksWon[p.id]).join(',')}` : '';
-  useEffect(() => {
-    if (!game || !actor || actor === YOU || paused) return;
-    const delay = game.phase === 'predict' ? BOT_DELAY.bid : game.phase === 'returnSeal' ? BOT_DELAY.bid : game.currentTrick.length === 0 && game.lastTrick ? BOT_DELAY.play + BOT_DELAY.afterTrick : BOT_DELAY.play;
-    const t = setTimeout(() => {
-      setGame((g) => {
-        if (extremeCurrentPlayer(g) !== actor) return g;
-        const move = chooseExtremeBotMove(getExtremeView(g, actor));
-        const r = move && applyExtremeAction(g, { ...move, playerId: actor } as ExtremeAction);
-        return r && r.ok ? r.state : g;
-      });
-    }, delay);
-    return () => clearTimeout(t);
-  }, [key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
-
-  const start = (setup: ExtremeSolo['setup']) => {
-    setError(null);
-    setSolo({ id: newGameId(), setup, game: createExtremeGame({ ...setup, seed: randomSeed() }) });
-  };
-  if (!solo || !game) return <ExtremeSetup onStart={start} onBack={onBack} onRules={onRules} />;
-  const act = (a: ExtremeAction) => {
-    const r = applyExtremeAction(game, a);
-    if (r.ok) {
-      setError(null);
-      setGame(() => r.state);
-    } else setError(r.error.message);
-  };
-  const over = game.phase === 'gameOver';
+  const { table: solo, error, offer, goOn, start, leave, act, next, makeRoom, question, menu } = useSavedGame(SEALED_GAME, {
+    what: 'game', begun: sealedBegun, lost: (t) => <>Your last game is still open: {standOf(t)} It can't be continued after that.</>,
+  });
+  if (!solo) return <>{question}<ExtremeSetup onStart={(from) => makeRoom(() => start(from))} onBack={onBack} onRules={onRules} offer={offer} onGoOn={goOn} /></>;
+  const game = solo.state;
+  const again = () => makeRoom(() => start({ ...solo.from, seed: randomSeed() }));
   return (
+    <>
+    {question}
     <ExtremeTable
       key={solo.id}
       view={getExtremeView(game, YOU)}
-      onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
+      onAction={(a) => (a.type === 'startNextRound' ? next() : act(a))}
       error={error}
       record={{ id: solo.id, against: 'bots' }}
       menu={{
         title: 'Sealed Fate, solo vs bots',
-        onNewGame: () => start(solo.setup),
+        onNewGame: again,
         onRules: () => onRules('extreme'),
         onMainMenu: onExit,
-        ...(over ? {} : { leaveMessage: "This game against the bots ends and can't be continued." }),
-        onOpenChange: setPaused,
+        ...menu,
         beside: { label: 'Emotes', button: <SoloEmotes players={game.players} you={YOU} /> },
       }}
       roundOverExtra={
-        <button className="primary next-round-btn" autoFocus onClick={() => act({ type: 'startNextRound' })}>Next round</button>
+        <button className="primary next-round-btn" autoFocus onClick={next}>Next round</button>
       }
       gameOverExtra={
         <div className="row center">
-          <button className="primary" onClick={() => start(solo.setup)}>Play again</button>
-          <button onClick={() => setSolo(null)}>Change settings</button>
+          <button className="primary" onClick={again}>Play again</button>
+          <button onClick={leave}>Change settings</button>
           <button onClick={onExit}>Main menu</button>
         </div>
       }
     />
+    </>
   );
 }
 
-function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSolo['setup']) => void; onBack: () => void; onRules: OpenRules }) {
+const standOf = ({ state: g, from }: SealedTable): string => `round ${g.round} of ${g.config.rounds} against ${from.players.length - 1} bots.`;
+
+function ExtremeSetup({ onStart, onBack, onRules, offer, onGoOn }: {
+  onStart: (from: SealedFrom) => void; onBack: () => void; onRules: OpenRules;
+  /** The game that waits here. */
+  offer: SealedTable | null; onGoOn: () => void;
+}) {
   const [name, setName] = useState(() => loadName() || 'You');
   const [bots, setBots] = useState(3);
   const [magician5, setMagician5] = useState(false);
@@ -138,7 +109,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
     const others = BOT_NAMES.slice(0, bots).map((n, i) => ({ id: `bot${i + 1}`, name: n }));
     const seats = [...others];
     seats.splice(Math.floor(Math.random() * (bots + 1)), 0, me);
-    onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? MAGICIAN_START_LOW : MAGICIAN_START) });
+    onStart({ players: seats, config: createExtremeConfig(bots + 1, magician5 ? MAGICIAN_START_LOW : MAGICIAN_START), seed: randomSeed() });
   };
   useKeys({ Escape: onBack });
   return (
@@ -147,6 +118,7 @@ function ExtremeSetup({ onStart, onBack, onRules }: { onStart: (setup: ExtremeSo
         <h1>Sealed Fate</h1>
         <p className="muted">{SEALED.line}</p>
       </header>
+      {offer && <Waiting title="Your game is waiting:" label="Go on playing" onGo={onGoOn}>{standOf(offer)}</Waiting>}
       <div className="row"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of="Sealed Fate">Play the lesson</LessonButton></div>
       <div className="setup-cols">
         <section className="setup-col" aria-labelledby="setup-players">

@@ -60,8 +60,6 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
   text-transform: uppercase; padding: 1px 8px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink);
 }
 .exp-count.none { visibility: hidden; }
-/* Small phones: "10 on" must not take a line from the words beside it. */
-@media (max-width: 360px) { button.exp-toggle { gap: 6px; padding-inline: 9px; } .exp-count { padding-inline: 5px; letter-spacing: 0; } }
 .exp-summary { margin: 0; min-height: 32px; font-size: 18px; color: var(--plum-light); display: grid; align-items: center; }
 .exp-signs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .exp-signs .mode-sign { width: 32px; height: 32px; }
@@ -139,3 +137,9 @@ html:has(.game-setup) { scroll-padding-bottom: 90px; }
 }
 /* Phones held upright: "Start" has the whole width anyway. */
 @media (max-width: 640px) { .game-setup > .setup-actions > .start-btn { min-width: 0; } }
+
+/* ---- a game that waits to be continued (usesave.tsx): in free play, the story and Sealed Fate ---- */
+.panel.waits { display: flex; flex-wrap: wrap; align-items: center; gap: 6px var(--sp-4); padding: 6px 10px 8px 14px; background: #f6e3a6; box-shadow: 0 3px 0 rgba(29, 22, 34, 0.3); }
+.waits > p { margin: 0; flex: 1 1 240px; line-height: 1.25; text-wrap: pretty; }
+.waits > button { flex: none; min-height: 44px; padding-block: 4px 6px; }
+@media (max-width: 480px) { .waits > button { flex: 1 1 100%; } }

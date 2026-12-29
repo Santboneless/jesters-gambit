@@ -33,7 +33,7 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
 }
 
 const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2',
-  'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met'];
+  'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met', 'jg-free', 'jg-battle', 'jg-sealed'];
 const DAMAGED = [
   '{', 'null', '[null]', '5', 'constructor',
   '{"have":{"win":null,"nope":1},"modes":[1,null]}',
@@ -49,6 +49,8 @@ const PAGES = (page: Page): [hash: string, sign: Locator][] => [
   ['#stats', page.getByRole('heading', { name: 'Statistics' })],
   ['#achievements', page.locator('.achievements li').first()],
   ['#story', page.locator('.boss-tile').first()],
+  ['#free', page.getByRole('button', { name: /^Start: you vs/ })],
+  ['#extreme', page.getByRole('button', { name: /^Start: you vs/ })],
   ['#daily', page.locator('.round')],
   ['#weekly', page.locator('.round')],
   ['#road', page.getByRole('button', { name: 'Set out', exact: true }).or(page.getByRole('button', { name: 'Fight', exact: true })).or(page.locator('.offer').first()).or(page.locator('.round'))],
