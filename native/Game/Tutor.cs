@@ -194,8 +194,8 @@ public sealed partial class Table {
     float CoachRoom => CoachH + 10;
     public int Me => me;
     public double Time => now;
-    /// <summary>When the last trick has gone.</summary>
-    public double FreeAt => done?.GoneAt ?? 0;
+    /// <summary>When the last trick has gone, and after a round the blow has landed.</summary>
+    public double FreeAt => (done?.GoneAt ?? 0) + (g.Phase == Phase.RoundOver || Over ? fight?.MakesMs(g) ?? 0 : 0);
     /// <summary>The upper edge of his row, when the results are above it.</summary>
     float CoachEnd => d.H - 34 - CoachH;
 

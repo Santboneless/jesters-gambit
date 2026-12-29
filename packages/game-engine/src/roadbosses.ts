@@ -78,7 +78,7 @@ export const ROAD_BOSSES: readonly Boss[] = [
   {
     id: 'siren', name: 'Nerine', title: 'the Siren', card: 26,
     strategy: 'Do not lean on a single keepsake: she may just be singing it to sleep.',
-    twists: [{ title: 'Lullaby', text: 'In every round one of your keepsakes sleeps, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Full Basket, Second Candle or Giant\'s Thumb.' }],
+    twists: [{ title: 'Lullaby', text: 'In every round one of your keepsakes sleeps, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Acorn, Full Basket, Second Candle, Phoenix Feather or Giant\'s Thumb.' }],
     heads: [], bystanders: ['Unicorn Una', 'Archer Ash'], ...has(130),
     options: {}, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 100, cares: { you: -0.3 } }, lulls: true,
     lines: {

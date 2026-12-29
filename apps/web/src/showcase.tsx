@@ -22,13 +22,13 @@ import { SoundControl } from './fx/SoundControl.tsx';
 import { ready } from './keys.ts';
 import { markDone } from './lessons.ts';
 import { rectOf } from './rect.ts';
-import { NOTHING, battleOf, choose, openFight, startRun, step, withFight, yourMove } from './road.ts';
+import { NOTHING, battleOf, bossOf, choose, openFight, startRun, step, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved } from './road.ts';
-import { Choose, RoadTable } from './roadpage.tsx';
+import { Choose, RoadTable, blowOf } from './roadpage.tsx';
 import { bodyClass, useGameScreen } from './shell.tsx';
 import { CoachWords, GameTable } from './table.tsx';
 import type { Coach } from './table.tsx';
-import { pause, think } from './tutorial.tsx';
+import { pause, storyBlow, think } from './tutorial.tsx';
 import './showcase.css';
 
 // ---- how things stand after some of the beats: pure, so that one can jump back and forth ------------------
@@ -195,6 +195,9 @@ function Stage({ show, from, paused, mine, onAt, onEnd, tools, foot }: { show: S
 
   const game = now.fight?.game ?? now.game;
   const next = () => setAt(at + 1);
+  /** What the round that is over did. */
+  const fought = now.fight && battleOf(now.fight);
+  const blow = fought ? (fought.blows.length ? blowOf(fought, bossOf(now.fight!.run)!, now.fight!.run.life) : null) : show.boss ? storyBlow(show.boss, game) : null;
   const doIt = () => { setNow(after(show, now, beat!)); setPressing(false); setWrong(0); next(); };
   useEffect(() => {
     if (paused || pressing) return;
@@ -210,7 +213,7 @@ function Stage({ show, from, paused, mine, onAt, onEnd, tools, foot }: { show: S
     let what: () => void;
     if ('say' in beat) {
       const moved = at > from && !('say' in beats[at - 1]!);
-      ms = Math.max(0, read - t0, !now.run || now.fight ? (moved || at === from ? pause(game, !moved) : 0) : 0);
+      ms = Math.max(0, read - t0, !now.run || now.fight ? (moved || at === from ? pause(game, !moved, blow) : 0) : 0);
       what = () => {
         since.current = { spoke: performance.now(), read: performance.now() + readMs(beat.say), stopped: 0 };
         setWords({ n: at, beat });

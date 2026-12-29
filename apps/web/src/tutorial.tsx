@@ -1,11 +1,14 @@
 // The tutorial (D-078): the lessons of packages/game-engine/src/tutorial.ts at the real table, with the Jester as the
 // teacher. It opens from "How to play" (howto.tsx) and runs entirely in the browser, also on top of a lobby or a game.
 import { useEffect, useRef, useState } from 'react';
-import { BATTLE_LESSON, LESSONS, MODE_LESSONS, TRICK_LESSONS, answerTo, bossAt, bossById, applyAction, cardsPlayedThisRound, chooseBotMove, currentPlayerId, freeAdvice, getExtremeView, getPlayerView, goodMoves, isExtreme, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '@wizard/game-engine';
-import type { ExtremeBotMove, ExtremeLesson, GameState, Lesson, LessonGame, LessonMove } from '@wizard/game-engine';
+import { BATTLE_LESSON, LESSONS, MODE_LESSONS, TRICK_LESSONS, answerTo, battleState, bossAt, bossById, applyAction, cardsPlayedThisRound, chooseBotMove, currentPlayerId, freeAdvice, getExtremeView, getPlayerView, goodMoves, isExtreme, lessonMove, lessonTurn, moveOf, sameMove, startLesson } from '@wizard/game-engine';
+import type { BossId, ExtremeBotMove, ExtremeLesson, GameState, Lesson, LessonGame, LessonMove } from '@wizard/game-engine';
 import { BOT_DELAY, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
+import { reducedMotion } from './art/motion.ts';
 import { activeLook, inCostume } from './art/theme.ts';
+import { blowMs, plainBlow } from './roadsum.ts';
+import type { RoundBlow } from './roadsum.ts';
 import { aboutBoss } from './bossname.ts';
 import { ExtremeTable } from './extreme.tsx';
 import { Later, PARTS } from './later.tsx';
@@ -37,12 +40,12 @@ export function TutorialGame({ id, onLesson, onClose, onPlay }: { id: string; on
 
 /**
  * How long after a move the Jester begins to speak. Short, because his words take their time (D-099): the card lands and
- * the trick ends while he says the first of them. Until then his last words stay.
+ * the trick ends while he says the first of them. Until then his last words stay. `blow`: what the round did in a battle; the results come after it.
  */
-export function pause(g: LessonGame, first: boolean): number {
+export function pause(g: LessonGame, first: boolean, blow: RoundBlow | null = null): number {
   if (first) return !isExtreme(g) && g.wild ? 700 : 0; // the wheel's rule is announced meanwhile
   // The results come when the last trick is gone; a Sorcerer takes longer.
-  if (g.phase === 'roundOver') return !isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 2300 : 1500;
+  if (g.phase === 'roundOver') return (!isExtreme(g) && g.completedTricks.at(-1)!.cards.some((c) => c.card.kind === 'wizard') ? 2300 : 1500) + (reducedMotion() ? 0 : blowMs(blow));
   const trickOver = g.currentTrick.length === 0;
   if (isExtreme(g)) return g.phase === 'predict' || !g.lastTrick ? 250 : trickOver ? 650 : 450;
   if (g.phase === 'adjustBids') return 300;
@@ -50,6 +53,11 @@ export function pause(g: LessonGame, first: boolean): number {
   // The first trick: under chaos the hands pass first (its banner), half-blind cards turn over.
   if (trickOver && g.completedTricks.length === 0) return g.config.modifiers?.chaos ? 1200 : g.config.modifiers?.halfBlind ? 600 : 200;
   return trickOver ? 650 : 450;
+}
+/** What the last round of a story battle did. */
+export function storyBlow(boss: BossId, g: LessonGame): RoundBlow | null {
+  const last = isExtreme(g) ? null : battleState(bossAt(bossById(boss), 'medium'), g.history).blows.at(-1);
+  return last ? plainBlow(last) : null;
 }
 /** How long the others think. A table full of them doesn't take longer. */
 export function think(g: LessonGame): number {
@@ -82,7 +90,7 @@ function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { le
   useEffect(() => {
     if (!step || paused) return;
     const talks = !('by' in step);
-    const t = setTimeout(() => (talks ? setSaid(at) : move(step.by, step.move)), talks ? pause(game, !moved.current) : think(game));
+    const t = setTimeout(() => (talks ? setSaid(at) : move(step.by, step.move)), talks ? pause(game, !moved.current, 'boss' in lesson && lesson.boss ? storyBlow(lesson.boss, game) : null) : think(game));
     return () => clearTimeout(t);
   }, [at, paused]); // eslint-disable-line react-hooks/exhaustive-deps
 

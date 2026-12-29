@@ -13,7 +13,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 
 **What comes first (26 December):** polish. The features are there; now their rough edges: what looks weak, feels stiff, confuses. Everything has to work **on a computer** first; phones play **on their side** (D-141).
 
-**Several agents at once?** [SWARM.md](SWARM.md) is made for that: what to stress, look at and build right now, one job for each agent, with the text to copy.
+**Several agents at once?** [SWARM.md](SWARM.md) is made for that, and [ITEM-TESTS.md](ITEM-TESTS.md) for the 57 items of the Road: what to stress, look at and build right now, one job for each agent, with the text to copy.
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
@@ -25,7 +25,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, and online with friends in the browser. Missing: chat, emotes and ranked play online (NEW-14) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (29 December): **blows that land, stars for points, one coin** (`road-hits`, D-180 to D-182). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
+**Taken, or waiting to be merged** (29 December): **the blow before the results, and the list of odd bags** (`blow-first`, D-183). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 

@@ -577,6 +577,10 @@ describe('a fight', () => {
     const golem = at('golem', 5);
     const b = roadBattle(golem, start, [], [round(1, 0, 0, 0), round(2, 2, 0, 0)]);
     assert.deepEqual(b.blows.map((x) => [x.toBoss, x.bounced]), [[14, 6], [0, undefined]]);
+    // The Bookworm eats through stone too: "whatever happened in it".
+    const bite = Math.round(golem.life.boss / 10);
+    const eaten = roadBattle(golem, start, ['worm'], [round(1, 0, 0, 0), round(2, 2, 0, 0)]);
+    assert.deepEqual(eaten.blows.map((x) => [x.toBoss, x.bounced]), [[14 + bite, 6], [bite, undefined]]);
   });
   test('Bertram: every trick he wins costs you 6, also when he misses his bid', () => {
     const steps = (n: number, won: number, theirs: number) => { const r = round(n, 0, 0, theirs); return { ...r, result: { ...r.result, tricksWon: { you: 0, boss: won } } }; };

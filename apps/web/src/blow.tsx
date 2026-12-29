@@ -1,31 +1,24 @@
-// The blow at the end of a round, as you see it (D-181): the number grows (roadsum.ts), every × flies into it and shakes it a
-// little harder than the one before, and then it flies up to the boss. The life bars wait for it (BattleBar in boss.tsx).
-import { createContext, useContext, useEffect, useLayoutEffect, useRef, useState } from 'react';
+// The blow at the end of a round, on the table and before the results (D-181, D-183), so that nothing gives away how it ends:
+// your damage stands in the middle; every keepsake that has something to do with it hops in your bag and flies into the number,
+// each × harder than the one before; then the number flies to the boss, and in the same moment his to you. roadsum.ts says
+// when, BattleBar in boss.tsx what the life bars do.
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './blow.css';
-import { reducedMotion } from './art/motion.ts';
 import { embers } from './fx/cardfx.ts';
-import { play } from './fx/audio.ts';
+import { duckMusic, play } from './fx/audio.ts';
 import { hitSound } from './fx/synth.ts';
+import { useKeys } from './keys.ts';
 import { big } from './numbers.ts';
-import { FLY_MS, STRIKE_MS, sums, timing } from './roadsum.ts';
-import type { Part } from './roadsum.ts';
+import { FLY_MS, STRIKE_MS, counts, sums, timing } from './roadsum.ts';
+import type { RoundBlow } from './roadsum.ts';
 
-/** `fresh`: this round's blow hasn't landed yet. `land`: now it has. */
-export const Blow = createContext<{ fresh: boolean; land: () => void }>({ fresh: false, land: () => {} });
-
-const middle = (e: Element) => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
-/** A copy of it flies from one place to another: a number, or a keepsake with its × (`kept`: as it looks in its list). */
-function fly(from: HTMLElement, to: Element, ms: number, { grow = 1, high = 0, kept = false } = {}): void {
-  const [a, b] = [middle(from), middle(to)];
-  const e = kept ? document.createElement('ul') : (from.cloneNode(true) as HTMLElement);
-  if (kept) e.append(from.cloneNode(true));
-  e.removeAttribute('aria-label');
+type Point = { x: number; y: number };
+const middle = (e: Element): Point => { const r = e.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; };
+/** This flies from one place to another: a number, or a keepsake with what it does. */
+function fly(e: HTMLElement, a: Point, b: Point, ms: number, { size = 0, grow = 1, high = 0 } = {}): void {
   e.setAttribute('aria-hidden', 'true');
-  e.className = kept ? 'deeds blow-flies' : 'blow-flies number';
-  // (Zoomed parts of the page: as large as it really is there.)
-  const size = parseFloat(getComputedStyle(from).fontSize) * (from.getBoundingClientRect().height / (from.offsetHeight || 1) || 1);
-  Object.assign(e.style, { left: `${a.x}px`, top: `${a.y}px`, fontSize: `${size}px`, minWidth: '0' });
+  Object.assign(e.style, { left: `${a.x}px`, top: `${a.y}px`, ...(size ? { fontSize: `${size}px` } : {}) });
   document.body.append(e);
   const at = (x: number, y: number, z: number) => `translate(-50%, -50%) translate(${x}px, ${y}px) scale(${z})`;
   const [dx, dy] = [b.x - a.x, b.y - a.y];
@@ -34,76 +27,93 @@ function fly(from: HTMLElement, to: Element, ms: number, { grow = 1, high = 0, k
   anim.onfinish = gone;
   setTimeout(gone, ms + 400);
 }
-
-/**
- * What the round did to the boss. `parts`: what comes to it one after the other; `tiles`: where each of them stands, drawn by
- * the caller below (`at`: so many have had their turn; `on`: this one has it now). `now`: it lands at once.
- */
-export function useBlow({ base, parts, total, now = false }: { base: number; parts: readonly Part[]; total: number; now?: boolean }) {
-  const { fresh, land } = useContext(Blow);
-  const quiet = !fresh || reducedMotion();
-  const [at, setAt] = useState(() => (quiet ? parts.length : 0));
-  const [gone, setGone] = useState(quiet);
-  const number = useRef<HTMLElement>(null);
-  const list = useRef<HTMLUListElement>(null);
-  const landed = useRef(quiet);
-  const landing = useRef(land);
-  landing.current = land;
-  const end = () => { landed.current = true; setAt(parts.length); setGone(true); landing.current(); };
-  useEffect(() => {
-    if (landed.current) return;
-    const { counts, goes, lands } = timing(parts, total);
-    const tile = (i: number) => list.current?.children[i] as HTMLElement | undefined;
-    let times = 0;
-    const timers = parts.flatMap((p, i) => {
-      const n = p.times ? ++times : 0;
-      return [
-        setTimeout(() => {
-          const from = p.times ? tile(i) : tile(i)?.querySelector<HTMLElement>('.pos, .neg');
-          if (from && number.current && (p.times || p.hit)) fly(from, number.current, FLY_MS, { high: p.times ? 26 : 10, kept: !!p.times });
-        }, counts[i]! - FLY_MS),
-        setTimeout(() => {
-          setAt(i + 1);
-          if (n) {
-            hitSound('times', Math.min(1, 0.7 + 0.08 * n), 2 ** (Math.min(12, 2 * (n - 1)) / 12));
-            strike(number.current, n);
-          } else if (p.hit) { play('chip', { volume: 0.35 }); pump(number.current, 0.12); }
-        }, counts[i]),
-      ];
-    });
-    timers.push(
-      setTimeout(() => {
-        const face = number.current?.closest('.table')?.querySelector('.battle-face');
-        if (total && number.current && face) fly(number.current, face, STRIKE_MS, { grow: 1.5 });
-      }, goes),
-      setTimeout(end, lands),
-    );
-    return () => timers.forEach(clearTimeout);
-  }, []); // eslint-disable-line react-hooks/exhaustive-deps
-  // The coin or the hourglass (they only change what came of it), and whoever goes on: nothing to wait for any more.
-  useLayoutEffect(() => { if (landed.current || now) end(); }, [fresh, now]); // eslint-disable-line react-hooks/exhaustive-deps
-  // Gone before it landed: somebody went on. (Not yet in the cleanup: in development everything is mounted twice.)
-  const here = useRef(true);
-  useEffect(() => { here.current = true; return () => { here.current = false; setTimeout(() => { if (!here.current && !landed.current) landing.current(); }); }; }, []);
-  const up = gone ? parts.length : Math.min(at, parts.length);
-  const heat = Math.min(4, parts.slice(0, up).filter((p) => p.times).length);
-  return { number, list, at: up, adding: !gone, heat, shown: up === parts.length ? total : sums(base, parts, total)[up]! };
+const number = (n: number, className = ''): HTMLElement => Object.assign(document.createElement('b'), { className: `blow-flies number ${className}`, textContent: `−${big(n)}` });
+/** A keepsake with what it does, as it stands in the results. */
+function thing(of: Element): HTMLElement {
+  const e = Object.assign(document.createElement('ul'), { className: 'deeds blow-flies' });
+  e.append(of.cloneNode(true));
+  return e;
 }
 
-/** The number swells and falls back: only as a picture, nothing around it moves (D-085). */
+/** The number swells and falls back. */
 function pump(e: HTMLElement | null, much: number): void {
   e?.animate([{ transform: 'none' }, { transform: `scale(${1 + much}) rotate(${-much * 7}deg)`, offset: 0.3 }, { transform: `scale(${1 - much / 5})`, offset: 0.7 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
 }
 /** The n-th × hits it: harder every time. */
 function strike(e: HTMLElement | null, n: number): void {
   if (!e) return;
-  pump(e, Math.min(0.75, 0.3 + 0.09 * n));
+  pump(e, Math.min(0.6, 0.24 + 0.07 * n));
   embers(e, n);
   const far = Math.min(7, 1.5 * n);
-  if (n > 1) e.closest('.overlay-panel')?.animate([0, 1, -0.8, 0.5, -0.25, 0].map((k) => ({ translate: `${k * far * (n % 2 ? 1 : -1)}px ${k * far * 0.6}px` })), { duration: 240 });
+  if (n > 1) e.closest('.table')?.querySelector('.arena')?.animate([0, 1, -0.8, 0.5, -0.25, 0].map((k) => ({ translate: `${k * far * (n % 2 ? 1 : -1)}px ${k * far * 0.6}px` })), { duration: 240 });
 }
 
-/** The number itself. */
-export function BlowNumber({ blow: { number, shown, adding, heat }, total }: { blow: ReturnType<typeof useBlow>; total: number }): ReactNode {
-  return <b ref={number} className={`sum ${total ? 'pos' : ''} ${adding ? 'adding' : ''} heat${heat}`} style={{ minWidth: `${big(total).length + 1}ch` }} aria-label={total ? `−${big(total)}` : '0'}>{shown ? `−${big(shown)}` : 0}</b>;
+/** `children`: the keepsakes with what they did, in the order of `parts`; they are only seen when they fly. */
+export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow; children?: ReactNode; onLand: () => void; onDone: () => void }) {
+  const { base, parts, total, hurt } = blow;
+  const real = parts.filter(counts);
+  const [at, setAt] = useState(0);
+  const [thrown, setThrown] = useState(false);
+  const root = useRef<HTMLDivElement>(null);
+  const sum = useRef<HTMLElement>(null);
+  const list = useRef<HTMLUListElement>(null);
+  const over = useRef({ landed: false, done: false });
+  const now = useRef({ onLand, onDone });
+  now.current = { onLand, onDone };
+  const land = () => { if (!over.current.landed) { over.current.landed = true; setThrown(true); now.current.onLand(); } };
+  const done = () => { land(); if (!over.current.done) { over.current.done = true; now.current.onDone(); } };
+  useEffect(() => {
+    const when = timing(blow);
+    const table = root.current?.closest('.table');
+    const spot = (sel: string) => table?.querySelector<HTMLElement>(sel) ?? null;
+    const item = (i: number) => list.current?.children[i] as HTMLElement | undefined;
+    /** Where it comes from: its place in your bag (or among what you use), or the boss's face. */
+    const home = (i: number) => (parts[i]!.id ? spot(`.beside-hand [data-keep="${parts[i]!.id}"], .beside-hand [data-id="${parts[i]!.id}"]`) : spot('.battle-face'));
+    const hop = (e: HTMLElement | null, z: number) => e?.animate([{ transform: 'none', filter: 'none' }, { transform: `translateY(-12px) scale(${z}) rotate(-4deg)`, filter: 'brightness(1.12)', offset: 0.35 }, { transform: 'translateY(2px) scale(0.97)', offset: 0.75 }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' });
+    /** It sets off for `to`. */
+    const send = (i: number, to: Element | null, ms: number) => {
+      const [from, what] = [home(i), item(i)];
+      hop(from, parts[i]!.times ? 1.35 : 1.18);
+      if (from && what && to) fly(thing(what), middle(from), middle(to), ms, { size: parseFloat(getComputedStyle(what).fontSize), grow: parts[i]!.times ? 1.5 : 1.15, high: 46 });
+    };
+    duckMusic(0.55, when.lands / 1000 + 0.3);
+    let times = 0;
+    const timers = parts.flatMap((p, i) => {
+      if (!counts(p)) return [setTimeout(() => send(i, spot('.life.you .life-bar'), STRIKE_MS), when.goes)];
+      const k = real.indexOf(p);
+      const n = p.times ? ++times : 0;
+      return [
+        setTimeout(() => send(i, sum.current, FLY_MS), when.at[k]! - FLY_MS),
+        setTimeout(() => {
+          setAt(k + 1);
+          if (n) { hitSound('times', Math.min(1, 0.7 + 0.08 * n), 2 ** (Math.min(12, 2 * (n - 1)) / 12)); strike(sum.current, n); }
+          else { play('chip', { volume: 0.4 }); pump(sum.current, 0.1); }
+        }, when.at[k]),
+      ];
+    });
+    timers.push(
+      setTimeout(() => {
+        const [face, you] = [spot('.battle-face'), spot('.life.you .life-bar')];
+        const size = sum.current ? parseFloat(getComputedStyle(sum.current).fontSize) : 40;
+        if (total && sum.current && face) fly(number(total), middle(sum.current), middle(face), STRIKE_MS, { size, grow: 0.8 });
+        if (hurt && face && you) fly(number(hurt, 'his'), middle(face), middle(you), STRIKE_MS, { size: size * 0.6, grow: 1.1 });
+        setThrown(true);
+      }, when.goes),
+      setTimeout(land, when.lands),
+      setTimeout(done, when.ends),
+    );
+    pump(sum.current, 0.35);
+    return () => timers.forEach(clearTimeout);
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+  // A click, Space or Enter: it lands at once, and the results come.
+  useKeys({ Space: done, Enter: done });
+  const heat = Math.min(4, real.slice(0, at).filter((p) => p.times).length);
+  const turn = real[at - 1];
+  return (
+    <div className="blow-stage" ref={root} onClick={done} aria-hidden="true">
+      <span className={`blow-word ${thrown ? 'thrown' : ''}`} key={at}>{turn?.name ?? 'Your damage'}</span>
+      <b ref={sum} className={`sum heat${heat} ${thrown ? 'thrown' : ''}`}>{big(at ? sums(blow)[at]! : base)}</b>
+      <ul className="deeds blow-parts" ref={list}>{children}</ul>
+    </div>
+  );
 }

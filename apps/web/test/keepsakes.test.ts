@@ -83,7 +83,8 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   if (at.past % 2) times *= 3 ** n('jar');
   const blow = (base + adds.reduce((a, b) => a + b, 0)) * times;
   // Stone skin takes from your blows only; what he loses by his own bid he loses.
-  const hit = Math.max(0, blow + 0.1 * n('worm') * at.bossMax - (boss.armour ?? 0)) + part((d) => -d);
+  // "Whatever happened in it": the worm eats through stone (D-183).
+  const hit = Math.max(0, blow - (boss.armour ?? 0)) + 0.1 * n('worm') * at.bossMax + part((d) => -d);
   return {
     hit: hit * factor, hurt: hurt * factor, kept, near,
     // The blow, the worm and what the hedgehog gives back are rounded once each.

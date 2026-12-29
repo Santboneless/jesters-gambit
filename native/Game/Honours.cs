@@ -436,7 +436,7 @@ public sealed partial class Table {
         Honours.Look(app, seen);
     }
     /// <summary>The cards are gone and nobody has to do anything in a hurry: a note may come.</summary>
-    public bool Rests => Results && !Tossing && now - scoresAt > 900;
+    public bool Rests => Results && !Tossing && now - ResultsAt > 900;
 
     News? news;
     TurningPoint? decided;

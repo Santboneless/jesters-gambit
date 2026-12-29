@@ -632,13 +632,21 @@ click power:spyglass
 until for:*
 click for:boss
 wait 600
-play 1
-until next
-wait 1500
+click bid:0
+until card:*
+click card:*
+until card:*
+click card:*
+until card:*
+click card:*
+# First the blow, on the table alone, and then the results (D-183).
+wait 4900
 shot 106-road-adding-up
 wait 2100
 shot 106-road-the-blow
-wait 1500
+until next
+wait 600
+shot 106-road-results
 click next
 until bid:*
 wait 900

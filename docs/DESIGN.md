@@ -332,18 +332,20 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 - *Less motion:* no flight; after 0.7 seconds the side that is up lies there.
 - In C#: `Coin.cs`, the same motion, and `CoinStage.cs`; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
 
-## A blow in a fight (D-181)
+## A blow in a fight (D-181, D-183)
 
-`blow.tsx` (what you see), `roadsum.ts` (when: a pure function, tested), `BattleBar` in `boss.tsx` (how it lands); in C# `Blow.cs` and `Fight.cs`.
+`blow.tsx` (what you see), `roadsum.ts` (when: a pure function, tested), `BattleView` and `BattleBar` in `boss.tsx` (how it lands); in C# `Blow.cs` and `Fight.cs`. In this order, and nothing on the page says before how it ends:
 
-1. **The number** that your bid was worth, large, for 0.6 seconds.
-2. **What is added** flies in, 0.15 seconds each. **Every ×** has 0.43 seconds: the keepsake hops, a copy of it flies into the number, the number swells, sparks fly, the panel
-   shakes from the second one on. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`).
-3. **The number flies to the boss's face.** It is thrown back in three strengths (12 % and 30 % of his life), and only then his bar falls and he speaks. He lunges at
-   your bar 0.4 seconds later.
+1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
+2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
+   from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). What the boss does to
+   the blow himself (his missed bid, his stone, his fury) comes last, from his face.
+3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
+4. **Then the results**, the end of the fight, its music, or the coin.
 
-What waits is `landed` in `BattleView`: the bars show the last blow only when the results have counted it, or are gone. A round that was over when the page was loaded, the coin and the
-hourglass, and *less motion* count nothing. Sounds: `hitNotes` in `fx/synth.ts`.
+A click, Space or Enter lands it at once. What waits is `landed` in `BattleView`, and `blow` in `GameTable`: as long as it is there, no results. In C# `fight.Making` and `ResultsAt`. A round that was over
+when the page was loaded, the coin and the hourglass, and *less motion* count nothing. The coach waits, too (`blowMs`). Everything that multiplies is one factor before anything is rounded, as in the rules
+(`sums`): `node tools/balance/combos.ts sweep` compares it for all pairs. Sounds: `hitNotes` in `fx/synth.ts`.
 
 ## Examples that play by themselves (D-158)
 
