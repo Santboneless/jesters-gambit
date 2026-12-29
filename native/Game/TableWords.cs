@@ -329,7 +329,7 @@ public sealed partial class Table {
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         var notes = new List<string>();
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 44, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
+        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 38, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
@@ -338,25 +338,23 @@ public sealed partial class Table {
         if (road is not null && over && (bottom - top - 6 - rest) / order.Length < (last.Chaos is null ? 23 : 30)) { order = []; rest -= 35; }
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / Math.Max(1, order.Length)), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
-        var (nx, ny) = fight?.Count.Nudge ?? (0, 0);
-        float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
+        float pop = app.Calm ? 1 : (float)Math.Clamp((now - ResultsAt) / 220, 0, 1);
         using var _ = d.With(pop);
         Parts.Add(("results", new(d.W / 2 - w / 2, y, w, h)));
         y += (1 - pop) * 30;
-        y += ny;
-        var b = new Box(d.W / 2 - w / 2 + nx, y, w, h);
+        var b = new Box(d.W / 2 - w / 2, y, w, h);
         d.Parchment(b);
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
         Ribbon = ribbon;
         d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : mine is { Made: true } ? "#2f6b2f" : Wood);
-        if (mine is { Made: true } && partied != g.Round && now - scoresAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
+        if (mine is { Made: true } && partied != g.Round && now - ResultsAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
         d.Text(head, b.Cx, ribbon.Y + 36, 36, Cream, .5f);
         d.Text(sub, b.Cx, ribbon.Y + 68, 20, "#f7dc8c", .5f);
         y = ribbon.B + 18;
         float x0 = b.Cx - wide.Sum() / 2;
         for (int r = order.Length > 0 ? -1 : 0; r < order.Length; r++) {
-            float x = x0, hh = r < 0 ? 35 : row, t = r < 0 || app.Calm ? 1 : (float)Math.Clamp((now - scoresAt - 150 - r * 90) / 220, 0, 1);
+            float x = x0, hh = r < 0 ? 35 : row, t = r < 0 || app.Calm ? 1 : (float)Math.Clamp((now - ResultsAt - 150 - r * 90) / 220, 0, 1);
             using var __ = d.With(t);
             if (r >= 0 && order[r] == me) d.Fill(x0, y + 1, wide.Sum(), hh - 2, new(244, 197, 66, 60));
             for (int c = 0; c < cols.Count; c++) {
@@ -374,8 +372,8 @@ public sealed partial class Table {
         }
         y += 8;
         foreach (var n in notes) { d.Text(n, b.Cx, y + 10, 18, Muted, .5f); y += 24; }
-        if (road is not null) { RoadResult(d, b.Cx, y, w - 60); y += hit; } else if (fight is not null) { fight.Damage(d, b.Cx, y + 20); y += hit; }
-        if (stars > 0) { app.Stars(b.Cx, y + 18, fight!.Stars, 34, now - scoresAt - 500); y += stars; }
+        if (road is not null) { RoadResult(d, b.Cx, y, w - 60); y += hit; } else if (fight is not null) { fight.Damage(d, b.Cx, y + 16); y += hit; }
+        if (stars > 0) { app.Stars(b.Cx, y + 18, fight!.Stars, 34, now - ResultsAt - 500); y += stars; }
         y = Extras(b.Cx, y, w - 60);
         var f = new Flow { GapX = 12 };
         if (tutor is not null) {

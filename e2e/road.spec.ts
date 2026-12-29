@@ -75,7 +75,7 @@ function playOut(run: Run, well: boolean, stop: (f: Fight) => boolean = () => fa
 /** A run at the beginning of a fight, with this in the bag. */
 const ready = (seed: number, more: Partial<Run> = {}): Run => { const r = startRun(NOTHING, 1, seed, more.level ?? 'medium'); return { ...r, picked: (more.bosses ?? 0) + 1, ...more, life: more.life ?? lifeWith(more.kit ?? []) }; };
 /** The first seed for which this is true. */
-const seedFor = (is: (seed: number) => boolean): number => Array.from({ length: 400 }, (_, i) => i + 1).find(is)!;
+const seedFor = (is: (seed: number) => boolean): number => { const seed = Array.from({ length: 400 }, (_, i) => i + 1).find(is); if (!seed) throw new Error('no such run among 400'); return seed; };
 /** The first choice, always the first of the three, on the road that is ticked for somebody new. */
 const setOut = (seed: number, level: RoadLevel = 'easy'): Run => { const r = startRun(NOTHING, 1, seed, level); return choose(r, offerOf(r)[0]!); };
 /** The first fight is won by playing well, the second lost by playing badly, both without a coin toss and without anything to use. */
@@ -852,41 +852,55 @@ test('a road walked to its end: three new keepsakes, the result to send, and its
   await expect(rows.nth(1)).toHaveClass('newest');
 });
 
-test('the damage counts up keepsake by keepsake, and only then it hits the boss', async ({ browser }) => {
-  const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'jar', 'glass', 'paper', 'purse', 'bear'];
-  const more = { level: 'challenge' as const, bosses: 14, kit };
-  const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && battleOf(f).you > 0 && battleOf(f).boss > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2; });
+/** What is to be seen after the last card of the second round, picture by picture, until the results are there. */
+async function blowAtTheTable(browser: Browser, more: Partial<Run>, fits: (f: Fight) => boolean) {
+  const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && !f.drawn && !battleOf(f).blows.at(-1)!.rose && fits(f); });
   const { before, end } = playOut(ready(seed, more), true, (x) => x.rounds.length === 2);
   const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
-  await stopAt(page, '.sum', 1);
+  await stopAt(page, '.blow-stage', 1);
   await play(page, true, 1);
-  const total = page.locator('.sum');
-  await expect(total).toBeVisible({ timeout: 30_000 });
-  // The boss is hit when it is counted, not before (D-181).
-  const life = page.locator('.life.boss .life-num b');
-  const full = await life.textContent();
-  const early = await total.evaluate(async (e) => { while (e.classList.contains('adding') && !document.querySelector('.blow-flies.number')) await new Promise(requestAnimationFrame); return document.querySelector('.life.boss .life-num b')!.textContent; });
-  expect(early).toBe(full);
-  await expect(page.locator('.sum.adding')).toHaveCount(0);
-  await expect(life).not.toHaveText(full!);
-});
-test('while the damage counts up nothing moves', async ({ browser }) => {
-  const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'jar', 'glass', 'paper', 'purse', 'bear'];
-  const more = { level: 'challenge' as const, bosses: 14, kit };
-  const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && battleOf(f).you > 0 && battleOf(f).boss > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2; });
-  const { before, end } = playOut(ready(seed, more), true, (x) => x.rounds.length === 2);
-  const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
-  await stopAt(page, '.sum', 1);
-  await play(page, true, 1);
-  const total = page.locator('.sum');
-  await expect(total).toBeVisible({ timeout: 30_000 });
-  const seen = await total.evaluate(async (e) => {
-    const all: { n: string; top: number }[] = [];
-    const until = performance.now() + 5000;
-    while (performance.now() < until) { await new Promise(requestAnimationFrame); if (e.textContent !== all.at(-1)?.n) all.push({ n: e.textContent!, top: Math.round(document.querySelector('.deeds')!.getBoundingClientRect().height) }); }
+  await page.locator('.blow-stage').waitFor({ timeout: 30_000 });
+  return { page, end, blow: battleOf(end).blows.at(-1)! };
+}
+test('the blow is made on the table, both are hit in the same moment, and nothing says before how it ends (D-183)', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'coat', 'soup', 'salt'];
+  const { page, blow } = await blowAtTheTable(browser, { level: 'medium', bosses: 5, life: 60, kit }, (f) => battleOf(f).winner === 'you' && battleOf(f).blows.at(-1)!.toYou > 0 && battleOf(f).blows.at(-1)!.deeds.some((d) => d.times));
+  const seen = await page.evaluate(async () => {
+    const all: { sum: string; you: string; boss: string; told: boolean; over: boolean; seats: string }[] = [];
+    const bar = (who: string) => document.querySelector(`.life.${who} [role=meter]`)!.getAttribute('aria-valuenow')!;
+    for (let i = 0; i < 900; i++) {
+      const stage = document.querySelector('.blow-stage');
+      all.push({
+        sum: stage?.querySelector('.sum:not(.thrown)')?.textContent ?? '', you: bar('you'), boss: bar('boss'), over: !!document.querySelector('.table-overlay'),
+        told: /Victory|Defeated|is beaten|points\. You go on/.test(document.querySelector<HTMLElement>('.table.game')!.innerText), seats: [...document.querySelectorAll('.seat')].map((e) => { const r = e as HTMLElement; return `${r.offsetLeft},${r.offsetTop}`; }).join(' '),
+      });
+      if (all.at(-1)!.over) break;
+      await new Promise(requestAnimationFrame);
+    }
     return all;
   });
-  expect(seen.at(-1)!.n).toContain(big(battleOf(end).blows.at(-1)!.toBoss));
-  expect(seen.length).toBeGreaterThan(3);
-  expect(new Set(seen.map((s) => s.top)).size).toBe(1);
+  const first = seen[0]!;
+  // Your damage grows to all that he loses.
+  const sums = seen.map((s) => Number(s.sum.replace(/\D/g, ''))).filter(Boolean);
+  expect(sums).toEqual([...sums].sort((a, b) => a - b));
+  expect(new Set(sums).size).toBeGreaterThan(2);
+  expect(sums.at(-1)).toBe(blow.toBoss);
+  // Until it is thrown both lives are what they were; then both fall in the same picture.
+  expect(seen.filter((s) => s.sum).every((s) => s.you === first.you && s.boss === first.boss)).toBe(true);
+  const [you, boss] = (['you', 'boss'] as const).map((who) => seen.findIndex((s) => s[who] !== first[who]));
+  expect(you).toBe(boss);
+  expect([seen[you!]!.you, seen[you!]!.boss]).toEqual([String(blow.you), String(blow.boss)]);
+  // The results come after that, and no word before them; the players stay where they are.
+  expect(seen.slice(0, -1).some((s) => s.told || s.over)).toBe(false);
+  expect(seen.at(-1)!.over).toBe(true);
+  expect(new Set(seen.slice(0, -1).map((s) => s.seats)).size).toBe(1);
+  await expect(page.locator('.ribbon')).toContainText('Victory!');
+});
+test('a click ends the blow: it has landed, and the results are there', async ({ browser }) => {
+  const { page, blow } = await blowAtTheTable(browser, { level: 'endless', bosses: 17, kit: ['stone', 'horn', 'shell', 'jar', 'paper', 'purse', 'bear'] }, (f) => battleOf(f).winner === null && battleOf(f).you > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2);
+  await page.locator('.blow-stage').click();
+  await expect(page.locator('.next-round-btn')).toBeVisible({ timeout: 700 });
+  await expect(page.locator('.blow-stage')).toHaveCount(0);
+  await expect(page.locator('.battle-damage')).toContainText(`−${big(blow.toBoss)}`);
+  await expect(page.locator('.life.boss [role=meter]')).toHaveAttribute('aria-valuenow', String(blow.boss));
 });

@@ -66,7 +66,7 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
   siren: {
     name: 'Baron Cling', title: 'the Magnet',
     strategy: 'Do not lean on a single keepsake: it may just be stuck to him.',
-    twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Full Basket, Second Candle or Giant\'s Thumb.' }],
+    twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Acorn, Full Basket, Second Candle, Phoenix Feather or Giant\'s Thumb.' }],
     slept: 'was stuck to him in this round',
     bystanders: ['Surgeon Silas', 'Marksman Maud'],
     lines: {

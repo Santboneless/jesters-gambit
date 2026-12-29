@@ -1,7 +1,7 @@
 // The Road (D-157) on the screen: choose a keepsake, meet the boss, fight it at the table, and on. Bosses, entrances and the
 // table are those of story mode (boss.tsx); how a run goes and is kept: road.ts; the keepsakes: keepsakes.tsx.
 import { useEffect, useRef, useState } from 'react';
-import type { CSSProperties, ReactNode, Ref } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { LAP, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, foundBehind, howMany, inShort, keepsake, lifeWith, roadOrder, roadStars, roadView, treasureAt, STARS } from '@wizard/game-engine';
 import type { Boss, BossId, Deed, KeepsakeId, Points, PowerChoice, RoadBattle, RoadBlows, RoadLevel } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
@@ -19,8 +19,8 @@ import { big } from './numbers.ts';
 import { ShareResult } from './shareresult.tsx';
 import { roadText } from './roadtext.ts';
 import { linkFrom } from './sharetext.ts';
-import { BlowNumber, useBlow } from './blow.tsx';
-import { bossParts } from './roadsum.ts';
+import { OWN, bossParts } from './roadsum.ts';
+import type { RoundBlow } from './roadsum.ts';
 import { desktop, tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
 import { cardURL, faceURL } from './art/cardart.ts';
@@ -272,7 +272,8 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
           ...(kit.length ? [{ title: 'What you carry', points: [], more: <ul className="carry-list">{kit.map((k) => <li key={k.id} className={`${k.kind} ${k.treasure ? 'treasure' : ''}`}><span className="tile"><Thing id={k.id} /></span><span><b>{say(k.name)}{k.many > 1 && ` ×${k.many}`}</b> <Says what={k} /></span></li>)}</ul> }] : []),
         ],
         ...(bet ? { stage: <Bet fight={bet} boss={boss} fall={fall} onToss={() => onAct({ type: 'coin' })} onClose={() => setBet(null)} /> } : {}),
-        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} saves={rescue(fight)} now={!!bet} /> : null,
+        result: last ? <Result battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} saves={rescue(fight)} /> : null,
+        ...(last ? { blow: blowOf(battle, boss, Math.min(run.life, battle.max.you)), did: <Did battle={battle} boss={boss} from={Math.min(run.life, battle.max.you)} /> } : {}),
         next: (
           <div className="row center road-next">
             {battle.can.includes('coin') && <button className="after-round" title={wordsOf(keepsake('coin'))} onClick={() => { play('select'); setBet(current); }}><Thing id="coin" /><span>Double or nothing: −{big(2 * last!.toYou)} or 0</span></button>}
@@ -344,29 +345,27 @@ function Bet({ fight, boss, fall, onToss, onClose }: { fight: Fight; boss: Boss;
   return <CoinBet hurt={hurt} after={after} boss={boss.name} face={faceURL(bossCard(boss))} giveUp={battleOf(fight).lastChance} candle={!!rescue(fight)} fall={fall} onToss={onToss} onKeep={onClose} onDone={onClose} />;
 }
 
-/** What the last round did to both sides, and what your keepsakes had to do with it. `now`: the coin is on its stage, the blow doesn't wait for it. */
-function Result({ battle, boss, from, saves, now: hurry }: { battle: RoadBattle; boss: Boss; from: number; /** What is left to burn. */ saves: 'feather' | 'candle' | null; now: boolean }) {
+/** What the last round did to both sides, and what your keepsakes had to do with it. */
+function Result({ battle, boss, from, saves }: { battle: RoadBattle; boss: Boss; from: number; /** What is left to burn. */ saves: 'feather' | 'candle' | null }) {
   const now = battle.blows.at(-1)!;
   const all = battle.blows.filter((b) => b.round === now.round);
   const first = all[0]!;
   const undone = now.after === 'undone';
   const coin = all.find((b) => b.after === 'double' || b.after === 'nothing');
   const { toBoss, toYou, mended, healed, deeds, fierce, own } = lastRound(battle, boss, from);
-  // The blow is made before your eyes: what your bid was worth, then one keepsake after the other (D-176, D-181).
-  const blow = useBlow({ base: first.base ?? 0, parts: [...deeds, ...bossParts(own)], total: toBoss, now: hurry });
   return (
     <div className="road-result">
       <p className="battle-damage">
-        <span><BlowNumber blow={blow} total={toBoss} /> {boss.name}</span>
+        <span><b className={`sum ${toBoss ? 'pos' : ''}`}>{toBoss ? `−${big(toBoss)}` : 0}</b> {boss.name}</span>
         <span><b className={toYou ? 'neg' : ''}>{toYou ? `−${big(toYou)}` : 0}</b> you</span>
         {mended > 0 && <span><b className="pos">+{mended}</b> life</span>}
         {healed > 0 && <span><b className="neg">+{healed}</b> drained by {boss.name}</span>}
-        {!undone && first.rose && <span className={blow.adding ? 'not-yet' : ''}><b className="neg">{boss.name} rises again!</b></span>}
+        {!undone && first.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
       </p>
       {!undone && <Why blows={first} boss={boss} fierce={fierce} />}
       {(undone || coin) && <p className="coin-says" role="status">{undone ? 'This round never happened.' : coin!.after === 'nothing' ? 'Nothing! The coin is on your side.' : 'Double. The coin has no heart.'}</p>}
       {battle.lastChance && <p className="last-chance" role="status">{saves ? `Your life has run out, but ${saves === 'feather' ? 'the feather' : 'a candle'} is left to burn.` : 'That would be the end of your road. One thing is left to try.'}</p>}
-      <Deeds deeds={deeds} own={own} boss={boss} upTo={blow.at} list={blow.list} />
+      {deeds.length + own.length > 0 && <ul className="deeds" aria-label={deeds.length ? 'Your keepsakes' : 'What else counted'}><Deeds deeds={deeds} own={own} boss={boss} /></ul>}
     </div>
   );
 }
@@ -381,20 +380,23 @@ function Why({ blows: { bounced, stomped, asleep }, boss, fierce }: { blows: Roa
 const did = ({ hit, times, hurt, heal, text }: Deed): ReactNode => (
   <>{hit ? <b className="pos">+{big(hit)}</b> : null}{times ? <b className="times">×{inShort(times)}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${big(hurt)}` : `blocks ${big(-hurt)}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
 );
-const OWN: Record<BossDid['what'], string> = { slip: 'its own missed bid', armour: 'bounced off', fury: 'fury' };
-/** `upTo`: so many of them have had their turn. What the boss itself did to your blow comes last. */
-function Deeds({ deeds, own, boss, upTo, list }: { deeds: readonly Deed[]; own: readonly BossDid[]; boss: Boss; upTo: number; list: Ref<HTMLUListElement> }) {
-  if (!deeds.length && !own.length) return null;
-  const look = (i: number, times: number | undefined) => `${i < upTo ? 'came' : 'waits'} ${times ? 'multiplies' : ''}`;
+/** One line for each of them; what the boss itself did to your blow comes last. */
+function Deeds({ deeds, own, boss }: { deeds: readonly Deed[]; own: readonly BossDid[]; boss: Boss }) {
   return (
-    <ul className="deeds" aria-label={deeds.length ? 'Your keepsakes' : 'What else counted'} ref={list}>
-      {deeds.map((d, i) => <li key={`${d.id} ${i}`} className={`${keepsake(d.id).kind} ${look(i, d.times)}`} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
-      {own.map(({ what, hit, times }, i) => (
-        <li key={what} className={`own ${look(deeds.length + i, times)}`}><span className="tile"><img src={faceURL(bossCard(boss))} alt={boss.name} draggable={false} /></span>{times ? <b className="times">×{inShort(times)}</b> : <b className={hit! > 0 ? 'pos' : 'neg'}>{hit! > 0 ? `+${big(hit!)}` : `−${big(-hit!)}`}</b>} {OWN[what]}</li>
+    <>
+      {deeds.map((d, i) => <li key={`${d.id} ${i}`} className={keepsake(d.id).kind} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
+      {own.map(({ what, hit, times }) => (
+        <li key={what} className="own"><span className="tile"><img src={faceURL(bossCard(boss))} alt={boss.name} draggable={false} /></span>{times ? <b className="times">×{inShort(times)}</b> : <b className={hit! > 0 ? 'pos' : 'neg'}>{hit! > 0 ? `+${big(hit!)}` : `−${big(-hit!)}`}</b>} {OWN[what]}</li>
       ))}
-    </ul>
+    </>
   );
 }
+/** The last round for the stage before the results (blow.tsx): the numbers, and how the keepsakes look that fly there. */
+export function blowOf(battle: RoadBattle, boss: Boss, from: number): RoundBlow {
+  const { toBoss, toYou, deeds, own } = lastRound(battle, boss, from);
+  return { base: battle.blows.at(-1)!.base ?? 0, parts: [...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(own)], total: toBoss, hurt: toYou };
+}
+const Did = ({ battle, boss, from }: { battle: RoadBattle; boss: Boss; from: number }) => { const { deeds, own } = lastRound(battle, boss, from); return <Deeds deeds={deeds} own={own} boss={boss} />; };
 
 // ---- the pages between ------------------------------------------------------------------------
 /** The way so far: the faces of those you have beaten, and how many are still to come. */

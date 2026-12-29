@@ -630,8 +630,9 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
       gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss,
       stomp, factor, life: b.you, max: max.you, bossMax: max.boss, beads: b.beads, past: i - turned, missed, beaten: start.beaten,
     });
-    // Stone stops your blows, not what he does to himself.
-    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss));
+    // Stone stops your blows, not what he does to himself, and not what is eaten away.
+    const eaten = o.deeds.find((d) => d.id === 'worm')?.hit ?? 0;
+    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss - eaten));
     const before = { you: b.you, boss: b.boss, beads: b.beads, missed, burnt: b.burnt, risen: b.risen, ashes: b.ashes };
     const toBoss = Math.min(HUGE, Math.round((o.hit - bounced) * factor));
     const toYou = Math.round(o.hurt * factor);

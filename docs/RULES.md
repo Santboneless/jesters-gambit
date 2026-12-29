@@ -231,7 +231,7 @@ Battles as in §11, one after the other, with one life for all of them, against 
 | Boss | Rule |
 |---|---|
 | Queen Maud | Whoever has the colour that was led must follow it; no trump instead. (Sorcerers and Jesters as always.) |
-| Old Clod, the Golem | In every round the first 6 of your damage bounce off. What a missed bid costs him, he feels |
+| Old Clod, the Golem | In every round the first 6 of your damage bounce off. What a missed bid costs him, he feels, and the Bookworm eats through stone |
 | Little Dot, the Kraken | The deck has a fifth colour, black |
 | Bertram, the Giant | Every trick he wins costs you 6 life, whatever he bid |
 | Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing, all you have of it. Never one that would take away life, a boss's lost third or what you see or press |

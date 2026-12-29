@@ -1,14 +1,20 @@
-/* The number of a blow while it is counted and thrown (blow.tsx, D-181). It has its room from the start: whatever it does is only a picture of it (D-085). */
-.battle-damage { align-items: center; }
-.battle-damage .sum { display: inline-block; font-size: 1.9em; line-height: 1; text-align: right; transform-origin: 60% 60%; }
-.battle-damage .sum.adding { color: var(--ink); }
+/* The blow after a round, on the table and before the results (blow.tsx, D-183). It takes no room: nothing at the table moves for it (D-085). */
+.table.game > .blow-stage {
+  position: absolute; inset: 0; grid-column: 1 / -1; grid-row: 2 / -1; z-index: calc(var(--z-hand) + 3); display: grid; align-content: center; justify-items: center; gap: 4px; cursor: pointer; user-select: none; -webkit-user-select: none;
+  background: radial-gradient(ellipse 340px 170px at 50% 50%, rgb(12 8 18 / 0.72), rgb(12 8 18 / 0.4) 55%, transparent); animation: blow-in 0.16s ease-out;
+}
+.table.game.has-banner > .blow-stage { grid-row-start: 3; }
+@keyframes blow-in { from { opacity: 0; } }
+.blow-word { font-size: calc(22px * var(--t, 1)); font-weight: 700; color: #fff2cf; text-shadow: 0 2px 0 var(--ink), 0 0 6px var(--ink); white-space: nowrap; animation: blow-word 0.14s ease-out; }
+@keyframes blow-word { from { transform: translateY(6px); } }
+.blow-stage .sum { font-size: calc(92px * var(--t, 1)); line-height: 1; font-variant-numeric: tabular-nums; color: #fff2cf; -webkit-text-stroke: 8px var(--ink); paint-order: stroke fill; }
 /* The more it was multiplied, the hotter it is. */
-.sum.heat1, .battle-damage .sum.adding.heat1 { color: #a8480f; } .sum.heat2, .battle-damage .sum.adding.heat2 { color: #c4330f; }
-.sum.heat3, .battle-damage .sum.adding.heat3 { color: #b3131c; } .sum.heat4, .battle-damage .sum.adding.heat4 { color: #8f0d2c; }
-.sum:is(.heat2, .heat3, .heat4) { text-shadow: 0 2px 0 #ffd95e; } .sum.heat4 { text-shadow: 0 2px 0 #ffd95e, 0 0 10px #f08a24; }
-/* What flies: a × to the number, the number to the boss. */
+.blow-stage .heat1 { color: #ffd95e; } .blow-stage .heat2 { color: #ffb13b; } .blow-stage .heat3 { color: #ff7d2e; } .blow-stage .heat4 { color: #ff4a2e; filter: drop-shadow(0 0 12px #f08a24); }
+.blow-stage .thrown { opacity: 0; }
+/* Only patterns for what flies. */
+.blow-parts { position: absolute; visibility: hidden; }
 .blow-flies { box-sizing: border-box; list-style: none; padding: 0; position: fixed; z-index: calc(var(--z-overlay) + 3); margin: 0; pointer-events: none; white-space: nowrap; }
-.blow-flies.number { line-height: 1; font-weight: 700; color: #ffd95e; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
-.blow-flies.deeds { margin: 0; } .blow-flies.deeds li { opacity: 1; animation: none; }
-/* What comes of the blow isn't told before it lands; it has its room. */
-.battle-damage > .not-yet { visibility: hidden; }
+.blow-flies.number { line-height: 1; font-weight: 700; color: #ffd95e; -webkit-text-stroke: 7px var(--ink); paint-order: stroke fill; }
+.blow-flies.his { color: #ff8b6e; }
+.blow-flies.deeds { margin: 0; } .blow-flies.deeds li { padding: 2px 8px 2px 2px; background: var(--paper-light); border: 2px solid var(--ink); }
+@media (max-height: 520px) { .blow-stage .sum { font-size: 60px; } .blow-word { font-size: 18px; } }

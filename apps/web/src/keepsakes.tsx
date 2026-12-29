@@ -61,7 +61,7 @@ export function Carried({ kit, marks, leave = [], onPin }: { kit: Kit; marks: Ma
   return (
     <ul className="keeps" aria-label="What you carry" data-tips="">
       {all.map((k) => (
-        <li key={k.id}>
+        <li key={k.id} data-keep={k.id}>
           <Tip className={`keep ${k.kind} ${k.treasure ? 'treasure' : ''} ${marks[k.id]?.off ? 'spent' : ''}`} label={`${say(k.name)}${k.many > 1 ? ` ×${k.many}` : ''}${marks[k.id] ? `, ${marks[k.id]!.says}` : ''}`} tips={[tipOf(k, k.many, marks[k.id]?.says)]} {...(onPin ? { onPin } : {})}>
             <Thing id={k.id} />
             <Many n={k.many} />
