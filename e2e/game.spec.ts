@@ -817,6 +817,42 @@ async function startExtreme(page: Page, bots: number) {
   await expect(page.getByRole('group', { name: 'Your prediction' })).toBeVisible({ timeout: 30_000 });
 }
 
+test('"New game" in the first round: nothing that you had chosen in the old one is still chosen', async ({ browser }) => {
+  const page = await openPage(browser, {}, SKIP);
+  const again = async () => {
+    await page.getByRole('button', { name: 'Menu' }).click();
+    await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'New game' }).click();
+    await page.getByRole('dialog', { name: 'Start a new game?' }).getByRole('button', { name: 'New game' }).click();
+    await expect(page.getByRole('dialog')).toHaveCount(0);
+  };
+  await startExtreme(page, 2);
+  const picker = page.getByRole('group', { name: 'Your prediction' });
+  await picker.getByRole('button', { name: 'One Crimson seal more' }).click();
+  await expect(picker.getByRole('button', { name: 'Take 1 seal' })).toBeVisible();
+  await again();
+  await expect(picker.getByRole('button', { name: /Take no seals/ })).toBeEnabled({ timeout: 30_000 });
+
+  // Free play. You sit in the last of four seats; after that the one before you deals, so you bid first in both new games.
+  await page.evaluate(() => { Math.random = () => 0.99; });
+  await page.getByRole('button', { name: 'Menu' }).click();
+  await page.getByRole('button', { name: /^Main menu/ }).click();
+  await page.getByRole('button', { name: 'Leave', exact: true }).click();
+  await page.evaluate(() => { location.hash = 'free'; });
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+  await page.getByRole('checkbox', { name: /^Side bets/ }).check();
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  const on = page.locator('.side-bet .sb-btn[aria-pressed="true"]');
+  await expect(page.locator('.round')).toContainText('Round 1');
+  await page.evaluate(() => { Math.random = () => 0.6; });
+  await again();
+  await expect(on).toHaveText(['No bet']);
+  await page.locator('.side-bet .sb-btn').nth(1).click();
+  await expect(on).not.toHaveText(['No bet']);
+  await again();
+  await expect(page.locator('.side-bet')).toBeVisible();
+  await expect(on).toHaveText(['No bet']);
+});
+
 test('Sealed Fate: every trick is held, locked and swept to its winner, then the results come; all of it can be heard (D-106)', async ({ browser }) => {
   test.setTimeout(240_000);
   // Hardly faster, or not at all: a busy computer can stand still for longer than a sweep takes at SLOW, and WebKit without a

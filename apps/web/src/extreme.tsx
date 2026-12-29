@@ -101,6 +101,7 @@ export function ExtremeMode({ onExit, onBack, onRules }: { onExit: () => void; o
   const over = game.phase === 'gameOver';
   return (
     <ExtremeTable
+      key={solo.id}
       view={getExtremeView(game, YOU)}
       onAction={(a) => act(a.type === 'startNextRound' ? a : ({ ...a, playerId: YOU } as ExtremeAction))}
       error={error}

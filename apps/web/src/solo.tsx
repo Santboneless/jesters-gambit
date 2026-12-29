@@ -96,6 +96,7 @@ export function SoloMode({ onExit, onBack, onRules, first = false, preset = null
 
   return (
     <GameTable
+      key={solo.id}
       view={view}
       onAction={act}
       error={error}
