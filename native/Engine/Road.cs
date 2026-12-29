@@ -175,6 +175,9 @@ public static partial class Road {
         double times = p.GetProperty("level").GetProperty(level.ToString().ToLowerInvariant()).GetDouble();
         return new(boss, bids, life, fast, end, times, Rules.Whole((boss + bids + life + fast + end) * times));
     }
+    /// <summary>What the three stars of a run take on this road, and how many so many points are worth: by the points alone (D-180).</summary>
+    public static long[] StarsAt(RoadLevel level) => [.. endless.GetProperty("stars").GetProperty(level.ToString().ToLowerInvariant()).EnumerateArray().Select(n => n.GetInt64())];
+    public static int Stars(RoadLevel level, long points) => StarsAt(level).Count(n => points >= n);
 
     /// <summary>How little a card is worth in your hand: the lowest number that isn't trump first, then trumps.</summary>
     internal static int Worth(Card c, Suit? trump) => c.Kind == Kind.Jester ? 0 : c.Kind == Kind.Wizard ? 10_000 : c.Rank + (c.Suit == trump ? 100 : 0);

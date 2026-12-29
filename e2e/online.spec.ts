@@ -220,6 +220,36 @@ test('an invite counts, also when the table you sat at before is gone', { tag: '
   await expect(guest.getByLabel('Room code')).toHaveValue('');
 });
 
+test('the room with your seat is gone, and the answer is there at once: no invitation to it stays', async ({ browser }) => {
+  const ctx = await profile(browser);
+  await ctx.addInitScript(() => {
+    if (!sessionStorage.getItem('was-here')) for (const s of [localStorage, sessionStorage]) s.setItem('wizard.session', JSON.stringify({ token: 'long-gone', code: 'OLD1' }));
+    sessionStorage.setItem('was-here', '1');
+    // The line opens and answers in the same moment, as it can happen on a fast machine (seen in Safari's engine).
+    window.WebSocket = class extends EventTarget {
+      static CONNECTING = 0; static OPEN = 1; static CLOSING = 2; static CLOSED = 3;
+      readyState = 0;
+      onopen: (() => void) | null = null;
+      onmessage: ((e: { data: string }) => void) | null = null;
+      constructor() {
+        super();
+        setTimeout(() => {
+          this.readyState = 1;
+          this.onopen?.();
+          for (const m of [{ t: 'left' }, { t: 'error', code: 'SESSION_EXPIRED', message: 'that game is no longer available' }]) this.onmessage?.({ data: JSON.stringify(m) });
+        }, 300);
+      }
+      send() {}
+      close() {}
+    } as unknown as typeof WebSocket;
+  });
+  const page = await ctx.newPage();
+  await page.goto(`${server.url}/?room=OLD1`);
+  await expect(page.getByText('Your previous game is no longer available.')).toBeVisible();
+  await expect(page).not.toHaveURL(/room=/);
+  await expect(page.getByLabel('Room code')).toHaveValue('');
+});
+
 test('two tabs, one seat: leaving in one leaves in both, and the other one says so', async ({ browser }) => {
   const ctx = await profile(browser);
   const one = await ctx.newPage();

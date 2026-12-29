@@ -68,7 +68,7 @@ test('the coin flies when its button is double-clicked, and lies there as soon a
   await tie(3, [0]);
   const page = await sit(browser, 0, 'no-preference', 1 / 3);
   await page.getByRole('button', { name: 'Crown' }).waitFor();
-  // By the clock of the page, because all of it takes two seconds: what is seen 450 ms after the toss, and 60, 250 and 500 ms after the click that ends it.
+  // By the clock of the page, because all of it takes three seconds: what is seen 450 ms after the toss, and 60, 250 and 500 ms after the click that ends it.
   // Until that click the clock runs at a third of its speed: on a busy computer the look at the flight often came when the coin was down again.
   const seen = await page.evaluate(async () => {
     const wait = (ms: number) => new Promise((r) => setTimeout(r, ms));
@@ -76,7 +76,7 @@ test('the coin flies when its button is double-clicked, and lies there as soon a
     const look = () => {
       const c = document.querySelector<HTMLCanvasElement>('.coin-air canvas')!;
       const solid = (y: number, h: number) => c.getContext('2d')!.getImageData(0, y, c.width, h).data.some((v, i) => i % 4 === 3 && v > 120);
-      return { stage: stage().className.split(' ').at(-1)!, flies: solid(0, 80), lies: solid(125, 6) };
+      return { stage: stage().className.split(' ')[2]!, flies: solid(0, 80), lies: solid(125, 6) };
     };
     const tossed = new Promise<void>((done) => {
       new MutationObserver((_, o) => { if (stage().matches('.tossed')) { o.disconnect(); done(); } }).observe(document.body, { subtree: true, childList: true, attributes: true });

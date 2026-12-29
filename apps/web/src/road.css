@@ -120,15 +120,15 @@ button.power { position: relative; display: flex; align-items: center; gap: 7px;
 .deeds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 18px; }
 .deeds li { display: flex; align-items: center; gap: 4px; }
 .deeds .tile { width: 36px; height: 36px; } .deeds .thing { width: 32px; height: 32px; }
-/* Added up one after the other (roadsum.ts): who hasn't had a turn yet is only hinted at; the places are there from the start (D-085). */
-.battle-damage .sum { display: inline-block; text-align: right; }
-.battle-damage .sum.adding { color: var(--ink); }
+/* Who hasn't had a turn yet is only hinted at; the places are there from the start (D-085). The number itself: blow.css. */
 .deeds .waits { opacity: 0.25; }
 .deeds .times { padding: 0 6px 1px; color: #fff3d2; background: #b3281c; border: 2px solid var(--ink); }
-:where(:root:not(.calm)) { .deeds .came { animation: deed 0.2s ease-out; } .deeds .came.multiplies { animation: deed-times 0.3s ease-out; } }
+.deeds .own img { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
+:where(:root:not(.calm)) { .deeds .came { animation: deed 0.2s ease-out; } .deeds .came.multiplies { animation: deed-times 0.42s ease-out; } }
 @keyframes deed { from { transform: translateY(-5px); } }
-@keyframes deed-times { 0% { transform: scale(1); } 40% { transform: scale(1.28); } }
+@keyframes deed-times { 0% { transform: none; } 25% { transform: translateY(-9px) scale(1.24) rotate(-3deg); } 60% { transform: translateY(1px) scale(0.98); } 100% { transform: none; } }
 .run-note { display: grid; justify-items: center; gap: 4px; }
+.run-stars { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 2px 14px; } .run-stars .stars svg { width: 40px; height: 40px; }
 .run-note p { margin: 0; text-align: center; } .worth { font-size: 17px; }
 .found { display: grid; justify-items: center; gap: 6px; margin-top: 4px; padding: 8px 14px 10px; background: #fff3cf; border: 3px solid var(--gold); outline: 2px solid var(--ink); }
 .found ul { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px 18px; margin: 0; padding: 0; list-style: none; font-weight: 700; }

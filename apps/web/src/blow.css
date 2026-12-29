@@ -1,0 +1,14 @@
+/* The number of a blow while it is counted and thrown (blow.tsx, D-181). It has its room from the start: whatever it does is only a picture of it (D-085). */
+.battle-damage { align-items: center; }
+.battle-damage .sum { display: inline-block; font-size: 1.9em; line-height: 1; text-align: right; transform-origin: 60% 60%; }
+.battle-damage .sum.adding { color: var(--ink); }
+/* The more it was multiplied, the hotter it is. */
+.sum.heat1, .battle-damage .sum.adding.heat1 { color: #a8480f; } .sum.heat2, .battle-damage .sum.adding.heat2 { color: #c4330f; }
+.sum.heat3, .battle-damage .sum.adding.heat3 { color: #b3131c; } .sum.heat4, .battle-damage .sum.adding.heat4 { color: #8f0d2c; }
+.sum:is(.heat2, .heat3, .heat4) { text-shadow: 0 2px 0 #ffd95e; } .sum.heat4 { text-shadow: 0 2px 0 #ffd95e, 0 0 10px #f08a24; }
+/* What flies: a × to the number, the number to the boss. */
+.blow-flies { box-sizing: border-box; list-style: none; padding: 0; position: fixed; z-index: calc(var(--z-overlay) + 3); margin: 0; pointer-events: none; white-space: nowrap; }
+.blow-flies.number { line-height: 1; font-weight: 700; color: #ffd95e; -webkit-text-stroke: 5px var(--ink); paint-order: stroke fill; }
+.blow-flies.deeds { margin: 0; } .blow-flies.deeds li { opacity: 1; animation: none; }
+/* What comes of the blow isn't told before it lands; it has its room. */
+.battle-damage > .not-yet { visibility: hidden; }

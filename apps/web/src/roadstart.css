@@ -3,7 +3,7 @@
 .roads { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; }
 button.road-pick {
   --lit: #2f8f45;
-  display: grid; gap: 5px; min-height: 0; padding: 8px 12px 11px; text-align: left; white-space: normal;
+  display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5px; min-height: 0; padding: 8px 12px 11px; text-align: left; white-space: normal;
 }
 .road-pick.medium { --lit: #24549c; } .road-pick.hard { --lit: #b3281c; } .road-pick.challenge { --lit: #6a46a8; } .road-pick.endless { --lit: #c98a1b; }
 .road-pick.shut:not(.on) { filter: saturate(0.35) brightness(0.86); }
@@ -12,6 +12,7 @@ button.road-pick {
 .road-forever { height: 9px; border: 1px solid rgb(0 0 0 / 0.5); background: linear-gradient(90deg, var(--lit), var(--lit) 55%, rgb(0 0 0 / 0.1)); border-right: 0; }
 .road-pick.on .road-forever { background: linear-gradient(90deg, var(--gold), var(--gold) 55%, rgb(0 0 0 / 0.2)); }
 .road-pick-name { font-size: 24px; line-height: 1; }
+.road-pick > :not(.road-pick-count, .stars) { grid-column: 1 / -1; } .road-pick .stars { justify-self: end; gap: 2px; } .road-pick .stars svg { width: 17px; height: 17px; } .road-pick .stars svg:not(.on) { fill: rgb(0 0 0 / 0.2); } .road-pick.on .stars svg.on { fill: var(--gold); }
 .road-pick-count { font-size: 17px; font-weight: 400; line-height: 1; white-space: nowrap; }
 /* One for every boss, filled as far as you have been. */
 .road-pips { display: grid; grid-template-columns: repeat(15, minmax(0, 1fr)); gap: 3px; }

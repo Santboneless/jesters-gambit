@@ -107,14 +107,14 @@ public sealed unsafe partial class Draw {
     }
     readonly Dictionary<(int, Suit), Picture> portraits = [];
     /// <summary>A character's face, cut out of its card (portraits.ts).</summary>
-    public void Portrait(Card c, Box b) {
+    public void Portrait(Card c, Box b, Color? tone = null) {
         if (!portraits.TryGetValue(Look(c), out var face)) {
             var (all, (x0, y0), (w, h)) = (Scene(c, false), Art.FaceOf(c), Art.FaceSize);
             var px = new int[w * h];
             for (int y = 0; y < h; y++) Array.Copy(all.Px, (y0 + y) * all.W + x0, px, y * w, w);
             portraits[Look(c)] = face = Texture(new(w, h, px));
         }
-        Put(face, b);
+        Put(face, b, 1, tone);
     }
     void Paint(Card c, bool empty) {
         var fig = Art.Of(c);

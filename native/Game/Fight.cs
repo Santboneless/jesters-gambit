@@ -23,8 +23,13 @@ public sealed class Fight {
 
     // What the bars show: so many rounds, and the numbers of the last blow.
     int shown, heard;
-    double blowAt = -1e9;
-    bool rose;
+    /// <summary>When it hit the boss, and when he hit back.</summary>
+    double blowAt = -1e9, hurtAt = -1e9;
+    /// <summary>The blow that is being counted (Blow.cs), since when it is due, and how many blows there are with it.</summary>
+    public Blow Count { get; }
+    double dueAt;
+    int due;
+    bool rose, hitBack = true;
     readonly Life you, his;
     string say;
     double sayAt;
@@ -40,9 +45,10 @@ public sealed class Fight {
     readonly ICoach? coach;
     public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null, ICoach? coach = null) {
         (this.app, Boss, Level, this.road, this.coach) = (app, boss, level, road, coach);
+        Count = new(app);
         Dress();
         seen = state = road?.At.Battle.Shown ?? new(boss, Battle.Players(boss, app.Save.Name), []);
-        (shown, Drawn, rose) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false, state.Risen);
+        (due, shown, Drawn, rose) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false, state.Risen);
         (you, his) = (new(boss.Life.You, state.YourLife), new(boss.Life.Boss, state.BossLife));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }
@@ -62,29 +68,59 @@ public sealed class Fight {
         if (state.Draw && !Drawn && t.Settled) { Drawn = true; if (road is not null) t.Walk(road.At.Next()!); else t.Swap(Battle.Toss(g)); return; }
         if (Over && !written && road is null && coach is null) { written = true; app.Save.Fought(Boss.Id, Level, Stars); }
         double now = app.Ui.Now;
+        // Somebody reaches for the coin before it was counted: it lands now, so that the bars say what is at stake.
+        if (road is { Betting: true } && Count.Counting && Past(g) > shown) Hits(t, g);
+        Count.Tick();
         if (t.Settled && Past(g) > shown) {
-            var before = seen;
-            shown = Past(g);
-            seen = Now(g);
-            blowAt = now + 250;
-            if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b && b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 370);
-            if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now + 250); }
+            if (due != Past(g)) {
+                (due, dueAt) = (Past(g), now);
+                // The coin and the hourglass only change what came of it, and a draw goes straight to the coin: nothing to count.
+                if (!app.Calm && !state.Draw && t.Results && (road is null || road.At.Battle.Blows[^1].After == Afterwards.None)) Count.Due(); else Count.Land();
+            }
+            // It hits when it is counted, and at once when somebody goes on before that.
+            if (Count.Counting ? Count.Lands(now) || !t.Results || !Count.Begun && now - dueAt > 1500 : now - dueAt >= 250) Hits(t, g);
         }
         else if (road is not null && t.Settled && t.Decided && (state.YourLife, state.BossLife, state.Won) != (seen.YourLife, seen.BossLife, seen.Won)) { seen = state; if (Over) Speak(Won ? "lose" : "win", now + 250); } // you have left it at that: a candle burns, or it is over
         if (Tossed && t.Decided && seen.Won is null) { seen = state; Speak(Won ? "lose" : "win", now + 250); }
+        if (!hitBack && now >= hurtAt) { hitBack = true; if (!app.Calm) app.Sound.Play("hurt", 0, Math.Min(1, .6 + seen.Blows[^1].ToYou / (double)Boss.Life.You)); }
         // The bars follow; a boss that rises again runs empty first.
         double since = now - blowAt;
         if (since < 0) return;
         bool fallen = seen.Blows.Count > 0 && seen.Blows[^1].Rose && since < 2400 && blowAt > 0;
         if (fallen && since >= 900 && !rose) { rose = true; Summon.Rise(app, Boss); }
         var (yours, bosses) = Bars();
-        Move(you, seen.YourLife, yours, false);
+        if (now >= hurtAt) Move(you, seen.YourLife, yours, false);
         Move(his, fallen ? 0 : seen.BossLife, bosses, true);
         void Move(Life l, long to, Box bar, bool boss) {
             double from = l.At(now);
             if (l.Set(to, now, app.Calm)) app.Particles.Life(bar, (float)(from / l.Most), (float)(to / (double)l.Most), boss, Life.Ms);
         }
     }
+    /// <summary>The blow lands on the boss; a moment later he hits back.</summary>
+    void Hits(Table t, Game g) {
+        double now = app.Ui.Now;
+        var before = seen;
+        shown = Past(g);
+        seen = Now(g);
+        Count.Land();
+        (blowAt, hurtAt) = (now, now);
+        if (seen.Blows.Count > 0 && seen.Blows[^1] is { } b) {
+            if (app.Calm) { if (b.ToYou + b.ToBoss > 0) app.Sound.Play("chip", 120); }
+            else {
+                if (b.ToBoss > 0) {
+                    int power = Power(b.ToBoss);
+                    app.Sound.Play("blow", 0, .55 + .15 * power);
+                    app.Particles.Hit(Face, power);
+                    if (power == 3) t.Quake();
+                }
+                if (b.ToYou > 0) (hurtAt, hitBack) = (now + (b.ToBoss > 0 ? 620 : 200), false);
+            }
+        }
+        if (g.History.Count > heard || seen.Won is not null) { heard = g.History.Count; Speak(Remark(before, seen, g.History[^1], g.Players), now); }
+    }
+    /// <summary>How hard it was: 1 to 3, by the share of his life.</summary>
+    int Power(long hit) => (double)hit / Boss.Life.Boss is > .3 ? 3 : (double)hit / Boss.Life.Boss > .12 ? 2 : 1;
+    Box Face => Box.Mid(app.Draw.W / 2, 115, 72, 66);
     /// <summary>What a bar shows: it runs evenly to its new length.</summary>
     sealed class Life(long most, double at) {
         public const double Ms = 700;
@@ -124,13 +160,30 @@ public sealed class Fight {
         t.Point(coach?.Shows("lives") == true, b.Grow(5));
         float half = (b.W - 84) / 2;
         var blow = seen.Blows.Count > 0 && now - blowAt is > 0 and < 1900 ? seen.Blows[^1] : null;
-        double t1 = (now - blowAt) / 1900;
-        Side(d, new(b.X, b.Y + 2, half, 44), t.Game.Players[t.Me].Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
+        var back = seen.Blows.Count > 0 && now - hurtAt is > 0 and < 1900 ? seen.Blows[^1] : null;
+        double t1 = (now - blowAt) / 1900, t2 = (now - hurtAt) / 1900, shakes = (now - hurtAt) / 300;
+        // Your bar shakes when it is hit.
+        float far = app.Calm || back is not { ToYou: > 0 } || shakes > 1 ? 0 : Math.Min(9, 3 + 14f * back.ToYou / Boss.Life.You) * (float)(1 - shakes) * MathF.Sin((float)shakes * 18);
+        Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), t.Game.Players[t.Me].Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, back?.ToYou ?? 0, (back as RoadBlow)?.Mended ?? 0, t2);
         Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
-        var face = Box.Mid(b.Cx, b.Cy, 72, 66);
+        // He is thrown back when he is hit, and it hurts for a moment; then he lunges at your bar.
+        var face = Face;
+        Color? tone = null;
+        if (!app.Calm && blow is { ToBoss: > 0 }) {
+            int power = Power(blow.ToBoss);
+            double u = (now - blowAt) / (380 + 90 * power);
+            if (u < 1) {
+                float k = (float)((1 - u) * (1 - u)), z = 4 + 5 * power;
+                face = Box.Mid(face.Cx + z * .7f * MathF.Sin((float)u * 15 + .6f) * k, face.Cy - z * MathF.Cos((float)u * 11) * k, 72 * (1 - .05f * power * k), 66 * (1 - .05f * power * k));
+                tone = White.Mix("#ff7a55", Math.Min(1, 1.5 * k));
+            }
+        }
+        double lunge = (now - hurtAt + 200) / 340;
+        if (!app.Calm && lunge is > 0 and < 1 && seen.Blows.Count > 0 && seen.Blows[^1].ToYou > 0) face = face with { X = face.X + (lunge < .35 ? 7 * (float)(lunge / .35) : 7 - 27 * MathF.Sin(MathF.PI * (float)((lunge - .35) / .65))) };
         d.Sheet(face, "#2a2030", 3, 0);
-        d.Portrait(Story.CardOf(Boss), face.Grow(-3));
+        d.Portrait(Story.CardOf(Boss), face.Grow(-3), tone);
+        Count.Fly(d, face);
         // What it says, beside its seat.
         double since = now - sayAt;
         if (coach is not null || since < 0 || (since > 4600 && !Over) || !t.Decided || road is { Betting: true }) return; // (not over the stage of the coin)
@@ -167,11 +220,11 @@ public sealed class Fight {
     public void Damage(Draw d, float cx, float y) {
         if (state.Blows.Count == 0) return;
         var b = state.Blows[^1];
-        var bits = new List<(string N, string Who, Color C)> { (b.ToBoss > 0 ? $"−{b.ToBoss}" : "0", Boss.Name, b.ToBoss > 0 ? Green : Ink), (b.ToYou > 0 ? $"−{b.ToYou}" : "0", "you", b.ToYou > 0 ? Red : Ink) };
-        if (b.Healed > 0) bits.Add(($"+{b.Healed}", $"drained by {Boss.Name}", Red));
-        if (b.Rose) bits.Add(($"{Boss.Name} rises again!", "", Red));
-        float w = bits.Sum(x => d.Width($"{x.N} {x.Who}", 22) + 22) - 22, at = cx - w / 2;
-        foreach (var (n, who, c) in bits) { at += d.Text(n + " ", at, y, 22, c); at += d.Text(who, at, y, 22, Ink) + 22; }
+        var (sum, came) = Count.Count(b.ToBoss, [], b.ToBoss, true);
+        var rest = new List<(string, string, Color, bool)> { (b.ToYou > 0 ? $"−{b.ToYou}" : "0", "you", b.ToYou > 0 ? Red : Ink, false) };
+        if (b.Healed > 0) rest.Add(($"+{b.Healed}", $"drained by {Boss.Name}", Red, false));
+        if (b.Rose) rest.Add(($"{Boss.Name} rises again!", "", Red, true));
+        Count.Line(d, cx, y, Boss.Name, sum, came, [], b.ToBoss, rest);
     }
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {

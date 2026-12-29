@@ -78,7 +78,7 @@ function look(names: Record<string, string>): Looks & { junk: string | null; sum
   if (run || foot.length) {
     const says = text($('.coin-says'));
     const result = { after: says.startsWith('This round never') ? 'undone' : says.startsWith('Nothing') ? 'nothing' : says.startsWith('Double') ? 'double' : null, bids: Object.fromEntries(all('.seat').map((e) => [e.dataset['seat'], number(text($('.delta', e))) * (/^[-−]/.test(text($('.delta', e))) ? -1 : 1)])) };
-    if (run) return { place: 'end', ...table, result, says: (run.firstChild ? [...run.childNodes].filter((n) => !(n instanceof HTMLElement && n.classList.contains('muted'))).map((n) => n.textContent).join('') : '').replace(/^(You have walked the whole Road) on \w+/, '$1').trim(), ...more };
+    if (run) return { place: 'end', ...table, result, says: (run.firstChild ? [...run.childNodes].filter((n) => !(n instanceof HTMLElement && n.classList.contains('muted'))).map((n) => n.textContent).join('') : '').replace(/^(You have walked the whole Road) on \w+/, '$1').trim() + ($('.run-stars .stars') ? `, ${label($('.run-stars .stars')!)}` : ''), ...more };
     return { place: 'round', ...table, result, buttons: foot.map((t) => (t.startsWith('Double or nothing') ? 'coin' : t.startsWith('It never happened') ? 'hourglass' : /^(Give up|Let (a candle|the feather) burn)/.test(t) ? 'take' : t.startsWith('Next round') ? 'deal' : t)), ...more };
   }
   const bids = all('.prompt button.bid:enabled').map((e) => e.dataset['n']);

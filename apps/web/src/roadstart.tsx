@@ -2,8 +2,9 @@
 // what there is to find, and your best runs (D-178).
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { DIFFICULTIES, KEEPSAKES, ROAD_LEVELS } from '@wizard/game-engine';
+import { DIFFICULTIES, KEEPSAKES, ROAD_LEVELS, STARS, roadStars } from '@wizard/game-engine';
 import type { RoadLevel } from '@wizard/game-engine';
+import { Stars } from './boss.tsx';
 import { tipOf } from './keepsakes.tsx';
 import { Thing } from './art/thing.tsx';
 import { say } from './art/theme.ts';
@@ -38,9 +39,10 @@ function Pick({ level, on, best, behind, onPick }: { level: RoadLevel; on: boole
   const count = !endless ? `${length} bosses` : shut ? 'Locked' : best ? `${best.bosses} beaten` : 'No end';
   return (
     <button role="radio" aria-checked={on} data-level={level} className={`road-pick level ${level} ${on ? 'on' : ''} ${shut ? 'shut' : ''}`} onClick={onPick}
-      aria-label={`${LEVEL_NAME[level]}, ${count}${best && !endless ? `. Your best: ${scoreText(best, level)}` : ''}`}>
+      aria-label={`${LEVEL_NAME[level]}, ${count}${best && !endless ? `. Your best: ${scoreText(best, level)}, ${roadStars(level, best.points)} of 3 stars` : ''}`}>
       <span className="road-pick-name">{LEVEL_NAME[level]}</span>
       <span className="road-pick-count">{count}</span>
+      {!shut && <Stars n={roadStars(level, best?.points ?? 0)} label={false} />}
       {endless && !shut ? <span className="road-forever" aria-hidden="true" /> : <span className="road-pips" style={{ '--n': length } as CSSProperties} aria-hidden="true">{Array.from({ length }, (_, i) => <i key={i} className={i < far ? 'done' : ''} />)}</span>}
     </button>
   );
@@ -54,11 +56,11 @@ function TopRuns({ saved, onClose }: { saved: Saved; onClose: () => void }) {
     <Modal title="Your best runs" onClose={onClose} className="top-runs">
       <div className="top-list" tabIndex={0} role="region" aria-label="The list">
         <table>
-          <thead><tr><th scope="col"><span className="sr-only">Place</span></th><th scope="col">Points</th><th scope="col">Road</th><th scope="col">Bosses</th><th scope="col">Day</th></tr></thead>
+          <thead><tr><th scope="col"><span className="sr-only">Place</span></th><th scope="col">Points</th><th scope="col">Road</th><th scope="col">Stars</th><th scope="col">Bosses</th><th scope="col">Day</th></tr></thead>
           <tbody>
             {saved.top.map((t, i) => (
               <tr key={t.began} className={t.began === saved.last?.began ? 'newest' : ''}>
-                <td>{i + 1}.</td><td><b>{big(t.points)}</b></td><td>{LEVEL_NAME[t.level]}</td><td>{t.level === 'endless' ? t.bosses : `${t.bosses} of ${lengthOf(t.level)}`}</td><td>{day.format(t.began)}</td>
+                <td>{i + 1}.</td><td><b>{big(t.points)}</b></td><td>{LEVEL_NAME[t.level]}</td><td><Stars n={roadStars(t.level, t.points)} /></td><td>{t.level === 'endless' ? t.bosses : `${t.bosses} of ${lengthOf(t.level)}`}</td><td>{day.format(t.began)}</td>
               </tr>
             ))}
           </tbody>
@@ -92,6 +94,7 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
           {shut ? <><b>Walk all four roads to their ends, and this one opens.</b> {done.length ? `You have walked ${done.length} of them.` : 'It never ends, and the bosses never stop growing.'}</> : ABOUT[level]}
           {level !== 'endless' && !done.includes(level) && <> At its end wait <b>three new keepsakes</b>.</>}
           {best && <span className="muted"> Your best: <b>{scoreText(best, level)}</b>.</span>}
+          {!shut && <span className="muted road-stars-at"> Stars for {STARS[level].map(big).join(', ').replace(/, (?=[^ ]*$)/, ' and ')} points.</span>}
         </p>
         <ul className="road-how">
           <li>Your life has to last for all of them: a win gives only a little back.</li>

@@ -739,3 +739,12 @@ export function roadPoints(level: RoadLevel, beaten: number, b: RoadBattle, roun
   const times = POINTS.level[level];
   return { boss, bids, life, fast, end, times, all: Math.round((boss + bids + life + fast + end) * times) };
 }
+/**
+ * The stars of a run (D-180): by its points alone, whatever you carry and however much life is left. One for about half the
+ * road, two for nearly every run that comes to the end, three for the best quarter of those (docs/BALANCE.md §9). The endless
+ * road has no end: there each star is about three times as far as the one before.
+ */
+export const STARS: Record<RoadLevel, readonly [number, number, number]> = {
+  easy: [750, 1500, 1750], medium: [1700, 3300, 3750], hard: [3000, 6000, 6700], challenge: [5500, 11_300, 12_700], endless: [3000, 10_000, 30_000],
+};
+export const roadStars = (level: RoadLevel, points: number): 0 | 1 | 2 | 3 => STARS[level].filter((n) => points >= n).length as 0 | 1 | 2 | 3;

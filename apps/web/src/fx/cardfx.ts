@@ -762,6 +762,34 @@ export function lifeEffect(bar: Element, from: number, to: number, who: 'you' | 
   }
 }
 
+const HOT: Ramp = ['#fffbe0', '#ffd95e', '#f08a24', '#b3281c'];
+/** Sparks from the number of a blow that has just been multiplied (D-181); `n`: how often by now. */
+export function embers(at: Element, n: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const many = Math.min(46, 10 + 6 * n);
+  for (let i = 0; i < many; i++) {
+    const side = i % 2 ? 1 : -1;
+    add({ kind: 'spark', x: (r.left + r.width / 2 + side * rnd(0.1, 0.55) * r.width) / cell, y: rnd(r.top + r.height * 0.2, r.bottom) / cell, vx: (side * rnd(20, 90 + 26 * n)) / cell, vy: rnd(-190 - 24 * n, -40) / cell, g: 520 / cell, max: rnd(0.3, 0.6), size: rnd(6, 11) / cell, w: 2, ramp: HOT, outline: false });
+  }
+}
+/** The blow lands on the boss: a ring, and splinters away from where it came from (below). `power`: 1 to 3. */
+export function blowEffect(at: Element, power: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const [x, y] = [(r.left + r.width / 2) / cell, (r.top + r.height * 0.6) / cell];
+  const z = r.width / cell;
+  add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: z * (0.7 + 0.25 * power), w: (z * 0.09 * power) / 1.5, ramp: HOT, max: 0.34, flat: 0.85, outline: true });
+  for (let i = 0; i < 14 + 12 * power; i++) {
+    const a = rnd(0, TAU);
+    const v = rnd(90, 190 + 90 * power) / cell;
+    if (i % 3) add({ kind: 'spark', x, y, vx: Math.cos(a) * v * 1.4, vy: Math.sin(a) * v - 40 / cell, g: 300 / cell, drag: 2.4, max: rnd(0.25, 0.5), size: rnd(9, 16) / cell, w: 2, ramp: HOT, outline: false });
+    else add({ kind: 'sprite', im: sprite('chip', LIFE.boss), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 / cell, g: 640 / cell, max: rnd(0.5, 0.95), rot: rnd(0, TAU), vr: rnd(-11, 11), size: rnd(1.6, 3) / cell });
+  }
+}
+
 /** A short shake of an element. */
 export function shake(el: Element | null, big = false) {
   if (!el || reducedMotion()) return;

@@ -1,13 +1,13 @@
 // The Road (D-157): one life, choices that a reload doesn't change, powers and the coin played again, and two windows.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSS_ID, DIFFICULTIES, KEEPSAKES, ROAD, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, keepsake, lifeWith, roadView, treasureAt } from '@wizard/game-engine';
+import { BOSS_ID, DIFFICULTIES, KEEPSAKES, ROAD, ROAD_LEVELS, STARS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, keepsake, lifeWith, roadStars, roadView, treasureAt } from '@wizard/game-engine';
 import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, bossOf, canUse, choose, choosing, fightId, giveUp, lengthOf, mostInARun, nextStep, offerOf, openFight, readRuns, scoreOf, scoreText, startOver, startRun, suggested, usesLeft, walked, wentOn, withFight, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { big } from '../src/numbers.ts';
-import { sums } from '../src/roadsum.ts';
+import { sums, timing } from '../src/roadsum.ts';
 import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
@@ -297,11 +297,26 @@ describe('the endless road and what a walked road opens', () => {
     assert.ok(s.run!.points >= 150 && s.run!.points === pointsOf(end).all);
     // Written as other people read them.
     assert.equal(roadText({ bosses: 23, points: 18531, damage: 9 }, 'endless', ['stone', 'rat', 'stone', 'cat', 'word', 'folk', 'sock'], 'https://x.y'),
-      "Jester's Gambit, the Road (Endless)\n23 bosses, 18,531 points\nWith Whetstone ×2, Cornered Rat, Black Cat, Last Word, Small Folk and 1 more\nhttps://x.y");
+      "Jester's Gambit, the Road (Endless)\n23 bosses, 18,531 points ★★☆\nWith Whetstone ×2, Cornered Rat, Black Cat, Last Word, Small Folk and 1 more\nhttps://x.y");
     assert.equal(roadText({ bosses: 0, points: 12, damage: 9 }, 'easy'), "Jester's Gambit, the Road (Easy)\n0 of 6 bosses, 12 points");
   });
   test('big numbers stay short, and never say more than there is', () => {
     assert.deepEqual([0, 999, 1000, 99_999, 100_000, 999_999, 1e6, 1_250_000, 4.29e9, 3e12, 1e15].map(big), ['0', '999', '1,000', '99,999', '100K', '999.9K', '1M', '1.2M', '4.2B', '3T', '1,000T']);
+  });
+  test('the blow is counted in time: a × has longer than what is added, and nobody waits for more than four seconds', () => {
+    const [add, times] = [{ hit: 5 }, { times: 2 }];
+    assert.deepEqual(timing([], 0), { counts: [], goes: 640, lands: 640 });
+    const { counts, goes, lands } = timing([add, add, times, times], 80);
+    assert.ok(counts[3]! - counts[2]! > 2 * (counts[1]! - counts[0]!) && goes > counts[3]! && lands > goes);
+    for (const n of [1, 5, 40]) assert.ok(timing([...Array(n).fill(add), ...Array(n).fill(times)], 1e6).lands < 4500);
+  });
+  test('stars are for points alone: a harder road wants more of them, and the end of a road is worth about two', () => {
+    for (const level of ROAD_LEVELS) {
+      const [one, two, three] = STARS[level];
+      assert.ok(one < two && two < three);
+      assert.deepEqual([0, one - 1, one, two, three, 1e9].map((n) => roadStars(level, n)), [0, 0, 1, 2, 3, 3]);
+    }
+    assert.match(roadText({ bosses: 9, points: 3400, damage: 9 }, 'medium'), /3,400 points ★★☆$/);
   });
   test('the damage counts up keepsake by keepsake, and ends at what the boss lost', () => {
     assert.deepEqual(sums(20, [{ id: 'purse', hit: 20 }, { id: 'soup', heal: 8 }, { id: 'throne', times: 2 }, { id: 'shell', times: 1.5 }], 126), [20, 40, 40, 80, 126]);

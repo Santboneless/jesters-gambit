@@ -7,40 +7,37 @@
 import type { CoinSide } from '@wizard/game-engine';
 import { CODES, COIN, COLOURS, SIDES } from './art/coin.ts';
 
-/** What the coin is about to do. `long`: with everything at stake (Double or Nothing); a draw is settled quickly. */
-export type Fall = { result: CoinSide; long: boolean; /** 0 to 3: over or back, and whether it leans the wrong way first. */ way: number; /** How far it was turned when it was tossed. */ from?: number };
+/** What the coin is about to do. It is the same toss everywhere, for a draw and for Double or Nothing (D-182). */
+export type Fall = { result: CoinSide; /** 0 to 3: over or back, and whether it leans the wrong way first. */ way: number; /** How far it was turned when it was tossed. */ from?: number };
 /** `spin` around its height, `flip` head over heels, `lean` to a side; `high` above the table; `size` and `flat`: 1 is as it is. */
 export type Pose = { spin: number; flip: number; lean: number; high: number; size: number; flat: number };
 
 // Turning over it stays below three times a second; what is faster is a blur (below).
-const PLANS = {
-  long: { press: 300, fly: 1700, high: 96, turns: 2, roll: 2050, halves: 9, slow: 2.5, hang: 700, fall: 330 },
-  short: { press: 110, fly: 670, high: 58, turns: 1, roll: 830, halves: 5, slow: 2.1, hang: 240, fall: 230 },
-} as const;
-const plan = (f: Fall) => PLANS[f.long ? 'long' : 'short'];
+const PLAN = { press: 170, fly: 860, high: 78, turns: 1, roll: 1290, halves: 7, slow: 2.3, hang: 430, fall: 260 } as const;
+/** So long after it has landed it touches the table again. */
+export const HOP_MS = 260;
 const smooth = (u: number) => u * u * (3 - 2 * u);
 const clamp = (u: number) => Math.min(1, Math.max(0, u));
 
-/** When it touches the table, and when it lies: from then on everybody can see how it fell. */
-export const landsAt = (f: Fall): number => plan(f).press + plan(f).fly;
-export const fallenAt = (f: Fall): number => landsAt(f) + plan(f).roll + plan(f).hang + plan(f).fall;
-/** From here on it stands on its edge. */
-export const hangsAt = (f: Fall): number => landsAt(f) + plan(f).roll;
+/** When it touches the table, from when it stands on its edge, and when it lies: from then on everybody can see how it fell. */
+export const LANDS = PLAN.press + PLAN.fly;
+export const HANGS = LANDS + PLAN.roll;
+export const FALLEN = HANGS + PLAN.hang + PLAN.fall;
 
 const overOf = (f: Fall) => (f.way & 1) === 1;
 /** Which way it is turned when it lands, so that the right side is up at the end. */
 function start(f: Fall): number {
-  const halves = plan(f).halves - (overOf(f) ? 0 : 1);
+  const halves = PLAN.halves - (overOf(f) ? 0 : 1);
   return (halves % 2 === 0) === (f.result === 'crown') ? 0 : Math.PI;
 }
 /** How far it has turned on the table by the share `u` of its rolling. */
-const rolled = (f: Fall, u: number) => (plan(f).halves - 0.5) * Math.PI * (1 - (1 - u) ** plan(f).slow);
+const rolled = (u: number) => (PLAN.halves - 0.5) * Math.PI * (1 - (1 - u) ** PLAN.slow);
 
 /** `t`: ms since it was tossed. */
 export function poseAt(f: Fall, t: number): Pose {
-  const p = plan(f);
+  const p = PLAN;
   const still = { flip: 0, lean: 0, high: 0, size: 1, flat: 1 };
-  const [lands, hangs] = [landsAt(f), hangsAt(f)];
+  const [lands, hangs] = [LANDS, HANGS];
   const from = f.from ?? 0;
   const first = start(f);
   if (t < lands) {
@@ -50,13 +47,13 @@ export function poseAt(f: Fall, t: number): Pose {
     if (t < p.press) return { ...still, spin, flat: 1 - 0.14 * Math.sin((Math.PI * t) / p.press) };
     return { ...still, spin, flip: 2 * Math.PI * p.turns * u, high: 4 * p.high * u * (1 - u) };
   }
-  const edge = first + rolled(f, 1);
+  const edge = first + rolled(1);
   if (t < hangs) {
     const u = (t - lands) / p.roll;
     const s = t - lands;
-    const hop = f.long ? 340 : 200;
-    const high = s < hop ? 40 * (s / hop) * (1 - s / hop) * (f.long ? 1.3 : 0.8) : s < hop * 1.45 ? 8 * ((s - hop) / (hop * 0.45)) * (1 - (s - hop) / (hop * 0.45)) : 0;
-    return { ...still, spin: first + rolled(f, u), high, lean: 0.09 * Math.sin(s / 75) * u * (1 - u) * 4 * (f.long ? 1 : 0.6) };
+    const hop = HOP_MS;
+    const high = s < hop ? 42 * (s / hop) * (1 - s / hop) : s < hop * 1.45 ? 8 * ((s - hop) / (hop * 0.45)) * (1 - (s - hop) / (hop * 0.45)) : 0;
+    return { ...still, spin: first + rolled(u), high, lean: 0.09 * Math.sin(s / 75) * u * (1 - u) * 4 };
   }
   const way = overOf(f) ? 1 : -1;
   const u = clamp((t - hangs) / p.hang);
@@ -69,7 +66,7 @@ export function poseAt(f: Fall, t: number): Pose {
   const at = way * 0.12 + tremble * (1 - v);
   if (v < 1) return { ...still, spin: edge + at + (way * Math.PI / 2 - at) * v * v };
   // It is down: one hard knock, and it settles.
-  const s = (t - fallenAt(f)) / 1000;
+  const s = (t - FALLEN) / 1000;
   return { ...still, spin: edge + way * (Math.PI / 2 + 0.3 * Math.exp(-7 * s) * Math.sin(24 * s)), size: 1 + 0.17 * Math.exp(-6 * s) };
 }
 /** Waiting to be tossed, it turns slowly and shows both sides. */
@@ -83,14 +80,14 @@ export function speedAt(f: Fall, t: number): number {
 const faceOf = (spin: number): CoinSide => (Math.cos(spin) >= 0 ? 'crown' : 'cap');
 /** The side that is up while it hardly turns any more, or null. */
 export function sideAt(f: Fall, t: number): CoinSide | null {
-  if (t < landsAt(f)) return null;
-  if (t >= fallenAt(f)) return f.result;
+  if (t < LANDS) return null;
+  if (t >= FALLEN) return f.result;
   return speedAt(f, t) < 3 ? faceOf(poseAt(f, t).spin) : null;
 }
 /** The moments (ms) at which it goes over its edge, for the clicks. */
-export function clicksOf(f: Fall): number[] {
-  const p = plan(f);
-  return Array.from({ length: p.halves - 1 }, (_, k) => landsAt(f) + p.roll * (1 - (1 - (k + 0.5) / (p.halves - 0.5)) ** (1 / p.slow)));
+export function clicks(): number[] {
+  const p = PLAN;
+  return Array.from({ length: p.halves - 1 }, (_, k) => LANDS + p.roll * (1 - (1 - (k + 0.5) / (p.halves - 0.5)) ** (1 / p.slow)));
 }
 
 // ---- the picture ------------------------------------------------------------------------------------
@@ -179,7 +176,7 @@ export function drawCoin(img: ImageData, cx: number, ground: number, fall: Fall 
   const sum = new Float32Array(w * h * 4);
   const speed = fall ? speedAt(fall, t) : 0;
   // How long the picture was open: at full speed exactly one half turn.
-  const open = fall && t > plan(fall).press && t < fallenAt(fall) ? (1000 / Math.max(speed, BLUR)) * clamp((speed - BLUR) / 2.5) : 0;
+  const open = fall && t > PLAN.press && t < FALLEN ? (1000 / Math.max(speed, BLUR)) * clamp((speed - BLUR) / 2.5) : 0;
   const shots = open < 6 ? 1 : 9;
   for (let k = 0; k < shots; k++) {
     const at = t + (shots === 1 ? 0 : (k / shots - 0.5) * open);

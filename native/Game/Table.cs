@@ -78,7 +78,7 @@ public sealed partial class Table : IScreen {
         now = ui.Now;
         g = next;
         v = See(g);
-        if (g.Duel is null) (tosses, tieAt, tossAt) = (0, -1, -1);
+        if (g.Duel is null) (tosses, tieAt) = (0, -1);
         (error, bet, betOn, swordAt) = (null, null, null, null);
         bool round = was is null || g.Round != was.Round || redealt;
         if (round) {
@@ -288,6 +288,8 @@ public sealed partial class Table : IScreen {
         }
     }
 
+    /// <summary>A hard blow in a fight.</summary>
+    public void Quake() => (shakeAt, strong) = (now, true);
     void Shake() {
         double t = (now - shakeAt) / (strong ? 520 : 380);
         if (app.Calm || !app.Prefs.Shake || t is < 0 or > 1) return;
