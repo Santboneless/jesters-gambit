@@ -46,7 +46,7 @@ const constant = (file, name) => run(file, [name], () => module_({}))[name];
 /** These are drawn by the C# version itself; everything else is opened until only plain elements are left. */
 const OWN = ['Section', 'Shot', 'Played', 'MiniSeat', 'TrumpBox', 'PixelCard', 'MiniCard', 'Seal', 'KeyList', 'Spoken'];
 const named = (x, name) => typeof x?.type === 'function' && x.type.name === name;
-/** The elements inside, components opened, without the empty places React allows and without what only the browser has (chat, ranked play). */
+/** The elements inside, components opened, without the empty places React allows and without what only the browser has (the chat). */
 function inside(x) {
   return [x].flat(Infinity).filter((c) => c !== null && c !== undefined && c !== false && c !== true && c !== '' && !is(c, 'browser-only'))
     .flatMap((c) => (typeof c === 'object' && typeof c.type === 'function' && !OWN.includes(c.type.name) ? inside(c.type(c.props)) : [c]));

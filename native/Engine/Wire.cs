@@ -27,7 +27,10 @@ public sealed record RoomRules {
     /// <summary>What this version doesn't know goes back to the server as it came.</summary>
     public string Rest { get; init; } = "{}";
 }
-public sealed record RoomView(string Code, bool InGame, RoomPlayer[] Players, RoomRules Rules);
+public sealed record RoomView(string Code, bool InGame, RoomPlayer[] Players, RoomRules Rules) {
+    /// <summary>A ranked match (Ranked.cs), or null: a room of friends.</summary>
+    public Ranked? Ranked { get; init; }
+}
 
 /// <summary>What the server says. Two more kinds are not from the server: the line is there, the line is gone.</summary>
 public abstract record Said {
@@ -40,11 +43,17 @@ public abstract record Said {
     public sealed record GameIs(Game? Game, int You, bool Extreme, double? NextRound, string? Id, int[] BotRounds) : Said {
         /// <summary>Names this moment of the game for the server; it goes back with your move (D-129). An older server has none.</summary>
         public string? Step { get; init; }
+        /// <summary>In a ranked match: ms that are left to the player whose turn it is.</summary>
+        public double? TurnEnds { get; init; }
     }
     /// <summary>The end of a game that went on without you, for your statistics (D-129). You are in the lobby.</summary>
     public sealed record Missed(GameIs End) : Said;
     /// <summary>`Code`: for the program, `Why`: for the player. `Action`: the move that was refused.</summary>
     public sealed record Refused(string Code, string Why, string? Action) : Said;
+    /// <summary>Ranked play: your rating, the best of this server, how many have one, and whether a match of yours is still going on.</summary>
+    public sealed record Ranking(RankedProfile Me, LadderRow[] Ladder, int Players, bool InMatch) : Said;
+    /// <summary>You are looking for a match, together with so many others; null: not any more. `Bots`: when they take the empty seats if nobody else comes (ms), and their rating.</summary>
+    public sealed record Queue(int? Others, (double InMs, int Rating)? Bots) : Said;
     /// <summary>Your seat is gone: you left, or the room was closed.</summary>
     public sealed record Left : Said;
     public sealed record Ping : Said;
@@ -98,28 +107,65 @@ public static class Wire {
             static string Words(JsonElement e) => Loose(e) is { } s ? Clean(s, 300) : throw new FormatException("an error without words");
             return Text("t") switch {
                 "joined" => new Said.Joined(CodeOf(Text("code")), Text("playerId"), Text("token")), "room" => ReadRoom(m.GetProperty("room")) is var r && CodeOf(r.Code) == r.Code ? new Said.RoomIs(r) : null, "game" => ReadGame(m), "missed" => new Said.Missed(ReadGame(m)),
-                "error" => new Said.Refused(Text("code"), Words(m.GetProperty("message")), m.TryGetProperty("actionId", out var a) ? a.GetString() : null), "left" => new Said.Left(), "ping" => new Said.Ping(), _ => null,
+                "error" => new Said.Refused(Text("code"), Words(m.GetProperty("message")), m.TryGetProperty("actionId", out var a) ? a.GetString() : null), "left" => new Said.Left(), "ping" => new Said.Ping(),
+                "ranking" => ReadRanking(m), "queue" => ReadQueue(m), _ => null,
             };
         } catch (Exception e) when (e is JsonException or KeyNotFoundException or InvalidOperationException or ArgumentException or IndexOutOfRangeException or OverflowException) { throw new FormatException(e.Message, e); }
     }
     static Said.GameIs ReadGame(JsonElement m) {
         var view = m.GetProperty("view");
-        double? next = m.TryGetProperty("nextRoundInMs", out var ms) ? ms.GetDouble() : null;
+        double? next = m.TryGetProperty("nextRoundInMs", out var ms) ? ms.GetDouble() : null, turn = m.TryGetProperty("turnEndsInMs", out var left) ? Wait(left) : null;
         var id = m.TryGetProperty("gameId", out var name) && name.ValueKind != JsonValueKind.Null ? Key(name) : null;
         int[] away = m.TryGetProperty("botRounds", out var rounds) ? [.. rounds.EnumerateArray().Select(r => r.GetInt32())] : [];
         if (away.Length > Setup.MaxRounds) throw new FormatException($"{away.Length} rounds played by a bot");
         if (view.ValueKind == JsonValueKind.Null) return new(null, -1, false, next, id, away);
         if (view.GetProperty("kind").GetString() == "extreme") return new(null, -1, true, next, id, away);
         var (game, you) = Game.Seen(view);
-        return new(game, you, false, next, id, away) { Step = m.TryGetProperty("step", out var step) && step.ValueKind != JsonValueKind.Null ? Key(step) : null };
+        return new(game, you, false, next, id, away) { Step = m.TryGetProperty("step", out var step) && step.ValueKind != JsonValueKind.Null ? Key(step) : null, TurnEnds = turn };
     }
     static RoomView ReadRoom(JsonElement r) {
         static bool Is(JsonElement of, string name) => of.TryGetProperty(name, out var e) && e.ValueKind == JsonValueKind.True;
         if (r.GetProperty("players").GetArrayLength() > Setup.MaxPlayers) throw new FormatException("more players than chairs");
-        return new(Key(r.GetProperty("code")), r.GetProperty("status").GetString() == "inGame", [.. r.GetProperty("players").EnumerateArray().Select(p => {
+        var room = new RoomView(Key(r.GetProperty("code")), r.GetProperty("status").GetString() == "inGame", [.. r.GetProperty("players").EnumerateArray().Select(p => {
             int bot = p.TryGetProperty("bot", out var level) && level.ValueKind == JsonValueKind.String ? Array.IndexOf(levels, level.GetString()) : -2;
             return new RoomPlayer(Key(p.GetProperty("id")), Clean(Loose(p.GetProperty("name"))), Is(p, "connected"), Is(p, "isHost"), bot == -2 ? null : (Level)Math.Max(0, bot), Is(p, "standIn"), Is(p, "ready"), Is(p, "nameTaken"));
-        })], ReadRules(r.GetProperty("settings")));
+        })], ReadRules(r.GetProperty("settings"))) { Ranked = r.TryGetProperty("ranked", out var ranked) && ranked.ValueKind != JsonValueKind.Null ? ReadRanked(ranked) : null };
+        if (room.Ranked is { } match && !match.Ratings.Keys.ToHashSet().SetEquals(room.Players.Select(p => p.Id))) throw new FormatException("the ratings of others than those at the table");
+        return room;
+    }
+
+    // ---- ranked play ----------------------------------------------------------------------------------
+    /// <summary>More than the server ever has, and still few enough letters for the screen.</summary>
+    const int MostPoints = 99_999, MostMatches = 999_999;
+    static int Within(JsonElement e, int least, int most) => e.GetInt32() is var n && n >= least && n <= most ? n : throw new FormatException($"{n} where {least} to {most} can be");
+    /// <summary>A time to wait, in ms: at most a day.</summary>
+    static double Wait(JsonElement e) => e.GetDouble() is >= 0 and <= 86_400_000 and var ms ? ms : throw new FormatException("a time that nobody waits");
+    static Ranked ReadRanked(JsonElement r) {
+        var ratings = new Dictionary<string, int>();
+        foreach (var p in r.GetProperty("ratings").EnumerateObject()) ratings[p.Name] = Within(p.Value, 0, MostPoints);
+        var results = r.GetProperty("results");
+        if (ratings.Count > Setup.MaxPlayers) throw new FormatException("more ratings than chairs");
+        if (results.ValueKind == JsonValueKind.Null) return new(ratings, null);
+        RankedResult[] all = [.. results.EnumerateArray().Take(Setup.MaxPlayers + 1).Select(x => new RankedResult(Key(x.GetProperty("playerId")), Within(x.GetProperty("place"), 1, Setup.MaxPlayers), Within(x.GetProperty("before"), 0, MostPoints), Within(x.GetProperty("after"), 0, MostPoints), x.GetProperty("absent").GetBoolean()))];
+        // Everybody who had a rating at the beginning has one at the end, once.
+        if (all.Length != ratings.Count || all.DistinctBy(x => x.Player).Count() != all.Length || !all.All(x => ratings.ContainsKey(x.Player))) throw new FormatException("the results of others than those at the table");
+        return new(ratings, all);
+    }
+    static Said.Ranking ReadRanking(JsonElement m) {
+        var me = m.GetProperty("me");
+        int players = Within(m.GetProperty("players"), 0, int.MaxValue);
+        int? place = me.GetProperty("place") is { ValueKind: not JsonValueKind.Null } p ? Within(p, 1, int.MaxValue) : null;
+        // The latest, if a newer server remembers more of them; the best, if it shows more.
+        RankedMatch[] history = [.. me.GetProperty("history").EnumerateArray().TakeLast(Ranked.MostHistory).Select(h => {
+            int of = Within(h.GetProperty("of"), 2, Setup.MaxPlayers);
+            return new RankedMatch(DateTimeOffset.FromUnixTimeMilliseconds(h.GetProperty("at").GetInt64()), Within(h.GetProperty("place"), 1, of), of, Within(h.GetProperty("rating"), 0, MostPoints), Within(h.GetProperty("change"), -MostPoints, MostPoints), h.TryGetProperty("bots", out var bots) ? Within(bots, 0, of - 1) : 0);
+        })];
+        LadderRow[] ladder = [.. m.GetProperty("ladder").EnumerateArray().Take(Ranked.LadderRows).Select(r => new LadderRow(Within(r.GetProperty("place"), 1, int.MaxValue), Clean(Loose(r.GetProperty("name"))), Within(r.GetProperty("rating"), 0, MostPoints), Within(r.GetProperty("games"), 0, MostMatches), Within(r.GetProperty("wins"), 0, MostMatches), r.GetProperty("me").GetBoolean()))];
+        return new(new(Within(me.GetProperty("rating"), 0, MostPoints), Within(me.GetProperty("best"), 0, MostPoints), Within(me.GetProperty("games"), 0, MostMatches), Within(me.GetProperty("wins"), 0, MostMatches), place, history), ladder, players, m.GetProperty("inMatch").GetBoolean());
+    }
+    static Said.Queue ReadQueue(JsonElement m) {
+        var others = m.GetProperty("others");
+        return new(others.ValueKind == JsonValueKind.Null ? null : Within(others, 0, 1_000_000), m.TryGetProperty("bots", out var b) && b.ValueKind != JsonValueKind.Null ? (Wait(b.GetProperty("inMs")), Within(b.GetProperty("rating"), 0, MostPoints)) : null);
     }
     static readonly string[] known = [.. Game.ModNames, "preset", "extraColours", "cardsPerColour", "rounds", "short", "forbidBidSumEqualsHandSize", "trumpRule", "mayTrumpInsteadOfFollowing", "colourAfterWizardLead", "game"];
     /// <summary>What an older server doesn't send is as it was before there was a choice.</summary>
@@ -174,6 +220,13 @@ public static class Wire {
         foreach (var p in rest.RootElement.EnumerateObject()) p.WriteTo(j);
         j.WriteEndObject();
     });
+    /// <summary>Ranked play: how you stand there. `key`: who you are at this server (RankKey), a secret between the two of you.</summary>
+    public static byte[] Ranking(string key) => Write("ranking", j => j.WriteString("key", key));
+    /// <summary>Looks for a ranked match, or goes back to the one you are in the middle of.</summary>
+    public static byte[] Queue(string key, string name) => Write("queue", j => { j.WriteString("key", key); j.WriteString("name", name); });
+    public static byte[] Unqueue() => Write("unqueue");
+    /// <summary>A bot has taken over because you didn't move: you are there again.</summary>
+    public static byte[] Back() => Write("back");
     /// <summary>The answer to the server's ping: some hosts only stay awake while something comes in.</summary>
     public static byte[] Pong() => Write("pong");
     /// <summary>Something went wrong in this program: a line for the server's log. Nothing about the player.</summary>

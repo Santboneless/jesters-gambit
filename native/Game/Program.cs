@@ -335,7 +335,7 @@ public sealed unsafe class App {
             if (last > 0) frames.Add(now - last);
             last = now;
             Events();
-            if (hidden) { Net.Update(); Thread.Sleep(50); continue; }
+            if (hidden) { Ui.Now = now; Net.Update(); Thread.Sleep(50); continue; } // what the server says has its time, also the one that is left for a turn
             Picture(now, ms);
             if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
@@ -372,7 +372,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…; part:NAME is a big part of the table) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -443,7 +443,7 @@ public sealed unsafe class App {
             if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
             if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
-        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : id.StartsWith("part:", StringComparison.Ordinal) ? (app.screen as Table)?.Parts.Where(p => p.Id == id[5..]).Select(p => (Box?)p.B).FirstOrDefault() : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
             Step();
@@ -464,7 +464,7 @@ public sealed unsafe class App {
                     case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
                     case "hover": { var b = Wait(what, 5000); app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K)); Step(20); break; }
-                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
+                    case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "tab" => Key.Next, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, _ => what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
@@ -519,7 +519,7 @@ public sealed unsafe class App {
             for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { Step(); continue; } // you against the boss, or the Sorcerer who rises
-                if ((Find("again") ?? Find("lobby")) is not null) break;
+                if ((Find("again") ?? Find("lobby") ?? Find("another")) is not null) break;
                 if (Find("next") is { } next) { if (((Table)app.screen).Game.Round is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);
             }

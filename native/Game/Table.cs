@@ -341,6 +341,7 @@ public sealed partial class Table : IScreen {
         if (bot) d.Put("bot", new(nx, b.Y + (small ? 9 : 10), 18, 18));
         if (tag is not null) d.Text(tag, nx, b.Y + 20, 12, Muted, 0, Face.Bold, .5f);
         Pips(s, x, b.Y + (small ? 38 : 42));
+        if (Rate(s) is { } rate) d.Text(rate, b.R - 10, b.Y + 42, char.IsDigit(rate[0]) ? 15 : 12, Muted, 1, Face.Bold);
         if (l.PlateH > 70) Marks(s, b);
         Point(tutor is not null && (tutor.Shows(s) || (tutor.Shows("bet") && v.MySideBet?.Target == s)), b);
         // What the round brought.

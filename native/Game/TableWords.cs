@@ -195,6 +195,7 @@ public sealed partial class Table {
             if (b.Label.StartsWith('+')) break;
             x = box.R + 6;
         }
+        Clock(x, end);
     }
     Tip[] AllRules() => Words.Rules(v, fight?.Tips ?? (deal is null ? [] : [deal.About]));
 
@@ -305,13 +306,19 @@ public sealed partial class Table {
         if (last.SideBets is { } bets) cols.Add(("Side bet", s => bets[s] is { } x ? ($"{(x.Bet.Target == me ? "you" : NameOf(x.Bet.Target))} {x.Bet.Tricks}: {Words.Signed(x.Points)}", Tone(x.Points), null) : ("–", Muted, null)));
         cols.Add(("Points", s => (Words.Signed(last.Delta[s]), Tone(last.Delta[s]), null)));
         cols.Add(("Total", s => ($"{last.Totals[s]}", Ink, null)));
-        float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         var notes = new List<string>();
+        int names = 0; // the column with the names, which begin at the left
+        if (over && Rated is { } rated) {
+            Rates(cols, notes);
+            names = 1;
+            if (rated.Results is { } all) order = [.. order.OrderBy(s => all.FirstOrDefault(r => r.Player == g.Players[s].Id)?.Place ?? int.MaxValue)];
+        }
+        float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
         float hit = fight is null ? 0 : 34, stars = over && fight is { Won: true } ? 44 : 0, w = Math.Max(780, wide.Sum() + 80);
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
-        float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
+        float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } && Rated is null ? 100 : 66) + 24;
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / order.Length), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
@@ -334,10 +341,10 @@ public sealed partial class Table {
             if (r >= 0 && order[r] == me) d.Fill(x0, y + 1, wide.Sum(), hh - 2, new(244, 197, 66, 60));
             for (int c = 0; c < cols.Count; c++) {
                 float right = x + wide[c] - 13;
-                if (r < 0) d.Text(cols[c].Head, c == 0 ? x + 13 : right, y + 17, 20, Ink, c == 0 ? 0 : 1);
+                if (r < 0) d.Text(cols[c].Head, c <= names ? x + 13 : right, y + 17, 20, Ink, c <= names ? 0 : 1);
                 else {
                     var (text, tone, small) = cols[c].Cell(order[r]);
-                    d.Text(text, c == 0 ? x + 13 : right, y + (small is null ? hh / 2 : hh * .35f), 20, tone, c == 0 ? 0 : 1);
+                    d.Text(text, c <= names ? x + 13 : right, y + (small is null ? hh / 2 : hh * .35f), 20, tone, c <= names ? 0 : 1);
                     if (small is not null) d.Text(small, right, y + hh * .75f, hh < 36 ? 13 : 14, Muted, 1);
                 }
                 x += wide[c];
@@ -443,7 +450,8 @@ public sealed partial class Table {
             if (Find(digits) is { } id) ui.Choose(id);
         }
         if (moves.Count > 0) ui.First(moves[0], Results && g.Phase != Phase.Duel);
-        ui.Quiet = moves.Count == 0;
+        if (StoodIn) ui.First("imback", Results && g.Phase != Phase.Duel);
+        ui.Quiet = moves.Count == 0 && !StoodIn;
     }
 
     // ---- the menu -------------------------------------------------------------------------------------
@@ -468,7 +476,7 @@ public sealed partial class Table {
                 if (Line("resume", "Resume game", "Esc", Desktop.Look.Gold)) then = close;
                 if (MayAgain && Line("again", restart, "R")) then = () => Open(Over ? Menu.None : Menu.Again, again);
                 if (end && Line("end", "End the game for everybody", "")) then = () => Open(Menu.End);
-                if (Line("leave", net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
+                if (Line("leave", Rated is not null ? "Leave the match" : net is not null ? "Leave room" : tutor is null ? "Main menu" : "Leave the lesson", "Q")) then = Leave;
                 d.Fill(b.X, y + 4, b.W, 2, Edge);
                 y += 20;
                 var tiles = new List<(string Id, string Icon, string Label, Action Go)> { ("theme", "icon/theme", "Theme", () => menu = Menu.Theme), ("full", app.FullScreen ? "icon/window" : "icon/screen", app.FullScreen ? "Leave full screen" : "Full screen", app.ToggleFull), ("keys", "icon/keyboard", ui.Pad ? "Controller" : "Keyboard", () => menu = Menu.Keys) };
@@ -493,6 +501,7 @@ public sealed partial class Table {
             case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, 'r', again, close); break;
             case Menu.Again: app.Ask(deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, 'r', again, close); break;
             case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
+            case Menu.Leave when Rated is not null: app.Ask("Leave the match?", "A bot plays for you until you come back (Ranked play, Back to your match). If you stay away to the end, you are placed last.", "Leave", 'q', net!.Leave, close); break;
             case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", 'q', net.Leave, close); break;
             case Menu.Leave: app.Ask("Leave to the main menu?", deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", 'q', app.Home, close); break;
         }

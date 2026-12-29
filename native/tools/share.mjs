@@ -70,6 +70,7 @@ const guide = howToPlay(['extreme'], [
   ['One player creates a room and shares', '{b Play online} on the Solo page: one player creates a room and shares'],
   ['(or the 4-letter room code).', '(or the 4-letter room code). The link opens in a browser; to play here, paste it.'],
   ['Lost connection or refreshed the page? You come straight back to your seat and your cards.', 'Lost connection? You come straight back to your seat and your cards. Closed the program? Press {b Back to your room} on the Solo page.'],
+  ['{b Ranked play} (home page) finds', '{b Ranked play} (under {b Play online}) finds'],
   ['{b Solo} on the home page.', '{b Free play} on the Solo page.'],
 ]);
 writeFileSync(at('../Game/data/guide.json'), lines({ welcome: welcome(), ...guide }) + '\n');
