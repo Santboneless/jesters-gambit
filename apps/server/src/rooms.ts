@@ -606,12 +606,12 @@ export class RoomManager {
       return this.attach(client, room, here.seat);
     }
     if (room.ranked) return sendError(client, 'RANKED_ROOM', 'that is a ranked match: only its players can come back, with Play ranked');
-    this.detach(client);
 
     if (room.status === 'inGame') {
       // Reclaim a disconnected seat by name (e.g. after switching device).
       const seat = room.seats.find((s) => !s.bot && s.clients.size === 0 && s.name.toLowerCase() === name.toLowerCase());
       if (!seat) return sendError(client, 'GAME_IN_PROGRESS', 'a game is in progress in this room');
+      this.detach(client);
       this.byToken.delete(seat.token);
       seat.token = newToken();
       this.log(`[${room.code}] ${name} reclaimed their seat`);
@@ -623,6 +623,7 @@ export class RoomManager {
     room.joins = recent(room.joins, this.now(), JOIN_WINDOW_MS);
     if (room.joins.length >= MAX_JOINS) return sendError(client, 'ROOM_BUSY', 'too many people are coming and going there: try again in a minute');
     room.joins.push(this.now());
+    this.detach(client); // only now: a room that takes nobody in doesn't cost the seat they have
     // Same name as someone already here? They still join; the clash is shown and must be resolved.
     const seat = this.newSeat(name);
     if (!room.seats.some((s) => !s.bot)) room.hostId = seat.id;

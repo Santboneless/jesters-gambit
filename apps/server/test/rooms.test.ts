@@ -125,6 +125,19 @@ describe('lobby', () => {
     assert.equal(clients[1]!.last('error')!.code, 'GAME_IN_PROGRESS');
   });
 
+  test('a room that takes nobody in does not cost you the seat you have', () => {
+    const { mgr, clients, code } = setup(3);
+    startGame(mgr, clients);
+    const guest = new FakeClient();
+    mgr.handle(guest, { t: 'create', name: 'Zoe' });
+    const own = guest.room.code;
+    mgr.handle(guest, { t: 'join', code, name: 'Zoe' });
+    assert.equal(guest.last('error')!.code, 'GAME_IN_PROGRESS');
+    mgr.handle(guest, { t: 'ready', ready: true });
+    assert.equal(guest.last('error')!.code, 'GAME_IN_PROGRESS'); // nothing new went wrong
+    assert.deepEqual([guest.room.code, guest.room.players[0]!.connected, guest.room.players[0]!.ready], [own, true, true]);
+  });
+
   test('only the host can change settings and start; needs 3 players', () => {
     const { mgr, clients } = setup(2);
     mgr.handle(clients[1]!, { t: 'start' });
