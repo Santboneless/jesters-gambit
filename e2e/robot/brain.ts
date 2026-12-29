@@ -2,8 +2,7 @@
 // knows nothing about browsers: the same functions as the game (apps/web/src/road.ts) play the same run beside the page, from
 // one number. So a run can be played again from its seed, or in a hundredth of a second without any page (`--dry`).
 import {
-  DIFFICULTIES, LAP, YOU_ID, battlePlayers, createRng, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, lifeWith, ROAD_LEVELS, roadOrder, roadView, roundSeed, sortHand,
-} from '@wizard/game-engine';
+  DIFFICULTIES, LAP, YOU_ID, battlePlayers, createRng, currentPlayerId, deckSuits, getPlayerView, howMany, isCrown, keepsake, lifeWith, ROAD_LEVELS, roadOrder, roadView, roundSeed, sortHand, roadStars } from '@wizard/game-engine';
 import type { BossId, Card, KeepsakeId, PlayerView, PowerChoice, RoadLevel, Suit } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, choose, choosing, lengthOf, nextStep, offerOf, openFight, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run, Saved } from '../../apps/web/src/road.ts';
@@ -233,7 +232,7 @@ const keeps = (run: Run, marks: { beads: number; burnt: number; ashes?: number }
 export function expected(w: Walk): Looks {
   const place = w.place();
   const { run, best } = w.saved;
-  if (place === 'start') return { place, best: ROAD_LEVELS.map((d) => (d !== 'endless' && best[d] ? scoreText(best[d], d) : '')) };
+  if (place === 'start') return { place, best: ROAD_LEVELS.map((d) => (d !== 'endless' && best[d] ? `${scoreText(best[d], d)}, ${roadStars(d, best[d].points)} of 3 stars` : '')) };
   if (place === 'choose') {
     const rest = Math.min(50, lifeWith(run!.kit, run!.bosses) - run!.life);
     return { place, offers: offerOf(run!), life: `${run!.life} of ${lifeWith(run!.kit, run!.bosses)} life`, beaten: run!.level === 'endless' ? run!.bosses % LAP : run!.bosses, bosses: Math.min(LAP, lengthOf(run!.level)), rest: rest > 0 && run!.bosses ? rest : null, keeps: keeps(run!, run!, null, false) };
@@ -270,7 +269,7 @@ export function expected(w: Walk): Looks {
   if (place === 'round') return { ...table, result, buttons: [...b.can, b.lastChance ? 'take' : 'deal'] };
   const score = scoreOf(f);
   const won = b.winner === 'you';
-  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${big(run.life)} life.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}` };
+  return { ...table, result, says: won && run ? `So far: ${scoreText(score, f.run.level)}. You go on with ${big(run.life)} life.` : `${won ? 'You have walked the whole Road' : 'Your road ends here'}: ${scoreText(score, f.run.level)}, ${roadStars(f.run.level, score.points)} of 3 stars` };
 }
 /** The order of the seats, for whoever has to find a name. */
 export const seatsOf = (f: Fight): string[] => battlePlayers(bossOf(f.run)!, 'You').map((p) => p.id);

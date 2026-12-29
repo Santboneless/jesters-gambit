@@ -216,7 +216,7 @@ function Stage({ kind, label, id, title, fell: after, fall, left, right, news, a
     dread.current?.animate([{ opacity: 0.25 }, { opacity: hard ? 1 : 0.6, offset: 0.2 }, { opacity: 0.25 }], { duration: 400, easing: 'ease-out' });
     stage.current?.querySelector('.coin-row')?.animate([{ transform: 'none' }, { transform: `scale(${hard ? 1.018 : 1.01})`, offset: 0.2 }, { transform: 'none' }], { duration: 380 });
   };
-  const land = () => stage.current?.animate([0, 5, -4, 2, 0].map((y) => ({ transform: `translateY(${y}px)` })), { duration: 260 });
+  const land = () => !reducedMotion() && stage.current?.animate([0, 5, -4, 2, 0].map((y) => ({ transform: `translateY(${y}px)` })), { duration: 260 });
   // Before the toss: a slow heart.
   useEffect(() => {
     if (fall || reducedMotion()) return;
