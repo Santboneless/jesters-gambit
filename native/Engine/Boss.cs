@@ -6,7 +6,7 @@ using System.Text.Json;
 namespace JestersGambit.Engine;
 
 public enum Difficulty { Easy, Medium, Hard, Challenge }
-public readonly record struct Life(int You, int Boss);
+public readonly record struct Life(int You, long Boss);
 public sealed record Twist(string Title, string Text, bool Modifier);
 
 public sealed record Boss {
@@ -37,6 +37,18 @@ public sealed record Boss {
     public (double Life, double Factor, Mods Mods)? Rises { get; init; }
     /// <summary>What it says as it rises, and whether it is a woman: only told by a theme (Costumes.cs).</summary>
     public string? Rise { get; init; }
+    // Only bosses of the Road have these (Road.cs).
+    /// <summary>So much of your damage bounces off in every round; what each trick of its side costs you besides; it sings a keepsake to sleep; how many times as much its points cost you.</summary>
+    public int Armour { get; init; }
+    public int Stomps { get; init; }
+    public bool Lulls { get; init; }
+    /// <summary>What the keepsake did that was out of play in a round.</summary>
+    public string Slept { get; init; } = "slept through this round";
+    public double Might { get; init; } = 1;
+    public bool MayTrump { get; init; } = true;
+    public Suit[] Extra { get; init; } = [];
+    /// <summary>Instead of `Rounds`: the cards of every round.</summary>
+    public int[]? Hands { get; init; }
     public bool She { get; init; }
     /// <summary>What it says: greet, hit, miss, youMiss, low, win, lose.</summary>
     public required IReadOnlyDictionary<string, string[]> Lines { get; init; }
@@ -59,7 +71,9 @@ public sealed record Boss {
 
 public static class Bosses {
     public static readonly IReadOnlyList<Boss> All = Load();
-    public static Boss ById(string id) => All.First(b => b.Id == id);
+    /// <summary>The five who are only on the Road.</summary>
+    public static readonly IReadOnlyList<Boss> OnTheRoad = [.. Road.Data.GetProperty("bosses").EnumerateArray().Select(Read)];
+    public static Boss ById(string id) => All.Concat(OnTheRoad).First(b => b.Id == id);
 
     static Boss[] Load() {
         using var s = typeof(Bosses).Assembly.GetManifestResourceStream("bosses.json")!;
@@ -87,6 +101,8 @@ public static class Bosses {
             Twists = TwistsOf(b.GetProperty("twists")),
             Heads = Words(b.GetProperty("heads")), Bystanders = Words(b.GetProperty("bystanders")), Rounds = b.GetProperty("rounds").GetInt32(), Life = Lives(b.GetProperty("life")),
             LifeAt = new Dictionary<Difficulty, Life> { [Difficulty.Easy] = Lives(at.GetProperty("easy")), [Difficulty.Hard] = Lives(at.GetProperty("hard")), [Difficulty.Challenge] = Lives(at.GetProperty("challenge")) },
+            Armour = Int(b, "armour") ?? 0, Stomps = Int(b, "stomps") ?? 0, Lulls = On(b, "lulls"), MayTrump = !o.TryGetProperty("mayTrumpInsteadOfFollowing", out var may) || may.GetBoolean(),
+            Extra = o.TryGetProperty("extraSuits", out var extra) ? [.. extra.EnumerateArray().Select(x => x.GetString() == "white" ? Suit.White : Suit.Black)] : [],
             ForbidEvenBids = On(o, "forbidBidSumEqualsHandSize"), Wizards = Int(o, "wizards"), Mods = ModsOf(o),
             Level = LevelOf(Str(b, "level")), BystanderLevel = LevelOf(Str(b, "bystanderLevel")), Secret = On(b, "secret"), FierceFrom = Int(b, "fierceFrom"), Drains = On(b, "drains"),
             Rises = b.TryGetProperty("rises", out var r) ? (Num(r, "life"), Num(r, "factor"), ModsOf(r)) : null,
@@ -100,13 +116,13 @@ public static class Bosses {
 }
 
 /// <summary>What one round did to both sides, and the life left after it.</summary>
-public sealed record Blow(int Round, int ToBoss, int ToYou, int Healed, int You, int Boss, bool Rose);
+public record Blow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose);
 
 /// <summary>How a battle stands after the rounds played so far.</summary>
 public sealed class Battle {
     public const string You = "you", TheBoss = "boss";
     public int YourLife { get; }
-    public int BossLife { get; }
+    public long BossLife { get; }
     public Life Max { get; }
     public IReadOnlyList<Blow> Blows { get; }
     /// <summary>True: you have won. Null while it goes on.</summary>
@@ -118,12 +134,15 @@ public sealed class Battle {
     /// <summary>One star for winning, two with a third of your life left, three with two thirds.</summary>
     public int Stars => Won != true ? 0 : YourLife >= Max.You * 2 / 3.0 ? 3 : YourLife >= Max.You / 3.0 ? 2 : 1;
 
-    static bool BossSide(string id) => id == TheBoss || id.StartsWith("head", StringComparison.Ordinal);
+    internal static bool BossSide(string id) => id == TheBoss || id.StartsWith("head", StringComparison.Ordinal);
 
+    /// <summary>A fight on the Road, where more than the points counts: Road.cs has worked it out.</summary>
+    internal Battle(int you, long boss, Life max, IReadOnlyList<Blow> blows, bool? won, bool draw, bool risen) => (YourLife, BossLife, Max, Blows, Won, Draw, Risen) = (you, boss, max, blows, won, draw, risen);
     /// <summary>`diceWinner`: the seat that won the dice after a draw.</summary>
     public Battle(Boss boss, IReadOnlyList<Player> players, IReadOnlyList<RoundResult> history, int? diceWinner = null) {
         Max = boss.Life;
-        int you = Max.You, his = Max.Boss, me = Seat(players, You);
+        int you = Max.You, me = Seat(players, You);
+        long his = Max.Boss;
         var blows = new List<Blow>();
         int[] theirs = [.. Enumerable.Range(0, players.Count).Where(s => BossSide(players[s].Id))];
         foreach (var r in history) {
@@ -134,7 +153,7 @@ public sealed class Battle {
             int toBoss = Rules.Round((Math.Max(0, yours) + loss) * factor), toYou = Rules.Round((Math.Max(0, -yours) + gain) * factor);
             his = Math.Max(0, his - toBoss);
             you = Math.Max(0, you - toYou);
-            int healed = boss.Drains && his > 0 ? Math.Min(Max.Boss - his, Rules.Round(Math.Max(0, -yours) * factor)) : 0;
+            int healed = boss.Drains && his > 0 ? (int)Math.Min(Max.Boss - his, Rules.Round(Math.Max(0, -yours) * factor)) : 0;
             his += healed;
             bool rose = boss.Rises is not null && !Risen && his == 0;
             if (rose) { Risen = true; his = Rules.Round(Max.Boss * boss.Rises!.Value.Life); }
@@ -145,7 +164,7 @@ public sealed class Battle {
         }
         // Out of rounds: the greater share of life wins.
         if (Won is null && !Draw && history.Count >= boss.Rounds) {
-            int lead = you * Max.Boss - his * Max.You;
+            long lead = you * Max.Boss - his * Max.You;
             if (lead != 0) Won = lead > 0; else Draw = true;
         }
         if (Draw && diceWinner is { } w) Won = w == me;
@@ -162,9 +181,11 @@ public sealed class Battle {
     }
     public static Game Start(Boss boss, string yourName, uint seed, int firstDealer) {
         var players = Players(boss, yourName);
-        var config = new Setup { Players = players.Length, Rounds = boss.Rounds, FirstDealer = firstDealer, ForbidEvenBids = boss.ForbidEvenBids, Wizards = boss.Wizards, Mods = boss.Mods }.Build();
-        return Game.Start(players, config, seed);
+        return Game.Start(players, ConfigOf(boss, players.Length, firstDealer), seed);
     }
+    internal static Config ConfigOf(Boss boss, int players, int firstDealer) => new Setup {
+        Players = players, Rounds = boss.Hands is null ? boss.Rounds : null, Hands = boss.Hands, FirstDealer = firstDealer, ForbidEvenBids = boss.ForbidEvenBids, Wizards = boss.Wizards, Mods = boss.Mods, MayTrump = boss.MayTrump, Extra = boss.Extra,
+    }.Build();
     /// <summary>How another seat plays in this battle.</summary>
     public static (Level Level, Persona Persona) BotFor(Boss boss, string id) {
         if (!BossSide(id)) return (boss.BystanderLevel, boss.Ganged ? new() { Budget = 200, Cares = new Dictionary<string, double> { [You] = -0.6, [TheBoss] = 0.4 } } : Persona.None);
@@ -176,6 +197,6 @@ public sealed class Battle {
     }
     /// <summary>Deals the next round. A boss that has risen brings its new rules with it.</summary>
     public static Game Next(Boss boss, Game g) => (boss.Rises is { } r && new Battle(boss, g.Players, g.History).Risen ? g.With(r.Mods) : g).Apply(-1, new Move.Next());
-    /// <summary>A draw: you and the boss settle it with the dice, you guess first.</summary>
-    public static Game Dice(Game g) => g.WithDuel(Seat(g.Players, You), Seat(g.Players, TheBoss));
+    /// <summary>A draw: you and the boss toss the coin for it, and you call.</summary>
+    public static Game Toss(Game g) => g.WithDuel(Seat(g.Players, You), Seat(g.Players, TheBoss));
 }

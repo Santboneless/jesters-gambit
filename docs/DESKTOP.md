@@ -4,7 +4,7 @@ The same game as in the browser, as a program you download. It needs no internet
 
 ## Get it
 
-**From GitHub:** Actions > **Desktop** > the newest run > **Artifacts** at the bottom of the page. To make a new one: *Run workflow* (about 5 minutes). GitHub keeps the files for 5 days. The *Run workflow* button appears once this workflow is on `main`.
+**From GitHub:** Actions > **CI** > the newest run on `main` > **Artifacts** at the bottom of the page: `Electron-Windows` or `Electron-Linux`. To make a new one: Actions > **Desktop** > *Run workflow* (about 5 minutes). GitHub keeps the files for 5 days.
 
 - **Windows:** `Jesters-Gambit-Setup-….exe`. It installs for the current user and puts a shortcut on the desktop.
 - **Linux:** `Jesters-Gambit-….AppImage`. Make it executable and start it.

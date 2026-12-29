@@ -16,10 +16,13 @@ export const PARTS = {
   solo: part(() => import('./solo.tsx')),
   daily: part(() => import('./daily.tsx')),
   story: part(() => import('./boss.tsx')),
+  road: part(() => import('./roadpage.tsx')),
   extreme: part(() => import('./extreme.tsx')),
   stats: part(() => import('./statspage.tsx')),
+  achievements: part(() => import('./achievementspage.tsx')),
   table: part(() => import('./table.tsx')),
-  rules: part(() => import('./rules.tsx')),
+  rules: part(() => import('./howto.tsx')),
+  show: part(() => import('./showcase.tsx')),
   chat: part(() => import('./chat.tsx')),
   ranked: part(() => import('./ranked.tsx')),
 };
@@ -93,7 +96,10 @@ async function mendLater(): Promise<void> {
   mending = false;
 }
 
-/** A part beside others that can do without it: nothing until it is there, and if it doesn't come, another try a little later. */
+/**
+ * A part beside others that can do without it: nothing until it is there, and if it doesn't come, another try a little later.
+ * In Chromium that is no use (see above): there it comes when the page is loaded again, and in an online game nothing is lost by that.
+ */
 export function Soon<M>({ part, children }: { part: Part<M>; children: (loaded: M) => ReactNode }) {
   const [there, setThere] = useState(part.now !== null);
   useEffect(() => {

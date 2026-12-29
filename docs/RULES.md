@@ -44,7 +44,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 3. **Bidding.** Bids go clockwise starting left of the dealer, and the dealer bids last. A bid is a whole number from 0 to the hand size. Bids are public.
    - *Option* "Bids can't add up" (`forbidBidSumEqualsHandSize`): the dealer may not make the total of all bids equal the hand size.
 4. **Play.** The player left of the dealer leads the first trick. The winner of each trick leads the next.
-5. **Score**, then the next round starts. Online, the next round is dealt automatically 6 seconds after the last card; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by the dice duel (§8).
+5. **Score**, then the next round starts. Online, the next round is dealt automatically 6 seconds after the last card; nobody has to click. In solo mode against bots you press **Next round** when you are ready. After the last round the game is over and the highest total wins. A tie for first place is settled by a coin toss (§8).
 
 ## 3. Playing a card
 
@@ -97,23 +97,25 @@ Ranks are unique within a suit, so ordinary cards cannot tie.
 
 - A disconnected player keeps their seat. They get it back by refreshing, or by joining with the same name. The host can always end the game; if the host leaves, or is away for a minute, somebody who is there becomes the host.
 - **Stand-in bot:** when it is a disconnected player's turn, the game waits **15 s** (counted from the start of their turn, or from when they dropped if later). Then a **medium bot** plays for them, at bot speed, until they reconnect; the seat shows "BOT PLAYING". Their points count as theirs. The moment they are back, the bot steps aside.
+- **Somebody who is there but doesn't move:** after 30 s of waiting the host can let a bot play for them until they are back (D-156). In the lobby the host can remove a person; the invitation still works. In ranked matches there is a clock instead.
 - If every human is disconnected, nothing moves until someone returns.
 - **Bots in a room:** the host can add computer players (easy, medium or hard) in the lobby; they count as players.
-- **Solo mode:** "Play solo" on the home page, then **Free play**: you against 2–11 bots of one level, played in your browser. **Daily deal:** the same game against the same 3 medium bots for everybody on the same date; it counts once a day (D-109). Four rounds with different numbers of cards (3 to 8, the most at the end, 19 to 21 in all), which come from the date; no trump in the last one, as always (D-122).
+- **Solo mode:** "Play solo" on the home page, then **Free play**: you against 2–11 bots of one level, played in your browser. **Daily deal:** the same game against the same 3 medium bots for everybody on the same date; it counts once a day (D-109), and days in a row are counted (D-130). Four rounds with different numbers of cards (3 to 8, the most at the end, 19 to 21 in all), which come from the date; no trump in the last one, as always (D-122). **Weekly challenge:** the same once a week, from Monday to Sunday, with one or two of the additional modes and options: five rounds of 3 to 7 cards (D-137).
 - Bots only know what a player in their seat would know (their own hand, the table, the bids; hard bots also remember the cards played earlier in the round). See D-024.
 
-## 8. Ties for first place: the dice duel (Q5, decided 2026-11-01)
+## 8. Ties for first place: the coin toss (Q5; D-161, 2026-12-26)
 
-Built (F06, 3 Nov). If two or more players share the highest total at the end:
+If two or more players share the highest total at the end, a coin decides. It has a **crown** on one side and a **cap** (the fool's cap) on the other.
 
-1. A 20-sided die (d20) is rolled for the tied players.
-2. Before each roll, every tied player guesses a number from 1 to 20, one after another. **A number already taken this roll cannot be chosen** by another tied player.
-3. The die is rolled (by the server). The player whose number comes up **wins the game**. If nobody guessed it, the duel goes on with another roll.
-4. **The first guesser changes every roll** (rotating through the tied players), so nobody always gets first pick.
+1. **Two players:** one of them calls crown or cap, the other has the other side. One toss, and it is decided.
+2. **More than two:** they stand in two halves, drawn by lot (of an odd number one half is smaller). One of a half calls for all of them; the half that is wrong is out. Then the next toss, until one is left. Twelve players need four tosses at most.
+3. **Who calls:** of all who are still in, the first by seat, people before bots. He calls for the half he stands in.
+4. **Teams** always stand together, so two tied teams need one toss.
 
-- **The duel only decides the winner** (D-031). With 3+ tied players the others stay tied on points; the final list shows the winner first.
-- The first roll starts with the tied player in the lowest seat. Bots guess a random free number. The die has its own random stream from the secret game seed, so it can't be predicted and doesn't change any deal.
-- With 2 tied players a duel takes about 10 rolls on average; each roll animates for about 1.5 s.
+- **The toss only decides the winner** (D-031). The others who tied stay tied on points; the final list shows the winner first.
+- Everybody has the same chance, whoever calls and whatever is called (tested with thousands of ties between 2, 3 and 5).
+- The coin and the lots have random streams of their own from the secret game seed: they can't be predicted, and they change no deal. Bots call at random.
+- Until 26 December it was a 20-sided die: everybody guessed a number, until one of them came up. With two players that took about ten rolls.
 
 ## 9. Additional game modes (off by default)
 
@@ -130,7 +132,7 @@ Optional rules ticked under **Additional game modes and options** (free play and
 1. Even player counts only (the game won't start otherwise). You play with the player sitting **opposite** you: seat *i* with seat *i + n/2* (4 players: 1 & 3, 2 & 4; 6 players: 1 & 4, 2 & 5, 3 & 6).
 2. Everyone still bids, plays and scores alone; partners can't see each other's cards (with half-blind, you see your partner's hidden cards like everyone else's).
 3. The **team total** (sum of the partners' scores) decides: the highest team wins.
-4. If two or more teams tie for first, **all players of those teams** play the dice duel (§8); the team of the player whose number comes up wins.
+4. If two or more teams tie for first, the coin decides (§8): the players of a team stand together, and the half that is wrong is out.
 
 **Side bets (EX5, built 2026-11-04).**
 1. With your bid you may also bet how many tricks **one other player** wins this round, or choose "No bet".
@@ -188,7 +190,7 @@ A separate game. Its rules follow a published card game by Stefan Dorra; its nam
 Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards).
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
-2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **dice duel** of §8 (D-074).
+2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **coin toss** of §8, and you call.
 3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the other two players help the boss. **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
 4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
 5. Bosses never see more than a player in their seat would.
@@ -198,7 +200,7 @@ Short games against one opponent with a character of its own, at a normal table 
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
 | 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
 | 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
-| 4 | Szeth, the Basilisk | reads your hidden cards | half-blind bidding |
+| 4 | Vesper, the Basilisk | reads your hidden cards | half-blind bidding |
 | 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
 | 6 | Neferu, the Sphinx | bets on what the others will do | side bets |
 | 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
@@ -206,6 +208,35 @@ Short games against one opponent with a character of its own, at a normal table 
 | 9 | The Jester | the strongest bidder | the Jester's wheel |
 
 **Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
+
+## 12. The Road (Play solo → The Road, built 2026-12-25, D-157)
+
+Battles as in §11, one after the other, with one life for all of them, against three opponents.
+
+1. **Four roads** (D-162): *Easy* with 6 bosses, *Medium* with 9, *Hard* with 12, *Challenge* with 15. The bosses play as they do in the story at this difficulty. Who stands where is another matter every time: the simple ones first, shuffled three by three (not on *Easy*, where the very first is always one of the three simplest), and always the Sorcerer at the end. Only on *Challenge* you meet all fifteen. You begin with 150 life and get 20 back after every win. If your life runs out, the road ends.
+2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a quarter of their life in the story; the last one has 0.7 times as much as there on *Easy*, 1.05 times on *Medium*, 1.7 times on *Hard* and 2.2 times on *Challenge*.
+3. **The further, the harder they hit:** what a boss scores costs you more and more life, up to 1.2 times on *Medium*, 1.6 times on *Hard* and twice as much on *Challenge*. Your own missed bids always cost what they cost.
+4. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After every third boss the three are **treasures**: rare and strong.
+5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up, what multiplies multiplies again (6); what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
+6. **Damage** (D-176): first what the round was worth to you by the card game, then everything your keepsakes add, whatever kind they are, and then every × multiplies it, one after the other: two Paper Swords are ×2.25, with an Echo Shell ×3.38. What the boss's own missed bid costs it, and what the Bookworm eats, comes on top and is not multiplied. Then what protects you, then what heals. No side hits for less than nothing.
+7. Keepsakes that you press yourself can be used once in a fight or once in a round for each one you have, at the moment their text says. A saved run remembers what was used. **The Spyglass** opens a hand of your choice until the round is over; in the next round you choose again, somebody else or the same.
+8. **The Crown** is a card of the trump colour with a number above every other. All rules of §3 and §4 hold for it. If a round has no trump, the Crown's colour is trump. Under chaos it comes into the hand you play, after the hands have moved. **The Weathercock** makes another colour trump before you bid; bids that are made already stay, and the Crown changes with it.
+9. **Behind the end of a road** (D-177) wait three keepsakes that are not found before: from the next run on they can turn up on every road, and twice as often as others. *Easy:* Marching Drum, Acorn, Seven-League Boots. *Medium:* Empty Throne, Friendly Leech, Long Shadow. *Hard:* Falling Star, Bookworm, Phoenix Feather. *Challenge:* Stuffed Backpack, Bottled Thunder, Glass Sword.
+10. **The endless road** (D-179) opens when all four were walked to their ends, in any order. The first fifteen bosses are those of *Challenge*; then all fifteen come again and again in another order, the Sorcerer always as the last of them. Every boss has more life than the one before, and the steps grow, too; they also hit harder and harder. What hits harder and what gives life can be in your bag as often as you find it (what multiplies five times); what protects you as often as elsewhere, and the Pot Lid isn't there at all. It ends when you do.
+11. **Points** (D-178), for every fight: 100 for the boss and 10 more for each one before it; 10 for every bid you kept; up to 50 for the share of life you have left; 10 for every round it took less than five. A lost fight: up to 50 for what the boss has lost, and the bids. The end of a road: 500. All of it ×1 on *Easy*, ×1.5 on *Medium*, ×2 on *Hard*, ×3 on *Challenge* and *Endless*. **Stars** (D-180) are for the points of a whole run, when it is over: *Easy* 750, 1,500 and 1,750; *Medium* 1,700, 3,300 and 3,750; *Hard* 3,000, 6,000 and 6,700; *Challenge* 5,500, 11,300 and 12,700; *Endless* 3,000, 10,000 and 30,000. Single bosses give none here.
+12. **Score:** bosses beaten, then points, then all the damage you dealt. The best on each road, the last run and the ten with the most points (*Best runs*) are kept in the browser, and a run can be copied as text for your friends. You can start over at any time (D-159): the run ends as it stands, and counts.
+
+**Five bosses live on the Road only:**
+
+| Boss | Rule |
+|---|---|
+| Queen Maud | Whoever has the colour that was led must follow it; no trump instead. (Sorcerers and Jesters as always.) |
+| Old Clod, the Golem | In every round the first 6 of your damage bounce off. What a missed bid costs him, he feels |
+| Little Dot, the Kraken | The deck has a fifth colour, black |
+| Bertram, the Giant | Every trick he wins costs you 6 life, whatever he bid |
+| Nerine, the Siren | In every round one of your keepsakes sleeps and does nothing, all you have of it. Never one that would take away life, a boss's lost third or what you see or press |
+
+The texts of all 57 keepsakes are in `packages/game-engine/src/road.ts`, and what each is worth is in [BALANCE.md](BALANCE.md) §9.
 
 ## Decided questions
 
@@ -215,5 +246,5 @@ Short games against one opponent with a character of its own, at a normal table 
 | Q2 | "Last trick" review button? | **No, only the trick on the table.** Remembering played cards is part of the challenge (D-019). |
 | Q3 | Expanded mode: ranks 1–27 as numbers or bands? | **Deferred** to the expanded-deck phase (X01–X02). |
 | Q4 | Disconnect mid-game? | After 15 s on their turn, a **medium bot stands in** until they reconnect; bots can also be added to rooms, and there is a solo mode (§7, D-020, D-024; built 1 Nov). |
-| Q5 | Ties in the final score? | **Dice duel** for first place (§8, D-021). |
+| Q5 | Ties in the final score? | A **coin toss** for first place (§8, D-161; before that a dice duel, D-021). |
 | Q6 | Project name? | **Jester's Gambit** (chosen 1 Nov, D-023). A trademark/domain check and the rights review still come before any public launch. |

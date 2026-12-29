@@ -1,9 +1,9 @@
 // Your own statistics (D-110), from the home page: the numbers that stats.ts keeps on this device.
-import { useEffect, useRef, useState } from 'react';
+import { useRef, useState } from 'react';
 import { OPPONENTS, sumTallies } from '@wizard/game-engine';
 import type { Opponents, Tally } from '@wizard/game-engine';
 import { ConfirmDialog } from './dialog.tsx';
-import { useKeys } from './keys.ts';
+import { useLongPage } from './longpage.ts';
 import { clearStats, loadStats } from './stats.ts';
 import './stats.css';
 
@@ -13,20 +13,11 @@ const percent = (hits: number, made: number) => (made ? `${Math.round((hits / ma
 /** All bids together. */
 const bidsOf = (t: Tally) => t.bids.reduce(([a, b], [hits, made]) => [a + hits, b + made] as [number, number], [0, 0] as [number, number]);
 
-/** The arrows scroll as long as there is more to see; then they choose a button, as on the other pages. */
-function scroll(way: 1 | -1): void | false {
-  const page = document.documentElement;
-  const left = way > 0 ? page.scrollHeight - page.clientHeight - window.scrollY : window.scrollY;
-  if (left < 2) return false;
-  window.scrollBy(0, way * 90);
-}
-
 export function StatsPage({ onBack }: { onBack: () => void }) {
   const [stats, setStats] = useState(loadStats);
   const [asking, setAsking] = useState(false);
   const back = useRef<HTMLButtonElement>(null);
-  useEffect(() => { window.scrollTo(0, 0); }, []);
-  useKeys({ Escape: onBack, ArrowDown: () => scroll(1), ArrowUp: () => scroll(-1) });
+  useLongPage(onBack);
 
   const all = sumTallies(OPPONENTS.map((o) => stats[o]));
   const [hits, made] = bidsOf(all);
@@ -42,7 +33,7 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
   return (
     <div className="setup setup-wide stats-page">
       <header className="setup-head">
-        <h1>Your statistics</h1>
+        <h1>Statistics</h1>
         <p className="muted">Only on this device. Nothing is sent anywhere.</p>
       </header>
       {empty ? (
@@ -87,17 +78,17 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
       )}
       <p className="muted small stats-note">
         A round counts as soon as it is over, a game when you play it to its end. With another person at the table it is a game against people.
-        Not counted: games in teams or with chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings chaos,
+        Not counted: games in teams or with absolute chaos, Sealed Fate, the lessons, rounds in which the Jester's wheel or a boss brings it,
         and online rounds that a bot played for you while you were away.
       </p>
       <div className="row setup-actions">
         <button ref={back} onClick={onBack}>Back</button>
-        {!empty && <button className="danger" onClick={() => setAsking(true)}>Start from zero</button>}
+        {!empty && <button className="danger from-zero" onClick={() => setAsking(true)}>Start from zero</button>}
       </div>
       {asking && (
         <ConfirmDialog
           title="Start from zero?"
-          message="All your statistics on this device are deleted. This can't be undone. Your progress in story mode stays."
+          message="All your statistics on this device are deleted. This can't be undone. Your achievements and your progress in story mode stay."
           confirmLabel="Delete my statistics"
           onCancel={() => setAsking(false)}
           onConfirm={() => { setStats(clearStats()); setAsking(false); back.current?.focus(); }}

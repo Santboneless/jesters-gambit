@@ -24,8 +24,10 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   if (theme) await theme.setLook(look);
   const pack = theme?.PACKS[look] ?? { cards: cards.CARDS, codes: cards.CODES, fixed: cards.FIXED };
   const skin = pack.skin;
-  const mine = (k) => (theme ? `${look}:${k}` : k);
-  const missing = Object.keys(cards.CARDS).filter((k) => !pack.cards[k]);
+  const mine = (k) => (theme && pack.cards[k] ? `${look}:${k}` : k);
+  // The Crown (the Road, D-157) looks like nothing but itself: every theme shows the old one (Art.cs), with its effects.
+  const all = Object.keys(cards.CARDS);
+  const missing = all.filter((k) => !pack.cards[k] && k !== 'crown');
   if (missing.length) throw new Error(`${look} has no cards ${missing.join(', ')}`);
   const table = skin?.table ?? hall.OLD_TABLE;
   const emblem = skin?.emblem ?? data.EMBLEM;
@@ -59,7 +61,7 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   const N = 120;
   const r3 = (v) => Math.round(v * 1000) / 1000;
   const deck = {};
-  for (const [k, v] of Object.entries(pack.cards)) {
+  for (const [k, v] of Object.entries(pack.cards).filter(([k]) => all.includes(k))) {
     const mv = moves.MOVES[mine(k)];
     const tracks = {};
     for (const n of new Set(['all', ...v.parts.map((q) => q.n)])) {
@@ -110,7 +112,7 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
     }
     return calls;
   };
-  const effects = Object.fromEntries(Object.keys(cards.CARDS).map((k) => [k, { quake: fx.QUAKE[mine(k)] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
+  const effects = Object.fromEntries(all.map((k) => [k, { quake: fx.QUAKE[mine(k)] ?? 0, runs: Array.from({ length: RUNS }, () => record(k)) }]));
 
   grid('crack', crack.crackRows(), { K: crack.CRACK.line, L: crack.CRACK.edge });
 
@@ -153,7 +155,27 @@ const paint = (look) => inWebApp(async ({ SHAPES, look }) => {
   if (skin) grid('cog', skin.cog, skin.brass);
   grid('bot', data.BOT_ICON);
   grid('coin', data.DEALER_COIN);
-  grid('d20', data.D20, { K: '#1d1622', V: '#ffe9a0', F: '#ffe27a', Y: '#f4c542', y: '#b8862b', u: '#8a5f14' });
+  // The coin for ties (D-161): its two sides, turned by Coin.cs as coin.ts does it, and what it lies on.
+  const flip = await load('coin.ts');
+  for (const [side, px] of Object.entries(flip.sides())) add(`toss/${side}`, new ImageData(new Uint8ClampedArray(px), 56, 56));
+  add('toss/table', new ImageData(new Uint8ClampedArray(flip.tablePixels()), flip.TOP.w, flip.TOP.h));
+  // The keepsakes of the Road and the rooms they stand in (D-160): run-length pictures, as thing.tsx unpacks them. The sign on the Crown's card.
+  const things = await load('art/keepsakes.ts');
+  const thing = (name, code, w, h) => {
+    const img = new ImageData(w, h);
+    let at = 0;
+    let run = 0;
+    for (const ch of code) {
+      if (ch >= '0' && ch <= '9') { run = run * 10 + Number(ch); continue; }
+      const colour = things.COLOURS[things.CODES.indexOf(ch) - 1];
+      for (let n = run || 1; n > 0; n--, at++) if (colour) img.data.set([...rgb(colour), 255], at * 4);
+      run = 0;
+    }
+    add(name, img);
+  };
+  for (const [id, code] of Object.entries(things.THINGS)) thing(`thing/${id}`, code, things.THING, things.THING);
+  for (const [id, code] of Object.entries(things.ROOMS)) thing(`thing/room/${id}`, code, things.ROOM.w, things.ROOM.h);
+  grid('icon/crown', (await load('art/crownsign.ts')).CROWN_SIGN);
   const shield = { K: '#1d1622', V: '#ffe9a0', Y: '#f4c542', y: '#a8741f', N: '#2c3c5d', n: '#1c2740', W: '#fbf3dc', w: '#b9ab8c', R: '#ff9a85', r: '#b04a3c' };
   grid('shield', data.SHIELD, shield);
   for (const [ch, rows] of Object.entries(data.DIGITS)) {

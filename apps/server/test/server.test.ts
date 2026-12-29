@@ -7,7 +7,8 @@ import { join } from 'node:path';
 import { WebSocket } from 'ws';
 import { WS_PATH } from '@wizard/shared-types';
 import type { ClientMessage, ServerMessage } from '@wizard/shared-types';
-import { startServer } from '../src/server.ts';
+import { STAND_IN_AFTER_MS } from '@wizard/shared-types';
+import { BEAT_MS, BEATS_UNANSWERED, startServer } from '../src/server.ts';
 
 type Of<T extends ServerMessage['t']> = Extract<ServerMessage, { t: T }>;
 
@@ -79,4 +80,36 @@ test('one damaged room in the file: the server starts, the others are back, the 
 
   await (await start(dir)).close();
   assert.equal(aside().length, 1, 'the next start has nothing to put aside');
+});
+
+test('a dead line is given up soon, a slow one is not, and the words that keep servers awake come as rarely as before (D-142)', async () => {
+  // What the others wait at most: until the line is given up, and then for the bot. It was 65 s.
+  assert.ok((BEATS_UNANSWERED + 1) * BEAT_MS + STAND_IN_AFTER_MS <= 35_000);
+  assert.ok(BEATS_UNANSWERED * BEAT_MS >= 15_000, 'a phone has 15 s to answer');
+  const beat = 100;
+  const dir = mkdtempSync(join(tmpdir(), 'jg-beat-'));
+  const server = await startServer({ port: 0, host: '127.0.0.1', webDist: dir, roomsFile: join(dir, 'rooms.json'), metricsFile: null, beatMs: beat });
+  /** Answers the server's pings only after this long; null: never. `talks`: but it says something itself. */
+  const line = async (answers: number | null, talks = false) => {
+    const ws = new WebSocket(`ws://127.0.0.1:${server.port}${WS_PATH}`, { autoPong: false });
+    const seen = { pings: 0, words: 0, closed: 0 };
+    ws.on('ping', () => { seen.pings++; if (answers !== null) setTimeout(() => ws.readyState === ws.OPEN && ws.pong(), answers); });
+    ws.on('message', () => { seen.words++; });
+    ws.on('close', () => { seen.closed = Date.now(); });
+    await new Promise((ok, failed) => ws.once('open', ok).once('error', failed));
+    if (talks) { const t = setInterval(() => ws.send('{"t":"pong"}'), beat); ws.once('close', () => clearInterval(t)); }
+    return seen;
+  };
+  try {
+    const from = Date.now();
+    const [dead, slow, talking] = [await line(null), await line(2.4 * beat), await line(null, true)];
+    await new Promise((r) => setTimeout(r, 20 * beat));
+    assert.ok(dead.closed, 'the dead line is still open');
+    assert.equal(dead.pings, BEATS_UNANSWERED);
+    assert.ok(dead.closed - from < 8 * beat, `given up after ${dead.closed - from} ms`);
+    assert.deepEqual([slow.closed, talking.closed], [0, 0]);
+    assert.ok(slow.words >= 3 && slow.words <= 5, `${slow.words} words in 20 beats`);
+  } finally {
+    await server.close();
+  }
 });

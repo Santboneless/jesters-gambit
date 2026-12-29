@@ -33,7 +33,12 @@ public sealed unsafe class Particles(Draw d) {
     public float Rnd(float a, float b) => a + dice.NextSingle() * (b - a);
     /// <summary>The grid gets pixels of this size, unless something still flies about on it.</summary>
     public void Stage(float cell) { if (live.Count == 0) Cell = Math.Max(1.25f, cell); }
-    public void Add(Particle p) { if (!d.Calm && live.Count < Most) live.Add(p); }
+    public void Add(Particle p) {
+        if (d.Calm || live.Count >= Most || d.Flying == 0) return;
+        // Fewer (Settings): of what comes in heaps a part, of the rest, a ring or a blade, everything.
+        if (d.Flying < 1 && p.Is is Bit.Puff or Bit.Spark or Bit.Sprite && dice.NextSingle() > d.Flying) return;
+        live.Add(p);
+    }
     public void Clear() { live.Clear(); Out = 0; }
 
     public void Update(double time) {
@@ -310,6 +315,28 @@ public sealed unsafe class Particles(Draw d) {
             int side = i % 2 == 0 ? -1 : 1, k = i / 2;
             bool star = k % 6 == 0;
             Add(new() { Is = Bit.Sprite, Im = Sprite(star ? "star" : "scrap", party[k % 6], party[(k + 2) % 6], "#fffdf2"), X = (b.Cx + side * b.W * .46f) / Cell, Y = (b.Y + b.H * Rnd(.3f, .8f)) / Cell, Vx = side * Rnd(20, 260) / Cell, Vy = Rnd(-430, -140) / Cell, G = 520 / Cell, Drag = .8f, Life = -Rnd(0, .18f), Max = Rnd(.9f, 1.7f), Rot = Rnd(0, Tau), Vr = Rnd(-10, 10), Size = (star ? Rnd(1.6f, 2.4f) : Rnd(1.8f, 3)) / Cell });
+        }
+    }
+
+    // ---- a blow (D-181) -------------------------------------------------------------------------------
+    static readonly Color[] hot = ["#fffbe0", "#ffd95e", "#f08a24", "#b3281c"];
+    /// <summary>Sparks from the number of a blow that has just been multiplied; `n`: how often by now.</summary>
+    public void Embers(Box b, int n) {
+        Stage(2);
+        for (int i = 0, many = Math.Min(46, 10 + 6 * n); i < many; i++) {
+            int side = i % 2 == 0 ? -1 : 1;
+            Add(new() { Is = Bit.Spark, X = (b.Cx + side * Rnd(.1f, .55f) * b.W) / Cell, Y = Rnd(b.Y + b.H * .2f, b.B) / Cell, Vx = side * Rnd(20, 90 + 26 * n) / Cell, Vy = Rnd(-190 - 24 * n, -40) / Cell, G = 520 / Cell, Max = Rnd(.3f, .6f), Size = Rnd(6, 11) / Cell, Ramp = hot, Outline = false });
+        }
+    }
+    /// <summary>It lands on the boss: a ring, and splinters. `power`: 1 to 3.</summary>
+    public void Hit(Box b, int power) {
+        Stage(2);
+        float x = b.Cx / Cell, y = (b.Y + b.H * .6f) / Cell, z = b.W / Cell;
+        Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = z * (.7f + .25f * power), W = z * .06f * power, Ramp = hot, Max = .34f, Flat = .85f });
+        for (int i = 0; i < 14 + 12 * power; i++) {
+            float a = Rnd(0, Tau), v = Rnd(90, 190 + 90 * power) / Cell, c = MathF.Cos(a) * v, s = MathF.Sin(a) * v;
+            if (i % 3 != 0) Add(new() { Is = Bit.Spark, X = x, Y = y, Vx = c * 1.4f, Vy = s - 40 / Cell, G = 300 / Cell, Drag = 2.4f, Max = Rnd(.25f, .5f), Size = Rnd(9, 16) / Cell, Ramp = hot, Outline = false });
+            else Add(new() { Is = Bit.Sprite, Im = Sprite("chip", lives[1].Main, lives[1].Light, lives[1].Pale), X = x, Y = y, Vx = c, Vy = s - 120 / Cell, G = 640 / Cell, Max = Rnd(.5f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-11, 11), Size = Rnd(1.6f, 3) / Cell });
         }
     }
 

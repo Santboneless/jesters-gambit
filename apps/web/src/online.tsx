@@ -1,27 +1,33 @@
 // Online play: home (create / join) → lobby → table. All state comes from the server.
-import type { OpenRules } from './rules.tsx';
-import { CardFan } from './cardfan.tsx';
+import type { OpenRules } from './howto.tsx';
 import { useEffect, useRef, useState } from 'react';
 import { DEFAULT_SETTINGS, MAX_PLAYERS, MIN_PLAYERS } from '@wizard/shared-types';
 import type { AnyView, ClientAction, ClientMessage, GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
-import { GameConnection, firstServer, loadName, loadSession, readLink, rememberServer, saveName, saveSession } from './connection.ts';
+import { GameConnection, firstServer, loadName, loadSession, onNameSaved, readLink, rememberServer, roomFromUrl, saveName, saveSession, seatElsewhere } from './connection.ts';
 import type { ConnectionStatus, GameServer } from './connection.ts';
-import { desktop } from './platform.ts';
-import { DeckInfo, GameLength, OptionFields, OptionsPanel, BaseRules, activeOptions } from './settings.tsx';
+import { desktop, storage } from './platform.ts';
+import { anyUntold } from './newer.ts';
+import { NewTag } from './modesign.tsx';
+import { SEALED } from './modes.ts';
+import { GameFacts, GameLength, OptionFields, OptionsPanel, Problem, SealedOptions, activeOptions, problemOf } from './settings.tsx';
+import { LessonButton, WatchButton } from './watch.tsx';
 import { Modal } from './dialog.tsx';
 import type { MenuOptions } from './menu.tsx';
-import { BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
+import { BOT_PLAYING, BotLevelPicker, BOT_LEVEL_INFO, botTag } from './bots.tsx';
 import { ChatButton, useChat } from './chatstate.tsx';
 import type { Chat } from './chatstate.tsx';
-import type { BotLevel } from '@wizard/game-engine';
+import type { BotLevel, PlayedGame } from '@wizard/game-engine';
+import { BotHasYourSeat, LetABotPlay, RemovePerson } from './idle.tsx';
 import { Later, PARTS, Soon, fetchEarly } from './later.tsx';
 import { LivingCard } from './art/LivingCard.tsx';
 import { Sprite } from './art/Pixel.tsx';
 import { EMBLEM } from './art/data.ts';
+import { HOME_SIGNS } from './art/homesigns.ts';
 import { STATS_ICON, countNow, useStats } from './stats.ts';
 import { say } from './art/theme.ts';
 import { LobbyTip } from './intro.tsx';
-import { LookPicker, THEME_COLOURS, THEME_ICON } from './lookpicker.tsx';
+import { THEME_COLOURS } from './lookpicker.tsx';
+import { COG_COLOURS, COG_ICON, CUP_ICON, ICON_COLOURS } from './menuicons.ts';
 import { rankKey } from './rankkey.ts';
 import type { Ranking } from './ranked.tsx';
 import { play } from './fx/audio.ts';
@@ -35,11 +41,12 @@ const SHOWCASE: Card[] = [
   { id: 'C7', kind: 'number', suit: 'clubs', rank: 7 },
 ];
 
-const SOLO_CARDS: Card[] = [
-  { id: 'solo-goblin', kind: 'number', suit: 'clubs', rank: 2 },
-  { id: 'solo-jester', kind: 'jester' },
-  { id: 'solo-dragon', kind: 'number', suit: 'hearts', rank: 13 },
-];
+/** What a new game mode is worth if nobody finds it: these are one click away (D-158). Their pages are the words after "#". */
+const STRAIGHT = [
+  { id: 'road', name: 'The Road', line: 'Up to 15 bosses, one life' },
+  { id: 'daily', name: 'Daily deal', line: 'The same cards for everybody' },
+  { id: 'weekly', name: 'Weekly challenge', line: 'One game with odd rules' },
+] as const;
 
 /** If the table can't be loaded (later.tsx). */
 const SEAT = 'Your seat at the table is kept.';
@@ -50,10 +57,6 @@ const WAKE_HINT_AFTER_MS = 4000;
 let actionCounter = 0;
 const newActionId = () => `${Date.now().toString(36)}-${(actionCounter++).toString(36)}-${Math.random().toString(36).slice(2, 6)}`;
 
-// The room's code is in the address of the page, so that a reload or a shared address leads back to it. The program has no address.
-function roomFromUrl(): string {
-  return new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
-}
 function setUrlRoom(code: string | null): void {
   if (desktop) return;
   const url = new URL(location.href);
@@ -62,7 +65,7 @@ function setUrlRoom(code: string | null): void {
   history.replaceState(null, '', url);
 }
 
-export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenRules }) {
+export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => void; onRules: OpenRules; onSettings: () => void; /** Which room you are in now, if any. */ onRoom: (room: RoomView['status'] | null) => void }) {
   /** The server to talk to. The program may have none yet (D-097): then the home page asks for one. */
   const [server, setServer] = useState<GameServer | null>(firstServer);
   /** What to do as soon as the new server answers. */
@@ -80,9 +83,9 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const [nextRoundAt, setNextRoundAt] = useState<number | null>(null);
   const [me, setMe] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [resuming, setResuming] = useState(() => loadSession() !== null);
-  /** Other people are in the room. */
-  const people = useRef(false);
+  const [resuming, setResuming] = useState(() => loadSession() !== null && !seatElsewhere());
+  /** How good the bots in the room are. */
+  const levels = useRef<Record<string, BotLevel>>({});
   const conn = useRef<GameConnection | null>(null);
   const errorTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Ranked play (R01).
@@ -97,10 +100,11 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const looking = useRef<string | null>(null);
   const chat = useChat((msg) => conn.current?.send(msg) ?? false);
 
-  const showError = (m: string) => {
+  /** `stays`: whoever wasn't looking at the page finds it when they come back. */
+  const showError = (m: string, stays = false) => {
     setError(m.charAt(0).toUpperCase() + m.slice(1));
     if (errorTimer.current) clearTimeout(errorTimer.current);
-    errorTimer.current = setTimeout(() => setError(null), 5000);
+    errorTimer.current = stays ? null : setTimeout(() => setError(null), 5000);
   };
   useEffect(() => {
     if (!server) return;
@@ -109,6 +113,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
       switch (msg.t) {
         case 'joined':
           otherwise.current = null;
+          setError(null);
           saveSession({ token: msg.token, code: msg.code });
           setUrlRoom(msg.code);
           setMe(msg.playerId);
@@ -119,7 +124,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           break;
         case 'room':
           setRoom(msg.room);
-          people.current = msg.room.players.filter((p) => !p.bot).length > 1;
+          levels.current = Object.fromEntries(msg.room.players.flatMap((p) => (p.bot ? [[p.id, p.bot]] : [])));
           setRanked(!!msg.room.ranked); // where to go when it is over
           break;
         case 'game':
@@ -137,29 +142,34 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
           setOthers(msg.others);
           setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
-        case 'left': {
-          // The seat of an old game is gone, but you came with an invite to another room: that one still counts.
-          const old = loadSession()?.code;
-          if (!old || old === roomFromUrl()) setUrlRoom(null);
+        case 'left':
+          if (!seatElsewhere()) setUrlRoom(null); // an invitation to another room stays
           saveSession(null);
           setRoom(null);
           setView(null);
           setMe(null);
           setResuming(false);
           break;
-        }
         case 'error':
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
           if (msg.code === 'SESSION_EXPIRED' && otherwise.current) conn.current?.send(otherwise.current);
           else if (msg.code === 'SESSION_EXPIRED') showError('Your previous game is no longer available.');
-          else showError(msg.message);
+          else showError(msg.message, msg.code === 'REMOVED');
           break;
-        case 'missed':
-          if (msg.view.kind === 'classic' && msg.view.you) {
-            countNow({ id: msg.gameId, botRounds: msg.botRounds, you: msg.view.you, config: msg.view.config, history: msg.view.history,
-              against: people.current ? 'people' : 'bots', won: msg.view.phase === 'gameOver' ? msg.view.winner === msg.view.you : null });
-          }
+        case 'missed': {
+          const { view, gameId: id, botRounds } = msg;
+          const you = view.you;
+          if (!you) break;
+          // Who sat there then: they may have left the room by now.
+          const others = view.players.filter((p) => p.id !== you);
+          const against = others.some((p) => !p.bot) ? 'people' : 'bots';
+          const bots = others.flatMap((p) => (p.bot && levels.current[p.id]) || []);
+          // Loaded only for this: the first page is there without it (D-107). Before the numbers: what the table finds in them when it is loaded counts as old.
+          void import('./achieved.ts').then((m) => m.lookBack({ id, botRounds, against, bots, view })).catch(() => {}).then(() => {
+            if (view.kind === 'classic') countNow({ id, botRounds, you, config: view.config, history: view.history, against, won: view.phase === 'gameOver' ? view.winner === you : null });
+          });
           break;
+        }
         case 'ping':
           break;
       }
@@ -213,6 +223,12 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   const kind = room?.settings.game;
   useEffect(() => { if (kind) fetchEarly(kind === 'extreme' ? PARTS.extreme : PARTS.table); }, [kind]);
 
+  const place = room?.status ?? null;
+  useEffect(() => {
+    onRoom(place);
+    return () => onRoom(null);
+  }, [place]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const send = (msg: ClientMessage) => {
     if (!conn.current?.send(msg)) showError('Not connected, retrying…');
   };
@@ -255,11 +271,13 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     </div>
   );
 
-  useStats(room && game && view?.kind === 'classic' && view.you ? {
-    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history,
-    against: room.players.some((p) => !p.bot && p.id !== view.you) ? 'people' : 'bots',
+  const against = room?.players.some((p) => !p.bot && p.id !== me) ? 'people' : 'bots';
+  /** For the achievements (D-131). */
+  const record = room && game ? { ...game, against, bots: room.players.flatMap((p) => p.bot ?? []) } as const : null;
+  const played = room && game && view?.kind === 'classic' && view.you ? {
+    id: game.id, botRounds: game.botRounds, you: view.you, config: view.config, history: view.history, against,
     won: view.phase === 'gameOver' ? view.winner === view.you : null,
-  } : null);
+  } as const : null;
 
   if (!room || !me) {
     return (
@@ -272,7 +290,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
             {({ RankedPage }) => <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error} onPlay={findMatch} onStop={stopLooking} onBack={leaveRanked} />}
           </Later>
         ) : (
-          <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules}
+          <Home resuming={resuming} onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} onSettings={onSettings}
             server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
@@ -283,13 +301,13 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   // Offline humans; once a bot stands in for one, their seat shows "BOT PLAYING" instead.
   const offline = new Set(room.players.filter((p) => !p.connected && !p.standIn).map((p) => p.id));
   const seatTags = Object.fromEntries(
-    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, 'BOT PLAYING']] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
+    room.players.flatMap((p) => (p.bot ? [[p.id, room.ranked ? `BOT · ${room.ranked.ratings[p.id]}` : botTag(p.bot)]] : p.standIn ? [[p.id, BOT_PLAYING]] : room.ranked ? [[p.id, String(room.ranked.ratings[p.id] ?? '')]] : [])),
   );
 
   const over = view?.phase === 'gameOver';
   const menu: MenuOptions = {
     title: room.ranked ? 'Ranked match' : `Online game · room ${room.code}`,
-    onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'base'),
+    onRules: () => onRules(view?.kind === 'extreme' ? 'extreme' : 'glance'),
     onMainMenu: () => send({ t: 'leave' }),
     beside: { label: 'Chat', button: <ChatButton chat={chat} /> },
     ...(over
@@ -297,6 +315,9 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
       : { leaveMessage: room.ranked ? 'A bot plays for you until you come back (Ranked play, Back to your match). If you stay away to the end, you are placed last.' : 'You leave the room. A bot plays your seat until you join again with the same name and room code.' }),
     ...(isHost && !over ? { onEndForAll: () => send({ t: 'backToLobby' }) } : {}),
   };
+  /** A bot has your seat because you didn't move (D-156). In a ranked match the clock says so. */
+  const botHasYours = !banner && !room.ranked && !over && room.players.find((p) => p.id === me)?.standIn && <BotHasYourSeat onBack={() => send({ t: 'back' })} />;
+  const late = <LetABotPlay room={room} me={me} actor={view?.currentPlayer ?? null} step={step} send={send} />;
   const afterGame = room.ranked ? (
     <Soon part={PARTS.ranked}>
       {({ RankedOutcome }) => <RankedOutcome results={room.ranked!.results} players={room.players} me={me} onAgain={() => findMatch(loadName() || 'Player')} onLeave={() => send({ t: 'leave' })} />}
@@ -310,6 +331,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
+        {botHasYours}
         <Later part={PARTS.extreme} note={SEAT}>
           {({ ExtremeTable }) => (
             <ExtremeTable
@@ -320,6 +342,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               turnTitle
               disabled={status !== 'open'}
               menu={menu}
+              late={late}
+              record={record}
               roundOverExtra={<p className="muted">The next round is dealt in a few seconds…</p>}
               gameOverExtra={afterGame}
             />
@@ -333,6 +357,7 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
     return (
       <>
         {banner}
+        {botHasYours}
         {!banner && room.ranked && !over && (
           <Soon part={PARTS.ranked}>
             {({ RankedClock }) => <RankedClock endsAt={turnEndsAt} myTurn={view.currentPlayer === me} standIn={room.players.find((p) => p.id === me)?.standIn ?? false} onBack={() => send({ t: 'back' })} />}
@@ -340,6 +365,8 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
         )}
         <Later part={PARTS.table} note={SEAT}>
           {({ GameTable }) => (
+            <>
+            <Counted game={played} />
             <GameTable
               view={view}
               onAction={act}
@@ -347,11 +374,14 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
               seatTags={seatTags}
               turnTitle
               nextRoundAt={nextRoundAt}
+              record={record}
               disabled={status !== 'open'}
               error={error}
               menu={menu}
+              late={late}
               gameOverExtra={afterGame}
             />
+            </>
           )}
         </Later>
         <Soon part={PARTS.chat}>{({ TableChat }) => <TableChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
@@ -367,7 +397,18 @@ export function Online({ onSolo, onRules }: { onSolo: () => void; onRules: OpenR
   );
 }
 
-function Home({ onRanked, send, error, connected, waking, onSolo, onRules, server, onServer, onOpenTable }: {
+/**
+ * For your statistics. Only together with the table: it brings the achievements, and what they find in the numbers when they are
+ * loaded counts as old. After a reload at the end of a game that was the game itself, and its results said nothing.
+ */
+function Counted({ game }: { game: PlayedGame | null }) {
+  useStats(game);
+  return null;
+}
+
+function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRules, onSettings, server, onServer, onOpenTable }: {
+  /** Your seat is still being asked for. */
+  resuming: boolean;
   onRanked: () => void;
   send: (m: ClientMessage) => void;
   error: string | null;
@@ -376,15 +417,23 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
   waking: boolean;
   onSolo: () => void;
   onRules: OpenRules;
+  onSettings: () => void;
   server: GameServer | null;
   onServer: (s: GameServer | null, first?: ClientMessage) => void;
   onOpenTable: (name: string) => Promise<void>;
 }) {
+  /** An achievement from a game that you left: nobody has told you yet. */
+  const [fresh] = useState(anyUntold);
   // "You" is the solo-mode placeholder, not a real name: don't carry it into online play.
   const [name, setName] = useState(() => (/^you$/i.test(loadName().trim()) ? '' : loadName()));
+  useEffect(() => onNameSaved(setName), []);
   const [code, setCode] = useState(roomFromUrl);
-  const invited = roomFromUrl() !== '';
-  const [theme, setTheme] = useState(false);
+  /** They came with an invite link: a name and one button (D-143). Everything else is one click away. */
+  const [invited, setInvited] = useState(() => roomFromUrl().length === 4);
+  // The room in the address was the one with your seat, and it is gone: nobody invites you there any more. (The answer can be there
+  // before this page was ever put away for "Rejoining your game".)
+  useEffect(() => { if (!resuming && !roomFromUrl()) { setInvited(false); setCode(''); } }, [resuming]);
+  const seat = seatElsewhere();
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);
   useEffect(() => {
@@ -411,6 +460,19 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
     saveName(name.trim());
     send({ t: 'join', code, name });
   };
+  /** Invited, and Enter pressed before the line was there: that is not forgotten, or nothing would seem to happen. */
+  const [joinSoon, setJoinSoon] = useState(false);
+  useEffect(() => {
+    if (!joinSoon || !connected) return;
+    setJoinSoon(false);
+    if (invited && ok) join();
+  }, [joinSoon, connected]); // eslint-disable-line react-hooks/exhaustive-deps
+  const wait = waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…';
+  const notNow = () => {
+    setUrlRoom(null);
+    setCode('');
+    setInvited(false);
+  };
 
   return (
     <div className="setup home">
@@ -424,12 +486,34 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
         <p className="hero-line">{say("Bid exactly the tricks you'll win. Sorcerers always win, Jesters never do.")}</p>
       </header>
 
-      <div className={`choices ${invited ? 'invited' : ''}`}>
+      {invited ? (
+        <section className="panel choice invited" aria-labelledby="choice-join">
+          <h2 id="choice-join">You are invited to room {code}</h2>
+          {seat && (
+            <p className="muted">
+              You were in room {seat.code}: its code and the same name also lead back later.{' '}
+              <button className="link" disabled={!connected} onClick={() => send({ t: 'resume', token: seat.token })}>Back to room {seat.code}</button>
+            </p>
+          )}
+          <label>
+            Your name
+            <input value={name} maxLength={20} autoFocus enterKeyHint="go" onChange={(e) => setName(e.target.value)} onKeyDown={(e) => { if (e.key === 'Enter' && name.trim()) { if (ok) join(); else setJoinSoon(true); } }} placeholder="e.g. Sam" />
+          </label>
+          <button className="primary" disabled={!ok} onClick={join}>Join</button>
+          <p className="muted small link-note" role="status">{note ? <>{note} </> : connected ? '' : wait}</p>
+          <button className="link" onClick={notNow}>Not now: to the menu</button>
+        </section>
+      ) : (
+      <div className="choices">
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Story mode with nine bosses, or free play against bots.</p>
-          <div className="choice-art" aria-hidden="true"><CardFan cards={SOLO_CARDS} /></div>
-          <button className={invited ? '' : 'primary'} onClick={onSolo}>Play solo</button>
+          <p className="muted">Nine bosses, free play against bots with seven twists, and more:</p>
+          <button className="primary" onClick={onSolo}>Play solo</button>
+          <ul className="straight-to" aria-label="Straight to">
+            {STRAIGHT.map(({ id, name, line }) => (
+              <li key={id}><button onClick={() => (location.hash = id)}><Sprite rows={HOME_SIGNS[id]} /><span><b>{name}{id === 'road' && !storage.get('jg-road') && <> <span className="new-tag">New</span></>}</b><span className="muted">{line}</span></span></button></li>
+            ))}
+          </ul>
         </section>
         <section className="panel choice" aria-labelledby="choice-multi">
           <h2 id="choice-multi">Multiplayer</h2>
@@ -439,7 +523,6 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             <input
               value={name}
               maxLength={20}
-              autoFocus={invited}
               onChange={(e) => setName(e.target.value)}
               onKeyDown={(e) => e.key === 'Enter' && ok && (code.length === 4 ? join() : create())}
               placeholder="e.g. Sam"
@@ -460,7 +543,7 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
             </>
           ) : (
             <>
-              <button className={invited ? '' : 'primary'} disabled={!ok} onClick={create}>Create room</button>
+              <button className="primary" disabled={!ok} onClick={create}>Create room</button>
               <div className="join-row">
                 <label>
                   Room code
@@ -473,10 +556,10 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
                     placeholder="ABCD"
                   />
                 </label>
-                <button className={invited ? 'primary' : ''} disabled={!ok || code.length !== 4} onClick={join}>Join</button>
+                <button disabled={!ok || code.length !== 4} onClick={join}>Join</button>
               </div>
               <p className="muted small link-note" role="status">
-                {note ? <>{note} </> : connected ? '' : waking ? 'The server is waking up: these buttons unlock by themselves in a moment.' : 'Connecting to the server…'}
+                {note ? <>{note} </> : connected ? '' : wait}
                 {desktop && <> Table: {server.own ? 'this computer' : new URL(server.origin).host}. <button className="link" onClick={() => onServer(null)}>Change</button></>}
               </p>
               {/* On a table of your own there is nobody to be matched with. */}
@@ -485,20 +568,25 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, serve
           )}
         </section>
       </div>
+      )}
 
       <div className="home-foot">
         <button className="rules-btn" onClick={() => onRules()}>
           <Sprite rows={EMBLEM} size={26} smooth /> How to play
         </button>
-        <button className="rules-btn" aria-haspopup="dialog" onClick={() => setTheme(true)}>
-          <Sprite rows={THEME_ICON} palette={THEME_COLOURS} size={26} smooth /> Theme
-        </button>
-        <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
-          <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
-        </button>
+        {!invited && <>
+          <button className="rules-btn" onClick={() => (location.hash = 'achievements')}>
+            <Sprite rows={CUP_ICON} palette={ICON_COLOURS} size={26} smooth /> Achievements{fresh && <> <NewTag /></>}
+          </button>
+          <button className="rules-btn" onClick={() => (location.hash = 'stats')}>
+            <Sprite rows={STATS_ICON} palette={THEME_COLOURS} size={26} smooth /> Statistics
+          </button>
+          <button className="rules-btn" aria-haspopup="dialog" onClick={onSettings}>
+            <Sprite rows={COG_ICON} palette={COG_COLOURS} size={26} smooth /> Settings
+          </button>
+        </>}
         {desktop && <button className="rules-btn" onClick={() => desktop!.quit()}>Quit</button>}
       </div>
-      {theme && <LookPicker onClose={() => setTheme(false)} />}
     </div>
   );
 }
@@ -531,10 +619,11 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   };
   const link = `${server.link}?room=${room.code}`;
   const n = room.players.length;
-  const canStart = n >= MIN_PLAYERS && notReady.length === 0 && !clash;
-  // Rooms saved by an older server may miss newer settings.
+    // Rooms saved by an older server may miss newer settings.
   const s = { ...DEFAULT_SETTINGS, ...room.settings };
   const update = (patch: Partial<GameSettings>) => send({ t: 'settings', settings: { ...s, ...patch } });
+  const problem = problemOf(s, n);
+  const canStart = !problem && notReady.length === 0 && !clash;
 
   const copy = async () => {
     try {
@@ -547,16 +636,16 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   };
 
   return (
-    <div className="setup setup-wide lobby">
+    <div className="setup setup-wide roomy game-setup lobby">
       <header className="setup-head">
         <h1>Room <span className="room-code">{room.code}</span></h1>
         <div className="invite">
-          <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />
+          {isHost && <input readOnly value={link} onFocus={(e) => e.target.select()} aria-label="Invite link" />}
           <button onClick={copy}>{copied ? 'Copied!' : 'Copy invite link'}</button>
         </div>
         {server.own && <p className="muted small">For friends on the same Wi-Fi. The table is open as long as this program runs.</p>}
       </header>
-      <LobbyTip onLearn={() => onRules('tutorial', 'goal')} />
+      <LobbyTip onLearn={() => onRules('start', 'goal')} />
 
       <div className="setup-cols">
       {/* Your name and "I'm ready" first: the one thing everyone in the room has to do. */}
@@ -573,7 +662,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
             <p className="error">Someone in this room is already called {mine.name}. Change your name to get ready.</p>
           )}
           <button
-            className={`ready-btn ${mine?.ready ? 'on' : ''}`}
+            className={`ready-btn ${mine?.ready ? 'on' : 'primary'}`}
             disabled={!mine || mine.nameTaken}
             onClick={() => send({ t: 'ready', ready: !mine?.ready })}
           >
@@ -597,6 +686,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
                   remove
                 </button>
               )}
+              {!p.bot && isHost && p.id !== me && <RemovePerson name={p.name} onRemove={() => send({ t: 'remove', playerId: p.id })} />}
             </li>
           ))}
         </ul>
@@ -608,56 +698,33 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
             </button>
           </div>
         )}
-        <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>
+        {isHost && <p className="muted small">If someone disconnects during the game, a medium bot plays their turns until they come back.</p>}
         {n < MIN_PLAYERS && <p className="muted">Waiting for at least {MIN_PLAYERS} players…</p>}
-        {n > 6 && <p className="muted small">{n} players: the bigger deck for big tables is used (up to {MAX_PLAYERS} players).</p>}
       </section>
       </div>
 
       <div className="setup-col">
-      <section className="panel">
-        <h2>Rules {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
-        {s.game !== 'extreme' && (
-          <BaseRules>
-            <GameLength settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
-            <DeckInfo playerCount={n} settings={s} />
-          </BaseRules>
-        )}
-        <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'} onRules={onRules}>
-          <div className="deck-row" role="radiogroup" aria-label="Game">
-            <span className="deck-label">Game</span>
-            {([['classic', 'Classic'], ['extreme', 'Sealed Fate (3–5 players)']] as const).map(([value, label]) => (
-              <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
-                <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
-                {label}
-              </label>
-            ))}
-          </div>
-          {s.game === 'extreme' ? (
-            <>
-              <p className="muted">
-                Predict your tricks by colour with seals; every trick you win lets you give one back; seals left cost
-                points, and the fewest points win. Crimson is always trump.
-              </p>
-              <label className={`rule-toggle ${s.magicianStart5 ? 'on' : ''}`}>
-                <input type="checkbox" checked={s.magicianStart5} disabled={!isHost} onChange={(e) => update({ magicianStart5: e.target.checked })} />
-                <span className="rule-text">
-                  <b>Doomsayer starts at 5</b>
-                  <span className="rule-desc">{s.magicianStart5 ? 'Easier: 5 minus the black seals the others took. Whoever goes first will want it.' : 'Standard: 7 minus the black seals the others took.'}</span>
-                </span>
-              </label>
-            </>
-          ) : (
-            <>
-              <p className="muted small">Big tables: with 7 to 12 players in the room, the game uses the expanded deck.</p>
-              <OptionFields settings={s} playerCount={n} {...(isHost ? { onChange: update } : {})} />
-            </>
-          )}
-        </OptionsPanel>
-        {s.game === 'extreme' && (
-          <p className="muted">{n >= 3 && n <= 5 ? `${n} players: five colours of 1–${({ 3: 9, 4: 12, 5: 15 } as Record<number, number>)[n]}, 15 cards each · ${n === 3 ? 6 : n} rounds` : 'Sealed Fate needs 3 to 5 players.'}</p>
-        )}
+      <section className="panel" aria-labelledby="lobby-game">
+        <h2 id="lobby-game">The game {isHost ? '' : <span className="muted small">(set by the host)</span>}</h2>
+        <div className="game-kind" role="radiogroup" aria-label="Game">
+          {([['classic', "Jester's Gambit"], ['extreme', SEALED.name]] as const).map(([value, label]) => (
+            <label key={value} className={`chip ${s.game === value ? 'on' : ''}`}>
+              <input type="radio" name="game" checked={s.game === value} disabled={!isHost} onChange={() => update({ game: value })} />
+              <b>{label}</b>
+            </label>
+          ))}
+        </div>
+        <GameLength settings={s} playerCount={n} onChange={isHost ? update : undefined} />
+        <GameFacts playerCount={n} settings={s} />
       </section>
+      <OptionsPanel active={activeOptions(s, n)} forceOpen={s.game === 'extreme'}>
+        {s.game === 'extreme' ? (
+          <div className="opts">
+            <SealedOptions five={s.magicianStart5} onChange={isHost ? (v) => update({ magicianStart5: v }) : undefined} />
+            <div className="row opt-learn"><WatchButton id="extreme">Watch an example</WatchButton><LessonButton id="extreme" of={SEALED.name}>Play the lesson</LessonButton></div>
+          </div>
+        ) : <OptionFields settings={s} playerCount={n} onChange={isHost ? update : undefined} />}
+      </OptionsPanel>
       <Soon part={PARTS.chat}>{({ LobbyChat }) => <LobbyChat chat={chat} me={me} code={room.code} players={room.players} />}</Soon>
       </div>
       </div>
@@ -680,6 +747,7 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
         )}
         <button className="rules-btn" onClick={() => onRules()}>How to play</button>
         <button onClick={() => send({ t: 'leave' })}>Leave room</button>
+        <Problem>{n >= MIN_PLAYERS && problem}</Problem>
       </div>
       {copyBox && (
         <Modal title="Copy the invite link" onClose={() => setCopyBox(false)}>

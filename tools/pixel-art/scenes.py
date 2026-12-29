@@ -339,6 +339,16 @@ def _(a):  # the night his tower touches the stars
     for x,y in ((41,7),(8,46),(40,40)): a.dots(((x,y),(x-1,y),(x+1,y),(x,y-1),(x,y+1),(x,y-2),(x,y+2),(x-2,y),(x+2,y)),'fire',4)
     a.f(re(0,64,48,70),'purple',0)
 
+@scene('crown')
+def _(a):  # the treasury, and one beam of light that knows where to fall
+    a.sky(0,1,0,0,y1=64); [a.f(re(0,y,48,y+1),'air',0) for y in range(6,60,9)]; [a.f(re(x,y,x+1,y+9),'air',0) for j,y in enumerate(range(6,60,9)) for x in range(4 if j%2 else 11,48,14)]
+    a.f(po((18,-1),(30,-1),(45,62),(3,62)),'air',2); a.f(po((20,-1),(28,-1),(39,62),(9,62)),'air',4); a.f(po((22,-1),(26,-1),(32,62),(16,62)),'fire',4); a.dots(a.rand(26,8,4,40,56),'fire',4)
+    for x in (0,41): a.column(x,7,0,58)
+    a.p(bl((-4,72),(-2,54),(7,47),(15,56),(18,72)),'gold',d=4,b=-.5); a.p(bl((30,72),(34,55),(42,46),(51,53),(52,72)),'gold',d=4,b=-.5)
+    for x,y in a.rand(20,0,48,48,66):
+        if a.g[y,x] in [LET['gold',t] for t in range(5)]: a.dots(((x,y),(x+1,y)),'gold',4)
+    a.f(re(0,64,48,70),'purple',0); a.dots(a.rand(24,0,62,48,70),'gold',3)
+
 @scene('jester')
 def _(a):  # the big top
     for i in range(-1,13): x=24; t0=np.pi*(i/12); t1=np.pi*((i+1)/12); a.f(po((24,-6),(24+90*np.cos(t0),-6+90*np.sin(t0)),(24+90*np.cos(t1),-6+90*np.sin(t1))),'purple' if i%2 else 'bone',1 if i%2 else 3)

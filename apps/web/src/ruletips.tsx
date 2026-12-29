@@ -1,26 +1,27 @@
 // Rules at hand while you play (D-076): hover, focus or tap a chip and its rules open next to it. The full, illustrated
-// rules stay in "How to play" (rules.tsx); here is only what you need to know now.
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+// rules are what "How to play" teaches (howto.tsx); here is only what you need to know now.
+import { useId, useLayoutEffect, useRef } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { createPortal } from 'react-dom';
 import type { PlayerView, WildRule } from '@wizard/game-engine';
 import { say } from './art/theme.ts';
-import { useKeys } from './keys.ts';
-import { mouseMoved } from './mouse.ts';
+import { modeName } from './modes.ts';
+import { useTipState } from './tipstate.ts';
+import { WILD_INFO } from './wildinfo.ts';
 
 /** One rule in a pop-up: a title and short points. */
-export type RuleTip = { title: string; points: readonly ReactNode[] };
+export type RuleTip = { title: string; points: readonly ReactNode[]; /** Instead of points: a picture with its words. */ more?: ReactNode };
 
 const WHEEL_RULES: Record<WildRule, RuleTip> = {
   halfBlind: { title: 'Half-blind bidding', points: ['While you bid, half your cards (at most 3) are face down for you. The other players see them.', "You see the cards they can't see, under their seats.", 'When the last bid is in, all cards turn over.'] },
   sideBets: { title: 'Side bets', points: ["With your bid you may bet on how many tricks one other player wins, or choose \"No bet\".", 'Right: +10 points. Wrong: −10.', 'The bets stay secret until the round ends.'] },
-  doubleEdge: { title: 'Double-edged sword', points: ["From round 3, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", 'Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you.'] },
+  doubleEdge: { title: 'Double-edged sword', points: ["In rounds with 3 cards or more, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", 'Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you.'] },
   chaos: { title: 'Absolute chaos', points: ['After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour\'s cards.', 'Bid hit exactly: the bidder and the player holding the cards both get 20 + 10 per trick.', 'Too few tricks: the bidder loses 10 for each. Too many: the holder loses 10 for each.'] },
   doublePoints: { title: 'Double points', points: ['Every point won or lost in this round counts twice.'] },
 };
 const TEAMS_TIP: RuleTip = { title: 'Teams', points: ['Your partner sits opposite you. Everyone bids and plays alone.', 'At the end the scores of both partners are added; the best team wins.'] };
 const NO_SUM_TIP: RuleTip = { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of cards, so somebody always misses.'] };
-const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (from round 3), chaos, or double points.'] };
+const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), absolute chaos, or double points.'] };
 
 /** The normal game in a few lines, as this table plays it. */
 function basics(view: PlayerView): RuleTip[] {
@@ -46,14 +47,13 @@ export type Badge = { label: string; tips: readonly RuleTip[] };
 export function ruleBadges(view: PlayerView): Badge[] {
   const m = view.config.modifiers;
   const on = (r: 'halfBlind' | 'sideBets' | 'doubleEdge' | 'chaos') => view.wild !== r && !!m?.[r];
-  const names = { halfBlind: 'Half-blind', sideBets: 'Side bets', doubleEdge: 'Sword', chaos: 'Chaos', doublePoints: 'Double points' };
   return [
-    ...(m?.wild ? [{ label: view.wild ? `Wheel: ${names[view.wild]}` : "Jester's wheel", tips: view.wild ? [WHEEL_RULES[view.wild], WHEEL_TIP] : [WHEEL_TIP] }] : []),
-    ...(on('chaos') ? [{ label: 'Chaos', tips: [WHEEL_RULES.chaos] }] : []),
-    ...(on('doubleEdge') ? [{ label: 'Double edge', tips: [WHEEL_RULES.doubleEdge] }] : []),
-    ...(on('sideBets') ? [{ label: 'Side bets', tips: [WHEEL_RULES.sideBets] }] : []),
-    ...(m?.teams ? [{ label: 'Teams', tips: [TEAMS_TIP] }] : []),
-    ...(on('halfBlind') ? [{ label: 'Half-blind', tips: [WHEEL_RULES.halfBlind] }] : []),
+    ...(m?.wild ? [{ label: view.wild ? `Wheel: ${WILD_INFO[view.wild].name}` : modeName('wheel'), tips: view.wild ? [WHEEL_RULES[view.wild], WHEEL_TIP] : [WHEEL_TIP] }] : []),
+    ...(on('chaos') ? [{ label: modeName('chaos'), tips: [WHEEL_RULES.chaos] }] : []),
+    ...(on('doubleEdge') ? [{ label: modeName('sword'), tips: [WHEEL_RULES.doubleEdge] }] : []),
+    ...(on('sideBets') ? [{ label: modeName('sidebets'), tips: [WHEEL_RULES.sideBets] }] : []),
+    ...(m?.teams ? [{ label: modeName('teams'), tips: [TEAMS_TIP] }] : []),
+    ...(on('halfBlind') ? [{ label: modeName('halfblind'), tips: [WHEEL_RULES.halfBlind] }] : []),
   ];
 }
 
@@ -69,16 +69,51 @@ export function TipList({ tips }: { tips: readonly RuleTip[] }) {
       {tips.map((t) => (
         <section key={t.title} className="tip-rule">
           <h3>{t.title}</h3>
-          <ul>{t.points.map((p, i) => <li key={i}>{typeof p === 'string' ? say(p) : p}</li>)}</ul>
+          {t.points.length > 0 && <ul>{t.points.map((p, i) => <li key={i}>{typeof p === 'string' ? say(p) : p}</li>)}</ul>}
+          {t.more}
         </section>
       ))}
     </>
   );
 }
 
+/** What opens next to a chip, a button or a thing, and when (tipstate.ts). */
+function usePop(tips: readonly RuleTip[], wide = false, onPin?: (open: boolean) => void) {
+  const chip = useRef<HTMLElement>(null);
+  const pop = useRef<HTMLDivElement>(null);
+  const id = useId();
+  const state = useTipState((n) => !!chip.current?.contains(n) || !!pop.current?.contains(n), onPin);
+  const { open } = state;
+  // Under the chip, inside the window; above it if the chip is far down. In a list (`data-tips`) it stands beside the whole
+  // list, on the side where it fits: so it lies on none of the others, and stays at its height while you go from one to the next.
+  useLayoutEffect(() => {
+    const c = chip.current?.getBoundingClientRect();
+    const p = pop.current;
+    if (!open || !c || !p) return;
+    const w = p.offsetWidth;
+    p.style.left = `${Math.max(8, Math.min(c.left + c.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
+    p.style.maxHeight = '';
+    const list = chip.current!.closest('[data-tips]')?.getBoundingClientRect();
+    const [over, under] = list ? [list.top - 16, window.innerHeight - list.bottom - 16] : [0, 0];
+    const beside = list && Math.max(over, under) >= p.offsetHeight ? list : c;
+    const above = beside === list ? under < p.offsetHeight : c.top > window.innerHeight * 0.6;
+    p.style.maxHeight = `${(above ? beside.top : window.innerHeight - beside.bottom) - 16}px`;
+    p.style.top = `${above ? beside.top - 8 - p.offsetHeight : beside.bottom + 8}px`;
+  });
+  return {
+    ...state, chip, id, over: state.chip,
+    note: open && createPortal(
+      <div ref={pop} id={id} role="note" className={`tip-pop ${wide ? 'wide' : ''} ${open.goesOn ? 'goes-on' : ''}`} {...state.pop}>
+        <TipList tips={tips} />
+      </div>,
+      document.body,
+    ),
+  };
+}
+
 /**
- * A chip whose rules open next to it: while the mouse is over it, or until the next click elsewhere once it was clicked
- * or tapped. `onPin`: it was opened (or closed) with a click; solo games pause meanwhile.
+ * A chip whose rules open next to it: while the mouse is over it or the keyboard is on it, or until the next click elsewhere
+ * once it was clicked or tapped. `onPin`: it was opened (or closed) with a click; solo games pause meanwhile.
  */
 export function Tip({ className, label, title, children, tips, wide, onPin }: {
   className: string;
@@ -90,72 +125,19 @@ export function Tip({ className, label, title, children, tips, wide, onPin }: {
   wide?: boolean;
   onPin?: (open: boolean) => void;
 }) {
-  const [open, setOpen] = useState<'hover' | 'pinned' | null>(null);
-  const chip = useRef<HTMLButtonElement>(null);
-  const pop = useRef<HTMLDivElement>(null);
-  const timer = useRef(0);
-  const id = useId();
-  const pinned = open === 'pinned';
-  const pin = useRef(onPin);
-  pin.current = onPin;
-
-  const hover = (on: boolean) => (e: React.PointerEvent) => {
-    if (e.pointerType !== 'mouse') return;
-    clearTimeout(timer.current);
-    // A moment to move the mouse from the chip into its pop-up.
-    timer.current = window.setTimeout(() => setOpen((o) => (o === 'pinned' ? o : on ? 'hover' : null)), on ? 120 : 160);
-  };
-  /** Only a mouse that moves opens it: a table that appears under a mouse at rest (after "Try it", "Start") doesn't. */
-  const moves = useRef(false);
-  const enter = hover(true);
-  const move = (e: React.PointerEvent) => {
-    if (moves.current || !mouseMoved()) return;
-    moves.current = true;
-    enter(e);
-  };
-  const leave = (e: React.PointerEvent) => { moves.current = false; hover(false)(e); };
-  useEffect(() => () => clearTimeout(timer.current), []);
-  useEffect(() => {
-    if (!pinned) return;
-    pin.current?.(true);
-    return () => pin.current?.(false);
-  }, [pinned]);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!chip.current?.contains(e.target as Node) && !pop.current?.contains(e.target as Node)) setOpen(null);
-    };
-    const gone = () => setOpen(null);
-    document.addEventListener('pointerdown', away);
-    window.addEventListener('resize', gone);
-    return () => {
-      document.removeEventListener('pointerdown', away);
-      window.removeEventListener('resize', gone);
-    };
-  }, [open]);
-  useKeys({ Escape: () => setOpen(null) }, { on: !!open });
-  // Under the chip, inside the window.
-  useLayoutEffect(() => {
-    const c = chip.current?.getBoundingClientRect();
-    const p = pop.current;
-    if (!open || !c || !p) return;
-    const w = p.offsetWidth;
-    p.style.left = `${Math.max(8, Math.min(c.left + c.width / 2 - w / 2, window.innerWidth - w - 8))}px`;
-    p.style.top = `${c.bottom + 8}px`;
-    p.style.maxHeight = `${window.innerHeight - c.bottom - 16}px`;
-  });
+  const { open, chip, id, over, toggle, note } = usePop(tips, wide, onPin);
   return (
     <>
-      <button ref={chip} type="button" className={`tip-chip ${className}`} aria-label={label} title={title} aria-expanded={!!open} aria-controls={open ? id : undefined}
-        onPointerMove={move} onPointerLeave={leave} onClick={() => { clearTimeout(timer.current); setOpen(pinned ? null : 'pinned'); }}>
+      <button ref={chip as RefObject<HTMLButtonElement | null>} type="button" className={`tip-chip ${className}`} aria-label={label} title={title} aria-expanded={!!open} aria-controls={open ? id : undefined} {...over} onClick={toggle}>
         {children}
       </button>
-      {open && createPortal(
-        <div ref={pop} id={id} role="note" className={`tip-pop ${wide ? 'wide' : ''}`} onPointerEnter={hover(true)} onPointerLeave={hover(false)}>
-          <TipList tips={tips} />
-        </div>,
-        document.body,
-      )}
+      {note}
     </>
   );
+}
+
+/** The same around a button that does something itself: a click is for the button, and closes the words. */
+export function WithTip({ tips, children }: { tips: readonly RuleTip[]; children: ReactNode }) {
+  const { chip, over, close, note } = usePop(tips);
+  return <><span ref={chip} className="with-tip" {...over} onClick={close}>{children}</span>{note}</>;
 }

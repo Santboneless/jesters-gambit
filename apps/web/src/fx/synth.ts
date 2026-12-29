@@ -93,6 +93,75 @@ export function bidNotes(a: A, name: BidSound) {
   }
 }
 
+/** The coin (D-161): it is tossed, touches the table, goes over its edge, stands on it, and lies. */
+export const COIN_SOUNDS = ['coin-up', 'coin-land', 'coin-click', 'coin-hang', 'coin-fell'] as const;
+export type CoinSound = (typeof COIN_SOUNDS)[number];
+export function coinSound(name: CoinSound, volume = 1) {
+  const a = audio();
+  if (!a || getSoundSettings().muted) return;
+  const g = a.ctx.createGain();
+  g.gain.value = volume;
+  g.connect(a.out);
+  coinNotes({ ctx: a.ctx, out: g }, name);
+}
+/** The same into any audio graph (native/tools/sounds.mjs). */
+export function coinNotes(a: A, name: CoinSound) {
+  /** Struck metal: tones that don't belong together. */
+  const ring = (f0: number, dur: number, vol: number) => [1, 1.587, 2.41, 3.62].forEach((k, i) => tone(a, { type: 'sine', f0: f0 * k, dur: dur / (1 + i * 0.6), vol: vol / (1 + i * 0.8), attack: 0.002 }));
+  if (name === 'coin-up') {
+    snap(a, 0, 4200, 0.03, 0.6);
+    ring(1760, 0.8, 0.09);
+    tone(a, { type: 'sine', f0: 260, f1: 820, dur: 0.42, vol: 0.05, attack: 0.05 });
+  } else if (name === 'coin-land') {
+    snap(a, 0, 2400, 0.04, 0.9);
+    tone(a, { type: 'sine', f0: 190, f1: 80, dur: 0.13, vol: 0.2 });
+    ring(1318, 0.4, 0.08);
+  } else if (name === 'coin-click') {
+    snap(a, 0, 3100, 0.028, 0.6, 2.4);
+    tone(a, { type: 'triangle', f0: 1175, dur: 0.05, vol: 0.05 });
+  } else if (name === 'coin-hang') {
+    // Nothing but a thin, trembling note, a half tone beside the music's.
+    tone(a, { type: 'sine', f0: 932.33, f1: 1108.73, curve: 'lin', dur: 0.85, vol: 0.05, attack: 0.25, vibrato: [11, 9] });
+    tone(a, { type: 'triangle', f0: 116.54, f1: 138.59, curve: 'lin', dur: 0.85, vol: 0.09, attack: 0.3 });
+  } else {
+    snap(a, 0, 900, 0.09, 1.3);
+    tone(a, { type: 'sine', f0: 130, f1: 42, dur: 0.34, vol: 0.3 });
+    ring(988, 0.7, 0.1);
+  }
+}
+
+/** A blow in a fight (D-181): a × hammers it larger, it lands on the boss, or on you. */
+export const HIT_SOUNDS = ['times', 'blow', 'hurt'] as const;
+export type HitSound = (typeof HIT_SOUNDS)[number];
+/** `pitch`: 2 is an octave higher. */
+export function hitSound(name: HitSound, volume = 1, pitch = 1) {
+  const a = audio();
+  if (!a || getSoundSettings().muted) return;
+  const g = a.ctx.createGain();
+  g.gain.value = volume;
+  g.connect(a.out);
+  hitNotes({ ctx: a.ctx, out: g }, name, pitch);
+}
+/** The same into any audio graph (native/tools/sounds.mjs). */
+export function hitNotes(a: A, name: HitSound, pitch = 1) {
+  if (name === 'times') {
+    // A hammer on an anvil; in D, as the music.
+    snap(a, 0, 2600 * pitch, 0.035, 0.7);
+    tone(a, { type: 'sine', f0: 146.83 * pitch, f1: 73.42 * pitch, dur: 0.14, vol: 0.2 });
+    [1, 1.5, 2.76].forEach((k, i) => tone(a, { type: 'triangle', f0: 587.33 * k * pitch, dur: 0.3 / (1 + i * 0.7), vol: 0.09 / (1 + i), attack: 0.002 }));
+  } else if (name === 'blow') {
+    // A fist in a sack of flour, and something in there breaks.
+    snap(a, 0, 420, 0.16, 1.5, 0.7);
+    tone(a, { type: 'sine', f0: 165, f1: 38, dur: 0.32, vol: 0.34, attack: 0.002 });
+    tone(a, { type: 'triangle', f0: 330, f1: 82, dur: 0.12, vol: 0.14, attack: 0.002 });
+    [[0.012, 1900, 0.05, 0.8], [0.05, 3100, 0.035, 0.5], [0.1, 1400, 0.05, 0.4]].forEach(([at, f, dur, v]) => snap(a, at!, f!, dur!, v!));
+  } else {
+    snap(a, 0, 760, 0.07, 1);
+    tone(a, { type: 'sine', f0: 210, f1: 62, dur: 0.2, vol: 0.24, attack: 0.002 });
+    tone(a, { type: 'triangle', f0: 233, f1: 174, at: 0.02, dur: 0.16, vol: 0.07 });
+  }
+}
+
 /** Score sounds: rising coins for points, a sad falling slide for a missed bid. */
 export function scoreTone(gain: boolean, wait = 0) {
   const a = audio();

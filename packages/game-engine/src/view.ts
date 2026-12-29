@@ -67,7 +67,7 @@ export type PlayerView = {
   /** Card ids you may play right now (empty when it is not your turn to play). */
   legalCardIds: string[];
   history: RoundResult[];
-  /** The tie-break dice duel, if the game ended in a tie for first place. Entirely public. */
+  /** The coin for a tie for first place, if the game ended in one. Entirely public. */
   duel: DuelState | null;
   /** Set at game over. */
   winner: PlayerId | null;

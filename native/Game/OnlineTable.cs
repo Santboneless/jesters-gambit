@@ -20,28 +20,16 @@ public sealed partial class Table {
 
     // ---- a ranked match (D-150) -----------------------------------------------------------------------
     Ranked? Rated => net?.Room?.Ranked;
-    /// <summary>You missed your turns: a bot plays for you until you say that you are there.</summary>
-    bool StoodIn => Rated is not null && !Over && Who(me) is { StandIn: true };
     /// <summary>On the plate beside bid and tricks: the rating, or that a bot has taken over. Up there it would cost the name its room.</summary>
     string? Rate(int seat) => Rated is not { } r ? null : Who(seat) is { StandIn: true } ? "BOT PLAYING" : r.Ratings.TryGetValue(g.Players[seat].Id, out int n) ? $"{n}" : null;
-    /// <summary>In the bar at the top, where a ranked match has no rules to show: your time runs out, or a bot plays for you. Nothing at the table moves for it.</summary>
+    /// <summary>In the bar at the top, where a ranked match has no rules to show: your time runs out. Nothing at the table moves for it.</summary>
     void Clock(float x, float right) {
-        if (net is null || net.Tells) return;
-        if (StoodIn) {
-            const float press = 104;
-            var b = new Box(x, 24, Math.Min(right - x, 390), 44);
-            d.Sheet(b, "#7a1522", 3, 3);
-            float room = b.W - press - 28;
-            d.Para($"You missed {Ranked.Misses} turns, so a bot is playing for you.", b.X + 12, b.Y + 4, room, 15, "#fff8e6", 1.2f);
-            if (ui.Button("imback", new(b.R - press - 6, b.Y + 5, press, 32), "I'm back", Desktop.Look.Gold, size: 18)) then = () => net.Send(Wire.Back());
-            Parts.Add(("clock", b));
-        } else if (net.Hurry is { } text) {
-            float size = d.Fit(text, Math.Min(right - x, 390) - 28, 19);
-            var b = new Box(x, 27, d.Width(text, size) + 28, 38);
-            d.Sheet(b, "#7a1522", 3, 3);
-            d.Text(text, b.Cx, b.Cy, size, "#fff8e6", .5f);
-            Parts.Add(("clock", b));
-        }
+        if (net is not { Tells: false, Hurry: { } text }) return;
+        float size = d.Fit(text, right - x - 28, 19);
+        var b = new Box(x, 27, d.Width(text, size) + 28, 38);
+        d.Sheet(b, "#7a1522", 3, 3);
+        d.Text(text, b.Cx, b.Cy, size, "#fff8e6", .5f);
+        Parts.Add(("clock", b));
     }
     /// <summary>What a match has done to the ratings, as columns of the results: the server's places, for whoever left is last.</summary>
     void Rates(List<(string Head, Func<int, (string Text, Color C, string? Small)> Cell)> cols, List<string> notes) {
@@ -55,7 +43,7 @@ public sealed partial class Table {
     }
 
     // What decides whether something has happened, and not only somebody come or gone.
-    static string Moment(Game g) => $"{g.Round} {g.Phase} {g.Turn} {g.Tricks.Count} {g.Table.Count} {g.Bids.Count(b => b is not null)} {g.Changes.Count} {g.HandFrom is null} {g.Duel?.Rolls.Length} {g.Duel?.Guesses.Count(x => x is not null)} {g.Duel?.Winner}";
+    static string Moment(Game g) => $"{g.Round} {g.Phase} {g.Turn} {g.Tricks.Count} {g.Table.Count} {g.Bids.Count(b => b is not null)} {g.Changes.Count} {g.HandFrom is null} {g.Duel?.Tosses.Length} {g.Duel?.Winner}";
 
     /// <summary>Has the server shown something new?</summary>
     void Receive() {
@@ -79,9 +67,9 @@ public sealed partial class Table {
     }
     /// <summary>Nothing flies in or counts up.</summary>
     void Rest() {
-        rolls = g.Duel?.Rolls.Length ?? 0;
+        (tosses, tieAt) = (g.Duel?.Tosses.Length ?? 0, -1);
         (scoresWere, scoresAt) = ([.. g.Scores], -1e9);
-        if (g.Phase is Phase.Bidding or Phase.ChooseTrump && g.Bids.All(b => b is null)) return; // a round begins as always
+        if (tutor is null && g.Phase is Phase.Bidding or Phase.ChooseTrump && g.Bids.All(b => b is null)) return; // a round begins as always
         (herald, roundAt) = (null, -1e9);
         (revealed, revealEnd) = (TrumpKey, -1e9); // trump has been turned up before
     }
@@ -96,6 +84,16 @@ public sealed partial class Table {
     public void Refused(string why) { (error, askedAt) = (why, -1e9); app.Sound.Play("error"); }
 
     string? Waits(int seat) => Who(seat) is { Connected: false, StandIn: false, Bot: null } p ? $"{p.Name} has lost the connection. A bot takes over in a moment." : null;
+    /// <summary>The moment everybody is waiting in, and since when.</summary>
+    (string At, double Since) waiting = ("", 0);
+    /// <summary>Who holds everybody up, if it is yours to do something about it (D-156): the host lets a bot play for them. If it is the host who doesn't move, anybody can.</summary>
+    RoomPlayer? Idle(int seat) {
+        if (net is null) return null;
+        if (Moment(g) is var at && at != waiting.At) waiting = (at, now);
+        return now - waiting.Since > Wire.IdleAfter && seat != me && Who(seat) is { Bot: null, Connected: true, StandIn: false } p && (net.Hosts || p.Host) ? p : null;
+    }
+    /// <summary>A bot has your seat because you didn't move.</summary>
+    bool Replaced => net?.Mine is { StandIn: true };
     /// <summary>Below the results: what comes next, which is not yours to decide.</summary>
     void Next(Flow f) {
         if (!Over) {

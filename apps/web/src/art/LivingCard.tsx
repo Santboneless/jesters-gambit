@@ -21,47 +21,63 @@ const U = FIG.unit;
 const RIBBON = 62;
 const PAD = 14; // extra pixels around a bending part
 
-const scratch = new Map<string, HTMLCanvasElement>();
-/** A part bent around its joint: the turn grows from 0 at the joint to `deg` at the tip. */
+type Sheet = { c: HTMLCanvasElement; g: CanvasRenderingContext2D; img: ImageData; px: Uint32Array };
+const scratch = new Map<string, Sheet>();
+/** How finely a bend is worked out along the part: more steps than any part has pixels. */
+const STEPS = 96;
+const COS = new Float32Array(STEPS + 1);
+const SIN = new Float32Array(STEPS + 1);
+/**
+ * A part bent around its joint: the turn grows from 0 at the joint to `deg` at the tip. This is the dearest thing a character
+ * does, and it happens in every frame: the turns are looked up, and the same sheet is painted on again and again (D-159).
+ */
 function bent(p: Limb, deg: number, key: string): HTMLCanvasElement {
-  let c = scratch.get(key);
-  if (!c) scratch.set(key, (c = document.createElement('canvas')));
   const w = p.w + 2 * PAD;
   const h = p.h + 2 * PAD;
-  if (c.width !== w || c.height !== h) {
+  let sheet = scratch.get(key);
+  if (!sheet || sheet.c.width !== w || sheet.c.height !== h) {
+    const c = document.createElement('canvas');
     c.width = w;
     c.height = h;
+    const g = c.getContext('2d')!;
+    const img = g.createImageData(w, h);
+    scratch.set(key, (sheet = { c, g, img, px: new Uint32Array(img.data.buffer) }));
   }
-  const g = c.getContext('2d')!;
-  const img = g.createImageData(w, h);
+  const { px: to } = sheet;
+  to.fill(0);
   const from = new Uint32Array(p.data.data.buffer);
-  const to = new Uint32Array(img.data.buffer);
   const jx = p.x * U + FIG.o - p.x0;
   const jy = p.y * U + FIG.o - p.y0;
   const tx = (p.tip![0] - p.x) * U;
   const ty = (p.tip![1] - p.y) * U;
-  const len2 = tx * tx + ty * ty;
+  const most = 1.2; // a little further than the tip
+  const per = STEPS / most / (tx * tx + ty * ty);
   const turn = (-deg * Math.PI) / 180;
-  for (let y = 0; y < h; y++) {
-    for (let x = 0; x < w; x++) {
+  for (let i = 0; i <= STEPS; i++) {
+    COS[i] = Math.cos((turn * most * i) / STEPS);
+    SIN[i] = Math.sin((turn * most * i) / STEPS);
+  }
+  for (let y = 0, at = 0; y < h; y++) {
+    const dy = y + 0.5 - PAD - jy;
+    for (let x = 0; x < w; x++, at++) {
       const dx = x + 0.5 - PAD - jx;
-      const dy = y + 0.5 - PAD - jy;
       let qx = dx;
       let qy = dy;
       for (let i = 0; i < 3; i++) {
-        const a = turn * Math.min(1.2, Math.max(0, (qx * tx + qy * ty) / len2));
-        const cos = Math.cos(a);
-        const sin = Math.sin(a);
+        const far = (qx * tx + qy * ty) * per;
+        const s = far <= 0 ? 0 : far >= STEPS ? STEPS : (far + 0.5) | 0;
+        const cos = COS[s]!;
+        const sin = SIN[s]!;
         qx = dx * cos - dy * sin;
         qy = dx * sin + dy * cos;
       }
       const sx = Math.floor(qx + jx);
       const sy = Math.floor(qy + jy);
-      if (sx >= 0 && sy >= 0 && sx < p.w && sy < p.h) to[y * w + x] = from[sy * p.w + sx]!;
+      if (sx >= 0 && sy >= 0 && sx < p.w && sy < p.h) to[at] = from[sy * p.w + sx]!;
     }
   }
-  g.putImageData(img, 0, 0);
-  return c;
+  sheet.g.putImageData(sheet.img, 0, 0);
+  return sheet.c;
 }
 
 type PuppetOptions = {
@@ -105,40 +121,37 @@ export function puppet(g: CanvasRenderingContext2D, card: Card, move: Move, t: n
   g.setTransform(base);
 }
 
+/** The shadow falls on the card only, so its sheet is no bigger than that. */
+let shadow: CanvasRenderingContext2D | null = null;
+function shadowSheet(): CanvasRenderingContext2D {
+  if (!shadow) {
+    const c = document.createElement('canvas');
+    c.width = SCENE.w * FINE;
+    c.height = RIBBON * FINE;
+    shadow = c.getContext('2d')!;
+    shadow.imageSmoothingEnabled = false;
+  }
+  return shadow;
+}
+
 /** Paints the show at time t (0..1). */
 export function drawShow(g: CanvasRenderingContext2D, card: Card, t: number) {
   const move = MOVES[artKey(card)]!;
   const all = pose(move, 'all', t);
   const out = outOfCard(t);
   const size = 1 + (move.pop - 1) * out;
-  const place = (dx: number, dy: number) => {
-    g.translate(STAGE.side + dx + (FOOT.x + all.x) * U, STAGE.top + dy + FIG_ROW + (FOOT.y + all.y) * U);
-    g.rotate((all.r * Math.PI) / 180);
-    g.scale(size * all.sx, size * all.sy);
-    g.translate(-FOOT.x * U, -FOOT.y * U);
-  };
   g.setTransform(1, 0, 0, 1, 0, 0);
   g.clearRect(0, 0, g.canvas.width, g.canvas.height);
   g.imageSmoothingEnabled = false;
-  // Its shadow falls on the card.
   g.save();
-  g.scale(FINE, FINE);
   g.beginPath();
-  g.rect(STAGE.side, STAGE.top, SCENE.w, RIBBON);
+  g.rect(0, 0, g.canvas.width, (STAGE.top + RIBBON) * FINE);
   g.clip();
-  place(3.5 * out, 3 * out);
-  puppet(g, card, move, t);
-  g.setTransform(FINE, 0, 0, FINE, 0, 0);
-  g.globalCompositeOperation = 'source-in';
-  g.fillStyle = `rgba(12, 6, 20, ${0.45 * Math.min(1, out)})`;
-  g.fillRect(0, 0, g.canvas.width, g.canvas.height);
-  g.restore();
-  g.save();
   g.scale(FINE, FINE);
-  g.beginPath();
-  g.rect(0, 0, g.canvas.width, STAGE.top + RIBBON);
-  g.clip();
-  place(0, 0);
+  g.translate(STAGE.side + (FOOT.x + all.x) * U, STAGE.top + FIG_ROW + (FOOT.y + all.y) * U);
+  g.rotate((all.r * Math.PI) / 180);
+  g.scale(size * all.sx, size * all.sy);
+  g.translate(-FOOT.x * U, -FOOT.y * U);
   // A fast blow leaves a smear behind it.
   if (move.smear && t > move.hit - 0.13 && t < move.hit + 0.05) {
     for (const [back, alpha] of [[0.05, 0.18], [0.025, 0.34]] as const) {
@@ -149,6 +162,18 @@ export function drawShow(g: CanvasRenderingContext2D, card: Card, t: number) {
   }
   puppet(g, card, move, t);
   g.restore();
+  // Its shadow on the card: the same picture in one dark colour, a little to the side, put behind it. (Not drawn a second
+  // time from its parts: that was half of the work, D-159.)
+  if (out <= 0) return;
+  const s = shadowSheet();
+  s.globalCompositeOperation = 'copy';
+  s.drawImage(g.canvas, Math.round((3.5 * out - STAGE.side) * FINE), Math.round((3 * out - STAGE.top) * FINE));
+  s.globalCompositeOperation = 'source-in';
+  s.fillStyle = `rgba(12, 6, 20, ${0.45 * Math.min(1, out)})`;
+  s.fillRect(0, 0, s.canvas.width, s.canvas.height);
+  g.globalCompositeOperation = 'destination-over';
+  g.drawImage(s.canvas, STAGE.side * FINE, STAGE.top * FINE);
+  g.globalCompositeOperation = 'source-over';
 }
 
 function Show({ card, fx, onEnd }: { card: Card; fx: boolean; onEnd: () => void }) {

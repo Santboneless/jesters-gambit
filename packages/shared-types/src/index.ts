@@ -3,7 +3,7 @@
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
 import { createConfig } from '@wizard/game-engine';
-import type { BotLevel, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
+import type { BotLevel, CoinSide, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
 /** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
 export type AnyView = PlayerView | ExtremeView;
@@ -20,8 +20,8 @@ export type RoomCode = string; // e.g. "K7QF"
 /** Bot pacing (ms), so people can follow what the bots do. Used by the server and solo mode. */
 export const BOT_DELAY = {
   bid: 900, play: 1100, chooseTrump: 1000, afterTrick: 2000, afterDeal: 2400,
-  /** Dice duel: a guess; extra wait when the duel starts (final scores on screen) and after each roll (die animation). */
-  duelGuess: 900, duelStart: 3500, afterRoll: 3000,
+  /** A tie: calling the coin; extra wait before the first toss (the last trick, the final scores) and after each one (it turns and falls). */
+  callCoin: 700, coinStart: 4000, afterToss: 3700,
 };
 
 /** Phases in which someone (a player or a bot) has to act. */
@@ -29,18 +29,15 @@ export function awaitsMove(g: GameState): boolean {
   return g.phase === 'bidding' || g.phase === 'playing' || g.phase === 'chooseTrump' || g.phase === 'duel' || g.phase === 'adjustBids';
 }
 
-/** Changes whenever the turn moves on (a new player, trick card, bid or duel guess). */
+/** Changes whenever the turn moves on (a new player, trick card, bid or toss). */
 export function turnKey(g: GameState, playerId: string | null): string {
-  const duel = g.duel ? `${g.duel.rolls.length}:${Object.keys(g.duel.guesses).length}` : '';
+  const duel = g.duel ? g.duel.tosses.length : '';
   return `${g.round}|${g.phase}|${playerId}|${g.completedTricks.length}|${g.currentTrick.length}|${duel}|${g.adjust?.index ?? ''}`;
 }
 
 /** How long a bot waits before it moves, so people can follow what it does. */
 export function botDelay(g: GameState): number {
-  if (g.phase === 'duel') {
-    const fresh = g.duel !== null && Object.keys(g.duel.guesses).length === 0;
-    return BOT_DELAY.duelGuess + (fresh ? (g.duel?.rolls.length ? BOT_DELAY.afterRoll : BOT_DELAY.duelStart) : 0);
-  }
+  if (g.phase === 'duel') return BOT_DELAY.callCoin + (g.duel?.tosses.length ? BOT_DELAY.afterToss : BOT_DELAY.coinStart);
   if (g.phase === 'adjustBids') return BOT_DELAY.bid;
   let delay = g.phase === 'bidding' ? BOT_DELAY.bid : g.phase === 'playing' ? BOT_DELAY.play : BOT_DELAY.chooseTrump;
   if (g.phase === 'playing' && g.currentTrick.length === 0 && g.completedTricks.length > 0) delay += BOT_DELAY.afterTrick;
@@ -49,6 +46,8 @@ export function botDelay(g: GameState): number {
 }
 /** How long the game waits for a disconnected player before a bot plays for them. */
 export const STAND_IN_AFTER_MS = 15_000;
+/** Somebody who is there but doesn't move: after this long the host may let a bot play for them (D-156). Nothing happens by itself. */
+export const IDLE_AFTER_MS = 30_000;
 /** The level of the bot that stands in for a disconnected player. */
 export const STAND_IN_LEVEL: BotLevel = 'medium';
 
@@ -59,7 +58,7 @@ export type RoomPlayer = {
   isHost: boolean;
   /** Set for computer players: added by the host, or in a ranked match by the server (then its rating tells its strength). */
   bot: BotLevel | null;
-  /** A disconnected player whose turns a bot is currently playing. */
+  /** A bot is currently playing this player's turns: they are disconnected, or there but idle (D-156, ranked play). */
   standIn: boolean;
   /** Lobby: ready to start (bots always are). */
   ready: boolean;
@@ -240,7 +239,7 @@ export type ClassicClientAction =
   | { type: 'adjustBid'; target: string; delta: number }
   | { type: 'skipAdjust' }
   | { type: 'play'; cardId: string }
-  | { type: 'duelGuess'; guess: number };
+  | { type: 'callCoin'; side: CoinSide };
 /** A move in Sealed Fate (EX1); `play` has the same shape as in the classic game. */
 export type ExtremeClientAction =
   | { type: 'predict'; seals: Record<string, number> }
@@ -268,6 +267,13 @@ export type ClientMessage =
   /** Host only, in the lobby: add a computer player / remove one. */
   | { t: 'addBot'; level: BotLevel }
   | { t: 'removeBot'; playerId: string }
+  /** Host only, in the lobby: take a person out of the room (D-156). They can come back with the invitation. */
+  | { t: 'remove'; playerId: string }
+  /**
+   * During a game: a bot plays for the player everybody has been waiting for (IDLE_AFTER_MS) until they are back (D-156). From the
+   * host; if it is the host who doesn't move, from anybody, and whoever says it is the host then. Not in a ranked match.
+   */
+  | { t: 'botFor'; playerId: string }
   /** To everyone in the room, in the lobby or during a game. */
   | { t: 'chat'; text: string }
   | { t: 'emote'; emote: Emote }
@@ -276,7 +282,7 @@ export type ClientMessage =
   /** Look for a ranked match, or go back to the one you are in the middle of. */
   | { t: 'queue'; key: string; name: string }
   | { t: 'unqueue' }
-  /** Ranked: a bot has taken over because you didn't move; you are there again. */
+  /** A bot has taken over because you didn't move; you are there again. */
   | { t: 'back' }
   /** Error reporting (O02): an uncaught error in the page, so the server log shows client crashes. */
   | { t: 'report'; message: string }
@@ -304,6 +310,10 @@ export type ErrorReason =
   | 'NAME_TAKEN'
   | 'SERVER_FULL'
   | 'LEFT_ELSEWHERE'
+  /** The host took you out of the room. */
+  | 'REMOVED'
+  /** So many rooms opened by one page: no more for a while. */
+  | 'TOO_MANY_ROOMS'
   /** Too many chat messages in a short time; the message was not sent. */
   | 'CHAT_TOO_FAST'
   /** So many people come and go in this room that nobody new gets in for a moment. */

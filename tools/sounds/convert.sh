@@ -20,7 +20,7 @@ conv "$C/card-slide-1.ogg" deal-1; conv "$C/card-slide-3.ogg" deal-2; conv "$C/c
 conv "$C/card-shuffle.ogg" shuffle ",atrim=0:1.6,afade=t=out:st=1.2:d=0.4"
 conv "$C/card-fan-1.ogg" sweep
 conv "$C/chips-stack-1.ogg" chip-1; conv "$C/chips-stack-3.ogg" chip-2
-conv "$C/dice-shake-1.ogg" dice-shake; conv "$C/dice-throw-1.ogg" dice-1; conv "$C/dice-throw-3.ogg" dice-2
+
 conv "$G/handleCoins.ogg" coins; conv "$G/bookFlip1.ogg" page
 conv "$I/click_002.ogg" click; conv "$I/toggle_001.ogg" toggle; conv "$I/select_002.ogg" select
 conv "$I/error_004.ogg" error; conv "$I/pluck_001.ogg" turn

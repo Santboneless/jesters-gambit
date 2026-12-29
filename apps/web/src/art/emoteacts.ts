@@ -270,16 +270,16 @@ const MUG: Grid = [
 const BEER: Grid = ['.KK.', 'KHOK', 'KOOK', '.KK.'];
 /** When the two mugs meet. */
 const CLINKS = [0.2, 0.44, 0.68] as const;
-/** His hand with a mug; the other one is its mirror image. */
+/** His raised fist with a mug; the other one is its mirror image. */
 const TOAST = {
   x: k('.1 -1, .2 5.4!, .24 4.6, .34 -1, .44 5.4!, .48 4.6, .58 -1, .68 5.4!, .72 4.6, .82 -.6, 1 -.6'),
-  y: k('0 9, .1 -4, .2 2!, .24 1, .34 -7^, .44 2!, .48 1, .58 -7^, .68 2!, .72 1, .82 -9^, 1 -8'),
-  r: k('.1 -8, .2 9!, .24 5, .34 -12, .44 9!, .48 5, .58 -12, .68 9!, .72 5, .82 -12, 1 -10'),
+  y: k('0 32, .1 20, .2 25!, .24 24, .34 17^, .44 25!, .48 24, .58 17^, .68 25!, .72 24, .82 15^, 1 16'),
+  r: k('.1 -5, .2 6!, .24 4, .34 -7, .44 6!, .48 4, .58 -7, .68 6!, .72 4, .82 -7, 1 -6'),
 };
 const peasant: Act = {
-  card: { id: 'emote-peasant', kind: 'number', suit: 'clubs', rank: 3 }, still: 0.36, face: [1, -5],
+  card: { id: 'emote-peasant', kind: 'number', suit: 'clubs', rank: 3 }, still: 0.36, face: [1, -12],
   move: { ms: MS, pop: 1, hit: CLINKS[0], parts: {
-    fork: { off: ALWAYS }, fist: { off: ALWAYS }, shout: { on: [[0.25, 0.41], [0.49, 0.65], [0.73, 2]] },
+    fork: { off: ALWAYS }, arm: { off: ALWAYS }, hip: { off: ALWAYS }, shout: { on: [[0.25, 0.41], [0.49, 0.65], [0.73, 2]] },
     head: { r: add(k('.1 -3, .3 5, .54 -6, .8 5, 1 4'), beats(9, 1, 0.24, 1.1)), y: k('.2 1.4!, .3 -1.6, .44 1.4!, .54 -1.6, .68 1.4!, .78 -2, 1 -1.6') },
     hat: { y: (t) => CLINKS.reduce((y, c) => y - (t > c && t < c + 0.12 ? 4 * Math.sin(((t - c) / 0.12) * Math.PI) : 0), 0), r: beats(4, 5, 0.2, 1) },
     all: { y: k('.2 .8!, .3 -1.4, .44 .8!, .54 -1.4, .68 .8!, .8 -1.6, 1 -1') },
@@ -296,11 +296,11 @@ const peasant: Act = {
       g.translate(jx + TOAST.x(t) * FIG.unit, jy + TOAST.y(t) * FIG.unit);
       g.rotate((TOAST.r(t) * Math.PI) / 180);
       g.translate(-jx, -jy);
-      stamp(g, MUG.map((r) => [...r].reverse().join('')), -3, 18);
+      stamp(g, MUG.map((r) => [...r].reverse().join('')), -3, -15);
       g.drawImage(hand.image, hand.x0 - FIG.o, hand.y0 - FIG.o);
       g.restore();
     }
-    for (const c of CLINKS) spray(g, t, c, c + 0.05, [[23, 20], [25, 20]], 0.012, BEER);
+    for (const c of CLINKS) spray(g, t, c, c + 0.05, [[23, 25], [25, 25]], 0.012, BEER);
   },
 };
 

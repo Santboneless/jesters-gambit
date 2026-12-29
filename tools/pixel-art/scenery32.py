@@ -1,5 +1,5 @@
 """Everything around the figures at the same pixel density (D-057): suit icons 18x18, score shield 40x44
-with 6x10 digits, card-back emblem 32x32, d20, bot and dealer badges, castle tower 64x300."""
+with 6x10 digits, card-back emblem 32x32, bot and dealer badges, castle tower 64x300."""
 import random
 from kit32 import *
 
@@ -69,15 +69,6 @@ DIGITS = {k: v.split(',') for k, v in {
  '8': '.1111.,111111,11..11,11..11,.1111.,111111,11..11,11..11,111111,.1111.',
  '9': '.1111.,111111,11..11,11..11,111111,.11111,....11,....11,111111,.1111.',
  '-': '....,....,....,....,1111,1111,....,....,....,....'}.items()}
-
-# ---- d20: gold faces around a big front triangle (the number is text on top) -------------------
-def _d20(a):
-    o = [(27,1),(52,15),(52,45),(27,59),(2,45),(2,15)]; t = [(27,13),(43,40),(11,40)]
-    a.f(ring(po(*o)), 'K'); a.f(po(*o), 'Y')
-    for ch, f in (('F', (o[0],t[0],o[5])), ('Y', (o[0],o[1],t[0])), ('Y', (o[5],t[0],t[2])), ('F', (o[5],t[2],o[4])), ('y', (o[1],t[1],t[0])), ('u', (o[1],o[2],t[1])), ('u', (o[2],o[3],t[1])), ('y', (t[1],o[3],t[2])), ('Y', (o[4],t[2],o[3]))): a.f(po(*f), ch)
-    a.f(po(*t), 'V')
-    for p, q in ((o[0],t[0]),(o[1],t[0]),(o[5],t[0]),(o[1],t[1]),(o[2],t[1]),(o[3],t[1]),(o[3],t[2]),(o[4],t[2]),(o[5],t[2]),(t[0],t[1]),(t[1],t[2]),(t[2],t[0])): a.f(ln(1.2,p,q), 'K')
-D20 = draw(54, 60, _d20)
 
 # ---- small badges -----------------------------------------------------------------------------
 def _bot(a):

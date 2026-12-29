@@ -25,7 +25,11 @@ sealed class Imagined {
 
     public Imagined(View v, IEnumerable<Card> seen, Chance chance) {
         view = v; this.chance = chance; N = v.Seats; Me = v.You;
-        Deck = v.Config.Deck.Cards();
+        Deck = [.. v.Config.Deck.Cards()];
+        // A card that isn't in the deck (the Crown of the Road, D-157) joins it once this bot has seen it.
+        var met = seen as IReadOnlyCollection<Card> ?? [.. seen];
+        foreach (var c in v.Hand.Concat(met).Concat(v.Table.Select(p => p.Card)).Concat(v.OthersHidden.SelectMany(h => h)))
+            if (!Deck.Contains(c)) Deck.Add(c);
         var suits = v.Config.Deck.Suits;
         trump = v.Trump.Suit is { } t ? Array.IndexOf(suits, t) : -9;
         mayTrump = v.Config.MayTrump; afterWizard = v.Config.ColourAfterWizard; chaos = v.Has(Mods.Chaos);
@@ -39,7 +43,7 @@ sealed class Imagined {
         }
         known = [.. Enumerable.Range(0, N).Select(s => (int[])[.. (s == Me ? v.Hand : v.OthersHidden[s]).Select(c => index[c])])];
         missing = [.. Enumerable.Range(0, N).Select(s => Math.Max(0, v.HandCounts[s] - known[s].Length))];
-        var used = known.SelectMany(k => k).Concat(seen.Select(c => index[c])).Concat(v.Table.Select(p => index[p.Card])).ToHashSet();
+        var used = known.SelectMany(k => k).Concat(met.Select(c => index[c])).Concat(v.Table.Select(p => index[p.Card])).ToHashSet();
         if (v.Trump.Card is { } up) used.Add(index[up]);
         unseen = [.. Enumerable.Range(0, Deck.Count).Where(i => !used.Contains(i))];
         int most = v.HandCounts.Max() + 1;

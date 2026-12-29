@@ -7,6 +7,9 @@ public enum Kind { Number, Wizard, Jester }
 public enum Suit { Hearts, Diamonds, Clubs, Spades, White, Black }
 
 public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
+    /// <summary>The Crown (D-157): a trump above every other card, only on the Road, and only one.</summary>
+    public bool IsCrown { get; private init; }
+    public static Card Crown(Suit suit, int rank) => new(Kind.Number, suit, rank) { IsCrown = true };
     public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
     /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
     public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
@@ -14,7 +17,7 @@ public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
     public bool IsNumber => Kind == Kind.Number;
     public bool Is(Suit? suit) => Kind == Kind.Number && Suit == suit;
     /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).</summary>
-    public string Id => (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
+    public string Id => IsCrown ? "crown" : (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
     public static Card Parse(string id) {
         int n = int.Parse(id.AsSpan(1));
         return id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) };
@@ -25,7 +28,7 @@ public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
 }
 
 /// <summary>A player. Everywhere else players are their seat: 0, 1, 2 … clockwise.</summary>
-public sealed record Player(string Id, string Name);
+public sealed record Player(string Id, string Name, bool Bot = false);
 
 /// <summary>Ranks 1 to MaxRank in every colour, and the special cards.</summary>
 public sealed record Deck(int MaxRank, int Wizards, int Jesters, params Suit[] Extra) {
@@ -92,9 +95,12 @@ public sealed record RoundResult {
     public (int AsBidder, int AsHolder)[]? Chaos { get; init; }
 }
 
-public readonly record struct Roll(int?[] Guesses, int Result, int? Winner);
-/// <summary>A tie for first place: everybody guesses a number, then the d20 rolls.</summary>
-public sealed record Duel(int[] Players, int[] Order, int?[] Guesses, Roll[] Rolls, int? Winner) { public const int Die = 20; }
+/// <summary>The two sides of the coin: a crown, and a fool's cap.</summary>
+public enum CoinSide { Crown, Cap }
+/// <summary>One toss: who stood together, what the first of the callers called for all of them, and how the coin fell.</summary>
+public readonly record struct Toss(int[] Callers, int[] Others, CoinSide Call, CoinSide Result) { public int[] Left => Call == Result ? Callers : Others; public int[] Out => Call == Result ? Others : Callers; }
+/// <summary>A tie for first place: the players stand in two halves, one calls a side of the coin for theirs, and the half that is wrong is out, until one is left (D-161). Two players: one toss. Once it is decided, both halves are empty.</summary>
+public sealed record Duel(int[] Players, int[] Callers, int[] Others, Toss[] Tosses, int? Winner);
 
 public enum Phase { ChooseTrump, Bidding, AdjustBids, Playing, RoundOver, Duel, GameOver }
 
@@ -103,7 +109,7 @@ public abstract record Move {
     public sealed record ChooseTrump(Suit Suit) : Move;
     public sealed record Bid(int Tricks, SideBet? Side = null) : Move;
     public sealed record Play(Card Card) : Move;
-    public sealed record Guess(int Number) : Move;
+    public sealed record Call(CoinSide Side) : Move;
     public sealed record Adjust(int Target, int Delta) : Move;
     public sealed record SkipAdjust : Move;
     public sealed record Next : Move;

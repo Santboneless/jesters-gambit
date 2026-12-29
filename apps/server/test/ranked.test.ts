@@ -4,7 +4,8 @@ import assert from 'node:assert/strict';
 import { mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import type { PlayerView } from '@wizard/game-engine';
+import { withDuel } from '@wizard/game-engine';
+import type { GameState, PlayerView } from '@wizard/game-engine';
 import { MAX_RANKED_HISTORY, RANKED_BOTS_AFTER_MS, RANKED_ROUNDS, RANKED_TURN_MS, RANKED_WARN_MS, START_RATING, STAND_IN_AFTER_MS } from '@wizard/shared-types';
 import type { ServerMessage } from '@wizard/shared-types';
 import { ANYONE_AFTER_MS, BOTS, FOURTH_AFTER_MS, MIN_RATING, RatingBook, botFor, expected, levelNow, pickTable, pickWithBots, places, rankId, rate } from '../src/ratings.ts';
@@ -73,10 +74,9 @@ const move = (mgr: RoomManager, cs: FakeClient[]): boolean => {
   const c = cs.find((x) => x.view.currentPlayer === x.me);
   if (!c) return false;
   const v = c.view;
-  const free = [1, 2, 3, 4, 5, 6].find((g) => !Object.values(v.duel?.guesses ?? {}).includes(g))!;
   const action = v.phase === 'chooseTrump' ? { type: 'chooseTrump', suit: 'hearts' }
     : v.phase === 'bidding' ? { type: 'bid', bid: 0 }
-    : v.phase === 'duel' ? { type: 'duelGuess', guess: free }
+    : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' }
     : { type: 'play', cardId: v.legalCardIds[0]! };
   mgr.handle(c, { t: 'action', actionId: `r${++aid}`, action });
   return true;
@@ -105,7 +105,7 @@ describe('Elo ratings', () => {
     assert.deepEqual(rate([{ rating: 1200, games: 0, place: 1 }, { rating: 1200, games: 10, place: 2 }]), [1220, 1188]);
     assert.equal(rate([{ rating: MIN_RATING, games: 0, place: 2 }, { rating: MIN_RATING, games: 0, place: 1 }])[0], MIN_RATING);
   });
-  test('places: by score, the dice duel breaks the tie for first, and whoever left is behind everybody', () => {
+  test('places: by score, the coin breaks the tie for first, and whoever left is behind everybody', () => {
     const at = (rows: [string, number, boolean?][], first: string | null) => Object.fromEntries(places(rows.map(([id, score, absent = false]) => ({ id, score, absent })), first));
     assert.deepEqual(at([['a', 50], ['b', 90], ['c', 50], ['d', -10]], 'b'), { a: 2, b: 1, c: 2, d: 4 });
     assert.deepEqual(at([['a', 90], ['b', 90], ['c', 10]], 'b'), { a: 2, b: 1, c: 3 });
@@ -243,6 +243,29 @@ describe('ranked matches', () => {
     playOut(mgr, rest);
     const last = rest[0].room.ranked!.results!.at(-1)!;
     assert.deepEqual([last.playerId, last.place, last.absent], [seat, 3, true]);
+  });
+  test('whoever is gone only while the coin is tossed keeps the place they played for (TEST-23)', () => {
+    for (const goneBefore of [false, true]) {
+      const first = manager();
+      const cs = match(first, 3);
+      const room = first.snapshot()[0]!;
+      const g = room.game as GameState;
+      const [a, b, c] = g.players.map((p) => p.id) as [string, string, string];
+      // The last card is played, and the first two are level.
+      g.scores = { [a]: 90, [b]: 90, [c]: 20 };
+      room.game = withDuel({ ...g, round: g.config.rounds }, [a, b]);
+      if (goneBefore) room.seats[0]!.botRounds = [g.config.rounds]; // a bot has played the last round for them
+      timers = [];
+      const mgr = manager();
+      assert.deepEqual(mgr.restore(JSON.parse(JSON.stringify([room]))), []);
+      const others = cs.filter((x) => x.me !== a).map((x) => new FakeClient(x.key.split('-')[0]!));
+      others.forEach((x) => queue(mgr, x));
+      pass(STAND_IN_AFTER_MS + 1000);
+      const { view, room: now } = others[0]!;
+      assert.equal(view.phase, 'gameOver');
+      const theirs = now.ranked!.results!.find((x) => x.playerId === a)!;
+      assert.deepEqual([theirs.place, theirs.absent], goneBefore ? [3, true] : [view.winner === a ? 1 : 2, false]);
+    }
   });
   test('a turn has a time limit; after two missed turns a bot takes over until the player is back', () => {
     const mgr = manager();

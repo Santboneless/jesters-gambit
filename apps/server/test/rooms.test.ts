@@ -66,13 +66,6 @@ const startGame = (mgr: RoomManager, clients: FakeClient[]) => {
 let aid = 0;
 const act = (mgr: RoomManager, c: FakeClient, action: object) =>
   mgr.handle(c, { t: 'action', actionId: `a${++aid}`, action });
-/** Dice duel: the lowest number not yet taken this roll. */
-const freeGuess = (v: PlayerView) => {
-  const taken = new Set(Object.values(v.duel?.guesses ?? {}));
-  let g = 1;
-  while (taken.has(g)) g++;
-  return g;
-};
 
 describe('lobby', () => {
   test('create + join by code (case-insensitive); everyone sees the player list', () => {
@@ -345,7 +338,7 @@ describe('game over the wire', () => {
       for (const other of clients) if (other !== c) assert.ok(other.view!.hand.every((h) => !mineIds.has(h.id)));
       if (mine.phase === 'chooseTrump') act(mgr, c, { type: 'chooseTrump', suit: 'spades' });
       else if (mine.phase === 'bidding') act(mgr, c, { type: 'bid', bid: 0 });
-      else if (mine.phase === 'duel') act(mgr, c, { type: 'duelGuess', guess: freeGuess(mine) });
+      else if (mine.phase === 'duel') act(mgr, c, { type: 'callCoin', side: 'cap' });
       else act(mgr, c, { type: 'play', cardId: mine.legalCardIds[0] });
     }
     assert.equal(clients[3]!.view!.history.length, 15);
@@ -434,15 +427,15 @@ describe('input validation', () => {
 
   test('rejects malformed messages', () => {
     for (const bad of ['{', 'null', '{"t":"nope"}', '{"t":"action","actionId":"x","action":{"type":"bid","bid":"1"}}',
-      '{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":"7"}}',
+      '{"t":"action","actionId":"x","action":{"type":"callCoin","side":"heads"}}', '{"t":"action","actionId":"x","action":{"type":"callCoin"}}',
       '{"t":"settings","settings":{"preset":"x","forbidBidSumEqualsHandSize":false,"trumpRule":"standard"}}']) {
       assert.equal(parseMessage(bad), null, bad);
     }
     assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":"p_1","tricks":0}}}'),
       { t: 'action', actionId: 'x', action: { type: 'bid', bid: 1, sideBet: { target: 'p_1', tricks: 0 } } });
     assert.equal(parseMessage('{"t":"action","actionId":"x","action":{"type":"bid","bid":1,"sideBet":{"target":5}}}'), null);
-    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"duelGuess","guess":7}}'),
-      { t: 'action', actionId: 'x', action: { type: 'duelGuess', guess: 7 } });
+    assert.deepEqual(parseMessage('{"t":"action","actionId":"x","action":{"type":"callCoin","side":"cap"}}'),
+      { t: 'action', actionId: 'x', action: { type: 'callCoin', side: 'cap' } });
     const c = new FakeClient();
     new RoomManager().handle(c, '{garbage');
     assert.equal(c.last('error')!.code, 'BAD_MESSAGE');
@@ -475,7 +468,7 @@ describe('bots', () => {
         const mine = human.view!;
         if (mine.phase === 'chooseTrump') act(mgr, human, { type: 'chooseTrump', suit: 'spades' });
         else if (mine.phase === 'bidding') act(mgr, human, { type: 'bid', bid: 0 });
-        else if (mine.phase === 'duel') act(mgr, human, { type: 'duelGuess', guess: freeGuess(mine) });
+        else if (mine.phase === 'duel') act(mgr, human, { type: 'callCoin', side: 'cap' });
         else act(mgr, human, { type: 'play', cardId: mine.legalCardIds[0] });
       } else assert.ok(fireTimers() > 0, `nothing scheduled in phase ${v.phase}`);
     }
@@ -513,9 +506,9 @@ describe('bots', () => {
     assert.equal(r.bots, 2);
     assert.equal(r.metrics.players, 3);
     assert.equal(r.metrics.bidCount, 3 * 20);
-    // One bid and one card per player and round (plus dice-duel guesses if the game ended in a tie).
+    // One bid and one card per player and round (plus calls of the coin if the game ended in a tie: never more than two for three players).
     const regular = 3 * 20 + 3 * ((20 * 21) / 2);
-    assert.ok(r.pacing.moves >= regular && r.pacing.moves <= regular + 60);
+    assert.ok(r.pacing.moves >= regular && r.pacing.moves <= regular + 2);
     assert.ok(r.pacing.botMoves >= (2 / 3) * regular);
     assert.ok(!JSON.stringify(r).includes('Ana') && !JSON.stringify(r).includes('p_'), 'no names or ids');
   });
@@ -732,7 +725,7 @@ describe('durable rooms (H01)', () => {
         case 'bidding': return { type: 'bid', bid: 0 };
         case 'chooseTrump': return { type: 'chooseTrump', suit: 'clubs' };
         case 'adjustBids': return { type: 'skipAdjust' };
-        case 'duel': return { type: 'duelGuess', guess: freeGuess(v as PlayerView) };
+        case 'duel': return { type: 'callCoin', side: 'cap' };
         case 'predict': return { type: 'predict', seals: {} };
         case 'returnSeal': return { type: 'returnSeal', seal: (v as ExtremeView).returnOptions[0] };
         default: return { type: 'play', cardId: v.legalCardIds[0] };
@@ -789,8 +782,26 @@ describe('durable rooms (H01)', () => {
         }
         assert.deepEqual(newManager().restore(JSON.parse(JSON.stringify(mgr.snapshot()))), []);
       }
-      // Others (choosing trump, the dice, giving a seal back) depend on the cards.
+      // Others (choosing trump, the coin, giving a seal back) depend on the cards.
       for (const p of ['bidding', 'playing', 'adjustBids', 'predict', 'roundOver']) assert.ok(phases.has(p), `${p} was tried`);
+    });
+
+    test('a tie that was being settled with the dice of before (D-161) goes on with the coin, and one that was settled stays so', () => {
+      for (const over of [false, true]) {
+        const room = saved('roundOver');
+        const [a, b] = room.game!.players.map((p) => p.id) as [string, string];
+        const was = { players: [a, b], order: [b, a], guesses: over ? {} : { [b]: 7 }, rolls: [{ guesses: { [a]: 3, [b]: 4 }, result: over ? 4 : 9, winner: over ? b : null }], winner: over ? b : null };
+        Object.assign(room.game!, { phase: over ? 'gameOver' : 'duel', turnIndex: 0, duel: was });
+        const mgr = newManager();
+        assert.deepEqual(mgr.restore([room]), []);
+        const c = new FakeClient();
+        mgr.handle(c, { t: 'resume', token: room.seats[0]!.token });
+        const v = c.last('game')!.view as PlayerView;
+        if (over) { assert.equal(v.winner, b); continue; }
+        assert.deepEqual([v.phase, v.currentPlayer, v.duel!.callers, v.duel!.others, v.duel!.tosses], ['duel', a, [a], [b], []]);
+        act(mgr, c, { type: 'callCoin', side: 'crown' });
+        assert.equal(c.view!.phase, 'gameOver');
+      }
     });
 
     test('something that is no room at all does not stop the others either', () => {

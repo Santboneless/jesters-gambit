@@ -36,10 +36,7 @@ public static class Bot {
             case Phase.Playing:
                 return new Move.Play(level != Level.Easy && v.Legal.Count > 1 ? LookAhead(v, seen, chance, p.Budget ?? (level == Level.Hard ? 360 : 60), p) : Play(v, level, k, chance));
             case Phase.AdjustBids: return Adjust(v, level, chance, p);
-            case Phase.Duel: {
-                int[] free = [.. Enumerable.Range(1, Duel.Die).Where(n => !v.Duel!.Guesses.Contains(n))];
-                return new Move.Guess(free[Pick(chance, free.Length)]);
-            }
+            case Phase.Duel: return new Move.Call(chance() < .5 ? CoinSide.Crown : CoinSide.Cap);
             default: return null;
         }
     }

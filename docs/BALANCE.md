@@ -94,7 +94,7 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 | Grik | 94% / 100% | 83% / 96% | 76% / 84% | 47% / 64% |
 | Wanda | 85% / 99% | 75% / 91% | 74% / 73% | 38% / 45% |
 | Sir Cole | 84% / 100% | 74% / 93% | 63% / 61% | 41% / 48% |
-| Szeth | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
+| Vesper | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
 | The Hydra | 75% / 94% | 53% / 90% | 68% / 69% | 38% / 43% |
 | Neferu | 70% / 90% | 60% / 89% | 56% / 75% | 28% / 30% |
 | Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
@@ -104,7 +104,7 @@ Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a
 
 Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Sorcerer is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 
-Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with the dice. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
+Battles last 6 to 7 rounds, the Sorcerer's about 8. In 3–14% of them both sides fall in the same round: a draw, settled with a coin toss. If the group finds a boss too easy or too hard, change its `life` (Medium) or `lifeAt` in `boss.ts`. Before D-072 the medium bot won 76% against Grik and 31% against the Jester on what is now Medium.
 
 ## 5. The daily deal: how many rounds, and which (24 Dec 2026)
 
@@ -149,3 +149,122 @@ After two minutes in the queue, bots fill a ranked table (D-151), so they need r
 Every step up is larger than its uncertainty, and one number per bot describes the results well: hard came before easy in 88.5% of matches (the ratings say 87.8%), medium before easy in 83.1% (81.4%).
 
 **Medium = 1200 is an assumption.** Only the distances are measured. If most people end up well above or below 1200 against bots, move all numbers in `BOTS` (`apps/server/src/ratings.ts`) by the same amount.
+
+## 7. (The boss run)
+
+It is gone: the Road took its place (D-157), see §9. Its numbers are in the history of this file.
+
+## 8. The weekly challenge: which odd rules go together? (25 Dec 2026)
+
+`node tools/balance/weekly.ts [weeks] [filter]` plays the weeks themselves (D-137): five rounds of 3 to 7 cards against three medium bots, 1,000 weeks for each kind of rules, with an easy, a medium and a hard bot in your seat and the same cards. *In italics:* left out.
+- **Exact:** how often a bid comes true.
+- **Better:** how often the hard bot has more points than the easy one with the same cards, half of the ties counted (50 % is a coin; the daily deal has 77 %).
+- **Minutes** for a person, estimated: on average, and what 95 weeks in 100 stay below. A tie adds a few seconds (D-161; before, a long dice duel).
+
+| Rules | Exact | Better | Wins: easy / medium / hard | Minutes |
+|---|---|---|---|---|
+| (the plain game) | 57 % | 78 % | 9 % / 24 % / 30 % | 7.0, 7.5 |
+| the Jester's wheel | 56 % | 80 % | 10 % / 26 % / 30 % | 7.2, 7.5 |
+| half-blind and side bets | 48 % | 79 % | 8 % / 25 % / 31 % | 7.4, 7.9 |
+| chaos | 58 % | 75 % | 13 % / 25 % / 26 % | 7.0, 7.7 |
+| big deck | 56 % | 80 % | 8 % / 28 % / 32 % | 6.9, 7.4 |
+| the double-edged sword | 56 % | 78 % | 7 % / 26 % / 30 % | 7.9, 8.4 |
+| six colours and side bets | 47 % | 78 % | 9 % / 27 % / 32 % | 7.4, 8.0 |
+| bids can't add up | 55 % | 79 % | 9 % / 25 % / 30 % | 6.9, 7.4 |
+| side bets and chaos | 58 % | 78 % | 9 % / 27 % / 27 % | 7.5, 7.9 |
+| half-blind, small deck | 49 % | 75 % | 10 % / 25 % / 29 % | 7.0, 7.5 |
+| big deck and chaos | 56 % | 75 % | 11 % / 26 % / 27 % | 6.9, 7.5 |
+| side bets and sword | 56 % | 78 % | 7 % / 25 % / 31 % | 8.4, 8.9 |
+| small deck and chaos | 61 % | 76 % | 13 % / 24 % / 25 % | 7.0, 7.7 |
+| half-blind and sword | 49 % | 80 % | 7 % / 26 % / 29 % | 7.9, 8.3 |
+| side bets | 57 % | 78 % | 8 % / 24 % / 31 % | 7.5, 8.1 |
+| six colours and sword | 49 % | 77 % | 9 % / 26 % / 29 % | 7.9, 8.2 |
+| *six colours and half-blind* | 40 % | 76 % | 12 % / 27 % / 33 % | 6.9, 7.4 |
+| *six colours and chaos* | 49 % | 74 % | 16 % / 25 % / 30 % | 6.9, 7.5 |
+| *chaos and the sword* | 55 % | 75 % | 14 % / 25 % / 29 % | 7.9, 8.3 |
+| *half-blind and chaos* | 49 % | 73 % | 13 % / 22 % / 27 % | 6.9, 7.6 |
+| *teams* | 59 % | 78 % | 34 % / 53 % / 57 % | 6.9, 7.1 |
+
+- **Good play pays with all of them.** Differences of 2 or 3 points are chance at this size: an earlier run of 800 games gave *six colours and chaos* 71 %, this one 74 %.
+- By the numbers alone only two stay out: *six colours and half-blind* (two bids in five come true: guessing) and *half-blind and chaos* (good play pays least). *Chaos and the sword*, the wheel with anything else (75 to 77 %) and three modes at once (80 %) are no trouble for bots; they are left out because people would have to keep too much in mind. In *teams* a medium partner carries even the easy bot to 34 % (a fair share is 50 % there), and your own points don't decide who wins.
+- Measured once in real time, with animations: *side bets and sword*, the longest kind, took 243 seconds and 39 clicks with a player who never thinks. With 6 to 10 seconds for each click that makes 8 to 10 minutes. Nobody has played one yet.
+- **Every week up to 2 January 2028, one by one** (`node tools/balance/weeksahead.ts`, 26 Dec 2026): 54 weeks, 30 games each with an easy, a medium and a hard bot and with somebody who presses anything that is allowed. All start and end, and after every move a saved game comes back as the same table. 19 to 35 decisions, 6.7 to 8.6 minutes. How hard a week is differs a lot, because the cards are the same for everybody: with a hard bot in your seat you win between none and all of 30. In three weeks nobody won once in 120 games (21 Dec 2026, 20 Sep and 27 Dec 2027), but all three can be won: looking for the best moves round by round ends with a lead of 100 points and more. **Since D-173 such weeks get other cards**, measured up to the end of 2028: six of 105 (`OTHER_CARDS` in `weekly.ts`), and with their new cards each kind of table was won and lost. To do again before 2029.
+
+## 9. The Road: how far does one come, and what is a keepsake worth? (26 Dec 2026)
+
+`node tools/balance/road.ts far [runs]` plays whole roads (D-157, D-162). 200 runs each. The *medium* and the *hard* bot play as if they had nothing in their bag and take one of the three keepsakes by chance; the one that *knows* thinks of its keepsakes when it bids and plays; the *wise* one also takes what is worth most (`TASTE`, from the list below), and rather another one of what it has than something weak.
+
+**The whole road, of 100 runs:**
+
+| You | Easy, 6 bosses | Medium, 9 | Hard, 12 | Challenge, 15 |
+|---|---|---|---|---|
+| medium bot | 50 | 21 | 6 | 1 |
+| hard bot | 56 | 23 | 10 | 4 |
+| medium, knows | 62 | 30 | 11 | 3 |
+| medium, knows and is wise | 73 | 48 | 26 | 13 |
+
+**How far the wise one gets** (at least so many bosses, of 100 runs):
+
+| | 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8 | 9 | 10 | 11 | 12 | 13 | 14 | 15 |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| Easy | 100 | 97 | 94 | 92 | 88 | 73 | | | | | | | | | |
+| Medium | 99 | 95 | 92 | 87 | 84 | 81 | 78 | 74 | 48 | | | | | | |
+| Hard | 100 | 96 | 88 | 86 | 81 | 74 | 70 | 66 | 60 | 50 | 40 | 26 | | | |
+| Challenge | 98 | 93 | 86 | 80 | 70 | 63 | 60 | 57 | 54 | 50 | 45 | 38 | 32 | 25 | 13 |
+
+- A fight takes two to three rounds, against the last boss four. The whole road is about 80 clicks on Easy, 120 on Medium, 160 to 190 on Hard and 200 on Challenge, about 10, 15, 25 and 30 minutes.
+- The last boss is the hurdle on every road: one of three who come to him doesn't get past.
+- A person who builds on what they have should do better than the wise bot, which only looks at one keepsake at a time. **Not measured:** people.
+
+**After D-173** (`… bosses 150`): the Sorcerer ends 29 of 100 fights instead of 35, because the Crown stays with you under his chaos; Old Clod still 11, everybody else within two or three of what follows.
+
+**Who ends the most runs** (`… bosses 300`, all four roads together; for how often each is met, in %): Wanda 3, Grik 4, Queen Maud 5, Sir Cole 6, Little Dot 7, the Hydra 9, Vesper and Mortimer 10, Old Clod 11, Neferu and Bertram 14, Nerine 15, Ignara 16, the Jester 19, the Sorcerer 35. (Those further back are met later, too: part of it is the place.)
+
+**After D-176 to D-179** (28 Dec 2026, 300 runs each, the wise one). Now that everything is added first and then multiplied, and the Spyglass works in every round, the roads are as hard as before; with everything found that waits behind them (`OPEN=1`) the long ones get easier, as they should:
+
+| | Easy | Medium | Hard | Challenge |
+|---|---|---|---|---|
+| nothing found yet: whole road | 70 | 51 | 29 | 14 |
+| everything found: whole road | 73 | 49 | 37 | 30 |
+| points of a run, on average | 1,430 | 2,730 | 3,900 | 6,450 |
+
+**Stars** (D-180; 200 runs each, the wise one, nothing found yet). Whoever comes to the end has more points than anybody who doesn't, on every road, so the second star says "to the end" and the third "well":
+
+| | Easy | Medium | Hard | Challenge |
+|---|---|---|---|---|
+| most points without the end | 1,125 | 2,796 | 5,356 | 10,629 |
+| to the end: fewest, middle, most | 1,530, 1,693, 1,825 | 3,348, 3,653, 3,864 | 6,012, 6,512, 6,872 | 11,625, 12,393, 13,056 |
+| one, two, three stars | 750, 1,500, 1,750 | 1,700, 3,300, 3,750 | 3,000, 6,000, 6,700 | 5,500, 11,300, 12,700 |
+
+On the endless road (120 runs, everything found) a quarter stays below 2,900, half below 7,400, nine in ten below 26,300: 3,000, 10,000 and 30,000. A person who plays better than the bot can have more on every road.
+
+**The endless road** (`OPEN=1 … far 300 endless`), at least so many bosses, of 100 runs:
+
+| You | 1 | 5 | 10 | 15 | 20 | 25 | 30 | 40 | longest |
+|---|---|---|---|---|---|---|---|---|---|
+| medium bot | 95 | 49 | 16 | 6 | 3 | 3 | 2 | 2 | 58 |
+| hard bot | 94 | 54 | 23 | 6 | 4 | 3 | 2 | 2 | 66 |
+| medium, knows | 97 | 58 | 26 | 10 | 7 | 3 | 2 | 1 | 55 |
+| medium, knows and is wise | 98 | 72 | 48 | 27 | 20 | 15 | 8 | 3 | 45 |
+
+- Every run ended, 1,200 of 1,200. A fight takes as long as elsewhere, 2.4 rounds: the blows grow with the bosses.
+- **What was tried and never ended for some:** factors without a limit (now five of a kind), the Pot Lid (now not on this road), a Friendly Leech that gives back a share of any blow (now at most 40 in a round), a life of the bosses that grows by the same step for ever (now the step grows by 0.8 %).
+- Who gets past the fifteenth has a bag that fits together, whoever plays: the longest runs belong to bots that take keepsakes by chance and were lucky.
+
+**What one keepsake is worth** (`… each 200`, on the medium road): bosses more than with nothing at all, for a medium bot that knows, has this one from the first fight on, and never finds another. With nothing it beats 3.2. The numbers are good to about ±0.2.
+
+- **Ordinary:** Old Umbrella +1.2, Thick Coat +1.0, Hedgehog, Full Basket and Soft Slippers +0.9, String of Beads, Pinch of Salt and Dealer's Chair +0.8, Empty Purse, Magpie, Black Cat, Double or Nothing and Warm Soup +0.7, Paper Sword, Stack of Plates, Bear Hug, Big Heart and Bunch of Herbs +0.6, Odd Sock +0.5, Whetstone, Early Bird, Last Word, Small Folk, Fool's Rattle, Hand Mirror, Safety Net, Pot Lid, Pointed Hat, Spyglass, Wide Sleeve and Second Thoughts +0.4, War Horn, Cornered Rat and Snowball +0.3, Handful of Sand +0.2, Keyhole +0.1.
+- **Treasures:** The Crown +1.9, Steady Hand +1.5, Second Candle +1.3, Giant's Thumb +1.0, Drawbridge +0.9, Cracked Hourglass +0.8, Quick Fingers +0.6, Echo Shell 0 (alone it has nothing to repeat; with a String of Beads +0.4 on top), Weathercock −0.1.
+- **Behind the roads** (28 Dec): Phoenix Feather +1.3, Glass Sword +1.1, Empty Throne +0.7, Bookworm and Bottled Thunder +0.6, Marching Drum +0.5, Acorn and Friendly Leech +0.4, Falling Star +0.3, Seven-League Boots +0.2, Stuffed Backpack +0.1, Long Shadow 0 (the last two need a full bag, which nobody has in this test). Those that multiply now, measured again: Echo Shell +0.9, Paper Sword +0.6, Hand Mirror +0.4, Cornered Rat +0.3.
+- The ones that show you cards or let you change them come last here, because a bot makes little of what it sees. Watch what people pick (TEST-16).
+
+**As many of one as there can be** (`… more 200`): Big Heart × 6 +2.6, Whetstone × 5 +2.3, String of Beads × 3 and Second Candle × 2 +2.2, Warm Soup × 3 +2.1, Black Cat × 3, Thick Coat × 2 and Bunch of Herbs × 3 +2.0, Soft Slippers × 3 +1.8, Empty Purse × 3 and Full Basket × 3 +1.7, Magpie × 3 +1.6, Pinch of Salt × 3, Stack of Plates × 3 and Cracked Hourglass × 2 +1.5, Early Bird, Last Word, Odd Sock and Snowball × 3 +1.1, Paper Sword × 2 +1.0, War Horn × 3 +0.9, Small Folk and Fool's Rattle × 3 +0.8, Safety Net × 3 +0.7, Keyhole × 3 +0.4, Wide Sleeve × 3 +0.3, Handful of Sand × 2 +0.2. No stack wins the road by itself (String of Beads × 3 from the first fight on: 5 of 100).
+
+**Two together** (`… pairs 150`): String of Beads and Steady Hand +2.7, The Crown and Last Word +2.4, Drawbridge and Thick Coat +2.1, The Crown and War Horn +2.0, Hedgehog and Warm Soup +1.8, String of Beads and Warm Soup +1.7, Empty Purse and Soft Slippers +1.5, Big Heart and Bear Hug +1.4.
+
+**What was changed because of the numbers:**
+
+- Steady Hand gave +3.8 when a bid that is off by one counted as kept, so now it doesn't hurt and hits half as hard. The Crown was worth nothing (a bot simply bid one more), so its trick hits for 20.
+- **The bosses hit harder further on** (`might`). With growing life alone the last fights of a road with 15 bosses took five to six rounds, cost no more per round than the first ones, and a heart was worth nothing.
+- **The start is gentle, the growth even.** With 0.4 times the life of the story at the start half of all runs on the long roads ended before the sixth boss, and whoever got past him walked on to the end.
+- A second Old Umbrella made two rounds safe, which is most of a fight (+2.3 for two): there is only one. Three Stacks of Plates at 15 each hit harder than a kept bid: now 10. Black Cat 8 → 6, Bunch of Herbs 5 → 4, War Horn 8 → 10, Old Clod's skin 10 → 6.

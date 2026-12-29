@@ -13,8 +13,9 @@ export type StoredSession = { token: string; code: string };
 // Every tab keeps its own seat (D-129). The browser remembers the last one of all tabs, for a tab that is new.
 const read = (from: { get(key: string): string | null }): StoredSession | null => {
   try {
-    const raw = from.get(SESSION_KEY);
-    return raw ? (JSON.parse(raw) as StoredSession) : null;
+    const s = JSON.parse(from.get(SESSION_KEY) ?? 'null') as Partial<StoredSession> | null;
+    // Without both there is no way back, and nobody waits for one.
+    return s && typeof s.token === 'string' && s.token && typeof s.code === 'string' ? { token: s.token, code: s.code } : null;
   } catch {
     return null;
   }
@@ -32,8 +33,24 @@ export function saveSession(s: StoredSession | null): void {
   tabStorage.remove(SESSION_KEY);
   if (read(storage)?.token === mine?.token) storage.remove(SESSION_KEY);
 }
+/** The room in the address of the page, so that a reload or a shared address leads to it. The program has no address. */
+export const roomFromUrl = (): string => new URLSearchParams(location.search).get('room')?.toUpperCase() ?? '';
+/** The address invites to another room than the one with your seat: you choose, and nobody sits down by themselves (D-142). */
+export function seatElsewhere(): StoredSession | null {
+  const [seat, room] = [loadSession(), roomFromUrl()];
+  return seat && /^[A-Z0-9]{4}$/.test(room) && room !== seat.code ? seat : null;
+}
 export const loadName = (): string => storage.get(NAME_KEY) ?? '';
-export const saveName = (name: string): void => storage.set(NAME_KEY, name);
+export const saveName = (name: string): void => {
+  storage.set(NAME_KEY, name);
+  window.dispatchEvent(new Event(NAME_KEY));
+};
+/** It was changed in Settings, which lie over a page that shows it as well. */
+export const onNameSaved = (then: (name: string) => void): (() => void) => {
+  const tell = () => then(loadName());
+  window.addEventListener(NAME_KEY, tell);
+  return () => window.removeEventListener(NAME_KEY, tell);
+};
 
 // ---- which game server ---------------------------------------------------------------------------
 /** A game server: its address, and the start of the links that lead friends to it. `own`: it runs in this program. */
@@ -81,7 +98,7 @@ const PATIENCE_MS = 90_000;
 export class GameConnection {
   private ws: WebSocket | null = null;
   /** What leads back to the seat of this tab. */
-  private token: string | null = loadSession()?.token ?? null;
+  private token: string | null = seatElsewhere() ? null : (loadSession()?.token ?? null);
   /** When something came last, or the try began. */
   private heardAt = 0;
   private retry = 0;

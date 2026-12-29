@@ -1,0 +1,6 @@
+/* The button that sends a result (shareresult.tsx), and the text to copy by hand. */
+.daily-send { min-width: 9em; } /* the same for "Copied!" */
+.daily-by-hand {
+  width: 100%; resize: none; font: inherit; font-size: 17px; line-height: 1.4; padding: 8px 10px;
+  color: var(--ink); background: var(--paper-light); border: 3px solid var(--ink); border-radius: 0;
+}

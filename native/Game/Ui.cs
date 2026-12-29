@@ -7,7 +7,7 @@ using static Sdl;
 
 public static class Key {
     public const int Esc = 27, Enter = 13, Space = 32, Back = 8, Right = 0x4000004F, Left = 0x40000050, Down = 0x40000051, Up = 0x40000052, Home = 0x4000004A, PageUp = 0x4000004B, End = 0x4000004D, PageDown = 0x4000004E, F4 = 0x4000003D, F11 = 0x40000044;
-    /// <summary>Only a controller has these: the menu, and one thing back or on.</summary>
+    /// <summary>Only a controller has the first: the menu; and one thing back or on (Tab).</summary>
     public const int Start = -1, Before = -2, Next = -3;
     public static bool Arrow(int k) => k is >= Right and <= Up;
 }
@@ -55,10 +55,11 @@ public sealed unsafe class Ui(Draw d) {
     public void Roll(float by) { Keyboard = Pad = false; Rolled += by; }
     /// <summary>The right stick of a controller does the same (Controller.cs).</summary>
     public void PadRoll(float by) => Rolled += by;
-    public void KeyDown(int key) { Pad = false; keys.Add(key); }
+    public void KeyDown(int key) { Pad = false; keys.Add(writing || raw ? key : Shortcut.Meant(key)); }
     /// <summary>A controller presses a key. In a line to type in there is nothing to press: it goes on to what comes next.</summary>
     public void PadDown(int key) { Pad = Keyboard = true; keys.Add(key == Key.Enter && writing ? Key.Down : key); }
-    bool writing;
+    /// <summary>Letters are letters: a line to type in, or a key that is being chosen.</summary>
+    bool writing, raw;
     public void TextIn(string t) => typed += t;
 
     // ---- a frame --------------------------------------------------------------------------------------
@@ -67,7 +68,8 @@ public sealed unsafe class Ui(Draw d) {
         hot = Keyboard ? null : Under(); // a mouse that only lies there
         hand = false;
         layer = highest = 0;
-        Quiet = writing = false;
+        Quiet = writing = raw = false;
+        Never = null;
     }
     public void End() {
         if (mark is { } m) { int more = Pad ? 2 : 0; d.Frame(m.Grow(8 + more), 5 + more, Draw.Light); d.Frame(m.Grow(7 + more), 3 + more, Draw.Blue); }
@@ -83,7 +85,7 @@ public sealed unsafe class Ui(Draw d) {
         foreach (int k in keys) {
             if (Pad && Quiet && !Chosen && k is not (Key.Next or Key.Before)) continue;
             if (Key.Arrow(k)) { Keyboard = true; Move(k); }
-            if (k is Key.Next or Key.Before) Along(k == Key.Next ? 1 : -1);
+            if (k is Key.Next or Key.Before) { Keyboard = true; Along(k == Key.Next ? 1 : -1); }
             if (k is Key.Enter or Key.Space) {
                 Keyboard = true;
                 if (Chosen) { fired = Focus; continue; }
@@ -99,7 +101,7 @@ public sealed unsafe class Ui(Draw d) {
         if (hand != wasHand) { SDL_SetCursor(cursors[hand ? 1 : 0]); wasHand = hand; }
     }
     /// <summary>Another screen: nothing of the old one is chosen or half pressed.</summary>
-    public void Reset() { Focus = down = fired = hot = null; before.Clear(); }
+    public void Reset() { Focus = down = fired = hot = pressed = null; before.Clear(); }
     bool wasHand;
     readonly nint[] cursors = [SDL_CreateSystemCursor(0), SDL_CreateSystemCursor(11)];
     string? wish;
@@ -117,6 +119,8 @@ public sealed unsafe class Ui(Draw d) {
         int i = Array.IndexOf(all, Focus);
         Focus = all[i < 0 ? by > 0 ? 0 : all.Length - 1 : (i + by + all.Length) % all.Length];
     }
+    /// <summary>For this frame: up and down don't lead from this one to that one, however near it is (a list beside what belongs to it).</summary>
+    public Func<string, string, bool>? Never;
     /// <summary>To the nearest thing in this direction.</summary>
     void Move(int k) {
         var all = before.Where(s => s.Layer == top && s.On).ToArray();
@@ -131,7 +135,9 @@ public sealed unsafe class Ui(Draw d) {
             // Things beside each other overlap in height, things below each other in width.
             bool sideways = k is Key.Left or Key.Right;
             float gap = sideways ? Math.Max(0, Math.Abs(dy) - (s.B.H + at.H) / 2) : Math.Max(0, Math.Abs(dx) - (s.B.W + at.W) / 2);
-            if (along <= 2 || (sideways && gap > 0 && along < gap)) continue;
+            // What lies below a wide button isn't beside it, though its middle may be further on.
+            if (sideways && gap > 0 && Math.Abs(dx) < (s.B.W + at.W) / 2) continue;
+            if (along <= 2 || (sideways ? gap > 0 && along < gap : Never?.Invoke(Focus!, s.Id) == true)) continue;
             float far = along + 3 * gap + .2f * Math.Abs(aside);
             if (far < best.Far) best = (s.Id, far);
         }
@@ -149,6 +155,12 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>Was this key pressed? Only the first who asks gets it.</summary>
     public bool Pressed(int key) => Active && keys.Remove(key);
     public bool Pressed(char key) => Pressed((int)key);
+    /// <summary>The key the player has for it (Shortcut.cs).</summary>
+    public bool Pressed(Cmd what) => (Shortcut.Sent(what) is var key and not 0 && Pressed(key)) | Pressed(Shortcut.Pad(what));
+    /// <summary>The first key that was pressed, whatever it is, and nobody else gets any: where a key is chosen (Settings.cs).</summary>
+    public int? Take() { if (!Active || keys.Count == 0) return null; int key = keys[0]; keys.Clear(); return key; }
+    /// <summary>For the next key that is pressed: itself, not what it means.</summary>
+    public void Raw() => raw = true;
     /// <summary>Was the mouse clicked, or any key pressed? Nobody else gets the key. Shift and its like, and the keys for the volume, don't count.</summary>
     public bool Any() {
         if (!Active) return false;
@@ -168,17 +180,22 @@ public sealed unsafe class Ui(Draw d) {
         spots.Add(new(id, b, layer, on));
         if (!on) return false;
         if (hot == id && Active) hand = true;
-        if (fired != id || !Active) return false;
-        fired = null;
+        if (pressed == id) pressed = null; else if (fired == id && Active) fired = null; else return false;
         OnPress?.Invoke(id);
         return true;
     }
+    /// <summary>For the hand of an example (Watch.cs): where something is that can be pressed, and it presses it in the next picture, whatever lies over it.</summary>
+    public Box? Where(string id) => before.LastOrDefault(s => s.Id == id && s.On) is { Id: not null } s ? s.B : null;
+    public void Press(string? id) => pressed = id;
+    string? pressed;
     public bool Hover(string id) => hot == id;
     public bool Held(string id) => down == id && hot == id;
     public bool Marked(string id) => Keyboard && Focus == id;
     /// <summary>The frame round what the keyboard has chosen; drawn at the end, over everything beside it.</summary>
     public void Mark(string id, Box b) { if (Marked(id) && Active && (Window is not { } seen || Cut(b, seen) == b)) mark = b; }
     Box? mark;
+    /// <summary>Something was drawn here over what can be pressed (the rules at hand): a frame below it isn't seen.</summary>
+    public void Covered(Box b) { if (mark is { } m && Math.Min(m.R, b.R) > Math.Max(m.X, b.X) && Math.Min(m.B, b.B) > Math.Max(m.Y, b.Y)) mark = null; }
     /// <summary>All that can be pressed now, by name: for the test robot.</summary>
     public IEnumerable<(string Id, Box B)> Things => before.Where(s => s.Layer == top && s.On).Select(s => (s.Id, s.B));
 
@@ -190,6 +207,7 @@ public sealed unsafe class Ui(Draw d) {
     /// <summary>`key`: the key that does the same, shown on it. `inside` draws on it instead of the label.</summary>
     public bool Button(string id, Box b, string label, Look look = Look.Wood, bool on = true, float size = 20, string? key = null, Action<Box, Color>? inside = null) {
         bool hit = Hit(id, b, on);
+        if (key == "") key = null; // a shortcut without a key
         if (Pad) key = key == "Esc" ? "Start" : null; // the other keys have no button on a controller
         var (back, over, text) = Of(look);
         using (d.With(on ? 1 : .45f)) {
@@ -291,7 +309,7 @@ public sealed unsafe class Ui(Draw d) {
             if (keys.Remove(Key.Back) && text.Length > 0) text = Cut(text, text.Length - 1);
             keys.Remove(Key.Space);
             if (keys.Remove(Key.Enter)) { Focus = null; done = true; }
-            keys.RemoveAll(k => k is >= 'a' and <= 'z'); // letters belong to the word, not to the shortcuts
+            keys.RemoveAll(k => k is > 32 and < 0x40000000); // letters belong to the word, not to the shortcuts
         }
         text = Cut(text, most); // also what was pasted with a button
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);

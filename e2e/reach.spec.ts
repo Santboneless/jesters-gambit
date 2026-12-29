@@ -5,6 +5,8 @@
 import { mkdirSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { daysBefore } from '../apps/web/src/daily.ts';
+import { MIXES, mixOf } from '../apps/web/src/weekly.ts';
 import { WINDOWS, unreachable } from './reach.ts';
 import type { Ask } from './reach.ts';
 import { startServer } from './server.ts';
@@ -24,7 +26,7 @@ test.afterEach(async () => {
   await server.stop();
 });
 
-async function openPage(browser: Browser): Promise<Page> {
+async function openPage(browser: Browser, speed = SKIP): Promise<Page> {
   const ctx = await browser.newContext({ reducedMotion: 'reduce', viewport: { width: 1366, height: 768 } });
   open.push(ctx);
   await ctx.addInitScript((look) => {
@@ -34,7 +36,7 @@ async function openPage(browser: Browser): Promise<Page> {
     localStorage.setItem('jg-met-jester', '1');
   }, process.env['LOOK'] ?? '');
   const page = await ctx.newPage();
-  await installSpeed(page, SKIP);
+  await installSpeed(page, speed);
   return page;
 }
 
@@ -50,8 +52,7 @@ async function start(page: Page, players: number, modes: readonly Mode[], rounds
   await page.goto(`${server.url}/#free`);
   await page.getByLabel('Your name').fill(NAME);
   await page.getByRole('button', { name: /Additional game modes and options/ }).click();
-  if (players > 6) await page.getByLabel('Big table', { exact: true }).selectOption(String(players));
-  else await page.getByLabel('Opponents').selectOption(String(players - 1));
+  await page.getByLabel('Opponents').selectOption(String(players - 1));
   for (const m of modes) await page.getByText(MODES[m], { exact: true }).click();
   await setRounds(page, rounds);
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
@@ -71,7 +72,7 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
     const seal = on('.extreme .action-main > .row button'); // Sealed Fate: give one back
     if (!ended && Number(document.querySelector('.round')?.textContent?.match(/Round (\d+)/)?.[1]) < untilRound) {
       const sword = [...document.querySelectorAll<HTMLButtonElement>('.de-panel button')].find((b) => b.textContent === 'Decline');
-      (on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal ?? on('.next-round-btn') ?? on('.duel-picks button') ?? sword ?? on('.xpredict .primary') ?? on('.prompt button.bid'))?.click();
+      (on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal ?? on('.next-round-btn') ?? on('.coin-calls button') ?? sword ?? on('.xpredict .primary') ?? on('.prompt button.bid'))?.click();
       return false;
     }
     const card = on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn') ?? seal;
@@ -80,12 +81,12 @@ async function next(page: Page, untilRound = 0, seenTrick = true): Promise<Stage
       card.click();
       return false;
     }
-    if (document.querySelector('.table-overlay, .duel')) {
-      on('.duel-picks button')?.click(); // a tie: the first number that is free
+    if (document.querySelector('.table-overlay, .coin-stage')) {
+      on('.coin-calls button')?.click(); // a tie: crown
       return document.querySelector('.next-round-btn') ? 'results' : document.querySelector('.overlay-foot button') ? 'over' : false;
     }
     return on('.prompt button.bid') ? 'bid' : on('.xpredict .primary') ? 'predict' : on('.de-panel button') ? 'sword' : false;
-  }, { untilRound, seenTrick }, { timeout: 90_000, polling: 20 });
+  }, { untilRound, seenTrick }, { timeout: 180_000, polling: 20 });
   return await seen.jsonValue() as Stage;
 }
 
@@ -204,6 +205,23 @@ test('Sealed Fate with 3 to 5 players: the prediction, the trick, the results an
   expect(wrong).toEqual([]);
 });
 
+// Nobody would see the last of them for months: each is played to its end now.
+for (let i = 0; i < MIXES.length; i++) {
+  const monday = daysBefore('2026-12-21', -7 * i);
+  test(`the weekly challenge from ${monday}, ${mixOf(monday).name}: the first round, the end, and nothing goes wrong between them`, async ({ browser }) => {
+    test.setTimeout(180_000);
+    const page = await openPage(browser);
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    const [y, m, d] = monday.split('-').map(Number) as [number, number, number];
+    await page.clock.setFixedTime(new Date(y, m - 1, d + 2, 21, 0)); // only the date: timers go on
+    await page.goto(`${server.url}/#weekly`);
+    await page.getByRole('button', { name: "Let's play" }).click();
+    expect(await look(page, mixOf(monday).name, 0, 1)).toEqual([]);
+    expect(errors).toEqual([]);
+  });
+}
+
 test('a boss battle: the bid panel, the damage and the verdict', async ({ browser }) => {
   test.setTimeout(120_000);
   const page = await openPage(browser);
@@ -217,8 +235,10 @@ test('a boss battle: the bid panel, the damage and the verdict', async ({ browse
 });
 
 test('online: the host gets back to the lobby', async ({ browser }) => {
-  test.setTimeout(120_000);
-  const page = await openPage(browser);
+  test.setTimeout(240_000); // coin tosses in real time: with one card each, the totals are often level
+  // The server keeps real time. With a fast clock the page takes 2 s of silence for a dead line (D-129) and connects again,
+  // and each time the bot that is up starts to think anew: sometimes nobody ever bid.
+  const page = await openPage(browser, 1);
   await page.goto(server.url);
   // Online the server keeps real time. With a fast clock the page takes every pause for a dead line (75 s, D-129) and connects anew.
   await setSpeed(page, 1);

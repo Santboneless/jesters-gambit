@@ -61,7 +61,7 @@ until menu
 wait 1500
 shot k8-in-your-seat
 # Two turns are missed.
-until imback
+until back
 wait 300
 shot k9-a-bot-plays
 key enter
@@ -92,8 +92,9 @@ key esc
 until create
 # The other theme, and other windows.
 key esc
-until theme
-click theme
+until settings
+click settings
+click group:look
 until look:clockwork
 click look:clockwork
 wait 500

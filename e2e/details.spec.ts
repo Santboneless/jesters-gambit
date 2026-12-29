@@ -89,7 +89,7 @@ const startGame = async (page: Page) => {
 const playUntil = (page: Page, selector: string) => page.waitForFunction((selector) => {
   if (document.querySelector(selector)) return true;
   const on = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-  (on('.duel-picks button') ?? on('.next-round-btn') ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
+  (on('.coin-calls button') ?? on('.next-round-btn') ?? on('.prompt button.bid') ?? on('.hand .cardbtn.legal') ?? on('.prompt .suit-btn'))?.click();
   return false;
 }, selector, { polling: 40, timeout: 100_000 });
 const box = async (page: Page, selector: string) => (await page.locator(selector).first().boundingBox())!;
@@ -105,30 +105,34 @@ test('teams: names and scores can be read, in both themes', async ({ browser }) 
 });
 
 test('the end of a battle: the boss speaks, but not over "Victory!" or "Defeated"', async ({ browser }) => {
+  test.setTimeout(240_000); // four whole battles
   for (const [look, size] of [['medieval', [844, 390]], ['clockwork', [320, 568]], ['medieval', [390, 844]], ['clockwork', [1366, 768]]] as const) {
     const page = await openPage(browser, size, { look });
     await page.goto(`${server.url}/#story`);
     await page.locator('.boss-tile').first().click();
     await expect(page.locator('.be')).toHaveCount(0, { timeout: 10_000 });
     await page.getByRole('button', { name: 'Fight' }).click();
-    // His last words come a moment after the sign and stay for a few seconds: real time from when the sign is there.
-    await stopAt(page, '.table:has(.battle-end):not(:has(.next-round-btn)) h2.ribbon', 1);
-    await playUntil(page, '.table:has(.battle-end):not(:has(.next-round-btn)) .battle-say');
-    await page.waitForTimeout(200);
-    await shot(page, `battle-over-${look}-${size[0]}`);
-    const covered = await page.evaluate(() => {
-      const [say, sign] = ['.battle-say', '.overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
-      if (!sign) return 'no sign';
-      // After a dice duel he has spoken while the die was still rolling.
-      if (!say) return document.querySelector('.ribbon-sub')?.textContent?.includes('by the dice') ? false : 'no words';
-      return say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top;
+    // His last words come a moment after the sign. The page itself looks whenever something changes: at the speed of the tests they can be gone before a call from here arrives.
+    await page.evaluate(() => {
+      const w = window as unknown as { covered: boolean[] };
+      w.covered = [];
+      new MutationObserver(() => {
+        const [say, sign] = ['.battle-say', '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon'].map((s) => document.querySelector(s)?.getBoundingClientRect());
+        if (say && sign) w.covered.push(say.left < sign.right && say.right > sign.left && say.top < sign.bottom && say.bottom > sign.top);
+      }).observe(document.body, { subtree: true, childList: true, characterData: true });
     });
-    expect.soft(covered, `${look} ${size}`).toBe(false);
+    await stopAt(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon', 1);
+    await playUntil(page, '.table:not(:has(.next-round-btn)) .overlay-panel h2.ribbon');
+    const covered = () => page.evaluate(() => (window as unknown as { covered: boolean[] }).covered);
+    await expect.poll(async () => (await covered()).length, { message: `${look} ${size}: he says something` }).toBeGreaterThan(0);
+    await shot(page, `battle-over-${look}-${size[0]}`);
+    expect.soft(new Set(await covered()), `${look} ${size}`).toEqual(new Set([false]));
     await expect(page.locator('.battle-say')).toHaveCount(0);
+    await page.context().close();
   }
 });
 
-test('a wrong room code: the message stands under the field, in sight', async ({ browser }) => {
+test('a wrong room code: the message stands under the field, in sight', { tag: '@quick' }, async ({ browser }) => {
   for (const size of [[1366, 768], [1366, 650], [390, 844], [844, 390], [320, 568]] as const) {
     const page = await openPage(browser, size, { speed: 1 });
     await page.goto(server.url);
@@ -145,7 +149,7 @@ test('a wrong room code: the message stands under the field, in sight', async ({
   }
 });
 
-test('the lobby: "I\'m ready" can be read, and the host is told when it is up to them', async ({ browser }) => {
+test('the lobby: "I\'m ready" can be read, and the host is told when it is up to them', { tag: '@quick' }, async ({ browser }) => {
   for (const look of LOOKS) {
     const page = await openPage(browser, [1366, 768], { look, speed: 1 });
     await page.goto(server.url);
@@ -165,22 +169,25 @@ test('the lobby: "I\'m ready" can be read, and the host is told when it is up to
   }
 });
 
-test('the Theme dialog: it opens at its top, and the arrows go to the other theme first', async ({ browser }) => {
+test('the look, in Settings: it opens at its top, and the arrows go to the other theme first', async ({ browser }) => {
   for (const size of [[844, 390], [320, 568], [1366, 768], [2560, 1440]] as const) for (const look of LOOKS) {
     const page = await openPage(browser, size, { look });
     await page.goto(server.url);
-    await page.getByRole('button', { name: 'Theme' }).click();
+    await page.getByRole('button', { name: 'Settings', exact: true }).click();
     const dialog = page.getByRole('dialog');
+    await dialog.getByRole('tab', { name: 'Look' }).click();
     await expect(dialog.locator('.look .cardwrap')).toHaveCount(6);
     await shot(page, `theme-${look}-${size[0]}`);
     await expect(dialog.getByRole('heading', { name: 'Theme' })).toBeInViewport({ ratio: 1 });
-    expect(await dialog.evaluate((e) => e.scrollTop), `${look} ${size}`).toBe(0);
-    if (size[0] > 320) await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
+    expect(await dialog.locator('.prefs-page').evaluate((e) => e.scrollTop), `${look} ${size}`).toBe(0);
+    await expect(dialog.getByRole('button', { name: 'Done' })).toBeInViewport({ ratio: 1 });
     if (size[0] < 1000) continue;
-    await page.keyboard.press(look === 'medieval' ? 'ArrowRight' : 'ArrowLeft');
+    await page.keyboard.press('ArrowRight'); // from the name of the page to the themes
+    if (!await dialog.locator('.look:not(.on)').evaluate((e) => e === document.activeElement)) await page.keyboard.press(look === 'medieval' ? 'ArrowRight' : 'ArrowLeft');
     await expect(dialog.locator('.look:not(.on)')).toBeFocused();
     await page.keyboard.press('ArrowDown');
-    await expect(dialog.getByRole('button', { name: 'Done' })).toBeFocused();
+    // Down from the themes come the card backs (D-133); "Done" is in sight all the time.
+    await expect(dialog.locator('.cover:focus')).toBeInViewport({ ratio: 1 });
   }
 });
 
@@ -193,7 +200,7 @@ test('a player called "You" wins, they don\'t "wins"', async ({ browser }) => {
     await page.getByRole('textbox', { name: /^Rounds/ }).fill('1');
     await page.getByRole('textbox', { name: /^Rounds/ }).press('Enter');
     await startGame(page);
-    await playUntil(page, '.winner');
+    await playUntil(page, '.overlay-panel h2.ribbon');
     const words = `${await page.locator('.overlay-panel').innerText()}`;
     expect(words).not.toMatch(/\bYou wins/i);
     if (/\bYou win\b/i.test(words)) return;
@@ -225,7 +232,7 @@ test('side bets: the bids say what they are waiting for', async ({ browser }) =>
 test('a large screen: the menus grow, and Rules and Menu keep their place with teams', async ({ browser }) => {
   for (const look of LOOKS) {
     const page = await openPage(browser, [2560, 1440], { look });
-    for (const [where, name] of [['', 'home'], ['#solo', 'solo'], ['#free', 'free'], ['#story', 'story'], ['#stats', 'stats']] as const) {
+    for (const [where, name] of [['', 'home'], ['#solo', 'solo'], ['#free', 'free'], ['#story', 'story'], ['#stats', 'stats'], ['#achievements', 'achievements']] as const) {
       await page.goto('about:blank');
       await page.goto(`${server.url}/${where}`);
       await expect(page.locator('.screen button').first()).toBeVisible();
@@ -278,15 +285,12 @@ test('320 px: nothing is wider than its place on the home page, in the story and
     expect.soft(await page.locator('button.level').evaluateAll((els) => els.filter((e) => e.scrollWidth > e.clientWidth).map((e) => e.textContent)), 'story').toEqual([]);
     await page.goto(server.url);
     await page.getByRole('button', { name: 'How to play' }).click();
-    await expect(page.locator('#rules-big .rules-table')).toBeAttached();
-    expect.soft(await sticksOut(page, '#rules-big .rules-table', '.guide-main'), 'big tables').toEqual([]);
-    await page.locator('#rules-big .rules-table').scrollIntoViewIfNeeded();
-    await shot(page, `narrow-table-${look}`);
-    // Every chapter's name comes up in the bar once; the longest is what matters.
-    await page.locator('.guide-list').evaluate((e) => { e.lastChild!.textContent = 'Colours, creatures and special cards'; });
-    await shot(page, `narrow-bar-${look}`);
-    expect.soft(await page.locator('.guide-bar button').evaluateAll((els) => els.filter((e) => !e.matches('.guide-list') && e.scrollWidth > e.clientWidth).map((e) => e.textContent)), 'the bar').toEqual([]);
-    expect.soft(await sticksOut(page, '.guide-bar button:not(.guide-list)', 'button'), 'the bar').toEqual([]);
+    await expect(page.locator('#how-glance table')).toBeAttached();
+    expect.soft(await sticksOut(page, '.how :is(.how-steps li, .how-tile, .glance > div, .glance table)', '.how'), 'the page').toEqual([]);
+    expect.soft(await sticksOut(page, '.how button', 'button'), 'its buttons').toEqual([]);
+    expect.soft(await sticksOut(page, '.how-tile button', '.how-tile'), 'its tiles').toEqual([]);
+    await page.locator('#how-glance table').scrollIntoViewIfNeeded();
+    await shot(page, `narrow-glance-${look}`);
     expect.soft(await wide(page)).toBe(0);
   }
 });
@@ -297,11 +301,11 @@ test('the keyboard goes on where it was after "How to play", and an arrow to the
   const guide = page.getByRole('button', { name: 'How to play' });
   await guide.focus();
   await page.keyboard.press('Enter');
-  await expect(page.locator('.rules.guide')).toBeVisible();
+  await expect(page.locator('.how')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(guide).toBeFocused();
   await page.keyboard.press('ArrowRight');
-  await expect(page.getByRole('button', { name: 'Theme' })).toBeFocused();
+  await expect(page.getByRole('button', { name: 'Achievements' })).toBeFocused();
   // The story with only the first boss open: nothing lies to the right of it.
   await page.goto(`${server.url}/#story`);
   const first = page.locator('.boss-tile').first();

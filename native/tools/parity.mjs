@@ -4,6 +4,11 @@
 import { closeSync, openSync, writeSync } from 'node:fs';
 import { applyAction, battleBot, battleDuel, battleStars, battleState, bossAt, BOSSES, cardsPlayedThisRound, chooseBotMove, countGame, createBattle, createConfig, createGame, createRng, currentPlayerId, DIFFICULTIES, freeAdvice, gameWinner, getPlayerView, LESSONS, nextBattleRound, noStats, roundSeed, startLesson } from '../../packages/game-engine/src/index.ts';
 import { dailyLines } from './daily.mjs';
+import { roadLines } from './road.mjs';
+import { weeklyLines } from './weekly.mjs';
+import { honourLines } from './honours.mjs';
+import { sealedLines } from './sealed.mjs';
+import { showLines } from './showcases.mjs';
 
 const show = process.argv[2] === '--show' ? process.argv.slice(3).map(Number) : null;
 const games = show ? show[0] + 1 : Number(process.argv[2] ?? 300);
@@ -33,7 +38,7 @@ function describe(s, battle) {
     s.players.map((p) => { const h = s.handFrom?.[p.id]; return h ? seat(h) : '-'; }).join(','),
     (s.adjust?.changes ?? []).map((c) => `${seat(c.by)}>${seat(c.target)}:${c.delta}`).join(' '),
     last ? [last.round, by(last.bids), by(last.tricksWon), by(last.scoreDelta), by(last.totals), s.players.map((p) => { const b = last.sideBets?.[p.id]; return b ? b.points : '-'; }).join(',')].join(';') : '-',
-    s.duel ? [by(s.duel.guesses), s.duel.order.map(seat).join(' '), s.duel.rolls.map((r) => r.result).join(' ')].join(';') : '-',
+    s.duel ? [s.duel.callers.map(seat).join(' '), s.duel.others.map(seat).join(' '), s.duel.tosses.map((t) => `${t.call === 'crown' ? 0 : 1}${t.result === 'crown' ? 0 : 1}${(t.call === t.result ? t.callers : t.others).length}`).join(' ')].join(';') : '-',
     v ? v.legalCardIds.join(' ') : '-', v ? v.players.map((p) => opt(p.playBid)).join(',') : '-', v ? [v.winner].map((w) => (w ? seat(w) : '-')) : opt(getPlayerView(s, null).winner && seat(getPlayerView(s, null).winner)),
     battle ? [battle.you, battle.boss, battle.winner === null ? '-' : battle.winner === 'you' ? 1 : 0, battle.draw ? 1 : 0, battle.risen ? 1 : 0, battleStars(battle), battle.blows.map((b) => `${b.toBoss}.${b.toYou}.${b.healed}`).join(' ')].join(';') : '-',
   ].join('|');
@@ -49,7 +54,7 @@ function moveCode(s, m) {
     case 'chooseTrump': return `t${SUITS.indexOf(m.suit)}`;
     case 'bid': return `b${m.bid}${m.sideBet ? `:${seat(m.sideBet.target)}:${m.sideBet.tricks}` : ''}`;
     case 'play': return `p${m.cardId}`;
-    case 'duelGuess': return `g${m.guess}`;
+    case 'callCoin': return `c${m.side === 'crown' ? 0 : 1}`;
     case 'adjustBid': return `a${seat(m.target)}:${m.delta}`;
     default: return 's';
   }
@@ -91,10 +96,10 @@ for (let g = 0; g < games; g++) {
     bot = (id) => ({ level: levels[s.players.findIndex((p) => p.id === id)], persona: undefined });
   }
   const steps = [];
-  let diced = false;
+  let drawn = false;
   let stats = noStats();
   for (let step = 0; ; step++) {
-    let battle = boss ? battleState(boss, s.history, diced ? (s.duel?.winner ?? null) : null) : null;
+    let battle = boss ? battleState(boss, s.history, drawn ? (s.duel?.winner ?? null) : null) : null;
     // Looked at after every move, as a page would: the last word of the line is what the statistics say in the end.
     const you = boss ? 'you' : 'p0';
     const won = boss ? (battle.winner === null ? null : battle.winner === 'you') : s.phase === 'gameOver' ? gameWinner(s) === you : null;
@@ -108,7 +113,7 @@ for (let g = 0; g < games; g++) {
       const seat = (g + step) % s.players.length;
       writeSync(views, `${g} ${step} ${seat} ${JSON.stringify({ t: 'game', view: getPlayerView(s, s.players[seat].id), gameId: `g${g}`, botRounds: [step], ...(s.phase === 'roundOver' ? { nextRoundInMs: 5999.5 } : {}) })}\n`);
     }
-    if (battle?.draw && !diced) { diced = true; s = battleDuel(s); steps.push('d'); continue; }
+    if (battle?.draw && !drawn) { drawn = true; s = battleDuel(s); steps.push('d'); continue; }
     if (battle && battle.winner !== null) break;
     if (s.phase === 'gameOver') break;
     if (s.phase === 'roundOver') {
@@ -149,3 +154,13 @@ if (!show) for (let i = 0; i < 48; i++) {
 if (views) closeSync(views);
 // The daily deal (D-109), always the same days.
 if (!show) for (const line of dailyLines({ describe, hash, moveCode })) console.log(line);
+// The Road (D-157): whole runs.
+if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.log(line);
+// The weekly challenge (D-137): more than a year of it.
+if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
+// The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
+if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
+// Sealed Fate: whole games.
+if (!show) for (const line of sealedLines({ hash })) console.log(line);
+// The examples that play by themselves (D-158): how the table stands after every step of them.
+if (!show) for (const line of showLines({ describe, hash })) console.log(line);

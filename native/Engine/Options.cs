@@ -46,8 +46,8 @@ public sealed class Options {
     public RoomRules Rules(RoomRules old) => old with { Mods = Mods, Extra = Extra, PerColour = PerColour, Rounds = Rounds, Short = Short, Preset = Preset, TrumpRule = DealerPicks ? TrumpRule.Standard : TrumpRule.LeadEachTrick, MayTrump = !OnlyIfVoid, ColourAfterWizard = !AnyAfterWizard, ForbidEvenBids = NoSum };
     /// <summary>What is switched on, in words.</summary>
     public string[] On => [.. new (bool, string)[] {
-        (Players > 6, $"{Players} players"), (Mods.HasFlag(Mods.Wheel), "Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind"), (Mods.HasFlag(Mods.Teams) && (Online || Players % 2 == 0), "Teams"), (Mods.HasFlag(Mods.SideBets), "Side bets"),
-        (Mods.HasFlag(Mods.DoubleEdge), "Double-edged sword"), (Mods.HasFlag(Mods.Chaos), "Chaos"), (Extra > 0, Extra == 1 ? "Pearl" : "Pearl & Onyx"), (PerColour is not null, $"{PerColour} per colour"), (Rounds is not null, $"{Rounds} rounds"),
+        (Mods.HasFlag(Mods.Wheel), "The Jester's wheel"), (Mods.HasFlag(Mods.HalfBlind), "Half-blind bidding"), (Mods.HasFlag(Mods.SideBets), "Side bets"), (Mods.HasFlag(Mods.Chaos), "Absolute chaos"),
+        (Mods.HasFlag(Mods.DoubleEdge), "Double-edged sword"), (Mods.HasFlag(Mods.Teams) && (Online || Players % 2 == 0), "Teams"), (Players > 6, "Big table"), (Extra > 0, Extra == 1 ? "Pearl" : "Pearl & Onyx"), (PerColour is not null, $"{PerColour} per colour"), (Rounds is not null, $"{Rounds} rounds"),
         (DealerPicks, "Dealer picks trump"), (OnlyIfVoid, "Trump only when you can't follow"), (AnyAfterWizard, "Any card after a Sorcerer"), (NoSum, "Bids can't add up"),
     }.Where(x => x.Item1).Select(x => x.Item2)];
 }

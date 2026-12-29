@@ -1,6 +1,6 @@
 # The plan: what is open, and how you can help
 
-*Last updated: 25 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
+*Last updated: 26 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
 
 You don't have to write code to help. The biggest gap right now is **people playing**: computers have tested nearly everything, humans have not.
 
@@ -11,7 +11,9 @@ You don't have to write code to help. The biggest gap right now is **people play
 3. Testing: fill in the **Playtest** form when you open the issue. Coding: [CONTRIBUTING.md](../CONTRIBUTING.md) gets you started in about 10 minutes.
 4. Done? Close the issue, or open a pull request that also takes the line out of this page.
 
-**What comes first (25 December):** every feature has to work **on a computer**, in the browser and in C#, before anything new is added. Phones play **on their side** (D-141).
+**What comes first (26 December):** polish. The features are there; now their rough edges: what looks weak, feels stiff, confuses. Everything has to work **on a computer** first; phones play **on their side** (D-141).
+
+**Several agents at once?** [SWARM.md](SWARM.md) is made for that: what to stress, look at and build right now, one job for each agent, with the text to copy.
 
 **Only one hour?** Take TEST-1, TEST-2 or TEST-3. **You have a coding agent (Claude Code, Codex, …)?** Give it something from [For your agent](#for-your-agent): there is a text to copy.
 
@@ -20,10 +22,10 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Everything: free play, story mode with entrances, daily deal, tutorial, statistics, both themes, and online with friends in the browser. Missing: Sealed Fate (ASK-3) ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, and online with friends in the browser. Missing: chat, emotes and ranked play online (NEW-14) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
-**Taken, or waiting to be merged** (25 December): **Torvikat** has new things to play for (`night/features`: a run against all bosses, a weekly challenge, achievements with rewards, a result to share, the trick that decided a game), repairs for Safari (`night/t-safari`) and cheaper tests on GitHub (`night/i-checks`), and works on more (`night/speed`, `night/rivals`, `night/calm-end`). **Martin's** chat, emotes and ranked play are joined with everything else (D-152) and repaired (D-153) on the branch `chat-and-ranked`, which is also in his branch `Martin`; there the card is called Sorcerer (D-154, ASK-5).
+**Taken, or waiting to be merged** (29 December): **blows that land, stars for points, one coin** (`road-hits`, D-180 to D-182). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
 
 ## Test: play it and tell us
 
@@ -31,12 +33,14 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 
 | Code | What | Look for | You need | Size |
 |---|---|---|---|---|
-| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *C# version* > newest run > Artifacts | S |
+| **TEST-1** | **The C# version on your own PC** | Does it start, does it stutter, full screen, odd window sizes, a second monitor? So far it ran on very few real computers | Windows or Linux. Actions > *CI* > newest run on `main` > Artifacts > `Jesters-Gambit-Windows` | S |
 | **TEST-15** | **Chat, emotes and ranked play** | An evening online: do you notice a message, is a bubble ever in the way, are the voices that read messages aloud nice or a nuisance? A ranked match from the search to the new rating, with friends and against bots | 2 to 4 people, some with sound | S |
+| **TEST-16** | **The Road, and the other new reasons to play** | (The owner after four roads: great, and not one of them walked to its end yet. Since then there are four roads, D-162: bots that choose well get to the end in 70, 51, 29 and 14 of 100, and with everything found in 73, 49, 37 and 30.) Two or three roads, each on another difficulty: which keepsakes do you always take, which never, is there a pair that wins by itself, and is a stack of one thing better than a mixed bag? Which of the five new bosses is unfair, which one boring? Did you want another go? Walk one to its end: do the three new keepsakes behind it change how you play? And on the endless road (all four walked first): is it still fun after twenty bosses, and which bag got you there? Is a fight too long, does the difficulty rise as it should ([BALANCE.md](BALANCE.md) §9)? Then this week's challenge. Do the achievements please you or get in the way at the end of a game? | One person, an evening | S |
+| **TEST-17** | **Does it feel good?** | Play a few rounds with the mouse: is the deal too quick or too slow, does a card answer when you point at it, does anything stutter or stand still? And the cards themselves: which one do you like least? | One person, 20 min, best an old laptop | S |
 | **TEST-2** | **The sound** | C#: music too loud or too quiet against the cards? A sound that hurts, crackles or comes late? Browser: the heartbeat when your card is about to win one trick too many, the new sounds of Sealed Fate, and the steampunk music (theme *The Clockwork Court*, menu and table). All of it has been measured, hardly any of it listened to | Speakers and headphones | S |
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
-| **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? | A patient friend, 30 min | S |
+| **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? Do they find the examples (*Watch*), are those too fast or too slow, and which mode do they want to try afterwards (D-158)? | A patient friend, 30 min | S |
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
 | **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos. Fun, or only complicated? Which would you miss? | 4 people | M |
@@ -50,7 +54,6 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | Code | What | Why, and where | Size |
 |---|---|---|---|
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
-| **FIX-9** | Tidy up old branches | About 30 on GitHub are merged already and can go | S |
 
 ## For your agent
 
@@ -66,16 +69,21 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **TEST-12** | Every page like a curious person | *Done once in the night to the 25th (D-127, D-128, D-132, D-141); again after every big change.* All pages and modes at what browsers really leave: 1366 × 625, 1280 × 585, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch; both themes, keyboard alone, less motion. Pictures, and look at them | M |
 | **TEST-13** | Online under bad conditions | 4 to 12 people against a real server for an hour: lost lines, reloads, slow answers, restarts, two tabs. Does anybody get stuck, does memory grow? *Much of it is done (D-129); what is left is real people and real lines* | M |
 | | **Tidy up** | | |
-| **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code | M |
+| **FIX-14** | The upright phone layout | Nobody plays on an upright phone any more; the layout is left only for narrow windows on a computer (`phoneLayout`, `phoneCards`, `COMPACT_QUERY`, about 250 lines of CSS). One simple layout is enough there. Done when the tests at 390 × 844 and 320 × 568 are still green with half of the code. (Now and then `reach.spec.ts` with 4 players fails at 320 × 568: with every mode at once the words lie over the trick. It is this layout, and does so on `main` too) | M |
+| **FIX-16** | The first look at the table | Opening a game holds a slow computer once for about 230 ms, just before the first deal. About 90 of them are the picture of the room (`paintScene` in `room.ts`), about 70 the first drawing of the table by React. Paint the room in pieces, or while the player is still choosing. Done when no single piece of work at the start takes longer than 80 ms | M |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
+| **NEW-16** | A free game and a story battle survive a reload | The daily deal, the weekly challenge and the Road are saved after every move and go on (`daily.ts`, `road.ts`: the moves are kept and played again). Free play and the story are gone when the page is loaded again | M |
+| **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
+| **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody (with the points of D-178 friends could compare it), an online list of the best runs (needs a server that keeps something: today it forgets everything when it restarts), more keepsakes (`WRITTEN` in `road.ts`; measure with `tools/balance/road.ts each`) and more bosses (`roadbosses.ts`) | M each |
+| **NEW-21** | The small movements in C# | The deal, the card that flies from its place, the hand that closes up, the lean under the mouse (`feel.ts` in the browser, D-159). `dealPlan` there says who gets a card when | M |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 
 ## Add: what is still missing
 
-All four steps of the C# version are done. Before it replaces the Electron program: TEST-1 and ASK-3.
+The C# version can do nearly everything now. Before it replaces the Electron program: TEST-1 and NEW-14.
 
 | Code | What | Start here | Size |
 |---|---|---|---|
@@ -92,15 +100,16 @@ Answer in an issue or in our chat. The answer goes into [DECISIONS.md](DECISIONS
 |---|---|
 | **ASK-1** | Scoreboard: best player first (as now), or always in the order of the seats? |
 | **ASK-2** | Sealed Fate: should the doomsayer start at 7 points (as now, because at 4 the bots took it nearly every time) or at 5? *Martin* |
-| **ASK-3** | Does Sealed Fate belong in the C# version at all? |
 | **ASK-4** | The next theme: **Neon City** (night, rain, holograms), **Midnight Ball** (haunted, funny), **Sunken Kingdom** (under water) or **Royal Kitchen** (food at war)? |
-| **ASK-5** | The card with the Z: **Wizard** (as on `main`, and what the owner prefers) or **Sorcerer** (as on Martin's branch, further away from the published game)? Before `Martin` goes into `main`, because it is in every text |
 | **ASK-7** | Ranked play keeps its ratings in a file beside the rooms. The free server has no disk, so they are gone whenever it falls asleep. Is that fine for now, or shall they live somewhere else (Fly.io for a few cents a month, or a small free database)? |
 | **ASK-6** | Should your own chat messages be read aloud to you as well? And should the emotes be played by the Clockwork Court's own characters in its theme? |
+| **ASK-8** | Which of the new things to play for stay (TEST-16)? |
+| **ASK-9** | Somebody who follows an invitation presses *Join* and then *I'm ready*. One button for both? (It would change D-026) |
 
 ## Only the owner (Santboneless)
 
 - *Done on 25 December:* the repository is public (D-148). The old one stays private, as an archive of its issues and pull requests.
+- **Render waits for green tests** (D-155): on Render, *Settings > Auto-Deploy > After CI Checks Pass*. Then a merge that breaks something never reaches the players.
 - Decide about a licence. Without one everybody may look, but nobody may use anything. That is the safe choice as long as a sale on Steam is possible.
 - Invite everybody who wants to push branches (*Settings > Collaborators*).
 - A fixed address on the internet, if there isn't one yet ([DEPLOY_FREE.md](DEPLOY_FREE.md)).

@@ -7,12 +7,16 @@
 
 import { createConfig } from './config.ts';
 import type { ConfigOptions } from './config.ts';
-import { applyAction, createGame } from './game.ts';
+import { applyAction, createGame, withDuel } from './game.ts';
 import type { BotLevel, Persona } from './bot.ts';
 import type { ActionResult, GameState, Modifiers, PlayerId, RoundResult } from './types.ts';
+import { ROAD_BOSSES } from './roadbosses.ts';
 
 export const BOSS_IDS = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester', 'wizard'] as const;
-export type BossId = (typeof BOSS_IDS)[number];
+/** These five are met on the Road only (roadbosses.ts). */
+export const ROAD_BOSS_IDS = ['queen', 'golem', 'kraken', 'giant', 'siren'] as const;
+export type StoryBossId = (typeof BOSS_IDS)[number];
+export type BossId = StoryBossId | (typeof ROAD_BOSS_IDS)[number];
 
 /** How hard the battles are: chosen before a battle, each with its own stars. */
 export const DIFFICULTIES = ['easy', 'medium', 'hard', 'challenge'] as const;
@@ -60,9 +64,19 @@ export type Boss = {
    * `factor` times, and these modifiers are on in every round (`nextBattleRound`).
    */
   rises?: { life: number; factor: number; modifiers?: Partial<Modifiers> };
+  // On the Road only (road.ts):
+  /** So much of your damage bounces off in every round. */
+  armour?: number;
+  /** What every trick the boss wins costs you. */
+  stomps?: number;
+  /** In every round one of your keepsakes does nothing. */
+  lulls?: boolean;
+  /** Its points cost you so many times as much life: the further down the road, the harder they hit. */
+  might?: number;
   lines: BossLines;
 };
 
+/** The ten of the story, in its order. */
 export const BOSSES: readonly Boss[] = [
   {
     id: 'goblin', name: 'Grik', title: 'the Coin Thief', card: 2,
@@ -116,7 +130,7 @@ export const BOSSES: readonly Boss[] = [
     },
   },
   {
-    id: 'basilisk', name: 'Szeth', title: 'the Basilisk', card: 18,
+    id: 'basilisk', name: 'Vesper', title: 'the Basilisk', card: 18,
     strategy: 'Reads the cards you cannot see. Bid on what you know and look at what the others are missing.',
     twists: [{ modifier: true, title: 'Stone gaze', text: 'While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you.' }],
     heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 },
@@ -260,7 +274,8 @@ export function bossAt(boss: Boss, difficulty: Difficulty): Boss {
   };
 }
 
-export const bossById = (id: BossId): Boss => BOSSES.find((b) => b.id === id)!;
+export { ROAD_BOSSES };
+export const bossById = (id: BossId): Boss => (BOSSES.find((b) => b.id === id) ?? ROAD_BOSSES.find((b) => b.id === id))!;
 
 /** Seats around the table for a battle, in turn order: the boss sits opposite you, the others left and right. */
 export function battlePlayers(boss: Boss, yourName: string): { id: PlayerId; name: string }[] {
@@ -272,7 +287,7 @@ export function battlePlayers(boss: Boss, yourName: string): { id: PlayerId; nam
   return [{ id: YOU_ID, name: yourName }, ...others.slice(0, left), { id: BOSS_ID, name: boss.name }, ...others.slice(left)];
 }
 
-const isBossSide = (id: PlayerId) => id === BOSS_ID || id.startsWith('head');
+export const isBossSide = (id: PlayerId) => id === BOSS_ID || id.startsWith('head');
 
 export function createBattle(boss: Boss, yourName: string, seed: number, firstDealer = 0): GameState {
   const players = battlePlayers(boss, yourName);
@@ -297,14 +312,14 @@ export type Battle = {
   blows: Blows[];
   /** Null while it goes on. */
   winner: 'you' | 'boss' | null;
-  /** Neither side is ahead at the end: a dice duel decides (`battleDuel`). */
+  /** Neither side is ahead at the end: the coin decides (`battleDuel`). */
   draw: boolean;
   /** It has risen again (`rises`). */
   risen: boolean;
 };
 
-/** The state of a battle after these rounds. `dice`: who won the dice duel after a draw. */
-export function battleState(boss: Boss, history: readonly RoundResult[], dice: PlayerId | null = null): Battle {
+/** The state of a battle after these rounds. `coin`: who won the toss after a draw. */
+export function battleState(boss: Boss, history: readonly RoundResult[], coin: PlayerId | null = null): Battle {
   const max = { ...boss.life };
   const b: Battle = { you: max.you, boss: max.boss, max, blows: [], winner: null, draw: false, risen: false };
   for (const r of history) {
@@ -338,7 +353,7 @@ export function battleState(boss: Boss, history: readonly RoundResult[], dice: P
     if (lead) b.winner = lead > 0 ? 'you' : 'boss';
     else b.draw = true;
   }
-  if (b.draw && dice) b.winner = dice === YOU_ID ? 'you' : 'boss';
+  if (b.draw && coin) b.winner = coin === YOU_ID ? 'you' : 'boss';
   return b;
 }
 
@@ -349,11 +364,8 @@ export function nextBattleRound(boss: Boss, state: GameState): ActionResult {
   return applyAction(on ? { ...state, config: { ...state.config, modifiers: { ...state.config.modifiers!, ...extra } } } : state, { type: 'startNextRound' });
 }
 
-/** A draw: the game goes on as a dice duel between you and the boss, with the usual rules (RULES.md §8). You guess first. */
-export function battleDuel(state: GameState): GameState {
-  const pair = [YOU_ID, BOSS_ID];
-  return { ...state, phase: 'duel', turnIndex: state.players.findIndex((p) => p.id === YOU_ID), duel: { players: pair, order: pair, guesses: {}, rolls: [], winner: null } };
-}
+/** A draw: you and the boss toss the coin for it (RULES.md §8), and you call. */
+export const battleDuel = (state: GameState): GameState => withDuel(state, [YOU_ID, BOSS_ID]);
 
 /** One star for winning, two with a third of your life left, three with two thirds. */
 export function battleStars(b: Battle): 0 | 1 | 2 | 3 {

@@ -6,6 +6,7 @@ import { MIN_PLAYERS, RANKED_BOTS_AFTER_MS, RANKED_MISSES, RANKED_ROUNDS, RANKED
 import type { RankedMatch, RankedResult, RoomPlayer, ServerMessage } from '@wizard/shared-types';
 import { loadName, saveName } from './connection.ts';
 import { useKeys } from './keys.ts';
+import { rectOf } from './rect.ts';
 import './ranked.css';
 
 const ordinal = (n: number) => `${n}${n % 100 >= 11 && n % 100 <= 13 ? 'th' : (['th', 'st', 'nd', 'rd'][n % 10] ?? 'th')}`;
@@ -78,7 +79,7 @@ export function RankedPage({ ranking, others, bots, connected, error, onPlay, on
         <section className="panel" aria-labelledby="ranked-ladder">
           <h2 id="ranked-ladder">Ladder</h2>
           {ranking && ranking.ladder.length > 0 ? (
-            <div className="ladder">
+            <div className="rank-list">
               <table>
                 <thead><tr><th scope="col" aria-label="Place">#</th><th scope="col">Player</th><th scope="col">Rating</th><th scope="col">Matches</th><th scope="col">Wins</th></tr></thead>
                 <tbody>
@@ -141,7 +142,7 @@ function RatingChart({ history }: { history: readonly RankedMatch[] }) {
   const shown = at ?? history.length;
   const m = history[shown - 1];
   const point = (e: PointerEvent<SVGSVGElement>) => {
-    const r = e.currentTarget.getBoundingClientRect();
+    const r = rectOf(e.currentTarget);
     const px = ((e.clientX - r.left) / r.width) * W;
     setAt(Math.max(1, Math.min(history.length, Math.round(((px - L) / (W - L - R)) * (values.length - 1)))));
   };

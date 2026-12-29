@@ -28,7 +28,7 @@ export function rate(table: readonly { rating: number; games: number; place: num
   });
 }
 
-/** Places from final scores: 1, 2, 2, 4. `first`: who won the dice duel. Whoever is `absent` comes after everybody else. */
+/** Places from final scores: 1, 2, 2, 4. `first`: who won the coin toss. Whoever is `absent` comes after everybody else. */
 export function places(players: readonly { id: string; score: number; absent: boolean }[], first: string | null): Map<string, number> {
   const worth = (p: (typeof players)[number]) => [p.absent ? 0 : 1, p.absent ? 0 : p.score, !p.absent && p.id === first ? 1 : 0];
   const ahead = (a: number[], b: number[]) => {

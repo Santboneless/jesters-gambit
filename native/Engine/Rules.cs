@@ -55,4 +55,5 @@ public static class Rules {
     public static int SideBetScore(int bet, int won) => bet == won ? SideBetStake : -SideBetStake;
     /// <summary>JavaScript's Math.round: halves go up, below zero too.</summary>
     internal static int Round(double x) => (int)Math.Floor(x + 0.5);
+    internal static long Whole(double x) => (long)Math.Floor(x + 0.5);
 }

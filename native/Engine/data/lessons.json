@@ -217,6 +217,177 @@
    "free": true
   }
  ],
+ "tricks": [
+  {
+   "id": "bids",
+   "title": "Count the bids",
+   "about": "What the number at the top tells you",
+   "scene": {
+    "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+    "dealer": 0,
+    "hands": {"you":["H12","D8","C4"],"pip":["H3","D5","C6"],"kay":["H7","D2","C2"]},
+    "turnUp": "S6"
+   },
+   "steps": [
+    {"say":"Three cards each, and this time you bid last. That is the best place at the table: you know what the others want.","next":"Go on"},
+    {"by":"pip","move":{"bid":0}},
+    {"by":"kay","move":{"bid":0}},
+    {
+     "say": "Look up there: 3 cards, and nobody wants a trick so far. When everybody tries to lose, the cards in the middle win.",
+     "next": "Interesting",
+     "at": "bids"
+    },
+    {
+     "you": {"bid":2},
+     "say": "Your King wins, and your 8 has a good chance if they only play low. The 4 is small enough to lose. What do you say?",
+     "instead": "They both want nothing, so tricks are cheap today. The King and the 8 should win: bid 2."
+    },
+    {"by":"pip","move":{"play":"H3"}},
+    {"by":"kay","move":{"play":"H7"}},
+    {"you":{"play":"H12"},"say":"Pip leads a 3. He means it! Your King takes the trick.","show":true},
+    {
+     "you": {"play":"D8"},
+     "say": "That is one. Now you lead, and they still want to lose. Which card should win?",
+     "instead": "That one is for losing. The 8 is the stronger of the two: lead it now."
+    },
+    {"by":"pip","move":{"play":"D5"}},
+    {"by":"kay","move":{"play":"D2"}},
+    {"you":{"play":"C4"},"say":"Two! From now on you want to lose as well. Goodbye, 4.","show":true},
+    {"by":"pip","move":{"play":"C6"}},
+    {"by":"kay","move":{"play":"C2"}},
+    {
+     "say": "40 points with an 8! And Pip had to take a trick. So: few bids, and the middle wins. Many bids, and even a Queen can lose. Look up there before you bid.",
+     "next": "Got it"
+    }
+   ]
+  },
+  {
+   "id": "trumps",
+   "title": "Trumps first",
+   "about": "How to bring a Dragon home",
+   "scene": {
+    "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+    "dealer": 2,
+    "hands": {"you":["S13","S12","H13"],"pip":["S5","H4","C9"],"kay":["S9","H2","D11"]},
+    "turnUp": "S6"
+   },
+   "steps": [
+    {"say":"What a hand! Dragon and King of trump, and the Crimson Dragon as well. If you play it right, all three tricks are yours.","next":"Tell me how"},
+    {
+     "you": {"bid":3},
+     "say": "So be brave. What do you say?",
+     "instead": "Only a Sorcerer could beat your trumps. And your Crimson Dragon wins too, if you play him last. Say 3!"
+    },
+    {"by":"pip","move":{"bid":0}},
+    {"by":"kay","move":{"bid":0}},
+    {
+     "you": {"play":"S13"},
+     "also": [{"play":"S12"}],
+     "say": "You lead. Anybody may trump your Crimson Dragon, even with the smallest trump. So which card comes first?",
+     "instead": "Then one of them trumps him, and your third trick is gone. First take their trumps away: lead one of yours."
+    },
+    {"by":"pip","move":{"play":"S5"}},
+    {"by":"kay","move":{"play":"S9"}},
+    {"say":"Trump was led, so they had to follow with trump. Two small ones less that could hurt your Dragon!","next":"Clever"},
+    {
+     "you": {"play":"S12"},
+     "also": [{"play":"S13"}],
+     "say": "Is there another one somewhere? Better make sure.",
+     "instead": "Perhaps he is safe already, perhaps not. Your other trump costs nothing: play it first."
+    },
+    {"by":"pip","move":{"play":"H4"}},
+    {"by":"kay","move":{"play":"H2"}},
+    {"you":{"play":"H13"},"say":"No trump any more. Now the Dragon has nobody to fear.","show":true},
+    {"by":"pip","move":{"play":"C9"}},
+    {"by":"kay","move":{"play":"D11"}},
+    {
+     "say": "3 of 3 are 50 points. Do you need every trick? Then lead your high trumps first, and the others after them. Only Sorcerers can spoil that.",
+     "next": "Got it"
+    }
+   ]
+  },
+  {
+   "id": "lowlead",
+   "title": "Somebody has to take it",
+   "about": "You have your tricks: give the rest away",
+   "scene": {
+    "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+    "dealer": 1,
+    "hands": {"you":["H5","C11","D2","D10"],"pip":["H2","C3","D6","C7"],"kay":["H13","C4","D8","S9"]},
+    "turnUp": "S6",
+    "bids": [1,1,0],
+    "plays": ["H13"]
+   },
+   "steps": [
+    {"you":{"play":"H5"},"say":"Sir Kay and you both said 1. He begins with a Dragon, so this trick is his.","show":true},
+    {"by":"pip","move":{"play":"H2"}},
+    {"by":"kay","move":{"play":"C4"}},
+    {"you":{"play":"C11"},"say":"He has his trick, so he leads low. Your Queen takes this one: that is your 1.","show":true},
+    {"by":"pip","move":{"play":"C3"}},
+    {
+     "say": "Now look: 4 cards, but the bids only make 2. Two tricks are left over, and nobody wants them. Make sure that they don't come to you!",
+     "next": "How?",
+     "at": "bids"
+    },
+    {
+     "you": {"play":"D2"},
+     "say": "You lead, with a Gold 2 and a Gold 10. Which one do you play?",
+     "instead": "If nobody has a higher Gold, that is a trick too many. Lead the 2: somebody else has to beat it."
+    },
+    {"by":"pip","move":{"play":"D6"}},
+    {"by":"kay","move":{"play":"D8"}},
+    {"by":"kay","move":{"play":"S9"}},
+    {"you":{"play":"D10"},"say":"Poor Sir Kay, he had to take it. Now he leads another colour, and your 10 can go without danger.","show":true},
+    {"by":"pip","move":{"play":"C7"}},
+    {
+     "say": "30 points for you. Sir Kay won 3 instead of 1, and loses 20! So when you are done, lead low. High cards go when somebody else leads.",
+     "next": "Got it"
+    }
+   ]
+  }
+ ],
+ "battle": {
+  "id": "battle",
+  "title": "Your first boss",
+  "about": "Points are blows, and every boss has a weak spot",
+  "boss": "goblin",
+  "scene": {
+   "players": [{"id":"you","name":"You"},{"id":"guest1","name":"Gus"},{"id":"boss","name":"Grik"},{"id":"guest2","name":"Pip"}],
+   "dealer": 0,
+   "turnUp": "S6",
+   "rules": {"hands":[2,3,4]},
+   "hands": {"you":["Z1","H3"],"guest1":["D4","H5"],"boss":["H13","D12"],"guest2":["C2","C7"]}
+  },
+  "steps": [
+   {
+    "say": "A boss battle! You know the game. But points you score hurt him, and points you lose hurt you, until one of you has no life left.",
+    "next": "Go on",
+    "at": "lives"
+   },
+   {"by":"guest1","move":{"bid":0}},
+   {"by":"boss","move":{"bid":2}},
+   {"by":"guest2","move":{"bid":0}},
+   {"say":"Two tricks, and Grik wants them both. He often wants one too many: that is his weak spot. Every boss has one.","next":"Good to know","at":["boss"]},
+   {
+    "you": {"bid":1},
+    "say": "You hold a Sorcerer and a Crimson 3. How many tricks will you win?",
+    "instead": "The Sorcerer wins one, and the 3 is there to lose. Bid 1."
+   },
+   {"by":"guest1","move":{"play":"H5"}},
+   {"by":"boss","move":{"play":"H13"}},
+   {"by":"guest2","move":{"play":"C2"}},
+   {
+    "you": {"play":"H3"},
+    "say": "Two ways to spoil his bid: your Sorcerer now, or in the next trick. Which is better for you?",
+    "instead": "Then you have to lead the 3 next, and nobody has Crimson left: it would win, and you have one too many. Let him have this one."
+   },
+   {"by":"boss","move":{"play":"D12"}},
+   {"by":"guest2","move":{"play":"C7"}},
+   {"you":{"play":"Z1"},"say":"And here is the trick he needs. Take it away from him!","show":true},
+   {"by":"guest1","move":{"play":"D4"}},
+   {"say":"30 points for you: he loses 30. He missed by one, and that costs him 10 more. A few rounds like this, and he is beaten!","next":"Got it"}
+  ]
+ },
  "modes": [
   {
    "id": "halfblind",
@@ -498,7 +669,7 @@
     {"by":"pip","move":{"play":"C3"}},
     {"by":"kay","move":{"play":"C11"}},
     {
-     "say": "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind, side bets, the sword or chaos.",
+     "say": "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind bidding, side bets, the sword or chaos.",
      "next": "Got it"
     }
    ]
@@ -506,7 +677,7 @@
   {
    "id": "big",
    "mode": "big",
-   "title": "Big tables",
+   "title": "Big table",
    "about": "Seven players, two more colours, and cards above the Dragon",
    "scene": {
     "players": [
@@ -555,6 +726,149 @@
     {
      "say": "30 points for you. The rules stay the same at a big table, only the numbers grow: before you trust a Dragon, look how high the cards go!",
      "next": "Got it"
+    }
+   ]
+  }
+ ],
+ "sealed": [
+  {
+   "id": "extreme",
+   "title": "Sealed Fate",
+   "about": "Seals instead of bids, and the fewest points win",
+   "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+   "dealer": 2,
+   "hands": [["H9","D9","S7","S2"],["D4","H3","S5","C8"],["D6","H5","S8","C5"]],
+   "steps": [
+    {
+     "say": "Sealed Fate is a game of its own. There are no Sorcerers and no Jesters (I am only here to teach), and Crimson is always trump. Instead of a bid you take SEALS.",
+     "next": "Seals?",
+     "pool": true,
+     "plates": []
+    },
+    {
+     "say": "Take one seal for every trick you want to win, in the colour of that trick. Win it, and you give the seal back. Seals left at the end are penalty points!",
+     "next": "Go on",
+     "pool": false,
+     "plates": []
+    },
+    {
+     "you": {"seals":[1,1,0,0,0]},
+     "say": "We start small, with 4 cards instead of 15. The numbers only go up to 9 here. Which of your cards will win? Take a seal of their colour, one for each.",
+     "instead": "Your two 9s are the highest, so they should win. The Azure cards should not. That makes one Crimson seal and one Gold seal.",
+     "doom": "The doomsayer takes no seals and hopes that the others fail. That is for part 2! Here: one Crimson seal, one Gold seal."
+    },
+    {"by":1,"move":{"seals":[0,0,0,0,0]}},
+    {"by":2,"move":{"seals":[0,0,1,1,0]}},
+    {
+     "you": {"play":"D9"},
+     "say": "Pip takes none: he wants to win nothing. Sir Kay wants two tricks. You lead, so start with your Gold 9.",
+     "instead": "All in good time! First the Gold 9.",
+     "show": true
+    },
+    {"by":1,"move":{"play":"D4"}},
+    {"by":2,"move":{"play":"D6"}},
+    {
+     "say": "You won a Gold trick, so your Gold seal went back by itself. Only the Crimson one is left below your name.",
+     "next": "Go on",
+     "pool": false,
+     "plates": [0]
+    },
+    {
+     "you": {"play":"H9"},
+     "say": "And the Crimson 9. It is the highest trump, so nothing beats it.",
+     "instead": "All in good time! First the Crimson 9.",
+     "show": true
+    },
+    {"by":1,"move":{"play":"H3"}},
+    {"by":2,"move":{"play":"H5"}},
+    {
+     "you": {"play":"S2"},
+     "say": "Both seals are back, so STOP winning! For a trick without a seal to give back you take a black one, and that costs 3 points. What do you lead?",
+     "instead": "The 7 could win this trick. You have no Azure seal to give back, so you would take a black one. Lead the 2!"
+    },
+    {"by":1,"move":{"play":"S5"}},
+    {"by":2,"move":{"play":"S8"}},
+    {"by":2,"move":{"play":"C5"}},
+    {"you":{"play":"S7"},"say":"Verdant was led. Your 7 is Azure, so it can't win. Goodbye!","show":true},
+    {"by":1,"move":{"play":"C8"}},
+    {
+     "say": "All your seals are back: 0 points, and in this game that is perfect! Sir Kay has one coloured seal left: 2 points. Pip won a trick without a seal: black, 3 points.",
+     "next": "Go on",
+     "pool": false,
+     "plates": []
+    },
+    {
+     "say": "Remember: one seal for each trick you really expect, in its colour. Win those, and no others. The fewest points win.",
+     "next": "On to part 2",
+     "pool": false,
+     "plates": []
+    }
+   ]
+  },
+  {
+   "id": "extreme-2",
+   "title": "Sealed Fate, part 2",
+   "about": "White seals, the doomsayer, and winning with Crimson",
+   "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+   "dealer": 0,
+   "hands": [["H9","H7","D9","S1"],["D8","D5","S6","H4"],["D3","D2","S4","C7"]],
+   "steps": [
+    {
+     "say": "Seals can run out! In the pool there are 5 Crimson ones, but only 3 of every other colour. Watch the Gold ones.",
+     "next": "Go on",
+     "pool": true,
+     "plates": []
+    },
+    {"by":1,"move":{"seals":[0,2,0,0,0]}},
+    {"by":2,"move":{"magician":true}},
+    {
+     "say": "Sir Kay is the doomsayer. He takes no seals. He gets 7 points at the end, minus the black seals the others took. So he wants US to fail!",
+     "next": "Charming",
+     "pool": false,
+     "plates": [2]
+    },
+    {
+     "you": {"seals":[1,2,0,0,0]},
+     "say": "Your Gold 9 wins a Gold trick. After it you have no Gold left, so Crimson 7 can trump the next one. And Crimson 9 wins too: take 2 Gold, 1 Crimson.",
+     "instead": "You want three tricks: two in Gold, the second one with your Crimson 7, and one in Crimson. So take 2 Gold seals and 1 Crimson."
+    },
+    {
+     "say": "Only one Gold seal was left, so the other one came from Pip. He got a WHITE seal for it: it fits any trick, but costs 4 points if he still has it at the end.",
+     "next": "Poor Pip",
+     "pool": false,
+     "plates": [1]
+    },
+    {"by":1,"move":{"play":"D8"}},
+    {"by":2,"move":{"play":"D3"}},
+    {"you":{"play":"D9"},"say":"Gold was led, and you have to follow. The 9 takes it.","show":true},
+    {
+     "you": {"play":"S1"},
+     "say": "One Gold seal went back. For the next Gold trick somebody else has to lead, so give the lead away: your Azure 1.",
+     "instead": "Those are for later. First give the lead away, with the Azure 1.",
+     "show": true
+    },
+    {"by":1,"move":{"play":"S6"}},
+    {"by":2,"move":{"play":"S4"}},
+    {"by":1,"move":{"play":"D5"}},
+    {"by":2,"move":{"play":"D2"}},
+    {
+     "you": {"play":"H7"},
+     "say": "Pip gave back his white seal and leads Gold. You have none, so you may trump. Which Crimson is good enough?",
+     "instead": "The 9 wins too, but the 7 will do, and the 9 is your surest card for the last trick."
+    },
+    {
+     "you": {"giveBack":1},
+     "say": "A Gold trick, won with Crimson: you may give back either colour. Think ahead! Your last card is the Crimson 9. Which seal do you need for that one?",
+     "instead": "Then you win a Crimson trick next, with only a Gold seal left: that means a black one. Give back Gold, keep Crimson."
+    },
+    {"you":{"play":"H9"},"say":"And the Crimson 9, for the last seal.","show":true},
+    {"by":1,"move":{"play":"H4"}},
+    {"by":2,"move":{"play":"C7"}},
+    {
+     "say": "0 points again! Pip kept one Gold seal: 2. Sir Kay has all his 7, because nobody took a black seal. Remember: think about WHICH seal you will need, not only how many.",
+     "next": "Got it",
+     "pool": false,
+     "plates": []
     }
    ]
   }

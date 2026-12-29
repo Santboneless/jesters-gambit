@@ -95,7 +95,7 @@ export function useTrumpReveal(view: PlayerView, show: boolean, hurry: boolean):
   const dealer = view.players.find((p) => p.isDealer);
   const who = dealer?.id === view.you ? 'You' : (dealer?.name ?? 'The dealer');
   const title = suit ? <><SuitIcon suit={suit} size={30} /> {SUIT_NAME[suit]} is trump</> : choosing ? `${say('A Sorcerer')}!` : 'No trump';
-  const sub = suit ? (decidedBy === 'dealer' ? `${who} chose it` : 'It beats every other colour')
+  const sub = suit ? (decidedBy === 'dealer' ? `${who} chose it` : decidedBy === 'you' ? 'You chose it' : 'It beats every other colour')
     : choosing ? `${who} ${who === 'You' ? 'choose' : 'chooses'} the trump colour`
     : `${card ? '' : 'Last round: '}${card ? 'T' : 't'}he colour ${eachTrickLead ? 'that is led is the one to beat' : 'that is led wins'}`;
   return {

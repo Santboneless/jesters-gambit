@@ -6,13 +6,14 @@ import { choose, nearest, onArrows, ready, useKeys, usingKeyboard } from './keys
 import type { Arrow } from './keys.ts';
 
 /** Everything that can be a move, what matters most first. The arrows start at the first of these that is there. */
-const MOVES = ['.duel-picks button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.coach-next'];
+const MOVES = ['.coin-calls button', '.prompt .suit-btn', '.prompt button.bid', '.de-panel button', '.xpredict .row button', '.prompt .sb-btn', '.hand .cardbtn.legal', '.table-overlay button', '.power', '.coach-next'];
 /** Buttons side by side. */
-const ROW = '.duel-picks, .xpick, .sb-row, .row, .hand';
+const ROW = '.coin-calls, .xpick, .sb-row, .row, .hand, .powers';
 /** Two digits typed within this time are one number (12). */
 const TYPING_MS = 900;
 
-export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolean): void {
+/** `on`: not in an example that plays by itself, where the same keys stop it and move it on (showcase.tsx). */
+export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolean, on = true): void {
   const all = (sel: string) => [...(root.current?.querySelectorAll<HTMLElement>(sel) ?? [])].filter(ready);
   const main = (): HTMLElement[] => {
     for (const sel of MOVES) {
@@ -44,7 +45,7 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
   };
 
   const typed = useRef({ text: '', at: 0 });
-  /** Bids and the numbers of the die by what is on them, everything else counted from the left. */
+  /** Bids by what is on them, everything else counted from the left. */
   const byNumber = (text: string): HTMLElement | undefined => {
     const picks = main();
     if (!picks.length || picks[0]!.matches('.table-overlay *, .coach-next')) return undefined;
@@ -68,14 +69,20 @@ export function useTableKeys(root: RefObject<HTMLElement | null>, myTurn: boolea
     ...Object.fromEntries([...'0123456789'].map((d) => [d, () => digit(d)])),
     Space: press,
     Enter: press,
-  });
+    // The Road: from one thing you can use to the next.
+    power: () => {
+      const powers = all('.power');
+      const at = chosen();
+      return powers.length ? choose(powers[(at ? powers.indexOf(at) + 1 : 0) % powers.length]) : false;
+    },
+  }, { on });
 
   // The button you pressed disappears with your move, so the focus would fall back to the page, and you'd have to start
   // from the top every turn (D02). For keyboard players it goes to the first possible move whenever it is lost (on the
   // page itself, or on a button that just got locked, e.g. during the deal). Focus you put somewhere yourself (another
   // bid or card, header buttons, sound menu, score sheet) is left alone.
   useEffect(() => {
-    if (!usingKeyboard() || !myTurn) return;
+    if (!usingKeyboard() || !myTurn || !on) return;
     const active = document.activeElement;
     if (active && active !== document.body && !(active as HTMLButtonElement).disabled) return;
     // Still locked (dealing, trick on the table): nothing is found, and the unlock draws again.

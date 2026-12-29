@@ -1,9 +1,10 @@
-/* Low, wide windows (D-141): a small laptop has 580 to 730 px under the browser's own bars, a phone on its side 300 to 400.
-   The parts are the same as on a big screen (their sizes: "big windows" in styles.css, with --t below 1), but nothing stands
-   above what it could stand beside: lowLayout in tablelayout.ts. Keep the query in step with LOW_QUERY in shell.tsx. */
-@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
+/* Phones on their side (D-141): 300 to 440 px high. The parts are the same as on a big screen (their sizes: "big windows" in
+   styles.css, with --t below 1), but nothing stands above what it could stand beside: lowLayout in tablelayout.ts. Keep the
+   query in step with LOW_QUERY in scale.ts. Lower windows on a computer (521 to 760 px) have the big table, only smaller (D-174). */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   .table.game { --hand-zoom: var(--low-hand, 0.5); --bar-h: auto; --line-h: 0px; gap: calc(6px * var(--t)); }
-  .hand.dock { padding-top: calc(14px * var(--t)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1)); }
+  .table.game > .arena { max-width: none; } /* as wide as the row with the words, or these end up below your card */
+  .hand.dock { padding-top: calc(14px * var(--t) + var(--head)); min-height: calc(216px * var(--hand-zoom) + 14px * var(--t) + var(--sp-1) + var(--head)); }
 
   /* ---- top bar: always one line ---- */
   .game .topbar { gap: calc(10px * var(--t)); min-height: calc(51px * var(--t)); padding-bottom: calc(9px * var(--t)); }
@@ -31,10 +32,13 @@
   .pips { min-height: 0; }
   .arena .seat.active { box-shadow: 0 0 0 2px var(--gold), 0 0 0 4px var(--ink); }
   .arena .seat .delta { top: -20px; font-size: 16px; }
-  /* Team and whose cards somebody plays stand on one line; what has no room is cut. */
+  /* Team, whose cards somebody plays, the bid before the sword and your side bet stand on one line. The numbers are always whole; a long name is cut. */
   .arena.ring .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; }
-  .arena.ring .seat .seat-extra > .team-badge { flex: none; }
-  .arena.ring .seat .seat-extra > :is(.chaos-marker, .de-marker, .sb-marker) { min-width: 0; }
+  .arena.ring .seat .seat-extra > :is(.team-badge, .de-marker, .sb-marker) { flex: none; }
+  .arena.ring .seat .seat-extra > .chaos-marker { min-width: 0; }
+  .arena.ring .sb-marker .marker-word, .slim .arena.ring .seat :is(.marker-word, .team-word) { display: none; }
+  .slim .arena.ring .seat .seat-extra { gap: 2px; }
+  .slim .arena.ring .seat .seat-extra > :is(.team-badge, .chaos-marker, .de-marker, .sb-marker) { padding-inline: 3px; }
   .slim .arena.ring .seat.seat { grid-template-columns: minmax(0, 1fr) auto; gap: 0 4px; padding: 1px 5px 2px; }
   .slim .arena .seat .shield-frame, .slim .arena .seat .seat-tag:not(.stand-in, .boss) { display: none; }
   .slim .arena .seat .seat-name { grid-column: 1 / -1; font-size: max(13px, calc(16px * var(--t))); }
@@ -50,23 +54,29 @@
   .arena .xseat .xseat-seals .xmagician { font-size: 11px; padding: 0 4px; }
 
   /* ---- your row: turn wheel, plate, card, words ---- */
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar {
+  .table.game:not(.coach-end) > .actionbar.actionbar {
     min-height: var(--row-h); margin-bottom: 5px; padding: 0; align-content: end; pointer-events: none;
     grid-template-columns: var(--wheel-w) minmax(0, 1fr); grid-template-rows: minmax(var(--row-h), 1fr); gap: 0;
   }
   .actionbar.actionbar > .wheel-slot { grid-column: 1; grid-row: 1; align-self: center; height: calc(74px * var(--t)); overflow: hidden; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main {
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main {
     grid-column: 2; grid-row: 1; align-self: center; justify-self: start; width: fit-content; margin-left: var(--me-w); max-width: calc(100% - var(--me-w)); max-height: none;
     padding: calc(3px * var(--t)) calc(12px * var(--t)); gap: calc(3px * var(--t)) calc(14px * var(--t)); justify-content: flex-start; text-align: left; pointer-events: auto;
   }
-  .table.game.no-trick:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
+  .table.game.no-trick:not(.coach-end) > .actionbar > .action-main.action-main { margin-left: var(--me-w-bidding); max-width: calc(100% - var(--me-w-bidding)); }
   /* A panel has the whole width. It grows upwards, over the table: while it is there, no cards lie on it. */
-  .table.game:not(.coach-end, .has-duel) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
+  .table.game:not(.coach-end) > .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .action-main.action-main {
     grid-column: 1 / -1; justify-self: center; align-self: end; margin-left: 0; max-width: 100%; justify-content: center; text-align: center;
   }
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
+  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) { width: 100%; margin-bottom: 5px; }
+  .table.game:not(.coach-end) > .actionbar.actionbar:has(.xpredict) > .action-main.action-main { max-width: min(100%, max(640px, 820px * var(--t))); }
   .actionbar:has(.side-bet, .de-panel, .xpredict, .bids.many) > .wheel-slot { visibility: hidden; }
+  /* Sealed Fate: what the others have must stay in sight above the question. So the pool stands beside it, and all of it lies as low as it can. */
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { flex-flow: row wrap; align-items: center; gap: calc(3px * var(--t)) 16px; }
+  .table.game.extreme:not(.has-coach) .action-main > .xpredict { flex: 1 0 100%; }
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { grid-template-rows: auto 0 auto; min-height: 0; max-height: 100%; margin-bottom: 5px; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool-label { display: none; }
+  .extreme .action-aside { margin-top: 4px; }
   .action-main > :is(h2, .follow-note) { min-height: calc(40px * var(--t)); }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: max(16px, calc(22px * var(--t))); line-height: 1.15; }
   .follow-note, .next-trick, .actionbar .mod-hint, .action-main > .muted { font-size: max(14px, calc(17px * var(--t))); }
@@ -75,6 +85,14 @@
   .table-note { font-size: max(14px, calc(18px * var(--t))); bottom: calc(var(--row-h) + 14px); }
   .action-aside { padding: 4px 12px; }
 
+  /* ---- lessons: the Jester has the rest of the row ---- */
+  .coach { width: 100%; min-height: 0; gap: calc(6px * var(--t)) calc(14px * var(--t)); }
+  .coach-face { width: calc(66px * var(--t)); height: calc(66px * var(--t)); }
+  .prompt p.coach-say { font-size: max(15px, calc(20px * var(--t))); line-height: 1.25; padding: calc(6px * var(--t)) calc(12px * var(--t)); }
+}
+
+/* Phones and low windows alike */
+@media (min-aspect-ratio: 13/10) and (max-height: 760px) {
   /* ---- results ---- */
   .table-overlay { padding: calc(6px * var(--t)); }
   .overlay-panel { padding: calc(12px * var(--t)) calc(18px * var(--t)); gap: calc(9px * var(--t)); border-width: 3px; }
@@ -85,11 +103,51 @@
   .overlay-panel .summary :is(th, td) { padding: calc(3px * var(--t)) calc(12px * var(--t)); line-height: 1.2; }
   .many-players .overlay-panel .summary { font-size: max(13px, calc(15px * var(--t))); }
   .many-players .overlay-panel .summary :is(th, td) { padding-block: calc(1.5px * var(--t)); }
+}
 
-  /* ---- lessons: the Jester has the rest of the row ---- */
-  .coach { width: 100%; min-height: 0; gap: calc(6px * var(--t)) calc(14px * var(--t)); }
-  .coach-face { width: calc(66px * var(--t)); height: calc(66px * var(--t)); }
-  .prompt p.coach-say { font-size: max(15px, calc(20px * var(--t))); line-height: 1.25; padding: calc(6px * var(--t)) calc(12px * var(--t)); }
+/* Fights on a laptop, on full screen or not: the life bars take their room from the lines above and below them, not from the cards on the table. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 900px) {
+  .has-banner .trump-chip .trump-pic.trump-pic { margin: 0 14px 0 0; zoom: calc(0.2 * var(--t, 1)); }
+  .has-banner button.trump-chip { padding-block: 1px; }
+  .has-banner .arena { margin-top: calc(9px * var(--t, 1)); }
+  .table.game.has-banner { --wheel-h: calc(62px * var(--t, 1)); --line-h: calc(48px * var(--t, 1)); }
+}
+/* Sealed Fate on a laptop: what the others have stays in sight above the question, so the pool stands beside it. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 800px) {
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { width: min(100%, calc(1000px * var(--t, 1))); }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { flex-flow: row wrap; justify-content: center; align-items: center; gap: calc(4px * var(--t, 1)) 16px; max-width: calc(860px * var(--t, 1)); }
+  .table.game.extreme:not(.has-coach) .action-main > .xpredict { flex: 1 0 100%; }
+  .table.game.extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool { flex: 0 1 auto; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .xpool-label { display: none; }
+  .extreme .action-aside { margin-top: 4px; padding: 3px 12px; line-height: 1.2; }
+}
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 760px) {
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { --low: min(var(--words-b, 0px), 104px * var(--t)); }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { row-gap: 1px; padding-block: 2px 4px; }
+  .extreme:not(.has-coach) .actionbar:has(.xpredict) .action-main > h2 { min-height: calc(32px * var(--t)); }
+  .extreme:not(.has-coach) .xpredict { gap: calc(5px * var(--t)); padding-bottom: 2px; }
+  .table.game.extreme .action-aside { display: block; max-width: 100%; font-size: 13.5px; padding: 2px 12px; }
+  .table.game.extreme .action-aside p { display: inline; }
+  .table.game.extreme .action-aside p + p::before { content: ' '; }
+  .extreme.no-trick .xseat .xseals:has(.xseal) + .xwon { display: none; } /* nobody has won anything yet: five seals fit in one row */
+  .extreme:not(.has-coach) .actionbar .xpredict .row button { min-height: calc(40px * var(--t)); padding-block: 1px; }
+}
+
+/* Low windows on a computer: the big table made smaller (tableScale). Only what would wrap or stand out needs a word here. */
+@media (min-aspect-ratio: 13/10) and (min-height: 521px) and (max-height: 760px) {
+  .table.game.game { gap: calc(6px * var(--t)); }
+  .game .topbar { padding-bottom: calc(9px * var(--t)); }
+  /* No empty corner under it (life bars, many players): the picture is as high as its line, and the cards on the table get the rest. */
+  :is(.six-players, .many-players) .trump-chip .trump-pic { margin: 0 14px 0 0; zoom: calc(0.2 * var(--t)); }
+  :is(.six-players, .many-players) button.trump-chip { padding-block: 1px; }
+  .mod-badges { flex-wrap: nowrap; }
+  .arena .seat .seat-stats, .pips-num { font-size: max(12px, calc(14px * var(--t))); }
+  /* Team, whose cards somebody plays, the bid before the sword and your side bet stand on one line, as they do in a big window. */
+  .arena .seat .seat-extra:not(:has(.seat-hidden)) { flex-wrap: nowrap; min-width: 0; gap: 3px; }
+  .arena .seat .seat-extra > :is(.team-badge, .de-marker, .sb-marker) { flex: none; }
+  .arena .seat .seat-extra > .chaos-marker { min-width: 0; }
+  .arena .seat .seat-extra > :is(.team-badge, .chaos-marker, .de-marker, .sb-marker) { padding-inline: 3px; }
+  .arena .sb-marker .marker-word, .many-players .arena .seat :is(.team-word, .marker-word) { display: none; }
 }
 
 /* Phones on their side */
@@ -103,13 +161,15 @@
   .panel.choice { gap: 8px; padding: 10px 14px 14px; }
   .setup.boss-meet { grid-template-columns: auto minmax(0, 1fr); align-items: start; justify-items: start; gap: 6px 20px; }
   .boss-card .cardwrap { zoom: 0.8; }
+  /* Fight stays in sight below a long rule, or below how you stand on the Road. */
+  .boss-meet .setup-actions { position: sticky; bottom: 0; z-index: 5; justify-self: stretch; padding: 6px 0; background: var(--paper) var(--tex-speckle) 0 0 / 192px 192px; border-top: 3px solid var(--edge); }
   .boss-quote { justify-self: start; }
   .boss-quote::before { left: -11px; top: 14px; border: 3px solid var(--ink); border-right: none; border-top: none; }
   .boss-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
   button.boss-tile { padding: 6px 2px; }
   button.boss-tile .cardwrap { zoom: 0.5; }
 
-  body.game-screen .parchment { border-width: 8px; padding: 6px 8px 2px; }
+  body.game-screen .parchment { --in-x: 8px; --in-b: 2px; border-width: 8px; padding: 6px var(--in-x) var(--in-b); }
   .hand.dock .cardbtn.legal { transform: translateY(-6px); }
   /* The buttons beside the results, or twelve players wouldn't fit. */
   .overlay-panel { flex-direction: row; justify-content: center; align-items: center; gap: 14px; width: fit-content; max-width: 100%; padding: 6px 12px; }
@@ -121,6 +181,7 @@
   .overlay-panel:has(.chaos-cell, td.sb-cell) .overlay-foot .row { flex-direction: row; }
   .overlay-panel h2.ribbon { display: flex; flex-direction: row; align-items: baseline; gap: 12px; font-size: 20px; padding: 2px 12px 4px; }
   .overlay-panel .ribbon-sub { font-size: 15px; }
+  .overlay-panel:has(.battle-end .stars) h2.ribbon { margin-bottom: 7px; } /* its shadow lay on the stars; only here, a table of 12 players needs the height */
   /* Life bars: name, bar and number on one line. */
   .battle-bar { gap: 4px 8px; }
   .life { grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; }
@@ -132,16 +193,16 @@
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 16px; }
   .action-main > :is(h2, .follow-note) { min-height: 0; }
   .follow-note { font-size: 14px; padding-block: 1px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main { padding: 4px 9px; gap: 3px 12px; }
   .table-note { font-size: 14px; bottom: calc(var(--row-h) + 6px); }
   /* The bids share their line with the question, which stays in sight: two short lines, even over only two bids. */
   .bids-wait { width: max(100%, 108px); padding: 2px 4px 3px; font-size: 13px; line-height: 1.1; text-wrap: balance; }
   /* The bids stand beside the question, and the panel has the rest. */
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
-  .table.game:not(.has-coach, .has-duel) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
-  .table.game:not(.has-coach, .has-duel) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
+  .table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel)) { display: grid; grid-template: repeat(4, max-content) minmax(0, 1fr) / auto auto; justify-content: center; gap: 2px 18px; }
+  .table.game:not(.has-coach) .action-main:has(> :is(.side-bet, .de-panel)) > * { grid-column: 1 / -1; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet) > h2 { grid-area: 1 / 1; align-self: center; }
+  .table.game:not(.has-coach) .action-main:has(> .side-bet) > .bids { grid-area: 1 / 2; }
+  .table.game:not(.has-coach) .tight .action-main > :is(.side-bet, .de-panel) { grid-row: 5; min-height: 0; align-self: stretch; }
   .side-bet { grid-template-columns: auto minmax(0, 1fr); align-items: start; }
   .side-bet .sb-title { grid-row: 1 / span 2; font-size: 16px; padding-top: 8px; }
   .side-bet .sb-row { grid-column: 2; }
@@ -153,6 +214,7 @@
   .xpick-name { font-size: 14px; line-height: 1; }
   .xpick .xseal { min-width: 18px; height: 18px; font-size: 11px; }
   .action-aside, .actionbar .xpool-label, .seat .team-word { display: none; }
+  .slim .seat:not(.me) .seat-extra:has(.chaos-marker ~ *, .team-badge) > .chaos-marker { display: none; } /* no room for a name; whose cards you play stands on your own plate */
   .table.game:not(.no-trick) .mod-hint { display: none; } /* your plate says whose cards you play */
   .xcount { min-width: 22px; font-size: 18px; }
   .arena .xseat .xseat-seals .xmagician { font-size: 10px; padding: 0 2px; }
@@ -171,15 +233,41 @@
 /* The lowest ones, with the browser's bars still there. */
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
   .de-help { display: none; } /* under Rules it says the same */
+  .actionbar .bids:not(.many) { gap: 3px; } /* eight bids in one line: a second one lies on the boss, or on what the others bid */
+  .actionbar .bids:not(.many) button.bid { min-width: 36px; padding-inline: 0; }
+  .has-banner .arena .seat .seat-hidden-label { display: none; }
+  .has-banner .arena .seat .seat-hidden { margin-top: -3px; gap: 2px; } .has-banner .arena .seat .seat-hidden .mcard { zoom: 0.72; }
+  .has-banner .arena .seat:has(.seat-hidden) { padding-block: 1px 2px; }
+  .slim .seat:not(.me) .was, .slim .seat .seat-away { display: none; } /* a plate that is faded says it */
+  /* Sealed Fate: each colour is its seal beside the two buttons, and the others' plates are free above the question. */
+  .extreme:not(.has-coach) .xpick { gap: 6px; }
+  .extreme:not(.has-coach) .xpick-unit { display: flex; align-items: center; gap: 1px; }
+  .extreme:not(.has-coach) .xcount { min-width: 17px; text-align: center; }
+  .extreme.no-trick .xseat .xwon { display: none; } /* nobody has won anything yet */
+  .extreme.no-trick .arena .xseat .xseal { min-width: 18px; height: 18px; padding: 0 2px; font-size: 11px; }
+  .extreme:not(.has-coach) .xpick-name .suit-word { display: none; }
+  .extreme:not(.has-coach) .actionbar .xpick-ctl .sb-btn { min-width: 37px; padding-inline: 0; }
+  .table.game.extreme.no-trick:not(.apart, .has-coach) > .actionbar.actionbar:has(.xpredict) { margin-bottom: 0; }
+  .table.game.extreme:not(.has-coach) > .actionbar:has(.xpredict) > .action-main.action-main { padding-block: 2px 3px; row-gap: 1px; }
+  .extreme:not(.has-coach) .xpredict { gap: 2px; }
   .many-players .overlay-panel .summary { font-size: 12.5px; }
   .many-players .overlay-panel .summary :is(th, td) { line-height: 1.1; padding-block: 0; border-bottom-width: 1px; }
   .table.game > .actionbar.actionbar.actionbar h2 { font-size: 15px; }
-  .table.game:not(.coach-end, .has-duel) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
+  .table.game:not(.coach-end) > .actionbar > .action-main.action-main { padding-inline: 7px; column-gap: 8px; }
   .follow-note { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; padding-inline: 6px; }
   .prompt p.coach-say { font-size: 14px; line-height: 1.2; padding: 3px 9px; }
   .coach-face { width: 40px; height: 40px; }
+}
+/* The smallest phone there is (568 x 320): five colours in one line, a little lower, so that the others' seals stay in sight. */
+@media (min-aspect-ratio: 13/10) and (max-height: 350px) and (max-width: 600px) {
+  .extreme:not(.has-coach) .xpick { gap: 3px; }
+  .extreme:not(.has-coach) .xcount { min-width: 14px; }
+  .extreme:not(.has-coach) .actionbar .xpick-ctl.xpick-ctl .sb-btn { min-width: 31px; min-height: 38px; }
+  .extreme:not(.has-coach) .actionbar .xpredict .row button { min-height: 38px; padding-block: 2px; }
 }
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) and (max-width: 640px) {
   .actionbar .xpick-ctl .sb-btn { min-width: 36px; padding-inline: 2px; }
   .xpick-name { font-size: 13px; gap: 2px; }
 }
+/* The smallest phones on their side: what the points of the others are for is left out, or your own line would be below the edge (#36). */
+@media (max-height: 360px) and (orientation: landscape) { .summary tr:not(.mine) .chaos-cell small { display: none; } }

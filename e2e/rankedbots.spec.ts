@@ -32,7 +32,7 @@ async function openPage(browser: Browser, viewport: { width: number; height: num
 const autoplay = (page: Page) => page.evaluate(() => {
   setInterval(() => {
     const pick = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].find((b) => !b.disabled);
-    (pick('.duel-picks button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
+    (pick('.coin-calls button') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 200);
 });
 
@@ -62,7 +62,7 @@ for (const size of SIZES) {
     await page.waitForTimeout(1500);
     await shot('table');
 
-    // The match is made to end after its first round, with scores far apart: a tie would mean a dice duel of any length.
+    // The match is made to end after its first round, with scores far apart, so that the coin has nothing to say.
     await server.crash();
     const saved = JSON.parse(readFileSync(server.roomsFile, 'utf8'));
     saved.rooms[0].game.config.rounds = 1;
@@ -84,8 +84,8 @@ for (const size of SIZES) {
     // On the page: the match is in the history with its bots, and nobody but Ana is on the ladder.
     await page.getByRole('button', { name: 'Leave', exact: true }).click();
     await expect(page.locator('.rating-chart figcaption')).toHaveText(/^Last match: \d(st|nd|rd|th) of 4 \(3 bots\), /);
-    await expect(page.locator('.ladder tbody tr')).toHaveCount(1);
-    await expect(page.locator('.ladder tbody')).toContainText('Ana (you)');
+    await expect(page.locator('.rank-list tbody tr')).toHaveCount(1);
+    await expect(page.locator('.rank-list tbody')).toContainText('Ana (you)');
     await shot('page');
     await fits();
   });

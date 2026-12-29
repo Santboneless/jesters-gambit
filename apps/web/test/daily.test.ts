@@ -6,15 +6,14 @@ import { YOU, dayLabel, dayToPlay, localDay, newDaily, nextStep, readDays, resul
 import type { Daily, SavedDay } from '../src/daily.ts';
 
 const DAY = '2026-12-24';
-/** With the simple player below, this day ends in a dice duel between you and a bot. */
+/** With the simple player below, this day ends in a coin toss between you and a bot. */
 const TIE = '2027-02-04';
 
-/** A simple player: a fair share of the tricks, the first card allowed, the lowest number left for the die. */
+/** A simple player: a fair share of the tricks, the first card allowed, always the crown. */
 function play(d: Daily): Daily {
   const v = getPlayerView(d.game, YOU);
-  const taken = Object.values(v.duel?.guesses ?? {});
   const r = yourMove(d, v.phase === 'bidding' ? { type: 'bid', bid: Math.round(v.handSize / 4) }
-    : v.phase === 'duel' ? { type: 'duelGuess', guess: taken.includes(1) ? (taken.includes(2) ? (taken.includes(3) ? 4 : 3) : 2) : 1 }
+    : v.phase === 'duel' ? { type: 'callCoin', side: 'crown' }
     : { type: 'play', cardId: v.legalCardIds[0]! });
   assert.ok(r.ok);
   return r.daily;
@@ -45,13 +44,13 @@ describe('the same game for everybody', () => {
     );
   });
 
-  test('the same date and the same moves: the same game to the last card, and never the dice of the browser', () => {
+  test('the same date and the same moves: the same game to the last card, and never the chance of the browser', () => {
     const random = Math.random;
     Math.random = () => assert.fail('Math.random was used');
     try {
       assert.deepEqual(tables(DAY).at(-1), end);
       const duel = tables(TIE);
-      assert.ok(duel.at(-1)!.game.duel?.players.includes(YOU), 'this day no longer ends in a dice duel with you: pick another one');
+      assert.ok(duel.at(-1)!.game.duel?.players.includes(YOU), 'this day no longer ends in a coin toss with you: pick another one');
       assert.deepEqual(tables(TIE).at(-1), duel.at(-1));
     } finally {
       Math.random = random;
@@ -173,6 +172,9 @@ describe('which day it is', () => {
   test('midnight in the middle of a game: it is finished first', () => {
     assert.equal(dayToPlay({}, '2026-12-25'), '2026-12-25');
     assert.equal(dayToPlay({ [DAY]: started }, '2026-12-25'), DAY);
+    // The new one was only looked at (#32); with a move it is the one.
+    assert.equal(dayToPlay({ [DAY]: started, '2026-12-25': { moves: [], steps: 2 } }, '2026-12-25'), DAY);
+    assert.equal(dayToPlay({ [DAY]: started, '2026-12-25': started }, '2026-12-25'), '2026-12-25');
     assert.equal(dayToPlay({ [DAY]: done }, '2026-12-25'), '2026-12-25');
     // Only looked at, or older than yesterday: today's deal.
     assert.equal(dayToPlay({ [DAY]: { moves: [], steps: 2 } }, '2026-12-25'), '2026-12-25');

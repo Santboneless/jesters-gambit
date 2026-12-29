@@ -1,6 +1,6 @@
 // The in-game screen layout shared by the classic table (table.tsx) and Sealed Fate (extreme.tsx):
 //
-// Low, wide windows (small laptops, phones on their side) have the same four, laid out flatter: lowLayout, low.css (D-141).
+// Phones on their side have the same four, laid out flatter: lowLayout, low.css (D-141). Low windows on a computer show the big table smaller (D-174).
 //
 //   top bar     round · trump chip · bid meter · mode badges · scoreboard, sound, Rules, Menu
 //   arena       the table: everybody at its edge with their card in front of them (big rounds on phones: a strip of seat chips)
@@ -9,8 +9,10 @@
 //
 // The whole screen is one viewport (no page scroll); see docs/DESIGN.md for the grid and the maths.
 import { Tip } from './ruletips.tsx';
+import { useTipState } from './tipstate.ts';
 import type { Badge } from './ruletips.tsx';
 import { useKeys } from './keys.ts';
+import { leaveBehind, useFromHand } from './feel.ts';
 import { rectOf } from './rect.ts';
 import { LOW_QUERY, lowText, tableScale, textScale } from './scale.ts';
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -23,6 +25,7 @@ import { BOT_ICON } from './art/data.ts';
 import { LivingCard } from './art/LivingCard.tsx';
 import { setMusicScene } from './fx/audio.ts';
 import { PixelCard, cardName } from './art/PixelCard.tsx';
+import { reducedMotion } from './art/motion.ts';
 
 /** Marks the page as a game screen (full viewport, no page scroll) while a table is mounted. */
 export function useGameScreen(): void {
@@ -99,17 +102,17 @@ export type Seating = {
   table: Ellipse | null;
   /** For the table's element: where the words go, and the plates' size on phones. */
   vars?: CSSProperties;
-  /** Low windows with many players: narrow plates without the shield. */
+  /** Phones on their side with many players: narrow plates without the shield. */
   slim?: boolean;
-  /** Low windows: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
+  /** Small tables: the cards need the turn wheel's room (class `wheel-away`); plates and prompt say whose turn it is. */
   wheelAway?: boolean;
 };
 /**
  * Who sits where, measured from the arena; it changes only with the window and the number of players.
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
- * `low`: the flat layout for low windows; `talk` when somebody speaks there (lessons).
+ * `low`: the flat layout for phones on their side; `talk` when somebody speaks there (lessons).
  */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number }): Seating {
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number; /** Sealed Fate: the question is high, and what the others have must stay in sight above it. */ high?: boolean }): Seating {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;
@@ -134,9 +137,9 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     return () => ro.disconnect();
   }, [arena, spots.size, compact, apart, low]);
   // Worked out once for a window and a number of players, not for every card.
-  const { w: plateW, h: plateH, phone } = plate;
+  const { w: plateW, h: plateH, phone, high = false } = plate;
   const n = spots.size;
-  const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone }) : null), [n, box, compact, low, plateW, plateH, phone]);
+  const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone, high }) : null), [n, box, compact, low, plateW, plateH, phone, high]);
   if (!l) return { places: null, cards: null, table: null };
   const ids = [...spots].sort((a, b) => a[1].k - b[1].k).map(([id]) => id);
   const of = (places: Place[] | null) => places && new Map(ids.map((id, i) => [id, places[i]!]));
@@ -145,17 +148,19 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
 /** Cards smaller than this are hard to read: then the turn wheel goes. */
 const SMALLEST = 0.24;
 type Box = { w: number; h: number; below: number; /** The height kept for the words, with the turn wheel. */ words: number; /** The turn wheel's part of it. */ wheel: number; /** The strip of chips. */ chips: number; s: number };
-function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean } {
+function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number; high: boolean }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean } {
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (low) {
     // The plates' text has a least size, so they can't get lower than two lines of it.
-    const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(48, plate.h * s) }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk');
+    const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(48, plate.h * s) }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk', plate.high);
     const px = (v: number) => `${v.toFixed(1)}px`;
     return { places: l.places, cards: l.places, table: l.table, slim: l.slim, vars: vars(l.words, { '--words-w': '100%', '--words-wide': '100%', '--plate-me': px(l.row.plate), '--plate-w': px(l.plate.w), '--plate-h': px(l.plate.h), '--row-h': px(l.row.h), '--wheel-w': px(l.row.wheel), '--me-w': px(l.row.me), '--me-w-bidding': px(l.row.meBidding) }) };
   }
   if (!compact) {
     const t = textScale(s);
-    const lay = (high: number) => ringLayout(n, w, h, below, { w: (w < NARROW ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t }, s, high ? { w: (w < NARROW ? 520 : 640) * t, h: high } : null);
+    // A low window is a big one made smaller, not a narrow one. The notes on a plate (a third line: from 70 px) are the smallest words there are and don't shrink any more.
+    const narrow = w / Math.min(1, s) < NARROW;
+    const lay = (high: number) => ringLayout(n, w, h, below, { w: (narrow ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t + (plate.h > 70 ? Math.max(0, 1 - t) * 16 : 0) }, s, high ? { w: (narrow ? 520 : 640) * t, h: high } : null);
     let l = lay(words);
     const wheelAway = words > 0 && l.zoom < SMALLEST * s;
     if (wheelAway) l = lay(words - wheel);
@@ -291,7 +296,7 @@ export function useActiveChipInView(strip: RefObject<HTMLElement | null>, active
     let left = (chips[i - 1] ?? chip).offsetLeft - pad;
     if (chip.offsetLeft + chip.offsetWidth - left > el.clientWidth) left = chip.offsetLeft - pad;
     left = Math.min(left, el.scrollWidth - el.clientWidth);
-    el.scrollTo({ left, behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
+    el.scrollTo({ left, behavior: reducedMotion() ? 'auto' : 'smooth' });
   }, [strip, activeId]);
 }
 
@@ -372,39 +377,32 @@ function ModeBadges({ badges }: { badges: readonly Badge[] }) {
  * Trump at the top left: a small picture of the turned-up card and the name of its colour (D-083). Hover, focus or tap shows the whole card and why
  * it is trump.
  */
-export function TrumpChip({ suit, card, label, why, roundKey }: {
+export function TrumpChip({ suit, card, said = false, label, why, roundKey }: {
   suit: Suit | null;
   card: Card | null;
+  /** Somebody said the colour, whatever the card was: then the card would only mislead. */
+  said?: boolean;
   /** Shown instead of a suit name, e.g. "No trump". */
   label?: string;
   why?: string | null;
   roundKey: string | number;
 }) {
-  const [open, setOpen] = useState(false);
   const ref = useRef<HTMLSpanElement>(null);
-  useEffect(() => {
-    if (!open) return;
-    const away = (e: PointerEvent) => {
-      if (!ref.current?.contains(e.target as Node)) setOpen(false);
-    };
-    document.addEventListener('pointerdown', away);
-    return () => document.removeEventListener('pointerdown', away);
-  }, [open]);
-  useKeys({ Escape: () => setOpen(false) }, { on: open });
-  useEffect(() => setOpen(false), [roundKey]);
+  const { open, close, toggle, chip } = useTipState((n) => !!ref.current?.contains(n));
+  useEffect(close, [roundKey]); // eslint-disable-line react-hooks/exhaustive-deps
   const name = suit ? SUIT_NAME[suit] : (label ?? 'No trump');
   return (
-    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref}>
-      <button className="trump-chip" aria-expanded={open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
-        style={suit ? suitVars(suit) : undefined} onClick={() => setOpen(!open)}>
+    <span className={`trump-chip-wrap ${open ? 'open' : ''}`} ref={ref} {...chip}>
+      <button className="trump-chip" aria-expanded={!!open} aria-label={`Trump: ${name}. ${card ? 'Show the trump card' : 'Details'}`}
+        style={suit ? suitVars(suit) : undefined} onClick={toggle}>
         <span className="trump-chip-label" aria-hidden="true">Trump</span>
-        {card ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
+        {card && !said ? <span className="cardwrap trump-pic" key={`${roundKey}-${card.id}`} aria-hidden="true"><PixelCard card={card} /></span> : !suit && <span className="mcard none" aria-hidden="true">–</span>}
         {suit && <SuitIcon suit={suit} size={18} />}
         <span className="trump-name">{name}</span>
       </button>
       <span className="trump-pop" role="tooltip">
         {card ? (
-          <span className="cardwrap trump-card" title={cardName(card)}><PixelCard card={card} /></span>
+          <span className="cardwrap trump-card" role="img" aria-label={cardName(card)} title={cardName(card)}><PixelCard card={card} /></span>
         ) : (
           <span className="trump-empty">No card</span>
         )}
@@ -436,10 +434,10 @@ export function BotBadge({ tag }: { tag: string }) {
 
 /**
  * Bid and tricks as pips: ● won (toward the bid), ○ still needed, ✕ won beyond the bid.
- * More than six: "won/bid" as text. Screen readers get "bid 2 · won 1".
+ * More than six: "won/bid" as text. Screen readers get "bid 2, won 1".
  */
 export function BidPips({ bid, won }: { bid: number | null; won: number }) {
-  const text = <span className="sr-only">bid {bid ?? '-'} · won {won}</span>;
+  const text = <span className="sr-only">{bid === null ? 'no bid yet' : `bid ${bid}`}, won {won}</span>;
   if (bid === null) {
     return <span className="pips">{text}<span className="pips-wait" aria-hidden="true">{won ? `won ${won}` : 'bidding…'}</span></span>;
   }
@@ -510,18 +508,25 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
             } as CSSProperties)
           : ({ '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties);
         return (
-          <figure key={pc.card.id} data-card={pc.card.id} data-by={pc.playerId} className={`${winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} ${mine ? 'mine' : ''}`} style={style}>
+          <Played key={pc.card.id} pc={pc} mine={mine} look={winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} style={style}>
             <span className="card-shadow" aria-hidden="true" />
-            <span className="cardwrap">
+            <span className="cardwrap" role="img" aria-label={`${cardName(pc.card)}${best === pc.card.id ? ', winning' : ''}`}>
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />
             </span>
             <figcaption>{nameOf(pc.playerId)}</figcaption>
-          </figure>
+          </Played>
         );
       })}
       {best && <WinningTag card={best} count={cards.length} final={winner !== null && cards.find((c) => c.card.id === best)?.playerId === winner} />}
     </div>
   );
+}
+
+/** A card on the table. Yours comes from where it lay in your hand (feel.ts). */
+function Played({ pc, mine, look, style, children }: { pc: PlayedCard; mine: boolean; look: string; style: CSSProperties; children: ReactNode }) {
+  const ref = useRef<HTMLElement>(null);
+  const from = useFromHand(ref, pc.card.id, mine);
+  return <figure ref={ref} data-card={pc.card.id} data-by={pc.playerId} className={`${look} ${mine ? 'mine' : ''} ${from ? 'from-hand' : ''}`} style={{ ...style, ...from }}>{children}</figure>;
 }
 
 /** How long after card number `count` was played the table shows that it is ahead: it has landed and struck. */
@@ -587,8 +592,14 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
  * the arena. What there is to read scrolls when the window is too low for it; the buttons (`foot`) stay in sight (D-127).
  * `whole`: over the action bar and the empty hand as well (nothing to do there at the end of a round).
  */
-export function TableOverlay({ children, foot, label, whole }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean }) {
+/** `under`: something lies over it, and it can't be used meanwhile. */
+export function TableOverlay({ children, foot, label, whole, under = false }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean; under?: boolean }) {
   const body = useRef<HTMLDivElement>(null);
+  const all = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = all.current;
+    return () => leaveBehind(el, [{ el: '.overlay-panel', frames: [{}, { transform: 'translateY(26px) scale(0.96)', opacity: 0 }] }], 170);
+  }, []);
   useLayoutEffect(() => {
     const el = body.current;
     if (!el) return;
@@ -600,7 +611,7 @@ export function TableOverlay({ children, foot, label, whole }: { children: React
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={`table-overlay ${whole ? 'whole' : ''}`}>
+    <div className={`table-overlay ${whole ? 'whole' : ''}`} ref={all} inert={under}>
       <section className="overlay-panel" aria-label={label}>
         <div className="overlay-body" ref={body} onScroll={(e) => moreHints(e.currentTarget)}>{children}</div>
         {foot && <div className="overlay-foot">{foot}</div>}

@@ -18,7 +18,7 @@ static class Parity {
             Join(g.Hidden.Select(h => Join(h.Select(c => c.Id).Order(StringComparer.Ordinal), " ")), "/"), Join(g.SideBets.Select(x => x is { } y ? $"{y.Target}:{y.Tricks}" : "-")),
             Join(Enumerable.Range(0, g.Seats).Select(i => g.HandFrom is { } h ? $"{h[i]}" : "-")), g.Phase == Phase.AdjustBids ? Join(g.Changes.Select(c => $"{c.By}>{c.Target}:{c.Delta}"), " ") : "",
             last is null ? "-" : Join<string>([$"{last.Round}", Join(last.Bids), Join(last.Won), Join(last.Delta), Join(last.Totals), Join(Enumerable.Range(0, g.Seats).Select(i => last.SideBets?[i] is { } x ? $"{x.Points}" : "-"))], ";"),
-            g.Duel is { } d ? Join<string>([Join(d.Guesses.Select(Opt)), Join(d.Order, " "), Join(d.Rolls.Select(r => r.Result), " ")], ";") : "-",
+            g.Duel is { } d ? Join<string>([Join(d.Callers, " "), Join(d.Others, " "), Join(d.Tosses.Select(t => $"{(int)t.Call}{(int)t.Result}{t.Left.Length}"), " ")], ";") : "-",
             v is null ? "-" : Join(v.Legal, " "), v is null ? "-" : Join(v.PlayBids.Select(Opt)), Opt(g.Winner),
             b is null ? "-" : Join<string>([$"{b.YourLife}", $"{b.BossLife}", b.Won is { } won ? won ? "1" : "0" : "-", b.Draw ? "1" : "0", b.Risen ? "1" : "0", $"{b.Stars}", Join(b.Blows.Select(x => $"{x.ToBoss}.{x.ToYou}.{x.Healed}"), " ")], ";"),
         ], "|");
@@ -31,13 +31,13 @@ static class Parity {
         return s;
     }
     static string Code(Move m) => m switch {
-        Move.ChooseTrump x => $"t{(int)x.Suit}", Move.Bid x => $"b{x.Tricks}{(x.Side is { } s ? $":{s.Target}:{s.Tricks}" : "")}", Move.Play x => $"p{x.Card}", Move.Guess x => $"g{x.Number}",
+        Move.ChooseTrump x => $"t{(int)x.Suit}", Move.Bid x => $"b{x.Tricks}{(x.Side is { } s ? $":{s.Target}:{s.Tricks}" : "")}", Move.Play x => $"p{x.Card}", Move.Call x => $"c{(int)x.Side}",
         Move.Adjust x => $"a{x.Target}:{x.Delta}", _ => "s",
     };
     internal static Move Decode(string c) {
         int[] n = [.. c[0] == 'p' || c.Length == 1 ? [] : c[1..].Split(':').Select(int.Parse)];
         return c[0] switch {
-            't' => new Move.ChooseTrump((Suit)n[0]), 'b' => new Move.Bid(n[0], n.Length > 1 ? new(n[1], n[2]) : null), 'p' => new Move.Play(Card.Parse(c[1..])), 'g' => new Move.Guess(n[0]), 'a' => new Move.Adjust(n[0], n[1]), _ => new Move.SkipAdjust(),
+            't' => new Move.ChooseTrump((Suit)n[0]), 'b' => new Move.Bid(n[0], n.Length > 1 ? new(n[1], n[2]) : null), 'p' => new Move.Play(Card.Parse(c[1..])), 'c' => new Move.Call((CoinSide)n[0]), 'a' => new Move.Adjust(n[0], n[1]), _ => new Move.SkipAdjust(),
         };
     }
 
@@ -89,9 +89,9 @@ static class Parity {
             uint seed = g.Seed;
             int me = Math.Max(0, Array.FindIndex(g.Players, p => p.Id == Battle.You));
             var stats = new Stats();
-            bool diced = false;
+            bool drawn = false;
             for (int step = 0; ; step++) {
-                var battle = boss is null ? null : new Battle(boss, g.Players, g.History, diced ? g.Duel?.Winner : null);
+                var battle = boss is null ? null : new Battle(boss, g.Players, g.History, drawn ? g.Duel?.Winner : null);
                 bool? won = boss is null ? g.Phase == Phase.GameOver ? g.Winner == me : null : battle!.Won;
                 stats = stats.Count(new("g", boss is null ? Opponents.Bots : Opponents.Bosses, me, g.Players[me].Id, g.Config.Mods, g.History, won));
                 var text = Describe(g, battle);
@@ -99,7 +99,7 @@ static class Parity {
                 if (views.TryGetValue((x.i, step), out var sent) && OnlineTests.Differs(g, sent) is { } other) lock (wrong) wrong.Add($"game {x.i}, step {step}, sent by the server: {other}");
                 if (++at == w.Length - 1) { if (Hash(stats.Text()) != w[at]) lock (wrong) wrong.Add($"game {x.i}: other statistics\n  {stats.Text()}"); break; }
                 var code = w[at++];
-                if (code == "d") { diced = true; g = Battle.Dice(g); continue; }
+                if (code == "d") { drawn = true; g = Battle.Toss(g); continue; }
                 if (code == "n") { g = boss is null ? g.Apply(-1, new Move.Next()) : Battle.Next(boss, g); continue; }
                 int turn = g.Turn!.Value;
                 var (level, persona) = bot(turn);

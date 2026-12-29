@@ -18,7 +18,7 @@ public sealed unsafe partial class Draw {
     readonly int[] scratch = new int[256 * 256];
 
     /// <summary>Sorcerers are all the same picture, and Jesters too. Every theme has its own.</summary>
-    static (int Kind, Suit Suit) Look(Card c) => c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
+    static (int Kind, Suit Suit) Look(Card c) => c.IsCrown ? (Mine(-4), c.Suit) : c.IsNumber ? (Mine(c.Rank), c.Suit) : (Mine(c.Kind == Kind.Wizard ? -1 : -2), 0);
     const int PerTheme = 100;
     static int Mine(int kind) => kind + PerTheme * Art.On.Index;
     /// <summary>Draws cards as another theme has them.</summary>
@@ -41,7 +41,11 @@ public sealed unsafe partial class Draw {
     // ---- faces ----------------------------------------------------------------------------------------
     /// <summary>The whole face, painted once for each size: half, 1, 2 or 3 times. `empty`: its character is out.</summary>
     Picture FaceOf(Card c, bool empty, float pixels) => Made(Look(c), empty, pixels, () => Paint(c, empty));
-    Picture BackOf(float pixels) => Made((-3 + PerTheme * Art.Worn.Index, 0), false, pixels, PaintBack);
+    Picture BackOf(float pixels) => Made(((OwnBack is { } own ? -10 - Array.FindIndex(Honours.Backs, b => b.Id == own) : -3) + PerTheme * Art.Worn.Index, 0), false, pixels, PaintBack);
+    /// <summary>The card back this player has earned and chosen (Honours.cs); null: the theme's own.</summary>
+    public string? OwnBack;
+    /// <summary>A card with this back, whatever is chosen.</summary>
+    public void BackAs(string? back, float cx, float cy, float z, double a = 1, float drop = 6) { var was = OwnBack; OwnBack = back; Back(cx, cy, z, a: a, drop: drop); OwnBack = was; }
     Picture Made((int, Suit) look, bool empty, float pixels, Action paint) {
         int level = pixels <= 84 ? 0 : pixels <= 172 ? 1 : pixels <= 340 ? 2 : 3;
         var key = (look.Item1, look.Item2, empty, level);
@@ -103,14 +107,14 @@ public sealed unsafe partial class Draw {
     }
     readonly Dictionary<(int, Suit), Picture> portraits = [];
     /// <summary>A character's face, cut out of its card (portraits.ts).</summary>
-    public void Portrait(Card c, Box b) {
+    public void Portrait(Card c, Box b, Color? tone = null) {
         if (!portraits.TryGetValue(Look(c), out var face)) {
             var (all, (x0, y0), (w, h)) = (Scene(c, false), Art.FaceOf(c), Art.FaceSize);
             var px = new int[w * h];
             for (int y = 0; y < h; y++) Array.Copy(all.Px, (y0 + y) * all.W + x0, px, y * w, w);
             portraits[Look(c)] = face = Texture(new(w, h, px));
         }
-        Put(face, b);
+        Put(face, b, 1, tone);
     }
     void Paint(Card c, bool empty) {
         var fig = Art.Of(c);
@@ -121,9 +125,9 @@ public sealed unsafe partial class Draw {
         Outline();
         Fill(4, 4, 150, 216, s.Main);
         Put(scene, new(Edge7, Edge7, 144, 210));
-        bool metal = c.IsNumber && c.Rank >= 14;
+        bool metal = c.IsNumber && c.Rank >= 14; // (the Crown in all colours, like the highest)
         if (metal) {
-            Metal(c.Rank);
+            Metal(c.IsCrown ? 30 : c.Rank);
             Fill(9, 192, 140, 23, s.Main); Fill(9, 195, 140, 20, deep);
         } else { Fill(4, 192, 150, 28, s.Main); Fill(4, 195, 150, 25, deep); }
         var name = fig.Name.ToUpperInvariant();
@@ -131,7 +135,7 @@ public sealed unsafe partial class Draw {
         // The pennant with the number and the suit.
         Fill(11, 0, 3, 77, s.Light); Fill(14, 0, 30, 77, s.Main); Fill(44, 0, 7, 77, s.Dark);
         for (int i = 0; i < 11; i++) { float cut = 40f * (11 - i) / 22; Fill(11, 77 + 10 - i, cut, 1, s.Main); Fill(51 - cut, 77 + 10 - i, cut, 1, s.Dark); }
-        Outlined(c.IsNumber ? c.Rank.ToString() : wizard ? "Z" : "N", 31, c.IsNumber ? 25 : 28, c.IsNumber ? 34 : 40, "#fff8e6", deep, 2);
+        if (c.IsCrown) Put("icon/crown", new(16, 11, 30, 30f * Pic("icon/crown").H / Pic("icon/crown").W)); else Outlined(c.IsNumber ? c.Rank.ToString() : wizard ? "Z" : "N", 31, c.IsNumber ? 25 : 28, c.IsNumber ? 34 : 40, "#fff8e6", deep, 2);
         if (c.IsNumber) {
             var icon = $"suit/{SuitIds[(int)c.Suit]}";
             foreach (var (dx, dy) in ((int, int)[])[(1, 1), (0, 1), (1, 0)]) Put(icon, new(19 + dx, 45 + dy, 24, 24), 1, deep.Mix(Ink, .3));
@@ -157,6 +161,7 @@ public sealed unsafe partial class Draw {
         for (int y = 9; y < 215; y++) { Dot(4, y, 5, 1); Dot(149, y, 5, 1); }
     }
     void PaintBack() {
+        if (OwnBack is { } own) { Put(Honours.BackPicture(own), new(0, 0, CardW, CardH)); return; }
         Outline();
         Fill(4, 4, 150, 216, Gold); Fill(8, 8, 142, 208, Ink);
         var (fill, tile, middle) = Art.Worn.Skin.Back;

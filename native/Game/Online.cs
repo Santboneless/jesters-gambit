@@ -170,7 +170,7 @@ public sealed class Net(App app) {
             case Said.Queue: NotLooking(); break;
             case Said.Lost: stale = true; Upsets++; break;
             case Said.GameIs g: Shown(g); break;
-            case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); break;
+            case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); Honour(end); break;
             case Said.Left: app.Save[SessionKey] = null; Forget(); AskRanking(); break;
             case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
             case Said.Refused r: Upsets++; if (Others is null) looking = null; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
@@ -193,7 +193,10 @@ public sealed class Net(App app) {
         counter.Against = Against;
         counter.BotRounds = next.BotRounds;
         counter.Look(g, next.You, g.Phase == Phase.GameOver ? g.Winner == next.You : null);
+        Honour(next);
     }
+    /// <summary>The achievements (Honours.cs), for the same reason here.</summary>
+    void Honour(Said.GameIs at) => Honours.Look(app, new TableSeen(at.Id!, Against, new(at.Game!, at.You)) { BotRounds = at.BotRounds, Bots = [.. Room?.Players.Select(p => p.Bot).OfType<Level>() ?? []] });
     /// <summary>Which page this is: another one is shown when it changes. Null: the server hasn't told everything yet.</summary>
     object? Place() => Room is null || Me is null ? ranked ? "ranked" : "home" : !Room.InGame ? "room" : Game is null ? null : Game.Extreme ? "room" : ("table", Game.Id);
     /// <summary>The page where you are; also the way back from How to play.</summary>
@@ -222,6 +225,7 @@ public sealed class Net(App app) {
 
 /// <summary>A page of these: they show what went wrong at the same place.</summary>
 public abstract class OnlinePage(App app) : Page(app) {
+    protected override void Again() => App.Net.Show(); // the room may be another one meanwhile
     protected readonly Net Net = app.Net;
     protected void Wrong(float y) { if (Net.Error is { } e) D.Text(e, X, y, D.Fit(e, Wide, 19), Crimson); }
 }
@@ -302,8 +306,10 @@ public sealed class Lobby : OnlinePage {
     double askedAt, copiedAt = -1e9;
     int upsets;
     bool more, copied, leaving;
+    /// <summary>"Remove Ben?" is on the screen.</summary>
+    RoomPlayer? removing;
 
-    public Lobby(App app) : base(app) { sheet = new(app, o); name = was = Net.Mine?.Name ?? ""; }
+    public Lobby(App app) : base(app) { sheet = new(app, o, app.Net.Show); name = was = Net.Mine?.Name ?? ""; }
 
     /// <summary>For the test robot: what is shown is what the server has.</summary>
     public bool Agrees => asked is null && Net.Room is { } room && o.Rules(room.Rules) == room.Rules;
@@ -381,6 +387,8 @@ public sealed class Lobby : OnlinePage {
         if (Ui.Button("leave", new(at + 164, Bottom - 44, 150, 44), "Leave room", Desktop.Look.Paper) || Ui.Pressed(Key.Esc)) leaving = true;
         Ui.First(!me.Ready ? "ready" : host ? "start" : "copy", atOnce: false);
         if (more) more = sheet.Show();
+        if (removing is { } gone && (!host || room.Players.All(p => p.Id != gone.Id))) removing = null; // they have left by themselves
+        if (removing is { } out_) using (Ui.Layer()) App.Ask($"Remove {out_.Name} from the room?", "They can come back with the invite link.", "Remove", 'r', () => { Net.Send(Wire.Remove(out_.Id)); removing = null; }, () => removing = null, "Keep");
         if (leaving) using (Ui.Layer()) App.Ask("Leave the room?", host && room.Players.Any(p => p.Bot is null && p.Id != me.Id) ? "Someone else becomes the host. You can come back with the code." : "You can come back with the code as long as somebody is here.", "Leave", 'l', Net.Leave, () => leaving = false, "Stay");
     }
     void Ask(RoomRules rules) { if (Net.Send(Wire.Rules(rules))) (asked, askedAt) = (rules, Ui.Now); else seen = null; }
@@ -396,6 +404,9 @@ public sealed class Lobby : OnlinePage {
             Ui.Round(X + 9, cy, 4.5f, p.Connected ? "#5aa845" : "#b9ab8a");
             if (p.Bot is not null && me.Host) {
                 if (Ui.Button($"remove:{p.Id}", new(end - 74, cy - row / 2 + 1, 74, row - 3), "Remove", Desktop.Look.Paper, size: size - 3)) Net.Send(Wire.RemoveBot(p.Id));
+                end -= 84;
+            } else if (p.Bot is null && me.Host && p.Id != me.Id) {
+                if (Ui.Button($"out:{p.Id}", new(end - 74, cy - row / 2 + 1, 74, row - 3), "Remove", Desktop.Look.Paper, size: size - 3)) removing = p;
                 end -= 84;
             }
             var (tag, colour) = p.NameTaken ? ("same name", Crimson) : p.Bot is { } level ? ($"{level.ToString().ToLowerInvariant()} bot", Muted) : p.Ready ? ("ready", Green) : ("not ready", Muted);

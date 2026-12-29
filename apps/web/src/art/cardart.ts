@@ -1,5 +1,6 @@
 // The pictures on the cards (D-061): decodes the generated grids (cards.ts), colours them for a suit and
 // paints them on small canvases, so a card in the page is one image instead of thousands of SVG shapes.
+import { CROWN } from '@wizard/game-engine';
 import type { BossId, Card } from '@wizard/game-engine';
 import { mix, suitColours } from './Pixel.tsx';
 import { FIG, SCENE } from './cards.ts';
@@ -33,7 +34,8 @@ const NO_SUIT = { main: '#7a55b0', dark: '#3a2566', light: '#cfb3f3', tint: '#e6
  * ("clockwork:7"). A card that a look has no picture of yet is the old kingdom's. Moves, effects and sounds go by it too.
  */
 export function artKey(card: Card, look: LookId = activeLook()): string {
-  const id = card.kind === 'number' ? String(card.rank) : card.kind;
+  // The Crown (the Road, D-157) is a trump with a number of its own, and looks like nothing but itself.
+  const id = card.id === CROWN ? CROWN : card.kind === 'number' ? String(card.rank) : card.kind;
   // A boss without a costume in this look comes as itself, from the old kingdom.
   if (card.id.startsWith('boss-') && !PACKS[look]?.bosses?.[card.id.slice(5) as BossId]) return id;
   return look !== 'medieval' && PACKS[look]?.cards[id] ? `${look}:${id}` : id;

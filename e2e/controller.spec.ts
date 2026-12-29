@@ -106,22 +106,25 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await press(page, 'bottom');
   await axis(page, 0, 0.9); // the stick does the same as the D-pad
   await axis(page, 0, 0);
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await press(page, 'dright');
   await expect(page.getByRole('button', { name: 'Set up a game' })).toBeFocused();
   await press(page, 'bottom');
 
   // The setup: a list changes with left and right, a field to type in holds nobody, a circle is ticked.
   const start = page.getByRole('button', { name: /^Start: you vs/ });
   await expect(start).toBeFocused();
+  // (The list stands beside the name now, not below it: up goes to the name, and right from there to the list, D-172.)
   const bots = page.getByLabel('Opponents');
-  for (let i = 0; i < 12 && !(await bots.evaluate((e) => e === document.activeElement)); i++) await press(page, 'up');
+  const name = page.getByLabel('Your name');
+  for (let i = 0; i < 12 && !(await name.evaluate((e) => e === document.activeElement)); i++) await press(page, 'up');
+  await expect(name).toBeFocused();
+  await press(page, 'dright'); // out of the field, not through its letters
   await expect(bots).toBeFocused();
   await press(page, 'dleft');
   await expect(bots).toHaveValue('2');
   await press(page, 'up');
-  await expect(page.getByLabel('Your name')).toBeFocused();
-  await press(page, 'dright'); // out of the field, not through its letters
-  await expect(page.getByLabel('Your name')).not.toBeFocused();
-  await bots.focus();
+  await expect(bots).toBeFocused();
   await press(page, 'down');
   await press(page, 'bottom');
   await expect(page.getByRole('radio').first()).toBeChecked();
@@ -168,7 +171,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await press(page, 'right');
   await expect(page.locator('.tip-pop')).toHaveCount(0);
   await press(page, 'select');
-  await expect(dialog.getByRole('heading', { name: 'Controller' })).toBeVisible();
+  await expect(dialog.getByRole('tab', { name: 'Controller' })).toHaveAttribute('aria-selected', 'true'); // a page of Settings (D-170)
   await press(page, 'start');
   await expect(dialog).toHaveCount(0);
 
@@ -188,7 +191,7 @@ test('controller alone: from the title page through the setup, a bid and a card 
   await expect(solo).toBeFocused();
 });
 
-test('controller: hints and the frame only while it is used; without one nobody is asked', async ({ browser }) => {
+test('controller: hints and the frame only while it is used; without one nobody is asked', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(`${server.url}/#free`);
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
@@ -288,7 +291,7 @@ test('controller: who plays the music in the Clockwork Court (D-125)', async ({ 
   await expect(page.locator('.sound-panel')).toHaveCount(0);
 });
 
-test('controller: options, numbers, sound and the long page of rules', async ({ browser }) => {
+test('controller: options, numbers, sound and the long page of How to play', async ({ browser }) => {
   const page = await openPage(browser, { viewport: { width: 390, height: 844 } });
   await page.goto(`${server.url}/#free`);
   await wake(page);
@@ -348,4 +351,53 @@ test('controller: options, numbers, sound and the long page of rules', async ({ 
   expect(await page.evaluate(() => scrollY)).toBeGreaterThan(was + 1500);
   await press(page, 'right');
   await expect(page.getByRole('button', { name: /^Start: you vs/ })).toBeVisible();
+});
+
+test('controller: the Road, from the solo page over a keepsake to the first bid (D-157)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('heading', { name: 'The Road' })).toBeVisible();
+  await press(page, 'right');
+  await expect(page.getByRole('region', { name: 'The Road' })).toBeVisible();
+  await page.getByRole('button', { name: 'Set out' }).focus();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Set out' })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.locator('.offer').first()).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.locator('.offer').nth(1)).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: 'Fight' })).toBeFocused();
+  await press(page, 'bottom');
+  await setSpeed(page, FAST);
+  await expect(page.locator('button.bid').first()).toBeFocused({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
+});
+
+test('controller: the weekly challenge, from the solo page over its rules to the first bid (D-137)', async ({ browser }) => {
+  const page = await openPage(browser, {}, true);
+  await page.goto(`${server.url}/#solo`);
+  await expect(page.getByRole('button', { name: 'Start the story' })).toBeVisible();
+  await wake(page);
+  await press(page, 'down');
+  await expect(page.getByRole('button', { name: "Play today's deal" })).toBeFocused();
+  await press(page, 'dright');
+  await expect(page.getByRole('button', { name: /^Play this week's challenge/ })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('button', { name: "Let's play" })).toBeFocused();
+  await press(page, 'bottom');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await setSpeed(page, FAST);
+  await expect(page.locator('.actionbar button:focus')).toBeVisible({ timeout: 30_000 });
+  await setSpeed(page, 1);
+  await press(page, 'bottom');
+  await expect(page.locator('.seat.me .seat-stats')).not.toContainText('bidding');
 });

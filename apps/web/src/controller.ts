@@ -129,13 +129,13 @@ function start(): void {
 const BUTTONS: Record<number, () => void> = {
   0: confirm, // the lowest of the four on the right
   1: back, // the right one
-  2: () => pressKey('h'), // the left one: rules of this table
-  3: () => pressKey('s'), // the upper one: scoreboard
+  2: () => pressKey('rules'), // the left one: rules of this table
+  3: () => pressKey('scores'), // the upper one: scoreboard
   4: () => step(-1),
   5: () => step(1),
   6: () => scroll(0, -window.innerHeight * 0.8, true),
   7: () => scroll(0, window.innerHeight * 0.8, true),
-  8: () => pressKey('k'), // Select: what the buttons do
+  8: () => pressKey('menuKeys'), // Select: what the buttons do
   9: start,
 };
 const DPAD: readonly [number, Arrow][] = [[12, 'ArrowUp'], [13, 'ArrowDown'], [14, 'ArrowLeft'], [15, 'ArrowRight']];

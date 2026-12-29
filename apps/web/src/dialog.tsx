@@ -1,12 +1,15 @@
 // In-game dialogs drawn like the rest of the game (no browser confirm() / prompt() boxes).
 // <Modal> is the frame: a dimmed backdrop, a parchment panel, Escape or a click outside closes it,
 // focus moves into the panel and goes back where it was when the panel closes.
-import { useEffect, useRef } from 'react';
+import { useEffect, useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { createPortal } from 'react-dom';
+import { leaveBehind } from './feel.ts';
 import { KeyCap } from './keycaps.tsx';
+import { useShortcuts } from './keymap.ts';
+import type { ActionId } from './keymap.ts';
 import { choose, nearest, onArrows, ready, useKeys } from './keys.ts';
-import type { Keys } from './keys.ts';
+import type { KeyName, Keys } from './keys.ts';
 
 export function Modal({ title, onClose, children, className = '', labelledBy, keys }: {
   title?: ReactNode;
@@ -57,8 +60,13 @@ export function Modal({ title, onClose, children, className = '', labelledBy, ke
       before?.focus?.();
     };
   }, []);
+  const whole = useRef<HTMLDivElement>(null);
+  useLayoutEffect(() => {
+    const el = whole.current;
+    return () => leaveBehind(el, [{ frames: [{}, { opacity: 0 }] }, { el: '.modal', frames: [{}, { transform: 'translateY(8px) scale(0.98)' }] }], 130);
+  }, []);
   return createPortal(
-    <div className="modal-backdrop" onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
+    <div className="modal-backdrop" ref={whole} onPointerDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         className={`modal ${className}`}
         role="dialog"
@@ -81,18 +89,19 @@ export function ConfirmDialog({ title, message, confirmLabel, confirmKey, cancel
   message?: ReactNode;
   confirmLabel: string;
   /** The shortcut that opened it: pressed again, it means yes. */
-  confirmKey?: string;
+  confirmKey?: Extract<ActionId, KeyName>;
   cancelLabel?: string;
   danger?: boolean;
   onConfirm: () => void;
   onCancel: () => void;
 }) {
+  const { aria } = useShortcuts();
   return (
     <Modal title={title} onClose={onCancel} className="confirm" {...(confirmKey ? { keys: { [confirmKey]: onConfirm } } : {})}>
       {message && <div className="modal-body">{message}</div>}
       <div className="modal-actions">
         <button onClick={onCancel}>{cancelLabel}</button>
-        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm} aria-keyshortcuts={confirmKey?.toUpperCase()}>{confirmLabel}{confirmKey && <KeyCap>{confirmKey.toUpperCase()}</KeyCap>}</button>
+        <button className={danger ? 'danger' : 'primary'} onClick={onConfirm} {...(confirmKey ? aria(confirmKey) : {})}>{confirmLabel}{confirmKey && <KeyCap of={confirmKey} />}</button>
       </div>
     </Modal>
   );

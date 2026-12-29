@@ -28,19 +28,24 @@ public abstract record Step {
     }
 }
 
-/// <summary>`Mode`: the chapter of the additional modes it belongs to; null for the seven of the tutorial. `Free`: after the steps you play the round your own way.</summary>
-public sealed record Lesson(string Id, string Title, string About, string? Mode, Scene Scene, Step[] Steps, bool Free);
+/// <summary>`Mode`: the additional mode it belongs to, if it does. `Free`: after the steps you play the round your own way. `Boss`: at this boss's table, as in story mode.</summary>
+public sealed record Lesson(string Id, string Title, string About, string? Mode, Scene Scene, Step[] Steps, bool Free, string? Boss);
 
 public static class Lessons {
     /// <summary>The seven of the tutorial, one after the other.</summary>
     public static IReadOnlyList<Lesson> Base { get; }
+    /// <summary>Tricks of the trade (D-158), for somebody who knows the rules and wants to win: each on its own, as the first battle of story mode is.</summary>
+    public static IReadOnlyList<Lesson> Tricks { get; }
+    public static Lesson Battle { get; }
     /// <summary>One for each additional mode, each on its own.</summary>
     public static IReadOnlyList<Lesson> Modes { get; }
     static readonly Dictionary<string, string> advice;
-    public static Lesson ById(string id) => Base.Concat(Modes).First(l => l.Id == id);
+    public static IEnumerable<Lesson> All => [.. Base, .. Tricks, Battle, .. Modes];
+    public static Lesson ById(string id) => All.First(l => l.Id == id);
     /// <summary>The lesson that follows by itself: of the seven the next one, of a mode its second part.</summary>
     public static Lesson? After(Lesson l) {
         var all = l.Mode is null ? Base : Modes;
+        if (!all.Contains(l)) return null;
         int i = all.TakeWhile(x => x.Id != l.Id).Count() + 1;
         return i < all.Count && all[i].Mode == l.Mode ? all[i] : null;
     }
@@ -70,6 +75,8 @@ public static class Lessons {
         using var doc = JsonDocument.Parse(s);
         var all = doc.RootElement;
         Base = [.. all.GetProperty("lessons").EnumerateArray().Select(Read)];
+        Tricks = [.. all.GetProperty("tricks").EnumerateArray().Select(Read)];
+        Battle = Read(all.GetProperty("battle"));
         Modes = [.. all.GetProperty("modes").EnumerateArray().Select(Read)];
         advice = all.GetProperty("advice").EnumerateObject().ToDictionary(x => x.Name, x => x.Value.GetString()!);
     }
@@ -80,19 +87,26 @@ public static class Lessons {
     static Card[] Cards(IEnumerable<JsonElement> ids) => [.. ids.Select(c => Card.Parse(c.GetString()!))];
 
     static Lesson Read(JsonElement l) {
-        var scene = l.GetProperty("scene");
-        Player[] players = [.. List(scene, "players").Select(p => new Player(Str(p, "id"), Str(p, "name")))];
-        int Seat(JsonElement id) => Array.FindIndex(players, p => p.Id == id.GetString());
-        Move MoveOf(JsonElement m) =>
-            m.TryGetProperty("bid", out var bid) ? new Move.Bid(bid.GetInt32(), m.TryGetProperty("bet", out var bet) ? new(Seat(bet.GetProperty("target")), bet.GetProperty("tricks").GetInt32()) : null)
-            : m.TryGetProperty("play", out var card) ? new Move.Play(Card.Parse(card.GetString()!))
-            : m.TryGetProperty("push", out var whom) ? new Move.Adjust(Seat(whom), m.GetProperty("by").GetInt32())
-            : On(m, "decline") ? new Move.SkipAdjust() : throw new InvalidDataException($"a move nobody knows: {m}");
+        var scene = SceneOf(l.GetProperty("scene"));
+        var players = scene.Players;
+        int Seat(JsonElement id) => SeatOf(players, id);
+        Move Move_(JsonElement m) => MoveOf(m, players);
         Step StepOf(JsonElement s) =>
             s.TryGetProperty("next", out var next) ? new Step.Say(Str(s, "say"), next.GetString()!, Maybe(s, "at"), [.. List(s, "at").Select(Seat)])
-            : s.TryGetProperty("by", out var who) ? new Step.Theirs(Seat(who), MoveOf(s.GetProperty("move")))
-            : new Step.Yours(MoveOf(s.GetProperty("you")), Str(s, "say"), [.. List(s, "also").Select(MoveOf)], Maybe(s, "instead"),
-                [.. List(s, "answers").Select(a => (Str(a, "say"), List(a, "to").Select(MoveOf).ToArray()))], On(s, "show"));
+            : s.TryGetProperty("by", out var who) ? new Step.Theirs(Seat(who), Move_(s.GetProperty("move")))
+            : new Step.Yours(Move_(s.GetProperty("you")), Str(s, "say"), [.. List(s, "also").Select(Move_)], Maybe(s, "instead"),
+                [.. List(s, "answers").Select(a => (Str(a, "say"), List(a, "to").Select(Move_).ToArray()))], On(s, "show"));
+        return new(Str(l, "id"), Str(l, "title"), Str(l, "about"), Maybe(l, "mode"), scene, [.. List(l, "steps").Select(StepOf)], On(l, "free"), Maybe(l, "boss"));
+    }
+    // The examples (Showcases.cs) have the same scenes and moves.
+    internal static int SeatOf(Player[] players, JsonElement id) => Array.FindIndex(players, p => p.Id == id.GetString());
+    internal static Move MoveOf(JsonElement m, Player[] players) =>
+        m.TryGetProperty("bid", out var bid) ? new Move.Bid(bid.GetInt32(), m.TryGetProperty("bet", out var bet) ? new(SeatOf(players, bet.GetProperty("target")), bet.GetProperty("tricks").GetInt32()) : null)
+        : m.TryGetProperty("play", out var card) ? new Move.Play(Card.Parse(card.GetString()!))
+        : m.TryGetProperty("push", out var whom) ? new Move.Adjust(SeatOf(players, whom), m.GetProperty("by").GetInt32())
+        : On(m, "decline") ? new Move.SkipAdjust() : throw new InvalidDataException($"a move nobody knows: {m}");
+    internal static Scene SceneOf(JsonElement scene) {
+        Player[] players = [.. List(scene, "players").Select(p => new Player(Str(p, "id"), Str(p, "name")))];
         Card[][] BySeat(string name) => [.. players.Select(p => scene.TryGetProperty(name, out var all) ? Cards(List(all, p.Id)) : [])];
 
         var rules = scene.TryGetProperty("rules", out var r) ? r : default;
@@ -101,11 +115,9 @@ public static class Lessons {
             : (On(m, "halfBlind") ? Mods.HalfBlind : 0) | (On(m, "teams") ? Mods.Teams : 0) | (On(m, "sideBets") ? Mods.SideBets : 0) | (On(m, "doubleEdge") ? Mods.DoubleEdge : 0) | (On(m, "chaos") ? Mods.Chaos : 0) | (On(m, "wild") ? Mods.Wheel : 0);
         var config = new Setup {
             Players = players.Length, FirstDealer = scene.GetProperty("dealer").GetInt32(), Mods = mods, Extra = some ? [.. List(rules, "extraSuits").Select(x => x.GetString() == "white" ? Suit.White : Suit.Black)] : [],
-            CardsPerColour = some && rules.TryGetProperty("cardsPerColour", out var per) ? per.GetInt32() : null,
+            CardsPerColour = some && rules.TryGetProperty("cardsPerColour", out var per) ? per.GetInt32() : null, ForbidEvenBids = some && On(rules, "forbidBidSumEqualsHandSize"), Hands = some && rules.TryGetProperty("hands", out _) ? [.. List(rules, "hands").Select(x => x.GetInt32())] : null,
         }.Build();
         Wild? wild = Maybe(scene, "wild") switch { null => null, "halfBlind" => Wild.HalfBlind, "sideBets" => Wild.SideBets, "doubleEdge" => Wild.DoubleEdge, "chaos" => Wild.Chaos, "doublePoints" => Wild.DoublePoints, var x => throw new InvalidDataException($"a rule nobody knows: {x}") };
-        return new(Str(l, "id"), Str(l, "title"), Str(l, "about"), Maybe(l, "mode"),
-            new(players, config, BySeat("hands"), Card.Parse(Str(scene, "turnUp")), BySeat("hidden"), wild, [.. List(scene, "bids").Select(b => b.GetInt32())], Cards(List(scene, "plays"))),
-            [.. List(l, "steps").Select(StepOf)], On(l, "free"));
+        return new(players, config, BySeat("hands"), Card.Parse(Str(scene, "turnUp")), BySeat("hidden"), wild, [.. List(scene, "bids").Select(b => b.GetInt32())], Cards(List(scene, "plays")));
     }
 }

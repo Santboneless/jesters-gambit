@@ -102,7 +102,9 @@ type P = {
   back: boolean;
 };
 /** The characters out of their cards now: what is behind them is cut out along their outline. */
-let shows: { el: HTMLCanvasElement; until: number }[] = [];
+let shows: { el: HTMLCanvasElement; until: number; r?: DOMRect; seen?: number }[] = [];
+/** Where a character stands is looked up this often, in ms: every time costs the browser a whole layout (D-159). */
+const LOOK_EVERY = 45;
 let canvas: HTMLCanvasElement | null = null;
 let g2: CanvasRenderingContext2D | null = null;
 /** Screen pixels per grid pixel. */
@@ -199,8 +201,9 @@ function paint() {
   const t = performance.now();
   shows = shows.filter((q) => q.until > t && q.el.isConnected);
   g.globalCompositeOperation = 'destination-out';
-  for (const { el } of shows) {
-    const r = rectOf(el);
+  for (const q of shows) {
+    if (!q.r || t - q.seen! > LOOK_EVERY) Object.assign(q, { r: rectOf(q.el), seen: t });
+    const { el, r } = q as Required<typeof q>;
     g.drawImage(el, r.left / cell, r.top / cell, r.width / cell, r.height / cell);
   }
   g.globalCompositeOperation = 'source-over';
@@ -536,6 +539,16 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
     f.at(f.hit + 90, () => f.ring(14, 24, 40, { ramp: ['#ffe27a', f.c.light, f.c.main], w: 4, life: 0.5 }));
     f.at(f.hit + 60, () => f.throw('scrap', 16, 8, 26, { v: [80, 220], dir: -90, spread: 170, g: 170, drag: 1.2, spin: 14, life: [0.8, 1.4], size: 1.2, colours: [f.c.main, '#ffd23f', f.c.light] }));
   },
+  // The Crown (the Road): it turns in the air and glitters, then gold flies from under it.
+  crown: (f) => {
+    f.during(f.ms * 0.26, f.ms * 0.5, 40, () => f.sparks(16 + rnd(-12, 12), 2 + rnd(-14, 8), 1, { v: [20, 60], ramp: HOLY, len: 3, outline: false }));
+    f.at(f.hit, () => {
+      f.glow(16, 18, 50, '#fff2b0', { a: 0.95, life: 0.6 }); f.impact(16, 26, 1.6, ['#ffffff', '#ffe27a', f.c.light, f.c.main]); f.ring(16, 26, 46, { ramp: ['#ffffff', '#ffe27a', f.c.main], w: 5, life: 0.55 });
+      f.throw('coin', 16, 28, 16, { v: [90, 230], dir: -90, spread: 150, g: 300, drag: 0.8, spin: 12, size: 1.3, life: [0.8, 1.3] });
+    });
+    f.at(f.hit + 90, () => f.ring(16, 26, 62, { ramp: [f.c.light, f.c.main], w: 3, life: 0.6 }));
+    f.at(f.hit + 60, () => f.throw('spark', 16, 2, 10, { v: [50, 130], g: 0, spin: 0, drag: 1.6, size: 1.6, life: [0.7, 1.2], colours: ['#fff6c8', f.c.light] }));
+  },
   13: (f) => {
     const to = f.ms * 0.79;
     f.during(f.ms * 0.14, f.hit - 120, 60, () => { f.puffs(20, -4, 1, { v: [15, 40], dir: -60, spread: 50, r: [1, 2], ramp: SMOKE, g: -40 }); f.sparks(20 + rnd(-8, 8), -2 + rnd(-8, 8), 1, { v: [20, 50], ramp: FIRE, len: 3, outline: false }); });
@@ -656,7 +669,7 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
       f.glow(16, 14, 90, '#cfe6ff', { a: 1, life: 0.9 }); f.behind(() => f.puffs(16, 16, 40, { v: [140, 300], r: [3, 7], ramp: ['#ffffff', '#c9f4ff', '#6fd0ff', '#8a5fd0', '#442b74'], drag: 2.4, life: [0.5, 0.95] })); f.ring(16, 16, 60, { ramp: ['#ffffff', '#6fd0ff', '#8a5fd0'], w: 6, life: 0.6 });
       f.throw('star', 16, 14, 22, { v: [100, 280], g: 60, drag: 1.4, size: 1.6, life: [1, 1.8] }); f.throw('rune', 16, 14, 12, { v: [80, 190], g: 0, drag: 1.7, spin: 6, size: 1.6, life: [1, 1.6] });
     });
-    f.at(f.hit + 60, () => f.shout('WIZARD!', 16, -26, { ramp: ['#fff6c8', '#f2b632'] }));
+    f.at(f.hit + 60, () => f.shout('SORCERER!', 16, -26, { ramp: ['#fff6c8', '#f2b632'] }));
     f.at(f.hit + 130, () => f.ring(16, 16, 80, { ramp: ['#ffe27a', '#f2b632', '#8a5fd0'], w: 4, life: 0.7 }));
     f.during(f.hit, f.ms * 0.8, 85, () => { const a = rnd(0, TAU); f.behind(() => f.bolt(16, 16, 16 + Math.cos(a) * 56, 16 + Math.sin(a) * 44, { ramp: ['#ffffff', '#cfb3f3', '#7a4cff'], life: 0.24, wild: 9, w: 2 })); });
   },
@@ -669,7 +682,7 @@ export const EFFECTS: Record<string, (f: Fx) => void> = {
 };
 
 /** How hard the table shakes at the blow: 1 a little, 2 hard. */
-export const QUAKE: Record<string, 1 | 2> = { 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
+export const QUAKE: Record<string, 1 | 2> = { crown: 1, 7: 1, 8: 1, 9: 2, 12: 1, 13: 2, 14: 1, 15: 2, 16: 2, 17: 1, 19: 1, 20: 1, 22: 2, 24: 1, 25: 1, 29: 2, 30: 2, wizard: 2 };
 export const quake = (card: Card): 0 | 1 | 2 => (reducedMotion() ? 0 : (QUAKE[artKey(card)] ?? 0));
 
 /** Plays the effects of a card's show, which starts now. `puppet` is the canvas its character moves on. */
@@ -746,6 +759,34 @@ export function lifeEffect(bar: Element, from: number, to: number, who: 'you' | 
     if (to > from) add({ kind: 'spark', x, y: y + 20 / cell, vy: rnd(-90, -40) / cell, life, max: rnd(0.3, 0.6), size: 7 / cell, w: 2, ramp: [c.tint, c.light, c.main], outline: false });
     else if (i % 4 === 3) add({ kind: 'spark', x, y, vx: (away * rnd(60, 260)) / cell, vy: rnd(-230, -60) / cell, g: 420 / cell, life, max: rnd(0.35, 0.7), size: 9 / cell, w: 2, ramp: ['#fffbe0', '#ffe65a', c.light, c.main], outline: false });
     else add({ kind: 'sprite', im, x, y, vx: (away * rnd(-30, 130)) / cell, vy: rnd(-190, -30) / cell, g: 640 / cell, life, max: rnd(0.6, 1.1), rot: rnd(0, TAU), vr: rnd(-9, 9), size: rnd(1.4, 2.6) / cell });
+  }
+}
+
+const HOT: Ramp = ['#fffbe0', '#ffd95e', '#f08a24', '#b3281c'];
+/** Sparks from the number of a blow that has just been multiplied (D-181); `n`: how often by now. */
+export function embers(at: Element, n: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const many = Math.min(46, 10 + 6 * n);
+  for (let i = 0; i < many; i++) {
+    const side = i % 2 ? 1 : -1;
+    add({ kind: 'spark', x: (r.left + r.width / 2 + side * rnd(0.1, 0.55) * r.width) / cell, y: rnd(r.top + r.height * 0.2, r.bottom) / cell, vx: (side * rnd(20, 90 + 26 * n)) / cell, vy: rnd(-190 - 24 * n, -40) / cell, g: 520 / cell, max: rnd(0.3, 0.6), size: rnd(6, 11) / cell, w: 2, ramp: HOT, outline: false });
+  }
+}
+/** The blow lands on the boss: a ring, and splinters away from where it came from (below). `power`: 1 to 3. */
+export function blowEffect(at: Element, power: number) {
+  if (reducedMotion() || !stage(small() ? 1.5 : 2)) return;
+  const r = at.getBoundingClientRect();
+  if (!r.width) return;
+  const [x, y] = [(r.left + r.width / 2) / cell, (r.top + r.height * 0.6) / cell];
+  const z = r.width / cell;
+  add({ kind: 'ring', back: true, x, y, r0: z * 0.3, r1: z * (0.7 + 0.25 * power), w: (z * 0.09 * power) / 1.5, ramp: HOT, max: 0.34, flat: 0.85, outline: true });
+  for (let i = 0; i < 14 + 12 * power; i++) {
+    const a = rnd(0, TAU);
+    const v = rnd(90, 190 + 90 * power) / cell;
+    if (i % 3) add({ kind: 'spark', x, y, vx: Math.cos(a) * v * 1.4, vy: Math.sin(a) * v - 40 / cell, g: 300 / cell, drag: 2.4, max: rnd(0.25, 0.5), size: rnd(9, 16) / cell, w: 2, ramp: HOT, outline: false });
+    else add({ kind: 'sprite', im: sprite('chip', LIFE.boss), x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v - 120 / cell, g: 640 / cell, max: rnd(0.5, 0.95), rot: rnd(0, TAU), vr: rnd(-11, 11), size: rnd(1.6, 3) / cell });
   }
 }
 

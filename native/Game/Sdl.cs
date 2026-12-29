@@ -20,6 +20,7 @@ namespace JestersGambit.Desktop;
 public static unsafe partial class Sdl {
     const string L = "SDL2", T = "SDL2_ttf";
     static Sdl() => NativeLibrary.SetDllImportResolver(typeof(Sdl).Assembly, (name, asm, path) => {
+        if (name is not (L or T)) return 0; // Windows' own (user32): found the usual way
         string[] tries = name == L ? ["SDL2", "libSDL2-2.0.so.0"] : ["SDL2_ttf", "libSDL2_ttf-2.0.so.0"];
         foreach (var t in tries) if (NativeLibrary.TryLoad(t, asm, path, out var h)) return h;
         return 0;
@@ -42,6 +43,18 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern nint SDL_CreateWindow([MarshalAs(UnmanagedType.LPUTF8Str)] string title, int x, int y, int w, int h, uint flags);
     [DllImport(L)] public static extern void SDL_SetWindowMinimumSize(nint win, int w, int h);
     [DllImport(L)] public static extern int SDL_GetDisplayUsableBounds(int display, Rect* area);
+    // For the Settings; the last two are younger than the rest of SDL2 and may be missing.
+    [DllImport(L)] public static extern int SDL_GetNumVideoDisplays();
+    [DllImport(L)] public static extern int SDL_GetWindowDisplayIndex(nint win);
+    [DllImport(L)] public static extern nint SDL_GetDisplayName(int display);
+    [DllImport(L)] public static extern int SDL_GetDisplayBounds(int display, Rect* area);
+    /// <summary>Format, width, height, pictures per second, and a pointer.</summary>
+    [DllImport(L)] public static extern int SDL_GetCurrentDisplayMode(int display, int* mode);
+    [DllImport(L)] public static extern void SDL_SetWindowBordered(nint win, int on);
+    [DllImport(L)] public static extern void SDL_SetWindowPosition(nint win, int x, int y);
+    [DllImport(L)] public static extern void SDL_RestoreWindow(nint win);
+    [DllImport(L)] public static extern int SDL_RenderSetVSync(nint r, int on);
+    [DllImport(L)] public static extern int SDL_OpenURL([MarshalAs(UnmanagedType.LPUTF8Str)] string url);
     [DllImport(L)] public static extern void SDL_SetWindowSize(nint win, int w, int h);
     [DllImport(L)] public static extern void SDL_GetWindowSize(nint win, int* w, int* h);
     [DllImport(L)] public static extern void SDL_SetWindowIcon(nint win, nint surface);
@@ -66,6 +79,8 @@ public static unsafe partial class Sdl {
     [DllImport(L)] public static extern int SDL_UpdateTexture(nint t, Rect* rect, void* pixels, int pitch);
     [DllImport(L)] public static extern int SDL_SetTextureBlendMode(nint t, int mode);
     [DllImport(L)] public static extern int SDL_SetTextureScaleMode(nint t, int mode);
+    [DllImport(L)] public static extern int SDL_GetTextureScaleMode(nint t, int* mode);
+    [DllImport(L)] public static extern int SDL_RenderFlush(nint r);
     [DllImport(L)] public static extern int SDL_SetTextureAlphaMod(nint t, byte a);
     [DllImport(L)] public static extern int SDL_SetTextureColorMod(nint t, byte r, byte g, byte b);
     [DllImport(L)] public static extern int SDL_SetRenderTarget(nint r, nint t);

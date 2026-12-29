@@ -7,7 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { PlayerView } from '@wizard/game-engine';
 import type { RoomView, ServerMessage } from '@wizard/shared-types';
-import { EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, RoomManager, parseMessage } from '../src/rooms.ts';
+import { CREATE_WINDOW_MS, EMPTY_GAME_KEPT_MS, EMPTY_ROOM_TTL_MS, LOBBY_GRACE_MS, MAX_CREATES, RoomManager, parseMessage } from '../src/rooms.ts';
 import type { Client } from '../src/rooms.ts';
 import { startServer } from '../src/server.ts';
 import { FileStore } from '../src/store.ts';
@@ -26,11 +26,11 @@ class Page implements Client {
 }
 
 let clock = 0;
-let timers: { fn: () => void; ms: number; off: boolean }[] = [];
+let timers: { fn: () => void; ms: number; at: number; off: boolean }[] = [];
 const manager = () => new RoomManager({
   now: () => clock,
   schedule: (fn, ms) => {
-    const t = { fn, ms, off: false };
+    const t = { fn, ms, at: clock + ms, off: false };
     timers.push(t);
     return () => (t.off = true);
   },
@@ -38,12 +38,25 @@ const manager = () => new RoomManager({
 /** Lets the next pending bot move or deal happen. */
 const tick = () => { const due = timers.filter((t) => !t.off); timers = []; for (const t of due) t.fn(); return due.length; };
 
+/** Time goes by, and what falls due in it happens. */
+function pass(ms: number) {
+  const end = clock + ms;
+  for (;;) {
+    const next = timers.filter((t) => !t.off && t.at <= end).sort((a, b) => a.at - b.at)[0];
+    if (!next) break;
+    next.off = true;
+    clock = Math.max(clock, next.at);
+    next.fn();
+  }
+  clock = end;
+}
+
 let ids = 0;
 const act = (mgr: RoomManager, p: Page, action: object, more: object = {}) => mgr.handle(p, { t: 'action', actionId: `t${++ids}`, action, ...more });
 const move = (v: PlayerView) => {
   if (v.phase === 'bidding') return { type: 'bid', bid: 0 };
   if (v.phase === 'chooseTrump') return { type: 'chooseTrump', suit: 'clubs' };
-  if (v.phase === 'duel') return { type: 'duelGuess', guess: [...Array(20).keys()].map((n) => n + 1).find((n) => !Object.values(v.duel!.guesses).includes(n)) };
+  if (v.phase === 'duel') return { type: 'callCoin', side: 'crown' };
   return { type: 'play', cardId: v.legalCardIds[0] };
 };
 /** Everybody plays (bots for those who are away) until this is so. */
@@ -277,6 +290,23 @@ test('whoever is away at the end of a game gets it for their statistics, once', 
   assert.equal(ana.last('missed'), undefined);
 });
 
+test('whose line died without a word just before the end gets the game too', () => {
+  const { mgr, people } = table(3, 1);
+  const [ana, ben, cem] = people as [Page, Page, Page];
+  playUntil(mgr, people, (v) => v.phase === 'gameOver');
+  const { gameId } = ana.last('game')!;
+  // Nothing reached Cem any more, but the server finds that out only later: the host is quicker.
+  mgr.handle(ana, { t: 'backToLobby' });
+  mgr.disconnect(cem);
+  const again = back(mgr, cem.token);
+  assert.equal(again.last('missed')?.gameId, gameId);
+  assert.equal(back(mgr, cem.token).last('missed'), undefined);
+  // Ben is there and goes on: the last game is over for them, also if they come back later.
+  mgr.handle(ben, { t: 'ready', ready: true });
+  mgr.disconnect(ben);
+  assert.equal(back(mgr, ben.token).last('missed'), undefined);
+});
+
 // ---- 7: a killed server --------------------------------------------------------------------------
 test('a change is written at once when nothing was written just before, and many changes once', async () => {
   const path = join(mkdtempSync(join(tmpdir(), 'jg-store-')), 'rooms.json');
@@ -292,7 +322,256 @@ test('a change is written at once when nothing was written just before, and many
   // a time we know: on a fast disk it is over in a fifth of a millisecond, and then 76 writes in 400 ms are right.
   store.snapshot = () => { asked++; const from = performance.now(); while (performance.now() - from < 5); return []; };
   asked = 0;
-  const until = Date.now() + 400;
-  while (Date.now() < until) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
-  assert.ok(asked >= 2 && asked <= 6, `${asked} writes`);
+  // On a busy computer the disk is slow, and one write can be followed by the longest pause (300 ms): then the second one comes a
+  // little after the 400 ms. So it goes on until it is there, and at most one write is right for every 100 ms that have passed.
+  const from = performance.now();
+  const passed = () => performance.now() - from;
+  while (passed() < 400 || (asked < 2 && passed() < 5000)) { store.changed(); await new Promise((r) => setTimeout(r, 1)); }
+  assert.ok(asked >= 2 && asked <= 2 + passed() / 100, `${asked} writes in ${Math.round(passed())} ms`);
+});
+
+describe('a flickering line holds nobody up (D-142)', () => {
+  /** Ana and Ben with two bots. `flicker`: Ben's line comes and goes every 0.4 s, for this long or until this is so. */
+  function withBots() {
+    const { mgr, people } = table(2);
+    const [ana, ben] = people as [Page, Page];
+    for (let i = 0; i < 2; i++) mgr.handle(ana, { t: 'addBot', level: 'easy' });
+    mgr.handle(ana, { t: 'settings', settings: { ...ana.room.settings, rounds: 3 } });
+    for (const p of people) mgr.handle(p, { t: 'ready', ready: true });
+    mgr.handle(ana, { t: 'start' });
+    let line = ben;
+    const flicker = (ms: number, done: () => boolean = () => false) => {
+      for (const end = clock + ms; clock < end && !done();) {
+        pass(200);
+        mgr.disconnect(line);
+        pass(200);
+        line = back(mgr, ben.token);
+      }
+    };
+    /** Everybody plays until this is so. */
+    const until = (done: (v: PlayerView) => boolean) => {
+      for (let i = 0; i < 400 && !done(ana.view!); i++) {
+        const p = [ana, line].find((x) => x.me === ana.view!.currentPlayer);
+        if (p) act(mgr, p, move(p.view!));
+        else pass(500);
+      }
+      assert.ok(done(ana.view!), 'it never came to that');
+    };
+    const isBot = (id: string | null) => ana.room.players.some((p) => p.id === id && p.bot);
+    return { mgr, ana, ben, flicker, until, isBot, drop: () => mgr.disconnect(line) };
+  }
+
+  test('the bot whose turn it is moves as soon as it would have anyway', () => {
+    const { ana, flicker, until, isBot } = withBots();
+    until((v) => isBot(v.currentPlayer));
+    const { step } = ana.last('game')!;
+    const { at } = timers.find((t) => !t.off)!;
+    flicker(20_000, () => ana.last('game')!.step !== step);
+    assert.notEqual(ana.last('game')!.step, step, 'the bot has not moved for 20 s');
+    assert.ok(clock - at <= 400, `the bot moved ${clock - at} ms late`);
+  });
+
+  test('nor do the next round and the bot for somebody who is away wait any longer', () => {
+    const { ana, flicker, until } = withBots();
+    until((v) => v.phase === 'roundOver');
+    const left = timers.find((t) => !t.off)!.at - clock;
+    flicker(left + 400);
+    assert.notEqual(ana.view!.phase, 'roundOver');
+    // Cem is away when it is his turn.
+    const three = table(3, 2);
+    const [a, b, c] = three.people as [Page, Page, Page];
+    three.mgr.disconnect(c);
+    playUntil(three.mgr, [a, b], (v) => v.currentPlayer === c.me);
+    const { step } = a.last('game')!;
+    let line = b;
+    for (let i = 0; i < 38; i++) { // 15.2 s
+      pass(200);
+      three.mgr.disconnect(line);
+      pass(200);
+      line = back(three.mgr, b.token);
+    }
+    assert.notEqual(a.last('game')!.step, step);
+  });
+
+  test('a host who is away hands the role on after a minute, whoever else comes and goes', () => {
+    const { mgr, people } = table(3, 2);
+    const [ana, ben, cem] = people as [Page, Page, Page];
+    mgr.disconnect(ana);
+    let line = ben;
+    for (let i = 0; i < 61; i++) {
+      mgr.disconnect(line);
+      clock += 1000;
+      line = back(mgr, ben.token);
+      mgr.sweep();
+    }
+    assert.notEqual(cem.host, 'Ana');
+  });
+
+  test('who comes back to a table where nobody was sees it for a moment before a bot moves; a new game starts with the usual pause', () => {
+    const { mgr, ana, ben, until, isBot, drop } = withBots();
+    until((v) => isBot(v.currentPlayer));
+    const { ms } = timers.findLast((t) => !t.off)!;
+    drop();
+    mgr.disconnect(ana);
+    assert.equal(timers.filter((t) => !t.off).length, 0);
+    clock += 60_000;
+    const again = back(mgr, ana.token);
+    assert.equal(timers.find((t) => !t.off)!.ms, ms);
+    // The host ends the game at the first bid, and the next one starts with the same player.
+    const line = back(mgr, ben.token);
+    for (let i = 0, before = ''; ; i++) {
+      assert.ok(i < 300, 'never the same player twice');
+      const id = again.view?.round === 1 && again.view.phase === 'bidding' ? again.view.currentPlayer : null;
+      if (id && isBot(id) && id === before) break;
+      before = id ?? '';
+      clock += 60_000;
+      mgr.handle(again, { t: 'backToLobby' });
+      mgr.handle(line, { t: 'ready', ready: true });
+      mgr.handle(again, { t: 'ready', ready: true });
+      mgr.handle(again, { t: 'start' });
+    }
+    assert.ok(timers.findLast((t) => !t.off)!.ms > 2000);
+  });
+});
+
+describe('somebody who is there but does not play (D-156)', () => {
+  /** Everybody has bid but this one, for whom they all wait. */
+  function waitingFor(who: number) {
+    const { mgr, people } = table(3, 3);
+    for (let i = 0; i < 3 && people[0]!.view!.currentPlayer !== people[who]!.me; i++) {
+      const p = people.find((x) => x.me === people[0]!.view!.currentPlayer)!;
+      act(mgr, p, { type: 'bid', bid: 0 });
+    }
+    assert.equal(people[0]!.view!.currentPlayer, people[who]!.me);
+    return { mgr, people: people as [Page, Page, Page] };
+  }
+  const seat = (p: Page, i: number) => p.room.players[i]!;
+
+  test('after a while the host lets a bot play for them, until they are back', () => {
+    const { mgr, people } = waitingFor(2);
+    const [ana, ben, cem] = people;
+    const ask = (p: Page) => mgr.handle(p, { t: 'botFor', playerId: cem.me });
+    ask(ana);
+    assert.equal(ana.last('error')!.code, 'NOT_YET');
+    pass(60_000);
+    assert.equal(ana.view!.currentPlayer, cem.me, 'nothing happens by itself');
+    ask(ben);
+    assert.equal(ben.last('error')!.code, 'NOT_HOST');
+    ask(ana);
+    assert.deepEqual([seat(ben, 2).standIn, seat(ben, 2).connected], [true, true]);
+    pass(3000);
+    assert.notEqual(ana.view!.currentPlayer, cem.me, 'the bot has moved, without another wait');
+    // It goes on playing for them, for as long as they are away …
+    const v = playUntil(mgr, [ana, ben], (x) => x.round === 2 && x.phase === 'bidding');
+    assert.ok(v.history[0]);
+    assert.deepEqual(cem.last('game')!.botRounds!.slice(0, 1), [1]);
+    // … and gives the seat back as soon as they say so.
+    mgr.handle(cem, { t: 'back' });
+    assert.equal(seat(ana, 2).standIn, false);
+    playUntil(mgr, [ana, ben], (x) => x.currentPlayer === cem.me || x.round === 3);
+    pass(100_000);
+    assert.equal(ana.view!.currentPlayer, cem.me, 'the table waits for them again');
+  });
+
+  test('a move of their own brings them back too', () => {
+    const { mgr, people } = waitingFor(1);
+    const [ana, ben, cem] = people;
+    pass(31_000);
+    mgr.handle(ana, { t: 'botFor', playerId: ben.me });
+    act(mgr, ben, { type: 'bid', bid: 1 });
+    assert.deepEqual([seat(cem, 1).standIn, cem.view!.players[1]!.bid], [false, 1]);
+  });
+
+  test('if it is the host who does not move, anybody can say so, and is the host then', () => {
+    const { mgr, people } = waitingFor(0);
+    const [ana, ben, cem] = people;
+    pass(31_000);
+    mgr.handle(cem, { t: 'botFor', playerId: ana.me });
+    assert.deepEqual([seat(ben, 0).standIn, ben.host], [true, 'Cem']);
+  });
+
+  test('not for somebody else, a bot, yourself, or in the lobby', () => {
+    const { mgr, people } = waitingFor(2);
+    const [ana, ben] = people;
+    pass(31_000);
+    for (const id of [ben.me, ana.me, 'nobody', '__proto__']) mgr.handle(ana, { t: 'botFor', playerId: id });
+    assert.ok(ana.room.players.every((p) => !p.standIn));
+    mgr.handle(ana, { t: 'backToLobby' });
+    mgr.handle(ana, { t: 'botFor', playerId: ben.me });
+    assert.equal(ana.last('error')!.code, 'WRONG_PHASE');
+    assert.equal(parseMessage({ t: 'botFor' }), null);
+  });
+
+  test('in the lobby the host takes them out; the invitation still works', () => {
+    const { mgr, people } = table(3);
+    const [ana, ben, cem] = people as [Page, Page, Page];
+    const code = ana.room.code;
+    mgr.handle(ben, { t: 'remove', playerId: cem.me });
+    assert.equal(ben.last('error')!.code, 'NOT_HOST');
+    const tab = back(mgr, cem.token);
+    const token = cem.token;
+    mgr.handle(ana, { t: 'remove', playerId: cem.me });
+    assert.deepEqual(ana.names, ['Ana', 'Ben']);
+    for (const p of [cem, tab]) assert.deepEqual([p.count('left'), p.last('error')?.code], [1, 'REMOVED']);
+    assert.equal(back(mgr, token).last('error')!.code, 'SESSION_EXPIRED');
+    assert.deepEqual(joins(mgr, code, 'Cem').names, ['Ana', 'Ben', 'Cem']);
+    // Nobody can throw themselves out this way.
+    mgr.handle(ana, { t: 'remove', playerId: ana.me });
+    assert.equal(ana.count('left'), 0);
+  });
+
+  test('nobody is thrown out of a running game', () => {
+    const { mgr, people } = table(3, 1);
+    mgr.handle(people[0]!, { t: 'remove', playerId: people[1]!.me });
+    assert.equal(people[0]!.last('error')!.code, 'GAME_IN_PROGRESS');
+    assert.equal(people[1]!.count('left'), 0);
+  });
+});
+
+describe('a full server (D-156)', () => {
+  const opens = (mgr: RoomManager, name = 'X') => { const p = new Page(); mgr.handle(p, { t: 'create', name }); return p; };
+
+  test('one page opens ten rooms, and then no more for a while', () => {
+    timers = [];
+    const mgr = manager();
+    const p = new Page();
+    for (let i = 0; i < MAX_CREATES + 5; i++) mgr.handle(p, { t: 'create', name: 'X' });
+    assert.equal(p.count('joined'), MAX_CREATES);
+    assert.equal(p.last('error')!.code, 'TOO_MANY_ROOMS');
+    assert.equal(p.count('left'), 0, 'they keep the room they have');
+    clock += CREATE_WINDOW_MS;
+    mgr.handle(p, { t: 'create', name: 'X' });
+    assert.equal(p.count('joined'), MAX_CREATES + 1);
+  });
+
+  test('a new room takes the place of the one that has been empty the longest', () => {
+    timers = [];
+    const mgr = new RoomManager({ now: () => clock, schedule: () => () => {}, maxRooms: 3 });
+    const [a, b, c] = [opens(mgr, 'A'), opens(mgr, 'B'), opens(mgr, 'C')];
+    assert.equal(opens(mgr).last('error')!.code, 'SERVER_FULL', 'there are people in all of them');
+    mgr.disconnect(b);
+    clock += 1000;
+    mgr.disconnect(a);
+    const d = opens(mgr, 'D');
+    assert.ok(d.last('joined'));
+    assert.equal(back(mgr, b.token).last('error')!.code, 'SESSION_EXPIRED');
+    assert.equal(back(mgr, a.token).last('joined')!.code, a.room.code);
+    assert.equal(mgr.roomCount, 3);
+    assert.ok(c.room);
+  });
+
+  test('a game that everybody has dropped out of is safe for five minutes', () => {
+    timers = [];
+    const mgr = new RoomManager({ now: () => clock, schedule: () => () => {}, maxRooms: 1 });
+    const a = opens(mgr, 'A');
+    for (let i = 0; i < 2; i++) mgr.handle(a, { t: 'addBot', level: 'easy' });
+    mgr.handle(a, { t: 'ready', ready: true });
+    mgr.handle(a, { t: 'start' });
+    assert.ok(a.view);
+    mgr.disconnect(a);
+    clock += EMPTY_GAME_KEPT_MS - 1;
+    assert.equal(opens(mgr).last('error')!.code, 'SERVER_FULL');
+    clock += 1;
+    assert.ok(opens(mgr).last('joined'));
+  });
 });

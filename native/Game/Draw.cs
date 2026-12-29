@@ -43,6 +43,8 @@ public sealed unsafe partial class Draw(nint r) {
     public float H { get; private set; } = 768;
     /// <summary>Less motion (D-111): nothing shakes, flies or flickers. Whatever moves on the screen asks here.</summary>
     public bool Calm;
+    /// <summary>How much of what the characters throw about is shown, 0 to 1.</summary>
+    public float Flying = 1;
     /// <summary>Everything is moved by this much (the table shakes).</summary>
     public float Dx, Dy;
     float zoom = 1, zx, zy, alpha = 1;
@@ -147,6 +149,12 @@ public sealed unsafe partial class Draw(nint r) {
         SDL_SetTextureScaleMode(t, smooth ? 1 : 0);
         return new(t, p.W, p.H);
     }
+    /// <summary>A picture that is painted anew all the time; `px` is what it shows now.</summary>
+    public Picture Live(string name, int w, int h, int[] px) {
+        if (!pictures.TryGetValue(name, out var p)) p = pictures[name] = Texture(new(w, h, px), often: true);
+        else fixed (int* q = px) SDL_UpdateTexture(p.T, null, q, w * 4);
+        return p;
+    }
     void Tone(nint t, double a, Color? c) {
         SDL_SetTextureAlphaMod(t, (byte)Math.Clamp(255 * a * alpha * (c?.A ?? 255) / 255.0, 0, 255));
         SDL_SetTextureColorMod(t, c?.R ?? 255, c?.G ?? 255, c?.B ?? 255);
@@ -165,7 +173,9 @@ public sealed unsafe partial class Draw(nint r) {
     /// <summary>A small picture; made smaller than it is, it is smoothed, so that no row of it disappears.</summary>
     public void Put(string name, Box b, double a = 1, Color? tone = null, double turn = 0) {
         var p = Pic(name);
-        SDL_SetTextureScaleMode(p.T, b.W * zoom * K < p.W ? 1 : 0);
+        int mode = b.W * zoom * K < p.W ? 1 : 0, was;
+        SDL_GetTextureScaleMode(p.T, &was);
+        if (was != mode) { SDL_RenderFlush(R); SDL_SetTextureScaleMode(p.T, mode); } // the same picture small and large at once: what waits to be drawn keeps its own way
         Put(p, b, a, tone, turn);
     }
     /// <summary>A pattern, `size` units to a tile.</summary>
