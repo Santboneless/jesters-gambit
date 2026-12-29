@@ -55,6 +55,7 @@ button.exp-toggle:hover:not(:disabled) { background: #3d2f66; }
 button.exp-toggle:disabled { opacity: 1; cursor: default; }
 .exp-arrow { width: 1em; font-family: 'Pixelify Sans', system-ui, sans-serif; }
 .exp-count {
+  min-width: calc(6ch + 20px); text-align: center; /* as wide with "10 on" as with "1 on": the title beside it keeps its lines */
   margin-left: auto; flex: none; white-space: nowrap; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 14px; letter-spacing: 0.05em;
   text-transform: uppercase; padding: 1px 8px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink);
 }
