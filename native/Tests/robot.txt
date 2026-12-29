@@ -640,7 +640,7 @@ click card:*
 until card:*
 click card:*
 # First the blow, on the table alone, and then the results (D-183).
-wait 3600
+wait 4900
 shot 106-road-adding-up
 wait 2100
 shot 106-road-the-blow
