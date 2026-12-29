@@ -592,7 +592,8 @@ function WinningTag({ card, count, final }: { card: string; count: number; final
  * the arena. What there is to read scrolls when the window is too low for it; the buttons (`foot`) stay in sight (D-127).
  * `whole`: over the action bar and the empty hand as well (nothing to do there at the end of a round).
  */
-export function TableOverlay({ children, foot, label, whole }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean }) {
+/** `under`: something lies over it, and it can't be used meanwhile. */
+export function TableOverlay({ children, foot, label, whole, under = false }: { children: ReactNode; foot?: ReactNode; label: string; whole: boolean; under?: boolean }) {
   const body = useRef<HTMLDivElement>(null);
   const all = useRef<HTMLDivElement>(null);
   useLayoutEffect(() => {
@@ -610,7 +611,7 @@ export function TableOverlay({ children, foot, label, whole }: { children: React
     return () => ro.disconnect();
   }, []);
   return (
-    <div className={`table-overlay ${whole ? 'whole' : ''}`} ref={all}>
+    <div className={`table-overlay ${whole ? 'whole' : ''}`} ref={all} inert={under}>
       <section className="overlay-panel" aria-label={label}>
         <div className="overlay-body" ref={body} onScroll={(e) => moreHints(e.currentTarget)}>{children}</div>
         {foot && <div className="overlay-foot">{foot}</div>}

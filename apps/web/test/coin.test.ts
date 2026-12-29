@@ -1,10 +1,10 @@
 // The coin (D-161): it always comes down on the side that was decided before, and on the way there it neither jumps nor flickers.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { TOP, clicksOf, drawCoin, fallenAt, hangsAt, landsAt, poseAt, sideAt, speedAt, tablePixels } from '../src/coin.ts';
+import { FALLEN, HANGS, LANDS, TOP, clicks, drawCoin, poseAt, sideAt, speedAt, tablePixels } from '../src/coin.ts';
 import type { Fall } from '../src/coin.ts';
 
-const all: Fall[] = (['crown', 'cap'] as const).flatMap((result) => [true, false].flatMap((long) => [0, 1, 2, 3].flatMap((way) => [0, 2.5, 6].map((from) => ({ result, long, way, from })))));
+const all: Fall[] = (['crown', 'cap'] as const).flatMap((result) => [0, 1, 2, 3].flatMap((way) => [0, 2.5, 6].map((from) => ({ result, way, from }))));
 const name = (f: Fall) => JSON.stringify(f);
 /** How it is turned, without whole turns. */
 const up = (spin: number, flip: number) => Math.cos(spin) * Math.cos(flip);
@@ -12,27 +12,25 @@ const up = (spin: number, flip: number) => Math.cos(spin) * Math.cos(flip);
 describe('how it falls', () => {
   test('it lies on the side that was decided, upright, on the table, from the moment everybody is told', () => {
     for (const f of all) for (const later of [0, 400, 3000]) {
-      const q = poseAt(f, fallenAt(f) + later);
+      const q = poseAt(f, FALLEN + later);
       assert.ok(up(q.spin, q.flip) * (f.result === 'crown' ? 1 : -1) > 0.95, name(f));
       assert.ok(Math.cos(q.flip) > 0.99 && Math.abs(q.high) < 0.01 && q.size < 1.18, name(f));
-      assert.equal(sideAt(f, fallenAt(f) + later), f.result);
+      assert.equal(sideAt(f, FALLEN + later), f.result);
     }
   });
 
   test('nobody can tell before: it stands on its edge, and either side has been up last', () => {
-    for (const long of [true, false]) {
-      const last = new Set<string>();
-      for (const f of all.filter((x) => x.long === long)) {
-        const q = poseAt(f, hangsAt(f));
-        assert.ok(Math.abs(Math.cos(q.spin)) < 0.1, name(f));
-        last.add(`${f.result} after ${Math.cos(poseAt(f, hangsAt(f) - (long ? 300 : 120)).spin) > 0 ? 'crown' : 'cap'}`);
-      }
-      assert.equal(last.size, 4);
+    const last = new Set<string>();
+    for (const f of all) {
+      const q = poseAt(f, HANGS);
+      assert.ok(Math.abs(Math.cos(q.spin)) < 0.1, name(f));
+      last.add(`${f.result} after ${Math.cos(poseAt(f, HANGS - 200).spin) > 0 ? 'crown' : 'cap'}`);
     }
+    assert.equal(last.size, 4);
   });
 
   test('it never jumps, and never sinks into the table', () => {
-    for (const f of all) for (let t = 4; t < fallenAt(f) + 600; t += 4) {
+    for (const f of all) for (let t = 4; t < FALLEN + 600; t += 4) {
       const [a, b] = [poseAt(f, t - 4), poseAt(f, t)];
       assert.ok(Math.abs(b.high - a.high) < 3 && b.high > -0.01, `${name(f)} at ${t}: high ${a.high} to ${b.high}`);
       const turned = (x: number, y: number) => Math.abs(Math.atan2(Math.sin(y - x), Math.cos(y - x)));
@@ -40,20 +38,18 @@ describe('how it falls', () => {
     }
   });
 
-  test('a draw is quick, everything at stake takes its time; the clicks come slower and slower', () => {
-    for (const f of all) {
-      assert.ok(f.long ? fallenAt(f) > 4000 && fallenAt(f) < 5300 : fallenAt(f) < 2300, `${fallenAt(f)}`);
-      const at = clicksOf(f);
-      assert.ok(at[0]! > landsAt(f) && at.at(-1)! < hangsAt(f));
-      for (let i = 2; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! > at[i - 1]! - at[i - 2]!);
-    }
+  test('it takes about three seconds, for a draw as for Double or Nothing (D-182); the clicks come slower and slower', () => {
+    assert.ok(FALLEN > 2700 && FALLEN < 3200, `${FALLEN}`);
+    const at = clicks();
+    assert.ok(at[0]! > LANDS && at.at(-1)! < HANGS);
+    for (let i = 2; i < at.length; i++) assert.ok(at[i]! - at[i - 1]! > at[i - 1]! - at[i - 2]!);
   });
 
   test('it does not flicker (D-102): how bright the picture is goes up and down less than three times a second', () => {
     const [w, h, step] = [80, 168, 1000 / 60];
     for (const f of all.filter((x) => x.from === 2.5)) {
       const light: number[] = [];
-      for (let t = 0; t < fallenAt(f) + 500; t += step) {
+      for (let t = 0; t < FALLEN + 500; t += step) {
         const img = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } as unknown as ImageData;
         drawCoin(img, w / 2, h - 12, f, t);
         let sum = 0;
@@ -85,7 +81,7 @@ describe('how it falls', () => {
 
   test('it is round, also when it lies still and is seen exactly from the front (less motion)', () => {
     const [w, h] = [80, 168];
-    for (const [fall, t] of [[null, 0], [null, 200], ...all.map((f) => [f, fallenAt(f) + 2000] as const)] as const) {
+    for (const [fall, t] of [[null, 0], [null, 200], ...all.map((f) => [f, FALLEN + 2000] as const)] as const) {
       const img = { width: w, height: h, data: new Uint8ClampedArray(w * h * 4) } as unknown as ImageData;
       drawCoin(img, w / 2, h - 12, fall, t);
       const solid = (x: number, y: number) => img.data[(y * w + x) * 4 + 3]! > 0;
@@ -101,8 +97,8 @@ describe('how it falls', () => {
   });
 
   test('its speed is told in half turns a second', () => {
-    const f: Fall = { result: 'crown', long: true, way: 0 };
-    assert.ok(speedAt(f, landsAt(f) + 30) > 8);
-    assert.ok(speedAt(f, hangsAt(f) - 100) < 1);
+    const f: Fall = { result: 'crown', way: 0 };
+    assert.ok(speedAt(f, LANDS + 30) > 8);
+    assert.ok(speedAt(f, HANGS - 100) < 1);
   });
 });

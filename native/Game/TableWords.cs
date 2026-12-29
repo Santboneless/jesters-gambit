@@ -157,7 +157,7 @@ public sealed partial class Table {
     public readonly List<(string Id, Box B)> Parts = [];
     void TopBar() {
         const float mid = 46;
-        var text = tutor?.Label ?? $"Round {g.Round} / {g.Config.Rounds}";
+        var text = tutor?.Label ?? (road is not null ? $"Round {g.Round}" : $"Round {g.Round} / {g.Config.Rounds}");
         float x = 27, w = d.Width(text, 24) + 24;
         d.Sheet(new(x, 27, w, 38), Light, 3, 4);
         d.Text(text, x + 12, mid, 24, Ink);
@@ -329,7 +329,7 @@ public sealed partial class Table {
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         var notes = new List<string>();
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 34, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
+        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 44, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
         float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } ? 100 : 66) + 24;
@@ -338,11 +338,13 @@ public sealed partial class Table {
         if (road is not null && over && (bottom - top - 6 - rest) / order.Length < (last.Chaos is null ? 23 : 30)) { order = []; rest -= 35; }
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / Math.Max(1, order.Length)), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
+        var (nx, ny) = fight?.Count.Nudge ?? (0, 0);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - scoresAt) / 220, 0, 1);
         using var _ = d.With(pop);
         Parts.Add(("results", new(d.W / 2 - w / 2, y, w, h)));
         y += (1 - pop) * 30;
-        var b = new Box(d.W / 2 - w / 2, y, w, h);
+        y += ny;
+        var b = new Box(d.W / 2 - w / 2 + nx, y, w, h);
         d.Parchment(b);
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
@@ -372,7 +374,7 @@ public sealed partial class Table {
         }
         y += 8;
         foreach (var n in notes) { d.Text(n, b.Cx, y + 10, 18, Muted, .5f); y += 24; }
-        if (road is not null) { RoadResult(d, b.Cx, y, w - 60); y += hit; } else if (fight is not null) { fight.Damage(d, b.Cx, y + 14); y += hit; }
+        if (road is not null) { RoadResult(d, b.Cx, y, w - 60); y += hit; } else if (fight is not null) { fight.Damage(d, b.Cx, y + 20); y += hit; }
         if (stars > 0) { app.Stars(b.Cx, y + 18, fight!.Stars, 34, now - scoresAt - 500); y += stars; }
         y = Extras(b.Cx, y, w - 60);
         var f = new Flow { GapX = 12 };
@@ -393,106 +395,6 @@ public sealed partial class Table {
         f.Draw(b.Cx, y + 10, w - 60);
     }
     string Winner() => g.WinningTeam is { } t ? $"Team {Words.Teams[t].Name} ({string.Join(" & ", g.Players.Where((_, s) => g.TeamOf(s) == t).Select(p => p.Name))}) wins with {g.TeamScores![t]} points" : $"{(g.Winner == me ? "You win" : $"{NameOf(g.Winner!.Value)} wins")} with {g.Scores[g.Winner!.Value]} points";
-
-    // ---- a tie: the coin (cointoss.tsx) -----------------------------------------------------------------
-    /// <summary>The scores of the last round can be read this long before the coin comes; and how long everybody can see how it fell.</summary>
-    const int ScoresMs = 1500, FellMs = 1500, StillMs = 700;
-    readonly Coin coin;
-    /// <summary>How many tosses this table has seen. The rules may be further: what comes after a toss waits until the coin lies.</summary>
-    int tosses;
-    /// <summary>Since when there is a tie, since when the coin waits, and when it was tossed; how far that was in the frame before.</summary>
-    double tieAt = -1, waitsAt, tossAt = -1, tossed;
-    Fall fall;
-    bool Tossing => g.Duel is { } t && (fight?.Drawn ?? true) && road is not { Betting: true } && (t.Winner is null || tosses < t.Tosses.Length);
-    /// <summary>No coin is left to fall.</summary>
-    public bool Decided => !Tossing;
-    void Toss() {
-        var duel = g.Duel!;
-        if (tieAt < 0) (tieAt, waitsAt) = (now, now + ScoresMs);
-        if (now < tieAt + ScoresMs) return;
-        Toss? made = tosses < duel.Tosses.Length ? duel.Tosses[tosses] : null;
-        if (made is { } thrown && tossAt < 0) (tossAt, tossed, fall) = (now, -1, new(thrown.Result, (thrown.Callers.Length * 7 + tosses * 3 + g.Round) % 4, Coin.Waited(now - waitsAt) % (2 * Math.PI)));
-        // A click, Space or Enter: the show is over.
-        double down = app.Calm ? StillMs : fall.Fallen, at = made is null ? now - waitsAt : now - tossAt;
-        if (made is not null && at < down && (ui.Clicked || ui.Active && (ui.Pressed(Key.Space) || ui.Pressed(Key.Enter)))) { tossAt = now - down; (at, tossed) = (down, down - 1); }
-        bool fell = made is not null && at >= down, last = made is not null && tosses == duel.Tosses.Length - 1 && duel.Winner is not null;
-        bool Past(double ms) => tossed < ms && at >= ms;
-        if (made is not null) {
-            if (!app.Calm && !fell) {
-                if (Past(90)) app.Sound.Play("coin-up");
-                if (Past(fall.Lands)) app.Sound.Play("coin-land");
-                if (Past(fall.Lands + fall.Hop)) app.Sound.Play("coin-land", 0, .4);
-                foreach (double click in fall.Clicks) if (Past(click)) app.Sound.Play("coin-click", 0, .35 + .65 * (click - fall.Lands) / (fall.Hangs - fall.Lands));
-            }
-            if (Past(down)) { app.Sound.Play("coin-fell", 0, .8); app.Sound.Play(last && made.Value.Left.Contains(me) ? "round-good" : "chip", 120); }
-            tossed = at;
-            if (at >= down + FellMs) {
-                (tosses, tossAt, waitsAt) = (tosses + 1, -1, now);
-                if (Decided) { app.Sound.Play(fight is { Won: false } ? "round-bad" : "game-over"); Summary(); return; }
-            }
-        }
-
-        // The stage: the coin in the middle, everybody on one side of it.
-        float top = fight is null ? 66 : 152;
-        var b = new Box(18, top, d.W - 36, d.H - 18 - top);
-        Parts.Add(("coin", b));
-        d.Fill(b, new Color(18, 12, 24, 244));
-        float cell = Math.Max(1, MathF.Round(Math.Min(5, Math.Min(b.H * .33f, b.W * .27f) / Coin.Across) * d.K) / d.K), ground = b.B - 112 - 22 * cell;
-        d.Clip(b);
-        d.Glow(b.Cx, ground - 20 * cell, b.W * .5f, b.H * .62f, new Color(74, 49, 66, 200));
-        // Three teams or more: the lot has put some of them together, so everybody carries the sign of theirs.
-        bool signs = g.InTeams && duel.Players.Select(g.TeamOf).Distinct().Count() > 2;
-        int score = g.InTeams ? g.TeamScores![g.TeamOf(duel.Players[0])] : g.Scores[duel.Players[0]];
-        d.Text(fight is not null ? "A draw! The coin decides" : $"Tie for first: {score} points each", b.Cx, b.Y + 34, 32, Cream, .5f);
-        var up = made is null ? null : fell ? made.Value.Result : app.Calm ? null : fall.Up(at);
-        var (callers, others) = made is { } t ? (t.Callers, t.Others) : (duel.Callers, duel.Others);
-        float half = Math.Min(callers.Length > 3 || others.Length > 3 ? 400 : 300, b.W / 2 - 75 * cell - 24), away = 75 * cell + 12 + half / 2;
-        Half(callers, made?.Call, b.Cx - away);
-        Half(others, made is { } o ? o.Call == CoinSide.Crown ? CoinSide.Cap : CoinSide.Crown : null, b.Cx + away);
-        if (made is null) coin.Show(b.Cx, ground, cell, null, app.Calm ? 0 : at); else coin.Show(b.Cx, ground, cell, app.Calm && !fell ? null : fall, app.Calm ? fell ? fall.Fallen + 5000 : 0 : at);
-        d.Unclip();
-
-        bool bot = Replaced && callers[0] == me; // it has your seat (D-156)
-        string who = bot ? "A bot" : You(callers[0]), side = $"{made?.Result}";
-        string Names(int[] seats) => string.Join(", ", seats.SkipLast(1).Select(You)) + (seats.Length > 1 ? " and " : "") + You(seats[^1]);
-        string news = made is not { } m ? g.Turn == me && !bot ? "You call it: crown or cap?" : $"{who} calls the coin{(bot ? " for you" : "")}…"
-            : !fell ? $"{who} {(bot ? "calls for you" : callers[0] == me ? "call" : "calls")}: {m.Call}!"
-            : last ? $"{side}! {Names(m.Left)} {(m.Left.Length > 1 || m.Left[0] == me ? "win" : "wins")} the {(fight is null ? "game" : "battle")}."
-            : $"{side}! {(m.Out.Length > 3 ? $"{m.Out.Length} players" : Names(m.Out))} {(m.Out.Length > 1 || m.Out[0] == me ? "are" : "is")} out.";
-        d.Text(news, b.Cx, b.B - 92, d.Fit(news, b.W - 40, 23), Cream, .5f);
-        if (made is null && g.Turn == me && !bot) {
-            var f = new Flow { GapX = 14 };
-            foreach (var one in (CoinSide[])[CoinSide.Crown, CoinSide.Cap]) Press(f, $"call:{one}", $"{one}", () => Mine(new Move.Call(one)), w: 156, h: 54, inside: (q, c) => { d.Put(Coin.Face(one), Box.Mid(q.X + 34, q.Cy, 40, 40)); d.Text($"{one}", q.X + 64, q.Cy, 22, c); });
-            f.Draw(b.Cx, b.B - 66, 360);
-        }
-
-        void Half(int[] seats, CoinSide? face, float x) {
-            if (signs) seats = [.. seats.OrderBy(g.TeamOf)];
-            bool near = up is not null && face == up, lost = fell && !near;
-            bool many = seats.Length > 3;
-            float row = many ? 25 : 34, size = (many ? 20 : 27) + (near && fell ? 4 : 0), bottom = ground + 12 * cell;
-            int rows = many ? (seats.Length + 1) / 2 : seats.Length;
-            using (d.With(made is null || near ? 1 : lost ? .38f : .66f)) {
-                float y = bottom - rows * row - 48;
-                if (face is { } f) { d.Put(Coin.Face(f), Box.Mid(x, y, 56, 56)); d.Text($"{f}", x, y + 40, 17, Cream, .5f); }
-                else { ui.Round(x, y, 28, "#8b7560"); ui.Round(x, y, 25, "#1c1320"); d.Text("?", x, y, 26, "#c8bb9b", .5f); }
-                for (int i = 0; i < seats.Length; i++) {
-                    float cx = many ? x + (i % 2 == 0 ? -half / 4 : half / 4) : x, cy = bottom - (rows - (many ? i / 2 : i)) * row + row / 2 + 8, room = many ? half / 2 - 8 : half;
-                    var name = You(seats[i]);
-                    float sign = signs ? size * 1.15f : 0, fit = d.Fit(name, room - sign, size);
-                    if (signs) {
-                        var team = Words.Teams[g.TeamOf(seats[i])];
-                        var chip = new Box(cx - (d.Width(name, fit) + sign) / 2, cy - size * .42f, size * .9f, size * .84f);
-                        d.Sheet(chip, team.Colour, 2, 0);
-                        d.Text(team.Name, chip.Cx, chip.Cy, size * .6f, White, .5f);
-                        cx += sign / 2;
-                    }
-                    d.Text(name, cx, cy, fit, near && fell ? Gold : Cream, .5f);
-                    if (lost) d.Fill(cx - d.Width(name, fit) / 2, cy, d.Width(name, fit), 2, Cream);
-                }
-            }
-        }
-    }
 
     // ---- keys -----------------------------------------------------------------------------------------
     void Keys() {

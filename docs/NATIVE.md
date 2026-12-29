@@ -82,7 +82,8 @@ native/
     TableWords.cs What you can do, results, coin, menu       Fight.cs     Life bars and what a boss says
     Stakes.cs     How the bids stand: glow, heartbeat, crack
     Layout.cs     Who sits where (tablelayout.ts)            Wheel.cs     The turn wheel
-    Coin.cs       The coin for ties, how it turns (coin.ts)
+    Coin.cs       The coin, how it turns (coin.ts)              CoinStage.cs  Its stage: draws, and Double or Nothing
+    Blow.cs       The blow after a round: counted, multiplied, thrown (blow.tsx)
     Ui.cs         Buttons, mouse and keyboard                Draw.cs      Pictures, paper, words
     Cards.cs      Card faces, characters that move           Art.cs       Unpacks art.bin
     Atlas.cs      Many small pictures on few textures        Particles.cs What flies about, on a grid of big pixels
@@ -96,7 +97,7 @@ native/
     Picker.cs     Where a theme is chosen                    DailyDeal.cs The daily deal: Solo page, table, line to copy
     Statistics.cs The page with your numbers               Controller.cs Its buttons as keys of Ui.cs
     RoadPages.cs  The Road: which of the five, your best runs, the choice before a fight, what stands on its boss's page
-    RoadTable.cs  A fight on the Road: what you carry, what you can use, what a round did, Double or Nothing
+    RoadTable.cs  A fight on the Road: what you carry, what you can use, what a round did
     Keepsakes.cs  Their pictures, tiles and tips           WeeklyChallenge.cs  The week: its panel and its page
     SealedTable.cs  Sealed Fate's own table; SealedWords.cs its bar, results and Menu; SealedTutor.cs its lessons
     Honours.cs    Achievements, card backs, tablecloths, days in a row, the deciding trick

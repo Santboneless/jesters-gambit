@@ -290,7 +290,7 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
             {({ RankedPage }) => <RankedPage ranking={ranking} others={others} bots={bots} connected={status === 'open'} error={error} onPlay={findMatch} onStop={stopLooking} onBack={leaveRanked} />}
           </Later>
         ) : (
-          <Home onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} onSettings={onSettings}
+          <Home resuming={resuming} onRanked={() => { setRanking(null); setRanked(true); }} send={send} error={error} connected={status === 'open'} waking={waking} onSolo={onSolo} onRules={onRules} onSettings={onSettings}
             server={server} onServer={moveTo} onOpenTable={openTable} />
         )}
       </>
@@ -406,7 +406,9 @@ function Counted({ game }: { game: PlayedGame | null }) {
   return null;
 }
 
-function Home({ onRanked, send, error, connected, waking, onSolo, onRules, onSettings, server, onServer, onOpenTable }: {
+function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRules, onSettings, server, onServer, onOpenTable }: {
+  /** Your seat is still being asked for. */
+  resuming: boolean;
   onRanked: () => void;
   send: (m: ClientMessage) => void;
   error: string | null;
@@ -428,6 +430,9 @@ function Home({ onRanked, send, error, connected, waking, onSolo, onRules, onSet
   const [code, setCode] = useState(roomFromUrl);
   /** They came with an invite link: a name and one button (D-143). Everything else is one click away. */
   const [invited, setInvited] = useState(() => roomFromUrl().length === 4);
+  // The room in the address was the one with your seat, and it is gone: nobody invites you there any more. (The answer can be there
+  // before this page was ever put away for "Rejoining your game".)
+  useEffect(() => { if (!resuming && !roomFromUrl()) { setInvited(false); setCode(''); } }, [resuming]);
   const seat = seatElsewhere();
   // The cards on show come to life one after another.
   const [cue, setCue] = useState(0);

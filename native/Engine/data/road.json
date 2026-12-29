@@ -12,7 +12,8 @@
   "steeper": 0.008,
   "fiercer": 0.04,
   "huge": 1000000000000000,
-  "points": {"boss":100,"further":10,"lost":50,"bid":10,"life":50,"fast":10,"rounds":5,"end":500,"level":{"easy":1,"medium":1.5,"hard":2,"challenge":3,"endless":3}}
+  "points": {"boss":100,"further":10,"lost":50,"bid":10,"life":50,"fast":10,"rounds":5,"end":500,"level":{"easy":1,"medium":1.5,"hard":2,"challenge":3,"endless":3}},
+  "stars": {"easy":[750,1500,1750],"medium":[1700,3300,3750],"hard":[3000,6000,6700],"challenge":[5500,11300,12700],"endless":[3000,10000,30000]}
  },
  "hands": [3,4,5,6,7,7,7,7,7,7,7,7],
  "worth": {

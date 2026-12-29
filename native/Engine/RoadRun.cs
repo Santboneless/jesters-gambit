@@ -29,9 +29,12 @@ public readonly record struct RoadScore(int Bosses, long Points, long Damage) {
         const int named = 5;
         var kinds = kit.Distinct().Select(id => (Id: id, N: Road.Many(kit, id))).OrderByDescending(k => k.N).ToList();
         var with = string.Join(", ", kinds.Take(named).Select(k => $"{Road.Of(k.Id).Name}{(k.N > 1 ? $" ×{k.N}" : "")}"));
-        return $"Jester's Gambit, the Road ({level})\n{Text(level)}{(with == "" ? "" : $"\nWith {with}{(kinds.Count > named ? $" and {kinds.Count - named} more" : "")}")}";
+        int stars = Road.Stars(level, Points);
+        return $"Jester's Gambit, the Road ({level})\n{Text(level)}{(stars > 0 ? $" {new string('★', stars)}{new string('☆', 3 - stars)}" : "")}{(with == "" ? "" : $"\nWith {with}{(kinds.Count > named ? $" and {kinds.Count - named} more" : "")}")}";
     }
 }
+/// <summary>What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, or it was in a fury.</summary>
+public readonly record struct BossDid(string What, int Hit, double Times = 0);
 /// <summary>A run that has ended.</summary>
 public readonly record struct RoadEnd(RoadScore Score, long Began, RoadLevel Level);
 /// <summary>A move in a fight as it is saved: one of the card game, "power" (something you carry), "coin", "hourglass", or "take" (you leave it at that).</summary>
@@ -195,13 +198,13 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
     /// <summary>What this fight has brought so far.</summary>
     public RoadPoints Points => Road.Points(Run.Level, Run.Bosses, Battle, Rounds);
     /// <summary>What the last round did in the end, with what the coin made of it. `Fierce`: every blow counted one and a half times.</summary>
-    public (long ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce) LastRound() {
+    public (long ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce, BossDid[] Own) LastRound() {
         var blows = Battle.Blows;
         int round = blows[^1].Round;
         RoadBlow[] now = [.. blows.Where(b => b.Round == round)], before = [.. blows.Where(b => b.Round < round)];
         bool risen = before.Any(b => b.Rose && !before.Any(x => x.Round == b.Round && x.After == Afterwards.Undone));
         var after = now[^1].After;
-        if (after == Afterwards.Undone) return (0, 0, 0, 0, [], false);
+        if (after == Afterwards.Undone) return (0, 0, 0, 0, [], false, []);
         Deed[] deeds = [.. now.SelectMany(b => b.Deeds).Where(d => d.Id is not ("coin" or "hourglass"))];
         int toYou = after == Afterwards.Nothing ? 0 : now.Sum(b => b.ToYou);
         // Life that finds no room is none; how much room there is depends on what the coin said.
@@ -213,8 +216,14 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
             left -= some;
             deeds[i] = some > 0 ? deeds[i] with { Heal = some } : deeds[i] with { Heal = 0, Text = "your life is full" };
         }
+        bool fierce = risen || round >= Boss.FierceFrom;
+        var first = now[0];
+        var own = new List<BossDid>();
+        if (first.Slip > 0) own.Add(new("its own missed bid", Rules.Round(first.Slip)));
+        if (first.Bounced > 0) own.Add(new("bounced off", -first.Bounced));
+        if (fierce && first.ToBoss > 0) own.Add(new("fury", 0, 1.5));
         // Without a wound there is nothing to drain.
-        return (now[0].ToBoss, toYou, mended, after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, risen || round >= Boss.FierceFrom);
+        return (first.ToBoss, toYou, mended, after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, fierce, [.. own]);
     }
     /// <summary>How many candles are still to burn, if your life runs out.</summary>
     public int CandlesLeft => Road.Many(Run.Kit, "candle") - Battle.Burnt;

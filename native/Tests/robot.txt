@@ -634,9 +634,11 @@ click for:boss
 wait 600
 play 1
 until next
-wait 700
+wait 1500
 shot 106-road-adding-up
-wait 2600
+wait 2100
+shot 106-road-the-blow
+wait 1500
 click next
 until bid:*
 wait 900
@@ -647,6 +649,44 @@ wait 600
 shot 107-road-spyglass-again
 key esc
 click leave
+click yes
+# The coin: for Double or Nothing and for a draw it is the same toss on the same stage (D-182).
+until road
+road Easy 1 150 coin 4
+until bid:*
+click bid:3
+until sword:none
+click sword:none
+play 1
+until coin
+click coin
+until toss
+wait 900
+shot 108-double-or-nothing
+click toss
+wait 2400
+shot 108-double-or-nothing-2-hangs
+wait 2800
+until next
+road Easy 0 10 plates,plates,plates,magpie,magpie,folk,folk 1
+until bid:*
+click bid:3
+until card:*
+click card:*
+until card:*
+click card:*
+until card:*
+click card:*
+until call:*
+wait 900
+shot 109-draw-in-a-fight
+click call:Crown
+wait 3200
+shot 109-draw-in-a-fight-2-fell
+wait 2000
+key q
+wait 100
+key q
 # The weekly challenge: its odd rules before the first cards, begun with a side bet, left, and finished a week later. It counts once.
 key q
 wait 100

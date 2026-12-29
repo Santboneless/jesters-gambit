@@ -841,7 +841,7 @@ test('a road walked to its end: three new keepsakes, the result to send, and its
   const { points } = (await kept(page)).last!;
   expect(points).toBeGreaterThan(700 + 500);
   await button(page, 'Copy result').click();
-  await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(`the Road (Easy)\n6 of 6 bosses, ${big(points)} points\nWith Whetstone ×2,`);
+  await expect.poll(() => page.evaluate(() => (window as unknown as { copied: string }).copied)).toContain(`the Road (Easy)\n6 of 6 bosses, ${big(points)} points ★☆☆\nWith Whetstone ×2,`);
   await button(page, 'New run').click();
   await expect(page.locator('.finds .hidden')).toHaveCount(6);
   await button(page, 'Best runs').click();
@@ -852,7 +852,25 @@ test('a road walked to its end: three new keepsakes, the result to send, and its
   await expect(rows.nth(1)).toHaveClass('newest');
 });
 
-test('the damage counts up keepsake by keepsake, and nothing moves meanwhile', async ({ browser }) => {
+test('the damage counts up keepsake by keepsake, and only then it hits the boss', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'jar', 'glass', 'paper', 'purse', 'bear'];
+  const more = { level: 'challenge' as const, bosses: 14, kit };
+  const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && battleOf(f).you > 0 && battleOf(f).boss > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2; });
+  const { before, end } = playOut(ready(seed, more), true, (x) => x.rounds.length === 2);
+  const page = await newPage(await profile(browser, { ...NOTHING, run: before.run }, 1, { reducedMotion: 'no-preference' }));
+  await stopAt(page, '.sum', 1);
+  await play(page, true, 1);
+  const total = page.locator('.sum');
+  await expect(total).toBeVisible({ timeout: 30_000 });
+  // The boss is hit when it is counted, not before (D-181).
+  const life = page.locator('.life.boss .life-num b');
+  const full = await life.textContent();
+  const early = await total.evaluate(async (e) => { while (e.classList.contains('adding') && !document.querySelector('.blow-flies.number')) await new Promise(requestAnimationFrame); return document.querySelector('.life.boss .life-num b')!.textContent; });
+  expect(early).toBe(full);
+  await expect(page.locator('.sum.adding')).toHaveCount(0);
+  await expect(life).not.toHaveText(full!);
+});
+test('while the damage counts up nothing moves', async ({ browser }) => {
   const kit: KeepsakeId[] = ['stone', 'horn', 'shell', 'jar', 'glass', 'paper', 'purse', 'bear'];
   const more = { level: 'challenge' as const, bosses: 14, kit };
   const seed = seedFor((s) => { const f = playOut(ready(s, more), true, (x) => x.rounds.length === 2).end; return f.rounds.length === 2 && battleOf(f).you > 0 && battleOf(f).boss > 0 && battleOf(f).blows.at(-1)!.deeds.filter((d) => d.times).length > 2; });
@@ -864,7 +882,7 @@ test('the damage counts up keepsake by keepsake, and nothing moves meanwhile', a
   await expect(total).toBeVisible({ timeout: 30_000 });
   const seen = await total.evaluate(async (e) => {
     const all: { n: string; top: number }[] = [];
-    const until = performance.now() + 3500;
+    const until = performance.now() + 5000;
     while (performance.now() < until) { await new Promise(requestAnimationFrame); if (e.textContent !== all.at(-1)?.n) all.push({ n: e.textContent!, top: Math.round(document.querySelector('.deeds')!.getBoundingClientRect().height) }); }
     return all;
   });

@@ -146,6 +146,7 @@ public sealed class RoadStart(App app) : RoadPage(app) {
                 if (on) D.Fill(q.Grow(-3), back); else if (closed) D.Fill(q.Grow(-3), "#cfc6b4");
                 D.Text(l.ToString(), q.X + 14, q.Y + 23, 26, ink);
                 D.Text(!endless ? $"{length} bosses" : closed ? "Locked" : been is { } x ? $"{x.Bosses} beaten" : "No end", q.X + 14, q.Y + 46, 17, ink);
+                if (!closed) App.Stars(q.R - 40, q.Y + 23, Road.Stars(l, been?.Points ?? 0), 19);
                 float room = q.W - 28;
                 if (endless && !closed) {
                     // It goes on behind the edge.
@@ -166,6 +167,7 @@ public sealed class RoadStart(App app) : RoadPage(app) {
         y += 104;
         var what = locked ? $"Walk all four roads to their ends, and this one opens. {(walked.Length > 0 ? $"You have walked {walked.Length} of them." : "It never ends, and the bosses never stop growing.")}"
             : about[(int)level] + (level != RoadLevel.Endless && !walked.Contains(level) ? " At its end wait three new keepsakes." : "");
+        if (!locked && Road.StarsAt(level) is [var one, var two, var three]) what += $" Stars for {Numbers.Big(one)}, {Numbers.Big(two)} and {Numbers.Big(three)} points.";
         D.Para(what, X, y, Full, D.Fit(what, Full, 21), Ink, 1.1f);
 
         // All there is to find; beside it what it is about, or the one that is pointed at.
@@ -229,20 +231,21 @@ public sealed class RoadStart(App app) : RoadPage(app) {
     double copiedAt = -1e9;
     /// <summary>The best runs on all roads together.</summary>
     void TopRuns() {
-        const float row = 30, wide = 660;
+        const float row = 30, wide = 720;
         const string points = "Points: 100 and more for every boss, 10 for every bid you keep, and some for life left and for quick fights. A harder road counts up to three times.";
         float words = D.Height(points, 17, wide - 60, 1.15f);
         var b = Ui.Panel(wide, 72 + 28 + saved.Top.Length * row + 16 + words + 18 + 44 + 26, "Your best runs");
-        (float At, float Align)[] cols = [(b.X + 34, 1), (b.X + 150, 1), (b.X + 178, 0), (b.X + 340, 0), (b.R - 14, 1)];
+        (float At, float Align)[] cols = [(b.X + 34, 1), (b.X + 150, 1), (b.X + 178, 0), (b.X + 310, 0), (b.X + 420, 0), (b.R - 14, 1)];
         void Row(float y, float size, Color c, params string[] cells) { for (int i = 0; i < cells.Length; i++) D.Text(cells[i], cols[i].At, y, size, c, cols[i].Align); }
         float y = b.Y + 12;
-        Row(y, 17, Muted, "", "Points", "Road", "Bosses", "Day");
+        Row(y, 17, Muted, "", "Points", "Road", "Stars", "Bosses", "Day");
         y += 16;
         for (int i = 0; i < saved.Top.Length; i++, y += row) {
             var (score, began, on) = saved.Top[i];
             if (began == saved.Last?.Began) D.Fill(b.X, y + 1, b.W, row - 1, "#fff3cf");
             D.Fill(b.X, y, b.W, 1, Edge);
-            Row(y + row / 2 + 1, 20, Ink, $"{i + 1}.", Numbers.Big(score.Points), $"{on}", on == RoadLevel.Endless ? $"{score.Bosses}" : $"{score.Bosses} of {Road.Plan(on).Bosses}", DateTimeOffset.FromUnixTimeMilliseconds(began).ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture));
+            Row(y + row / 2 + 1, 20, Ink, $"{i + 1}.", Numbers.Big(score.Points), $"{on}", "", on == RoadLevel.Endless ? $"{score.Bosses}" : $"{score.Bosses} of {Road.Plan(on).Bosses}", DateTimeOffset.FromUnixTimeMilliseconds(began).ToLocalTime().ToString("d MMM", CultureInfo.InvariantCulture));
+            App.Stars(b.X + 336, y + row / 2, Road.Stars(on, score.Points), 18);
         }
         y += 14;
         D.Para(points, b.X, y, b.W, 17, Muted, 1.15f);

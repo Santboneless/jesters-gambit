@@ -228,6 +228,16 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 | everything found: whole road | 73 | 49 | 37 | 30 |
 | points of a run, on average | 1,430 | 2,730 | 3,900 | 6,450 |
 
+**Stars** (D-180; 200 runs each, the wise one, nothing found yet). Whoever comes to the end has more points than anybody who doesn't, on every road, so the second star says "to the end" and the third "well":
+
+| | Easy | Medium | Hard | Challenge |
+|---|---|---|---|---|
+| most points without the end | 1,125 | 2,796 | 5,356 | 10,629 |
+| to the end: fewest, middle, most | 1,530, 1,693, 1,825 | 3,348, 3,653, 3,864 | 6,012, 6,512, 6,872 | 11,625, 12,393, 13,056 |
+| one, two, three stars | 750, 1,500, 1,750 | 1,700, 3,300, 3,750 | 3,000, 6,000, 6,700 | 5,500, 11,300, 12,700 |
+
+On the endless road (120 runs, everything found) a quarter stays below 2,900, half below 7,400, nine in ten below 26,300: 3,000, 10,000 and 30,000. A person who plays better than the bot can have more on every road.
+
 **The endless road** (`OPEN=1 … far 300 endless`), at least so many bosses, of 100 runs:
 
 | You | 1 | 5 | 10 | 15 | 20 | 25 | 30 | 40 | longest |

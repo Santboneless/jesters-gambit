@@ -318,6 +318,28 @@ public sealed unsafe class Particles(Draw d) {
         }
     }
 
+    // ---- a blow (D-181) -------------------------------------------------------------------------------
+    static readonly Color[] hot = ["#fffbe0", "#ffd95e", "#f08a24", "#b3281c"];
+    /// <summary>Sparks from the number of a blow that has just been multiplied; `n`: how often by now.</summary>
+    public void Embers(Box b, int n) {
+        Stage(2);
+        for (int i = 0, many = Math.Min(46, 10 + 6 * n); i < many; i++) {
+            int side = i % 2 == 0 ? -1 : 1;
+            Add(new() { Is = Bit.Spark, X = (b.Cx + side * Rnd(.1f, .55f) * b.W) / Cell, Y = Rnd(b.Y + b.H * .2f, b.B) / Cell, Vx = side * Rnd(20, 90 + 26 * n) / Cell, Vy = Rnd(-190 - 24 * n, -40) / Cell, G = 520 / Cell, Max = Rnd(.3f, .6f), Size = Rnd(6, 11) / Cell, Ramp = hot, Outline = false });
+        }
+    }
+    /// <summary>It lands on the boss: a ring, and splinters. `power`: 1 to 3.</summary>
+    public void Hit(Box b, int power) {
+        Stage(2);
+        float x = b.Cx / Cell, y = (b.Y + b.H * .6f) / Cell, z = b.W / Cell;
+        Add(new() { Is = Bit.Ring, X = x, Y = y, R0 = z * .3f, R1 = z * (.7f + .25f * power), W = z * .06f * power, Ramp = hot, Max = .34f, Flat = .85f });
+        for (int i = 0; i < 14 + 12 * power; i++) {
+            float a = Rnd(0, Tau), v = Rnd(90, 190 + 90 * power) / Cell, c = MathF.Cos(a) * v, s = MathF.Sin(a) * v;
+            if (i % 3 != 0) Add(new() { Is = Bit.Spark, X = x, Y = y, Vx = c * 1.4f, Vy = s - 40 / Cell, G = 300 / Cell, Drag = 2.4f, Max = Rnd(.25f, .5f), Size = Rnd(9, 16) / Cell, Ramp = hot, Outline = false });
+            else Add(new() { Is = Bit.Sprite, Im = Sprite("chip", lives[1].Main, lives[1].Light, lives[1].Pale), X = x, Y = y, Vx = c, Vy = s - 120 / Cell, G = 640 / Cell, Max = Rnd(.5f, .95f), Rot = Rnd(0, Tau), Vr = Rnd(-11, 11), Size = Rnd(1.6f, 3) / Cell });
+        }
+    }
+
     // ---- the life bar ---------------------------------------------------------------------------------
     static readonly (Color Main, Color Light, Color Pale)[] lives = [("#2f8f45", "#8be09a", "#d8f5dc"), ("#c9402f", "#ff9a80", "#ffe0d6")];
     /// <summary>

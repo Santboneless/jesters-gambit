@@ -318,20 +318,32 @@ A new keepsake needs an entry in `WRITTEN` (its numbers in `WORTH`), its rule in
 
 ## The coin (D-161)
 
-One coin decides everything that chance decides: draws (`CoinDraw` in `cointoss.tsx`, over the table) and Double or Nothing on the Road (`CoinBet`, over
-everything). Crown on one side, fool's cap on the other: 56×56 pixels, `tools/pixel-art/coin.py`, `art/coin.ts`.
+One coin decides everything that chance decides: draws (`CoinDraw` in `cointoss.tsx`) and Double or Nothing on the Road (`CoinBet`). Both stand on the
+same stage over the table (`Stage`, D-182); only who has which side differs. Crown on one side, fool's cap on the other: 56×56 pixels, `tools/pixel-art/coin.py`, `art/coin.ts`.
 
 - **How it moves is a function of time** (`coin.ts`), so tests look at every moment of it: up in the air, down on its edge, spinning slower and
   slower like the last clicks of a wheel of fortune, trembling on its edge, and over to the next side or back to the one before. `way` (0 to 3)
   only says how it gets there; nobody can tell from it. It is painted pixel by pixel, a millisecond a picture.
-- **Two speeds.** A draw: 2.1 seconds, then 1.5 to see who is out. Double or Nothing: 5 seconds with a heart that beats faster until the coin stands
-  still. What is at stake stands on both sides, and the side that is up grows, but only once the coin is slow enough to follow.
+- **One speed** (D-182): 3 seconds with a heart that beats faster until the coin stands still, then 1.6 to see how it fell. What is at stake stands on both sides, and the side that is up grows, but only once the coin is slow enough to follow.
 - **Nothing flickers** (D-102): turning over it stays below three times a second; what is faster is a blur as long as one half turn. A test
   measures how bright every picture is.
 - **How it falls was decided before,** and is written down as soon as it is tossed. A reload in the middle changes nothing. Behind the stage the
   table waits with everything that would give it away: the life bars, the boss's last word, the game-over sign. Click, Space or Enter end the show.
 - *Less motion:* no flight; after 0.7 seconds the side that is up lies there.
-- In C#: `Coin.cs`, the same motion; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
+- In C#: `Coin.cs`, the same motion, and `CoinStage.cs`; the pictures come from `bake.mjs`, the five sounds (`coinNotes` in `fx/synth.ts`) from `sounds.mjs`.
+
+## A blow in a fight (D-181)
+
+`blow.tsx` (what you see), `roadsum.ts` (when: a pure function, tested), `BattleBar` in `boss.tsx` (how it lands); in C# `Blow.cs` and `Fight.cs`.
+
+1. **The number** that your bid was worth, large, for 0.6 seconds.
+2. **What is added** flies in, 0.15 seconds each. **Every ×** has 0.43 seconds: the keepsake hops, a copy of it flies into the number, the number swells, sparks fly, the panel
+   shakes from the second one on. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`).
+3. **The number flies to the boss's face.** It is thrown back in three strengths (12 % and 30 % of his life), and only then his bar falls and he speaks. He lunges at
+   your bar 0.4 seconds later.
+
+What waits is `landed` in `BattleView`: the bars show the last blow only when the results have counted it, or are gone. A round that was over when the page was loaded, the coin and the
+hourglass, and *less motion* count nothing. Sounds: `hitNotes` in `fx/synth.ts`.
 
 ## Examples that play by themselves (D-158)
 

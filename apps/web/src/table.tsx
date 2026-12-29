@@ -80,8 +80,11 @@ type Props = {
   open?: ReadonlySet<string>;
   /** The number of rounds isn't said, because nobody expects to play them all; and what a round did to both sides stands above the points. */
   endless?: boolean;
-  /** Boss battles: a draw, instead of the tie on points. */
+  /** Boss battles: a draw, instead of the tie on points; and the boss's face for it. */
   drawText?: string;
+  drawFace?: string;
+  /** The Road: Double or Nothing is tossed for, on the stage of a draw. What lies under it waits. */
+  stage?: ReactNode;
   /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt. */
   coach?: Coach;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
@@ -172,7 +175,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, coach, record, replay, example, beside, open, endless }: Props) {
+export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, drawFace, stage, coach, record, replay, example, beside, open, endless }: Props) {
   // A tie: the game is over for this table when the coin has been seen to fall (D-161), not when the news of it comes.
   const [trickGone, setTrickGone] = useState(given.phase !== 'playing');
   const toss = useTosses(replay ? null : given.duel, trickGone);
@@ -513,7 +516,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
         )}
       </section>
       {roundOver && last && !endHolding && (
-        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle}
+        <TableOverlay label={view.phase === 'gameOver' ? 'Game over' : `Round ${view.round} results`} whole={idle} under={!!stage}
           foot={view.phase === 'duel' ? null : view.phase === 'roundOver' ? (roundOverExtra ?? <NextRoundCountdown round={view.round + 1} at={nextRoundAt ?? null} />) : gameOverExtra}>
           {view.phase !== 'duel' && (
             <Ribbon key={`${view.round}-${view.phase}`} title={verdict ? verdict.title : bidWords ? bidWords.title : prompt}
@@ -534,8 +537,9 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
         </TableOverlay>
       )}
 
+      {stage}
       {toss?.open && (
-        <Draw view={given} toss={toss} draw={drawText} hotseat={hotseat ?? false} away={!!view.you && seatTags?.[view.you] === BOT_PLAYING} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
+        <Draw view={given} toss={toss} draw={drawText} face={drawFace} hotseat={hotseat ?? false} away={!!view.you && seatTags?.[view.you] === BOT_PLAYING} locked={sending} onCall={(side) => { play('select'); send({ type: 'callCoin', side }); }}>
           {actor && !myTurn && offline?.has(actor) && <p>{nameOf(actor)} is offline. If they don't come back within {STAND_IN_AFTER_MS / 1000} s, a bot calls for them.</p>}
           {actor && !myTurn && late}
         </Draw>
@@ -826,8 +830,8 @@ function BidMeter({ view }: { view: PlayerView }) {
 }
 
 /** The coin for first place, as this table is to see it now: the toss that was made last, or who has to call the next one. */
-function Draw({ view, toss, draw, hotseat, away, locked, onCall, children }: {
-  view: PlayerView; toss: NonNullable<ReturnType<typeof useTosses>>; draw: string | undefined; hotseat: boolean; /** A bot has your seat. */ away: boolean; locked: boolean; onCall: (side: CoinSide) => void; children: ReactNode;
+function Draw({ view, toss, draw, face, hotseat, away, locked, onCall, children }: {
+  view: PlayerView; toss: NonNullable<ReturnType<typeof useTosses>>; draw: string | undefined; face: string | undefined; hotseat: boolean; /** A bot has your seat. */ away: boolean; locked: boolean; onCall: (side: CoinSide) => void; children: ReactNode;
 }) {
   const duel = view.duel!;
   const made = duel.tosses[toss.at] ?? null;
@@ -844,7 +848,7 @@ function Draw({ view, toss, draw, hotseat, away, locked, onCall, children }: {
   const mine = !made && !away && view.phase === 'duel' && (hotseat || callers[0] === view.you);
   return (
     <CoinDraw id={toss.at} title={draw ?? `Tie for first: ${score} points each`} callers={half(callers)} others={half(others)} toss={made} caller={callers.length ? name(callers[0]!) : ''} byBot={away && callers[0] === view.you}
-      last={last} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
+      last={last} pictures={face} what={draw ? 'battle' : 'game'} prompt={mine ? `${hotseat ? `${name(callers[0]!)}, you` : 'You'} call it: crown or cap?` : null} onCall={onCall} locked={locked} onDone={toss.next}>
       {children}
     </CoinDraw>
   );

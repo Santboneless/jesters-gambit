@@ -6,7 +6,7 @@
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STEEPER, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STARS, STEEPER, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
@@ -30,7 +30,7 @@ function lines(v, indent = '') {
 }
 
 // ---- the Road (D-157, D-162, D-179): the keepsakes with their words as they are written there, {} for what is added and [] for what is multiplied
-const road = { lap: LAP, steeper: STEEPER, fiercer: FIERCER, huge: HUGE, points: POINTS };
+const road = { lap: LAP, steeper: STEEPER, fiercer: FIERCER, huge: HUGE, points: POINTS, stars: STARS };
 writeFileSync(at('../Engine/data/road.json'), lines({ road: ROAD, levels: ROADS, endless: road, hands: ROAD_HANDS, worth: WORTH, keepsakes: WRITTEN, bosses: ROAD_BOSSES }) + '\n');
 
 // ---- the lessons ---------------------------------------------------------------------------------------

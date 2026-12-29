@@ -246,55 +246,57 @@ public sealed partial class Table {
         var first = all[0];
         bool undone = last.After == Afterwards.Undone;
         var coin = all.FirstOrDefault(x => x.After is Afterwards.Double or Afterwards.Nothing);
-        var (toBoss, toYou, mended, healed, did, fierce) = road.At.LastRound();
+        var (toBoss, toYou, mended, healed, did, fierce, own) = road.At.LastRound();
+        // Each with what it did; what the boss itself did to your blow comes last.
+        static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
+        static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
+        Gain[] parts = [.. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x))), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x)))];
         float y0 = y;
-        var (sum, came) = Summed(first.Base, did, toBoss, b.Blows.Count, to is not null);
-        var bits = new List<(string N, string Who, Color C)> { (sum > 0 ? $"−{Numbers.Big(sum)}" : "0", boss.Name, came < did.Length ? Ink : toBoss > 0 ? Green : Ink), (toYou > 0 ? $"−{Numbers.Big(toYou)}" : "0", "you", toYou > 0 ? Red : Ink) };
-        if (mended > 0) bits.Add(($"+{mended}", "life", Green));
-        if (healed > 0) bits.Add(($"+{healed}", $"drained by {boss.Name}", Red));
-        if (!undone && first.Rose) bits.Add(($"{boss.Name} rises again!", "", Red));
+        var (sum, came) = fight.Count.Count(first.Base, parts, toBoss, to is not null);
         if (to is not null) {
-            // The number that grows has its room from the start, so that nothing beside it moves.
-            float grows = Math.Max(0, d.Width(toBoss > 0 ? $"−{Numbers.Big(toBoss)}" : "0", 22) - d.Width(bits[0].N, 22)), all0 = bits.Sum(x => d.Width($"{x.N} {x.Who}", 22) + 22) - 22 + grows, at = cx - all0 / 2 + grows;
-            foreach (var (n, who, c) in bits) { at += d.Text(n + " ", at, y + 14, 22, c); at += d.Text(who, at, y + 14, 22, Ink) + 22; }
+            var rest = new List<(string, string, Color, bool)> { (toYou > 0 ? $"−{Numbers.Big(toYou)}" : "0", "you", toYou > 0 ? Red : Ink, false) };
+            if (mended > 0) rest.Add(($"+{mended}", "life", Green, false));
+            if (healed > 0) rest.Add(($"+{healed}", $"drained by {boss.Name}", Red, false));
+            if (!undone && first.Rose) rest.Add(($"{boss.Name} rises again!", "", Red, true));
+            fight.Count.Line(d, cx, y + 20, boss.Name, sum, came, parts, toBoss, rest);
         }
-        y += 32;
+        y += 44;
         void Line(string text, float size, Color c) { if (to is not null) d.Text(text, cx, y + size * .6f, d.Fit(text, w == 0 ? 700 : w, size), c, .5f); y += size * 1.3f; }
         if (!undone) {
             var said = new List<string>();
             if (first.Bounced > 0) said.Add($"{first.Bounced} of your damage bounced off.");
             if (first.Stomped > 0) said.Add($"{first.Stomped} of its damage came from its steps.");
             if (first.Asleep is { } id) said.Add($"{Theme.Say(Road.Of(id).Name)} {boss.Slept}.");
-            if (fierce) said.Add("Every blow counted one and a half times, those of your keepsakes too.");
+            if (fierce && !Over) said.Add("Every blow counted one and a half times, those of your keepsakes too.");
             if (said.Count > 0) Line($"{(boss.Rises is null ? boss.Twists[0] : boss.Twists[^1]).Title}: {string.Join(" ", said)}", 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
         if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : "That would be the end of your road. One thing is left to try.", 20, Red);
-        if (did.Length > 0) {
-            // Each with what it did, in lines as long as there is room.
-            static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
+        if (parts.Length > 0) {
+            // In lines as long as there is room.
             const float tile = 30, high = 38;
             float room = w == 0 ? 720 : w;
-            var lines = new List<List<(Deed D, float W)>> { new() };
+            var lines = new List<List<(int I, float W)>> { new() };
             float used = 0;
-            foreach (var x in did) {
-                float wide = tile + 6 + d.Width(Said(x), 18) + 14;
+            string After(int i) => i < did.Length ? "" : $" {own[i - did.Length].What}";
+            for (int i = 0; i < parts.Length; i++) {
+                float wide = tile + 6 + d.Width(parts[i].Says, 18) + (parts[i].Times > 0 ? 10 : 0) + d.Width(After(i), 18) + 14;
                 if (used > 0 && used + wide > room) { lines.Add([]); used = 0; }
-                lines[^1].Add((x, wide));
+                lines[^1].Add((i, wide));
                 used += wide;
             }
             foreach (var line in lines) {
                 float at = cx - (line.Sum(x => x.W) - 14) / 2;
-                if (to is not null) foreach (var (x, wide) in line) {
-                    int turn = Array.IndexOf(did, x);
-                    using (d.With(turn < came ? 1f : .25f)) {
-                        Keeps.Tile(d, x.Id, new(at, y + 3, tile, tile));
-                        if (x.Times > 0) {
-                            var tag = new Box(at + tile + 2, y + 5, d.Width(Said(x), 18) + 10, tile - 4);
-                            if (turn == came - 1 && !app.Calm) tag = tag.Grow(3 * (float)Math.Clamp(1 - (now - cameAt) / 220, 0, 1));
-                            d.Fill(tag, Ink); d.Fill(tag.Grow(-2), "#b3281c");
-                            d.Text(Said(x), tag.Cx, tag.Cy, 18, "#fff3d2", .5f);
-                        } else d.Text(Said(x), at + tile + 6, y + 3 + tile / 2, 18, x.Hurt > 0 ? Red : Green);
+                if (to is not null) foreach (var (i, wide) in line) {
+                    var p = parts[i];
+                    var place = new Box(at, y + 3, wide - 14 - d.Width(After(i), 18), tile);
+                    var (up, z) = fight.Count.Place(i, place);
+                    using (d.With(i < came ? 1f : .25f, z, place.Cx, place.Cy)) {
+                        float top = y + 3 - up, mid = top + tile / 2, says = d.Width(p.Says, 18);
+                        if (p.Id is { } id) Keeps.Tile(d, id, new(at, top, tile, tile)); else { d.Fill(new(at, top, tile, tile), Ink); d.Portrait(Story.CardOf(boss), new(at + 1.5f, top + 1.5f, tile - 3, tile - 3)); }
+                        if (p.Times > 0) { Blow.Tag(d, new(at + tile + 2, top + 2, says + 10, tile - 4), p.Says); says += 8; }
+                        else d.Text(p.Says, at + tile + 6, mid, 18, p.Hit < 0 || i < did.Length && did[i].Hurt > 0 ? Red : Green);
+                        if (After(i) is { Length: > 0 } more) d.Text(more, at + tile + 8 + says, mid, 18, Ink);
                     }
                     at += wide;
                 }
@@ -306,14 +308,23 @@ public sealed partial class Table {
             var score = road.At.Score;
             if (!road.Ended) Line($"So far: {score.Text(level)}. You go on with {Numbers.Big(road.Saved.Run!.Life)} life.", 20, Ink);
             else {
+                // The run is over: its stars, by its points alone (D-180).
+                int stars = Road.Stars(level, score.Points);
+                if (to is not null) {
+                    var more = stars < 3 ? $"{(stars > 0 ? "The next star" : "The first star")}: {Numbers.Big(Road.StarsAt(level)[stars])} points" : "";
+                    float room1 = more == "" ? 0 : d.Width(more, 17) + 18;
+                    app.Stars(cx - room1 / 2, y + 16, stars, 34, now - scoresAt - 500);
+                    d.Text(more, cx - room1 / 2 + 74, y + 17, 17, Muted);
+                }
+                y += 38;
                 RoadScore? best = road.Saved.Best.TryGetValue(level, out var most) ? most : null;
                 Line($"{(fight.Won ? $"You have walked the whole Road on {level}" : "Your road ends here")}: {score.Text(level)}{(best == score ? ". Your best so far!" : "")}", 20, Ink);
                 if (best is { } b1 && b1 != score) Line($"Your best on {level}: {b1.Text(level)}", 17, Muted);
             }
             // What the fight was worth (D-178).
             var p = road.At.Points;
-            string[] parts = [.. ((string[])[p.Boss > 0 ? $"{p.Boss} for the boss" : "", p.Bids > 0 ? $"{p.Bids} for kept bids" : "", p.Life > 0 ? $"{p.Life} for life left" : "", p.Fast > 0 ? $"{p.Fast} for a quick fight" : "", p.End > 0 ? $"{p.End} for the whole road" : ""]).Where(t => t != "")];
-            Line($"This fight: +{Numbers.Big(p.All)} points.{(parts.Length > 1 || p.Times > 1 ? $" {string.Join(", ", parts)}{(p.Times > 1 ? $", all ×{Road.InShort(p.Times)}" : "")}." : "")}", 17, Muted);
+            string[] worth = [.. ((string[])[p.Boss > 0 ? $"{p.Boss} for the boss" : "", p.Bids > 0 ? $"{p.Bids} for kept bids" : "", p.Life > 0 ? $"{p.Life} for life left" : "", p.Fast > 0 ? $"{p.Fast} for a quick fight" : "", p.End > 0 ? $"{p.End} for the whole road" : ""]).Where(t => t != "")];
+            Line($"This fight: +{Numbers.Big(p.All)} points.{(worth.Length > 1 || p.Times > 1 ? $" {string.Join(", ", worth)}{(p.Times > 1 ? $", all ×{Road.InShort(p.Times)}" : "")}." : "")}", 17, Muted);
             // What is found behind the end of a road, the first time (D-177).
             if (road.Ended && fight.Won && road.Saved.Opened(road.At.Run.Open) is { } opened) {
                 string[] found = Road.FoundBehind(opened);
@@ -333,24 +344,7 @@ public sealed partial class Table {
         }
         return y - y0 + 6;
     }
-    /// <summary>The damage is added up before your eyes (D-176, roadsum.ts): first what your bid was worth, then one keepsake after the other. So much it is now, and so many have had their turn. `counts`: it is really drawn.</summary>
-    (long Sum, int Came) Summed(long from, Deed[] did, long all, int blows, bool counts) {
-        if (summed != blows && counts) (summed, sumAt, cameWas) = (blows, now, 0);
-        double pause = Math.Min(190, 1900.0 / Math.Max(1, did.Length)), t = now - sumAt - 420;
-        int came = app.Calm || summed != blows ? did.Length : t < 0 ? 0 : (int)Math.Min(did.Length, Math.Floor(t / pause) + 1);
-        if (counts && came > cameWas) {
-            var x = did[came - 1];
-            // Every one that multiplies sounds a little higher than the one before.
-            if (!app.Calm) { if (x.Times > 0) app.Sound.Play("chip", 0, .9, 1.1 + .12 * did.Take(came - 1).Count(o => o.Times > 0)); else if (x.Hit > 0) app.Sound.Play("chip", 0, .35); }
-            (cameWas, cameAt) = (came, now);
-        }
-        if (came == did.Length) return (all, came);
-        double sum = from;
-        foreach (var x in did.Take(came)) sum = Math.Floor((sum + x.Hit) * (x.Times > 0 ? x.Times : 1) + .5);
-        return ((long)sum, came);
-    }
-    int summed = -1, cameWas;
-    double sumAt, cameAt = -1e9, sentTo = -1e9;
+    double sentTo = -1e9;
     bool sent;
     bool CandleLeft => road!.At.Rescue is not null;
     void RoadNext(Flow f, bool over) {
@@ -365,84 +359,9 @@ public sealed partial class Table {
             return;
         }
         void Thing(string id, string press, string label, Action go) { float w = d.Width(label, 18) + 66; Press(f, press, label, go, w: w, inside: (q, c) => { Keeps.Tile(d, id, new(q.X + 6, q.Cy - 16, 32, 32)); d.Text(label, q.X + 48, q.Cy, 18, c); }); }
-        if (b.MayToss) Thing("coin", "coin", $"Double or nothing: −{2 * b.Blows[^1].ToYou} or 0", () => { road.Betting = true; betSince = now; });
+        if (b.MayToss) Thing("coin", "coin", $"Double or nothing: −{2 * b.Blows[^1].ToYou} or 0", () => (road.Betting, bets) = (true, new() { Waits = now }));
         if (b.MayUndo) Thing("hourglass", "hourglass", "It never happened", () => { After("hourglass"); app.Sound.Play("page"); });
         if (b.LastChance) Press(f, "give-up", road.At.Rescue switch { "feather" => "Let the feather burn", "candle" => "Let a candle burn", _ => "Give up" }, () => After("take"), CandleLeft ? Desktop.Look.Gold : Desktop.Look.Paper);
         else Press(f, "next", "Next round", () => { if (road.At.Next() is { } next) Walk(next); }, Desktop.Look.Gold);
-    }
-
-    // ---- Double or Nothing ----------------------------------------------------------------------------
-    /// <summary>Since when the coin waits, and when it was tossed; how far that was in the frame before; the last beat of the heart.</summary>
-    double betSince, betTossed, betWas, betBeat, betPace = 1250;
-    Fall? bets;
-    (int Hurt, int Nothing, int Keep, int Double) stake;
-    const double BetFell = 1900;
-    void Bet() {
-        var boss = fight!.Boss;
-        bool tossed = bets is not null;
-        if (!tossed) stake = road!.At.AtStake();
-        double at = tossed ? now - betTossed : now - betSince, down = bets is { } plan ? app.Calm ? StillMs : plan.Fallen : 0;
-        // A click, Space or Enter: the show is over.
-        if (tossed && at > 200 && at < down && (ui.Clicked || ui.Active && (ui.Pressed(Key.Space) || ui.Pressed(Key.Enter)))) { betTossed = now - down; (at, betWas) = (down, down - 1); }
-        bool fell = tossed && at >= down, good = bets is { Result: CoinSide.Crown };
-        bool Past(double ms) => betWas < ms && at >= ms;
-        // Before the toss a slow heart; then one that beats faster and faster, and stands still when the coin does.
-        bool beats = !app.Calm && !fell && (!tossed || at < bets!.Value.Hangs - 120);
-        if (beats && now - betBeat > betPace) { betBeat = now; app.Sound.Play("heart", 0, !tossed ? .6 : at > bets!.Value.Lands ? 1 : .75); betPace = tossed ? Math.Max(430, Math.Min(betPace, 720) * .93) : 1250; }
-        if (bets is { } f0) {
-            if (!app.Calm && !fell) {
-                if (Past(260)) app.Sound.Play("coin-up");
-                if (Past(f0.Lands)) app.Sound.Play("coin-land");
-                if (Past(f0.Lands + f0.Hop)) app.Sound.Play("coin-land", 0, .4);
-                foreach (double click in f0.Clicks) if (Past(click)) app.Sound.Play("coin-click", 0, .35 + .65 * (click - f0.Lands) / (f0.Hangs - f0.Lands));
-                if (Past(f0.Hangs)) app.Sound.Play("coin-hang");
-            }
-            if (Past(down)) {
-                app.Sound.Play("coin-fell");
-                if (good) { app.Sound.Play("coins", 60); app.Sound.Play("round-good", 160); } else app.Sound.Play("round-bad", 160);
-            }
-            betWas = at;
-            if (at >= down + BetFell) { (bets, road!.Betting) = (null, false); Summary(); return; }
-        }
-        // The stage.
-        var b = new Box(18, 152, d.W - 36, d.H - 18 - 152);
-        Parts.Add(("coin", b));
-        d.Fill(b, new Color(18, 12, 24, 246));
-        d.Clip(b);
-        float cell = Math.Max(1, MathF.Round(Math.Min(4, b.H * .33f / Coin.Across) * d.K) / d.K), ground = b.B - 118 - 18 * cell;
-        d.Glow(b.Cx, ground - 20 * cell, b.W * .5f, b.H * .62f, new Color(74, 49, 66, 200));
-        double beat = beats ? Math.Max(0, 1 - (now - betBeat) / 500) : 0;
-        if (beat > 0) { var red = (Color)"#8c1c1c"; d.Glow(b.X, b.Cy, b.W * .3f, b.H * .7f, red.At(.5 * beat)); d.Glow(b.R, b.Cy, b.W * .3f, b.H * .7f, red.At(.5 * beat)); }
-        d.Text(fell ? good ? "Nothing!" : "Double!" : "Double or nothing", b.Cx, b.Y + 36, 38, fell ? good ? "#9be38d" : "#ff8a75" : Cream, .5f);
-        if (bets is { } fall1) coin.Show(b.Cx, ground, cell, app.Calm && !fell ? null : fall1, app.Calm ? fell ? fall1.Fallen + 5000 : 0 : at); else coin.Show(b.Cx, ground, cell, null, app.Calm ? 0 : at);
-        var up = !tossed ? null : fell ? bets!.Value.Result : app.Calm ? null : bets!.Value.Up(at);
-        float away = 75 * cell + 130;
-        Half(CoinSide.Crown, b.Cx - away); Half(CoinSide.Cap, b.Cx + away);
-        d.Unclip();
-        string news = !tossed ? $"{boss.Name} has hit you for {stake.Hurt}. Dare to toss for it?" : !fell ? "" : good ? "The coin is on your side." : "The coin has no heart.";
-        d.Text(news, b.Cx, b.B - 96, d.Fit(news, b.W - 40, 23), Cream, .5f);
-        if (!tossed) {
-            var f = new Flow { GapX = 14 };
-            Press(f, "toss", "Toss the coin", () => {
-                After("coin");
-                var way = (stake.Hurt * 7 + stake.Keep * 3) % 4;
-                bets = new(road!.At.Battle.Blows[^1].After == Afterwards.Nothing ? CoinSide.Crown : CoinSide.Cap, way, Coin.Waited(now - betSince) % (2 * Math.PI), true);
-                (betTossed, betWas) = (now, -1);
-            }, Desktop.Look.Gold, h: 54);
-            Press(f, "keep", road!.At.Battle.LastChance ? "Not yet" : $"Keep the −{stake.Hurt}", () => road.Betting = false, h: 54);
-            f.Draw(b.Cx, b.B - 68, 600);
-        }
-        void Half(CoinSide side, float x) {
-            bool near = up == side, lost = fell && !near;
-            using var _ = d.With(!tossed || near ? 1 : lost ? .32f : .62f);
-            float y = b.Y + 128;
-            if (side == CoinSide.Crown) d.Put("thing/heart", Box.Mid(x, y, 66, 66)); else { d.Sheet(Box.Mid(x, y, 78, 72), "#2a2030", 3, 0); d.Portrait(Story.CardOf(boss), Box.Mid(x, y, 72, 66)); }
-            y += 74;
-            d.Text(side == CoinSide.Crown ? "0" : $"−{2 * stake.Hurt}", x, y, 46, side == CoinSide.Crown ? "#9be38d" : "#ff8a75", .5f);
-            int life = side == CoinSide.Crown ? stake.Nothing : stake.Double;
-            d.Text(life > 0 ? $"{life} life left" : road!.At.Rescue switch { "feather" => "The feather burns", "candle" => "A candle burns down", _ => "The end of your road" }, x, y + 38, 19, Cream, .5f);
-            d.Put(Coin.Face(side), Box.Mid(x - 34, y + 76, 36, 36));
-            d.Text(side == CoinSide.Crown ? "Crown" : "Cap", x - 8, y + 76, 19, Cream);
-        }
     }
 }

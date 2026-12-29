@@ -72,6 +72,11 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     synth.coinNotes({ ctx, out: ctx.destination }, name);
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }
+  for (const name of look ? [] : synth.HIT_SOUNDS) {
+    const ctx = new OfflineAudioContext(1, 0.6 * RATE, RATE);
+    synth.hitNotes({ ctx, out: ctx.destination }, name);
+    sounds.push(packed(name, mono(await ctx.startRendering())));
+  }
   // The music: the loop between its half seconds of padding, with the dip in the middle that leaves room for the sounds.
   const music = {};
   const bands = look ? (theme.PACKS[look].bands ?? []).filter((b) => !only || b.id === only) : [{ id: null, tunes: audio.TUNES }];

@@ -43,7 +43,7 @@ public sealed partial class Table {
     }
     /// <summary>Nothing flies in or counts up.</summary>
     void Rest() {
-        (tosses, tieAt, tossAt) = (g.Duel?.Tosses.Length ?? 0, -1, -1);
+        (tosses, tieAt) = (g.Duel?.Tosses.Length ?? 0, -1);
         (scoresWere, scoresAt) = ([.. g.Scores], -1e9);
         if (tutor is null && g.Phase is Phase.Bidding or Phase.ChooseTrump && g.Bids.All(b => b is null)) return; // a round begins as always
         (herald, roundAt) = (null, -1e9);
