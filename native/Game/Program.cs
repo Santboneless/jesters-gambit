@@ -452,7 +452,7 @@ public sealed unsafe class App {
             if (last > 0) frames.Add(now - last);
             last = now;
             Events();
-            if (hidden) { Net.Update(); Thread.Sleep(50); continue; }
+            if (hidden) { Ui.Now = now; Net.Update(); Thread.Sleep(50); continue; } // what the server says has its time, also the one that is left for a turn
             Picture(now, ms);
             if (pictures == 1) { Sound.Start(); Controller.Start(); } // after the first picture, so that nobody waits for them (looking for controllers takes a tenth of a second)
             work += clock.Elapsed.TotalMilliseconds - now;
@@ -487,7 +487,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · watch ID [mine] (opens an example) · see [NAME] (lets it play to its end, with pictures) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…; part:NAME is a big part of the table) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · watch ID [mine] (opens an example) · see [NAME] (lets it play to its end, with pictures) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -495,10 +495,11 @@ public sealed unsafe class App {
         readonly List<double> costs = [];
         string? tape;
         string copied = "";
-        /// <summary>At a server time can't be hurried.</summary>
+        /// <summary>At a server time can't be hurried, and it doesn't wait for slow pictures either.</summary>
         bool real;
+        long stepped = Stopwatch.GetTimestamp();
         void Step(int n = 1) {
-            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+            for (; n > 0; n--) { app.Events(); if (real) { tick = Math.Clamp(Stopwatch.GetElapsedTime(stepped).TotalMilliseconds, 1, 100); stepped = Stopwatch.GetTimestamp(); } now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)Math.Max(0, 1000 / 60.0 - Stopwatch.GetElapsedTime(t).TotalMilliseconds)); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
         /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
         void Look() {
@@ -557,7 +558,7 @@ public sealed unsafe class App {
             if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
             if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
-        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
+        Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : id.StartsWith("part:", StringComparison.Ordinal) ? (app.screen as Table)?.Parts.Where(p => p.Id == id[5..]).Select(p => (Box?)p.B).FirstOrDefault() : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
             Step();
@@ -574,7 +575,7 @@ public sealed unsafe class App {
                 var w = line.Split(' ', 2, StringSplitOptions.None);
                 var what = w.Length > 1 ? w[1] : "";
                 switch (w[0]) {
-                    case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
+                    case "wait": if (real) for (double end = now + double.Parse(what); now < end;) Step(); else Step((int)(double.Parse(what) / 1000 * 60)); break;
                     case "click": Click(Wait(what, 20_000)); break;
                     case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
@@ -651,7 +652,7 @@ public sealed unsafe class App {
             Console.WriteLine($"memory {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB; own objects {GC.GetTotalMemory(false) / 1048576} MB of {i.TotalCommittedBytes / 1048576} MB, {GC.GetTotalAllocatedBytes() / 1048576} MB made so far, tidied up {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} times");
         }
         Box Wait(string id, double most) {
-            for (double t = 0; t < most; t += 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
+            for (double t = 0; t < most; t += real ? tick : 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
             throw new InvalidOperationException($"\"{id}\" never came; there is: {string.Join(", ", app.Ui.Things.Select(t => t.Id))}");
         }
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>
@@ -660,7 +661,7 @@ public sealed unsafe class App {
             for (int i = 0, done = 0, round = 0; ; i++) {
                 if (i > 200_000) throw new InvalidOperationException("the game never ended");
                 if (app.Cover is not null) { if (rises is { } rise) { (rises, tick) = (null, 1000 / 60.0); Step(130); rise(); tick = 500; } Step(); continue; } // you against the boss, or the Sorcerer who rises
-                if ((Find("again") ?? Find("lobby") ?? Find("on")) is not null) break;
+                if ((Find("again") ?? Find("lobby") ?? Find("on") ?? Find("another")) is not null) break;
                 if (Find("give-up") is { } end) { Click(end); continue; }
                 if (Find("next") is { } next) { if ((app.screen is SealedTable t ? t.View.Round : ((Table)app.screen).Game.Round) is var r && r != round) (round, done) = (r, done + 1); if (done >= rounds) break; Click(next); continue; }
                 Act(Level.Hard, i);

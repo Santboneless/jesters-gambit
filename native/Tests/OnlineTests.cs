@@ -135,12 +135,88 @@ static class OnlineTests {
         }
     }
 
+    // ---- ranked play: what the server says about it ----------------------------------------------------
+    const string Mine = "0123456789abcdef0123456789abcdef0123456789abcdef";
+    const string RankingText = """{"t":"ranking","me":{"rating":1216,"best":1240,"games":2,"wins":1,"place":1,"history":[{"at":1766600000000,"place":1,"of":4,"rating":1240,"change":40,"bots":3},{"at":1766700000000,"place":3,"of":3,"rating":1216,"change":-24}]},"ladder":[{"place":1,"name":"Ana\n{b}","rating":1216,"games":2,"wins":1,"me":true},{"place":2,"name":"Bob","rating":990,"games":7,"wins":0,"me":false}],"players":2,"inMatch":true}""";
+    const string QueueText = """{"t":"queue","others":1,"bots":{"inMs":5000,"rating":1200}}""";
+    static readonly string RankedRoom = RoomOf(Rules).Replace("\"players\":", """ "ranked":{"ratings":{"a":1200,"b":1287},"results":[{"playerId":"b","place":1,"before":1287,"after":1287,"absent":false},{"playerId":"a","place":2,"before":1200,"after":1181,"absent":true}]},"players":""");
+    /// <summary>Whatever is changed in these messages: refused, or something that the pages can show.</summary>
+    static void ShowsRanked(Said? said) {
+        void In(long n, long least, long most, string what) => That(n >= least && n <= most, $"{n} {what}");
+        if (said is Said.Ranking r) {
+            foreach (int n in (int[])[r.Me.Rating, r.Me.Best, .. r.Me.History.SelectMany(h => (int[])[h.Rating, Math.Abs(h.Change)]), .. r.Ladder.Select(l => l.Rating)]) In(n, 0, 99_999, "points");
+            In(r.Me.History.Length, 0, Ranked.MostHistory, "matches"); In(r.Ladder.Length, 0, Ranked.LadderRows, "rows");
+            foreach (var h in r.Me.History) { In(h.Place, 1, h.Of, "as a place"); In(h.Bots, 0, h.Of - 1, "bots"); _ = h.At.ToLocalTime(); }
+            foreach (var l in r.Ladder) That(l.Name.Length is > 0 and <= 20 && !l.Name.Any(char.IsControl), $"the name {l.Name}");
+        }
+        if (said is Said.Queue q) { In(q.Others ?? 0, 0, 1_000_000, "others"); That(q.Bots is not { } b || b.InMs is >= 0 and <= 86_400_000, "a wait"); }
+        if (said is Said.RoomIs { Room: { Ranked: { } m } room }) That(room.Players.All(p => m.Ratings.ContainsKey(p.Id) && (m.Results is null || m.Results.Count(x => x.Player == p.Id) == 1)), "somebody without a rating");
+    }
+
     public static readonly (string Name, Action Run)[] All = [
+        ("ranked play is read: your rating and the ladder, the search, the ratings at the table and what became of them", () => {
+            var r = (Said.Ranking)Read(RankingText)!;
+            That(r is { Players: 2, InMatch: true, Me: { Rating: 1216, Best: 1240, Games: 2, Wins: 1, Place: 1, History: [{ Place: 1, Of: 4, Change: 40, Bots: 3 }, { Place: 3, Change: -24, Rating: 1216, Bots: 0 }] }, Ladder: [{ Me: true, Name: "Ana(b)" }, { Me: false, Place: 2, Rating: 990, Games: 7 }] }, $"{r}");
+            That(r.Me.History[0].At == DateTimeOffset.FromUnixTimeMilliseconds(1766600000000), "another day");
+            That(Read("""{"t":"ranking","me":{"rating":1200,"best":1200,"games":0,"wins":0,"place":null,"history":[],"later":{}},"ladder":[],"players":0,"inMatch":false,"later":1}""") is Said.Ranking { Me: { Place: null, History: [] }, Ladder: [], InMatch: false }, "a newcomer");
+            That(Read(QueueText) is Said.Queue { Others: 1, Bots: (5000, 1200) } && Read("""{"t":"queue","others":0}""") is Said.Queue { Others: 0, Bots: null } && Read("""{"t":"queue","others":null}""") is Said.Queue { Others: null }, "another queue");
+            var room = ((Said.RoomIs)Read(RankedRoom)!).Room;
+            That(room.Ranked is { Results: [{ Player: "b", Place: 1, After: 1287, Absent: false }, { Player: "a", Before: 1200, After: 1181, Absent: true }] } m && m.Ratings["a"] == 1200 && m.Ratings["b"] == 1287, "other ratings");
+            That(((Said.RoomIs)Read(RoomOf(Rules))!).Room.Ranked is null, "a room of friends is a ranked match");
+            // More than there is room for: the best of the ladder, and your latest matches.
+            var many = JsonNode.Parse(RankingText)!;
+            for (int i = 3; i < 200; i++) { many["ladder"]!.AsArray().Add(JsonNode.Parse($$"""{"place":{{i}},"name":"N{{i}}","rating":900,"games":1,"wins":0,"me":false}""")); many["me"]!["history"]!.AsArray().Add(JsonNode.Parse($$"""{"at":1766700000000,"place":2,"of":3,"change":0,"rating":{{i}} }""")); }
+            That(Read(many.ToJsonString()) is Said.Ranking { Ladder: { Length: 20 } l, Me.History: { Length: 50 } h } && l[^1].Place == 20 && h[^1].Rating == 199, "others than those");
+        }),
+        ("ranked messages that can't be true are refused, and whatever is changed in them does no harm", () => {
+            foreach (var (text, was, now) in ((string, string, string)[])[(RankingText, "\"rating\":1216", "\"rating\":2000000000"), (RankingText, "\"rating\":1216", "\"rating\":-1"), (RankingText, "\"place\":3,\"of\":3", "\"place\":4,\"of\":3"), (RankingText, "\"of\":4", "\"of\":4000"), (RankingText, "\"bots\":3", "\"bots\":4"), (RankingText, "1766600000000", "9e18"), (RankingText, "\"inMatch\":true", "\"inMatch\":1"), (RankingText, "\"history\":[", "\"history\":[null,"),
+                (QueueText, "\"others\":1", "\"others\":-1"), (QueueText, "\"others\":1,", ""), (QueueText, "5000", "-5"), (QueueText, "5000", "1e300"), (QueueText, ",\"rating\":1200", ""),
+                (RankedRoom, "\"a\":1200,", ""), (RankedRoom, "\"a\":1200", "\"a\":1200,\"c\":1200"), (RankedRoom, "\"playerId\":\"b\"", "\"playerId\":\"a\""), (RankedRoom, "\"playerId\":\"b\"", "\"playerId\":\"nobody\""), (RankedRoom, "\"place\":1", "\"place\":0"), (RankedRoom, "\"absent\":true", "\"absent\":\"yes\""),
+                ("""{"t":"game","view":null,"turnEndsInMs":44000}""", "44000", "-1"), ("""{"t":"game","view":null,"turnEndsInMs":44000}""", "44000", "\"soon\"")]) {
+                That(text.Contains(was), $"no {was} to change");
+                int at = text.IndexOf(was);
+                try { Read(text[..at] + now + text[(at + was.Length)..]); } catch (FormatException) { continue; }
+                That(false, $"taken for good: {now} instead of {was}");
+            }
+            JsonNode?[] junk = [null, 0, -1, 1, 7, 2_000_000_000, -2_000_000_000, 1e300, 1.5, "", "a", new string('W', 5000), "\u202E\n", true, false, new JsonArray(), new JsonObject()];
+            var random = new Random(5);
+            int refused = 0;
+            for (int n = 0; n < 6000; n++) {
+                var all = JsonNode.Parse(((string[])[RankingText, QueueText, RankedRoom])[n % 3])!;
+                var at = all;
+                while (true) {
+                    var inside = at is JsonObject o ? o.Select(p => (Key: p.Key, I: 0, p.Value)).ToArray() : [.. at.AsArray().Select((v, i) => (Key: "", I: i, Value: v))];
+                    if (inside.Length == 0) break;
+                    var (key, i, value) = inside[random.Next(inside.Length)];
+                    if (value is JsonObject or JsonArray && random.Next(8) != 0) { at = value; continue; }
+                    var to = junk[random.Next(junk.Length)]?.DeepClone();
+                    if (at is JsonObject of) { if (random.Next(4) == 0) of.Remove(key); else of[key] = to; } else at.AsArray()[i] = to;
+                    break;
+                }
+                var text = all.ToJsonString();
+                try { ShowsRanked(Read(text)); } catch (FormatException) { refused++; } catch (Exception e) { throw new InvalidOperationException($"{e.GetType().Name}, {e.Message}: {text[..Math.Min(400, text.Length)]}"); }
+            }
+            That(refused is > 1000 and < 6000, $"{refused} refused");
+        }),
+        ("who you are in ranked play: one long key for each server, made once, and what else is kept there stays", () => {
+            var (key, saved) = RankKey.For("https://a.example", null);
+            That(key.Length == 48 && key.All(char.IsAsciiHexDigitLower), "another kind of key than the browser's");
+            That(RankKey.For("https://a.example", saved) == (key, saved), "another key the second time");
+            var (other, both) = RankKey.For("https://b.example", saved);
+            That(other != key && RankKey.For("https://a.example", both).Key == key && RankKey.For("https://b.example", both).Key == other, "one server has the key of another");
+            // As the browser and the first desktop program write it (rankkey.ts), and with things in it that nobody knows here.
+            That(RankKey.For("http://c", $$"""{"http://c":"{{Mine}}","x":{"y":[1]} }""").Key == Mine && RankKey.For("http://d", $$"""{"http://c":"{{Mine}}","x":{"y":[1]} }""").Saved.Contains(""" "x":{"y":[1]}""".Trim()), "the keys of the browser are not read");
+            foreach (var bad in (string[])["", "no", "[]", "7", "null", """{"http://c":7}""", """{"http://c":"short"}""", $$"""{"http://c":"{{Mine}} {{Mine}}"}""", $$"""{"http://c":"{{Mine}}!"}""", """{"http://c":"\ud83d"}""", """{"\ud83d":1}"""]) {
+                var (made, now) = RankKey.For("http://c", bad);
+                That(made.Length == 48 && RankKey.For("http://c", now).Key == made, $"no key after {bad}");
+            }
+        }),
         ("messages to the server are as the browser writes them", () => {
             Player[] p = [new("x1", "Ana"), new("y2", "Bob")];
             foreach (var (made, asked) in ((byte[], string)[])[
                 (Wire.Create("Zoë"), """{"t":"create","name":"Zo\u00EB"}"""), (Wire.Join("K7QF", "Ana"), """{"t":"join","code":"K7QF","name":"Ana"}"""), (Wire.Resume("tok"), """{"t":"resume","token":"tok"}"""), (Wire.Leave(), """{"t":"leave"}"""),
                 (Wire.Ready(true), """{"t":"ready","ready":true}"""), (Wire.Rename("Eve"), """{"t":"rename","name":"Eve"}"""), (Wire.AddBot(Level.Hard), """{"t":"addBot","level":"hard"}"""), (Wire.RemoveBot("b"), """{"t":"removeBot","playerId":"b"}"""),
+                (Wire.Ranking(Mine), $$"""{"t":"ranking","key":"{{Mine}}"}"""), (Wire.Queue(Mine, "Ana"), $$"""{"t":"queue","key":"{{Mine}}","name":"Ana"}"""), (Wire.Unqueue(), """{"t":"unqueue"}"""),
                 (Wire.Remove("c"), """{"t":"remove","playerId":"c"}"""), (Wire.BotFor("c"), """{"t":"botFor","playerId":"c"}"""), (Wire.Back(), """{"t":"back"}"""),
                 (Wire.Start(), """{"t":"start"}"""), (Wire.BackToLobby(), """{"t":"backToLobby"}"""), (Wire.Pong(), """{"t":"pong"}"""),
                 (Wire.Act("1", new Move.Bid(2), p), """{"t":"action","actionId":"1","action":{"type":"bid","bid":2}}"""), (Wire.Act("2", new Move.Bid(0, new(1, 3)), p), """{"t":"action","actionId":"2","action":{"type":"bid","bid":0,"sideBet":{"target":"y2","tricks":3}}}"""),
@@ -269,6 +345,10 @@ static class OnlineTests {
         public Said.Joined? Seat;
         public Said.GameIs? Missed;
         public int Lost, Left, Returned;
+        /// <summary>In ranked play: who they are, and what they heard about it last.</summary>
+        public readonly string Key = RankKey.For(origin, null).Key;
+        public Said.Ranking? Ranking;
+        public Said.Queue? Queue;
         public readonly List<Said.Refused> Refused = [];
         public bool Plays = true;
         string moved = "";
@@ -281,6 +361,8 @@ static class OnlineTests {
                     case Said.RoomIs r: Room = r.Room; break;
                     case Said.GameIs g: Now = g; break;
                     case Said.Missed m: Missed = m.End; break;
+                    case Said.Ranking r: Ranking = r; break;
+                    case Said.Queue q: Queue = q; break;
                     case Said.Left: Left++; Seat = null; Room = null; Now = null; break;
                     case Said.Refused r: Refused.Add(r); break;
                     case Said.Unreadable u: throw new InvalidOperationException($"{Name} can't read: {u.Why}");
@@ -416,5 +498,103 @@ static class OnlineTests {
             Tell($"ok    online: {tables.Length} whole games with C# and browser players at one table, and everybody back after the server fell over ({clock.Elapsed.TotalSeconds:0.0} s)");
             return true;
         } catch (Exception e) { Tell($"WRONG online: {e.Message}"); return false; }
+    }
+
+    // ---- ranked play at a real server ------------------------------------------------------------------
+    /// <summary>Asks for the ranked page and waits for it.</summary>
+    static async Task<Said.Ranking> Page(Guest g) {
+        g.Ranking = null;
+        g.Line.Send(Wire.Ranking(g.Key));
+        await Until([g], () => g.Ranking is not null, "the ranked page");
+        return g.Ranking!;
+    }
+    /// <summary>Alone: bots fill the table; two turns run out, so a bot plays, until Cyd is back. The match counts. `begun`: others may look for a match now.</summary>
+    static async Task Bots(string origin, Action begun) {
+        using Guest cyd = new(origin, "Cyd") { Plays = false }, twice = new(origin, "Cyd");
+        await Until([cyd, twice], () => cyd.Line.Line == Line.Open && twice.Line.Line == Line.Open, "the line");
+        That(await Page(cyd) is { InMatch: false, Players: 0, Ladder: [], Me: { Rating: 1200, Place: null, History: [] } }, "not a newcomer");
+        cyd.Line.Send(Wire.Queue(cyd.Key, "Cyd"));
+        await Until([cyd], () => cyd.Queue is not null, "the search");
+        That(cyd.Queue is { Others: 0, Bots: { InMs: > 1000 and <= 5000, Rating: 1200 } }, $"another search: {cyd.Queue}");
+        // The same player in a second program: the first one stops looking, and nobody meets themselves.
+        twice.Line.Send(Wire.Queue(cyd.Key, "Cyd"));
+        await Until([cyd, twice], () => cyd.Queue is { Others: null } && twice.Queue is { Others: 0 }, "the first one to stop looking");
+        twice.Line.Send(Wire.Unqueue());
+        await Until([cyd, twice], () => twice.Queue is { Others: null }, "the second one to stop looking");
+        cyd.Line.Send(Wire.Queue(cyd.Key, "Cyd"));
+        await Until([cyd], () => cyd is { Room.InGame: true, Now.Game: not null }, "the bots", 15);
+        That(cyd.Room is { Players: { Length: 4 } all, Ranked: { Results: null } m } && all.Count(p => p.Bot is not null) == 3 && !all.Any(p => p.Host) && m.Ratings.Values.All(r => r == 1200), "another table");
+        Tell("shorten 2");
+        await Until([cyd], () => cyd is { Lost: 1, Returned: 1, Now.Game.Config.Rounds: 2 }, "the server to be back", 20);
+        begun();
+        Game Now() => cyd.Now!.Game!;
+        int me = cyd.Now!.You;
+        bool There() => cyd.Room!.Players.First(p => p.Name == "Cyd").StandIn == false;
+        await Until([cyd], () => Now().Turn == me, "Cyd's turn", 20);
+        That(cyd.Now!.TurnEnds is > 30_000 and <= 45_000, $"{cyd.Now.TurnEnds} ms for a turn");
+        var clock = Stopwatch.StartNew();
+        await Until([cyd], () => Now().Bids[me] is not null, "the end of the turn");
+        That(clock.Elapsed.TotalSeconds is > 30 and < 50 && There(), $"a bot moved after {clock.Elapsed.TotalSeconds:0.0} s, and {(There() ? "Cyd plays on" : "took over")}");
+        await Until([cyd], () => !There(), "a bot to take over");
+        cyd.Line.Send(Wire.Back());
+        await Until([cyd], There, "Cyd to be back", 5);
+        cyd.Plays = true;
+        await Until([cyd], () => cyd.Room?.Ranked?.Results is not null && Now().Phase == Phase.GameOver, "the end of the match");
+        var results = cyd.Room!.Ranked!.Results!;
+        var id = Now().Players[me].Id;
+        var mine = results.First(r => r.Player == id);
+        That(!mine.Absent && mine.Before == 1200 && results.Where(r => r.Player != id).All(r => r.Before == r.After), $"other ratings: {string.Join(", ", results.Select(r => $"{r}"))}");
+        var page = await Page(cyd);
+        That(page is { InMatch: false, Me: { Games: 1, History: [{ Of: 4, Bots: 3 } h] } } && h.Rating == mine.After && h.Place == mine.Place && page.Me.Rating == mine.After && page.Ladder.Count(l => l is { Me: true, Name: "Cyd" }) == 1, "the match is not on the page");
+    }
+    /// <summary>A whole match of ten rounds: two in C#, two who speak like the browser. Ana leaves in the middle of it and comes back.</summary>
+    static async Task Match(string origin) {
+        using Guest ana = new(origin, "Ana"), bob = new(origin, "Bob");
+        Guest[] us = [ana, bob];
+        await Until(us, () => us.All(g => g.Line.Line == Line.Open), "the line");
+        foreach (var g in us) g.Line.Send(Wire.Queue(g.Key, g.Name));
+        await Until(us, () => us.All(g => g.Queue is { Others: 1 }), "each other");
+        Tell("rank Web1");
+        Tell("rank Web2");
+        await Until(us, () => us.All(g => g.Now?.Game is not null), "a match", 20);
+        That(ana.Room is { Players.Length: 4, Rules.Rounds: Ranked.Rounds } room && room.Players.All(p => p.Bot is null) && ana.Room.Code == bob.Room!.Code, "another table");
+        await Until(us, () => bob.Now!.Game!.Round == 2, "the second round");
+        // Nobody can end it for everybody.
+        bob.Line.Send(Wire.BackToLobby());
+        await Until(us, () => bob.Refused.Count > 0, "a refusal", 10);
+        That(bob.Room!.InGame, "one player has ended the match");
+        bob.Refused.Clear();
+        ana.Line.Send(Wire.Leave());
+        await Until(us, () => ana is { Left: 1, Room: null }, "leaving");
+        That((await Page(ana)).InMatch, "no way back to the match");
+        ana.Line.Send(Wire.Queue(ana.Key, "Ana"));
+        await Until(us, () => ana.Now?.Game is not null && ana.Room is not null, "the way back", 10);
+        That(ana.Room!.Code == bob.Room!.Code && ana.Now!.Game!.Players[ana.Now.You].Name == "Ana", "another match");
+        await Until(us, () => us.All(g => g.Room?.Ranked?.Results is not null && g.Now?.Game?.Phase == Phase.GameOver), "the end of the match", 150);
+        var results = ana.Room!.Ranked!.Results!;
+        That(ana.Now!.Game!.History.Count == Ranked.Rounds && results.SequenceEqual(bob.Room!.Ranked!.Results!), "another end for each of them");
+        That(results.All(r => !r.Absent && r.Before == 1200) && results[0].Place == 1 && results[0].After > 1200 && results[^1].After < 1200 && Math.Abs(results.Sum(r => r.After - r.Before)) <= 3, $"other ratings: {string.Join(", ", results.Select(r => $"{r}"))}");
+        foreach (var g in us) {
+            var mine = results.First(r => r.Player == g.Seat!.You);
+            var page = await Page(g);
+            That(page is { InMatch: false, Players: >= 4, Me: { Games: 1, History: [{ Of: 4, Bots: 0 } h] } } && h.Change == mine.After - mine.Before && page.Ladder.Any(l => l.Me && l.Rating == mine.After), $"{g.Name}'s page shows something else");
+        }
+        // The next one, straight from the end of this one.
+        bob.Line.Send(Wire.Queue(bob.Key, "Bob"));
+        await Until(us, () => bob is { Left: 1, Room: null, Queue.Others: 0 }, "the next search", 10);
+        bob.Line.Send(Wire.Unqueue());
+        await Until(us, () => bob.Queue is { Others: null }, "the end of the search", 10);
+        That(us.All(g => g.Refused.Count == 0), $"refused: {string.Join(", ", us.SelectMany(g => g.Refused.Select(r => r.Why)))}");
+    }
+    public static async Task<bool> PlayRanked(string origin) {
+        var clock = Stopwatch.StartNew();
+        try {
+            // The second table begins when the server has been down for the first.
+            var begun = new TaskCompletionSource();
+            async Task Second() { await begun.Task; await Match(origin); Tell($"ok    ranked: a whole match of C# and browser players, one of them left and came back, and the new ratings are on the page ({clock.Elapsed.TotalSeconds:0.0} s)"); }
+            async Task First() { try { await Bots(origin, begun.SetResult); } catch (Exception e) { begun.TrySetException(e); throw; } Tell($"ok    ranked: bots fill the table, turns run out, a bot takes over and gives the seat back, and the match counts ({clock.Elapsed.TotalSeconds:0.0} s)"); }
+            await Task.WhenAll(First(), Second());
+            return true;
+        } catch (Exception e) { Tell($"WRONG ranked: {e.Message}"); return false; }
     }
 }

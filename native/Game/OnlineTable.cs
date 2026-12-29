@@ -18,6 +18,31 @@ public sealed partial class Table {
     bool IsBot(int seat) => net is null ? fight is null : Who(seat) is { } p && (p.Bot is not null || p.StandIn);
     string? Away(int seat) => Who(seat) is { Connected: false, Bot: null } ? "AWAY" : null;
 
+    // ---- a ranked match (D-150) -----------------------------------------------------------------------
+    Ranked? Rated => net?.Room?.Ranked;
+    /// <summary>On the plate beside bid and tricks: the rating, or that a bot has taken over. Up there it would cost the name its room.</summary>
+    string? Rate(int seat) => Rated is not { } r ? null : Who(seat) is { StandIn: true } ? "BOT PLAYING" : r.Ratings.TryGetValue(g.Players[seat].Id, out int n) ? $"{n}" : null;
+    /// <summary>In the bar at the top, where a ranked match has no rules to show: your time runs out. Nothing at the table moves for it.</summary>
+    void Clock(float x, float right) {
+        if (net is not { Tells: false, Hurry: { } text }) return;
+        float size = d.Fit(text, right - x - 28, 19);
+        var b = new Box(x, 27, d.Width(text, size) + 28, 38);
+        d.Sheet(b, "#7a1522", 3, 3);
+        d.Text(text, b.Cx, b.Cy, size, "#fff8e6", .5f);
+        Parts.Add(("clock", b));
+    }
+    /// <summary>What a match has done to the ratings, as columns of the results: the server's places, for whoever left is last.</summary>
+    void Rates(List<(string Head, Func<int, (string Text, Color C, string? Small)> Cell)> cols, List<string> notes) {
+        RankedResult? Of(int s) => Rated!.Results?.FirstOrDefault(r => r.Player == g.Players[s].Id);
+        bool Is(int s) => Who(s)?.Bot is not null;
+        cols[0] = ("Player", s => (NameOf(s) + (Of(s) is { Absent: true } ? " (left)" : Is(s) ? " (bot)" : ""), Ink, null));
+        cols.Insert(0, ("#", s => (Of(s) is { } r ? $"{r.Place}" : "…", Ink, null)));
+        cols.Add(("Rating", s => ($"{Rated!.Ratings.GetValueOrDefault(g.Players[s].Id)}", Ink, null)));
+        cols.Add(("±", s => Of(s) is not { } r ? ("…", Muted, null) : Is(s) ? ("–", Muted, null) : (RankedPage.Signed(r.After - r.Before), RankedPage.Tone(r.After - r.Before), null)));
+        cols.Add(("New", s => (Of(s) is { } r ? $"{r.After}" : "…", Ink, null)));
+        if (Rated!.Results is null) notes.Add("Working out the new ratings…"); else if (Enumerable.Range(0, g.Seats).Any(Is)) notes.Add("A bot keeps its rating. Yours counts as usual.");
+    }
+
     // What decides whether something has happened, and not only somebody come or gone.
     static string Moment(Game g) => $"{g.Round} {g.Phase} {g.Turn} {g.Tricks.Count} {g.Table.Count} {g.Bids.Count(b => b is not null)} {g.Changes.Count} {g.HandFrom is null} {g.Duel?.Tosses.Length} {g.Duel?.Winner}";
 
@@ -75,6 +100,12 @@ public sealed partial class Table {
         if (!Over) {
             int s = got?.NextRound is { } ms ? (int)Math.Ceiling((net!.HeardAt + ms - now) / 1000) : 0;
             Say(f, s > 0 ? $"The next round is dealt in {Words.Count(s, "second")}…" : "The next round is dealt in a moment…", 20, Muted, 46);
+            return;
+        }
+        if (Rated is not null) {
+            Press(f, "another", "Find another match", () => net!.FindMatch(NameOf(me)), Desktop.Look.Gold, net!.Open);
+            Press(f, "sheet", "All rounds", () => Open(Menu.Scores));
+            Press(f, "home", "Leave", net!.Leave);
             return;
         }
         if (net!.Hosts) Press(f, "lobby", "Back to the lobby", () => net.Send(Wire.BackToLobby()), Desktop.Look.Gold); else { Say(f, "Waiting for the host to start another game…", 19, Muted, 34); f.Break(); }

@@ -1,0 +1,127 @@
+# Ranked play, at a server on this computer: node native/tools/online.mjs --game PROGRAM --shots FOLDER
+# SERVER is its address. "shorten N" is done by that script: the server falls over, and when it is back the match has only N rounds.
+seed 21
+known
+real
+key enter
+until online
+click online
+wait 300
+click link
+type SERVER
+click follow
+until ranked
+wait 300
+shot k0-home
+click ranked
+until name
+wait 500
+shot k1-newcomer
+click name
+type Ana
+key enter
+until stop
+wait 1200
+shot k2-looking
+# Esc ends the search first, and stays on the page.
+key esc
+until find
+click find
+until bid:0
+wait 2500
+shot k3-the-table
+click menu
+wait 200
+shot k4-menu
+key esc
+# Nobody moves: the time runs out.
+until part:clock
+wait 300
+shot k5-the-clock
+# On the page with the rules it runs, too.
+key h
+wait 300
+shot k5b-rules
+key h
+click menu
+click guide
+wait 500
+shot k5c-clock-over-the-guide
+key esc
+wait 300
+key q
+wait 200
+shot k6-leave
+click yes
+until find
+wait 500
+shot k7-back-to-your-match
+click find
+until menu
+wait 1500
+shot k8-in-your-seat
+# Two turns are missed: the rest of this one, and 45 seconds.
+wait 20000
+until back
+wait 300
+shot k9-a-bot-plays
+# The first button of a controller shows where it is, the second presses.
+pad bottom
+wait 200
+pad bottom
+wait 1000
+shot k10-you-are-back
+say shorten 2
+wait 4000
+play
+wait 1500
+shot k11-the-end
+click sheet
+wait 300
+shot k12-all-rounds
+key esc
+click another
+until stop
+wait 300
+shot k13-the-next-one
+click stop
+until find
+wait 500
+shot k14-your-rating
+# With the keys to the chart, and through the matches.
+key tab
+key tab
+wait 200
+shot k15-the-chart
+key esc
+until create
+# The other theme, and other windows.
+key esc
+until settings
+click settings
+click group:look
+until look:clockwork
+click look:clockwork
+wait 500
+key esc
+click online
+until ranked
+click ranked
+until find
+wait 600
+shot k16-clockwork
+size 800 500
+wait 200
+shot k17-small
+size 1366 625
+wait 200
+shot k18-low
+size 2560 1440
+wait 200
+shot k19-large
+click find
+until stop
+wait 500
+shot k20-looking-large
+click stop
+until find

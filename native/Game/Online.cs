@@ -1,5 +1,5 @@
 // Online (online.tsx, D-120): what this program knows of the room it sits in, the page to get into one, and the room before
-// the game. Everything comes from the server, which decides; nothing here changes until it says so.
+// the game. Ranked play has a page of its own (RankedPage.cs). Everything comes from the server, which decides; nothing here changes until it says so.
 using System.Text.Json;
 
 namespace JestersGambit.Desktop;
@@ -56,6 +56,46 @@ public sealed class Net(App app) {
         return System.Text.Encoding.UTF8.GetString(s.ToArray());
     }
 
+    // ---- ranked play (D-150) --------------------------------------------------------------------------
+    /// <summary>The ranked page is where you are as long as you have no seat, also after a match.</summary>
+    bool ranked;
+    /// <summary>The name under which you are looking for a match: it goes on after a lost line. Null: you aren't.</summary>
+    string? looking;
+    /// <summary>What the server said last about your rating and the ladder.</summary>
+    public Said.Ranking? Ranking { get; private set; }
+    /// <summary>Looking for a match, together with so many others, and since when; null: not looking.</summary>
+    public int? Others { get; private set; }
+    public double LookingSince { get; private set; }
+    /// <summary>When bots of which rating take the empty seats, if nobody else comes.</summary>
+    public (double At, int Rating)? Bots { get; private set; }
+    /// <summary>When the player whose turn it is runs out of time.</summary>
+    public double? TurnEndsAt { get; private set; }
+    /// <summary>Who you are at the server at the other end of the line. For its ears only: never on the screen, never in the log.</summary>
+    string Secret() {
+        var (key, saved) = RankKey.For(line!.Origin, app.Save[RankKey.Entry]);
+        app.Save[RankKey.Entry] = saved;
+        return key;
+    }
+    /// <summary>In a ranked match your time runs out: soon a bot moves for you. Null while there is time, or it is somebody else's turn.</summary>
+    public string? Hurry => TurnEndsAt is { } at && Game?.Game is { Phase: not Phase.GameOver } g && g.Turn is { } s && g.Players[s].Id == Me && at - app.Ui.Now is var ms and <= Ranked.WarnMs ? $"{Math.Max(0, (int)Math.Ceiling(ms / 1000))} s left, then a bot moves for you" : null;
+    public void EnterRanked() { (ranked, Ranking) = (true, null); AskRanking(); }
+    public void LeaveRanked() { StopLooking(); ranked = false; }
+    /// <summary>The page always shows the latest: when it opens, and when the line is back.</summary>
+    void AskRanking() { if (ranked && Room is null && Open) line!.Send(Wire.Ranking(Secret())); }
+    /// <summary>Looks for a match, or goes back to the one you are in the middle of; also from the end of the last one.</summary>
+    public void FindMatch(string name) {
+        looking = name;
+        // The seat at a match that is over isn't needed any more, also if the line is lost just now.
+        if (Room is not null) { app.Save[SessionKey] = null; line!.Token = null; }
+        Send(Wire.Queue(Secret(), name));
+    }
+    public void StopLooking() {
+        if (looking is not null) line?.Send(Wire.Unqueue());
+        NotLooking();
+    }
+    /// <summary>Not looking any more.</summary>
+    void NotLooking() => (looking, Others, Bots) = (null, null, null);
+
     // ---- in and out -----------------------------------------------------------------------------------
     /// <summary>To the online pages; back to the seat if there is one.</summary>
     public void Enter() {
@@ -63,19 +103,20 @@ public sealed class Net(App app) {
         if (line is null && Server is { } origin) Connect(origin, Saved());
     }
     /// <summary>Away from them. Only from the first page: whoever sits in a room leaves that first.</summary>
-    public void Exit() { Hang(); inside = false; app.Home(); }
+    public void Exit() { Hang(); inside = ranked = false; app.Home(); }
     /// <summary>To this server, and this is the first thing to do there. A seat at another one is given up.</summary>
     public void MoveTo(string origin, byte[]? then) {
         if (origin == Server && Open) { if (then is not null) Send(then); return; }
         app.Save[SessionKey] = null;
         app.Save[ServerKey] = origin;
         Hang();
+        ranked = false;
         first = then;
         Connect(origin, null);
     }
     void Connect(string origin, string? token) { line = new(origin, token); (since, everOpen) = (app.Ui.Now, false); }
-    void Hang() { line?.Dispose(); line = null; first = null; Forget(); }
-    void Forget() { Room = null; Game = null; Me = null; table = null; counter = null; app.Call(false); }
+    void Hang() { line?.Dispose(); line = null; first = null; NotLooking(); Forget(); }
+    void Forget() { Room = null; TurnEndsAt = null; Game = null; Me = null; table = null; counter = null; app.Call(false); }
     /// <summary>Out of the room. Without a line it is enough to forget it: the server sees that you are away.</summary>
     public void Leave() {
         if (Open) { Send(Wire.Leave()); return; }
@@ -106,15 +147,33 @@ public sealed class Net(App app) {
     }
     void Heard(Said said) {
         switch (said) {
-            case Said.Opened: everOpen = true; if (first is not null) Send(first); first = null; break;
-            case Said.Joined j: app.Save[SessionKey] = Session(j.Token, j.Code); Me = j.You; errorAt = -1e9; break;
-            case Said.RoomIs r: Room = r.Room; break;
+            case Said.Opened:
+                everOpen = true;
+                if (first is not null) Send(first);
+                first = null;
+                if (looking is not null) Send(Wire.Queue(Secret(), looking));
+                AskRanking();
+                break;
+            case Said.Joined j:
+                app.Save[SessionKey] = Session(j.Token, j.Code);
+                (Me, errorAt) = (j.You, -1e9);
+                if (looking is not null) app.Sound.Play("select");
+                NotLooking();
+                break;
+            case Said.RoomIs r: Room = r.Room; ranked = Room.Ranked is not null; break; // where to go when it is over
+            case Said.Ranking r: Ranking = r; break;
+            case Said.Queue { Others: { } n } q:
+                if (Room is not null) { Forget(); AskRanking(); }
+                if (Others is null) LookingSince = app.Ui.Now;
+                (Others, Bots) = (n, q.Bots is { } b ? (app.Ui.Now + b.InMs, b.Rating) : null);
+                break;
+            case Said.Queue: NotLooking(); break;
             case Said.Lost: stale = true; Upsets++; break;
             case Said.GameIs g: Shown(g); break;
             case Said.Missed { End: { Game: { } g, Id: { } id } end }: new Counter(app, Against, id) { BotRounds = end.BotRounds }.Look(g, end.You, g.Phase == Phase.GameOver ? g.Winner == end.You : null); Honour(end); break;
-            case Said.Left: app.Save[SessionKey] = null; Forget(); break;
+            case Said.Left: app.Save[SessionKey] = null; Forget(); AskRanking(); break;
             case Said.Refused { Action: not null } r when table is not null: table.Refused(Whole(r.Why)); break;
-            case Said.Refused r: Upsets++; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
+            case Said.Refused r: Upsets++; if (Others is null) looking = null; Say(r.Code == "SESSION_EXPIRED" ? "Your previous game is no longer available." : Whole(r.Why)); break;
             case Said.Unreadable u:
                 if (++unreadable <= 5) app.Save.Log($"the server sent something unreadable: {Wire.Clean(u.Why, 200)}");
                 Say("The server speaks another version of the game. Is there a newer one of this program?");
@@ -125,6 +184,7 @@ public sealed class Net(App app) {
     Opponents Against => Room?.Players.Any(p => p.Bot is null && p.Id != Me) == true ? Opponents.People : Opponents.Bots;
     void Shown(Said.GameIs next) {
         (Game, HeardAt, stale) = (next.Game is null && !next.Extreme ? null : next, app.Ui.Now, false);
+        TurnEndsAt = next.TurnEnds is { } left ? HeardAt + left : null;
         if (next.Game is not { } g) { (table, counter) = (null, null); app.Call(false); return; }
         app.Call(g.Turn == next.You);
         // Your statistics (D-110): here, not at the table, which rests while the window is minimised.
@@ -138,21 +198,23 @@ public sealed class Net(App app) {
     /// <summary>The achievements (Honours.cs), for the same reason here.</summary>
     void Honour(Said.GameIs at) => Honours.Look(app, new TableSeen(at.Id!, Against, new(at.Game!, at.You)) { BotRounds = at.BotRounds, Bots = [.. Room?.Players.Select(p => p.Bot).OfType<Level>() ?? []] });
     /// <summary>Which page this is: another one is shown when it changes. Null: the server hasn't told everything yet.</summary>
-    object? Place() => Room is null || Me is null ? "home" : !Room.InGame ? "room" : Game is null ? null : Game.Extreme ? "room" : ("table", Game.Id);
+    object? Place() => Room is null || Me is null ? ranked ? "ranked" : "home" : !Room.InGame ? "room" : Game is null ? null : Game.Extreme ? "room" : ("table", Game.Id);
     /// <summary>The page where you are; also the way back from How to play.</summary>
     public void Show() {
         var place = Place() ?? at;
         if (place is "home") app.Go(new OnlineHome(app));
+        else if (place is "ranked") app.Go(new RankedPage(app));
         else if (place is "room" || Game?.Game is not { } g) app.Go(new Lobby(app));
-        else app.Go(table = new Table(app, g, _ => default, $"Online game · room {Room!.Code}", () => { }, net: this));
+        else app.Go(table = new Table(app, g, _ => default, Room!.Ranked is null ? $"Online game · room {Room.Code}" : "Ranked match", () => { }, net: this));
     }
 
-    /// <summary>Over every page: that the line isn't there.</summary>
+    // The online pages have a place for what went wrong; the table and How to play don't.
+    /// <summary>There is something to say over the page.</summary>
+    public bool Tells => inside && line is not null && !(Open && (Error is null || app.At<OnlinePage>()) && (Hurry is null || app.At<Table>()));
+    /// <summary>Over every page: that the line isn't there; over How to play also that it is your turn, and not for long.</summary>
     public void Banner() {
-        if (!inside || line is null) return;
-        // The online pages have a place for what went wrong; the table and How to play don't.
-        if (Open && (Error is null || app.At<OnlinePage>())) return;
-        var text = Open ? Error! : everOpen ? "Connection lost, reconnecting…" : app.Ui.Now - since > 4000 ? "Waking up the server… (free hosting can take up to a minute)" : "Connecting…";
+        if (!Tells) return;
+        var text = Open ? Error ?? Hurry! : everOpen ? "Connection lost, reconnecting…" : app.Ui.Now - since > 4000 ? "Waking up the server… (free hosting can take up to a minute)" : "Connecting…";
         var d = app.Draw;
         text = d.Cut(text, d.W - 120, 19);
         var b = Box.Mid(d.W / 2, 22, d.Width(text, 19) + 44, 34);
@@ -202,7 +264,12 @@ public sealed class OnlineHome : OnlinePage {
             code = Wire.Code(code);
             bool whole = ok && code.Length == Wire.CodeLength;
             if (Ui.Button("join", new(b.X + 203, b.B - 64, 186, 48), "Join", Desktop.Look.Gold, whole, 22) || (enter && whole)) Go(n => Wire.Join(code, n));
-            y += 200;
+            y += 188;
+            b = new(X, y, Wide, 62);
+            D.Sheet(b, Light);
+            D.Text("You meet two or three others with a rating near yours.", b.X + 19, b.Cy, 20, Ink);
+            Press("ranked", new(b.R - 205, b.Y + 8, 186, 44), "Ranked play", Net.EnterRanked);
+            y += 78;
         }
         // An invite link holds both, the server and the room.
         var target = Wire.Link(link);

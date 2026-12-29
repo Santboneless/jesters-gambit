@@ -22,7 +22,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 | Version | State |
 |---|---|
 | **Browser** (`apps/web`, `apps/server`) | Complete: online rooms, solo, story mode, daily deal, tutorial, statistics, two themes, 3 to 12 players |
-| **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, and online with friends in the browser. Missing: chat, emotes and ranked play online (NEW-14) ([NATIVE.md](NATIVE.md)) |
+| **C# for the desktop** (`native/`) | Nearly everything: free play, story mode, **the Road**, daily deal, weekly challenge, Sealed Fate, tutorial, achievements, statistics, Settings with your own keys, both themes, online with friends in the browser, and ranked play. Missing: chat and emotes online (NEW-14) ([NATIVE.md](NATIVE.md)) |
 | **Electron for the desktop** (`desktop/`) | Complete. Stays until the C# version can do everything ([DESKTOP.md](DESKTOP.md)) |
 
 **Taken, or waiting to be merged** (29 December): **the blow before the results, and the list of odd bags** (`blow-first`, D-183). **Torvikat** works on `night/speed`, `night/rivals` and `night/calm-end`. **The card with the Z is called Sorcerer now** (D-154): if your branch is older, join `main` and run `npm test`, which finds every place where players would still read the old name.
@@ -73,7 +73,7 @@ A coding agent can do these from the beginning to the end; you read the result a
 | **FIX-16** | The first look at the table | Opening a game holds a slow computer once for about 230 ms, just before the first deal. About 90 of them are the picture of the room (`paintScene` in `room.ts`), about 70 the first drawing of the table by React. Paint the room in pieces, or while the player is still choosing. Done when no single piece of work at the start takes longer than 80 ms | M |
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
-| **NEW-14** | Chat, emotes and ranked play in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
+| **NEW-14** | Chat and emotes in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
 | **NEW-16** | A free game and a story battle survive a reload | The daily deal, the weekly challenge and the Road are saved after every move and go on (`daily.ts`, `road.ts`: the moves are kept and played again). Free play and the story are gone when the page is loaded again | M |
 | **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
 | **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody (with the points of D-178 friends could compare it), an online list of the best runs (needs a server that keeps something: today it forgets everything when it restarts), more keepsakes (`WRITTEN` in `road.ts`; measure with `tools/balance/road.ts each`) and more bosses (`roadbosses.ts`) | M each |
