@@ -96,6 +96,8 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
   const [bots, setBots] = useState<{ at: number; rating: number } | null>(null);
   /** When the player to act runs out of time (local time). */
   const [turnEndsAt, setTurnEndsAt] = useState<number | null>(null);
+  const inRoom = useRef(false);
+  inRoom.current = room !== null;
   /** Looking for a match under this name: it goes on after a lost connection. */
   const looking = useRef<string | null>(null);
   const chat = useChat((msg) => conn.current?.send(msg) ?? false);
@@ -105,6 +107,13 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
     setError(m.charAt(0).toUpperCase() + m.slice(1));
     if (errorTimer.current) clearTimeout(errorTimer.current);
     errorTimer.current = stays ? null : setTimeout(() => setError(null), 5000);
+  };
+  const outOfRoom = () => {
+    saveSession(null);
+    setRoom(null);
+    setView(null);
+    setMe(null);
+    setResuming(false);
   };
   useEffect(() => {
     if (!server) return;
@@ -139,16 +148,17 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
           break;
         case 'queue':
           if (msg.others === null) looking.current = null;
+          else if (inRoom.current) {
+            // Asked for on a line that was dead: the server knows nothing of the match before, and doesn't say "left".
+            setUrlRoom(null);
+            outOfRoom();
+          }
           setOthers(msg.others);
           setBots(msg.bots ? { at: Date.now() + msg.bots.inMs, rating: msg.bots.rating } : null);
           break;
         case 'left':
           if (!seatElsewhere()) setUrlRoom(null); // an invitation to another room stays
-          saveSession(null);
-          setRoom(null);
-          setView(null);
-          setMe(null);
-          setResuming(false);
+          outOfRoom();
           break;
         case 'error':
           if (msg.code === 'CHAT_TOO_FAST') break; // shown in the chat
@@ -235,6 +245,7 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
   const act = (action: ClientAction) => send({ t: 'action', actionId: newActionId(), action, ...(step ? { step } : {}) });
   const findMatch = (name: string) => {
     looking.current = name;
+    conn.current?.forget(); // after a lost line the search goes on, not the match that is over
     send({ t: 'queue', key: rankKey(server!.origin), name });
   };
   const stopLooking = () => {

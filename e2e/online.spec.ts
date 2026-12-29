@@ -330,3 +330,36 @@ test('two rules switched on quickly on a slow line both count', async ({ browser
   await expect(box(/^Half-blind/)).toBeChecked();
   await expect(box(/^Side bets/)).toBeChecked();
 });
+
+test('"Find another match" on a line that is dead: the search begins when it is back, and the old table is left', async ({ browser }) => {
+  // The end of a ranked match, as the server would send it to Ana.
+  let g = createGame({ players: [{ id: 'a', name: 'Ana' }, { id: 'b', name: 'Ben' }, { id: 'c', name: 'Cy' }], config: createConfig({ playerCount: 3, rounds: 1 }), seed: 5 });
+  while (g.phase !== 'gameOver') {
+    const id = currentPlayerId(g)!;
+    const r = applyAction(g, { ...chooseBotMove(getPlayerView(g, id), 'easy', { rng: Math.random })!, playerId: id } as Action);
+    if (!r.ok) throw new Error(r.error.message);
+    g = r.state;
+  }
+  const page = await (await profile(browser)).newPage();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  const { room } = line.heard.find((m) => m.t === 'room') as unknown as { room: { players: { id: string }[] } };
+  const ana = room.players[0]!;
+  const seats = g.players.map((p) => ({ ...ana, id: p.id === 'a' ? ana.id : p.id, name: p.name, isHost: false }));
+  const view = JSON.parse(JSON.stringify(getPlayerView(g, 'a')).replaceAll('"a"', JSON.stringify(ana.id)));
+  line.now!.send(JSON.stringify({ t: 'room', room: { ...room, status: 'inGame', players: seats, ranked: { ratings: Object.fromEntries(seats.map((p) => [p.id, 1000])), results: null } } }));
+  line.now!.send(JSON.stringify({ t: 'game', view, step: 'x', gameId: 'ranked-game', botRounds: [] }));
+  const again = page.getByRole('button', { name: 'Find another match' });
+  await expect(again).toBeVisible();
+  line.freeze();
+  await again.click();
+  await line.cut();
+  const search = page.getByRole('heading', { name: /^Looking for players/ });
+  await expect(search).toBeVisible();
+  // Nor does the seat of before come back a moment later.
+  await expect.poll(() => line.sent.some((m) => m.t === 'queue')).toBe(true);
+  await page.waitForTimeout(500);
+  await expect(search).toBeVisible();
+  expect(line.sent.filter((m) => m.t === 'resume')).toEqual([]);
+});
