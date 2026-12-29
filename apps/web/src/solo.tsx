@@ -4,6 +4,7 @@ import type { Twist } from './modes.ts';
 import { useEffect, useState } from 'react';
 import {
   applyAction,
+  cardsInRound,
   cardsPlayedThisRound,
   chooseBotMove,
   createConfig,
@@ -119,7 +120,7 @@ export function SoloMode({ onExit, onBack, onRules, first = false, preset = null
             if (r.ok) setSolo({ ...solo, game: r.state });
           }}
         >
-          Next round: deal {game.round + 1} {game.round + 1 === 1 ? 'card' : 'cards'}
+          Next round: deal {cardsInRound(game.config, game.round + 1)} {cardsInRound(game.config, game.round + 1) === 1 ? 'card' : 'cards'}
         </button>
       }
       gameOverExtra={

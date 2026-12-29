@@ -81,6 +81,17 @@ Final rules, 150 games per row (base: 300). The win shares of easy bots and sing
 | jester's wheel | 4 | 60 | 15 | 37 | 55% | 19.7 | 36 | 2.11 / 0.87 / 0.16 | 52% | 16% | 2.0 | 44% | 70% | 4.1 |
 | jester's wheel | 6 | 60 | 10 | 26 | 66% | 18.8 | 26 | 2.20 / 0.87 / 0.32 | 38% | 18% | 2.6 | 33% | 69% | 3.7 |
 
+**Stacked decks** (EX10, D-190; 29 Dec 2026, only 24 to 100 games per row, so the win shares and the seat still move by chance):
+
+| Rule | Players | Deck | Rounds | ~min | Exact | Points/round | Swing | Win share hard / med / easy | Half-time leader wins | Last round flips it | Last − first bidder | Games |
+|---|---|---|---|---|---|---|---|---|---|---|---|---|
+| stacked | 3 | 120 | 10 | 23 | 53% | 12.7 | 27 | 2.28 / 0.54 / 0.18 | 60% | 15% | 2.7 | 100 |
+| stacked | 4 | 120 | 10 | 29 | 59% | 12.9 | 24 | 1.80 / 1.03 / 0.13 | 43% | 38% | 3.1 | 60 |
+| stacked | 6 | 120 | 10 | 42 | 68% | 14.7 | 20 | 3.00 / 0.75 / 0.00 | 43% | 25% | 0.1 | 24 |
+| stacked, three decks | 4 | 180 | 10 | 29 | 59% | 12.9 | 24 | 2.10 / 0.85 / 0.20 | 54% | 29% | -0.5 | 40 |
+
+Bids come true about as often as in the plain game, and the better bot still wins. With 6 players it is long for 10 rounds: a short game is the better first try. The bots use the numbers they have for the plain game: their bids are off by 0.43 tricks on average here, 0.45 there.
+
 Before the changes of D-068: side bets were made in 91–97% of rounds and earned 12–20 points each; the last bidder gained 4.1 (4 players) and 6.2 (6 players) points a round with the sword; half-blind bids were exact in 30% (3 players) and 44% (4 players) of rounds.
 
 ## 4. Boss battles

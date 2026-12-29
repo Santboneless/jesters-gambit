@@ -11,6 +11,8 @@ public sealed partial class Game {
     public int Round { get; private set; }
     /// <summary>The cards everybody gets this round.</summary>
     public int Cards => Config.CardsIn(Round);
+    /// <summary>The tricks there are to win this round: the highest bid. As many as cards, or half as many with stacked decks.</summary>
+    public int ToWin => Config.TricksIn(Round);
     public int Dealer { get; private set; }
     int turn;
     public List<Card>[] Hands { get; private set; } = [];
@@ -100,7 +102,7 @@ public sealed partial class Game {
     internal static Game Scene(Player[] players, Config config, Card[][] hands, Card turnUp, Wild? wild, Card[][] hidden) {
         var deck = config.Deck.Cards();
         foreach (var c in hands.SelectMany(h => h).Append(turnUp)) if (!deck.Remove(c)) throw new ArgumentException($"{c} is dealt twice or not in the deck");
-        var g = new Game { Config = config, Players = players, Seed = 1, Scores = new int[players.Length], Round = config.Hands is { } each ? Array.IndexOf(each, hands[0].Length) + 1 : hands[0].Length, Dealer = config.FirstDealer, Hands = [.. hands.Select(h => h.ToList())], Stock = [turnUp, .. deck] };
+        var g = new Game { Config = config, Players = players, Seed = 1, Scores = new int[players.Length], Round = config.Hands is { } each ? Array.IndexOf(each, hands[0].Length / config.PerTrick) + 1 : hands[0].Length / config.PerTrick, Dealer = config.FirstDealer, Hands = [.. hands.Select(h => h.ToList())], Stock = [turnUp, .. deck] };
         g.Open(wild, [.. hidden.Select(h => h.ToHashSet())]);
         return g;
     }
@@ -110,7 +112,7 @@ public sealed partial class Game {
         if (!Config.Has(Mods.Wheel) || Round < 2) return null;
         var pool = Enum.GetValues<Wild>().Where(w => w != last && w switch {
             Engine.Wild.HalfBlind => !Config.Has(Mods.HalfBlind), Engine.Wild.SideBets => !Config.Has(Mods.SideBets), Engine.Wild.Chaos => !Config.Has(Mods.Chaos),
-            Engine.Wild.DoubleEdge => !Config.Has(Mods.DoubleEdge) && Cards >= DoubleEdgeFrom, _ => true,
+            Engine.Wild.DoubleEdge => !Config.Has(Mods.DoubleEdge) && ToWin >= DoubleEdgeFrom, _ => true,
         }).ToArray();
         return pool.Length == 0 ? null : pool[(int)Math.Floor(Stream(0x3117d, Round).Next() * pool.Length)];
     }
@@ -140,7 +142,7 @@ public sealed partial class Game {
                 break;
             case (Move.Bid m, Phase.Bidding): g.PlaceBid(seat, m); break;
             case (Move.Adjust m, Phase.AdjustBids):
-                if (AdjustProblem(seat, m.Target, m.Delta, Bids, Cards, Mods, Changes) is { } why) throw new RuleException(why);
+                if (AdjustProblem(seat, m.Target, m.Delta, Bids, ToWin, Mods, Changes) is { } why) throw new RuleException(why);
                 g.Bids[m.Target] += m.Delta;
                 g.Bids[seat] += 2 * m.Delta;
                 g.Changes.Add(new(seat, m.Target, m.Delta));
@@ -155,19 +157,19 @@ public sealed partial class Game {
     }
 
     void PlaceBid(int seat, Move.Bid m) {
-        if (m.Tricks < 0 || m.Tricks > Cards) throw new RuleException($"bid a number from 0 to {Cards}");
+        if (m.Tricks < 0 || m.Tricks > ToWin) throw new RuleException($"bid a number from 0 to {ToWin}");
         if (m.Side is { } side) {
             if (!Has(Mods.SideBets)) throw new RuleException("side bets are not on in this game");
             if (side.Target == seat || side.Target < 0 || side.Target >= N) throw new RuleException("a side bet is on another player at the table");
-            if (side.Tricks < 0 || side.Tricks > Cards) throw new RuleException($"a side bet is a number of tricks from 0 to {Cards}");
+            if (side.Tricks < 0 || side.Tricks > ToWin) throw new RuleException($"a side bet is a number of tricks from 0 to {ToWin}");
         }
         bool last = Bids.Count(b => b is not null) == N - 1;
-        if (Config.ForbidEvenBids && last && Bids.Sum(b => b ?? 0) + m.Tricks == Cards) throw new RuleException($"the bids may not add up to {Cards}");
+        if (Config.ForbidEvenBids && last && Bids.Sum(b => b ?? 0) + m.Tricks == ToWin) throw new RuleException($"the bids may not add up to {ToWin}");
         Bids[seat] = m.Tricks;
         SideBets[seat] = m.Side;
         if (!last) { turn = (turn + 1) % N; return; }
         OriginalBids = [.. Bids];
-        if (Has(Mods.DoubleEdge) && Cards >= DoubleEdgeFrom) {
+        if (Has(Mods.DoubleEdge) && ToWin >= DoubleEdgeFrom) {
             // Whoever bid last knew the most, so they swing first.
             AdjustOrder = [.. Enumerable.Range(0, N).Select(k => (Dealer + N - k) % N)];
             Phase = Phase.AdjustBids;
@@ -199,13 +201,14 @@ public sealed partial class Game {
         if (!LegalCards(seat).Contains(card)) throw new RuleException(Config.MayTrump && Trump.Suit is not null ? "follow the colour, play a trump, or play a Sorcerer or Jester" : "follow the colour, or play a Sorcerer or Jester");
         Hands[seat].Remove(card);
         Table.Add(new(seat, card));
-        if (Table.Count < N) { turn = (turn + 1) % N; return; }
+        // Once round the table; with stacked decks once more.
+        if (Table.Count < N * Config.PerTrick) { turn = (turn + 1) % N; return; }
         int winner = Table[Rules.Winner(Table, Trump.Suit)].Seat;
         Tricks.Add(new([.. Table], winner));
         Won[winner]++;
         Table = [];
         Leader = turn = winner;
-        if (Tricks.Count == Cards) Finish();
+        if (Tricks.Count == ToWin) Finish();
     }
 
     // ---- points -------------------------------------------------------------------------------------------
@@ -281,12 +284,12 @@ public sealed partial class Game {
     }
 
     /// <summary>Double-edged sword: why this change isn't possible, or null if it is.</summary>
-    internal static string? AdjustProblem(int by, int target, int delta, IReadOnlyList<int?> bids, int round, Mods mods, IEnumerable<BidChange> changes) {
+    internal static string? AdjustProblem(int by, int target, int delta, IReadOnlyList<int?> bids, int most, Mods mods, IEnumerable<BidChange> changes) {
         if (target < 0 || target >= bids.Count || target == by) return "pick another player at the table";
         if (delta == 0) return "the change must be a number other than 0";
         int theirs = (bids[target] ?? 0) + delta, mine = (bids[by] ?? 0) + 2 * delta;
-        if (theirs < 0 || theirs > round) return $"their bid would become {theirs}; bids stay between 0 and {round}";
-        if (mine < 0 || mine > round) return $"your bid would become {mine}; bids stay between 0 and {round}";
+        if (theirs < 0 || theirs > most) return $"their bid would become {theirs}; bids stay between 0 and {most}";
+        if (mine < 0 || mine > most) return $"your bid would become {mine}; bids stay between 0 and {most}";
         if ((mods & Mods.DoubleEdgeOnce) != 0 && changes.Any(c => c.Target == target)) return "that player has already been targeted this round";
         return null;
     }

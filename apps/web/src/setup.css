@@ -59,6 +59,8 @@ button.exp-toggle:disabled { opacity: 1; cursor: default; }
   text-transform: uppercase; padding: 1px 8px; background: var(--gold); color: var(--ink); border: 2px solid var(--ink);
 }
 .exp-count.none { visibility: hidden; }
+/* Small phones: "10 on" must not take a line from the words beside it. */
+@media (max-width: 360px) { button.exp-toggle { gap: 6px; padding-inline: 9px; } .exp-count { padding-inline: 5px; letter-spacing: 0; } }
 .exp-summary { margin: 0; min-height: 32px; font-size: 18px; color: var(--plum-light); display: grid; align-items: center; }
 .exp-signs { display: flex; flex-wrap: wrap; gap: 4px 12px; }
 .exp-signs .mode-sign { width: 32px; height: 32px; }

@@ -9,7 +9,7 @@ static class ShowcaseTests {
 
     public static readonly (string, Action)[] All = [
         ("examples: one for the game, for the two ways to fight the bosses, and for every additional mode, each with a lesson that teaches the same", () => {
-            That(string.Join(' ', Showcases.All.Select(s => s.Id)) == "round story road wheel halfblind teams sidebets sword chaos big extreme", string.Join(' ', Showcases.All.Select(s => s.Id)));
+            That(string.Join(' ', Showcases.All.Select(s => s.Id)) == "round story road wheel halfblind teams sidebets sword chaos stacked big extreme", string.Join(' ', Showcases.All.Select(s => s.Id)));
             foreach (var s in Showcases.All) That(s.Id is "road" ? Showcases.Yours == s.Id : Showcases.LessonOf(s.Id) is { } l && (Lessons.All.Any(x => x.Id == l) || SealedLessons.ById(l) is not null), $"{s.Id} has no lesson");
             That(Showcases.Hand.Rows.Length == 24 && Showcases.Hand.Rows.All(r => r.Length == 24 && r.All(c => c == '.' || Showcases.Hand.Colours.ContainsKey(c))), "the hand");
         }),

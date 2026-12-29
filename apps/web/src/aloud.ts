@@ -68,7 +68,7 @@ export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = fa
     return out.join(' ');
   }
   if (!old) {
-    out.push(`Round ${b.round} of ${b.config.rounds}, ${cards(b.handSize)} each.`);
+    out.push(`Round ${b.round} of ${b.config.rounds}, ${cards(b.handSize)} each${b.tricks !== undefined && b.tricks !== b.handSize ? `, and ${b.tricks} ${b.tricks === 1 ? 'trick' : 'tricks'}` : ''}.`);
     if (b.wild) out.push(`Special rule: ${n.wild[b.wild].name}, ${n.wild[b.wild].short}.`);
     if (b.phase !== 'chooseTrump') out.push(trump);
     if (b.hand.length) out.push(`Your cards: ${handWords(b.hand, n)}.`);
@@ -80,7 +80,7 @@ export function happened(a: PlayerView | null, b: PlayerView, n: Names, own = fa
     bids++;
     if (p.id !== b.you) out.push(`${p.name} bids ${p.bid}.`);
   }
-  if (bids && b.players.every((p) => p.bid !== null)) out.push(`All bids together: ${b.players.reduce((sum, p) => sum + p.bid!, 0)} for ${b.handSize}.`);
+  if (bids && b.players.every((p) => p.bid !== null)) out.push(`All bids together: ${b.players.reduce((sum, p) => sum + p.bid!, 0)} for ${b.tricks ?? b.handSize}.`);
   for (const c of b.adjust?.changes.slice(old?.adjust?.changes.length ?? 0) ?? []) {
     const sign = (d: number) => (d > 0 ? `plus ${d}` : `minus ${-d}`);
     if (c.by !== b.you) out.push(`${who(b, c.by)} changes ${c.target === b.you ? 'your bid' : `the bid of ${who(b, c.target)}`} by ${sign(c.delta)}, and their own by ${sign(2 * c.delta)}.`);
@@ -106,7 +106,7 @@ export function yourTurn(v: PlayerView, n: Names, notBid: number | null): string
     case 'chooseTrump': return 'Your turn: choose trump.';
     case 'bidding': {
       const before = v.players.filter((p) => p.bid !== null);
-      return `Your turn: how many tricks, 0 to ${v.handSize}?${before.length ? ` The others bid ${before.reduce((sum, p) => sum + p.bid!, 0)} so far.` : ''}${notBid !== null && notBid >= 0 && notBid <= v.handSize ? ` ${notBid} is not allowed.` : ''}`;
+      return `Your turn: how many tricks, 0 to ${v.tricks ?? v.handSize}?${before.length ? ` The others bid ${before.reduce((sum, p) => sum + p.bid!, 0)} so far.` : ''}${notBid !== null && notBid >= 0 && notBid <= (v.tricks ?? v.handSize) ? ` ${notBid} is not allowed.` : ''}`;
     }
     case 'adjustBids': return `Your turn: change another player's bid, or decline. Your bid: ${v.players.find((p) => p.id === v.you)?.bid}.`;
     case 'duel': return 'Your turn: call the coin, crown or cap.';

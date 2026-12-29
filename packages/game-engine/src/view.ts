@@ -2,7 +2,7 @@
 // It deliberately omits the seed, the stock order and every other player's hand.
 
 import { clone } from './clone.ts';
-import { cardsInRound } from './config.ts';
+import { cardsInRound, tricksInRound } from './config.ts';
 import { currentPlayerId, gameWinner, legalPlaysInState, modifiersNow, teamOfSeat, teamTotals, winningTeam } from './game.ts';
 import type {
   Card,
@@ -48,6 +48,8 @@ export type PlayerView = {
   round: number;
   /** The cards everybody got this round. Not always as many as the round's number (GameConfig.hands). */
   handSize: number;
+  /** The tricks there are to win this round: the highest bid. As many as cards, or half as many with stacked decks (EX10). */
+  tricks: number;
   players: PublicPlayer[];
   currentPlayer: PlayerId | null;
   trump: TrumpState;
@@ -105,6 +107,7 @@ export function getPlayerView(state: GameState, viewer: PlayerId | null): Player
     phase: state.phase,
     round: state.round,
     handSize: cardsInRound(state.config, state.round),
+    tricks: tricksInRound(state.config, state.round),
     players: state.players.map((p, seat) => ({
       ...p,
       seat,

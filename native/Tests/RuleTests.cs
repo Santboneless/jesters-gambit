@@ -46,6 +46,23 @@ static class RuleTests {
             That(Bot.Forbidden(new View(g, last)) == bad, "the bot knows which bid");
             Refused(g, last, new Move.Bid(bad), "add up");
         }),
+        ("stacked decks: two cards from everybody to a trick, bids up to the tricks, and of equal cards the first one counts (EX10)", () => {
+            foreach (int n in (int[])[3, 4, 7, 12]) foreach (int decks in (int[])[2, 3]) {
+                var c = new Setup { Players = n, Mods = Mods.Stacked, Decks = decks }.Build();
+                var all = c.Deck.Cards();
+                That(all.Count == c.Deck.Size && all.Distinct().Count() == all.Count && all.Select(x => x.Id).Distinct().Count() == all.Count, $"{n} players, {decks} decks: a card twice");
+                That(all.All(x => Card.Parse(x.Id) == x), "a card is read as it was written");
+                That(c.CardsIn(c.Rounds) == 2 * c.Rounds && c.CardsIn(c.Rounds) <= 20 && c.CardsIn(c.Rounds) * n <= c.Deck.Size, $"{c.Rounds} rounds with {n} players");
+            }
+            var g = Until(New(3, Mods.Stacked), x => x.Phase == Phase.Bidding && x.Round == 2);
+            That(g.Hands.All(h => h.Count == 4) && g.ToWin == 2, "four cards and two tricks");
+            Refused(g, g.Turn!.Value, new Move.Bid(3), "from 0 to 2");
+            var half = Until(g, x => x.Table.Count == 3);
+            That(half.Tricks.Count == 0 && half.Turn == half.Table[0].Seat, "once more round the table");
+            Played Lay(int seat, string card) => new(seat, Card.Parse(card));
+            That(Rules.Winner([Lay(0, "H2"), Lay(1, "H13b"), Lay(2, "H13"), Lay(0, "D1"), Lay(1, "D2"), Lay(2, "D3")], Suit.Spades) == 1, "of two Dragons the first");
+            That(Rules.Winner([Lay(0, "S13b"), Lay(1, "Z2b"), Lay(2, "Z1"), Lay(0, "S13"), Lay(1, "D2"), Lay(2, "D3")], Suit.Spades) == 1, "of two Sorcerers the first");
+        }),
         ("colours must be followed, and cards must be yours", () => {
             var g = Until(New(), x => x.Phase == Phase.Playing && x.Table.Count > 0 && x.LegalCards(x.Turn!.Value).Count < x.Hands[x.Turn.Value].Count);
             int s = g.Turn!.Value;

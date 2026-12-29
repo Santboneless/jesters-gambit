@@ -95,7 +95,7 @@ public sealed partial class Table : IScreen {
             if (g.Round == 1) app.Sound.Play("round-start", 1200);
             app.Sound.Play("shuffle");
             for (int i = 0; i < Math.Min(g.Cards, 6); i++) app.Sound.Play("deal", 650 + i * 110, rate: .95 + Random.Shared.NextDouble() * .1);
-            herald = tutor is not null && v.Wild is null ? null : redealt ? ("New cards!", "Everybody gets another hand", now, 1700, Wood) : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Cards, "card")} each", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
+            herald = tutor is not null && v.Wild is null ? null : redealt ? ("New cards!", "Everybody gets another hand", now, 1700, Wood) : v.Wild is null ? ($"Round {g.Round}", $"{Words.Count(g.Cards, "card")} each{(g.ToWin == g.Cards ? "" : $", {Words.Count(g.ToWin, "trick")}")}", now, 1700, Wood) : ($"{name}!", $"Round {g.Round} · {about}", now, 3000, Crimson);
         }
         if (was is not null && !round && was.HandFrom is null && g.HandFrom is not null) { herald = ("Chaos!", "Every hand passes to the left", now, 2300, Wood); app.Sound.Play("shuffle"); }
         // Half-blind: the cards that lay face down turn over.
@@ -170,10 +170,21 @@ public sealed partial class Table : IScreen {
         if (seat == me) sentAt = now;
         Take(next);
     }
+    /// <summary>
+    /// Where a card lies: at its player's place; with stacked decks (EX10) smaller, and the second one half over the first, both
+    /// in the place of one card.
+    /// </summary>
+    Place Lies(int seat, bool second) {
+        var p = l.Places[Order(seat)];
+        if (g.Config.PerTrick == 1) return p;
+        int side = second ? 1 : -1;
+        return p with { Z = p.Z * .76f, Cx = p.Cx + side * .14f * 158 * p.Z, Cy = p.Cy + side * .1f * 224 * p.Z };
+    }
+    bool IsSecond(Shown c) => trick.Find(x => x.Seat == c.Seat) is { } first && first.Card != c.Card;
     /// <summary>A card on its way to the table, as it stands before that.</summary>
     void Throw(int seat, Card card) {
         if (net is not null) foreach (var job in d.Prepare(card, HandZoom, .5f)) toDo.Enqueue(job); // nobody knew that it would come
-        var place = l.Places[Order(seat)];
+        var place = Lies(seat, done is null && trick.Any(c => c.Seat == seat));
         var (x, y, z) = seat == me ? handAt.GetValueOrDefault(card, (d.W / 2, d.H - 80, HandZoom)) : (l.Arena.X + place.X + (place.Cx - place.X) * .1f, l.Arena.Y + place.Y + 34 * place.Z, .2f);
         if (done is not null) { trick.Clear(); done = null; best = null; }
         trick.Add(new(seat, card, now, x, y, z));
@@ -465,12 +476,12 @@ public sealed partial class Table : IScreen {
         Box tag = default;
         var out_ = new List<Action>();
         // The nearer cards lie over the farther ones, and a character that is out stands before them all.
-        foreach (var c in trick.OrderBy(c => Acts(c) ? 1 : 0).ThenBy(c => l.Places[Order(c.Seat)].Cy)) {
-            var p = l.Places[Order(c.Seat)];
+        foreach (var c in trick.OrderBy(c => Acts(c) ? 1 : 0).ThenBy(c => Lies(c.Seat, IsSecond(c)).Cy)) {
+            var p = Lies(c.Seat, IsSecond(c));
             float t = app.Calm ? 1 : (float)Math.Clamp((now - c.At) / Land, 0, 1), e = 1 - MathF.Pow(1 - t, 3), tx = l.Arena.X + p.Cx, ty = l.Arena.Y + p.Cy, z = p.Z * CW;
             float x = c.X + (tx - c.X) * e, y = c.Y + (ty - c.Y) * e - MathF.Sin(e * MathF.PI) * 26, size = c.Z + (z - c.Z) * e, deg = Askew(c.Card) + (1 - e) * (c.Seat == me ? -4 : 12);
             double a = 1;
-            bool won = said && c.Seat == done!.Winner;
+            bool won = said && c.Seat == done!.Winner && (g.Config.PerTrick == 1 || best == c.Card);
             if (sweep > 0) {
                 var w = l.Places[Order(done!.Winner)];
                 bool mine = done.Winner == me;
@@ -486,12 +497,12 @@ public sealed partial class Table : IScreen {
                 if (won) d.Frame(box.Grow(5), 5, Gold);
             }
             if (Acts(c) && sweep == 0) { d.Card(c.Card, x, y, size, deg, empty: true); out_.Add(() => d.Character(c.Card, x, y, size, deg, ShowT(c))); } else d.Card(c.Card, x, y, size, deg, a);
-            if (best == c.Card || (done is not null && c.Seat == done.Winner)) tag = box;
+            if (best == c.Card || (done is not null && c.Seat == done.Winner && g.Config.PerTrick == 1)) tag = box;
         }
         // What a character throws about lies partly behind it, but over all the cards.
         app.Particles.Show(true);
         foreach (var go in out_) go();
-        if (best is null || sweep > 0 || tag.W == 0 || (done is not null && !said && trick.First(c => c.Seat == done.Winner).Card != best)) return;
+        if (best is null || sweep > 0 || tag.W == 0 || (done is not null && !said && !trick.Any(c => c.Seat == done.Winner && c.Card == best))) return;
         if (done is not null && !said) return;
         WinTag(tag, done is not null);
     }

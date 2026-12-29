@@ -802,7 +802,7 @@ export class RoomManager {
         mayTrumpInsteadOfFollowing: o.mayTrumpInsteadOfFollowing,
         colourAfterWizardLead: o.colourAfterWizardLead,
         trumpRule: o.trumpRule,
-        ...deckOptions({ extraColours: o.extraColours, cardsPerColour: o.cardsPerColour, rounds: chosenRounds(o, n) }),
+        ...deckOptions({ extraColours: o.extraColours, cardsPerColour: o.cardsPerColour, decks: o.decks, rounds: chosenRounds(o, n) }),
         modifiers: {
           halfBlind: o.halfBlind,
           teams: o.teams,
@@ -811,6 +811,7 @@ export class RoomManager {
           doubleEdgeOnce: o.doubleEdgeOnce,
           chaos: o.chaos,
           wild: o.wild,
+          stacked: o.stacked,
         },
         firstDealer: randomInt(n),
       });
@@ -1492,7 +1493,7 @@ export function parseMessage(raw: unknown): ClientMessage | null {
       const halfBlind = typeof s.halfBlind === 'boolean' ? s.halfBlind : DEFAULT_SETTINGS.halfBlind;
       const teams = typeof s.teams === 'boolean' ? s.teams : DEFAULT_SETTINGS.teams;
       const sideBets = typeof s.sideBets === 'boolean' ? s.sideBets : DEFAULT_SETTINGS.sideBets;
-      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'short' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
+      const flag = (k: 'doubleEdge' | 'doubleEdgeOnce' | 'chaos' | 'wild' | 'stacked' | 'short' | 'magicianStart5') => (typeof s[k] === 'boolean' ? (s[k] as boolean) : DEFAULT_SETTINGS[k]);
       if (s.game !== undefined && s.game !== 'classic' && s.game !== 'extreme') return null;
       // Deck options: small whole numbers or null (the engine checks the ranges when the game starts).
       const int = (v: unknown, max: number) => (typeof v === 'number' && Number.isInteger(v) && v >= 0 && v <= max ? v : null);
@@ -1514,6 +1515,8 @@ export function parseMessage(raw: unknown): ClientMessage | null {
           doubleEdgeOnce: flag('doubleEdgeOnce'),
           chaos: flag('chaos'),
           wild: flag('wild'),
+          stacked: flag('stacked'),
+          decks: s.decks === 3 ? 3 : DEFAULT_SETTINGS.decks,
           game: (s.game as 'classic' | 'extreme' | undefined) ?? 'classic',
           magicianStart5: flag('magicianStart5'),
           extraColours: (s.extraColours as number | undefined) ?? 0,

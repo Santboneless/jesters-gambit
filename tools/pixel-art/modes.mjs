@@ -81,6 +81,14 @@ const SIGNS = {
     arrow(0.55, 0.84, 'purple'); arrow(0.05, 0.34, 'fire');
     a.p(re(8.4, 6.6, 15.6, 17.4), 'white', { dark: 1 }); a.t(10, 9, '.RRR.', 'R...R', '...R.', '..R..', '.....', '..R..');
   },
+  stacked: (a) => { // one deck on top of the other
+    const deck = (y, top, back) => {
+      a.p(po([1, y + 5], [12, y + 10], [23, y + 5], [23, y + 9], [12, y + 14], [1, y + 9]), 'white', { dark: 1 });
+      a.f(ln(1, [2, y + 7.4], [12, y + 12]), 'K'); a.f(ln(1, [12, y + 12], [22, y + 7.4]), 'K');
+      a.p(po([12, y], [23, y + 5], [12, y + 10], [1, y + 5]), top, { dark: 1 }); a.p(po([12, y + 2.8], [16.8, y + 5], [12, y + 7.2], [7.2, y + 5]), back, { ink: false, dark: 0 });
+    };
+    deck(9, 'purple', 'gold'); deck(1, 'red', 'gold');
+  },
   big: (a) => { // a table full of people
     const sits = (x, y, clothes, hair) => { a.p(po([x - 2, y + 2], [x + 2, y + 2], [x + 3.4, y + 5], [x + 3.4, y + 11], [x - 3.4, y + 11], [x - 3.4, y + 5]), clothes, { dark: 1 }); a.p(el(x, y, 2.6), 'skin', { dark: 1 }); a.f(re(x - 2.6, y - 2.6, x + 2.6, y - 1), hair); a.f(re(x - 2.6, y - 1, x - 1.6, y), hair); };
     sits(8, 4, 'green', 'r'); sits(16, 4, 'gold', 'D'); sits(4.4, 9, 'red', 'b'); sits(19.6, 9, 'purple', 'y'); sits(12, 8.4, 'teal', 'b');

@@ -198,6 +198,22 @@ describe('lobby', () => {
     assert.ok(clients[0]!.view!.wild);
   });
 
+  test('stacked decks (EX10): two cards from everybody to a trick; settings from an older page leave it off', () => {
+    const { mgr, clients } = setup(3);
+    mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, stacked: true, decks: 3 } });
+    assert.deepEqual([clients[1]!.room.settings.stacked, clients[1]!.room.settings.decks], [true, 3]);
+    startGame(mgr, clients);
+    const v = clients[1]!.view!;
+    assert.deepEqual([v.handSize, v.tricks, v.hand.length, v.config.deck.decks, v.config.deckSize], [2, 1, 2, 3, 180]);
+    playRoundOne(mgr, clients);
+    assert.deepEqual([clients[0]!.view!.handSize, clients[0]!.view!.tricks], [4, 2]);
+    const { stacked: _s, decks: _d, ...older } = clients[0]!.room.settings;
+    const read = parseMessage(JSON.stringify({ t: 'settings', settings: older }));
+    assert.ok(read?.t === 'settings' && !read.settings.stacked && read.settings.decks === 2);
+    const odd = parseMessage(JSON.stringify({ t: 'settings', settings: { ...older, stacked: 'yes', decks: 99 } }));
+    assert.ok(odd?.t === 'settings' && !odd.settings.stacked && odd.settings.decks === 2);
+  });
+
   test('half-blind (EX4): the host turns it on; nobody receives their own hidden cards', () => {
     const { mgr, clients } = setup(3);
     mgr.handle(clients[0]!, { t: 'settings', settings: { ...clients[0]!.room.settings, halfBlind: true } });
@@ -765,7 +781,7 @@ describe('durable rooms (H01)', () => {
     test('a healthy room is never taken for a damaged one, at any moment of a whole game', () => {
       const phases = new Set<string>();
       const all = { teams: true, sideBets: true, doubleEdge: true, chaos: true, wild: true, trumpRule: 'standard' as const };
-      for (const settings of [{}, all, { ...all, teams: false, halfBlind: true }, { game: 'extreme' as const }]) {
+      for (const settings of [{}, all, { ...all, teams: false, halfBlind: true }, { ...all, stacked: true, decks: 3 }, { game: 'extreme' as const }]) {
         const { mgr, clients } = setup(1);
         const ana = clients[0]!;
         for (let i = 0; i < 3; i++) mgr.handle(ana, { t: 'addBot', level: 'easy' });

@@ -112,7 +112,7 @@ public static class Lessons {
         var rules = scene.TryGetProperty("rules", out var r) ? r : default;
         bool some = rules.ValueKind == JsonValueKind.Object;
         var mods = !some || !rules.TryGetProperty("modifiers", out var m) ? 0
-            : (On(m, "halfBlind") ? Mods.HalfBlind : 0) | (On(m, "teams") ? Mods.Teams : 0) | (On(m, "sideBets") ? Mods.SideBets : 0) | (On(m, "doubleEdge") ? Mods.DoubleEdge : 0) | (On(m, "chaos") ? Mods.Chaos : 0) | (On(m, "wild") ? Mods.Wheel : 0);
+            : (On(m, "halfBlind") ? Mods.HalfBlind : 0) | (On(m, "teams") ? Mods.Teams : 0) | (On(m, "sideBets") ? Mods.SideBets : 0) | (On(m, "doubleEdge") ? Mods.DoubleEdge : 0) | (On(m, "chaos") ? Mods.Chaos : 0) | (On(m, "wild") ? Mods.Wheel : 0) | (On(m, "stacked") ? Mods.Stacked : 0);
         var config = new Setup {
             Players = players.Length, FirstDealer = scene.GetProperty("dealer").GetInt32(), Mods = mods, Extra = some ? [.. List(rules, "extraSuits").Select(x => x.GetString() == "white" ? Suit.White : Suit.Black)] : [],
             CardsPerColour = some && rules.TryGetProperty("cardsPerColour", out var per) ? per.GetInt32() : null, ForbidEvenBids = some && On(rules, "forbidBidSumEqualsHandSize"), Hands = some && rules.TryGetProperty("hands", out _) ? [.. List(rules, "hands").Select(x => x.GetInt32())] : null,

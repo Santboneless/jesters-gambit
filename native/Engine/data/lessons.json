@@ -675,6 +675,58 @@
    ]
   },
   {
+   "id": "stacked",
+   "mode": "stacked",
+   "title": "Stacked decks",
+   "about": "Two cards to every trick, and every card is there twice",
+   "scene": {
+    "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+    "dealer": 0,
+    "rules": {"modifiers":{"stacked":true}},
+    "turnUp": "S6",
+    "hands": {"you":["H13b","S9","D13","C2"],"pip":["H5","H8","D6","D2"],"kay":["H13","H3","D13b","C4"]}
+   },
+   "steps": [
+    {"say":"Two decks in one! Every card is there twice, and to every trick everybody plays two cards: first one each, and then one more each.","next":"Go on"},
+    {"say":"So you hold four cards, but there are only two tricks to win. That is why your bids stop at 2.","next":"I see"},
+    {"by":"pip","move":{"bid":0}},
+    {"by":"kay","move":{"bid":1}},
+    {
+     "you": {"bid":2},
+     "say": "You have two Dragons and a trump, and you play last in the first trick. How many of the two tricks will you win?",
+     "instead": "Be brave! The trump takes one trick, and a Dragon that you lead takes the other. That makes 2."
+    },
+    {"by":"pip","move":{"play":"H5"}},
+    {"by":"kay","move":{"play":"H13"}},
+    {
+     "you": {"play":"H13b"},
+     "say": "Sir Kay has played the Crimson Dragon, and you hold the very same card! But of equal cards the first one counts. His. So which card now?",
+     "instead": "Keep your trump for the second time round. Then nobody comes after you! Now play the Dragon, who can win nothing here."
+    },
+    {"say":"The trick is not over yet: once more round the table, in the same order. Crimson still has to be followed.","next":"Go on"},
+    {"by":"pip","move":{"play":"H8"}},
+    {"by":"kay","move":{"play":"H3"}},
+    {
+     "you": {"play":"S9"},
+     "say": "The last card of the trick is yours, and his Dragon still leads. Can you beat him?",
+     "instead": "That leaves the trick to Sir Kay. You have no Crimson any more, so play your trump!"
+    },
+    {"say":"It does not matter which of your two cards wins: the trick is yours. And you lead the next one.","next":"Go on"},
+    {
+     "you": {"play":"D13"},
+     "say": "Now be the first yourself! Which card?",
+     "instead": "That one is too small. Lead the Gold Dragon: if there is another one, it comes too late."
+    },
+    {"by":"pip","move":{"play":"D6"}},
+    {"by":"kay","move":{"play":"D13b"}},
+    {"say":"There he is, the other Gold Dragon! But yours lay there first, so yours counts.","next":"Ha!"},
+    {"you":{"play":"C2"},"say":"Your second card of this trick. It has nothing to do any more.","show":true},
+    {"by":"pip","move":{"play":"D2"}},
+    {"by":"kay","move":{"play":"C4"}},
+    {"say":"2 of 2 are 40 points! Remember: an early Dragon beats its twin, and a late trump beats them both.","next":"Got it"}
+   ]
+  },
+  {
    "id": "big",
    "mode": "big",
    "title": "Big table",

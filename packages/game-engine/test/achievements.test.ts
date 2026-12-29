@@ -60,7 +60,7 @@ const beatenAll = (level: 'easy' | 'medium' | 'hard' | 'challenge' = 'medium', s
 const battle = (boss: NonNullable<Seen['battle']>['boss'], level: NonNullable<Seen['battle']>['level'], stars: number | null, run?: { beaten: number; life: number }): Partial<Seen> => ({ against: 'bosses', battle: { boss, level, stars, ...(run ? { run } : {}) } });
 const bidsHit = (bid: number, hits: number): Past => { const s = noStats(); s.bots.bids = Array.from({ length: bid + 1 }, (_, i) => (i === bid ? [hits, 3] : [1, 3])); return past({ stats: s }); };
 const tenth = (row: number): Past => past({ stats: { ...noStats(), row, longestRow: row } });
-const MODES_BUT_ONE: Achieved = { have: {}, modes: ['halfBlind', 'teams', 'sideBets', 'chaos', 'wild', 'extreme'] };
+const MODES_BUT_ONE: Achieved = { have: {}, modes: ['halfBlind', 'teams', 'sideBets', 'chaos', 'wild', 'stacked', 'extreme'] };
 
 type Look = { table: Seen; before?: Past; kept?: Achieved };
 /** For every achievement one table that brings it, and one that nearly does. */
@@ -243,7 +243,7 @@ describe('achievements (D-131)', () => {
     a = witness(a, seen(ended(LOST, { sideBets: true }), battle('sphinx', 'easy', 0)), past());
     a = witness(a, seen(ended(LOST, off)), past());
     assert.deepEqual(a.modes, ['sideBets', 'wild']);
-    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 7, left: ['Half-blind bidding', 'Teams', 'Double-edged sword', 'Absolute chaos', 'Sealed Fate'] });
+    assert.deepEqual(wayTo('modes', a, past()), { done: 2, of: 8, left: ['Half-blind bidding', 'Teams', 'Double-edged sword', 'Absolute chaos', 'Stacked decks', 'Sealed Fate'] });
     const s = sealed(1, 1);
     a = witness(a, seen({ ...s, phase: 'gameOver', penalties: { p0: 3, p1: 2, p2: 2 } }), past());
     assert.deepEqual([a.modes, achieved(a)], [['sideBets', 'wild', 'extreme'], ['start']]);

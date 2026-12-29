@@ -58,6 +58,7 @@ export function isLegalPlay(card: Card, hand: readonly Card[], trick: readonly P
  * 1. The first Sorcerer wins.
  * 2. If every card is a Jester, the first Jester wins.
  * 3. Otherwise the highest trump wins; if no trump was played, the highest card of the led suit.
+ * 4. Of two equal cards (stacked decks, EX10) the one played first counts.
  */
 export function trickWinnerIndex(trick: readonly PlayedCard[], trump: Suit | null): number {
   if (trick.length === 0) throw new Error('empty trick');

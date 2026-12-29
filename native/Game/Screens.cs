@@ -319,13 +319,13 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
             if (Ui.Button($"length:{id}", new(left, y, 200, 50), "", Desktop.Look.Paper, inside: (b, c) => {
                 if (on) D.Fill(b.Grow(-3), "#24549c");
                 D.Text(title, b.Cx, b.Y + 17, 19, on ? "#fff8e6" : c, .5f);
-                D.Text($"{rounds} rounds, about {About(o.Players, rounds)} min", b.Cx, b.Y + 36, 15, on ? "#dbe6f7" : Muted, .5f);
+                D.Text($"{rounds} rounds, about {About(o.Players, rounds, (o.Mods & Mods.Stacked) != 0)} min", b.Cx, b.Y + 36, 15, on ? "#dbe6f7" : Muted, .5f);
             })) (o.Rounds, o.Short) = (null, isShort);
         }
         return 62;
     }
     /// <summary>Minutes, to the nearest five.</summary>
-    static double About(int players, int rounds) => Math.Max(5, Math.Round(Engine.Setup.Minutes(players, rounds) / 5, MidpointRounding.AwayFromZero) * 5);
+    static double About(int players, int rounds, bool stacked) => Math.Max(5, Math.Round(Engine.Setup.Minutes(players, rounds, stacked ? Engine.Setup.StackedCards : 1) / 5, MidpointRounding.AwayFromZero) * 5);
     /// <summary>A shorter game than was chosen, or another deck, when the choice no longer fits.</summary>
     public void Fix() {
         try { o.Setup().Build(); } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { o.Rounds = null; }
@@ -334,7 +334,7 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
     public string Deck() {
         try {
             var c = o.Setup().Build();
-            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Sorcerers, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds)} minutes";
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards * c.Deck.Copies} Sorcerers, {c.Deck.Jesters * c.Deck.Copies} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds, c.PerTrick > 1)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return o.Problem ?? e.Message; }
     }
 
@@ -351,11 +351,11 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
             var show = Watch.Of(m)!;
             float w = Watch.Wide(D, size: 17), ways = back is null ? 0 : w + 8;
             if (back is not null) {
-                Watch.Offer(app, show, left + col, y + 19, back, false, high: 38);
-                if (Ui.Button($"learn:{show}", new(left + col - w, y + 45, w, 38), "Lesson", Desktop.Look.Paper, size: 17)) app.Then(() => Tutor.Start(app, show, back));
+                Watch.Offer(app, show, left + col, y + 18, back, false, high: 36);
+                if (Ui.Button($"learn:{show}", new(left + col - w, y + 42, w, 36), "Lesson", Desktop.Look.Paper, size: 17)) app.Then(() => Tutor.Start(app, show, back));
             }
-            if (Ui.Tick($"mod:{m}", new(left, y, col - ways, 84), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
-            y += 91;
+            if (Ui.Tick($"mod:{m}", new(left, y, col - ways, 78), title, about, on, size: 15.5f) && can) { o.Mods ^= m; if (m == Mods.DoubleEdge && (o.Mods & m) == 0) o.Mods &= ~Mods.DoubleEdgeOnce; }
+            y += 85; // seven of them, and a line below for the sword
         }
         D.Text("Game modes", left, y + 10, 22, Ink);
         D.Text("They can be combined.", left + col, y + 10, 16, Muted, 1);
@@ -366,6 +366,7 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
         Mode(Mods.SideBets);
         Mode(Mods.DoubleEdge);
         Mode(Mods.Chaos);
+        Mode(Mods.Stacked);
         if ((o.Mods & Mods.DoubleEdge) != 0) {
             bool once = (o.Mods & Mods.DoubleEdgeOnce) != 0;
             if (Ui.Button("once", new(left, y, col, 38), once ? "Each player at most once per round" : "A player can be targeted any number of times", Desktop.Look.Paper, size: 17)) o.Mods ^= Mods.DoubleEdgeOnce;
@@ -374,18 +375,22 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
         y = b.Y;
         D.Text("Deck and length", right, y + 10, 22, Ink);
         y += 28;
+        // Twelve players with stacked decks have the most to choose: then everything here stands closer together.
+        bool full = o.Players == 12 && (o.Mods & Mods.Stacked) != 0;
+        float step = full ? 44 : 47, rule = full ? 82 : 87;
         void Line(string id, string title, string value, bool less, bool more, Action<int> go) {
             D.Text(title, right, y + 20, 19, Ink);
             int s = Ui.Step(id, new(right + 170, y, col - 170, 40), value, less, more);
             if (s != 0) { go(s); Fix(); }
-            y += 47;
+            y += step;
         }
         Line("extra", "Extra colours", o.Extra switch { 0 => "None", 1 => "+ Pearl (white)", _ => "+ Pearl & Onyx (black)" }, o.Extra > 0, o.Extra < 2, s => o.Extra += s);
+        if ((o.Mods & Mods.Stacked) != 0) Line("decks", "Stacked decks", o.Decks == 3 ? "Three" : "Two", o.Decks > 2, o.Decks < 3, s => o.Decks += s);
         // Numbers to type in; the arrows do it too. Too low becomes the lowest, too high the highest (D-103).
         void Typed(string id, string title, ref int? value, int usual, int least, int most) {
             D.Text(title, right, y + 20, 19, Ink);
             if (Ui.Number(id, new(right + 170, y, col - 170, 40), ref value, usual, least, most)) Fix();
-            y += 47;
+            y += step;
         }
         Typed("per", "Cards per colour", ref o.PerColour, Usual(), Engine.Setup.MinCards, Engine.Setup.MaxCards);
         var (standard, most) = Lengths();
@@ -401,14 +406,14 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
             try { var c = (o.Setup() with { Rounds = null }).Build().Deck; cards = $": 1–{c.MaxRank}, {c.Wizards} Sorcerers, {c.Jesters} Jesters"; } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { }
             Line("deck", "12-player deck", Theme.Say(about[deck] + cards), deck > 0, deck < 2, s => o.Preset = decks[deck + s]);
         }
-        y += 8;
+        y += full ? 4 : 8;
         D.Text("Change a base rule", right, y + 10, 22, Ink);
         y += 28;
-        void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, 80), Theme.Say(title), Theme.Say(text), on, size: 15.5f)) on = !on; y += 87; }
+        void Rule(string id, string title, string text, ref bool on) { if (Ui.Tick(id, new(right, y, col, rule - 7), Theme.Say(title), Theme.Say(text), on, size: 15.5f)) on = !on; y += rule; }
         Rule("rule:dealer", "The dealer picks trump", "When a Sorcerer is turned up, the dealer chooses the trump colour. With a Jester, and in the last round, there is no trump.", ref o.DealerPicks);
         Rule("rule:void", "Trump only when you can't follow", "If you have the colour that was led, you must play it (or a Sorcerer or Jester).", ref o.OnlyIfVoid);
         Rule("rule:any", "Any card after a Sorcerer", "When a trick opens with a Sorcerer, everyone after it may play any card.", ref o.AnyAfterWizard);
-        Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of cards, so someone is sure to miss.", ref o.NoSum);
+        Rule("rule:sum", "Bids can't add up", "The last bidder may not make the bids add up to the number of tricks, so someone is sure to miss.", ref o.NoSum);
         if (Ui.Button("done", new(b.R - 150, b.B - 40, 150, 44), "Done", Desktop.Look.Gold)) more = false;
         if (o.Any && Ui.Button("reset", new(b.R - 330, b.B - 40, 168, 44), "All off", Desktop.Look.Paper)) o.Reset();
         Ui.First("done");

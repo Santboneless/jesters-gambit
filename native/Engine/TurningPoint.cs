@@ -28,9 +28,9 @@ public sealed record TurningPoint(int Round, int Trick, int Bidder, bool Saves, 
     }
     sealed record Effect(int Bidder, bool Saves, int? By, Card? Card);
 
-    /// <summary>The bids that came true or broke in this trick, by the winning card or because nobody beat it.</summary>
-    static List<Effect> Effects(Trick t, int next, int[] before, int left, RoundResult r) {
-        int winner = t.Winner, at = Array.FindIndex(t.Cards, c => c.Seat == winner);
+    /// <summary>The bids that came true or broke in this trick, by the winning card (number `at`; without it, number `after` would have won) or because nobody beat it.</summary>
+    static List<Effect> Effects(Trick t, int at, int after, int[] before, int left, RoundResult r) {
+        int winner = t.Winner, next = t.Cards[after].Seat;
         var card = t.Cards[at].Card;
         var found = new List<Effect>();
         // Its winner needed this one and every trick after it, and got them.
@@ -45,7 +45,7 @@ public sealed record TurningPoint(int Round, int Trick, int Bidder, bool Saves, 
         // The other one needed this trick and every one after it, and got all but this.
         if (Rules.Stands(r.Bids[next], before[next], left) == Stand.Short && Rules.Stands(r.Bids[next], before[next], left + 1) != Stand.Short && r.Won[next] == r.Bids[next] - 1) found.Add(new(next, false, winner, card));
         // The other one had all they wanted and was about to get the round's last trick too, until it was taken from them.
-        if (left == 0 && before[next] == r.Bids[next] && r.Won[next] == r.Bids[next] && at > Array.FindIndex(t.Cards, c => c.Seat == next)) found.Add(new(next, true, winner, card));
+        if (left == 0 && before[next] == r.Bids[next] && r.Won[next] == r.Bids[next] && at > after) found.Add(new(next, true, winner, card));
         return found;
     }
 
@@ -67,8 +67,11 @@ public sealed record TurningPoint(int Round, int Trick, int Bidder, bool Saves, 
             var before = new int[v.Seats];
             for (int i = 0; i < tricks.Length; i++) {
                 var t = tricks[i];
-                Played[] others = [.. t.Cards.Where(c => c.Seat != t.Winner)];
-                int next = others[Rules.Winner(others, s.Trump)].Seat;
+                int at = Rules.Winner(t.Cards, s.Trump);
+                int[] rest = [.. Enumerable.Range(0, t.Cards.Length).Where(k => k != at)];
+                int after = rest[Rules.Winner([.. rest.Select(k => t.Cards[k])], s.Trump)], next = t.Cards[after].Seat;
+                // Stacked decks: the winner's other card would have won it as well. Then this trick decided nothing.
+                if (next == t.Winner) { before[next]++; continue; }
                 int[] won = [.. r.Won];
                 won[t.Winner]--; won[next]++;
                 int Gain(int seat) => PointsWith(r, won, seat) - r.Delta[seat];
@@ -78,7 +81,7 @@ public sealed record TurningPoint(int Round, int Trick, int Bidder, bool Saves, 
                 if (ahead > 0 && (best is null || weight >= most)) {
                     // What the trick was worth to this bidder's side in the race between the winner and that other one.
                     int Told(int seat) => SideOf(seat) is var side && side == winners ? -Gain(seat) : side == rival ? Gain(seat) : 0;
-                    if (Effects(t, next, before, tricks.Length - i - 1, r).MaxBy(e => Told(e.Bidder)) is { } e && Told(e.Bidder) > 0)
+                    if (Effects(t, at, after, before, tricks.Length - i - 1, r).MaxBy(e => Told(e.Bidder)) is { } e && Told(e.Bidder) > 0)
                         (most, best) = (weight, new(s.Round, i, e.Bidder, e.Saves, e.By, e.Card, Enumerable.Range(0, v.Seats).First(p => SideOf(p) == rival)));
                 }
                 before[t.Winner]++;

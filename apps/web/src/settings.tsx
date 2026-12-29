@@ -7,7 +7,7 @@
 // beside the Start button (`Problem`).
 import { useEffect, useId, useState } from 'react';
 import type { KeyboardEvent, ReactNode } from 'react';
-import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, createConfig, roundLimits } from '@wizard/game-engine';
+import { MAX_CARDS_PER_COLOUR, MIN_CARDS_PER_COLOUR, cardsPerTrick, createConfig, roundLimits } from '@wizard/game-engine';
 import type { GameConfig } from '@wizard/game-engine';
 import { chosenRounds, deckOptions, gameLengths, gameMinutes } from '@wizard/shared-types';
 import type { GameSettings } from '@wizard/shared-types';
@@ -35,14 +35,14 @@ export function configOf(s: GameSettings, playerCount: number, firstDealer = 0):
     trumpRule: s.trumpRule,
     mayTrumpInsteadOfFollowing: s.mayTrumpInsteadOfFollowing,
     colourAfterWizardLead: s.colourAfterWizardLead,
-    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: chosenRounds(s, playerCount) }),
-    modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild },
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, decks: s.decks, rounds: chosenRounds(s, playerCount) }),
+    modifiers: { halfBlind: s.halfBlind, teams: s.teams, sideBets: s.sideBets, doubleEdge: s.doubleEdge, doubleEdgeOnce: s.doubleEdgeOnce, chaos: s.chaos, wild: s.wild, stacked: s.stacked },
     firstDealer,
   });
 }
 const orNull = <T,>(make: () => T): T | null => { try { return make(); } catch { return null; } };
 /** How many rounds this deck allows. */
-const limitsOf = (s: GameSettings, playerCount: number) => orNull(() => roundLimits({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }) }));
+const limitsOf = (s: GameSettings, playerCount: number) => orNull(() => roundLimits({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), modifiers: { stacked: s.stacked }, ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, decks: s.decks, rounds: null }) }));
 
 /** Why this can't be played, in one sentence; null: it can. */
 export function problemOf(s: GameSettings, playerCount: number): string | null {
@@ -58,7 +58,7 @@ export function problemOf(s: GameSettings, playerCount: number): string | null {
 export const Problem = ({ children }: { children: ReactNode }) => <p className="setup-problem" role="status">{children}</p>;
 
 /** A rough length, to the nearest 5 minutes. */
-const minutes = (players: number, rounds: number): number => Math.max(5, Math.round(gameMinutes(players, rounds) / 5) * 5);
+const minutes = (players: number, rounds: number, stacked: boolean): number => Math.max(5, Math.round(gameMinutes(players, rounds, cardsPerTrick({ modifiers: { stacked } })) / 5) * 5);
 /** "15 rounds · about 35 min"; in narrow windows always on two lines. */
 const Length = ({ rounds, more }: { rounds: number; more: string }) => <span className="length-desc"><span>{rounds} {rounds === 1 ? 'round' : 'rounds'}</span><span className="mid"> · </span><span>{more}</span></span>;
 
@@ -77,7 +77,7 @@ export function GameLength({ settings: s, onChange, playerCount }: Props & Count
         return (
           <label key={label} className={`chip ${on ? 'on' : ''}`}>
             <input type="radio" name={name} checked={on} disabled={!onChange || extreme || (short && lengths !== null && lengths.short === lengths.full)} onChange={() => onChange?.({ short, rounds: null })} />
-            <span><b>{label}</b>{rounds ? <Length rounds={rounds} more={extreme ? '15 cards each' : `about ${minutes(playerCount, rounds)} min`} /> : <span className="length-desc"><span>–</span><span className="mid"> </span><span>–</span></span>}</span>
+            <span><b>{label}</b>{rounds ? <Length rounds={rounds} more={extreme ? '15 cards each' : `about ${minutes(playerCount, rounds, s.stacked)} min`} /> : <span className="length-desc"><span>–</span><span className="mid"> </span><span>–</span></span>}</span>
           </label>
         );
       })}
@@ -95,11 +95,11 @@ export function GameFacts({ playerCount, settings: s }: Count & { settings: Game
     const c = orNull(() => configOf({ ...s, teams: false }, playerCount));
     facts = [
       ['Rounds', c?.rounds ?? '–'],
-      ['Time', c ? `about ${minutes(playerCount, c.rounds)} min` : '–'],
+      ['Time', c ? `about ${minutes(playerCount, c.rounds, s.stacked)} min` : '–'],
       ['Cards', c?.deckSize ?? '–'],
       ['Colours', c ? `${4 + (c.deck.extraSuits?.length ?? 0)}, from 1 to ${c.deck.maxRank}` : '–'],
-      [say('Sorcerers'), c?.deck.wizards ?? '–'],
-      [say('Jesters'), c?.deck.jesters ?? '–'],
+      [say('Sorcerers'), c ? c.deck.wizards * (c.deck.decks ?? 1) : '–'],
+      [say('Jesters'), c ? c.deck.jesters * (c.deck.decks ?? 1) : '–'],
     ];
   }
   return <dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
@@ -147,7 +147,7 @@ export const SealedOptions = ({ five, onChange }: { five: boolean; onChange?: ((
 );
 
 /** What switches a mode on. The big table isn't a rule but a number of players. */
-const KEY = { wheel: 'wild', halfblind: 'halfBlind', sidebets: 'sideBets', chaos: 'chaos', sword: 'doubleEdge', teams: 'teams' } as const;
+const KEY = { wheel: 'wild', halfblind: 'halfBlind', sidebets: 'sideBets', chaos: 'chaos', sword: 'doubleEdge', teams: 'teams', stacked: 'stacked' } as const;
 /** `onPlayers`: alone you choose how many play; in a room it is who comes. */
 export function ModeBox({ id, settings: s, onChange, onPlayers, playerCount, big = false }: Props & Count & { id: Twist['id']; onPlayers?: ((n: number) => void) | undefined; big?: boolean }) {
   const t = twist(id)!;
@@ -189,14 +189,14 @@ const VARIANTS: readonly { title: string; what: string; on: string; off: string;
   { title: 'The dealer picks trump', what: 'When a Sorcerer is turned up, the dealer chooses the trump colour.', on: 'the dealer chooses', off: 'no trump in that round', is: (s) => s.trumpRule === 'standard', set: (v) => ({ trumpRule: v ? 'standard' : 'leadEachTrick' }) },
   { title: "Trump only when you can't follow", what: 'Whoever has the colour that was led may not play trump.', on: 'follow first', off: 'trump at any time', is: (s) => !s.mayTrumpInsteadOfFollowing, set: (v) => ({ mayTrumpInsteadOfFollowing: !v }) },
   { title: 'Any card after a Sorcerer', what: 'When a Sorcerer opens a trick, nobody has to follow a colour.', on: 'everybody is free', off: 'the first colour counts', is: (s) => !s.colourAfterWizardLead, set: (v) => ({ colourAfterWizardLead: !v }) },
-  { title: "Bids can't add up", what: 'The last bidder may not make the bids add up to the number of cards.', on: 'somebody always misses', off: 'every bid is allowed', is: (s) => s.forbidBidSumEqualsHandSize, set: (v) => ({ forbidBidSumEqualsHandSize: v }) },
+  { title: "Bids can't add up", what: 'The last bidder may not make the bids add up to the number of tricks.', on: 'somebody always misses', off: 'every bid is allowed', is: (s) => s.forbidBidSumEqualsHandSize, set: (v) => ({ forbidBidSumEqualsHandSize: v }) },
 ];
 
 /** Names of the additional modes and options that are switched on. */
 export function activeOptions(s: GameSettings, playerCount: number): string[] {
   if (s.game === 'extreme') return [SEALED.name];
   return [
-    ...TWISTS.filter((t) => (t.id === 'big' ? playerCount > 6 : s[KEY[t.id]])).map((t) => t.name),
+    ...TWISTS.filter((t) => (t.id === 'big' ? playerCount > 6 : s[KEY[t.id]])).map((t) => (t.id === 'stacked' && s.decks > 2 ? `${t.name} (${s.decks})` : t.name)),
     s.extraColours > 0 && (s.extraColours === 1 ? 'Pearl' : 'Pearl & Onyx'),
     s.cardsPerColour !== null && `${s.cardsPerColour} per colour`,
     s.rounds !== null && `${s.rounds} rounds`,
@@ -229,7 +229,7 @@ export function OptionsPanel({ active, seen, forceOpen = false, children }: { ac
 /** The game modes, deck and length, and changes to the base rules (inside the OptionsPanel). `without`: this mode stands above already. */
 export function OptionFields({ settings: s, onChange, onPlayers, playerCount, without }: Props & Count & { onPlayers?: ((n: number) => void) | undefined; without?: Twist['id'] | undefined }) {
   const limits = limitsOf(s, playerCount);
-  const ranks = orNull(() => createConfig({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: null, rounds: null }) }).deck.maxRank);
+  const ranks = orNull(() => createConfig({ playerCount, ...(playerCount === 12 ? { preset: s.preset } : {}), ...deckOptions({ extraColours: s.extraColours, cardsPerColour: null, decks: s.decks, rounds: null }) }).deck.maxRank);
   const same = { settings: s, onChange, onPlayers, playerCount };
   return (
     <>
@@ -259,6 +259,14 @@ export function OptionFields({ settings: s, onChange, onPlayers, playerCount, wi
           {(id) => (
             <NumberField id={id} value={s.rounds} usual={s.short && limits ? `Short (${gameLengths(s, playerCount).short})` : `Usual${limits ? ` (${limits.standard})` : ''}`} normal={limits?.standard ?? 1} least={1} most={limits?.most ?? 1} disabled={!onChange || !limits}
               onChange={(n) => onChange?.(n !== null && n === limits?.standard ? { rounds: null, short: false } : { rounds: n })} />
+          )}
+        </OptionRow>
+        <OptionRow label="Decks" note="if stacked">
+          {(id) => (
+            <select id={id} value={s.stacked ? s.decks : 1} disabled={!onChange || !s.stacked} onChange={(e) => onChange?.({ decks: Number(e.target.value) })}>
+              {!s.stacked && <option value={1}>One</option>}
+              <option value={2}>Two</option><option value={3}>Three</option>
+            </select>
           )}
         </OptionRow>
         <OptionRow label="Special cards" note="12 players">

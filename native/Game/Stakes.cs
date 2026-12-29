@@ -16,7 +16,7 @@ public sealed partial class Table {
 
     /// <summary>The tricks as the table shows them: a finished one counts once it has been said who won it.</summary>
     int Won(int s) => g.Won[s] - (done is not null && done.Winner == s && now < done.SaidAt ? 1 : 0);
-    Stand? StandOf(int s) => g.Phase is Phase.Playing or Phase.RoundOver or Phase.GameOver or Phase.Duel && v.PlayBids[s] is { } bid ? Rules.Stands(bid, Won(s), g.Cards - Enumerable.Range(0, g.Seats).Sum(Won)) : null;
+    Stand? StandOf(int s) => g.Phase is Phase.Playing or Phase.RoundOver or Phase.GameOver or Phase.Duel && v.PlayBids[s] is { } bid ? Rules.Stands(bid, Won(s), g.ToWin - Enumerable.Range(0, g.Seats).Sum(Won)) : null;
     /// <summary>A plate is a line higher only while there is something to read in it (D-175), and as high as everywhere else again after that.</summary>
     const float Line = 22;
     float[] grown = [];

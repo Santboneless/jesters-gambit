@@ -4,7 +4,7 @@
 // { ok: false, error } so the server can reject the action and keep the room intact.
 
 import { clone } from './clone.ts';
-import { cardsInRound } from './config.ts';
+import { cardsInRound, cardsPerTrick, tricksInRound } from './config.ts';
 import { createDeck, deckSuits } from './deck.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
 import { countTrickWins } from './metrics.ts';
@@ -120,7 +120,7 @@ function startRound(prev: GameState): GameState {
 function spinWheel(s: GameState, last: WildRule | null): WildRule | null {
   const m = s.config.modifiers;
   if (!m?.wild || s.round < 2) return null;
-  const pool = WILD_RULES.filter((r) => r !== last && (r === 'doublePoints' || !m[r]) && (r !== 'doubleEdge' || cardsInRound(s.config, s.round) >= DOUBLE_EDGE_FROM_ROUND));
+  const pool = WILD_RULES.filter((r) => r !== last && (r === 'doublePoints' || !m[r]) && (r !== 'doubleEdge' || tricksInRound(s.config, s.round) >= DOUBLE_EDGE_FROM_ROUND));
   return pool[Math.floor(createRng(roundSeed(roundSeed(s.seed, 0x3117d), s.round))() * pool.length)] ?? null;
 }
 
@@ -219,9 +219,9 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: S
   if (state.phase !== 'bidding') return fail('WRONG_PHASE', 'not in bidding phase');
   const err = checkTurn(state, playerId);
   if (err) return { ok: false, error: err };
-  const cards = cardsInRound(state.config, state.round);
-  if (typeof bid !== 'number' || !Number.isInteger(bid) || bid < 0 || bid > cards) {
-    return fail('INVALID_BID', `bid must be an integer from 0 to ${cards}`);
+  const most = tricksInRound(state.config, state.round);
+  if (typeof bid !== 'number' || !Number.isInteger(bid) || bid < 0 || bid > most) {
+    return fail('INVALID_BID', `bid must be an integer from 0 to ${most}`);
   }
   if (sideBet) {
     if (!modifiersNow(state).sideBets) return fail('INVALID_SIDE_BET', 'side bets are not on in this game');
@@ -229,8 +229,8 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: S
     if (target === playerId || !state.players.some((p) => p.id === target)) {
       return fail('INVALID_SIDE_BET', 'a side bet is on another player at the table');
     }
-    if (typeof tricks !== 'number' || !Number.isInteger(tricks) || tricks < 0 || tricks > cards) {
-      return fail('INVALID_SIDE_BET', `a side bet is a number of tricks from 0 to ${cards}`);
+    if (typeof tricks !== 'number' || !Number.isInteger(tricks) || tricks < 0 || tricks > most) {
+      return fail('INVALID_SIDE_BET', `a side bet is a number of tricks from 0 to ${most}`);
     }
   }
 
@@ -238,8 +238,8 @@ function placeBid(state: GameState, playerId: PlayerId, bid: unknown, sideBet: S
   const isLastBidder = placed.length === state.players.length - 1;
   if (state.config.forbidBidSumEqualsHandSize && isLastBidder) {
     const sum = placed.reduce((a, b) => a + b, 0);
-    if (sum + bid === cards) {
-      return fail('BID_SUM_FORBIDDEN', `total bids may not equal ${cards}`);
+    if (sum + bid === most) {
+      return fail('BID_SUM_FORBIDDEN', `total bids may not equal ${most}`);
     }
   }
 
@@ -274,7 +274,8 @@ function playCard(state: GameState, playerId: PlayerId, cardId: unknown): Action
   s.hands[playerId] = (s.hands[playerId] as typeof hand).filter((c) => c.id !== card.id);
   s.currentTrick.push({ playerId, card });
 
-  if (s.currentTrick.length < n) {
+  // Once round the table; with stacked decks once more.
+  if (s.currentTrick.length < n * cardsPerTrick(s.config)) {
     s.turnIndex = (s.turnIndex + 1) % n;
     return { ok: true, state: s };
   }
@@ -288,7 +289,7 @@ function playCard(state: GameState, playerId: PlayerId, cardId: unknown): Action
   s.leaderIndex = s.players.findIndex((p) => p.id === winner);
   s.turnIndex = s.leaderIndex;
 
-  if (s.completedTricks.length === cardsInRound(s.config, s.round)) finishRound(s);
+  if (s.completedTricks.length === tricksInRound(s.config, s.round)) finishRound(s);
   return { ok: true, state: s };
 }
 
@@ -449,7 +450,7 @@ export const DOUBLE_EDGE_FROM_ROUND = 3;
 /** All bids are in. Mutates `s` (a fresh copy). */
 function afterBids(s: GameState): void {
   s.originalBids = { ...(s.bids as Record<PlayerId, number>) };
-  if (modifiersNow(s).doubleEdge && cardsInRound(s.config, s.round) >= DOUBLE_EDGE_FROM_ROUND) {
+  if (modifiersNow(s).doubleEdge && tricksInRound(s.config, s.round) >= DOUBLE_EDGE_FROM_ROUND) {
     // The other way round than the bids: whoever bid last knew the most, so they swing first (D-068).
     const n = s.players.length;
     const order = Array.from({ length: n }, (_, k) => (s.players[(s.dealerIndex + n - k) % n] as Player).id);
@@ -487,15 +488,15 @@ export function ownShift(config: GameConfig): number {
   return config.modifiers?.swordOwn ?? 2;
 }
 
-type AdjustTable = { players: readonly { id: PlayerId }[]; bid: (id: PlayerId) => number; cards: number; config: GameConfig; changes: readonly { target: PlayerId }[] };
+type AdjustTable = { players: readonly { id: PlayerId }[]; bid: (id: PlayerId) => number; tricks: number; config: GameConfig; changes: readonly { target: PlayerId }[] };
 
 function adjustProblem(t: AdjustTable, by: PlayerId, target: unknown, delta: unknown): string | null {
   if (!t.players.some((p) => p.id === target) || target === by) return 'pick another player at the table';
   if (typeof delta !== 'number' || !Number.isInteger(delta) || delta === 0) return 'the change must be a whole number other than 0';
   const theirs = t.bid(target as PlayerId) + delta;
   const mine = t.bid(by) + ownShift(t.config) * delta;
-  if (theirs < 0 || theirs > t.cards) return `their bid would become ${theirs}; bids stay between 0 and ${t.cards}`;
-  if (mine < 0 || mine > t.cards) return `your bid would become ${mine}; bids stay between 0 and ${t.cards}`;
+  if (theirs < 0 || theirs > t.tricks) return `their bid would become ${theirs}; bids stay between 0 and ${t.tricks}`;
+  if (mine < 0 || mine > t.tricks) return `your bid would become ${mine}; bids stay between 0 and ${t.tricks}`;
   if (t.config.modifiers?.doubleEdgeOnce && t.changes.some((c) => c.target === target)) {
     return 'that player has already been targeted this round';
   }
@@ -504,12 +505,12 @@ function adjustProblem(t: AdjustTable, by: PlayerId, target: unknown, delta: unk
 
 /** Double-edged sword (EX7): would this change keep both bids within 0 … hand size, and respect the targeting rule? */
 export function adjustError(state: GameState, by: PlayerId, target: unknown, delta: unknown): string | null {
-  return adjustProblem({ players: state.players, bid: (id) => state.bids[id] ?? 0, cards: cardsInRound(state.config, state.round), config: state.config, changes: state.adjust?.changes ?? [] }, by, target, delta);
+  return adjustProblem({ players: state.players, bid: (id) => state.bids[id] ?? 0, tricks: tricksInRound(state.config, state.round), config: state.config, changes: state.adjust?.changes ?? [] }, by, target, delta);
 }
 
 /** The same check from what a player sees (bids are public): for the panel and the bots. */
 export function viewAdjustError(view: PlayerView, target: unknown, delta: unknown): string | null {
-  return adjustProblem({ players: view.players, bid: (id) => view.players.find((p) => p.id === id)?.bid ?? 0, cards: view.handSize, config: view.config, changes: view.adjust?.changes ?? [] }, view.you ?? '', target, delta);
+  return adjustProblem({ players: view.players, bid: (id) => view.players.find((p) => p.id === id)?.bid ?? 0, tricks: view.tricks, config: view.config, changes: view.adjust?.changes ?? [] }, view.you ?? '', target, delta);
 }
 
 function adjustBid(state: GameState, playerId: PlayerId, target: unknown, delta: unknown): ActionResult {

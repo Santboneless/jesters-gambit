@@ -43,7 +43,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? Do they find the examples (*Watch*), are those too fast or too slow, and which mode do they want to try afterwards (D-158)? | A patient friend, 30 min | S |
 | **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
-| **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos. Fun, or only complicated? Which would you miss? | 4 people | M |
+| **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos, **stacked decks** (new: is a trick of two cards each too long with 6 players?). Fun, or only complicated? Which would you miss? | 4 people | M |
 | **TEST-8** | **A big table with 7 to 12** | Too long? Too many bids of 0? Bots say Sorcerers win half of the tricks with 12 players: try the deck with fewer specials too | 7 or more people | M |
 | **TEST-9** | **Sealed Fate** | Is the doomsayer worth 7 points a real choice? (ASK-2) | 3 to 5 people | S |
 | **TEST-10** | **A table on the same Wi-Fi** | *Open a table* in the Electron version, the others join with the link. Does Windows let them in? | 2 computers, Actions > *Desktop* | S |

@@ -16,6 +16,8 @@ public sealed record RoomRules {
     /// <summary>0, 1 (white) or 2 (white and black).</summary>
     public int Extra { get; init; }
     public int? PerColour { get; init; }
+    /// <summary>With Mods.Stacked: 2 or 3 decks in one.</summary>
+    public int Decks { get; init; } = 2;
     public int? Rounds { get; init; }
     public bool Short { get; init; }
     public bool ForbidEvenBids { get; init; }
@@ -121,13 +123,13 @@ public static class Wire {
             return new RoomPlayer(Key(p.GetProperty("id")), Clean(Loose(p.GetProperty("name"))), Is(p, "connected"), Is(p, "isHost"), bot == -2 ? null : (Level)Math.Max(0, bot), Is(p, "standIn"), Is(p, "ready"), Is(p, "nameTaken"));
         })], ReadRules(r.GetProperty("settings")));
     }
-    static readonly string[] known = [.. Game.ModNames, "preset", "extraColours", "cardsPerColour", "rounds", "short", "forbidBidSumEqualsHandSize", "trumpRule", "mayTrumpInsteadOfFollowing", "colourAfterWizardLead", "game"];
+    static readonly string[] known = [.. Game.ModNames, "preset", "extraColours", "cardsPerColour", "decks", "rounds", "short", "forbidBidSumEqualsHandSize", "trumpRule", "mayTrumpInsteadOfFollowing", "colourAfterWizardLead", "game"];
     /// <summary>What an older server doesn't send is as it was before there was a choice.</summary>
     static RoomRules ReadRules(JsonElement s) {
         JsonElement? Get(string name) => s.TryGetProperty(name, out var e) && e.ValueKind != JsonValueKind.Null ? e : null;
         bool Is(string name, bool usual = false) => Get(name)?.GetBoolean() ?? usual;
         return new() {
-            Mods = Game.ReadMods(s), Preset = Get("preset")?.GetString() ?? "balanced", Extra = Math.Clamp(Get("extraColours")?.GetInt32() ?? 0, 0, 2), PerColour = Get("cardsPerColour")?.GetInt32(), Rounds = Get("rounds")?.GetInt32(), Short = Is("short"),
+            Mods = Game.ReadMods(s), Preset = Get("preset")?.GetString() ?? "balanced", Extra = Math.Clamp(Get("extraColours")?.GetInt32() ?? 0, 0, 2), PerColour = Get("cardsPerColour")?.GetInt32(), Decks = Math.Clamp(Get("decks")?.GetInt32() ?? 2, 2, 3), Rounds = Get("rounds")?.GetInt32(), Short = Is("short"),
             ForbidEvenBids = Is("forbidBidSumEqualsHandSize"), TrumpRule = Get("trumpRule")?.GetString() == "standard" ? TrumpRule.Standard : TrumpRule.LeadEachTrick, MayTrump = Is("mayTrumpInsteadOfFollowing", true), ColourAfterWizard = Is("colourAfterWizardLead", true),
             Extreme = Get("game")?.GetString() == "extreme", Rest = $"{{{string.Join(',', s.EnumerateObject().Where(p => !known.Contains(p.Name)))}}}",
         };
@@ -171,6 +173,7 @@ public static class Wire {
         j.WriteString("preset", r.Preset);
         j.WriteNumber("extraColours", r.Extra);
         Number("cardsPerColour", r.PerColour);
+        j.WriteNumber("decks", r.Decks);
         Number("rounds", r.Rounds);
         j.WriteBoolean("short", r.Short);
         j.WriteBoolean("forbidBidSumEqualsHandSize", r.ForbidEvenBids);

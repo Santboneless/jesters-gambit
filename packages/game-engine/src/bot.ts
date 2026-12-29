@@ -12,7 +12,8 @@
 // rounds with the round's real scoring). A persona bends what a bot wants: that is how the bosses play (boss.ts).
 // Pure and stateless: the caller passes randomness (default Math.random) and the played cards.
 
-import { createDeck, deckSuits } from './deck.ts';
+import { cardsPerTrick } from './config.ts';
+import { deckSuits } from './deck.ts';
 import { legalPlays, ledSuit, trickWinnerIndex } from './rules.ts';
 import type { Card, CoinSide, GameState, PlayedCard, PlayerId, SideBet, Suit } from './types.ts';
 import { COIN_SIDES } from './types.ts';
@@ -98,8 +99,10 @@ export function chooseBotMove(view: PlayerView, level: BotLevel, opts: BotOption
 // ---- what the bot knows about the cards it cannot see -------------------------------------
 
 class Knowledge {
-  /** Number cards this bot has seen, as "suit:rank". */
-  private known = new Set<string>();
+  /** Number cards this bot has seen, as "suit:rank", and how many of each. */
+  private known = new Map<string, number>();
+  /** So many of every card there are: more than one with stacked decks. */
+  private readonly decks: number;
   readonly maxRank: number;
   /** How many cards are still hidden (other hands and the undealt stock). */
   readonly unseen: number;
@@ -108,15 +111,19 @@ class Knowledge {
     // Half-blind: the others' hidden cards are visible to this bot, so they count as known.
     const all: Card[] = [...view.hand, ...seen, ...view.currentTrick.map((p) => p.card), ...Object.values(view.othersHidden ?? {}).flat()];
     if (view.trump.card) all.push(view.trump.card);
-    for (const c of all) if (c.kind === 'number') this.known.add(`${c.suit}:${c.rank}`);
+    for (const c of all) if (c.kind === 'number') {
+      const key = `${c.suit}:${c.rank}`;
+      this.known.set(key, (this.known.get(key) ?? 0) + 1);
+    }
+    this.decks = view.config.deck.decks ?? 1;
     this.maxRank = view.config.deck.maxRank;
     this.unseen = Math.max(1, view.config.deckSize - all.length);
-    this.hiddenWizards = Math.max(0, view.config.deck.wizards - all.filter((c) => c.kind === 'wizard').length);
+    this.hiddenWizards = Math.max(0, view.config.deck.wizards * this.decks - all.filter((c) => c.kind === 'wizard').length);
   }
   /** Unseen cards of `suit` ranked above `rank`. */
   higher(suit: Suit, rank: number): number {
     let n = 0;
-    for (let r = rank + 1; r <= this.maxRank; r++) if (!this.known.has(`${suit}:${r}`)) n++;
+    for (let r = rank + 1; r <= this.maxRank; r++) n += Math.max(0, this.decks - (this.known.get(`${suit}:${r}`) ?? 0));
     return n;
   }
   /** Unseen cards of `suit`. */
@@ -137,7 +144,9 @@ function winChance(card: Card, trick: readonly PlayedCard[], view: PlayerView, k
   const trump = view.trump.suit;
   if (trickWinnerIndex(after, trump) !== after.length - 1) return 0; // does not even beat the table
   if (card.kind === 'wizard') return 1;
-  const toPlay = playerCount(view) - after.length;
+  // Everybody's cards that are still to come. With stacked decks one of them may be your own: it can't take the trick from you.
+  const mine = after.filter((p) => p.playerId === me).length;
+  const toPlay = (playerCount(view) - 1) * cardsPerTrick(view.config) - (after.length - mine);
   if (toPlay <= 0) return 1;
   if (card.kind === 'jester') return 0.02; // wins only if everyone plays a Jester
   const led = ledSuit(after, view.config.colourAfterWizardLead) ?? card.suit;
@@ -174,7 +183,7 @@ function bestSuit(hand: readonly Card[], suits: readonly Suit[], rng: (() => num
   return best;
 }
 
-/** Bid calibration: tricks ≈ a·estimate + b·(round ÷ players) + c. */
+/** Bid calibration: tricks ≈ a·estimate + b·(tricks of the round ÷ players) + c. It holds for stacked decks as well (BALANCE.md). */
 const CAL = { a: 1.4, b: 0.6, c: -0.7 };
 
 
@@ -193,16 +202,16 @@ function estimateTricks(view: PlayerView, k: Knowledge): number {
 }
 
 function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => number, persona: Persona = {}): number {
-  const cards = view.handSize;
+  const { tricks } = view;
   // Calibrated against simulated bot games: the raw per-card estimate is
   // cautious, and a fair share of the round's tricks tends to come your way anyway.
-  const share = cards / playerCount(view);
+  const share = tricks / playerCount(view);
   let est = Math.max(0, CAL.a * estimateTricks(view, k) + CAL.b * share + CAL.c);
   if (level === 'hard') {
     // Read the table: if the others already claim more tricks than exist, tricks will be scarce.
     const others = view.players.filter((p) => p.bid !== null && p.id !== view.you);
     const claimed = others.reduce((a, p) => a + (p.bid ?? 0), 0);
-    const expectedOthers = (cards * others.length) / playerCount(view);
+    const expectedOthers = (tricks * others.length) / playerCount(view);
     if (others.length > 0) est += Math.max(-0.5, Math.min(0.5, (expectedOthers - claimed) * 0.25));
   }
   est += persona.nerve ?? 0;
@@ -212,7 +221,7 @@ function chooseBid(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => n
     if (r < 0.3) bid -= 1;
     else if (r > 0.75) bid += 1;
   }
-  return allowedBid(view, Math.max(0, Math.min(cards, bid)), est);
+  return allowedBid(view, Math.max(0, Math.min(tricks, bid)), est);
 }
 
 /** The nearest bid the "bids can't add up" rule allows. */
@@ -221,7 +230,7 @@ function allowedBid(view: PlayerView, bid: number, est: number): number {
   const down = bid - 1;
   const up = bid + 1;
   if (down < 0) return up;
-  if (up > view.handSize) return down;
+  if (up > view.tricks) return down;
   return est >= bid ? up : down;
 }
 
@@ -229,7 +238,7 @@ function forbiddenBid(view: PlayerView): number | null {
   if (!view.config.forbidBidSumEqualsHandSize) return null;
   const placed = view.players.filter((p) => p.bid !== null);
   if (placed.length !== view.players.length - 1) return null;
-  return view.handSize - placed.reduce((a, p) => a + (p.bid ?? 0), 0);
+  return view.tricks - placed.reduce((a, p) => a + (p.bid ?? 0), 0);
 }
 
 // ---- playing --------------------------------------------------------------------------------
@@ -259,7 +268,7 @@ function choosePlay(view: PlayerView, level: BotLevel, k: Knowledge, rng: () => 
 
   const trump = view.trump.suit;
   const need = (me?.playBid ?? me?.bid ?? 0) - (me?.tricksWon ?? 0);
-  const tricksLeft = view.hand.length;
+  const tricksLeft = Math.ceil(view.hand.length / cardsPerTrick(view.config));
   const trick = view.currentTrick;
   const scored = legal.map((c) => ({ c, p: winChance(c, trick, view, k, tricksLeft - 1), v: value(c, trump) }));
   const cheapest = (xs: typeof scored) => xs.reduce((a, b) => (b.v < a.v ? b : a));
@@ -343,16 +352,16 @@ function lookahead(view: PlayerView, seen: readonly Card[], rng: () => number, b
 class BidGuess {
   private readonly worth: number[];
   private readonly base: number;
-  private readonly cards: number;
+  private readonly tricks: number;
   constructor(world: Imagined, view: PlayerView, k: Knowledge) {
-    this.cards = view.handSize;
+    this.tricks = view.tricks;
     this.worth = world.deck.map((c) => CAL.a * winChance(c, [], view, k, view.handSize));
-    this.base = (CAL.b * view.handSize) / playerCount(view) + CAL.c;
+    this.base = (CAL.b * view.tricks) / playerCount(view) + CAL.c;
   }
   of(hand: readonly number[]): number {
     let est = this.base;
     for (const c of hand) est += this.worth[c]!;
-    return Math.max(0, Math.min(this.cards, Math.round(est)));
+    return Math.max(0, Math.min(this.tricks, Math.round(est)));
   }
 }
 
@@ -365,10 +374,10 @@ function fillBids(view: PlayerView, world: Imagined, guess: BidGuess, mine: numb
 function sharpBid(view: PlayerView, persona: Persona, k: Knowledge, rng: () => number): number {
   const world = new Imagined(view, [], rng);
   const guess = new BidGuess(world, view, k);
-  const est = Math.max(0, CAL.a * estimateTricks(view, k) + (CAL.b * view.handSize) / playerCount(view) + CAL.c) + (persona.nerve ?? 0);
-  const mid = Math.max(0, Math.min(view.handSize, Math.round(est)));
+  const est = Math.max(0, CAL.a * estimateTricks(view, k) + (CAL.b * view.tricks) / playerCount(view) + CAL.c) + (persona.nerve ?? 0);
+  const mid = Math.max(0, Math.min(view.tricks, Math.round(est)));
   const forbidden = forbiddenBid(view);
-  const options = [mid - 2, mid - 1, mid, mid + 1, mid + 2].filter((b) => b >= 0 && b <= view.handSize && b !== forbidden);
+  const options = [mid - 2, mid - 1, mid, mid + 1, mid + 2].filter((b) => b >= 0 && b <= view.tricks && b !== forbidden);
   const totals = options.map(() => 0);
   const worth = utility(view, persona);
   const won: number[] = [];
@@ -400,7 +409,7 @@ function chooseSideBet(view: PlayerView, level: BotLevel, bid: number, k: Knowle
   const samples = level === 'hard' ? 160 : 50;
   const n = playerCount(view);
   // all[seat][tricks]: how often that seat won that many.
-  const all = view.players.map(() => new Array<number>(view.handSize + 1).fill(0));
+  const all = view.players.map(() => new Array<number>(view.tricks + 1).fill(0));
   const won: number[] = [];
   for (let i = 0; i < samples; i++) {
     world.deal();
@@ -415,9 +424,9 @@ function chooseSideBet(view: PlayerView, level: BotLevel, bid: number, k: Knowle
   let bestValue = 3 * samples;
   view.players.forEach((p, s) => {
     if (s === world.me || (persona.cares?.[p.id] ?? 0) > 0) return;
-    for (let t = 0; t <= view.handSize; t++) {
+    for (let t = 0; t <= view.tricks; t++) {
       let v = 0;
-      for (let w = 0; w <= view.handSize; w++) {
+      for (let w = 0; w <= view.tricks; w++) {
         v += all[s]![w]! * scoreSideBet(t, w);
       }
       if (v > bestValue) {

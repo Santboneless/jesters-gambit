@@ -387,6 +387,43 @@ test('half-blind bidding (EX4): face-down cards, the others\' hidden cards on th
   await expect(page.locator('.seat-hidden')).toHaveCount(0);
 });
 
+test('stacked decks (EX10): two cards from everybody, the second one half over the first, and as many bids as tricks', { tag: '@quick' }, async ({ browser }) => {
+  const page = await openPage(browser, {}, SKIP);
+  await page.goto(`${server.url}/#free`);
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+  const decks = page.getByLabel('Decks', { exact: true });
+  await expect(decks).toBeDisabled(); // only with the mode
+  await page.getByText('Stacked decks', { exact: true }).click();
+  await decks.selectOption('Three');
+  await expect(page.locator('.game-facts')).toContainText('180');
+  await page.getByRole('button', { name: /^Start: you vs/ }).click();
+  await expect(page.locator('.mod-badge')).toHaveText('Stacked decks');
+
+  // Round 1: two cards each and one trick, so the bids are 0 and 1.
+  await expect(page.locator('.hand button.cardbtn')).toHaveCount(2);
+  await expect(page.locator('.bid-meter')).toContainText('Tricks 1');
+  await expect(page.locator('.prompt button.bid')).toHaveText(['0', '1'], { timeout: 30_000 });
+  await page.locator('.prompt button.bid').first().click();
+  await expect(page.locator('.prompt h2')).toHaveText('Your turn: play your first card', { timeout: 30_000 });
+  await page.locator('.cardbtn.legal').first().click();
+  await expect(page.locator('.prompt h2')).toHaveText('Your turn: play your second card', { timeout: 30_000 });
+  const mine = page.locator('.trick figure.mine');
+  await expect(mine).toHaveCount(1);
+  const before = (await mine.boundingBox())!;
+  // The full table has to stay long enough to be looked at, also when yours is the last card.
+  if ((await page.locator('.trick figure').count()) === 7) await setSpeed(page, 1);
+  else await stopAt(page, '.trick figure', 7);
+  await page.locator('.cardbtn.legal').first().click();
+  await expect(page.locator('.trick figure')).toHaveCount(8, { timeout: 30_000 });
+  // The first one stays where it is and as big as it is; the second lies half over it.
+  const [first, second] = [(await mine.first().boundingBox())!, (await mine.last().boundingBox())!];
+  expect(Math.abs(first.x - before.x) + Math.abs(first.width - before.width)).toBeLessThan(2);
+  expect(second.x).toBeGreaterThan(first.x);
+  expect(second.x).toBeLessThan(first.x + first.width);
+  await expect(page.locator('.trick figure.won')).toHaveCount(1);
+  await expect(page.getByRole('button', { name: 'Next round: deal 4 cards' })).toBeVisible({ timeout: 30_000 });
+});
+
 test('teams and side bets (EX6 + EX5): team badges and totals, a secret side bet, scored in the summary', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   await page.goto(`${server.url}/#free`);

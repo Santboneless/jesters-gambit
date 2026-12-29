@@ -260,7 +260,7 @@ for (const [width, height] of [[1366, 768], [1366, 625], [844, 390], [667, 331]]
 for (const [width, height] of [[1366, 768], [1366, 625], [1280, 585], [1920, 950], [1024, 768]] as const) {
   test(`the solo page at ${width} x ${height}: every way to play and every twist in sight, nothing over anything`, { tag: height === 768 && width === 1366 ? '@quick' : [] }, async ({ browser }) => {
     const page = await openPage(browser, '#solo', { width, height, speed: 1 });
-    const names = ['Start the story', 'Set out', 'Set up a game', "Play today's deal", /^Play this week's challenge/, 'Play Sealed Fate', "The Jester's wheel", 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Big table', 'Back'];
+    const names = ['Start the story', 'Set out', 'Set up a game', "Play today's deal", /^Play this week's challenge/, 'Play Sealed Fate', "The Jester's wheel", 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Stacked decks', 'Big table', 'Back'];
     for (const name of names) await expect(button(page, name), String(name)).toBeInViewport({ ratio: 1 });
     const over = await page.evaluate(() => {
       const all = [...document.querySelectorAll('.solo-menu button')].map((b) => [b.textContent!, b.getBoundingClientRect()] as const);

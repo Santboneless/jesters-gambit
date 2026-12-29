@@ -73,7 +73,7 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
         <Game />
         <section id="how-modes" aria-labelledby="how-modes-title">
           <h2 id="how-modes-title">The modes</h2>
-          <p className="how-lead">Seven twists for a normal game, alone or with friends, and one game of its own.</p>
+          <p className="how-lead">Eight twists for a normal game, alone or with friends, and one game of its own.</p>
           <ul className="how-tiles">
             {[...TWISTS, SEALED].map((m) => <Tile key={m.id} id={m.id} name={m.name} line={m.line} />)}
           </ul>

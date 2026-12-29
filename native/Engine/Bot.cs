@@ -44,21 +44,22 @@ public static class Bot {
 
     // ---- what the bot knows about the cards it can't see ---------------------------------------------------
     sealed class Knowledge {
-        readonly HashSet<Card> known = [];
-        readonly int maxRank;
+        /// <summary>How often each number card has been seen; with stacked decks there are several of each.</summary>
+        readonly Dictionary<Card, int> known = [];
+        readonly int maxRank, copies;
         public readonly int Unseen, HiddenWizards;
         public Knowledge(View v, IEnumerable<Card> seen) {
             // Half-blind: the others' hidden cards can be seen, so they count as known.
             List<Card> all = [.. v.Hand, .. seen, .. v.Table.Select(p => p.Card), .. v.OthersHidden.SelectMany(h => h)];
             if (v.Trump.Card is { } up) all.Add(up);
-            foreach (var c in all) if (c.IsNumber) known.Add(c);
-            maxRank = v.Config.Deck.MaxRank;
+            foreach (var c in all) if (c.IsNumber) known[c with { Copy = 0 }] = known.GetValueOrDefault(c with { Copy = 0 }) + 1;
+            maxRank = v.Config.Deck.MaxRank; copies = v.Config.Deck.Copies;
             Unseen = Math.Max(1, v.Config.Deck.Size - all.Count);
-            HiddenWizards = Math.Max(0, v.Config.Deck.Wizards - all.Count(c => c.Kind == Kind.Wizard));
+            HiddenWizards = Math.Max(0, v.Config.Deck.Wizards * copies - all.Count(c => c.Kind == Kind.Wizard));
         }
         public int Higher(Suit suit, int rank) {
             int n = 0;
-            for (int r = rank + 1; r <= maxRank; r++) if (!known.Contains(Card.Number(suit, r))) n++;
+            for (int r = rank + 1; r <= maxRank; r++) n += Math.Max(0, copies - known.GetValueOrDefault(Card.Number(suit, r)));
             return n;
         }
         public int InSuit(Suit suit) => Higher(suit, 0);
@@ -70,7 +71,8 @@ public static class Bot {
         var trump = v.Trump.Suit;
         if (Rules.Winner(after, trump) != after.Count - 1) return 0;
         if (card.Kind == Kind.Wizard) return 1;
-        int toPlay = v.Seats - after.Count;
+        // Everybody's cards that are still to come. With stacked decks one of them may be your own: it can't take the trick from you.
+        int toPlay = (v.Seats - 1) * v.Config.PerTrick - after.Count(p => p.Seat != v.You);
         if (toPlay <= 0) return 1;
         if (card.Kind == Kind.Jester) return 0.02; // only if everybody plays a Jester
         var led = Rules.Led(after, v.Config.ColourAfterWizard) ?? card.Suit;
@@ -93,7 +95,7 @@ public static class Bot {
     }
 
     // ---- bidding -------------------------------------------------------------------------------------------
-    // Tricks ≈ A · estimate + B · (cards ÷ players) + C, measured with thousands of games.
+    // Tricks ≈ A · estimate + B · (tricks of the round ÷ players) + C, measured with thousands of games.
     const double A = 1.4, B = 0.6, C = -0.7;
 
     static double Estimate(View v, Knowledge k) {
@@ -103,12 +105,12 @@ public static class Bot {
     }
 
     static int Bid(View v, Level level, Knowledge k, Chance chance, Persona p) {
-        double est = Math.Max(0, A * Estimate(v, k) + B * (v.Cards / (double)v.Seats) + C);
+        double est = Math.Max(0, A * Estimate(v, k) + B * (v.ToWin / (double)v.Seats) + C);
         if (level == Level.Hard) {
             // Do the others already claim more tricks than there are?
             int others = 0, claimed = 0;
             for (int s = 0; s < v.Seats; s++) if (s != v.You && v.Bids[s] is { } b) { others++; claimed += b; }
-            double expected = v.Cards * others / (double)v.Seats;
+            double expected = v.ToWin * others / (double)v.Seats;
             if (others > 0) est += Math.Max(-0.5, Math.Min(0.5, (expected - claimed) * 0.25));
         }
         est += p.Nerve;
@@ -117,15 +119,15 @@ public static class Bot {
             double r = chance();
             if (r < 0.3) bid--; else if (r > 0.75) bid++;
         }
-        bid = Math.Max(0, Math.Min(v.Cards, bid));
+        bid = Math.Max(0, Math.Min(v.ToWin, bid));
         if (bid != Forbidden(v)) return bid;
         if (bid - 1 < 0) return bid + 1;
-        if (bid + 1 > v.Cards) return bid - 1;
+        if (bid + 1 > v.ToWin) return bid - 1;
         return est >= bid ? bid + 1 : bid - 1;
     }
 
     /// <summary>The bid the last bidder may not make when the bids can't add up.</summary>
-    public static int? Forbidden(View v) => v.Config.ForbidEvenBids && v.Bids.Count(b => b is not null) == v.Seats - 1 ? v.Cards - v.Bids.Sum(b => b ?? 0) : null;
+    public static int? Forbidden(View v) => v.Config.ForbidEvenBids && v.Bids.Count(b => b is not null) == v.Seats - 1 ? v.ToWin - v.Bids.Sum(b => b ?? 0) : null;
 
     // ---- playing by rules of thumb -------------------------------------------------------------------------
     /// <summary>How much it costs to spend a card.</summary>
@@ -135,7 +137,7 @@ public static class Bot {
         Card[] legal = [.. v.Hand.Where(c => v.Legal.Contains(c))];
         if (legal.Length == 1) return legal[0];
         if (level == Level.Easy && chance() < 0.45) return legal[Pick(chance, legal.Length)];
-        int need = (v.PlayBids[v.You] ?? 0) - v.Won[v.You], tricksLeft = v.Hand.Count;
+        int need = (v.PlayBids[v.You] ?? 0) - v.Won[v.You], tricksLeft = (v.Hand.Count + v.Config.PerTrick - 1) / v.Config.PerTrick;
         var all = legal.Select(c => (C: c, P: WinChance(c, v.Table, v, k, tricksLeft - 1), V: Value(c, v.Trump.Suit))).ToArray();
         static Card Cheapest((Card C, double P, int V)[] xs) => xs.MinBy(x => x.V).C;
         static Card Priciest((Card C, double P, int V)[] xs) => xs.MaxBy(x => x.V).C;
@@ -191,7 +193,7 @@ public static class Bot {
     /// <summary>What every card is worth in a fresh hand, to guess the bids of those who still have to bid.</summary>
     sealed class BidGuess(Imagined world, View v, Knowledge k) {
         readonly double[] worth = [.. world.Deck.Select(c => A * WinChance(c, [], v, k, v.Cards))];
-        readonly double start = B * v.Cards / v.Seats + C;
+        readonly double start = B * v.ToWin / v.Seats + C;
         /// <summary>The bids of the imagined deal: those on the table, `mine`, and a guess for the rest.</summary>
         public void Fill(int mine, int[] bids) {
             for (int s = 0; s < bids.Length; s++) {
@@ -200,7 +202,7 @@ public static class Bot {
                 else {
                     double est = start;
                     for (int i = 0; i < world.HandSize[s]; i++) est += worth[world.Hands[s][i]];
-                    bids[s] = Math.Max(0, Math.Min(v.Cards, Rules.Round(est)));
+                    bids[s] = Math.Max(0, Math.Min(v.ToWin, Rules.Round(est)));
                 }
             }
         }
@@ -210,10 +212,10 @@ public static class Bot {
     static int SharpBid(View v, Persona p, Knowledge k, Chance chance) {
         var world = new Imagined(v, [], chance);
         var guess = new BidGuess(world, v, k);
-        double est = Math.Max(0, A * Estimate(v, k) + B * v.Cards / v.Seats + C) + p.Nerve;
-        int mid = Math.Max(0, Math.Min(v.Cards, Rules.Round(est)));
+        double est = Math.Max(0, A * Estimate(v, k) + B * v.ToWin / v.Seats + C) + p.Nerve;
+        int mid = Math.Max(0, Math.Min(v.ToWin, Rules.Round(est)));
         var forbidden = Forbidden(v);
-        int[] options = [.. Enumerable.Range(mid - 2, 5).Where(b => b >= 0 && b <= v.Cards && b != forbidden)];
+        int[] options = [.. Enumerable.Range(mid - 2, 5).Where(b => b >= 0 && b <= v.ToWin && b != forbidden)];
         var totals = new double[options.Length];
         var weight = Weights(v, p);
         int[] won = new int[v.Seats], points = new int[v.Seats], bids = new int[v.Seats], by = new int[v.Seats];
@@ -243,7 +245,7 @@ public static class Bot {
         var world = new Imagined(v, [], chance);
         var guess = new BidGuess(world, v, k);
         int samples = level == Level.Hard ? 160 : 50;
-        var often = new int[v.Seats, v.Cards + 1];
+        var often = new int[v.Seats, v.ToWin + 1];
         int[] won = new int[v.Seats], bids = new int[v.Seats], by = new int[v.Seats];
         for (int i = 0; i < samples; i++) {
             world.Deal();
@@ -256,9 +258,9 @@ public static class Bot {
         int most = 3 * samples; // it has to be clearly good
         for (int s = 0; s < v.Seats; s++) {
             if (s == v.You || (p.Cares.TryGetValue(v.Players[s].Id, out var c) && c > 0)) continue;
-            for (int t = 0; t <= v.Cards; t++) {
+            for (int t = 0; t <= v.ToWin; t++) {
                 int worth = 0;
-                for (int w = 0; w <= v.Cards; w++) worth += often[s, w] * Rules.SideBetScore(t, w);
+                for (int w = 0; w <= v.ToWin; w++) worth += often[s, w] * Rules.SideBetScore(t, w);
                 if (worth > most) { most = worth; best = new(s, t); }
             }
         }

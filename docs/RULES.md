@@ -63,7 +63,7 @@ Suits are the neutral ♥ ♦ ♣ ♠. They avoid the original game's artwork an
 2. If **every** card is a Jester, the **first Jester** wins.
 3. Otherwise the **highest trump** wins. If no trump was played, the **highest card of the led suit** wins. Off-suit, non-trump cards never win.
 
-Ranks are unique within a suit, so ordinary cards cannot tie.
+Ranks are unique within a suit, so ordinary cards cannot tie. Only with stacked decks (§9) the same card can be there twice: then the **first** one counts.
 
 ## 5. Scoring (per round)
 
@@ -160,6 +160,15 @@ Optional rules ticked under **Additional game modes and options** (free play and
 1. Round 1 is a plain round. From **round 2** every round has **one special rule**, drawn when the cards are dealt and announced to everyone: half-blind, side bets, the double-edged sword (from round 3), absolute chaos, or **double points** (every point of the round counts twice).
 2. The same rule never comes twice in a row. A mode that is also ticked by itself counts in every round and is not on the wheel.
 3. The draw has its own random stream of the game seed, so the deals are the same with the wheel on or off.
+
+**Stacked decks (EX10, built 2026-12-29, D-190).**
+1. **Two decks** (the host can take **three**) are shuffled into one. So every card is there twice or three times, Sorcerers and Jesters too.
+2. A trick is **two laps**: everybody plays one card, then everybody plays another one, in the same order. Only then is the trick decided.
+3. So round *n* has **2 × *n* cards** in every hand and ***n* tricks**, and you bid 0 to *n*. *Example, round 5:* 10 cards each, 5 tricks, bids from 0 to 5.
+4. The first coloured card of the trick sets the colour **for both laps**, and you follow it with both cards as long as you have it (§3). A Sorcerer or a Jester is always allowed.
+5. All cards of both laps count together, and either of your two can win (§4). Of **equal cards the first one played counts**. *Example:* the Dragon of Crimson is led, and somebody plays the other one in the second lap: the first one wins.
+6. **At most 10 rounds**, and as many as the deck allows. Scoring stays as it is.
+7. It goes together with every other mode, but it is not on the Jester's wheel, and there is none of it in ranked play, story mode, on the Road, in the daily deal or the weekly challenge.
 
 **Deck and length (EX2, EX3, built 2026-11-04).**
 1. **Extra colours:** the host adds 0, 1 or 2 colours: **Pearl** (white, a pearl) and **Onyx** (black, a tower). They play exactly like the four: they can be led, must be followed, and can be trump (turned up, or chosen by the dealer).

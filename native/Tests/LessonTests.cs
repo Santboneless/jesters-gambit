@@ -53,14 +53,14 @@ static class LessonTests {
         ("battle", "you 30, guest1 20, boss -10, guest2 20", "30 points for you: he loses 30. He missed by one, and that costs him 10 more"),
         ("halfblind", "you 30, pip 20, kay -10", "30 for you, and −10 for Sir Kay"), ("sidebets", "you 40, pip 10, kay -10", "30 for your bid and 10 for your bet: 40!"), ("sword", "you 50, pip 20, kay -10", "3 of 3: 50 points! Sir Kay ended at 1 and won nothing: −10."),
         ("chaos", "you 50, pip 30, kay 10", "50 points! 30 because Pip won the 1 that YOU had bid, and 20 because you won the 0"), ("teams", "you 30, pip 20, ada 30, kay -10", "30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10."),
-        ("wheel", "you 60, pip 40, kay -20", "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20"), ("big", "you 30, pip 20, kay 20, ada -10, gus 20, wanda 30, ivo 20", "30 points for you."),
+        ("wheel", "you 60, pip 40, kay -20", "1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20"), ("stacked", "you 40, pip 20, kay -10", "2 of 2 are 40 points!"), ("big", "you 30, pip 20, kay 20, ada -10, gus 20, wanda 30, ivo 20", "30 points for you."),
     ];
 
     public static readonly (string Name, Action Run)[] All = [
         ("lessons: seven for the tutorial, three for playing well, the first battle, one for each additional mode, those of Sealed Fate are by themselves", () => {
             That(Lessons.Base.Count == 7 && Lessons.Base[^1].Free, "the seven");
             That(Lessons.Tricks.Count == 3 && Lessons.Battle.Boss == "goblin" && Lessons.Tricks.Append(Lessons.Battle).All(l => l.Mode is null && Lessons.After(l) is null), "those that stand alone");
-            That(string.Join(' ', Lessons.Modes.Select(l => l.Mode)) == "halfblind sidebets sword chaos teams wheel big", "the modes");
+            That(string.Join(' ', Lessons.Modes.Select(l => l.Mode)) == "halfblind sidebets sword chaos teams wheel stacked big", "the modes");
             That(All_.Select(l => l.Id).Distinct().Count() == All_.Count(), "what is done is kept by id");
             That(Lessons.After(Lessons.Base[0]) == Lessons.Base[1] && Lessons.After(Lessons.Base[^1]) is null && Lessons.Modes.All(l => Lessons.After(l) is null), "what follows");
         }),

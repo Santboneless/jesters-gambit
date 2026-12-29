@@ -8,7 +8,7 @@
 //   min      a rough length for people: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s per round
 //
 //   node tools/balance/lab.ts [games=200] [filter] [--json]
-import { applyAction, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, createRng, currentPlayerId, getPlayerView, teamOfSeat, winningTeam } from '@wizard/game-engine';
+import { applyAction, cardsPerTrick, cardsPlayedThisRound, chooseBotMove, createConfig, createGame, createRng, currentPlayerId, getPlayerView, teamOfSeat, winningTeam } from '@wizard/game-engine';
 import type { BotLevel, ConfigOptions, GameState, Modifiers } from '@wizard/game-engine';
 
 export type Variant = { label: string; options: ConfigOptions };
@@ -22,6 +22,8 @@ export const VARIANTS: { name: string; extra: Partial<ConfigOptions>; players?: 
   { name: 'sword once', extra: mods({ doubleEdge: true, doubleEdgeOnce: true }) },
   { name: 'chaos', extra: mods({ chaos: true }) },
   { name: "jester's wheel", extra: mods({ wild: true }) },
+  { name: 'stacked', extra: mods({ stacked: true }) },
+  { name: 'stacked 3', extra: { ...mods({ stacked: true }), decks: 3 } },
   { name: 'pearl', extra: { extraSuits: ['white'] } },
   { name: 'pearl+onyx', extra: { extraSuits: ['white', 'black'] } },
   { name: '5 per colour', extra: { cardsPerColour: 5 } },
@@ -117,7 +119,8 @@ export function measure(options: ConfigOptions, games: number, seed0 = 1) {
   }
   const cfg = createConfig(options);
   const plain = Math.ceil(games / 2);
-  const cards = (n * cfg.rounds * (cfg.rounds + 1)) / 2;
+  const tricks = (cfg.rounds * (cfg.rounds + 1)) / 2;
+  const cards = n * tricks * cardsPerTrick(cfg);
   const avg = m.points / m.bids;
   return {
     players: n, deck: cfg.deckSize, rounds: cfg.rounds, games,
@@ -125,7 +128,7 @@ export function measure(options: ConfigOptions, games: number, seed0 = 1) {
     half: m.half / plain, last: m.last / plain, seat: (m.lastBid - m.first) / m.rounds, over: m.over / m.rounds, spread: m.spread / plain,
     hard: m.wins.hard / (m.seats.hard || 1), medium: m.wins.medium / (m.seats.medium || 1), easy: m.wins.easy / (m.seats.easy || 1),
     use: m.chances ? m.used / m.chances : null, bet: m.bets ? m.betPts / m.bets : null, betHit: m.bets ? m.betHit / m.bets : null,
-    minutes: (cfg.rounds * n * 6 + cards * 3 + (cards / n) * 2.3 + cfg.rounds * 8) / 60,
+    minutes: (cfg.rounds * n * 6 + cards * 3 + tricks * 2.3 + cfg.rounds * 8) / 60,
   };
 }
 

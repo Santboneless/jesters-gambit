@@ -480,23 +480,32 @@ export const CARD_LAND_MS = 420;
  */
 export const TRICK_SAID_MS = CARD_LAND_MS + 130;
 
-export function TrickCards({ cards, places, you, winner, leading, sweeping, nameOf }: {
+/** Two cards from everybody (stacked decks, EX10): smaller, and one lying half over the other, in the place of one card. */
+const PAIR = { size: 0.76, x: 0.14 * 158, y: 0.1 * 224 };
+
+export function TrickCards({ cards, places, you, winner, leading, sweeping, nameOf, pairs = false }: {
   cards: PlayedCard[];
   places: Map<string, Place> | null;
   /** Your seat: it is the one in front. */
   you: string | null;
   winner: string | null;
-  /** Whose card would win if the trick ended now: it carries the "Winning" tag. */
+  /** The id of the card that would win if the trick ended now: it carries the "Winning" tag. */
   leading: string | null;
   sweeping: boolean;
   nameOf: (id: string) => string;
+  /** Everybody plays two cards to a trick. */
+  pairs?: boolean;
 }) {
   const w = winner ? places?.get(winner) : undefined;
-  const best = useLeadingCard(cards.find((c) => c.playerId === leading)?.card.id ?? null, cards.length, winner !== null);
+  const best = useLeadingCard(leading, cards.length, winner !== null);
   return (
-    <div className={`trick-cards ${places ? 'placed' : ''} ${sweeping ? 'sweep' : ''}`}>
-      {cards.map((pc) => {
-        const s = places?.get(pc.playerId);
+    <div className={`trick-cards ${places ? 'placed' : ''} ${pairs ? 'pairs' : ''} ${sweeping ? 'sweep' : ''}`}>
+      {cards.map((pc, i) => {
+        const at = places?.get(pc.playerId);
+        const second = pairs && cards.findIndex((c) => c.playerId === pc.playerId) < i;
+        const covered = pairs && cards.findLastIndex((c) => c.playerId === pc.playerId) > i;
+        const side = second ? 1 : -1;
+        const s = at && pairs ? { ...at, z: at.z * PAIR.size, cx: at.cx + side * PAIR.x * at.z, cy: at.cy + side * PAIR.y * at.z } : at;
         const mine = pc.playerId === you;
         const style = s
           ? ({
@@ -508,7 +517,7 @@ export function TrickCards({ cards, places, you, winner, leading, sweeping, name
             } as CSSProperties)
           : ({ '--rot': `${tilt(pc.card.id)}deg` } as CSSProperties);
         return (
-          <Played key={pc.card.id} pc={pc} mine={mine} look={winner === pc.playerId ? 'won' : best === pc.card.id ? 'best' : ''} style={style}>
+          <Played key={pc.card.id} pc={pc} mine={mine} look={`${winner === pc.playerId && (!pairs || best === pc.card.id) ? 'won' : best === pc.card.id ? 'best' : ''} ${covered ? 'covered' : ''}`} style={style}>
             <span className="card-shadow" aria-hidden="true" />
             <span className="cardwrap" role="img" aria-label={`${cardName(pc.card)}${best === pc.card.id ? ', winning' : ''}`}>
               <LivingCard card={pc.card} delay={CARD_LAND_MS - 60} fx />

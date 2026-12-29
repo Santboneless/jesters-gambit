@@ -6,6 +6,8 @@ namespace JestersGambit.Engine;
 sealed class Imagined {
     const int WizardSuit = -1, JesterSuit = -2;
     public readonly int N, Me;
+    /// <summary>So many cards make a trick: one from everybody, or two with stacked decks.</summary>
+    readonly int full;
     readonly View view;
     readonly Chance chance;
     readonly sbyte[] suit;
@@ -24,7 +26,7 @@ sealed class Imagined {
     readonly int[] left;
 
     public Imagined(View v, IEnumerable<Card> seen, Chance chance) {
-        view = v; this.chance = chance; N = v.Seats; Me = v.You;
+        view = v; this.chance = chance; N = v.Seats; Me = v.You; full = N * v.Config.PerTrick;
         Deck = [.. v.Config.Deck.Cards()];
         // A card that isn't in the deck (the Crown of the Road, D-157) joins it once this bot has seen it.
         var met = seen as IReadOnlyCollection<Card> ?? [.. seen];
@@ -109,7 +111,7 @@ sealed class Imagined {
         } else seat = view.Phase == Phase.Playing ? view.Turn ?? 0 : (view.Dealer + 1) % N;
 
         while (true) {
-            if (count == N) {
+            if (count == full) {
                 won[bestSeat]++;
                 seat = bestSeat;
                 count = 0; best = -1; bestSeat = -1; led = -1; free = false;

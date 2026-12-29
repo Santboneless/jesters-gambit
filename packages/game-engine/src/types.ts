@@ -49,6 +49,11 @@ export type Modifiers = {
   chaos: boolean;
   /** The Jester's wheel (EX9): from round 2 every round draws one of `WILD_RULES`, on top of the modifiers above. */
   wild?: boolean;
+  /**
+   * Stacked decks (EX10): several decks shuffled into one (`DeckSpec.decks`), and everybody plays two cards to every trick:
+   * once round the table, and once more. Then it is decided. Of two equal cards the one played first counts.
+   */
+  stacked?: boolean;
   /** EX7 (experiment): how much your own bid moves per step of the other's; 2 when absent. */
   swordOwn?: number;
 };
@@ -71,7 +76,11 @@ export type SideBet = { target: PlayerId; tricks: number };
 export type SideBetResult = SideBet & { points: number };
 
 /** Deck composition. Ranks run 1..maxRank in each colour: the four, plus any extra colours (EX2). */
-export type DeckSpec = { maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[] };
+export type DeckSpec = {
+  maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[];
+  /** Stacked decks (EX10): this many of these decks in one. The numbers above are those of one deck. Absent: 1. */
+  decks?: number;
+};
 
 export type GameConfig = {
   mode: GameMode;
@@ -80,13 +89,16 @@ export type GameConfig = {
   playerCount: number;
   deck: DeckSpec;
   deckSize: number;
-  /** Number of rounds. Round r deals r cards to each player, unless `hands` says otherwise: ask cardsInRound (config.ts). */
+  /**
+   * Number of rounds. Round r has r tricks, unless `hands` says otherwise, and deals a card for each of them (stacked decks:
+   * two). Ask tricksInRound and cardsInRound (config.ts).
+   */
   rounds: number;
   /** Another number of cards for every round, e.g. [5, 3, 6, 8] (the daily deal, D-122). */
   hands?: readonly number[];
   /**
    * Optional house rule ("hook" / "screw the dealer"): the last bidder may not
-   * bid so that the sum of all bids equals the number of cards in hand.
+   * bid so that the sum of all bids equals the number of tricks.
    * Off by default; not part of the baseline rules.
    */
   forbidBidSumEqualsHandSize: boolean;

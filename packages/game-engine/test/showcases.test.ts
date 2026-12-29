@@ -48,6 +48,7 @@ describe('examples that play by themselves (D-158)', () => {
     sidebets: { points: { you: 40, pip: 10, kay: -10 }, says: /30 for your bid and 10 for your bet. Pip had bet on Sir Kay, and that cost him 10/ },
     sword: { points: { you: 50, pip: 20, kay: -10 }, says: /3 of 3 are 50 points. Sir Kay .* 10 points less/ },
     chaos: { points: { you: 50, pip: 30, kay: 10 }, says: /30 because Pip won the 1 you had bid, and 20 because you kept Sir Kay's 0/ },
+    stacked: { points: { you: 40, pip: 20, kay: -10 }, says: /Both tricks are yours: 40 points/ },
     big: { points: { you: 30, pip: 20, kay: 20, ada: -10, gus: 20, wanda: 30, ivo: 20 }, says: /^30 points/m },
     extreme: { points: { you: 0, pip: 3, kay: 2 }, says: /0 points/ },
   };

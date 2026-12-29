@@ -12,7 +12,7 @@ public sealed partial class Game {
     static readonly string[] phases = ["chooseTrump", "bidding", "adjustBids", "playing", "roundOver", "duel", "gameOver"], wilds = ["halfBlind", "sideBets", "doubleEdge", "chaos", "doublePoints"];
     internal static readonly string[] SuitNames = ["hearts", "diamonds", "clubs", "spades", "white", "black"];
     /// <summary>The names of the modes, in the order of `Mods`.</summary>
-    internal static readonly string[] ModNames = ["halfBlind", "teams", "sideBets", "doubleEdge", "doubleEdgeOnce", "chaos", "wild"];
+    internal static readonly string[] ModNames = ["halfBlind", "teams", "sideBets", "doubleEdge", "doubleEdgeOnce", "chaos", "wild", "stacked"];
 
     /// <summary>Throws if it makes no sense: better no picture than a wrong one.</summary>
     internal static (Game Game, int You) Seen(JsonElement view) {
@@ -22,7 +22,7 @@ public sealed partial class Game {
         static T Named<T>(string[] names, JsonElement e) where T : struct, Enum => Array.IndexOf(names, e.GetString()) is >= 0 and var i ? Enum.GetValues<T>()[i] : throw new FormatException($"no {typeof(T).Name} \"{e.GetString()}\"");
         static Card CardOf(JsonElement e) {
             var id = Wire.Key(e.GetProperty("id"));
-            if (id.Length is < 2 or > 3 || !"HDCSWBZN".Contains(id[0]) || Card.Parse(id) is not { Rank: >= 1 and <= Setup.MaxCards } card) throw new FormatException($"no card \"{id}\"");
+            if (id.Length is < 2 or > 4 || !"HDCSWBZN".Contains(id[0]) || !id[1..].TrimEnd('b', 'c').All(char.IsAsciiDigit) || Card.Parse(id) is not { Rank: >= 1 and <= Setup.MaxCards } card) throw new FormatException($"no card \"{id}\"");
             return card;
         }
         static List<Card> CardsOf(JsonElement e) => [.. e.EnumerateArray().Select(CardOf)];
@@ -51,7 +51,7 @@ public sealed partial class Game {
         mods &= ~(wild switch { Engine.Wild.HalfBlind => Mods.HalfBlind, Engine.Wild.SideBets => Mods.SideBets, Engine.Wild.DoubleEdge => Mods.DoubleEdge, Engine.Wild.Chaos => Mods.Chaos, _ => (Mods)0 });
         var config = new Config {
             Players = n, Expanded = c.GetProperty("mode").GetString() == "expanded", Preset = c.GetProperty("preset").GetString()!, Rounds = Number(c, "rounds"), Hands = Maybe(c, "hands") is { } each ? [.. each.EnumerateArray().Select(e => e.GetInt32())] : null, FirstDealer = Number(c, "firstDealer"), Mods = mods,
-            Deck = new(Number(deck, "maxRank"), Number(deck, "wizards"), Number(deck, "jesters"), Maybe(deck, "extraSuits") is { } extra ? [.. extra.EnumerateArray().Select(e => Named<Suit>(SuitNames, e))] : []),
+            Deck = new(Number(deck, "maxRank"), Number(deck, "wizards"), Number(deck, "jesters"), Maybe(deck, "extraSuits") is { } extra ? [.. extra.EnumerateArray().Select(e => Named<Suit>(SuitNames, e))] : []) { Copies = Maybe(deck, "decks")?.GetInt32() ?? 1 },
             ForbidEvenBids = Is(c, "forbidBidSumEqualsHandSize"), TrumpRule = c.GetProperty("trumpRule").GetString() == "standard" ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
             MayTrump = Is(c, "mayTrumpInsteadOfFollowing"), ColourAfterWizard = Is(c, "colourAfterWizardLead"),
         };
@@ -66,10 +66,10 @@ public sealed partial class Game {
         var table = Cards(view.GetProperty("currentTrick"));
         var adjust = Maybe(view, "adjust");
         int[] won = [.. people.Select(p => Number(p, "tricksWon"))];
-        // Not always as many cards as the round's number (Config.Hands, D-122).
-        int cards = Number(view, "handSize");
+        // Not always as many cards as the round's number (Config.Hands, D-122), and with stacked decks two for every trick.
+        int cards = Number(view, "handSize"), toWin = config.TricksIn(round);
         if (cards is < 1 or > Setup.MaxRounds || cards != config.CardsIn(round)) throw new FormatException($"{cards} cards in round {round}");
-        if (won.Any(w => w < 0 || w > cards) || won.Sum() > cards) throw new FormatException($"{string.Join(", ", won)} tricks with {cards} cards");
+        if (won.Any(w => w < 0 || w > toWin) || won.Sum() > toWin) throw new FormatException($"{string.Join(", ", won)} tricks with {cards} cards");
         // Only the last trick is sent; of the others it is enough that there were some.
         var tricks = new List<Trick>();
         if (Maybe(view, "lastTrick") is { } last) {
@@ -113,27 +113,29 @@ public sealed partial class Game {
         bool ended = g.Phase is Phase.RoundOver or Phase.GameOver or Phase.Duel;
         bool Off(IEnumerable<int> xs, int most, int least = 0) => xs.Any(x => x < least || x > most);
         bool Twice(IEnumerable<int> seats) => seats.Distinct().Count() != seats.Count();
+        // Everybody in turn, and with stacked decks once more in the same order.
+        bool Mixed(IReadOnlyList<Played> cards) => cards.Where((p, i) => p.Seat != (cards[0].Seat + i) % n).Any();
         // Far more than anybody can win or lose, and few enough to add up.
         const int points = 1_000_000;
         var deck = g.Config.Deck;
         return g.Round < 1 || g.Round > g.Config.Rounds || g.Config.Rounds > Setup.MaxRounds ? $"round {g.Round} of {g.Config.Rounds}"
-            : g.Config.Hands is { } each && (each.Length != g.Config.Rounds || Off(each, Setup.MaxRounds, 1)) ? "rounds that deal too many cards or none"
+            : g.Config.Hands is { } each && (each.Length != g.Config.Rounds || Off(each, Setup.MaxRounds / g.Config.PerTrick, 1)) ? "rounds that deal too many cards or none"
             : g.Dealer < 0 ? "nobody deals"
             : rests != turn is null ? $"{(rests ? "somebody" : "nobody")} moves in {g.Phase}"
-            : deck.MaxRank is < 1 or > Setup.MaxCards || Off([deck.Wizards, deck.Jesters], 100) || deck.Suits.Length > 6 || deck.Suits.Distinct().Count() != deck.Suits.Length ? "no such deck"
+            : deck.MaxRank is < 1 or > Setup.MaxCards || Off([deck.Wizards, deck.Jesters], 100) || Off([deck.Copies], 3, 1) || deck.Suits.Length > 6 || deck.Suits.Distinct().Count() != deck.Suits.Length ? "no such deck"
             : g.Shown is not { } shown || Off(shown.Cards, g.Cards) || Off([shown.FaceDown], g.Cards) || g.Hands.Any(h => h.Count > g.Cards) ? "more cards in a hand than in the round, or fewer than none"
-            : Off(g.Bids.Concat(g.OriginalBids).OfType<int>().Concat(g.SideBets.OfType<SideBet>().Select(b => b.Tricks)), g.Cards) || g.Changes.Count > n || Off(g.Changes.Select(c => c.Delta), g.Cards, -g.Cards) ? "a bid that can't be"
+            : Off(g.Bids.Concat(g.OriginalBids).OfType<int>().Concat(g.SideBets.OfType<SideBet>().Select(b => b.Tricks)), g.ToWin) || g.Changes.Count > n || Off(g.Changes.Select(c => c.Delta), g.ToWin, -g.ToWin) ? "a bid that can't be"
             : Off(g.Scores, points, -points) ? "points beyond counting"
-            : g.Tricks.Count != g.Won.Sum() || (ended ? g.Tricks.Count != g.Cards : g.Tricks.Count > 0 && (g.Phase != Phase.Playing || g.Tricks.Count >= g.Cards)) ? $"{g.Tricks.Count} tricks in {g.Phase}"
+            : g.Tricks.Count != g.Won.Sum() || (ended ? g.Tricks.Count != g.ToWin : g.Tricks.Count > 0 && (g.Phase != Phase.Playing || g.Tricks.Count >= g.ToWin)) ? $"{g.Tricks.Count} tricks in {g.Phase}"
             : g.History.Count != (ended ? g.Round : g.Round - 1) || g.History.Where((r, i) => r.Round != i + 1).Any() ? "rounds without a result, or results without a round"
             : g.History.Any(r => Off(r.Bids.Concat(r.Won).Concat((r.OriginalBids ?? []).OfType<int>()), Setup.MaxRounds) || Off(r.Delta.Concat(r.Totals), points, -points)
                 || (r.SideBets ?? []).Any(b => b is { } x && (Off([x.Bet.Tricks], Setup.MaxRounds) || Off([x.Points], points, -points)))) ? "a result that can't be"
             : g.History.Any(r => r.HandFrom is null != r.Chaos is null || Twice(r.HandFrom ?? [])) || Twice(g.HandFrom ?? []) ? "whose hands were played?"
             : Coin(g) is { } coin ? coin
-            : Twice(g.Table.Select(p => p.Seat)) || g.Tricks.Any(t => Twice(t.Cards.Select(p => p.Seat))) ? "two cards from one player"
+            : Mixed(g.Table) || g.Tricks.Any(t => Mixed(t.Cards)) ? "cards out of turn"
             : g.Phase is Phase.AdjustBids or Phase.Playing && g.Bids.Any(b => b is null) ? "a bid is missing"
             : g.Config.Has(Mods.Teams) && n % 2 != 0 ? "teams of different size"
-            : g.Table.Count >= n || g.Tricks.Any(t => t.Cards.Length != 0 && t.Cards.Length != n) || g.Tricks is [.., { Cards.Length: 0 }] ? "a trick with too many cards or too few" : null;
+            : g.Table.Count >= n * g.Config.PerTrick || g.Tricks.Any(t => t.Cards.Length != 0 && t.Cards.Length != n * g.Config.PerTrick) || g.Tricks is [.., { Cards.Length: 0 }] ? "a trick with too many cards or too few" : null;
     }
     /// <summary>What is wrong with the coin after a tie, or null.</summary>
     static string? Coin(Game g) {

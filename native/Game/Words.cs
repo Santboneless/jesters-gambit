@@ -22,8 +22,10 @@ public static class Words {
         chaos = new("Absolute chaos", "After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour's cards.", "Bid hit exactly: the bidder and the player holding the cards both get 20 + 10 per trick.", "Too few tricks: the bidder loses 10 for each. Too many: the holder loses 10 for each."),
         doubled = new("Double points", "Every point won or lost in this round counts twice."),
         teams = new("Teams", "Your partner sits opposite you. Everyone bids and plays alone.", "At the end the scores of both partners are added; the best team wins."),
-        noSum = new("Bids can't add up", "The last player to bid may not make all bids add up to the number of cards, so somebody always misses."),
+        noSum = new("Bids can't add up", "The last player to bid may not make all bids add up to the number of tricks, so somebody always misses."),
         wheel = new("The Jester's wheel", "Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.", "It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), chaos, or double points.");
+    static Tip Stacked(int decks) => new("Stacked decks", $"{(decks == 3 ? "Three" : "Two")} decks in one, so every card is there {(decks == 3 ? "three times" : "twice")}.",
+        "To every trick everybody plays one card, and then everybody one more. You win it with either of yours.", "Of equal cards the first one counts.", "There are half as many tricks as you hold cards.");
     static Tip Of(Wild w) => w switch { Wild.HalfBlind => halfBlind, Wild.SideBets => sideBets, Wild.DoubleEdge => sword, Wild.Chaos => chaos, _ => doubled };
 
     /// <summary>The special rules of this table. The wheel's rule of the round comes first and isn't listed twice.</summary>
@@ -36,6 +38,7 @@ public static class Words {
         if (On(Mods.DoubleEdge, Wild.DoubleEdge)) all.Add(new("Double-edged sword", [sword]));
         if (On(Mods.SideBets, Wild.SideBets)) all.Add(new("Side bets", [sideBets]));
         if (c.Has(Mods.Teams)) all.Add(new("Teams", [teams]));
+        if (c.Has(Mods.Stacked)) all.Add(new("Stacked decks", [Stacked(c.Deck.Copies)]));
         if (On(Mods.HalfBlind, Wild.HalfBlind)) all.Add(new("Half-blind bidding", [halfBlind]));
         return [.. all];
     }
@@ -67,6 +70,7 @@ public static class Words {
         if (best.Kind == Kind.Wizard) return trick.Count(p => p.Card.Kind == Kind.Wizard) > 1 ? Theme.Say("The first Sorcerer wins") : Theme.Say("A Sorcerer always wins");
         if (best.Kind == Kind.Jester) return Theme.Say("Only Jesters: the first one wins");
         if (best.IsCrown) return "The Crown wins: no trump is higher";
+        if (trick.Count(p => p.Card.IsNumber && p.Card.Suit == best.Suit && p.Card.Rank == best.Rank) > 1) return "Equal cards: the first one wins";
         bool more = trick.Count(p => p.Card.Is(best.Suit)) > 1;
         if (best.Suit == trump) return more ? "The highest trump wins" : "The only trump wins";
         return more ? $"The highest {SuitName(best.Suit)} wins" : $"Nobody else played {SuitName(best.Suit)}";

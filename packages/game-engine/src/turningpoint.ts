@@ -49,10 +49,10 @@ function allTricks(seen: SeenRound, r: RoundResult): CompletedTrick[] | null {
 
 type Effect = Omit<TurningPoint, 'round' | 'trick' | 'instead'>;
 
-/** The bids that came true or broke in this trick, by the winning card or because nobody beat it. */
-function effects(t: CompletedTrick, next: PlayerId, before: Record<PlayerId, number>, left: number, r: RoundResult): Effect[] {
-  const at = t.cards.findIndex((c) => c.playerId === t.winner);
+/** The bids that came true or broke in this trick (won by card number `at`; without it, number `after` would have won), by the winning card or because nobody beat it. */
+function effects(t: CompletedTrick, at: number, after: number, before: Record<PlayerId, number>, left: number, r: RoundResult): Effect[] {
   const card = t.cards[at]!.card;
+  const next = t.cards[after]!.playerId;
   const out: Effect[] = [];
   const bid = (id: PlayerId) => r.bids[id] ?? 0;
   const had = (id: PlayerId) => before[id] ?? 0;
@@ -67,7 +67,7 @@ function effects(t: CompletedTrick, next: PlayerId, before: Record<PlayerId, num
   // The other one needed this trick and every one after it, and got all but this.
   if (bidState(bid(next), had(next), left) === 'short' && bidState(bid(next), had(next), left + 1) !== 'short' && r.tricksWon[next] === bid(next) - 1) out.push({ bidder: next, how: 'breaks', by: winner, card });
   // The other one had all they wanted and was about to get the round's last trick too, until it was taken from them.
-  if (left === 0 && had(next) === bid(next) && r.tricksWon[next] === bid(next) && at > t.cards.findIndex((c) => c.playerId === next)) out.push({ bidder: next, how: 'saves', by: winner, card });
+  if (left === 0 && had(next) === bid(next) && r.tricksWon[next] === bid(next) && at > after) out.push({ bidder: next, how: 'saves', by: winner, card });
   return out;
 }
 
@@ -91,8 +91,15 @@ export function turningPoint(view: Pick<PlayerView, 'phase' | 'players' | 'winne
     if (!tricks) continue;
     const before: Record<PlayerId, number> = {};
     tricks.forEach((t, i) => {
-      const others = t.cards.filter((c) => c.playerId !== t.winner);
-      const next = others[trickWinnerIndex(others, s.trump)]!.playerId;
+      const at = trickWinnerIndex(t.cards, s.trump);
+      const rest = t.cards.map((_, k) => k).filter((k) => k !== at);
+      const after = rest[trickWinnerIndex(rest.map((k) => t.cards[k]!), s.trump)]!;
+      const next = t.cards[after]!.playerId;
+      // Stacked decks: the winner's other card would have won it as well. Then this trick decided nothing.
+      if (next === t.winner) {
+        before[next] = (before[next] ?? 0) + 1;
+        return;
+      }
       const won = { ...r.tricksWon, [t.winner]: r.tricksWon[t.winner]! - 1, [next]: (r.tricksWon[next] ?? 0) + 1 };
       const gain = (id: PlayerId) => pointsWith(r, won, id) - (r.scoreDelta[id] ?? 0);
       const sides = new Map<string, number>();
@@ -106,7 +113,7 @@ export function turningPoint(view: Pick<PlayerView, 'phase' | 'players' | 'winne
           const side = sideOf(players.find((p) => p.id === id)!);
           return side === winners ? -gain(id) : side === rival ? gain(id) : 0;
         };
-        const effect = effects(t, next, before, tricks.length - i - 1, r).sort((a, b) => told(b.bidder) - told(a.bidder))[0];
+        const effect = effects(t, at, after, before, tricks.length - i - 1, r).sort((a, b) => told(b.bidder) - told(a.bidder))[0];
         if (effect && told(effect.bidder) > 0) best = { weight, point: { round: s.round, trick: i, ...effect, instead: players.find((p) => sideOf(p) === rival)!.id } };
       }
       before[t.winner] = (before[t.winner] ?? 0) + 1;

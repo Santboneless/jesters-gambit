@@ -55,9 +55,9 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         app.Go(new FreePlay(app));
     }
     /// <summary>What has to be switched on for a mode that is shown.</summary>
-    public static Mods ModOf(string id) => id switch { "wheel" => Mods.Wheel, "halfblind" => Mods.HalfBlind, "teams" => Mods.Teams, "sidebets" => Mods.SideBets, "sword" => Mods.DoubleEdge, "chaos" => Mods.Chaos, _ => 0 };
+    public static Mods ModOf(string id) => id switch { "wheel" => Mods.Wheel, "halfblind" => Mods.HalfBlind, "teams" => Mods.Teams, "sidebets" => Mods.SideBets, "sword" => Mods.DoubleEdge, "chaos" => Mods.Chaos, "stacked" => Mods.Stacked, _ => 0 };
     /// <summary>And the other way round.</summary>
-    public static string? Of(Mods m) => m switch { Mods.Wheel => "wheel", Mods.HalfBlind => "halfblind", Mods.Teams => "teams", Mods.SideBets => "sidebets", Mods.DoubleEdge => "sword", Mods.Chaos => "chaos", _ => null };
+    public static string? Of(Mods m) => m switch { Mods.Wheel => "wheel", Mods.HalfBlind => "halfblind", Mods.Teams => "teams", Mods.SideBets => "sidebets", Mods.DoubleEdge => "sword", Mods.Chaos => "chaos", Mods.Stacked => "stacked", _ => null };
     /// <summary>The first game of somebody who has just arrived (D-143): two easy bots as in the tutorial, and rounds of one to five cards. You bid and lead first, so nobody has to be waited for.</summary>
     public static void First(App app) {
         var bots = Daily.Names.ToArray();

@@ -361,7 +361,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
 
         <section className="trick" aria-label="Trick">
           {trickCards.length > 0 && (
-            <TrickCards cards={trickCards} places={seating.cards} you={me} winner={said ? winner : null} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.playerId ?? null} sweeping={show.sweeping} nameOf={nameOf} />
+            <TrickCards cards={trickCards} places={seating.cards} you={me} winner={said ? winner : null} leading={trickCards[trickWinnerIndex(trickCards, 'hearts')]?.card.id ?? null} sweeping={show.sweeping} nameOf={nameOf} />
           )}
         </section>
       </section>

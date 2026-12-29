@@ -11,19 +11,21 @@ public readonly record struct Card(Kind Kind, Suit Suit, int Rank) {
     public bool IsCrown { get; private init; }
     public static Card Crown(Suit suit, int rank) => new(Kind.Number, suit, rank) { IsCrown = true };
     public static Card Number(Suit suit, int rank) => new(Kind.Number, suit, rank);
+    /// <summary>Stacked decks (EX10): 0 for the first deck; 1 and 2 are the same card of the second and third one.</summary>
+    public int Copy { get; init; }
     /// <summary>For Sorcerers and Jesters `n` only tells them apart.</summary>
     public static Card Wizard(int n) => new(Kind.Wizard, 0, n);
     public static Card Jester(int n) => new(Kind.Jester, 0, n);
     public bool IsNumber => Kind == Kind.Number;
     public bool Is(Suit? suit) => Kind == Kind.Number && Suit == suit;
-    /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).</summary>
-    public string Id => IsCrown ? "crown" : (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString();
+    /// <summary>"H13", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester); "H13b" and "H13c" in the second and third of stacked decks.</summary>
+    public string Id => IsCrown ? "crown" : (Kind switch { Kind.Wizard => 'Z', Kind.Jester => 'N', _ => "HDCSWB"[(int)Suit] }) + Rank.ToString() + (Copy switch { 1 => "b", 2 => "c", _ => "" });
     public static Card Parse(string id) {
-        int n = int.Parse(id.AsSpan(1));
-        return id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) };
+        int copy = id[^1] switch { 'b' => 1, 'c' => 2, _ => 0 }, n = int.Parse(id.AsSpan(1, id.Length - (copy > 0 ? 2 : 1)));
+        return (id[0] switch { 'Z' => Wizard(n), 'N' => Jester(n), var c => Number((Suit)"HDCSWB".IndexOf(c), n) }) with { Copy = copy };
     }
     /// <summary>In your hand: by colour and rank; Sorcerers first, Jesters last.</summary>
-    public int Order => Kind switch { Kind.Wizard => -100 + Rank, Kind.Jester => 100_000 + Rank, _ => (int)Suit * 1000 + Rank };
+    public int Order => Kind switch { Kind.Wizard => -100 + Rank, Kind.Jester => 100_000 + Rank, _ => (int)Suit * 1000 + Rank } * 3 + Copy;
     public override string ToString() => Id;
 }
 
@@ -33,18 +35,22 @@ public sealed record Player(string Id, string Name, bool Bot = false);
 /// <summary>Ranks 1 to MaxRank in every colour, and the special cards.</summary>
 public sealed record Deck(int MaxRank, int Wizards, int Jesters, params Suit[] Extra) {
     public Suit[] Suits { get; } = [Suit.Hearts, Suit.Diamonds, Suit.Clubs, Suit.Spades, .. Extra];
-    public int Size => Suits.Length * MaxRank + Wizards + Jesters;
+    /// <summary>Stacked decks (EX10): this many of these decks in one. The numbers above are those of one deck.</summary>
+    public int Copies { get; init; } = 1;
+    public int Size => (Suits.Length * MaxRank + Wizards + Jesters) * Copies;
     public List<Card> Cards() {
         var cards = new List<Card>(Size);
         foreach (var s in Suits) for (int r = 1; r <= MaxRank; r++) cards.Add(Card.Number(s, r));
         for (int i = 1; i <= Wizards; i++) cards.Add(Card.Wizard(i));
         for (int i = 1; i <= Jesters; i++) cards.Add(Card.Jester(i));
+        int one = cards.Count;
+        for (int copy = 1; copy < Copies; copy++) for (int i = 0; i < one; i++) cards.Add(cards[i] with { Copy = copy });
         return cards;
     }
 }
 
-/// <summary>Additional rules a game can have. See RULES.md for each of them.</summary>
-[Flags] public enum Mods { None = 0, HalfBlind = 1, Teams = 2, SideBets = 4, DoubleEdge = 8, DoubleEdgeOnce = 16, Chaos = 32, Wheel = 64 }
+/// <summary>Additional rules a game can have. See RULES.md for each of them. Stacked: several decks in one, and two cards from everybody to every trick (EX10).</summary>
+[Flags] public enum Mods { None = 0, HalfBlind = 1, Teams = 2, SideBets = 4, DoubleEdge = 8, DoubleEdgeOnce = 16, Chaos = 32, Wheel = 64, Stacked = 128 }
 /// <summary>What the Jester's wheel can land on, in the order of the web version (the dice depend on it).</summary>
 public enum Wild { HalfBlind, SideBets, DoubleEdge, Chaos, DoublePoints }
 
@@ -57,10 +63,14 @@ public sealed record Config {
     public string Preset { get; init; } = "original";
     public required Deck Deck { get; init; }
     public required int Rounds { get; init; }
-    /// <summary>Another number of cards for every round, e.g. 5, 3, 6, 8 (the daily deal, D-122). Null: round r deals r cards.</summary>
+    /// <summary>Another number of tricks for every round, e.g. 5, 3, 6, 8 (the daily deal, D-122). Null: round r has r tricks.</summary>
     public int[]? Hands { get; init; }
+    /// <summary>How many cards everybody plays to a trick: one, or two with stacked decks.</summary>
+    public int PerTrick => Has(Mods.Stacked) ? Setup.StackedCards : 1;
+    /// <summary>How many tricks there are to win in this round: the highest bid.</summary>
+    public int TricksIn(int round) => Hands is { } h && round >= 1 && round <= h.Length ? h[round - 1] : round;
     /// <summary>How many cards every player gets in this round.</summary>
-    public int CardsIn(int round) => Hands is { } h && round >= 1 && round <= h.Length ? h[round - 1] : round;
+    public int CardsIn(int round) => TricksIn(round) * PerTrick;
     public bool ForbidEvenBids { get; init; }
     public TrumpRule TrumpRule { get; init; }
     public bool MayTrump { get; init; } = true;

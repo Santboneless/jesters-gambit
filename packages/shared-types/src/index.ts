@@ -2,7 +2,7 @@
 // Transport: one WebSocket per browser tab at path /ws, JSON messages with a `t` tag.
 // Rule of thumb: the server owns the GameState; clients only ever receive PlayerView.
 
-import { createConfig } from '@wizard/game-engine';
+import { cardsPerTrick, createConfig } from '@wizard/game-engine';
 import type { BotLevel, CoinSide, ExtremeView, GameState, PlayerView, SideBet, Suit, TrumpRule } from '@wizard/game-engine';
 
 /** What a client is shown: the classic game, or Sealed Fate (EX1, `kind: 'extreme'`). */
@@ -89,6 +89,10 @@ export type GameSettings = {
   chaos: boolean;
   /** Experimental modifier EX9, the Jester's wheel: every round from the second draws one special rule. */
   wild: boolean;
+  /** EX10, stacked decks: several decks in one, and everybody plays two cards to every trick. */
+  stacked: boolean;
+  /** How many decks that are: 2 or 3. */
+  decks: number;
   /** EX2: 0 = the four colours, 1 = + white, 2 = + white and black. */
   extraColours: number;
   /** EX3: cards per colour, or null for the mode's default. */
@@ -116,6 +120,8 @@ export const DEFAULT_SETTINGS: GameSettings = {
   doubleEdgeOnce: false,
   chaos: false,
   wild: false,
+  stacked: false,
+  decks: 2,
   extraColours: 0,
   cardsPerColour: null,
   rounds: null,
@@ -125,37 +131,41 @@ export const DEFAULT_SETTINGS: GameSettings = {
 };
 
 /** The deck options of the lobby settings, in the shape `createConfig` takes. */
-export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'rounds'>) {
+export function deckOptions(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'rounds' | 'decks'>) {
   return {
+    decks: s.decks,
     ...(s.extraColours > 0 ? { extraSuits: (['white', 'black'] as const).slice(0, s.extraColours) as ('white' | 'black')[] } : {}),
     ...(s.cardsPerColour !== null ? { cardsPerColour: s.cardsPerColour } : {}),
     ...(s.rounds !== null ? { rounds: s.rounds } : {}),
   };
 }
 
-/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card, 2.3 s per trick, 8 s between rounds. */
-export function gameMinutes(playerCount: number, rounds: number): number {
+/** Roughly how many minutes a game takes: 6 s per bid, 3 s per card (`perTrick` from everybody), 2.3 s per trick, 8 s between rounds. */
+export function gameMinutes(playerCount: number, rounds: number, perTrick = 1): number {
   const tricks = (rounds * (rounds + 1)) / 2;
-  return (rounds * playerCount * 6 + tricks * playerCount * 3 + tricks * 2.3 + rounds * 8) / 60;
+  return (rounds * playerCount * 6 + tricks * playerCount * 3 * perTrick + tricks * 2.3 + rounds * 8) / 60;
 }
 
 /** A short game (NEW-9) stays below this many minutes, which the setup page then calls "about 15". */
 const SHORT_GAME_MINUTES = 17;
 
+type DeckChoice = Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'stacked' | 'decks'>;
 /** The rounds of a full and of a short game with this deck and this many players. Throws if no such game exists. */
-export function gameLengths(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset'>, playerCount: number): { full: number; short: number } {
-  const full = createConfig({
+export function gameLengths(s: DeckChoice, playerCount: number): { full: number; short: number } {
+  const config = createConfig({
     playerCount,
+    modifiers: { stacked: s.stacked },
     ...(playerCount === 12 ? { preset: s.preset } : {}),
-    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, rounds: null }),
-  }).rounds;
+    ...deckOptions({ extraColours: s.extraColours, cardsPerColour: s.cardsPerColour, decks: s.decks, rounds: null }),
+  });
+  const full = config.rounds;
   let short = 1;
-  while (short < full && gameMinutes(playerCount, short + 1) < SHORT_GAME_MINUTES) short++;
+  while (short < full && gameMinutes(playerCount, short + 1, cardsPerTrick(config)) < SHORT_GAME_MINUTES) short++;
   return { full, short };
 }
 
 /** The rounds the settings ask for, or null for all of them: a number typed in wins over the short game. */
-export function chosenRounds(s: Pick<GameSettings, 'extraColours' | 'cardsPerColour' | 'preset' | 'rounds' | 'short'>, playerCount: number): number | null {
+export function chosenRounds(s: DeckChoice & Pick<GameSettings, 'rounds' | 'short'>, playerCount: number): number | null {
   return s.rounds ?? (s.short ? gameLengths(s, playerCount).short : null);
 }
 // ---- chat and emotes (C01) ----------------------------------------------------------------------

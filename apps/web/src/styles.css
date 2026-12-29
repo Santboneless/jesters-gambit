@@ -1352,6 +1352,9 @@ h2.ribbon.made { background: #2f6b2f; }
   font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 13px; font-weight: 700; line-height: 18px;
   background: var(--ink); color: var(--cream);
 }
+/* Stacked decks: two cards from everybody. The name is written on the one that lies above. */
+.trick-cards.pairs:not(.placed) .cardwrap { zoom: calc(var(--trick-zoom) * 0.72); }
+.trick-cards.pairs.placed figure.covered figcaption { opacity: 0; }
 .arena .trick figure:has(.alive) { z-index: 999 !important; } /* a character that is out of its card stands in front of the others */
 .arena .trick figure.won .cardwrap { outline: 5px solid var(--gold); outline-offset: 2px; animation: won-glow 0.9s ease-in-out 0.25s 2; }
 .arena .trick figure.won figcaption { background: var(--gold); color: var(--ink); }

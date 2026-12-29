@@ -152,8 +152,8 @@ describe('tricks of the trade, and the first boss (D-158)', () => {
 
 describe('the lessons of the additional modes', () => {
   test('one for every mode; two of the same mode follow each other', () => {
-    assert.deepEqual([...new Set(MODE_LESSONS.map((l) => l.mode))].sort(), ['big', 'chaos', 'extreme', 'halfblind', 'sidebets', 'sword', 'teams', 'wheel']);
-    assert.equal(MODE_LESSONS.filter((l, i) => l.mode !== MODE_LESSONS[i - 1]?.mode).length, 8);
+    assert.deepEqual([...new Set(MODE_LESSONS.map((l) => l.mode))].sort(), ['big', 'chaos', 'extreme', 'halfblind', 'sidebets', 'stacked', 'sword', 'teams', 'wheel']);
+    assert.equal(MODE_LESSONS.filter((l, i) => l.mode !== MODE_LESSONS[i - 1]?.mode).length, 9);
     const ids = [...LESSONS, ...TRICK_LESSONS, BATTLE_LESSON, ...MODE_LESSONS].map((l) => l.id);
     assert.equal(new Set(ids).size, ids.length); // what is done is kept by id
   });
@@ -178,6 +178,7 @@ describe('the lessons of the additional modes', () => {
     chaos: { points: { you: 50, pip: 30, kay: 10 }, says: /^50 points! 30 because Pip won the 1 that YOU had bid, and 20 because you won the 0/ },
     teams: { points: { you: 30, pip: 20, ada: 30, kay: -10 }, says: /30 for you and 30 for Ada make 60 for Team A. Team B has 20 − 10 = 10/ },
     wheel: { points: { you: 60, pip: 40, kay: -20 }, says: /^1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20/ },
+    stacked: { points: { you: 40, pip: 20, kay: -10 }, says: /^2 of 2 are 40 points/ },
     big: { points: { you: 30, pip: 20, kay: 20, ada: -10, gus: 20, wanda: 30, ivo: 20 }, says: /^30 points for you/ },
     extreme: { points: { you: 0, pip: 3, kay: 2 }, says: /0 points.* Sir Kay has one coloured seal left: 2 points. Pip won a trick without a seal: black, 3 points/ },
     'extreme-2': { points: { you: 0, pip: 2, kay: 7 }, says: /^0 points again! Pip kept one Gold seal: 2. Sir Kay has all his 7/ },

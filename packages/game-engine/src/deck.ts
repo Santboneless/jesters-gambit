@@ -11,8 +11,15 @@ export function deckSuits(spec: DeckSpec): Suit[] {
 /**
  * Card ids are stable and human readable: "H13", "S1", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).
  * Z and N are the group's letters for Sorcerer (Zauberer) and Jester (Narr); D-041.
+ * In stacked decks (EX10) the same card of the second and third deck is "H13b" and "H13c".
  */
 export function createDeck(spec: DeckSpec): Card[] {
+  const one = singleDeck(spec);
+  const more = Array.from({ length: (spec.decks ?? 1) - 1 }, (_, i) => one.map((c) => ({ ...c, id: c.id + 'bc'[i]! })));
+  return [...one, ...more.flat()];
+}
+
+function singleDeck(spec: DeckSpec): Card[] {
   const cards: Card[] = [];
   for (const suit of deckSuits(spec)) {
     for (let rank = 1; rank <= spec.maxRank; rank++) {

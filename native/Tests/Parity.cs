@@ -79,12 +79,12 @@ static class Parity {
                 int[]? hands = w[3].Contains(',') ? [.. w[3].Split(',').Select(int.Parse)] : null;
                 var config = new Setup {
                     Players = n, Mods = (Mods)int.Parse(w[2]), Rounds = hands is null ? int.Parse(w[3]) : null, Hands = hands, FirstDealer = int.Parse(w[4]), ForbidEvenBids = w[5][0] == '1', TrumpRule = w[5][1] == '1' ? TrumpRule.Standard : TrumpRule.LeadEachTrick,
-                    MayTrump = w[5][2] == '1', ColourAfterWizard = w[5][3] == '1', Extra = extra == 0 ? [] : extra == 1 ? [Suit.White] : [Suit.White, Suit.Black], CardsPerColour = w[7] == "-" ? null : int.Parse(w[7]), Preset = w[8] == "-" ? null : w[8],
+                    MayTrump = w[5][2] == '1', ColourAfterWizard = w[5][3] == '1', Extra = extra == 0 ? [] : extra == 1 ? [Suit.White] : [Suit.White, Suit.Black], CardsPerColour = w[7] == "-" ? null : int.Parse(w[7]), Preset = w[8] == "-" ? null : w[8], Decks = int.Parse(w[10]),
                 }.Build();
-                g = Game.Start(Enumerable.Range(0, n).Select(i => new Player($"p{i}", $"P{i}")), config, uint.Parse(w[10]));
+                g = Game.Start(Enumerable.Range(0, n).Select(i => new Player($"p{i}", $"P{i}")), config, uint.Parse(w[11]));
                 var levels = w[9];
                 bot = s => (levels[s] switch { 'e' => Level.Easy, 'm' => Level.Medium, _ => Level.Hard }, null);
-                at = 11;
+                at = 12;
             }
             uint seed = g.Seed;
             int me = Math.Max(0, Array.FindIndex(g.Players, p => p.Id == Battle.You));

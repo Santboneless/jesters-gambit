@@ -2,6 +2,7 @@
 // Bots ask this hundreds of times per move, so cards are small integers here and nothing is copied.
 // Everything comes from a PlayerView: a bot never knows more than a player in its seat.
 
+import { cardsPerTrick } from './config.ts';
 import { createDeck, deckSuits } from './deck.ts';
 import { chaosScores, scoreSideBet } from './game.ts';
 import { scoreForRound } from './rules.ts';
@@ -18,6 +19,8 @@ export type Utility = (points: readonly number[], won: readonly number[], bids: 
 export class Imagined {
   readonly n: number;
   readonly me: number;
+  /** So many cards make a trick: one from everybody, or two with stacked decks. */
+  private readonly full: number;
   /** Every card of the deck: suit index (or WIZARD / JESTER), rank, and how costly it is to spend. */
   private readonly suit: Int8Array;
   private readonly rank: Uint8Array;
@@ -42,6 +45,7 @@ export class Imagined {
     this.view = view;
     this.rng = rng;
     this.n = view.players.length;
+    this.full = this.n * cardsPerTrick(view.config);
     this.me = view.players.findIndex((p) => p.id === view.you);
     const deck = createDeck(view.config.deck);
     // A card that isn't in the deck (the Crown of the Road, D-157) joins it once this bot has seen it.
@@ -151,7 +155,7 @@ export class Imagined {
     else seat = (view.players.findIndex((p) => p.isDealer) + 1) % n;
 
     for (;;) {
-      if (count === n) {
+      if (count === this.full) {
         won[bestSeat]!++;
         seat = bestSeat;
         count = 0;

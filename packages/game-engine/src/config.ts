@@ -11,6 +11,9 @@ export const ORIGINAL_DECK: DeckSpec = { maxRank: 13, wizards: 4, jesters: 4 };
 export const EXPANDED_ROUNDS = 10;
 /** No game has more rounds (and so no hand more cards) than this. */
 export const MAX_ROUNDS = 20;
+/** Stacked decks (EX10): how many decks there can be, and how many cards everybody plays to a trick. */
+export const STACKED_DECKS = [2, 3] as const;
+export const CARDS_PER_TRICK = 2;
 
 export const ORIGINAL_MIN_PLAYERS = 3;
 export const ORIGINAL_MAX_PLAYERS = 6;
@@ -18,7 +21,7 @@ export const EXPANDED_MIN_PLAYERS = 7;
 export const EXPANDED_MAX_PLAYERS = 12;
 
 export function deckSize(spec: DeckSpec): number {
-  return deckSuits(spec).length * spec.maxRank + spec.wizards + spec.jesters;
+  return (deckSuits(spec).length * spec.maxRank + spec.wizards + spec.jesters) * (spec.decks ?? 1);
 }
 
 /** Cards per colour (EX3): the host may choose from … to …. */
@@ -67,19 +70,25 @@ export type ConfigOptions = {
   cardsPerColour?: number;
   /** Original mode: this many Sorcerers in the deck instead of 4 (a boss's house rule, D-075). */
   wizards?: number;
+  /** With the modifier `stacked` (EX10): 2 (default) or 3 decks in one. */
+  decks?: number;
   /** Fewer rounds than the deck allows (default: all of them). */
   rounds?: number;
-  /** Instead of `rounds`: how many cards each round deals, in this order. */
+  /** Instead of `rounds`: how many tricks each round has, in this order, and so how many cards it deals (stacked decks: twice as many). */
   hands?: readonly number[];
 };
 
+/** How many cards everybody plays to a trick: one, or two with stacked decks (EX10). */
+export const cardsPerTrick = (config: { modifiers?: Partial<Modifiers> | undefined }): number => (config.modifiers?.stacked ? CARDS_PER_TRICK : 1);
+/** How many tricks there are to win in this round: the highest bid. */
+export const tricksInRound = (config: Pick<GameConfig, 'hands'>, round: number): number => config.hands?.[round - 1] ?? round;
 /** How many cards every player gets in this round. */
-export const cardsInRound = (config: Pick<GameConfig, 'hands'>, round: number): number => config.hands?.[round - 1] ?? round;
+export const cardsInRound = (config: Pick<GameConfig, 'hands' | 'modifiers'>, round: number): number => tricksInRound(config, round) * cardsPerTrick(config);
 
 /** The rounds a game may have: how many it gets by default, and the most the host may choose. */
 export function roundLimits(options: Omit<ConfigOptions, 'rounds'>): { standard: number; most: number } {
   const c = createConfig(options);
-  return { standard: c.rounds, most: Math.min(MAX_ROUNDS, Math.floor(c.deckSize / c.playerCount)) };
+  return { standard: c.rounds, most: Math.floor(Math.min(MAX_ROUNDS, Math.floor(c.deckSize / c.playerCount)) / cardsPerTrick(c)) };
 }
 
 export function createConfig(options: ConfigOptions): GameConfig {
@@ -101,8 +110,13 @@ export function createConfig(options: ConfigOptions): GameConfig {
   if (cpc !== undefined && (!Number.isInteger(cpc) || cpc < MIN_CARDS_PER_COLOUR || cpc > MAX_CARDS_PER_COLOUR)) {
     throw new Error(`cards per colour must be a whole number from ${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`);
   }
+  // Stacked decks (EX10): the same deck several times. Everybody needs two cards for every trick.
+  const stacked = options.modifiers?.stacked ?? false;
+  const decks = stacked ? (options.decks ?? STACKED_DECKS[0]) : 1;
+  if (stacked && !(STACKED_DECKS as readonly number[]).includes(decks)) throw new Error('stacked decks are 2 or 3 decks');
+  const perTrick = stacked ? CARDS_PER_TRICK : 1;
   const customDeck = extra.length > 0 || cpc !== undefined || options.wizards !== undefined;
-  const withExtras = (d: DeckSpec): DeckSpec => (extra.length ? { ...d, extraSuits: [...extra] } : d);
+  const withExtras = (d: DeckSpec): DeckSpec => ({ ...d, ...(extra.length ? { extraSuits: [...extra] } : {}), ...(stacked ? { decks } : {}) });
 
   if (mode === 'original') {
     if (playerCount < ORIGINAL_MIN_PLAYERS || playerCount > ORIGINAL_MAX_PLAYERS) {
@@ -112,14 +126,14 @@ export function createConfig(options: ConfigOptions): GameConfig {
     deck = withExtras({ ...ORIGINAL_DECK, maxRank: cpc ?? ORIGINAL_DECK.maxRank, wizards: options.wizards ?? ORIGINAL_DECK.wizards });
     validateDeck(deck);
     preset = customDeck ? 'custom' : 'original';
-    rounds = Math.floor(deckSize(deck) / playerCount); // 60 cards: 20, 15, 12, 10
+    rounds = Math.floor(deckSize(deck) / playerCount / perTrick); // 60 cards: 20, 15, 12, 10
   } else {
     if (playerCount < EXPANDED_MIN_PLAYERS || playerCount > EXPANDED_MAX_PLAYERS) {
       throw new Error(`expanded mode supports ${EXPANDED_MIN_PLAYERS}–${EXPANDED_MAX_PLAYERS} players`);
     }
     rounds = EXPANDED_ROUNDS;
     if (options.deck) {
-      deck = options.deck;
+      deck = withExtras(options.deck);
       preset = 'custom';
     } else {
       preset = options.preset ?? 'balanced';
@@ -131,17 +145,18 @@ export function createConfig(options: ConfigOptions): GameConfig {
         throw new Error(`unknown preset "${preset}" for ${playerCount} players`);
       }
       deck = withExtras({ ...deck, maxRank: cpc ?? deck.maxRank });
-      if (customDeck) rounds = Math.floor(deckSize(deck) / playerCount);
+      if (customDeck) rounds = Math.floor(deckSize(deck) / playerCount / perTrick);
     }
     validateDeck(deck);
-    if (deckSize(deck) < playerCount * rounds) {
+    if (deckSize(deck) < playerCount * rounds * perTrick) {
       throw new Error(`deck of ${deckSize(deck)} cards is too small for ${playerCount} × ${rounds}`);
     }
   }
   if (rounds < 1) throw new Error(`a deck of ${deckSize(deck)} cards is too small for ${playerCount} players`);
   // As many rounds as the deck allows, but no longer than the plain game unless asked for: a deck with more cards must
   // not turn an evening into a night (D-068).
-  const most = Math.min(rounds, MAX_ROUNDS);
+  // Nobody ever holds more than MAX_ROUNDS cards: with stacked decks that is half as many rounds.
+  const most = Math.min(rounds, Math.floor(MAX_ROUNDS / perTrick));
   rounds = Math.min(most, mode === 'original' ? Math.floor(deckSize(ORIGINAL_DECK) / playerCount) : EXPANDED_ROUNDS);
   if (options.rounds !== undefined) {
     if (!Number.isInteger(options.rounds) || options.rounds < 1 || options.rounds > most) {
@@ -189,6 +204,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
       doubleEdgeOnce: options.modifiers?.doubleEdgeOnce ?? false,
       chaos: options.modifiers?.chaos ?? false,
       ...(options.modifiers?.wild ? { wild: true } : {}),
+      ...(stacked ? { stacked: true } : {}),
     },
   };
 }
@@ -198,5 +214,6 @@ function validateDeck(deck: DeckSpec): void {
     const v = deck[k];
     if (!Number.isInteger(v) || v < 0) throw new Error(`deck.${k} must be a non-negative integer`);
   }
+  if (deck.decks !== undefined && (!Number.isInteger(deck.decks) || deck.decks < 1 || deck.decks > 3)) throw new Error('deck.decks must be 1, 2 or 3');
   if (deck.maxRank < 1) throw new Error('deck.maxRank must be at least 1');
 }

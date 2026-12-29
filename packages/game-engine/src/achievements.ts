@@ -14,11 +14,13 @@ import type { BotLevel } from './bot.ts';
 import type { ExtremeView } from './extreme.ts';
 import { OPPONENTS, countGame } from './stats.ts';
 import type { Opponents, Stats } from './stats.ts';
+import { cardsPerTrick } from './config.ts';
+import { trickWinnerIndex } from './rules.ts';
 import type { PlayerId, RoundResult } from './types.ts';
 import type { PlayerView } from './view.ts';
 
 /** The additional modes, as the set-up pages have them. */
-export const EXTRA_MODES = { halfBlind: 'Half-blind bidding', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'Double-edged sword', chaos: 'Absolute chaos', wild: "The Jester's wheel", extreme: 'Sealed Fate' } as const;
+export const EXTRA_MODES = { halfBlind: 'Half-blind bidding', teams: 'Teams', sideBets: 'Side bets', doubleEdge: 'Double-edged sword', chaos: 'Absolute chaos', wild: "The Jester's wheel", stacked: 'Stacked decks', extreme: 'Sealed Fate' } as const;
 export type ExtraMode = keyof typeof EXTRA_MODES;
 const MODE_IDS = Object.keys(EXTRA_MODES) as ExtraMode[];
 
@@ -169,7 +171,7 @@ export type Seen = {
 export const gameOf = (seen: { id: string; view: { you: PlayerId | null } }): string => `${seen.id}:${seen.view.you}`;
 
 /** The cards everybody had: every trick is won by somebody. */
-const cardsOf = (r: RoundResult) => Object.values(r.tricksWon).reduce((a, b) => a + b, 0);
+const cardsOf = (r: RoundResult, perTrick: number) => Object.values(r.tricksWon).reduce((a, b) => a + b, 0) * perTrick;
 /** Did the bid come true? Under chaos somebody else plays for it. */
 const met = (r: RoundResult, id: PlayerId) => (r.chaos ? (r.chaos[id]?.asBidder ?? 0) > 0 : r.tricksWon[id] === r.bids[id]);
 
@@ -202,28 +204,29 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
     modes = MODE_IDS.filter((id) => id !== 'extreme' && !!m?.[id] && view.wild !== id);
     stats = countGame(stats, { id: seen.id, against: seen.against, you, config, history, won: over ? won : null, ...(seen.botRounds ? { botRounds: seen.botRounds } : {}) });
 
+    const perTrick = cardsPerTrick(config);
     const trick = view.lastTrick;
     const end = history.find((r) => r.round === view.round);
     if (trick && yours(view.round)) {
       const wizards = trick.cards.filter((p) => p.card.kind === 'wizard').length;
-      const card = trick.winner === you ? trick.cards.find((p) => p.playerId === you)!.card : null;
+      const card = trick.winner === you ? trick.cards[trickWinnerIndex(trick.cards, view.trump.suit)]!.card : null;
       add('one', card?.kind === 'number' && card.rank === 1);
       add('served', card?.kind === 'wizard' && wizards >= 2);
       add('jester', card?.kind === 'jester');
       add('hats', wizards >= 3);
       // The round is over, so this was its last trick.
-      add('last', !!end && !end.chaos && trick.winner === you && met(end, you) && cardsOf(end) >= 5);
+      add('last', !!end && !end.chaos && trick.winner === you && met(end, you) && cardsOf(end, perTrick) >= 5);
     }
     for (const r of history) {
       if (r.chaos || !yours(r.round) || !met(r, you)) continue;
-      const cards = cardsOf(r);
+      const cards = cardsOf(r, perTrick);
       // What you said yourself counts, not what the double-edged sword made of it.
       const own = r.originalBids?.[you] ?? r.bids[you]!;
       const others = view.players.filter((p) => p.id !== you);
       const right = others.filter((p) => met(r, p.id)).length;
       add('zero', own === 0 && r.bids[you] === 0 && cards >= 8);
       add('five', own >= 5);
-      add('all', r.bids[you] === cards && cards >= 3);
+      add('all', r.bids[you]! * perTrick === cards && cards >= 3);
       add('only', seats >= 4 && right === 0);
       add('everyone', seats >= 4 && right === others.length && cards >= 6);
     }

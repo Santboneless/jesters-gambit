@@ -1,14 +1,14 @@
 // The tutorial (D-078): short scenes at the real table, with fixed cards. The lessons are data: who plays what, what the
 // Jester says, and which move he waits for. The web app only plays them (tutorial.tsx); test/tutorial.test.ts plays them
 // too, so a lesson can't ask for a move the rules don't allow or promise a score that doesn't come.
-import { createConfig } from './config.ts';
+import { cardsPerTrick, createConfig } from './config.ts';
 import type { ConfigOptions } from './config.ts';
 import { createDeck } from './deck.ts';
 import { applyExtremeAction, createExtremeConfig, createExtremeGame, extremeCurrentPlayer } from './extreme.ts';
 import type { ExtremeAction, ExtremeBotMove, ExtremeState } from './extreme.ts';
 import { HALF_BLIND_MAX, applyAction, createGame, currentPlayerId, determineTrump } from './game.ts';
 import type { BossId } from './boss.ts';
-import type { Action, Card, EngineError, GameState, PlayerId, SideBet, WildRule } from './types.ts';
+import type { Action, Card, EngineError, GameState, Modifiers, PlayerId, SideBet, WildRule } from './types.ts';
 
 type Table = {
   players: { id: PlayerId; name: string }[];
@@ -55,7 +55,8 @@ function dealing(cards: Card[]) {
 export function createScenario(scene: Scenario): GameState {
   const { players, hidden = {}, wild, bids = [], plays = [] } = scene;
   const cards = scene.hands[players[0]!.id]!.length;
-  const round = scene.rules?.hands ? scene.rules.hands.indexOf(cards) + 1 : cards;
+  const tricks = cards / cardsPerTrick({ modifiers: scene.rules?.modifiers as Modifiers });
+  const round = scene.rules?.hands ? scene.rules.hands.indexOf(tricks) + 1 : tricks;
   const config = createConfig({ playerCount: players.length, firstDealer: scene.dealer, ...scene.rules });
   const deal = dealing(createDeck(config.deck));
   const base = createGame({ players, config, seed: 1 });
@@ -357,7 +358,7 @@ export const BATTLE_LESSON: Lesson = {
 };
 
 /** The chapters of "Additional modes" that have a lesson of their own (the ids of the tiles in howto.tsx). */
-export type ModeId = 'halfblind' | 'sidebets' | 'sword' | 'chaos' | 'teams' | 'wheel' | 'big' | 'extreme';
+export type ModeId = 'halfblind' | 'sidebets' | 'sword' | 'chaos' | 'teams' | 'wheel' | 'stacked' | 'big' | 'extreme';
 export type ModeLesson = (Lesson | ExtremeLesson) & { mode: ModeId };
 
 const by = (id: PlayerId, move: LessonMove): LessonStep => ({ by: id, move });
@@ -475,6 +476,33 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
       { you: { play: 'N1' }, say: 'And then me. I promise to lose.', show: true },
       pip({ play: 'C3' }), kay({ play: 'C11' }),
       { say: '1 of 1 is 30, and twice that is 60! Sir Kay was one off: −20 instead of −10. In the next round I spin again: half-blind bidding, side bets, the sword or chaos.', next: 'Got it' },
+    ],
+  },
+  {
+    id: 'stacked', mode: 'stacked', title: 'Stacked decks', about: 'Two cards to every trick, and every card is there twice',
+    scene: { players: PLAYERS, dealer: 0, rules: { modifiers: { stacked: true } }, turnUp: 'S6',
+      hands: { you: ['H13b', 'S9', 'D13', 'C2'], pip: ['H5', 'H8', 'D6', 'D2'], kay: ['H13', 'H3', 'D13b', 'C4'] } },
+    steps: [
+      { say: 'Two decks in one! Every card is there twice, and to every trick everybody plays two cards: first one each, and then one more each.', next: 'Go on' },
+      { say: 'So you hold four cards, but there are only two tricks to win. That is why your bids stop at 2.', next: 'I see' },
+      pip({ bid: 0 }), kay({ bid: 1 }),
+      { you: { bid: 2 }, say: 'You have two Dragons and a trump, and you play last in the first trick. How many of the two tricks will you win?',
+        instead: 'Be brave! The trump takes one trick, and a Dragon that you lead takes the other. That makes 2.' },
+      pip({ play: 'H5' }), kay({ play: 'H13' }),
+      { you: { play: 'H13b' }, say: "Sir Kay has played the Crimson Dragon, and you hold the very same card! But of equal cards the first one counts. His. So which card now?",
+        instead: 'Keep your trump for the second time round. Then nobody comes after you! Now play the Dragon, who can win nothing here.' },
+      { say: 'The trick is not over yet: once more round the table, in the same order. Crimson still has to be followed.', next: 'Go on' },
+      pip({ play: 'H8' }), kay({ play: 'H3' }),
+      { you: { play: 'S9' }, say: 'The last card of the trick is yours, and his Dragon still leads. Can you beat him?',
+        instead: "That leaves the trick to Sir Kay. You have no Crimson any more, so play your trump!" },
+      { say: 'It does not matter which of your two cards wins: the trick is yours. And you lead the next one.', next: 'Go on' },
+      { you: { play: 'D13' }, say: 'Now be the first yourself! Which card?',
+        instead: 'That one is too small. Lead the Gold Dragon: if there is another one, it comes too late.' },
+      pip({ play: 'D6' }), kay({ play: 'D13b' }),
+      { say: 'There he is, the other Gold Dragon! But yours lay there first, so yours counts.', next: 'Ha!' },
+      { you: { play: 'C2' }, say: 'Your second card of this trick. It has nothing to do any more.', show: true },
+      pip({ play: 'D2' }), kay({ play: 'C4' }),
+      { say: '2 of 2 are 40 points! Remember: an early Dragon beats its twin, and a late trump beats them both.', next: 'Got it' },
     ],
   },
   {

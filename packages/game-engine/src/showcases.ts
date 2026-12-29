@@ -138,6 +138,14 @@ export const SHOWCASES: readonly Showcase[] = [
     0: say('You look at your cards and bid, as always. The Sorcerer is good for 1.'),
     3: [say('And then every hand moves one seat to the left, together with its bid!', { at: ['pip', 'you'] }), say("Pip has your Sorcerer now. And you have to win nothing, because Sir Kay had bid 0 with these cards.", on)],
   }, say('Everybody scores twice: 30 because Pip won the 1 you had bid, and 20 because you kept Sir Kay\'s 0.')),
+  fromLesson('stacked', 'Two cards to every trick, and every card is there twice', {
+    0: say('Two decks in one! Everybody plays two cards to every trick, so four cards are two tricks.', on),
+    2: say('Two Dragons and a trump: say 2, for all of them.'),
+    5: say('Sir Kay has the same Dragon as you. Of equal cards the first one counts, and that is his.', { at: ['kay'] }),
+    6: say('Then once more round the table …', on),
+    8: say('… and your trump comes last. Nobody can answer it!'),
+    9: say('Now you are the first with a Dragon, so his twin comes too late.', on),
+  }, say('Both tricks are yours: 40 points. It is the same game, but every trick has a second half.')),
   fromLesson('big', 'Seven to twelve players, more colours, and cards above the Dragon', {
     0: say('Up to twelve can play! The numbers go higher then, and there may be two more colours. Today Pearl is trump.', { at: 'trump' }),
     1: say('Ada is proud of her 13, a Dragon. Usually nothing in Onyx beats it …', on),

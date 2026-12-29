@@ -39,7 +39,7 @@ button.watch.how-door.go:hover:not(:disabled) { background: var(--gold-light); }
 .how-done { margin-left: 6px; color: var(--green); font-family: 'Pixelify Sans', system-ui, sans-serif; font-weight: 700; }
 
 /* ---- a tile for every way to play ---- */
-.how-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-3); }
+.how-tiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--sp-3); }
 .how-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .how-tile { display: grid; grid-template: auto 1fr auto / 48px minmax(0, 1fr); gap: 6px 10px; align-items: center; padding: 10px 12px 12px; background: var(--paper-light); border: 3px solid var(--ink); box-shadow: var(--shadow-drop); scroll-margin-top: 90px; }
 .how-tile .mode-sign { width: 48px; height: 48px; }
@@ -67,7 +67,7 @@ button.watch.how-door.go:hover:not(:disabled) { background: var(--gold-light); }
   .how-picture { height: 100px; } .how-picture .cardwrap { zoom: 0.34; } .how-picture .cardwrap.won { zoom: 0.41; }
 }
 @media (max-width: 1099px) { .how-head { padding-right: 44px; } } /* the speaker */
-@media (max-width: 1000px) { .how-lessons.seven { grid-template-columns: repeat(4, minmax(0, 1fr)); } .how-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 1000px) { .how-lessons.seven { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
 @media (max-width: 760px) {
   .how-lessons.seven, .how-tiles, .how-tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .glance { grid-template-columns: minmax(0, 1fr); }

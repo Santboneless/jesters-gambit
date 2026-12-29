@@ -14,7 +14,7 @@
  "places": ["The game","The modes","Bosses","At a glance"],
  "modes": {
   "title": "The modes",
-  "lead": "Seven twists for a normal game, alone or with friends, and one game of its own.",
+  "lead": "Eight twists for a normal game, alone or with friends, and one game of its own.",
   "tiles": [
    {"id":"wheel","lesson":"wheel","name":"The Jester's wheel","line":"Every round has another special rule. Start here to meet them all in one game."},
    {"id":"halfblind","lesson":"halfblind","name":"Half-blind bidding","line":"Bid without seeing half of your cards. The others see them, and you see theirs."},
@@ -22,6 +22,7 @@
    {"id":"chaos","lesson":"chaos","name":"Absolute chaos","line":"You bid, and then every hand moves on: somebody else has to play your cards."},
    {"id":"sword","lesson":"sword","name":"Double-edged sword","line":"Change somebody's bid after they have made it. Yours moves twice as far."},
    {"id":"teams","lesson":"teams","name":"Teams","line":"Two against two. Your partner sits opposite you, and your points are added up."},
+   {"id":"stacked","lesson":"stacked","name":"Stacked decks","line":"Two decks in one. Everybody plays two cards to a trick; of equals the first counts."},
    {"id":"big","lesson":"big","name":"Big table","line":"Seven to twelve players, a bigger deck, and cards above the Dragon."},
    {"id":"extreme","lesson":"extreme","name":"Sealed Fate","line":"A game of its own: seals instead of bids, and the fewest points win."}
   ]
@@ -248,6 +249,32 @@
    "..........KhhK..........",
    "...........KK...........",
    "........................"
+  ],
+  "stacked": [
+   "...........KK...........",
+   ".........KKOOKK.........",
+   ".......KKOOORROKK.......",
+   "....KKKOOORRRRRROKKK....",
+   "..KKOOOORRRFFRRRRROOKK..",
+   ".KOOORRRFFFFYYFYRRRRRrK.",
+   "KKrRRRRRYYYYYYYYRRRrrrKK",
+   "KWKKrrRRRRRYYRRRrrrrKKwK",
+   "KWKWKKKrRRRRRRrrrKKKWKwK",
+   "KWWKKKWKKrRRrrrKKWKKKwwK",
+   ".KwWWKKKWKKrrKKWKKKwwwK.",
+   "..KKwwWWKKWKKWKKwwwwKK..",
+   "..KKKKKwWWKKKKwwwKKKKK..",
+   ".KlllPPKKwWWwwwKKPPPPpK.",
+   "KKpPPPPPYKKwwKKYPPPpppKK",
+   "KWKKppPPPPPKKPPPppppKKwK",
+   "KWKWKKKpPPPPPPpppKKKWKwK",
+   "KWWKKKWKKpPPpppKKWKKKwwK",
+   ".KwWWKKKWKKppKKWKKKwwwK.",
+   "..KKwwWWKKWKKWKKwwwwKK..",
+   "....KKKwWWKKKKwwwKKK....",
+   ".......KKwWWwwwKK.......",
+   ".........KKwwKK.........",
+   "...........KK..........."
   ],
   "big": [
    ".......KK......KK.......",

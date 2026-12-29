@@ -306,6 +306,42 @@
    ]
   },
   {
+   "id": "stacked",
+   "title": "Stacked decks",
+   "about": "Two cards to every trick, and every card is there twice",
+   "scene": {
+    "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
+    "dealer": 0,
+    "rules": {"modifiers":{"stacked":true}},
+    "turnUp": "S6",
+    "hands": {"you":["H13b","S9","D13","C2"],"pip":["H5","H8","D6","D2"],"kay":["H13","H3","D13b","C4"]}
+   },
+   "beats": [
+    {"say":"Two decks in one! Everybody plays two cards to every trick, so four cards are two tricks.","on":true},
+    {"by":"pip","move":{"bid":0}},
+    {"by":"kay","move":{"bid":1}},
+    {"say":"Two Dragons and a trump: say 2, for all of them."},
+    {"by":"you","move":{"bid":2}},
+    {"by":"pip","move":{"play":"H5"}},
+    {"by":"kay","move":{"play":"H13"}},
+    {"say":"Sir Kay has the same Dragon as you. Of equal cards the first one counts, and that is his.","at":["kay"]},
+    {"by":"you","move":{"play":"H13b"}},
+    {"say":"Then once more round the table …","on":true},
+    {"by":"pip","move":{"play":"H8"}},
+    {"by":"kay","move":{"play":"H3"}},
+    {"say":"… and your trump comes last. Nobody can answer it!"},
+    {"by":"you","move":{"play":"S9"}},
+    {"say":"Now you are the first with a Dragon, so his twin comes too late.","on":true},
+    {"by":"you","move":{"play":"D13"}},
+    {"by":"pip","move":{"play":"D6"}},
+    {"by":"kay","move":{"play":"D13b"}},
+    {"by":"you","move":{"play":"C2"}},
+    {"by":"pip","move":{"play":"D2"}},
+    {"by":"kay","move":{"play":"C4"}},
+    {"say":"Both tricks are yours: 40 points. It is the same game, but every trick has a second half."}
+   ]
+  },
+  {
    "id": "big",
    "title": "Big table",
    "about": "Seven to twelve players, more colours, and cards above the Dragon",

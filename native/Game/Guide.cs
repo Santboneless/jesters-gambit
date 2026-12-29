@@ -170,28 +170,30 @@ public sealed class Guide : Page {
         D.Text(Str(m, "lead"), X + at + 18, y + 16, D.Fit(Str(m, "lead"), Full - at - 18, 18), Muted);
         y += 36;
         const float gap = 13;
-        float w = (Full - 3 * gap) / 4, low = 104, h = Math.Min(176, (end - y - 2 * gap - 44 - low) / 2);
-        for (int i = 0; i < modes.Value.Length; i++) Tile(modes.Value[i], new(X + i % 4 * (w + gap), y + i / 4 * (h + gap), w, h), false);
-        y += 2 * (h + gap) + 4;
+        // Nine of them, in three rows: low ones, with the two doors on the right.
+        int rows = (modes.Value.Length + 2) / 3;
+        float w = (Full - 2 * gap) / 3, low = 104, h = Math.Min(low, (end - y - rows * gap - 44 - low) / rows);
+        for (int i = 0; i < modes.Value.Length; i++) Tile(modes.Value[i], new(X + i % 3 * (w + gap), y + i / 3 * (h + gap), w, h));
+        y += rows * (h + gap) + 4;
         D.Text(Str(all.GetProperty("bosses"), "title"), X, y + 14, 28, Ink);
         y += 36;
         w = (Full - gap) / 2;
-        for (int i = 0; i < 2; i++) Tile(bosses.Value[i], new(X + i * (w + gap), y, w, low), true);
+        for (int i = 0; i < 2; i++) Tile(bosses.Value[i], new(X + i * (w + gap), y, w, low));
     }
-    /// <summary>A way to play: its sign, its name, what it is, and the two doors, below it or (`wide`) beside it.</summary>
-    void Tile(Way way, Box b, bool wide) {
+    /// <summary>A way to play: its sign, its name, what it is, and the two doors beside it.</summary>
+    void Tile(Way way, Box b) {
         D.Sheet(b, Light);
-        float door = wide ? 112 : (b.W - 24 - 8) / 2, x = b.X + 12, top = b.Y + 9;
-        D.Put($"sign/{way.Id}", new(x, top, 44, 44));
+        float door = 96, x = b.X + 12, top = b.Y + 9;
+        D.Put($"sign/{way.Id}", new(x, top, 38, 38));
         bool over = done.Contains(way.Lesson);
-        float room = b.R - x - 54 - (over ? 32 : 18) - (wide ? 124 : 0), size = D.Fit(way.Name, room, 22, 14);
-        float nw = D.Text(way.Name, x + 54, top + 22, size, Ink);
-        if (over) Tick(x + 54 + nw + 9, top + 22);
+        float room = b.R - x - 47 - (over ? 32 : 18) - door - 12, size = D.Fit(way.Name, room, 22, 14);
+        float nw = D.Text(way.Name, x + 47, top + 19, size, Ink);
+        if (over) Tick(x + 47 + nw + 9, top + 19);
         var line = Theme.Say(way.Line);
-        float wide_ = b.W - 24 - (wide ? 124 : 0), tall = b.B - top - 48 - (wide ? 4 : 52), words = 17.5f;
-        while (words > 13 && D.Height(line, words, wide_, 1.12f) > tall) words -= .5f;
-        D.Para(line, x, top + 49, wide_, words, Ink, 1.12f);
-        var (first, second) = wide ? (new Box(b.R - 12 - door, b.Y + 9, door, 36), new Box(b.R - 12 - door, b.Y + 53, door, 36)) : (new Box(x, b.B - 46, door, 36), new Box(x + door + 8, b.B - 46, door, 36));
+        float wide = b.W - 24 - door - 10, tall = b.B - top - 41 - 4, words = 17.5f;
+        while (words > 13 && D.Height(line, words, wide, 1.12f) > tall) words -= .5f;
+        D.Para(line, x, top + 42, wide, words, Ink, 1.12f);
+        var (first, second) = (new Box(b.R - 12 - door, b.Y + 9, door, 36), new Box(b.R - 12 - door, b.Y + 53, door, 36));
         if (Watch.Button(App, $"watch:{way.Id}", first)) Watch_(way.Id);
         // (The Road is learned in its own example: only if that one can be played.)
         if ((way.Id != "road" || Showcases.Yours == way.Id) && Ui.Button($"play:{way.Id}", second, "", Desktop.Look.Paper, inside: (q, c) => { float at = q.Cx - (D.Width("Play", 18) + 18) / 2; Playing(at, q.Cy, 15, c); D.Text("Play", at + 18, q.Cy, 18, c); })) Learn(way.Lesson, $"play:{way.Id}");

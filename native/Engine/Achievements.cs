@@ -62,7 +62,7 @@ public sealed class Achieved {
     }
     public static Achievement Of(string id) => All.First(a => a.Id == id);
     /// <summary>The rule of a game that is this mode; Sealed Fate is a game of its own.</summary>
-    static Mods ModOf(string mode) => mode switch { "halfBlind" => Mods.HalfBlind, "teams" => Mods.Teams, "sideBets" => Mods.SideBets, "doubleEdge" => Mods.DoubleEdge, "chaos" => Mods.Chaos, "wild" => Mods.Wheel, _ => 0 };
+    static Mods ModOf(string mode) => mode switch { "halfBlind" => Mods.HalfBlind, "teams" => Mods.Teams, "sideBets" => Mods.SideBets, "doubleEdge" => Mods.DoubleEdge, "chaos" => Mods.Chaos, "wild" => Mods.Wheel, "stacked" => Mods.Stacked, _ => 0 };
     static Mods ModOf(Wild? w) => w switch { Wild.HalfBlind => Mods.HalfBlind, Wild.SideBets => Mods.SideBets, Wild.DoubleEdge => Mods.DoubleEdge, Wild.Chaos => Mods.Chaos, _ => 0 };
 
     /// <summary>Bids in a row, days in a row and bosses on one Road that are asked for.</summary>
@@ -165,7 +165,7 @@ public sealed class Achieved {
 
     // ---- a table --------------------------------------------------------------------------------------
     /// <summary>The cards everybody had: every trick is won by somebody.</summary>
-    static int CardsOf(RoundResult r) => r.Won.Sum();
+    static int CardsOf(RoundResult r, View v) => r.Won.Sum() * v.Config.PerTrick;
     /// <summary>Did the bid come true? Under chaos somebody else plays for it.</summary>
     public static bool Met(RoundResult r, int seat) => r.Chaos is { } c ? c[seat].AsBidder > 0 : r.Won[seat] == r.Bids[seat];
 
@@ -190,22 +190,22 @@ public sealed class Achieved {
         var end = history.FirstOrDefault(r => r.Round == v.Round);
         if (v.LastTrick is { } trick && Yours(v.Round)) {
             int hats = trick.Cards.Count(p => p.Card.Kind == Kind.Wizard);
-            Card? card = trick.Winner == you ? trick.Cards.First(p => p.Seat == you).Card : null;
+            Card? card = trick.Winner == you ? trick.Cards[Rules.Winner(trick.Cards, v.Trump.Suit)].Card : null;
             Add("one", card is { IsNumber: true, Rank: 1 });
             Add("served", card?.Kind == Kind.Wizard && hats >= 2);
             Add("jester", card?.Kind == Kind.Jester);
             Add("hats", hats >= 3);
             // The round is over, so this was its last trick.
-            Add("last", end is { Chaos: null } && trick.Winner == you && Met(end, you) && CardsOf(end) >= 5);
+            Add("last", end is { Chaos: null } && trick.Winner == you && Met(end, you) && CardsOf(end, v) >= 5);
         }
         foreach (var r in history) {
             if (r.Chaos is not null || !Yours(r.Round) || !Met(r, you)) continue;
-            int cards = CardsOf(r), right = Enumerable.Range(0, seats).Count(s => s != you && Met(r, s));
+            int cards = CardsOf(r, v), right = Enumerable.Range(0, seats).Count(s => s != you && Met(r, s));
             // What you said yourself counts, not what the double-edged sword made of it.
             int own = r.OriginalBids?[you] ?? r.Bids[you];
             Add("zero", own == 0 && r.Bids[you] == 0 && cards >= 8);
             Add("five", own >= 5);
-            Add("all", r.Bids[you] == cards && cards >= 3);
+            Add("all", r.Bids[you] * v.Config.PerTrick == cards && cards >= 3);
             Add("only", seats >= 4 && right == 0);
             Add("everyone", seats >= 4 && right == seats - 1 && cards >= 6);
         }

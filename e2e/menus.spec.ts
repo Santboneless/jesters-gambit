@@ -189,7 +189,7 @@ test('your own keys: at the table, on its buttons, after a reload, and back to t
 });
 
 // ---- How to play ---------------------------------------------------------------------------------------
-const MODES = ['The Jester\'s wheel', 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Big table', 'Sealed Fate'];
+const MODES = ['The Jester\'s wheel', 'Half-blind bidding', 'Side bets', 'Absolute chaos', 'Double-edged sword', 'Teams', 'Stacked decks', 'Big table', 'Sealed Fate'];
 
 test('"How to play": first the game, then the modes, then the bosses; everything can be watched and played, and little has to be read', { tag: '@quick' }, async ({ browser }) => {
   const page = await openPage(browser);

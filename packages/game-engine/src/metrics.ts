@@ -1,7 +1,8 @@
 // Playtest metrics (X03, design notes §9): what to measure to compare decks and player counts.
 // Pure functions over a finished (or running) game. No names: players are identified by seat.
 
-import { cardsInRound } from './config.ts';
+import { tricksInRound } from './config.ts';
+import { trickWinnerIndex } from './rules.ts';
 import type { CompletedTrick, GameState, RoundResult, Suit } from './types.ts';
 
 /** How a trick was won: by a Sorcerer, by a trump, by the led colour, or (all Jesters) by the first Jester. */
@@ -9,7 +10,7 @@ export type TrickWinKind = 'wizard' | 'trump' | 'lead' | 'jester';
 export type TrickWins = Record<TrickWinKind, number>;
 
 export function classifyTrick(trick: CompletedTrick, trump: Suit | null): TrickWinKind {
-  const card = trick.cards.find((p) => p.playerId === trick.winner)!.card;
+  const { card } = trick.cards[trickWinnerIndex(trick.cards, trump)]!;
   if (card.kind === 'wizard') return 'wizard';
   if (card.kind === 'jester') return 'jester';
   return trump !== null && card.suit === trump ? 'trump' : 'lead';
@@ -30,7 +31,7 @@ export type GameMetrics = {
   deckSize: number;
   rounds: number;
   modifiers: string[];
-  /** Bid distribution overall and by hand size (index = hand size). */
+  /** Bid distribution overall and by the round's tricks (index = tricks). */
   bids: BidBuckets;
   bidsByHand: (BidBuckets | null)[];
   /** Exact-bid hit rate, overall and for zero bids. Under chaos a bid is judged on its holder's tricks. */
@@ -66,7 +67,7 @@ export function gameMetrics(state: GameState): GameMetrics {
   let leaderChanges = 0;
 
   for (const r of state.history) {
-    const bucket = (bidsByHand[cardsInRound(state.config, r.round)] ??= { zero: 0, one: 0, twoPlus: 0 });
+    const bucket = (bidsByHand[tricksInRound(state.config, r.round)] ??= { zero: 0, one: 0, twoPlus: 0 });
     for (const id of ids) {
       const bid = r.bids[id] ?? 0;
       const key = bid === 0 ? 'zero' : bid === 1 ? 'one' : 'twoPlus';

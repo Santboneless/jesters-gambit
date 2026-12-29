@@ -42,7 +42,7 @@ public sealed partial class Table {
             string who = mine ? "Your turn: " : $"Waiting for {NameOf(turn)} to ";
             Say(f, g.Phase switch {
                 Phase.ChooseTrump => mine ? Theme.Say("Your turn: a Sorcerer was turned up, choose trump") : who + "choose trump…", Phase.Bidding => who + (mine ? "how many tricks?" : "bid…"),
-                Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (mine ? "play a card" : "play…"),
+                Phase.AdjustBids => who + (mine ? "change another player's bid?" : "decide on the double-edged sword…"), _ => who + (!mine ? "play…" : g.Config.PerTrick == 1 ? "play a card" : g.Table.Any(p => p.Seat == me) ? "play your second card" : "play your first card"),
             }, 24, ink, 46);
             if (g.Phase == Phase.Playing && g.Table.Count > 0) Follow(f);
             if (Waits(turn) is { } away) { f.Break(); Say(f, away, 17, Muted); }
@@ -113,18 +113,18 @@ public sealed partial class Table {
                 f.Break();
                 f.Together();
                 Say(f, $"{NameOf(on)} wins", 18, Ink, 40);
-                for (int t = 0; t <= g.Cards; t++) { int n = t; Press(f, $"tricks:{t}", $"{t}", () => bet = new(on, n), bet?.Tricks == t ? Desktop.Look.Gold : Desktop.Look.Paper, w: 40, h: 40, size: 18, move: false); }
+                for (int t = 0; t <= g.ToWin; t++) { int n = t; Press(f, $"tricks:{t}", $"{t}", () => bet = new(on, n), bet?.Tricks == t ? Desktop.Look.Gold : Desktop.Look.Paper, w: 40, h: 40, size: 18, move: false); }
             }
             f.Break();
         }
         f.Together();
         if (sides) f.Add(d.Width("Your bid", 18), 46, (x, y) => { d.Text("Your bid", x, y + 23, 18, Ink); if (betOn is not null && bet is null && tutor is null) bidsY = y + 23; });
         int? never = Bot.Forbidden(v);
-        for (int b = 0; b <= g.Cards; b++) {
+        for (int b = 0; b <= g.ToWin; b++) {
             int n = b;
-            Press(f, $"bid:{b}", $"{b}", () => Mine(new Move.Bid(n, bet)), on: b != never && !locked && (betOn is null || bet is not null), w: g.Cards > 14 ? 42 : 48, h: 47, size: 24);
+            Press(f, $"bid:{b}", $"{b}", () => Mine(new Move.Bid(n, bet)), on: b != never && !locked && (betOn is null || bet is not null), w: g.ToWin > 14 ? 42 : 48, h: 47, size: 24);
         }
-        if (never is >= 0 && never <= g.Cards) { f.Break(); Say(f, $"{never} is not allowed: the bids may not add up to {g.Cards}.", 16, Muted); }
+        if (never is >= 0 && never <= g.ToWin) { f.Break(); Say(f, $"{never} is not allowed: the bids may not add up to {g.ToWin}.", 16, Muted); }
     }
 
     void Sword(Flow f, bool mine) {
@@ -137,7 +137,7 @@ public sealed partial class Table {
         int own = g.Bids[me]!.Value;
         if (tutor is null) Say(f, $"Change one bid by any amount: yours moves twice as far. Your bid: {own}.", 16, Muted);
         f.Break();
-        int[] Deltas(int s) => [.. Enumerable.Range(-g.Cards, 2 * g.Cards + 1).Where(x => v.AdjustProblem(s, x) is null)];
+        int[] Deltas(int s) => [.. Enumerable.Range(-g.ToWin, 2 * g.ToWin + 1).Where(x => v.AdjustProblem(s, x) is null)];
         for (int k = 1; k < g.Seats; k++) {
             int s = (me + k) % g.Seats;
             Press(f, $"sword:{s}", $"{NameOf(s)} ({g.Bids[s]})", () => swordAt = s, swordAt == s ? Desktop.Look.Gold : Desktop.Look.Paper, Deltas(s).Length > 0, h: 40, size: 17);
@@ -227,10 +227,10 @@ public sealed partial class Table {
     /// <summary>The sum of the bids against the cards in hand: under, somebody gets tricks nobody wants; over, there is a fight for them.</summary>
     float BidMeter(float x) {
         int[] bids = [.. g.Bids.OfType<int>()];
-        int sum = bids.Sum(), diff = sum - g.Cards;
+        int sum = bids.Sum(), diff = sum - g.ToWin;
         var verdict = bids.Length == 0 ? "no bids" : diff == 0 ? "even" : diff < 0 ? $"{-diff} under" : $"{diff} over";
         Color back = bids.Length == 0 ? Light : diff == 0 ? "#f6e3a6" : diff < 0 ? "#dbe6f2" : "#f4d3c8", ink = bids.Length == 0 || diff == 0 ? Muted : diff < 0 ? Blue : Red;
-        var text = $"Bids {sum} · Cards {g.Cards} · ";
+        var text = $"Bids {sum} · {(g.ToWin == g.Cards ? "Cards" : "Tricks")} {g.ToWin} · ";
         float tw = d.Width(text, 18), w = tw + d.Width(verdict, 18) + 24;
         d.Sheet(new(x, 28, w, 36), back, 2, 0);
         d.Text(text, x + 12, 46, 18, Ink);

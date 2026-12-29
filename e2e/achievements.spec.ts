@@ -175,7 +175,7 @@ test('a boss and Sealed Fate count too', async ({ browser }) => {
   await autoplay(page);
   await expect.poll(async () => (await kept(page)).modes, { timeout: 120_000 }).toEqual(['extreme']);
   await page.goto(`${server.url}/#achievements`);
-  await expect(plate(page, 'modes')).toContainText('1 of 7');
+  await expect(plate(page, 'modes')).toContainText('1 of 8');
   await expect(plate(page, 'modes')).toContainText('Still to play: Half-blind bidding');
 });
 
