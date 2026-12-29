@@ -66,11 +66,12 @@ describe('saved and played again, in every phase', () => {
     assert.ok([...Array(20).keys()].some((seed) => playAll(FREE, free(3, { rounds: 5, trumpRule: 'standard' }, 'easy', seed), phase, seed < 4).has('chooseTrump')));
   });
   test('with every mode', () => {
-    for (const mode of ['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'wild'] as const) {
+    for (const mode of ['halfBlind', 'sideBets', 'doubleEdge', 'chaos', 'wild', 'stacked'] as const) {
       const seen = playAll(FREE, free(3, { rounds: 5, modifiers: { [mode]: true } }), phase);
       if (mode === 'doubleEdge') assert.ok(seen.has('adjustBids'));
     }
     playAll(FREE, free(6, { rounds: 4, extraSuits: ['white', 'black'], cardsPerColour: 9, modifiers: { teams: true, halfBlind: true, sideBets: true, doubleEdge: true } }), phase);
+    playAll(FREE, free(4, { rounds: 4, decks: 3, modifiers: { stacked: true, chaos: true, sideBets: true } }), phase);
   });
   test('a tie at the end: every toss of the coin', () => {
     const tie = [...Array(200).keys()].find((seed) => playAll(FREE, free(3, { rounds: 1 }, 'easy', seed), phase, false).has('duel'));
