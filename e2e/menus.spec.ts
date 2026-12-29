@@ -448,3 +448,14 @@ test('small phones: the longest name fits in the lobby, with all its marks', asy
     }), `at ${width}`).toEqual([]);
   }
 });
+
+test('small phones: the stars and marks of every road are in its box', async ({ browser }) => {
+  for (const look of ['medieval', 'clockwork']) for (const width of [320, 360, 375, 390, 414]) {
+    const page = await openPage(browser, '#road', { width, height: 640, look, touch: true });
+    await expect(page.locator('.road-pick')).toHaveCount(5);
+    expect(await page.locator('.road-pick').evaluateAll((all) => all.flatMap((box) => {
+      const edge = box.getBoundingClientRect().right;
+      return [...box.querySelectorAll('*')].filter((e) => e.getBoundingClientRect().right > edge).map((e) => `${box.textContent}: ${e.outerHTML.slice(0, 60)}`);
+    })), `${look} at ${width}`).toEqual([]);
+  }
+});

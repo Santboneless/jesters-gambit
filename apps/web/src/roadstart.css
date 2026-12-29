@@ -59,3 +59,5 @@ button.road-pick {
   button.road-pick { padding: 7px 9px 9px; } .road-pick-name { font-size: 20px; } .road-pick-count { font-size: 15px; }
   .finds { gap: 4px; }
 }
+/* Small phones: no room for the stars beside the number of bosses. */
+@media (max-width: 385px) and (max-aspect-ratio: 13/10) { .road-pick:not(.endless) .stars { grid-column: 1 / -1; justify-self: start; } }
