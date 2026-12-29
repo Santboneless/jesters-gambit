@@ -103,7 +103,7 @@ async function visit(runs, minutes) {
   return server;
 }
 let servers;
-const scripts = [['robot-online.txt', 2], ['robot-ranked.txt', 4]].filter(([name]) => !arg('--only') || name === arg('--only'));
+const scripts = [['robot-online.txt', 2], ['robot-ranked.txt', 5]].filter(([name]) => !arg('--only') || name === arg('--only'));
 if (arg('--game')) { servers = []; for (const [name, minutes] of scripts) servers.push(await visit((at) => game(name, at), minutes)); }
 else servers = await Promise.all([visit((at) => tests('--online', at), 2), visit((at) => tests('--ranked', at), 4)]);
 ended = true;

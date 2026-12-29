@@ -69,7 +69,7 @@ One pull request each. Ask the owner first where it says so.
 | **TEST-41** | Beside the browser | Every page and the same moments at the table in both, with the same seed and save, side by side: what is missing, what looks worse? The list goes into one issue |
 | **TEST-42** | Whole roads, weeks and Sealed Fate by the robot | 20 roads on each level, 60 weeks, 100 games of Sealed Fate, both themes, five window sizes. The robot finds buttons outside the window and things that lie on each other by itself |
 | **TEST-43** | One save for two programs | Play in turns in the Electron version and in C# with the same save file: runs, achievements, weeks, statistics stay whole |
-| **NEW-14** | Chat, emotes and ranked play in C# | `native/Engine/Wire.cs`, `native/Game/OnlineTable.cs`; the browser's `chatstate.tsx` shows what to keep in mind (D-153) |
+| **NEW-14** | Chat and emotes in C# | `native/Engine/Wire.cs`, `native/Game/OnlineTable.cs`; the browser's `chatstate.tsx` shows what to keep in mind (D-153) |
 
 ## When it is done
 

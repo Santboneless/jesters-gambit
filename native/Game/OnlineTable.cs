@@ -37,8 +37,9 @@ public sealed partial class Table {
         bool Is(int s) => Who(s)?.Bot is not null;
         cols[0] = ("Player", s => (NameOf(s) + (Of(s) is { Absent: true } ? " (left)" : Is(s) ? " (bot)" : ""), Ink, null));
         cols.Insert(0, ("#", s => (Of(s) is { } r ? $"{r.Place}" : "…", Ink, null)));
-        cols.Add(("Rating", s => (Of(s) is not { } r ? $"{Rated!.Ratings.GetValueOrDefault(g.Players[s].Id)}" : Is(s) ? $"{r.After}" : $"{r.Before} → {r.After}", Ink, null)));
+        cols.Add(("Rating", s => ($"{Rated!.Ratings.GetValueOrDefault(g.Players[s].Id)}", Ink, null)));
         cols.Add(("±", s => Of(s) is not { } r ? ("…", Muted, null) : Is(s) ? ("–", Muted, null) : (RankedPage.Signed(r.After - r.Before), RankedPage.Tone(r.After - r.Before), null)));
+        cols.Add(("New", s => (Of(s) is { } r ? $"{r.After}" : "…", Ink, null)));
         if (Rated!.Results is null) notes.Add("Working out the new ratings…"); else if (Enumerable.Range(0, g.Seats).Any(Is)) notes.Add("A bot keeps its rating. Yours counts as usual.");
     }
 

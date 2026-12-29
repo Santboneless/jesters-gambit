@@ -495,10 +495,11 @@ public sealed unsafe class App {
         readonly List<double> costs = [];
         string? tape;
         string copied = "";
-        /// <summary>At a server time can't be hurried.</summary>
+        /// <summary>At a server time can't be hurried, and it doesn't wait for slow pictures either.</summary>
         bool real;
+        long stepped = Stopwatch.GetTimestamp();
         void Step(int n = 1) {
-            for (; n > 0; n--) { app.Events(); now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)tick); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
+            for (; n > 0; n--) { app.Events(); if (real) { tick = Math.Clamp(Stopwatch.GetElapsedTime(stepped).TotalMilliseconds, 1, 100); stepped = Stopwatch.GetTimestamp(); } now += tick; long t = Stopwatch.GetTimestamp(); app.Picture(now, tick); app.Sound.Tape(tick); if (real) Thread.Sleep((int)Math.Max(0, 1000 / 60.0 - Stopwatch.GetElapsedTime(t).TotalMilliseconds)); Look(); costs.Add(Stopwatch.GetElapsedTime(t).TotalMilliseconds); SDL_RenderPresent(app.Draw.R); }
         }
         /// <summary>What can be pressed has to lie in the window, and not on something else that can be pressed (cards in a hand do).</summary>
         void Look() {
@@ -574,7 +575,7 @@ public sealed unsafe class App {
                 var w = line.Split(' ', 2, StringSplitOptions.None);
                 var what = w.Length > 1 ? w[1] : "";
                 switch (w[0]) {
-                    case "wait": Step((int)(double.Parse(what) / 1000 * 60)); break;
+                    case "wait": if (real) for (double end = now + double.Parse(what); now < end;) Step(); else Step((int)(double.Parse(what) / 1000 * 60)); break;
                     case "click": Click(Wait(what, 20_000)); break;
                     case "on": if (app.screen.GetType().Name is var page && page != what) throw new InvalidOperationException($"this is {page}, not {what}"); break;
                     case "until": Wait(what, 60_000); break;
@@ -651,7 +652,7 @@ public sealed unsafe class App {
             Console.WriteLine($"memory {Process.GetCurrentProcess().WorkingSet64 / 1048576} MB; own objects {GC.GetTotalMemory(false) / 1048576} MB of {i.TotalCommittedBytes / 1048576} MB, {GC.GetTotalAllocatedBytes() / 1048576} MB made so far, tidied up {GC.CollectionCount(0)}/{GC.CollectionCount(1)}/{GC.CollectionCount(2)} times");
         }
         Box Wait(string id, double most) {
-            for (double t = 0; t < most; t += 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
+            for (double t = 0; t < most; t += real ? tick : 1000 / 60.0) { if (Find(id) is { } b) return b; Step(); }
             throw new InvalidOperationException($"\"{id}\" never came; there is: {string.Join(", ", app.Ui.Things.Select(t => t.Id))}");
         }
         /// <summary>Plays as a hard bot would, by pressing the buttons, until so many rounds are over (or the game is).</summary>

@@ -354,7 +354,7 @@ public sealed partial class Table : IScreen {
         if (bot) d.Put("bot", new(nx, b.Y + (small ? 9 : 10), 18, 18));
         if (tag is not null) d.Text(tag, nx, b.Y + 20, 12, Muted, 0, Face.Bold, .5f);
         Pips(s, x, b.Y + (small ? 38 : 42));
-        if (Rate(s) is { } rate) d.Text(rate, b.R - 10, b.Y + 42, char.IsDigit(rate[0]) ? 15 : 12, Muted, 1, Face.Bold);
+        if (Rate(s) is { } rate) d.Text(rate, b.R - 10, b.Y + 42, char.IsDigit(rate[0]) ? 17 : 14, Muted, 1);
         if (grown[s] > Line * .6f) Marks(s, b);
         Point(tutor is not null && (tutor.Shows(s) || (tutor.Shows("bet") && v.MySideBet?.Target == s)), b);
         // What the round brought.
@@ -442,7 +442,7 @@ public sealed partial class Table : IScreen {
     }
     /// <summary>In the middle of an empty table: who begins.</summary>
     void Notes() {
-        if (g.Phase != Phase.Playing || trick.Count > 0 || Holding || Announcing) return;
+        if (g.Phase != Phase.Playing || trick.Count > 0 || Holding || Announcing || Replaced) return; // (that a bot plays for you needs its room)
         var text = g.Tricks.Count > 0 ? $"Last trick won by {(g.Tricks[^1].Winner == me ? "you" : NameOf(g.Tricks[^1].Winner))}" : $"{(g.Turn == me ? "You lead" : $"{NameOf(g.Turn!.Value)} leads")} the first trick";
         // Above the turn wheel, wherever that has its place.
         float wheelY = l.WordsY - Desktop.Wheel.H - (tutor is not null ? 0 : g.HandFrom is null ? 62 : 90), y = Math.Min(l.Arena.Y + 128, wheelY - 11), w = d.Width(text, 18);

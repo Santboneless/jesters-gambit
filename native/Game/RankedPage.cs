@@ -73,7 +73,7 @@ public sealed class RankedPage : OnlinePage {
                 int now = Math.Clamp(chosen ?? n, 1, n);
                 if (now > 1 && Ui.Pressed(Key.Left)) now--; else if (now < n && Ui.Pressed(Key.Right)) now++;
                 at = chosen = now;
-                Ui.Mark("course", b);
+                Ui.Mark("course", new(b.X + 4, b.Y + 4, b.W - 8, b.H - 9));
             } else if (!Ui.Keyboard && Ui.Active && b.Has(Ui.Mx, Ui.My)) at = Math.Clamp((int)MathF.Round((Ui.Mx - plot.X) / plot.W * (values.Length - 1)), 1, n);
         }
         int shown = at ?? n;
@@ -84,11 +84,14 @@ public sealed class RankedPage : OnlinePage {
         if (n == 0) return;
         var m = history[shown - 1];
         // The text is broken where the change has its colour.
-        string head = $"{(at is null ? "Last match" : m.At.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))}: {Ordinal(m.Place)} of {m.Of}{(m.Bots > 0 ? $" ({Words.Count(m.Bots, "bot")})" : "")}, ", change = Signed(m.Change), tail = $" → {m.Rating}";
-        float size = D.Fit(head + change + tail, b.W - 8, 18), x = b.X + 5, y = b.B + 13;
+        string head = $"{(at is null ? "Last match" : m.At.ToLocalTime().ToString("d MMM yyyy", System.Globalization.CultureInfo.InvariantCulture))}: {Ordinal(m.Place)} of {m.Of}{(m.Bots > 0 ? $" ({Words.Count(m.Bots, "bot")})" : "")}, ", change = Signed(m.Change), tail = $"{m.Rating}";
+        float size = D.Fit(head + change + tail, b.W - 8 - 30, 18), x = b.X + 5, y = b.B + 13;
         x += D.Text(head, x, y, size, Ink);
         x += D.Text(change, x, y, size, Tone(m.Change));
-        D.Text(tail, x, y, size, Ink);
+        // An arrow: the fonts have none.
+        D.Fill(x + 8, y - 1, 9, 2, Ink);
+        D.Triangles([(x + 15, y - 4.5f, Ink), (x + 21, y, Ink), (x + 15, y + 4.5f, Ink)]);
+        D.Text(tail, x + 29, y, size, Ink);
     }
     /// <summary>A line two units thick from one point to another.</summary>
     void Line(float x0, float y0, float x1, float y1, Color c) {
@@ -118,7 +121,7 @@ public sealed class RankedPage : OnlinePage {
         bool enter = Ui.Input("name", new(x, b.Y + 34, w, 41), ref name, Save.NameMax, "e.g. Sam");
         if (Ui.Button("find", new(x, b.Y + 85, w, 48), again ? "Back to your match" : "Find a match", Desktop.Look.Gold, can, 22) || (enter && can)) Then = () => { App.Save.Name = name; Net.FindMatch(name.Trim()); };
         D.Para(!Net.Open ? "Connecting to the server…" : again ? "A bot plays for you until you are back. If you stay away, you are placed last."
-            : "Stay to the end: whoever leaves is placed last. Your rating belongs to this program on this computer.", x, b.Y + 146, w, 17, Muted, 1.15f);
+            : "Stay to the end: whoever leaves is placed last. Your rating belongs to this computer.", x, b.Y + 146, w, 17, Muted, 1.15f);
     }
 
     // ---- the ladder -----------------------------------------------------------------------------------
@@ -129,7 +132,7 @@ public sealed class RankedPage : OnlinePage {
             D.Para(Net.Ranking is null ? "Loading…" : "Nobody has finished a ranked match here yet. The first one is yours to win.", b.X + 19, b.Y + 46, b.W - 38, 19, Muted, 1.2f);
             return;
         }
-        float[] right = [b.X + 42, b.X + 242, b.X + 328, b.X + 390]; // where the numbers end: place, rating, matches, wins
+        float[] right = [b.X + 42, b.X + 264, b.X + 338, b.X + 392]; // where the numbers end: place, rating, matches, wins
         float left = b.X + 54, y = b.Y + 42;
         const float head = 24;
         D.Text("#", right[0], y + head / 2, 17, Muted, 1);
@@ -141,14 +144,14 @@ public sealed class RankedPage : OnlinePage {
         foreach (var r in rows) {
             D.Fill(b.X + 10, y - 1, b.W - 20, 1.5f, Edge);
             if (r.Me) D.Fill(b.X + 10, y + .5f, b.W - 20, row - 1.5f, "#f3e2b0");
-            float cy = y + row / 2, room = right[1] - 52 - left;
+            float cy = y + row / 2, room = right[1] - 52 - left, named = D.Fit(r.Me ? r.Name + " (you)" : r.Name, room, size, 14);
             D.Text($"{r.Place}", right[0], cy, size, Ink, 1);
             const string you = " (you)";
-            float nw = D.Text(D.Cut(r.Name, room - (r.Me ? D.Width(you, size) : 0), size), left, cy, size, Ink);
-            if (r.Me) D.Text(you, left + nw, cy, size, Ink);
+            float nw = D.Text(D.Cut(r.Name, room - (r.Me ? D.Width(you, named) : 0), named), left, cy, named, Ink);
+            if (r.Me) D.Text(you, left + nw, cy, named, Ink);
             D.Text($"{r.Rating}", right[1], cy, size, Ink, 1);
-            D.Text($"{r.Games}", right[2], cy, D.Fit($"{r.Games}", 70, size), Ink, 1);
-            D.Text($"{r.Wins}", right[3], cy, D.Fit($"{r.Wins}", 54, size), Ink, 1);
+            D.Text($"{r.Games}", right[2], cy, D.Fit($"{r.Games}", 62, size), Ink, 1);
+            D.Text($"{r.Wins}", right[3], cy, D.Fit($"{r.Wins}", 46, size), Ink, 1);
             y += row;
         }
     }

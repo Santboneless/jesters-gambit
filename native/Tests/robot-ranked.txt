@@ -60,12 +60,16 @@ click find
 until menu
 wait 1500
 shot k8-in-your-seat
-# Two turns are missed.
+# Two turns are missed: the rest of this one, and 45 seconds.
+wait 20000
 until back
 wait 300
 shot k9-a-bot-plays
-key enter
-wait 1500
+# The first button of a controller shows where it is, the second presses.
+pad bottom
+wait 200
+pad bottom
+wait 1000
 shot k10-you-are-back
 say shorten 2
 wait 4000
@@ -85,6 +89,7 @@ until find
 wait 500
 shot k14-your-rating
 # With the keys to the chart, and through the matches.
+key tab
 key tab
 wait 200
 shot k15-the-chart
