@@ -160,6 +160,8 @@ type Room = {
   /** Identifies the current turn, and when it started (for the stand-in wait). */
   turnKey: string;
   turnSince: number;
+  /** Ranked: the turn that has had its extra time for somebody who came back. */
+  extendedTurn?: string;
   /** When somebody came back to a table where nobody was: bots begin their pause then, so that there is something to see. */
   seenSince?: number;
   /** Metrics (X03): every move of the running game, for pacing; reset when a game starts. */
@@ -1140,7 +1142,12 @@ export class RoomManager {
 
   /** Whoever comes back in the middle of their turn has a moment to look at it. */
   private giveTime(room: Room, seat: Seat): void {
-    if (room.ranked && room.game && actorOf(room.game) === seat.id) room.turnSince = Math.max(room.turnSince, this.now() - RANKED_TURN_MS + RANKED_WARN_MS);
+    if (!room.ranked || !room.game || actorOf(room.game) !== seat.id) return;
+    if (room.extendedTurn === room.turnKey) return; // once in a turn, or a line that comes and goes would hold the table up
+    const since = this.now() - RANKED_TURN_MS + RANKED_WARN_MS;
+    if (since <= room.turnSince) return;
+    room.extendedTurn = room.turnKey;
+    room.turnSince = since;
   }
 
   /** Round over: everyone sees the scores for a while, then the server deals the next round itself. */

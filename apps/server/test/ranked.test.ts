@@ -301,6 +301,22 @@ describe('ranked matches', () => {
     mgr.handle(again, { t: 'resume', token });
     assert.equal(again.last('game')!.turnEndsInMs, RANKED_WARN_MS);
   });
+  test('a line that comes and goes does not hold the table up for ever', () => {
+    const mgr = manager();
+    const cs = match(mgr);
+    let c = cs.find((x) => x.view.currentPlayer === x.me)!;
+    const watcher = cs.find((x) => x !== c)!;
+    const { token, playerId } = c.last('joined')!;
+    const began = clock;
+    while (watcher.view.currentPlayer === playerId && clock < began + 10 * RANKED_TURN_MS) {
+      mgr.disconnect(c);
+      pass(5000);
+      c = new FakeClient('x');
+      mgr.handle(c, { t: 'resume', token });
+      pass(5000);
+    }
+    assert.ok(clock - began <= RANKED_TURN_MS + RANKED_WARN_MS + 10_000, `held up for ${(clock - began) / 1000} s`);
+  });
   test('a restart in the middle keeps the match ranked, and its end is rated once', () => {
     const book = new RatingBook();
     const mgr = manager(book);
