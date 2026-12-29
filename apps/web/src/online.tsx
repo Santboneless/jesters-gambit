@@ -621,7 +621,13 @@ function Lobby({ room, me, isHost, send, error, onRules, server, chat }: {
   const n = room.players.length;
     // Rooms saved by an older server may miss newer settings.
   const s = { ...DEFAULT_SETTINGS, ...room.settings };
-  const update = (patch: Partial<GameSettings>) => send({ t: 'settings', settings: { ...s, ...patch } });
+  /** What you asked for last: on a slow line the room doesn't show it yet, and the next choice must not take it back. */
+  const asked = useRef<{ settings: GameSettings; at: number } | null>(null);
+  const update = (patch: Partial<GameSettings>) => {
+    const settings = { ...(asked.current && Date.now() - asked.current.at < 5000 ? asked.current.settings : s), ...patch };
+    asked.current = { settings, at: Date.now() };
+    send({ t: 'settings', settings });
+  };
   const problem = problemOf(s, n);
   const canStart = !problem && notReady.length === 0 && !clash;
 

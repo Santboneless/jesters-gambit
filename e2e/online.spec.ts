@@ -35,6 +35,8 @@ class Line {
   opened = 0;
   sent: { t: string; step?: string; action?: { type: string } }[] = [];
   heard: { t: string; step?: string }[] = [];
+  /** How long an answer of the server is on its way. */
+  slow = 0;
   private dead = new Set<WebSocketRoute>();
   static async of(page: Page): Promise<Line> {
     const line = new Line();
@@ -43,7 +45,8 @@ class Line {
       line.opened++;
       const far = ws.connectToServer();
       ws.onMessage((m) => { if (line.dead.has(ws)) return; line.sent.push(JSON.parse(String(m))); far.send(m); });
-      far.onMessage((m) => { if (line.dead.has(ws)) return; line.heard.push(JSON.parse(String(m))); ws.send(m); });
+      const arrive = (m: string | Buffer) => { if (line.dead.has(ws)) return; line.heard.push(JSON.parse(String(m))); ws.send(m); };
+      far.onMessage((m) => { if (line.slow) setTimeout(() => arrive(m), line.slow); else arrive(m); });
     });
     return line;
   }
@@ -309,4 +312,21 @@ test('a game that ended while you were away is counted and brings its achievemen
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-stats') ?? 'null')?.people.games)).toBe(1);
   await expect.poll(() => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? 'null')?.have)).toMatchObject({ start: 'missed-game:a', friends: 'missed-game:a' });
   await expect(page.getByRole('button', { name: "I'm ready" })).toBeVisible();
+});
+
+test('two rules switched on quickly on a slow line both count', async ({ browser }) => {
+  const page = await (await profile(browser)).newPage();
+  const line = await Line.of(page);
+  await page.goto(server.url);
+  await create(page, 'Ana');
+  await page.getByRole('button', { name: /Additional game modes and options/ }).click();
+  const box = (name: RegExp) => page.getByRole('checkbox', { name });
+  const rooms = () => line.heard.filter((m) => m.t === 'room').length;
+  const before = rooms();
+  line.slow = 1000;
+  await box(/^Side bets/).click({ noWaitAfter: true });
+  await box(/^Half-blind/).click({ noWaitAfter: true });
+  await expect.poll(rooms).toBe(before + 2);
+  await expect(box(/^Half-blind/)).toBeChecked();
+  await expect(box(/^Side bets/)).toBeChecked();
 });
