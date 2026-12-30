@@ -157,7 +157,7 @@ public sealed class Entrance : Cover {
 
     /// <summary>Over the character's own effects, so that the name can always be read.</summary>
     void Words(float t) {
-        float gone = (float)Math.Clamp((t - (leaves - (Short ? 40 : 60))) / 140, 0, 1), y = D.H * (Short ? .4f : .69f) + 24 * gone;
+        float gone = (float)Math.Clamp((t - (leaves - (Short ? 40 : 60))) / 140, 0, 1), y = (Short ? D.H * .4f : Math.Min(D.H * .69f, D.H - Math.Min(D.H * .15f, 132) - 130)) + 24 * gone; // on a low window higher up: under the name there is room for the title and a greeting of two lines
         if (gone >= 1) return;
         using var _ = D.With(1 - gone);
         float size = Math.Min(Math.Min(D.H * .15f, 132), (D.W - 32) / (Math.Max(5, Boss.Name.Length) * .6f)), cx = D.W / 2;

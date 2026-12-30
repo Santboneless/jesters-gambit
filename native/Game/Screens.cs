@@ -437,7 +437,7 @@ public sealed class Story(App app) : Page(app) {
     const int OpenAfter = 3;
     static readonly Boss[] nine = [.. Bosses.All.Where(b => !b.Secret)];
     static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
-        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts };
+        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
     public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
     static bool All(Save s) => nine.All(b => s.Story[b.Id].Beaten);
     static bool Open(Save s, Boss b) {
@@ -607,6 +607,6 @@ public sealed class Meet : Page {
     public static Table Table(App app, Boss boss) {
         var level = app.Save.Level;
         var b = Theme.Dress(boss.At(level));
-        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
+        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(Battle.Players(b, "").Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
     }
 }
