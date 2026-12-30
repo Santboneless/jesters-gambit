@@ -125,8 +125,8 @@ function mayPlay(v: Table & { hand: Card[]; legalCardIds: string[] }, trump: Sui
   ].filter(Boolean).join(' ');
 }
 
-/** A round or the game is over. `verdict`: how a boss battle ended, which points don't decide. */
-export function result(v: PlayerView, verdict?: { title: string; sub: string } | null): string {
+/** A round or the game is over. `verdict`: how a boss battle ended, which points don't decide. `fight`: nobody's points but yours. */
+export function result(v: PlayerView, verdict?: { title: string; sub: string } | null, fight = false): string {
   const last = v.history.at(-1);
   if (!last) return '';
   const over = v.phase === 'gameOver';
@@ -141,6 +141,7 @@ export function result(v: PlayerView, verdict?: { title: string; sub: string } |
     const [bid, won] = [last.bids[v.you], last.tricksWon[v.you] || 'none'];
     out.push(`${last.chaos ? '' : `You bid ${bid} and won ${won}: `}${delta >= 0 ? 'plus' : 'minus'} ${points(Math.abs(delta))}${last.chaos ? ' for you' : ''}.`);
   }
+  if (fight) return out.join(' ');
   if (v.teamScores) out.push(`${v.teamScores.map((s, i) => `Team ${'ABCDEF'[i]}: ${s}`).join(', ')}.`);
   const all = [...v.players].sort((a, b) => b.score - a.score || Number(b.id === v.winner) - Number(a.id === v.winner));
   out.push(`Totals: ${all.map((p) => `${who(v, p.id)} ${p.score}`).join(', ')}.`);

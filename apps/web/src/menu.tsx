@@ -77,9 +77,11 @@ function FullScreenTile() {
   return <button className="menu-tile" title={title('Full screen', 'fullscreen')} {...aria('fullscreen')} onClick={() => fullScreen.set(!on)}><ScreenIcon on={on} />{on ? 'Leave full screen' : 'Full screen'}</button>;
 }
 
-export function GameMenu({ options, scoreboard, rules }: {
+export function GameMenu({ options, scoreboard, rules, fight = false }: {
   options: MenuOptions;
   scoreboard: ReactNode;
+  /** The scoreboard has the rounds of a fight instead (D-194). */
+  fight?: boolean;
   /** Everything that applies at this table, behind the Rules button. */
   rules?: readonly RuleTip[];
 }) {
@@ -179,8 +181,8 @@ export function GameMenu({ options, scoreboard, rules }: {
       )}
 
       {view === 'scores' && (
-        <Modal title="Scoreboard" onClose={close} className="game-menu wide" keys={{ scores: close }}>
-          {scoreboard ?? <p className="muted">No round has finished yet. The scores of every round appear here.</p>}
+        <Modal title={fight ? 'The fight so far' : 'Scoreboard'} onClose={close} className="game-menu wide" keys={{ scores: close }}>
+          {scoreboard ?? <p className="muted">{fight ? 'No round has finished yet. What every round does to both sides appears here.' : 'No round has finished yet. The scores of every round appear here.'}</p>}
           <div className="modal-actions">
             <button className="primary" data-autofocus onClick={close}>Resume game</button>
           </div>

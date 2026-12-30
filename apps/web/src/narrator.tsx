@@ -21,7 +21,7 @@ const KEPT = 12;
  * `ready`: you can make your move now (nothing is being dealt or held any more). `ended`: the results are on the screen.
  * `quiet`: somebody explains the table (lessons), so only what happens is said, not what to do. `notBid`: not allowed.
  */
-export function Narrator({ view, ready, ended, quiet = false, replay = false, notBid = null, draw, verdict, more = '', dealt = '' }: {
+export function Narrator({ view, ready, ended, quiet = false, replay = false, notBid = null, draw, verdict, fight = false, more = '', dealt = '' }: {
   view: PlayerView | ExtremeView;
   ready: boolean;
   ended: boolean;
@@ -32,6 +32,8 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
   /** A battle that ended in a draw: what the coin decides there, instead of first place. */
   draw?: string | undefined;
   verdict?: { title: string; sub: string } | null;
+  /** A fight: only your own points are said. */
+  fight?: boolean;
   /** Said with the results: a boss's life, new achievements. */
   more?: string;
   /** Said once in every round, after its cards. */
@@ -71,7 +73,7 @@ export function Narrator({ view, ready, ended, quiet = false, replay = false, no
     if (!ended) return;
     const t = setTimeout(() => {
       const { view: v, verdict, more } = now.current;
-      say(`${v.kind === 'extreme' ? sealResult(v) : result(v, verdict)} ${more}`.trim());
+      say(`${v.kind === 'extreme' ? sealResult(v) : result(v, verdict, fight)} ${more}`.trim());
     }, AFTER_FOCUS_MS);
     return () => clearTimeout(t);
   }, [ended, view.round, view.phase, say]);

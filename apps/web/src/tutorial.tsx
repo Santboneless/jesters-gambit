@@ -7,7 +7,7 @@ import { BOT_DELAY, awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { reducedMotion } from './art/motion.ts';
 import { activeLook, inCostume } from './art/theme.ts';
-import { blowMs, plainBlow } from './roadsum.ts';
+import { blowMs, roundBlow } from './roadsum.ts';
 import type { RoundBlow } from './roadsum.ts';
 import { aboutBoss } from './bossname.ts';
 import { ExtremeTable } from './extreme.tsx';
@@ -56,8 +56,11 @@ export function pause(g: LessonGame, first: boolean, blow: RoundBlow | null = nu
 }
 /** What the last round of a story battle did. */
 export function storyBlow(boss: BossId, g: LessonGame): RoundBlow | null {
-  const last = isExtreme(g) ? null : battleState(bossAt(bossById(boss), 'medium'), g.history).blows.at(-1);
-  return last ? plainBlow(last) : null;
+  if (isExtreme(g)) return null;
+  const b = bossAt(bossById(boss), 'medium');
+  const battle = battleState(b, g.history);
+  const last = g.history.find((r) => r.round === battle.blows.at(-1)?.round);
+  return last ? roundBlow(b, battle, last) : null;
 }
 /** How long the others think. A table full of them doesn't take longer. */
 export function think(g: LessonGame): number {
