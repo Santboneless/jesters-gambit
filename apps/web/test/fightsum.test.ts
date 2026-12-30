@@ -1,4 +1,4 @@
-// The rounds of a fight in words and numbers (D-194): the history has to add up with the lives, the parts of a blow with the blow,
+// The rounds of a fight in words and numbers (D-197): the history has to add up with the lives, the parts of a blow with the blow,
 // and why it hurt has to be true. Played by bots, against every boss of the story.
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';

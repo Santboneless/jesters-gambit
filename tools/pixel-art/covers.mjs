@@ -147,7 +147,7 @@ const BACKS = {
     a.p(both(eye, po([CX, CY - 11], [CX + 2.7, CY - 3], [CX + 2.7, CY + 3], [CX, CY + 10.4], [CX - 2.7, CY + 3], [CX - 2.7, CY - 3])), 'ink');
     a.f(re(18, 29, 20, 32), 'H');
   } },
-  // New with the journey (D-197). Signposts and hills, the sun low: the way goes on.
+  // New with the journey (D-200). Signposts and hills, the sun low: the way goes on.
   path: { colours: { 0: '#d98a4e', 1: '#c2703f', 2: '#ecb067', 3: '#56714a', 4: '#3e5739', 5: '#74905a', 6: '#caa673', 7: '#96754c', 8: '#7d4d57', 9: '#64394a' }, draw: (a) => {
     a.set((x, y) => y < 14 || (y < 17 && (x + y) % 2 === 0), '1');
     a.set((x, y) => a.g[y][x] !== '1', '0');

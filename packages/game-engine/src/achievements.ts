@@ -42,7 +42,7 @@ const LAST = BOSSES.find((b) => b.secret)!;
 const ALIKE = 7;
 const FOUND = 25;
 
-/** On their page they stand in four groups (D-196). */
+/** On their page they stand in four groups (D-199). */
 export const HONOUR_GROUPS = { cards: 'Cards and bids', modes: 'Modes', story: 'Story mode', road: 'The Road' } as const;
 export type HonourGroup = keyof typeof HONOUR_GROUPS;
 type Text = {
@@ -54,7 +54,7 @@ type Text = {
   /** It is about this boss of the story: until you have come to it, nobody says more than that. */
   boss?: BossId;
 };
-/** In the order they are shown. Every one of them can be had alone, without a connection and on any day (D-196). */
+/** In the order they are shown. Every one of them can be had alone, without a connection and on any day (D-199). */
 export const ACHIEVEMENTS = [
   { id: 'start', group: 'cards', name: "Well, it's a start", how: 'Finish your first game.' },
   { id: 'win', group: 'cards', name: 'The crown fits', how: 'Win a game.' },
@@ -147,7 +147,7 @@ export function readAchieved(saved: string | null): Achieved {
 export const achieved = (a: Achieved, from?: string): AchievementId[] =>
   ACHIEVEMENTS.map((x) => x.id).filter((id) => Object.hasOwn(a.have, id) && (from === undefined || a.have[id] === from));
 
-/** One that you have, or had while it was on the list (D-196): whatever it has opened stays open. */
+/** One that you have, or had while it was on the list (D-199): whatever it has opened stays open. */
 export const everHad = (a: Achieved, id: string): boolean => Object.hasOwn(a.have, id);
 
 /** The same object if none of it is new. */

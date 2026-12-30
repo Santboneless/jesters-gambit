@@ -58,7 +58,7 @@ export const OWN: Record<BossDid['what'], string> = { slip: 'its own missed bid'
 export const ownWords = (what: BossDid['what'], boss?: Boss): string => (what === 'slip' && boss?.mate ? 'their missed bid' : OWN[what]);
 export const bossParts = (own: readonly BossDid[], boss?: Boss): Part[] => own.map(({ what, hit, times }) => ({ name: ownWords(what, boss)[0]!.toUpperCase() + ownWords(what, boss).slice(1), ...(hit ? { hit } : {}), ...(times ? { times } : {}) }));
 
-/** A round of the story: your points, half of your partner's, and what the boss's own rules did (D-194). */
+/** A round of the story: your points, half of your partner's, and what the boss's own rules did (D-197). */
 export function roundBlow(boss: Boss, battle: Pick<Battle, 'blows'>, r: RoundResult): RoundBlow & { own: readonly BossDid[]; mate: number } {
   const now = battle.blows.at(-1)!;
   const { you, mate, share } = yourPoints(boss, r);

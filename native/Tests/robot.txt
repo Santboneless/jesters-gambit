@@ -287,7 +287,7 @@ click bots+
 key esc
 # A whole battle.
 click story
-# The tale begins (D-193): a first press says all of it at once.
+# The tale begins (D-196): a first press says all of it at once.
 wait 900
 shot 18a-letter
 click go
@@ -1117,7 +1117,7 @@ wait 500
 shot w-first-game
 key q
 key q
-# Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-194).
+# Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-197).
 calm
 seed 3
 story king easy
@@ -1139,7 +1139,7 @@ key s
 wait 200
 key esc
 calm off
-# The two bosses of the story with another table (D-193): Dax makes his entrance, and plays two against two, and King Ralf has seven at his table.
+# The two bosses of the story with another table (D-196): Dax makes his entrance, and plays two against two, and King Ralf has seven at his table.
 enters demon
 wait 1900
 shot b-dax-enters

@@ -1,4 +1,4 @@
-/* The way of story mode and its tale (storypage.tsx, D-193). */
+/* The way of story mode and its tale (storypage.tsx, D-196). */
 
 /* Where you are: a picture, words, buttons. As high as the longest piece of the tale needs, so nothing below it moves. */
 .story-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; min-height: 148px; padding: 10px 20px; }

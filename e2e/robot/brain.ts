@@ -263,7 +263,7 @@ export function expected(w: Walk): Looks {
   const last = b.blows.at(-1)!;
   const both = b.blows.filter((x) => x.round === last.round);
   const result = {
-    // Only your own points are to be seen in a fight (D-194).
+    // Only your own points are to be seen in a fight (D-197).
     bids: { [YOU_ID]: game.history.at(-1)!.scoreDelta[YOU_ID]! },
     after: last.after === 'undone' ? 'undone' : both.find((x) => x.after)?.after ?? null,
   };

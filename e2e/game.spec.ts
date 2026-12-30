@@ -268,7 +268,7 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await expect(page.locator('.round')).toHaveText(/Round 2/);
 
   // The rest of the bar.
-  // (In a fight the scoreboard has its rounds, D-194.)
+  // (In a fight the scoreboard has its rounds, D-197.)
   for (const [key, title] of [['s', 'The fight so far'], ['k', 'Settings'], ['o', 'Settings']] as const) {
     await keys.press(key);
     await expect(dialog.getByRole('heading', { name: title })).toBeVisible();
@@ -655,7 +655,7 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   expect(errors).toEqual([]);
 });
 
-test('boss battles: progress is kept, and what three lost battles had opened before D-195 stays open', async ({ browser }) => {
+test('boss battles: progress is kept, and what three lost battles had opened before D-198 stays open', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));

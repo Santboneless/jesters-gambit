@@ -1,4 +1,4 @@
-// The card back, the tablecloth and the other things this player has chosen to put on (D-133, D-197). Without a choice the theme's own are shown, and nothing
+// The card back, the tablecloth and the other things this player has chosen to put on (D-133, D-200). Without a choice the theme's own are shown, and nothing
 // is loaded for it; which there are, what earns them and their drawings come later (covers.ts).
 import { useSyncExternalStore } from 'react';
 import type { TableLook } from '../room.ts';

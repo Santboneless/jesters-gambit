@@ -68,7 +68,7 @@ type Props = {
   /** Boss battles: a strip under the top bar. `settled` is false while the round's last trick is still on the table, `decided` while a coin still has to fall. */
   banner?: (settled: boolean, decided: boolean) => ReactNode;
   /**
-   * Boss battles (D-194): only damage and your own score count. So the plates of the others have no points, the results are what
+   * Boss battles (D-197): only damage and your own score count. So the plates of the others have no points, the results are what
    * `resultNote` says instead of the table of all players, and the scoreboard is `sheet`. `tags`: what stands on whose plate,
    * and with `marked` whose side they are on. `aside`: the boss doesn't sit in the middle of the far side, below its face: it speaks from its life bar.
    */

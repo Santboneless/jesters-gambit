@@ -26,7 +26,7 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; ramp: readonly string[] };
 type Bolt = { pts: [number, number][]; born: number };
 
-/** So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-193: there are sixteen). */
+/** So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-196: there are sixteen). */
 const RING = 10;
 /** Where card i of n is at time t: on a tilted ring that turns faster and faster and closes at the flash. */
 function orbit(i: number, n: number, t: number, w: number, h: number) {

@@ -1,4 +1,4 @@
-// In a fight only damage and your own score count (D-194): on the plates, after a round, at the end and on the page of its rounds,
+// In a fight only damage and your own score count (D-197): on the plates, after a round, at the end and on the page of its rounds,
 // in the story and on the Road. What the numbers are: apps/web/test/fightsum.test.ts; how it looks: tools/look/fights.mts.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';

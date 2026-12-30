@@ -14,7 +14,7 @@ export type Ellipse = { x: number; y: number; a: number; b: number };
 export type Words = { bottom: number; w: number; wide: number };
 export type Layout = { places: Place[]; table: Ellipse; words: Words };
 export type Size = { w: number; h: number };
-/** The size of a name plate. `shield`: only yours has one (a fight, D-194), so the others are narrower by that. */
+/** The size of a name plate. `shield`: only yours has one (a fight, D-197), so the others are narrower by that. */
 export type Plate = Size & { shield?: number };
 /** The size of the i-th one; the first is yours. */
 const sizeOf = ({ w, h, shield = 0 }: Plate, i: number): Size => ({ w: i ? w - shield : w, h });

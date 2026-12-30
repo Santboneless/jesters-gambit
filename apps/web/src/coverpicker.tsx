@@ -1,4 +1,4 @@
-// Under the themes: the card backs, tablecloths, coins, plates and titles (D-133, D-197), yours to put on and the others with what earns them. Loaded
+// Under the themes: the card backs, tablecloths, coins, plates and titles (D-133, D-200), yours to put on and the others with what earns them. Loaded
 // when the theme page opens (lookpicker.tsx).
 import { useLayoutEffect, useRef, useState } from 'react';
 import type { CSSProperties, FocusEvent, ReactNode } from 'react';

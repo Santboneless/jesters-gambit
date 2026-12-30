@@ -1,4 +1,4 @@
-// The tale of story mode in the other theme (D-193). The old kingdom's, and what both have in common: the engine's tale.test.ts.
+// The tale of story mode in the other theme (D-196). The old kingdom's, and what both have in common: the engine's tale.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { BOSS_IDS, TALE_WORDS, taleTexts } from '@wizard/game-engine';

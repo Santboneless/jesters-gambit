@@ -1,4 +1,4 @@
-// The way of story mode and its tale (D-193), and the help for those who are stuck (D-195). What is open, and when help is
+// The way of story mode and its tale (D-196), and the help for those who are stuck (D-198). What is open, and when help is
 // offered, is tested in apps/web/test/story.test.ts; here somebody plays the last card of a battle and goes on from there.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';

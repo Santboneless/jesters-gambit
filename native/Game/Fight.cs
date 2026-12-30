@@ -216,7 +216,7 @@ public sealed class Fight {
         else d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
         d.Speak(say, q.X + 15, q.Y + 9, 300, size, 1.2f, since);
     }
-    /// <summary>With your title, if there is room beside the numbers (D-197).</summary>
+    /// <summary>With your title, if there is room beside the numbers (D-200).</summary>
     static string Titled(Draw d, string name, float w) => Honours.Title is { } title && $"{name}, {title}" is var both && d.Width(both, 20) < w - 110 ? both : name;
     static void Side(Draw d, Box b, string name, double shown, long life, long max, Color light, Color dark, bool right, long hit, int healed, double t) {
         d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
@@ -255,7 +255,7 @@ public sealed class Fight {
         if (Way is Help.On) press("help", "Go on to the next boss", () => { app.Save.PassBy(Boss.Id); app.Go(new Story(app)); }, false);
         if (!tale) press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
-    /// <summary>After too many lost battles in a row (D-195): one calm way out beside the usual buttons.</summary>
+    /// <summary>After too many lost battles in a row (D-198): one calm way out beside the usual buttons.</summary>
     Help? Way => Over && !Won && road is null && coach is null ? app.Save.Way.HelpFor(Boss.Id, Level) : null;
     /// <summary>And a sentence with the results.</summary>
     public string? Advice => Way switch {

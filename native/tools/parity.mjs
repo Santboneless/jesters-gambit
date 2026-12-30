@@ -164,7 +164,7 @@ if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.l
 if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
 // The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
 if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
-// How far the story is, and its tale (D-193, D-195).
+// How far the story is, and its tale (D-196, D-198).
 if (!show) for (const line of await wayLines({ hash })) console.log(line);
 // Sealed Fate: whole games.
 if (!show) for (const line of sealedLines({ hash })) console.log(line);

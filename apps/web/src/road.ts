@@ -261,7 +261,7 @@ export function scoreOf(f: Fight): Score {
   return { bosses: f.run.bosses + (b.winner === 'you' ? 1 : 0), points: f.run.points + pointsOf(f).all, damage: Math.min(HUGE, f.run.damage + damage) };
 }
 
-/** What the achievements want to know of the run (D-196). Before every fight you chose a keepsake or a rest. */
+/** What the achievements want to know of the run (D-199). Before every fight you chose a keepsake or a rest. */
 export function runSeen(f: Fight, battle: RoadBattle = battleOf(f)): RunSeen {
   const { level, kit, picked } = f.run;
   const score = scoreOf(f);

@@ -1,4 +1,4 @@
-// The tale of story mode (D-193): complete, short enough for a phone, and it goes from one boss to the next. The other
+// The tale of story mode (D-196): complete, short enough for a phone, and it goes from one boss to the next. The other
 // theme's tale: apps/web/test/tale.test.ts.
 import assert from 'node:assert/strict';
 import { test } from 'node:test';

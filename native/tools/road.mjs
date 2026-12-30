@@ -43,7 +43,7 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     let saved = { ...NOTHING };
     const seed = Math.floor(dice() * 4294967296);
     saved = { ...saved, run: { ...startRun(saved, 1000 + n, seed, level), open: n % 2 ? DIFFICULTIES : [] } };
-    // What the achievements see of it (D-196): each run on its own, with nothing saved before it.
+    // What the achievements see of it (D-199): each run on its own, with nothing saved before it.
     let proof = nothingYet();
     const past = { stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [] };
     const words = ['R', n, seed];

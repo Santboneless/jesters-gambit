@@ -1,4 +1,4 @@
-// The way of story mode (storypage.tsx, D-193): all stops in their order, like steps on a map. Above it stands where you are: the
+// The way of story mode (storypage.tsx, D-196): all stops in their order, like steps on a map. Above it stands where you are: the
 // piece of the tale that is due, letter by letter, then the next stop. Whoever is in a hurry clicks on a boss. And the tale so
 // far, to read it again.
 namespace JestersGambit.Desktop;

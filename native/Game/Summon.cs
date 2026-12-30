@@ -52,7 +52,7 @@ public sealed class Summon : Cover {
     void Face() { App.Save[SeenKey] = "1"; App.Go(new Meet(App, boss, null, run)); }
     float Size => rises ? 1.35f : 1.5f;
 
-    /// <summary>So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-193: there are sixteen).</summary>
+    /// <summary>So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-196: there are sixteen).</summary>
     const int Ring = 10;
     /// <summary>Where card i is: on a tilted ring that turns faster and faster and closes at the flash.</summary>
     (float X, float Y, float Depth, float Seen, float Z, float Deg) Orbit(int i, float t) {

@@ -1,4 +1,4 @@
-// How far the story is (story.ts, D-193), what helps somebody who is stuck (D-195), and which piece of the tale is due
+// How far the story is (story.ts, D-196), what helps somebody who is stuck (D-198), and which piece of the tale is due
 // (tales.ts). The texts it is kept in are the browser's: `jg-bosses` and `jg-tale`. What a newer version wrote there stays.
 using System.Text.Json;
 

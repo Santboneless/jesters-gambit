@@ -1,4 +1,4 @@
-// The card backs, tablecloths and the other things to put on that there are, and what earns them (D-133, D-197). Without the drawings (covers.ts), so that the end of
+// The card backs, tablecloths and the other things to put on that there are, and what earns them (D-133, D-200). Without the drawings (covers.ts), so that the end of
 // a game can say what is new without loading them.
 import { BOSSES } from '@wizard/game-engine';
 import type { AchievementId, BossId } from '@wizard/game-engine';
@@ -10,7 +10,7 @@ export const KINDS = ['back', 'cloth', 'coin', 'frame', 'title'] as const;
 export type Kind = (typeof KINDS)[number];
 export type Reason = { achievement: AchievementId } | { boss: BossId };
 
-/** `was`: an achievement that is no longer on the list (D-196). Whoever has it keeps what it had opened. */
+/** `was`: an achievement that is no longer on the list (D-199). Whoever has it keeps what it had opened. */
 type Earnable = { kind: Kind; id: string; name: string; by: Reason; was?: string };
 /** Of each kind the easy ones first. No two hang on the same thing, and none of them helps anybody to win. */
 export const COVERS = [

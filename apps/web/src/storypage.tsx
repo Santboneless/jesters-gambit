@@ -1,4 +1,4 @@
-// The way of story mode (D-193): all stops in their order, one behind the other like steps on a map. Above it stands where you
+// The way of story mode (D-196): all stops in their order, one behind the other like steps on a map. Above it stands where you
 // are: the piece of the tale that is due, spoken letter by letter, then the next stop. Whoever is in a hurry clicks on a boss.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';

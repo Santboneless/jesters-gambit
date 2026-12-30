@@ -1,4 +1,4 @@
-// The words of an achievement as a player reads them (D-196): with the names of the chosen theme, and without a word about a
+// The words of an achievement as a player reads them (D-199): with the names of the chosen theme, and without a word about a
 // boss of the story they have not come to yet.
 import { BOSSES } from '@wizard/game-engine';
 import type { Achievement, BossId } from '@wizard/game-engine';

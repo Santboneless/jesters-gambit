@@ -117,7 +117,7 @@ test('the result: your bid, what it brought, and everybody\'s points', () => {
   }
 });
 
-test('the result of a fight: your points and nobody else\'s (D-194)', () => {
+test('the result of a fight: your points and nobody else\'s (D-197)', () => {
   for (const mods of [{}, { teams: true }]) for (const v of views(mods).filter((x) => x.phase === 'roundOver' || x.phase === 'gameOver')) {
     const words = result(v, null, true);
     assert.match(words, /You bid \d and won (\d|none): (plus|minus) \d+ points?\.$/);

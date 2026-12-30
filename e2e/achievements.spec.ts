@@ -65,7 +65,7 @@ const autoplay = (page: Page, high = false) => page.evaluate((high) => {
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? '{"have":{},"modes":[]}') as Achieved);
 const notice = (page: Page) => page.getByRole('region', { name: /^New achievement/ });
 const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.name;
-/** Four parts, one at a time (D-196). */
+/** Four parts, one at a time (D-199). */
 const part = (page: Page, name: 'Cards and bids' | 'Modes' | 'Story mode' | 'The Road') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
 /** "3 of 33", at the top of the page. */
@@ -88,7 +88,7 @@ test('the last card of a won game: the notice comes with the results, once, and 
   await expect(notice(page)).toContainText('New in Settings: card back “The crown”');
   const before = await kept(page);
   const news = Object.keys(before.have);
-  // Nothing for its being the daily deal (D-196): there is room for all it brought.
+  // Nothing for its being the daily deal (D-199): there is room for all it brought.
   expect(news.sort()).toEqual(['clean', 'start', 'win']);
   await expect(notice(page)).not.toContainText('more, on the page');
 

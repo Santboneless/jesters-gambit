@@ -394,14 +394,14 @@ describe('achievements (D-131)', () => {
     assert.equal(list.filter((x) => x.hint).length, 5);
   });
 
-  test('all of them without anybody else and on any day: none asks for a friend, a connection, the daily deal or the week (D-196)', () => {
+  test('all of them without anybody else and on any day: none asks for a friend, a connection, the daily deal or the week (D-199)', () => {
     for (const x of ACHIEVEMENTS) assert.doesNotMatch(`${x.name} ${x.how}`, /online|friend|people|daily|week|day/i, x.id);
     // Four groups, each in one piece.
     assert.deepEqual([...new Set(ACHIEVEMENTS.map((x) => x.group))], Object.keys(HONOUR_GROUPS));
     assert.equal(ACHIEVEMENTS.filter((x, i, all) => x.group !== all[i - 1]?.group).length, 4);
   });
 
-  test('those that left the list are kept, but not counted (D-196)', () => {
+  test('those that left the list are kept, but not counted (D-199)', () => {
     const a = readAchieved('{"have":{"start":"g1:p0","friends":"g1:p0","week":"","daily":"d1:you"},"modes":[]}');
     assert.deepEqual(achieved(a), ['start']);
     const later = witness(a, seen(ended(WON)), past());
@@ -410,7 +410,7 @@ describe('achievements (D-131)', () => {
     assert.equal(readAchieved(JSON.stringify(later)).have['week'], '');
   });
 
-  test('a boss that somebody has beaten five times: not the one it lost to five times (D-196)', () => {
+  test('a boss that somebody has beaten five times: not the one it lost to five times (D-199)', () => {
     const won = battled('goblin', 'easy', times(4, [[2, 2], [1, 1]]));
     const lost = { ...won, battle: { ...won.battle!, stars: 0 } };
     assert.ok(!achieved(at({ table: lost, before: past({ story: { goblin: { stars: {}, losses: 5 } } }) })).includes('revenge'));

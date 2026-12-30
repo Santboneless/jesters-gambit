@@ -1,4 +1,4 @@
-// The achievements on the screen (achievements.tsx, D-131), the card backs, tablecloths and the rest they bring (covers.ts, D-133, D-197), the days in a row
+// The achievements on the screen (achievements.tsx, D-131), the card backs, tablecloths and the rest they bring (covers.ts, D-133, D-200), the days in a row
 // (D-130) and the trick that decided a game (replay.tsx, D-136). What they are, and when somebody has one, is decided in the
 // engine (Achievements.cs, Streak.cs, TurningPoint.cs); here they are kept in the save file and shown. The signs, the backs
 // and the cloths are the browser's, taken over by tools/badges.mjs and tools/cloths.mjs.
@@ -18,7 +18,7 @@ public sealed record News(string[] Ids, Earnable[] Covers) {
 public static class Honours {
     const string Key = "jg-achievements", OldDays = "jg-daily", OldRun = "jg-bossrun";
     public static readonly Earnable[] Backs = Those("back");
-    /// <summary>All card backs, tablecloths, coins, frames for your plate, or titles there are (D-133, D-197).</summary>
+    /// <summary>All card backs, tablecloths, coins, frames for your plate, or titles there are (D-133, D-200).</summary>
     static Earnable[] Those(string kind) => [.. Achieved.Covers.Where(c => c.Kind == kind)];
     /// <summary>"card back", "tablecloth"</summary>
     internal static string KindName(Earnable c) => c.Kind switch { "back" => "card back", "cloth" => "tablecloth", "frame" => "plate", var other => other };
@@ -130,7 +130,7 @@ public static class Honours {
     public static News Of(App app, string game, string? beaten = null) {
         var all = Achieved.Read(app.Save[Key]);
         var ids = all.Ids(game);
-        // Two ways can lead to the same one (D-196): it is new only once.
+        // Two ways can lead to the same one (D-199): it is new only once.
         var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.Story.Where(b => b.Value.Beaten && b.Key != beaten).Select(b => b.Key)]);
         return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Except(had)]);
     }
@@ -388,7 +388,7 @@ public sealed class HonoursPage : Page {
     readonly Achieved mine;
     readonly Past past;
     float pos, want, tall;
-    /// <summary>Sixty of them in one list are too many to look through (D-196): four parts, one at a time. Left and right turn the page.</summary>
+    /// <summary>Sixty of them in one list are too many to look through (D-199): four parts, one at a time. Left and right turn the page.</summary>
     static string group = "cards";
     public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); }
     void Turn(string to) { if (to == group) return; group = to; pos = want = 0; App.Sound.Play("page"); }

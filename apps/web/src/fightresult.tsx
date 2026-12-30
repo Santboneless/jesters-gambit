@@ -1,4 +1,4 @@
-// The results of a fight (D-194): what the round did to both sides and why, in the story and on the Road; how a battle of the
+// The results of a fight (D-197): what the round did to both sides and why, in the story and on the Road; how a battle of the
 // story ended; and the page of its rounds (key S). Nobody's points but yours: they decide nothing here. The numbers: fightsum.ts.
 import type { ReactNode } from 'react';
 import './fight.css';

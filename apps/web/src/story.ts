@@ -1,5 +1,5 @@
 // How far the story is (story mode, boss.tsx): which bosses are beaten, passed by and open, kept in this browser, what helps
-// somebody who is stuck (D-195), and the card of each boss.
+// somebody who is stuck (D-198), and the card of each boss.
 // Apart from the screens, because the solo page shows it too and must not load the whole mode for that (D-107).
 import { BOSSES, DIFFICULTIES } from '@wizard/game-engine';
 import type { Boss, BossId, Card, Difficulty } from '@wizard/game-engine';
@@ -13,9 +13,9 @@ type Record_ = {
   row: number;
   /** The difficulties at which a battle against it was fought to its end. */
   tried: Difficulty[];
-  /** Passed by without having beaten it (D-195). */
+  /** Passed by without having beaten it (D-198). */
   passed?: true;
-  /** How it stood when the way became a longer one (D-193), if that had opened the one behind it in the old order: beaten, or lost to three times. */
+  /** How it stood when the way became a longer one (D-196), if that had opened the one behind it in the old order: beaten, or lost to three times. */
   before?: 'beaten' | 'lost';
 };
 export type Progress = Partial<Record<BossId, Record_>>;
@@ -98,7 +98,7 @@ export function nextStop(p: Progress, after?: Boss): Boss | null {
 
 export type Help = { easier: Difficulty } | { on: Boss };
 /**
- * For somebody who has just lost for the fifth time in a row, or more (D-195): the next lower difficulty, if this boss was never
+ * For somebody who has just lost for the fifth time in a row, or more (D-198): the next lower difficulty, if this boss was never
  * fought on any lower one; on Easy, the way on. Nobody comes after the last one on the way before all are beaten.
  */
 export function helpFor(p: Progress, boss: Boss, level: Difficulty): Help | null {

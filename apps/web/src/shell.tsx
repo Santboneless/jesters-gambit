@@ -114,7 +114,7 @@ export type Seating = {
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
  * `low`: the flat layout for phones on their side; `talk` when somebody speaks there (lessons).
  */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** What only your own plate has, and how wide it is (a fight, D-194): the others' are narrower by that. */ shield?: number; /** Its height on phones. */ phone: number; /** The question is high, and what the others have must stay in sight above it: where the table is lower than this, their plates go up. */ high?: number }): Seating {
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** What only your own plate has, and how wide it is (a fight, D-197): the others' are narrower by that. */ shield?: number; /** Its height on phones. */ phone: number; /** The question is high, and what the others have must stay in sight above it: where the table is lower than this, their plates go up. */ high?: number }): Seating {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;

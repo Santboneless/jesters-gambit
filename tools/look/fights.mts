@@ -1,4 +1,4 @@
-// Looks at the table of a battle of the story, against any boss, at any moment, in all windows and both themes (D-194).
+// Looks at the table of a battle of the story, against any boss, at any moment, in all windows and both themes (D-197).
 //   npm run build:web && E2E_PORT=5700 node tools/look/fights.mts <folder> [bosses=king,demon] [moments=bid,play,full,round,both,rule,won,lost,scores] [windows=667x331] [themes=medieval] [level=medium] [shots=all|faults] [cache=<file>]
 // Writes <folder>/faults.json (what is covered, cut or too small: e2e/lies.ts) and the pictures.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

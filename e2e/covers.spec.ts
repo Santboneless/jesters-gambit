@@ -258,7 +258,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
   });
 }
 
-test('the coin, the frame of your plate and your title: chosen in Settings, seen in a fight (D-197)', async ({ browser }) => {
+test('the coin, the frame of your plate and your title: chosen in Settings, seen in a fight (D-200)', async ({ browser }) => {
   const { save } = almostWon();
   const page = await openPage(browser, { 'jg-achievements': won('win', 'dice', 'five', 'fire'), 'jg-bosses': beaten('goblin'), 'jg-battle': save, 'wizard.name': 'Ana' });
   await page.goto(server.url);

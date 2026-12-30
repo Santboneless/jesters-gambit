@@ -231,7 +231,7 @@ export const HUGE = 1e15;
 /** Everybody but the last one, from the simplest rules to the meanest. */
 const ON_THE_ROAD: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 'golem', 'basilisk', 'hydra', 'kraken', 'sphinx', 'giant', 'dragon', 'lich', 'siren', 'jester'];
 const AT_THE_END: BossId = 'wizard';
-/** All fifteen. Dax and King Ralf are at home in the story only (D-193). */
+/** All fifteen. Dax and King Ralf are at home in the story only (D-196). */
 export const ROAD_FOLK: readonly BossId[] = [...ON_THE_ROAD, AT_THE_END];
 
 /**

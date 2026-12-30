@@ -17,7 +17,7 @@ static class HonoursTests {
             That(Achieved.All.Length >= 55 && Achieved.All.Select(a => a.Id).Distinct().Count() == Achieved.All.Length, $"{Achieved.All.Length} of them");
             foreach (var c in Achieved.Covers) That(c.Achievement is { } a ? Achieved.All.Any(x => x.Id == a) : Bosses.All.Any(b => b.Id == c.Boss), c.Id);
             That(Achieved.CoversFor(["win"], ["dragon"]).Select(c => c.Id).SequenceEqual(["crown", "scales"]), "the crown and the dragon's back");
-            That(Achieved.CoversFor(["daily", "week", "friends"], []).Select(c => c.Id).SequenceEqual(["days", "night"]), "what the old ones had opened stays open (D-196)");
+            That(Achieved.CoversFor(["daily", "week", "friends"], []).Select(c => c.Id).SequenceEqual(["days", "night"]), "what the old ones had opened stays open (D-199)");
         }),
         ("achievements: no text makes them fail", () => {
             foreach (var bad in (string[])["{\"have\":{\"\\ud800\":\"a\",\"win\":\"\\ud800\",\"start\":\"b\"},\"modes\":[\"\\ud800\",\"wild\"]}", "\ud800", new string('[', 5000), "{\"have\":{\"a\":" + new string('[', 60) + new string(']', 60) + "}}", "\0", "{\"have\":" + new string('9', 5000) + "}"]) {

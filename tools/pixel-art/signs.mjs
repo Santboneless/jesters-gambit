@@ -77,7 +77,7 @@ const SIGNS = {
     a.p(re(1, 14, 17, 17), 'green', { dark: 1 }); a.p(po([3, 15], [3, 6], [5, 2.6], [9, 1], [13, 2.6], [15, 6], [15, 15]), 'stone', { dark: 1 });
     a.t(5, 5, '.F.FFF', 'FF.F..', '.F.FF.', '.F...F', '.F...F', 'FFFFF.');
   },
-  // new with the journey (D-196). More of cards, bids and modes
+  // new with the journey (D-199). More of cards, bids and modes
   crowd: (a) => { // seven around a table, from above
     a.p(el(9, 9, 5.4, 5.4), 'brown', { dark: 1 }); a.p(el(9, 9, 3.4, 3.4), 'green', { ink: false, dark: 1 });
     ['red', 'gold', 'teal', 'purple', 'white', 'fire', 'metal'].forEach((m, i) => { const w = (i * 2 * Math.PI) / 7 - Math.PI / 2; a.p(el(9 + 6.7 * Math.cos(w), 9 + 6.7 * Math.sin(w), 1.7, 1.7), m, { dark: 0 }); });

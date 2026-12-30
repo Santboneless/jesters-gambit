@@ -1,6 +1,6 @@
 // The five bosses that were on the Road first (D-162): with the ten of the story from then (boss.ts) they are the fifteen of the Road. They work the
 // same way, but some of their rules look at things that only the Road has, like the keepsakes in your bag (road.ts).
-// In the story their life is another (boss.ts, D-193); here only the life at medium counts, and the place where they stand makes the rest (`roadBoss`).
+// In the story their life is another (boss.ts, D-196); here only the life at medium counts, and the place where they stand makes the rest (`roadBoss`).
 // (Only types from boss.ts: it takes these in, so that `bossById` knows everybody.)
 
 import type { Boss } from './boss.ts';

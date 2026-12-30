@@ -1,4 +1,4 @@
-// What a round did in a fight, for the story and for the Road (D-194): what the boss itself had to do with your blow, why it hurt
+// What a round did in a fight, for the story and for the Road (D-197): what the boss itself had to do with your blow, why it hurt
 // you, in a few plain words, and the history of the whole fight. Pure text and numbers; on the screen: fightresult.tsx, blow.tsx.
 import { MATE_ID, YOU_ID, isBossSide } from '@wizard/game-engine';
 import type { Battle, Blows, Boss, RoadBlows, RoundResult } from '@wizard/game-engine';

@@ -51,7 +51,7 @@ public readonly record struct Fall(CoinSide Result, int Way, double From) {
 public sealed class Coin(Draw d) {
     public const int W = 132, H = 168, Ground = H - 12, Across = 56;
     const double R = 27, Thick = 6, Blur = 3.2;
-    /// <summary>The gold of the picture, from dark to light. Another metal (D-197) takes its place, step by step.</summary>
+    /// <summary>The gold of the picture, from dark to light. Another metal (D-200) takes its place, step by step.</summary>
     static readonly Color[] gold = ["#5e3014", "#a3621b", "#dc9b2a", "#f8d050", "#fff2b0"];
     static double[] RimOf(Color[] m) => [.. ((Color[])[m[3], m[2], m[2], m[1], "#1d1622"]).SelectMany(c => (double[])[c.R, c.G, c.B])];
     static double[] Rim = RimOf(gold);

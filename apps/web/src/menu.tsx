@@ -80,7 +80,7 @@ function FullScreenTile() {
 export function GameMenu({ options, scoreboard, rules, fight = false }: {
   options: MenuOptions;
   scoreboard: ReactNode;
-  /** The scoreboard has the rounds of a fight instead (D-194). */
+  /** The scoreboard has the rounds of a fight instead (D-197). */
   fight?: boolean;
   /** Everything that applies at this table, behind the Rules button. */
   rules?: readonly RuleTip[];

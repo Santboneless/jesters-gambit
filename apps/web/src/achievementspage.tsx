@@ -27,7 +27,7 @@ const TICK: Grid = ['.......KK', '......KGK', 'KK...KGK.', 'KGK.KGK..', '.KGKGK.
 
 const IDS = Object.keys(HONOUR_GROUPS) as HonourGroup[];
 
-/** Sixty of them in one list are too many to look through (D-196): four parts, one at a time. Left and right turn the page. */
+/** Sixty of them in one list are too many to look through (D-199): four parts, one at a time. Left and right turn the page. */
 export function AchievementsPage({ onBack }: { onBack: () => void }) {
   const [[mine, before]] = useState(() => { const p = past(); return [loadAchieved(p), p] as const; });
   const [met] = useState(loadProgress);

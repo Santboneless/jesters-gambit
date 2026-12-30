@@ -126,7 +126,7 @@ const RESULTS: Ask[] = [
   { what: '.summary thead th', how: 'scrolls' },
   { what: '.summary tr > :is(:first-child, :last-child)', how: 'scrolls' },
 ];
-/** A fight has no table of points (D-194): what both sides lost. */
+/** A fight has no table of points (D-197): what both sides lost. */
 const FIGHT_RESULTS: Ask[] = [MENU, { what: '.overlay-foot button, .next-round-btn', how: 'now' }, { what: '.battle-damage > span', how: 'scrolls' }];
 
 /**

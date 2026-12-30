@@ -1,4 +1,4 @@
-// The way of story mode (D-193) and the help for those who are stuck (D-195): what is open, also in saves from before, where it
+// The way of story mode (D-196) and the help for those who are stuck (D-198): what is open, also in saves from before, where it
 // goes on, what is offered after lost battles, and which piece of the tale is due.
 import assert from 'node:assert/strict';
 import { beforeEach, describe, test } from 'node:test';

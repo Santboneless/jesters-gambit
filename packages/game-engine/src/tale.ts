@@ -1,4 +1,4 @@
-// The tale of story mode (D-193): one story from the first letter to the last table, told in small pieces along the way.
+// The tale of story mode (D-196): one story from the first letter to the last table, told in small pieces along the way.
 // Every boss has a place where it sits, what you find when you get there, and what happens when it is beaten, which leads on
 // to the next one. Another theme tells its own (apps/web/src/themes/*/tale.ts); test/tale.test.ts and the web's tale.test.ts
 // look after the length: nobody reads more than a few lines before a game of cards.
@@ -23,7 +23,7 @@ export type Tale = {
   /** Page by page, before the first boss, and after the last one. */
   begin: readonly string[];
   end: readonly string[];
-  /** When you go on without having beaten somebody (D-195): it fits every boss. */
+  /** When you go on without having beaten somebody (D-198): it fits every boss. */
   by: string;
   stops: Record<StoryBossId, Stop>;
 };

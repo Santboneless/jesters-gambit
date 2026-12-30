@@ -196,14 +196,14 @@ A separate game. Its rules follow a published card game by Stefan Dorra; its nam
 
 ## 11. Boss battles (Play solo → Story mode, built 2026-12-22, D-070)
 
-Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards). Two bosses have another table (D-193): Dax plays two against two, and at King Ralf's there are seven.
+Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards). Two bosses have another table (D-196): Dax plays two against two, and at King Ralf's there are seven.
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
 2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **coin toss** of §8, and you call.
 3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the others at the table help the boss (never your own partner). **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
 4. Beat a boss at any difficulty to open the next. What an older save had open (another order, and three lost battles opened the next boss) stays open, with everybody who stands before it now. Progress is kept in the browser.
-   - **Stuck** (D-195): after the fifth lost battle in a row against a boss, and after every further one, the results offer one way out. Above Easy: the next lower difficulty, if this boss was never fought to the end on any lower one. On Easy: *Go on to the next boss*; the boss then counts as **passed by**, not as beaten, and waits. A win ends the row, a battle given up is no loss. Nobody comes after the Jester, so there is no such offer there.
-   - **The tale** (D-193) is told once, in small pieces: a beginning, what you find at every stop, what comes of the first win, an end. All of it can be read again on the page of the way.
+   - **Stuck** (D-198): after the fifth lost battle in a row against a boss, and after every further one, the results offer one way out. Above Easy: the next lower difficulty, if this boss was never fought to the end on any lower one. On Easy: *Go on to the next boss*; the boss then counts as **passed by**, not as beaten, and waits. A win ends the row, a battle given up is no loss. Nobody comes after the Jester, so there is no such offer there.
+   - **The tale** (D-196) is told once, in small pieces: a beginning, what you find at every stop, what comes of the first win, an end. All of it can be read again on the page of the way.
 5. Bosses never see more than a player in their seat would.
 
 | # | Boss | How it plays | Its own rule |
@@ -225,7 +225,7 @@ Short games against one opponent with a character of its own, at a normal table 
 | 15 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
 | 16 | The Jester | the strongest bidder | the Jester's wheel |
 
-First those who play plain cards, then one new rule after the other. The seven that were not in the story before D-193 are 2, 3, 4, 8, 12, 13 and 14; five of them came from the Road (§12), where Nerine has another rule. In the team battle **your partner** sits opposite you and Dax to your left; a draw is still between you and him. A guest **misses** the bid they played for: under chaos that would be the one that came with their cards.
+First those who play plain cards, then one new rule after the other. The seven that were not in the story before D-196 are 2, 3, 4, 8, 12, 13 and 14; five of them came from the Road (§12), where Nerine has another rule. In the team battle **your partner** sits opposite you and Dax to your left; a draw is still between you and him. A guest **misses** the bid they played for: under chaos that would be the one that came with their cards.
 
 **Secret (spoiler!):** when all sixteen are beaten, at any difficulty, the seventeenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 

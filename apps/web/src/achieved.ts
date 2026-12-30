@@ -50,5 +50,5 @@ export function tell(ids: readonly string[] = everAchieved()): void {
 
 /** Which achievements of the list this player has. */
 export const yourAchievements = (): AchievementId[] => achieved(loadAchieved());
-/** The same with those that are no longer on it (D-196), for whatever they have opened. */
+/** The same with those that are no longer on it (D-199), for whatever they have opened. */
 export const everAchieved = (): string[] => Object.keys(loadAchieved().have);

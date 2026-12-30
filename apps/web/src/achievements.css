@@ -1,4 +1,4 @@
-/* Achievements (achievementspage.tsx, D-131, D-196): a grid of plates, yours in colour, the others pressed into the parchment. */
+/* Achievements (achievementspage.tsx, D-131, D-199): a grid of plates, yours in colour, the others pressed into the parchment. */
 .setup.achievements { gap: var(--sp-3); }
 .setup.achievements h1 { font-size: 34px; }
 .achievements .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-5); }

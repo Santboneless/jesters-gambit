@@ -15,7 +15,7 @@ public sealed class Layout {
     /// <summary>The part of the window with the table in it. In battles there are the life bars above it.</summary>
     public Box Arena { get; private init; }
     public Place[] Places { get; private set; } = [];
-    /// <summary>Your own plate; in a fight those of the others have no shield, and are narrower by that (D-194).</summary>
+    /// <summary>Your own plate; in a fight those of the others have no shield, and are narrower by that (D-197).</summary>
     public float PlateW { get; private init; }
     public float Others { get; private init; }
     public float PlateH { get; private init; }

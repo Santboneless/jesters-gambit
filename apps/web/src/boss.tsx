@@ -1,5 +1,5 @@
 // Story mode (solo): sixteen opponents with a character of their own along one way, opened one after another, and one more who
-// comes when they are all beaten (D-193). Four difficulties, each with its own stars. The rules of a battle live in the engine
+// comes when they are all beaten (D-196). Four difficulties, each with its own stars. The rules of a battle live in the engine
 // (boss.ts); here are the screens: meet a boss, fight it at the normal table. The way and its tale: storypage.tsx.
 import type { OpenRules } from './howto.tsx';
 import { useEffect, useRef, useState } from 'react';
@@ -240,7 +240,7 @@ export function Meet({ boss, arriving, said, place, tale, level = 'medium', onLe
   arriving: 'long' | 'short' | null;
   /** The greeting it came with. */
   said?: string;
-  /** Where it sits (D-193), and what you find when you get there: told once. */
+  /** Where it sits (D-196), and what you find when you get there: told once. */
   place?: string; tale?: string;
   boss: Boss; level?: Difficulty; onLevel?: (d: Difficulty) => void; stars?: number; onFight: () => void; onBack: () => void;
   /** On the Road (D-157): how the run stands, instead of the choice of a difficulty, the words about life, and what the way back is called. */
@@ -305,7 +305,7 @@ function StoryBattle({ table: { id, state, from }, over, error, menu, onAction, 
   onAgain: () => void;
   /** After a win. `way`: it leads to the page of the way, like "All bosses". */
   next: { label: string; go: () => void; way?: boolean } | null;
-  /** After too many lost battles (D-195): one calm way out beside the usual buttons. */
+  /** After too many lost battles (D-198): one calm way out beside the usual buttons. */
   help: { text: string; label: string; go: () => void } | null;
   onList: () => void;
 } & Props) {
@@ -401,7 +401,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
   const plain = getPlayerView(game, YOU_ID);
   const seen = road ? road.see(plain) : plain;
-  // Nobody's points decide a fight (D-194), so the sums of the two sides aren't there; who belongs to whom is on the plates.
+  // Nobody's points decide a fight (D-197), so the sums of the two sides aren't there; who belongs to whom is on the plates.
   const full = { ...seen, teamScores: null, players: seen.players.map((p) => ({ ...p, team: null, name: cast[p.id] ?? p.name })) };
   // A battle ends when it is decided, whatever the card game would still do (more rounds, a coin toss for the points).
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: drawn ? full.duel : null, currentPlayer: null } : full;

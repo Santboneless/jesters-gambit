@@ -38,7 +38,7 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
     const ids = achieved(now, game);
     if (ids.length) tell(ids);
     const boss = record.battle?.stars && !record.battle.run && !before.current!.bosses.has(record.battle.boss) ? [record.battle.boss] : [];
-    // Two ways can lead to the same one (D-196): it is new only once.
+    // Two ways can lead to the same one (D-199): it is new only once.
     const had = coversFor(new Set(Object.keys(now.have).filter((id) => now.have[id] !== game)), before.current!.bosses);
     setNews({ ids, covers: coversFor(new Set(ids), new Set(boss)).filter((c) => !had.includes(c)) });
   }, [record?.id, view.you, view.phase, view.round, trick, view.history.length, record?.botRounds?.length, record?.battle?.stars]); // eslint-disable-line react-hooks/exhaustive-deps

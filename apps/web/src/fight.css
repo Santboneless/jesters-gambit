@@ -1,4 +1,4 @@
-/* Fights (D-194): only damage and your own score count. The plates of the others have no shield, the results are what both sides lost. */
+/* Fights (D-197): only damage and your own score count. The plates of the others have no shield, the results are what both sides lost. */
 
 /* ---- plates ---- */
 .table.game.fight .arena .seat:not(.me) { grid-template-columns: minmax(0, 1fr); }

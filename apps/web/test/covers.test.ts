@@ -1,4 +1,4 @@
-// Card backs, tablecloths, coins, plates and titles that are earned (D-133, D-197): when they are yours, what can be chosen, and what a choice that no longer counts gives.
+// Card backs, tablecloths, coins, plates and titles that are earned (D-133, D-200): when they are yours, what can be chosen, and what a choice that no longer counts gives.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACHIEVEMENTS, BOSSES } from '@wizard/game-engine';
@@ -37,7 +37,7 @@ test('older saves have at once what they prove: a won game, beaten bosses', () =
   assert.equal(earned().size, 0, 'nine lost battles are not a win');
 });
 
-test('what the achievements that left the list had opened stays open, and is not new a second time (D-196)', () => {
+test('what the achievements that left the list had opened stays open, and is not new a second time (D-199)', () => {
   achieve('daily', 'week', 'friends');
   assert.deepEqual([...earned()].sort(), ['days', 'night']);
   assert.equal(chooseCover('cloth', 'night'), 'night');

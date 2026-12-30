@@ -1,4 +1,4 @@
-// The tale of story mode (D-193): the words are in packages/game-engine/src/tale.ts and themes/*/tale.ts, the page in
+// The tale of story mode (D-196): the words are in packages/game-engine/src/tale.ts and themes/*/tale.ts, the page in
 // storypage.tsx. Here: which piece is still to be told, kept in this browser. Every piece is told once, at the moment it belongs
 // to; all of it can be read again ("The tale so far").
 import { TALE, bossById } from '@wizard/game-engine';

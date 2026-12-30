@@ -1,4 +1,4 @@
-// What a round did in a fight, for the story and for the Road (D-194): what the boss itself had to do with your blow, why it hurt
+// What a round did in a fight, for the story and for the Road (D-197): what the boss itself had to do with your blow, why it hurt
 // you, in a few plain words, and the history of the whole fight. The same words and numbers as in fightsum.ts and roadsum.ts.
 namespace JestersGambit.Desktop;
 using Engine;

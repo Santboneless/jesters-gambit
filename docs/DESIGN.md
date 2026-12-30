@@ -102,7 +102,7 @@ something; a fist that floats beside a head looks wrong. A limb that goes up in 
 
 ## Boss battles (`boss.tsx`, D-070)
 
-Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-193): all stops in play order, to the right, down and back to the
+Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): all stops in play order, to the right, down and back to the
 left (6 in a row, 3 on a phone held upright, 9 in C#), joined by a dotted path that turns red behind you. A stop shows the boss's
 card, its name, its place and the stars; beaten ones have a tick, those passed by a ribbon, those to come are card backs. Above it
 a panel says where you are: the piece of the tale that is due (letter by letter; the first press says all of it, the next goes on),
@@ -115,7 +115,7 @@ bubble comes out beside that seat (on phones: below the face). Both bars empty t
 number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
-**Only damage and your own score count** (D-194; `fightsum.ts` has the numbers and words, `fightresult.tsx` and `fight.css` what you see, `GameTable`'s `fight` switches it on, for the story and the Road alike; in C#
+**Only damage and your own score count** (D-197; `fightsum.ts` has the numbers and words, `fightresult.tsx` and `fight.css` what you see, `GameTable`'s `fight` switches it on, for the story and the Road alike; in C#
 `FightWords.cs` and `FightPages.cs`). The *plates* of the others have a name, bid, tricks, turn, dealer and markers, but no shield and no "+30"; they are narrower by that (`shield` in `useSeating`), and the cards are bigger for it. Your own plate
 keeps its shield. The boss's tag stands beside its bid. *After a round:* the ribbon with your bid, your tricks and your points; two big numbers, what the boss lost and what you lost; one line that says why it
 hurt you ("Grik kept a bid of 3: 50 points against you."); and what came to your blow, one item each, with the same words as on the table before. *At the end:* the stars, what is left, your best blow, the bids you
@@ -126,7 +126,7 @@ Pictures of any boss at any moment, with what is covered or cut: `node tools/loo
 **Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Sorcerer** (D-075):
 purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
 one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own.
-The cards of all beaten bosses circle in two rings that turn against each other (ten outside, the rest inside, D-193). With reduced
+The cards of all beaten bosses circle in two rings that turn against each other (ten outside, the rest inside, D-196). With reduced
 motion only his card and words are shown.
 
 **Rules at hand** (`ruletips.tsx`, D-076): chips with a pop-up below them, short points only. Hover opens, a click or tap pins,
@@ -353,7 +353,7 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
 2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
    from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). What the boss does to
-   the blow himself (his missed bid, his stone, his guests, his fury) comes last, from his face. In the story too (D-194); half of your partner's points fly there from their plate.
+   the blow himself (his missed bid, his stone, his guests, his fury) comes last, from his face. In the story too (D-197); half of your partner's points fly there from their plate.
 3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
 4. **Then the results**, the end of the fight, its music, or the coin.
 

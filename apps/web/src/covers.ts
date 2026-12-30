@@ -1,4 +1,4 @@
-// The card backs, tablecloths and the rest that a player earns (D-133, D-197; which there are and what for: coverlist.ts). Nothing is written down when one
+// The card backs, tablecloths and the rest that a player earns (D-133, D-200; which there are and what for: coverlist.ts). Nothing is written down when one
 // is earned: it is yours as long as the achievement (achieved.ts) or the beaten boss (story.ts) is there. So older saves
 // have at once what they earned before. Only your choice is kept, on this device; the server never hears of it.
 // The drawings: tools/pixel-art/covers.mjs. Loaded when somebody opens the theme page, or at the start if one was chosen.

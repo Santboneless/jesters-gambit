@@ -4,7 +4,7 @@
 //
 // Nothing here is counted up. What is kept is a set: this one is there, and which game brought it. Witness reads a table as it
 // stands and puts in what that proves, so looking twice can't add anything twice. Where a number is needed (bids in a row,
-// bosses beaten) it comes from what is kept anyway: the statistics, the story, the Road. All of them can be had alone (D-196).
+// bosses beaten) it comes from what is kept anyway: the statistics, the story, the Road. All of them can be had alone (D-199).
 using System.Text;
 using System.Text.Json;
 
@@ -12,7 +12,7 @@ namespace JestersGambit.Engine;
 
 /// <summary>`Group`: on their page they stand in four. `How`: what it takes; {boss} is the boss's name, which goes with the theme. `Hint`: hidden until you have it, and this is all that is said before. `Boss`: it is about this one of the story.</summary>
 public sealed record Achievement(string Id, string Group, string Name, string How, string? Hint, string? Boss);
-/// <summary>A card back, a tablecloth, a coin, a frame or a title, and the achievement or the beaten boss that earns it (coverlist.ts, D-133, D-197). `Was`: one that is no longer on the list; whoever has it keeps what it had opened.</summary>
+/// <summary>A card back, a tablecloth, a coin, a frame or a title, and the achievement or the beaten boss that earns it (coverlist.ts, D-133, D-200). `Was`: one that is no longer on the list; whoever has it keeps what it had opened.</summary>
 public sealed record Earnable(string Kind, string Id, string Name, string? Achievement, string? Boss, string? Was);
 /// <summary>Those that take more than one go: how much of it is done, and what is missing, by name.</summary>
 public sealed record Way(int Done, int Of, string[]? Left = null);
@@ -88,7 +88,7 @@ public sealed class Achieved {
     public bool Has(string id) => have.Any(h => h.Id == id);
     /// <summary>Which ones you have, in their order. `from`: only those that this game brought.</summary>
     public string[] Ids(string? from = null) => [.. All.Select(a => a.Id).Where(id => have.Any(h => h.Id == id && (from is null || h.Game == from)))];
-    /// <summary>The same with those that are no longer on the list (D-196), for whatever they have opened. `but`: without those of this game.</summary>
+    /// <summary>The same with those that are no longer on the list (D-199), for whatever they have opened. `but`: without those of this game.</summary>
     public string[] Ever(string? but = null) => [.. have.Where(h => but is null || h.Game != but).Select(h => h.Id)];
     /// <summary>Nobody has to know about it yet.</summary>
     public bool Hides(Achievement a) => a.Hint is not null && !Has(a.Id);

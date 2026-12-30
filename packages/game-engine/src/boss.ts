@@ -12,7 +12,7 @@ import type { BotLevel, Persona } from './bot.ts';
 import type { ActionResult, GameState, Modifiers, PlayerId, RoundResult } from './types.ts';
 import { ROAD_BOSSES } from './roadbosses.ts';
 
-/** Along the way of the story (D-193): first those who play plain cards, then one new rule after the other. */
+/** Along the way of the story (D-196): first those who play plain cards, then one new rule after the other. */
 export const BOSS_IDS = ['goblin', 'golem', 'giant', 'queen', 'witch', 'hydra', 'dragon', 'kraken', 'crusader', 'basilisk', 'sphinx', 'demon', 'king', 'siren', 'lich', 'jester', 'wizard'] as const;
 /** These five were on the Road first, and are a little different there (roadbosses.ts). */
 export const ROAD_BOSS_IDS = ['queen', 'golem', 'kraken', 'giant', 'siren'] as const;

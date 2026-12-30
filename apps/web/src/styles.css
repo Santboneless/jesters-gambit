@@ -929,7 +929,7 @@ button.cover[aria-disabled] .cover-picture { filter: grayscale(0.85) sepia(0.35)
 .cover-picture { display: block; line-height: 0; }
 .cover-picture .cardwrap { zoom: 0.3; }
 .cover-picture canvas { width: 104px; height: 70px; image-rendering: pixelated; border: 2px solid var(--ink); box-sizing: border-box; }
-/* A coin, a plate, or only the words of a title (D-197). */
+/* A coin, a plate, or only the words of a title (D-200). */
 .coins button.cover, .frames button.cover { grid-template-columns: 76px minmax(0, 1fr); }
 .coins .cover-picture canvas { width: 56px; height: 56px; margin-inline: 10px; border: 0; }
 .titles button.cover { grid-template-columns: minmax(0, 1fr); min-height: 48px; }
@@ -1231,7 +1231,7 @@ button.mod-more {
 }
 .arena .seat.me { background: #fff6dd; }
 .arena .seat.teamed { border-left: 8px solid var(--team); }
-/* The frame you have chosen for your own plate (D-197): metal in place of the ink, which goes around it. Whose turn it is still shows as before. */
+/* The frame you have chosen for your own plate (D-200): metal in place of the ink, which goes around it. Whose turn it is still shows as before. */
 :is(:root[data-frame] .arena .seat.me, .frame-sample[data-frame]) { border-color: var(--frame-light) var(--frame-dark) var(--frame-dark) var(--frame-light); }
 :root[data-frame] .arena .seat.me:not(.active) { box-shadow: 0 0 0 2px var(--ink), 0 6px 0 var(--ink); }
 .frame-sample[data-frame] { box-shadow: 0 0 0 2px var(--ink); }
@@ -1887,7 +1887,7 @@ button.boss-card { padding: 0; border: none; background: none; box-shadow: none;
   display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: var(--sp-2) var(--sp-4); align-items: center;
 }
 .life { position: relative; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 2px 8px; align-items: baseline; }
-.life-title { font-weight: 400; font-size: 0.8em; color: inherit; opacity: 0.85; } /* your title, where there is room (D-197) */
+.life-title { font-weight: 400; font-size: 0.8em; color: inherit; opacity: 0.85; } /* your title, where there is room (D-200) */
 @media (max-width: 1099px), (max-height: 560px) { .life-title { display: none; } }
 .life-name { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .life-num { font-size: 16px; color: var(--muted); }

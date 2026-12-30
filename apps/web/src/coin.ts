@@ -98,7 +98,7 @@ const THICK = 6;
 type Texture = Uint8ClampedArray; // COIN x COIN, RGBA
 let faces: Record<CoinSide, Texture> | null = null;
 let made: Metal | null = null;
-/** The gold of the picture, from dark to light. Another metal (D-197) takes its place, step by step. */
+/** The gold of the picture, from dark to light. Another metal (D-200) takes its place, step by step. */
 const GOLD: Metal = ['#5e3014', '#a3621b', '#dc9b2a', '#f8d050', '#fff2b0'];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
 function texture(px: string, metal: Metal): Texture {
