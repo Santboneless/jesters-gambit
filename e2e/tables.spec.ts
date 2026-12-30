@@ -3,12 +3,13 @@
 // node tools/look/tables.mts
 import { expect, test } from '@playwright/test';
 import type { Browser } from '@playwright/test';
-import type { GameState } from '@wizard/game-engine';
+import { extremeCurrentPlayer } from '@wizard/game-engine';
+import type { ExtremeState, GameState } from '@wizard/game-engine';
 import { faults } from './lies.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
-import { ends, installPretended, moments, newGame, settle, show } from './tables.ts';
+import { ends, fateMoments, installPretended, moments, newGame, settle, show } from './tables.ts';
 
 // When a test with the pretended server (tables.ts) fails, saving its trace never ends.
 test.use({ trace: 'off' });
@@ -154,4 +155,24 @@ test('stacked decks: the meter of the bids says how many still have to bid', asy
     await expect(page.locator('.bid-meter')).toHaveAttribute('title', / \(4 still to bid\)$/);
   }
   await page.context().close();
+});
+
+test('Sealed Fate online: whoever has lost their line is marked as offline, and it says so while everybody waits for them', async ({ browser }) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 844, height: 390 }]) {
+    const page = await open(browser, viewport, viewport.height < 500);
+    const { state } = fateMoments(4, 1).find((m) => m.name === '2-cards')! as { state: ExtremeState };
+    const late = extremeCurrentPlayer(state)!;
+    const { name } = state.players.find((p) => p.id === late)!;
+    const seat = page.locator(`.seat[data-seat="${late}"]`);
+    await show(page, state, { bots: false });
+    await expect(seat.locator('.xwon')).toHaveText(/^won \d$/);
+    const height = async () => (await page.locator('.action-main').boundingBox())!.height;
+    const before = [await height(), (await seat.boundingBox())!.height];
+    await show(page, state, { fresh: false, bots: false, away: [late] });
+    await expect(seat).toHaveClass(/ away /);
+    await expect(seat.locator('.xwon')).toHaveText('offline');
+    await expect(page.locator('.prompt h2')).toHaveText(`Waiting for ${name} (offline)…`);
+    expect([await height(), (await seat.boundingBox())!.height], 'nothing moves').toEqual(before);
+    await page.context().close();
+  }
 });

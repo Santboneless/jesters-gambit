@@ -134,11 +134,11 @@ export async function installPretended(page: Page): Promise<void> {
 }
 const isFate = (s: AnyState): s is ExtremeState => 'kind' in s;
 
-/** Shows this moment. `fresh`: the table is laid anew, as after a reload; without it the game goes on from what is there. */
-export async function show(page: Page, state: AnyState, { fresh = true, bots = true, you = YOU } = {}): Promise<void> {
+/** Shows this moment. `fresh`: the table is laid anew, as after a reload; without it the game goes on from what is there. `away`: these people have lost their line. */
+export async function show(page: Page, state: AnyState, { fresh = true, bots = true, you = YOU, away = [] as readonly string[] } = {}): Promise<void> {
   const room: ServerMessage = { t: 'room', room: {
     code: 'LOOK', status: 'inGame', settings: { ...DEFAULT_SETTINGS, game: isFate(state) ? 'extreme' : 'classic' },
-    players: state.players.map((p, i) => ({ id: p.id, name: p.name, connected: true, isHost: !i, bot: i && bots ? 'medium' : null, standIn: false, ready: true, nameTaken: false })),
+    players: state.players.map((p, i) => ({ id: p.id, name: p.name, connected: !away.includes(p.id), isHost: !i, bot: i && bots ? 'medium' : null, standIn: false, ready: true, nameTaken: false })),
   } };
   const game: ServerMessage = { t: 'game', view: isFate(state) ? getExtremeView(state, you) : getPlayerView(state, you), gameId: 'look', step: String(Math.random()), ...(state.phase === 'roundOver' ? { nextRoundInMs: 6000 } : {}) };
   await page.waitForFunction(() => '__push' in window); // the page has called its server
