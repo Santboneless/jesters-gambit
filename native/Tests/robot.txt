@@ -54,6 +54,7 @@ key esc
 key q
 wait 100
 key q
+forget
 # With a controller alone: free play, a line to type in that holds nobody, a round, the Menu.
 until story
 pad stick-right
@@ -119,6 +120,7 @@ pad bottom
 until yes
 pad bottom
 until story
+forget
 # Everything at once, six players.
 # A short game with one click, and back.
 click free
@@ -165,6 +167,7 @@ key esc
 key q
 wait 100
 key q
+forget
 # The fullest table there is: twelve players, everything on. The robot watches that all of it has its place.
 click free
 click bots+
@@ -190,6 +193,7 @@ shot 18d-twelve-coin
 key q
 wait 100
 key q
+forget
 # The longest words there are: three players, nineteen cards, a side bet and every line that can come with it.
 click free
 click more
@@ -219,6 +223,7 @@ shot 18e-many-numbers
 key q
 wait 100
 key q
+forget
 # Stacked decks: two cards lie before everybody, with six players and with twelve.
 click free
 click more
@@ -248,6 +253,7 @@ shot 18h-stacked-results
 key q
 wait 100
 key q
+forget
 click free
 click bots+
 click bots+
@@ -266,6 +272,7 @@ play 2
 key q
 wait 100
 key q
+forget
 # (back to three players)
 click free
 click bots-
@@ -339,6 +346,7 @@ shot 28-versus-skipped
 key q
 wait 100
 key q
+forget
 # All nine are beaten: the Sorcerer comes by himself, once.
 beaten
 click story
@@ -401,6 +409,7 @@ shot 40-daily-no-score
 key q
 wait 100
 key q
+forget
 # Sound: its panel, and off and on again.
 click sound
 wait 200
@@ -444,6 +453,7 @@ key esc
 key q
 wait 100
 key q
+forget
 # The other theme, chosen with the keyboard alone: its page, story, a boss, and a round against it.
 wait 500
 key down
@@ -574,6 +584,7 @@ shot 64-back
 key q
 wait 100
 key q
+forget
 until guide
 click guide
 wait 400
@@ -605,6 +616,7 @@ wait 100
 key q
 wait 100
 key q
+forget
 # The Road: which of the four, what there is to find, a first keepsake with the keyboard, the boss that enters, "Start over?", and how it stands on the solo page.
 seed 5
 until road
@@ -762,10 +774,12 @@ wait 2000
 key q
 wait 100
 key q
+forget
 # The weekly challenge: its odd rules before the first cards, begun with a side bet, left, and finished a week later. It counts once.
 key q
 wait 100
 key q
+forget
 date 2027-01-20
 until weekly
 wait 300
@@ -786,6 +800,7 @@ play 1
 key q
 wait 100
 key q
+forget
 date 2027-01-26
 until weekly
 wait 300
@@ -807,6 +822,7 @@ until bid:*
 key q
 wait 100
 key q
+forget
 until weekly
 # The Settings: every group, other keys for the scoreboard and the rules (whose key was the sound's), and a key nobody can have.
 until settings
@@ -914,6 +930,7 @@ click back
 # Sealed Fate, a game of its own: set up, the first prediction with a controller, a round, its rules, results and scoreboard.
 key q
 key q
+forget
 until sealed
 click sealed
 on SealedSetup
@@ -946,6 +963,7 @@ shot f-sealed-scoreboard
 key esc
 key q
 key q
+forget
 # The most players, with less motion, in the other theme, to the end, and again.
 until sealed
 click settings
@@ -980,6 +998,7 @@ key esc
 on SealedTable
 key q
 key q
+forget
 # Its two lessons, and its place in How to play.
 until sealed
 click sealed
@@ -1115,3 +1134,233 @@ wait 500
 shot w-first-game
 key q
 key q
+forget
+# Games against bots go on after the program was closed (KeptGames.cs). Free play with stacked decks, killed in the middle of a trick: back with a controller, to the end, and counted once.
+on Solo
+click free
+gone go-on
+click more
+click reset
+click mod:Stacked
+click mod:SideBets
+click rounds
+type 3
+key enter
+click done
+click bots-
+click bots-
+click bots-
+click start
+until bid:*
+key q
+wait 200
+shot k-leave
+click yes
+# (you haven't done anything there yet: a new one doesn't ask)
+click free
+wait 300
+click start
+wait 300
+on Table
+play 1
+click next
+until bid:*
+act
+until card:*
+act
+wait 700
+mark
+restart
+click play
+until free
+wait 300
+shot k-solo
+click free
+wait 400
+shot k-setup
+pad d-down
+pad bottom
+on Table
+same
+wait 300
+shot k-table
+play 1
+mark
+restart
+click play
+click free
+until go-on
+click go-on
+same
+wait 300
+shot k-results
+mark
+play
+wait 2500
+once
+restart
+once
+click play
+click free
+wait 300
+gone go-on
+# (closed at the results it was counted, and isn't there any more)
+click start
+until bid:*
+act
+wait 300
+key q
+key q
+# Another one asks first. With the keyboard: Enter keeps the old one, and so does Esc.
+click free
+wait 300
+click start
+wait 300
+key left
+key right
+shot k-question
+key enter
+wait 300
+on FreePlay
+click start
+wait 300
+key esc
+wait 300
+on FreePlay
+click start
+wait 300
+key left
+key left
+key enter
+wait 300
+on Table
+mark
+restart
+click play
+click free
+click go-on
+same
+key q
+key q
+forget
+# A battle, killed at its results: from the list and from the page of its boss, at its own difficulty. A new one asks, and it is no loss.
+click story
+click at:Hard
+click boss:goblin
+until fight
+click fight
+until menu
+play 1
+wait 1500
+mark
+restart
+click play
+until story
+wait 300
+click story
+wait 300
+click at:Easy
+shot k-story
+click go-on
+wait 200
+on Table
+same
+shot k-battle
+click next
+until bid:*
+act
+wait 1500
+key q
+key q
+click story
+click boss:goblin
+until go-on
+wait 1200
+shot k-boss
+click fight
+wait 300
+shot k-battle-question
+key enter
+wait 200
+on Meet
+click go-on
+wait 200
+play
+wait 2500
+restart
+click play
+click story
+wait 300
+gone go-on
+click boss:goblin
+until fight
+gone go-on
+click back
+key esc
+# Sealed Fate, killed while you choose a seal or play, and at the results of a round.
+click sealed
+gone go-on
+click start
+until menu
+act
+wait 4000
+act
+wait 4000
+act
+wait 4000
+act
+wait 4000
+act
+wait 700
+mark
+restart
+click play
+click sealed
+wait 300
+shot k-sealed-setup
+key enter
+key enter
+on SealedTable
+same
+wait 300
+shot k-sealed
+play 1
+mark
+restart
+click play
+click sealed
+click start
+wait 300
+shot k-sealed-question
+click no
+click go-on
+same
+wait 300
+shot k-sealed-results
+play
+restart
+click play
+click sealed
+wait 300
+gone go-on
+key esc
+# A save that is damaged is not offered, and the program starts as always.
+save native-free {"id":"x","from":{},"moves":"b1","table":1,"rules":2,"sum":3}
+save native-battle [[[[
+save native-sealed 0
+restart
+click play
+until story
+click free
+wait 300
+gone go-on
+key esc
+click story
+wait 300
+gone go-on
+key esc
+click sealed
+wait 300
+gone go-on
+key esc
+forget

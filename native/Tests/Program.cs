@@ -9,7 +9,7 @@ using JestersGambit.Tests;
 if (args is ["--online", var origin]) return await OnlineTests.Play(origin) ? 0 : 1;
 if (args is ["--ranked", var there]) return await OnlineTests.PlayRanked(there) ? 0 : 1;
 int failed = 0;
-foreach (var (name, run) in RuleTests.All.Concat(LessonTests.All).Concat(DailyTests.All).Concat(WeeklyTests.All).Concat(StatsTests.All).Concat(HonoursTests.All).Concat(SealedTests.All).Concat(ShowcaseTests.All).Concat(OnlineTests.All)) {
+foreach (var (name, run) in RuleTests.All.Concat(LessonTests.All).Concat(DailyTests.All).Concat(WeeklyTests.All).Concat(StatsTests.All).Concat(HonoursTests.All).Concat(SealedTests.All).Concat(ShowcaseTests.All).Concat(OnlineTests.All).Concat(KeptTests.All)) {
     try { run(); Console.WriteLine($"ok    {name}"); } catch (Exception e) { failed++; Console.WriteLine($"WRONG {name}: {e.Message}"); }
 }
 if (args.Length > 0) {

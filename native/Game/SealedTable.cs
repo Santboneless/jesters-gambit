@@ -50,13 +50,15 @@ public sealed partial class SealedTable : IScreen {
     /// <summary>For the test robot: the big parts of this picture. Each has its own place, and they all lie in the window.</summary>
     public readonly List<(string Id, Box B)> Parts = [];
 
-    /// <summary>`again`: starts the same game afresh.</summary>
-    public SealedTable(App app, SealedGame game, Action again, ICoach<SealedTable, SealedMove>? tutor = null) {
+    /// <summary>`again`: starts the same game afresh. `kept`: it goes on after the program was closed.</summary>
+    public SealedTable(App app, SealedGame game, Action again, ICoach<SealedTable, SealedMove>? tutor = null, Kept<SealedGame, SealedMove>? kept = null) {
         (this.app, d, ui, this.again, this.tutor) = (app, app.Draw, app.Ui, again, tutor);
+        (this.kept, unsaved, this.game) = (kept, kept is not null, kept?.Id ?? Counter.New());
         me = Array.FindIndex(game.Players, p => p.Id == Battle.You);
         pointsWere = new int[game.Seats];
         Take(game);
         if (tutor is Watch { Fresh: false }) roundAt = -1e9; // it goes on from the middle
+        if (kept is { Fresh: false }) Rest();
     }
     /// <summary>What you see of the game.</summary>
     public SealedView View => v;
@@ -140,7 +142,7 @@ public sealed partial class SealedTable : IScreen {
         if (Paused) { botAt += ms; return; }
         if (tutor is not null) { HoldTrick(); tutor.Update(this, ms); return; } // the lesson says who plays what
         if (v.Turn is not { } seat || seat == me) return;
-        if (thinking is null) { var its = new SealedView(g, seat); thinking = Task.Run(() => SealedBot.Choose(its, Random.Shared.NextDouble)); }
+        if (thinking is null) { var (its, game) = (new SealedView(g, seat), kept); thinking = Task.Run(() => game is not null ? game.Bot() : SealedBot.Choose(its, Random.Shared.NextDouble)); }
         if (now >= botAt && thinking.IsCompleted) Do(seat, thinking.Result!);
     }
     public bool Paused => menu != Menu.None || pinned;
@@ -156,6 +158,7 @@ public sealed partial class SealedTable : IScreen {
     public void Do(int seat, SealedMove m) {
         SealedGame next;
         try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
+        Further(seat, m);
         if (m is SealedMove.Play p) Throw(seat, p.Card);
         if (seat == me) sentAt = now;
         Take(next);
@@ -193,7 +196,10 @@ public sealed partial class SealedTable : IScreen {
         // The words need room for a sentence, the pool and the turn wheel. In a lesson the Jester's words have a row of their own; with narrower plates the cards are much bigger there.
         l = tutor is null ? Layout.For(v.Seats, d.W, d.H, false, v.Seats > 4 ? 236 : 256, PlateH, 162) : Layout.For(v.Seats, d.W, d.H - CoachRoom, false, 200, PlateH, 40, 112);
         Bots(ms);
-        if (tutor is null) Honour(); // a lesson counts for nothing
+        using (app.Save.Together()) {
+            if (tutor is null) Honour(); // a lesson counts for nothing
+            Keep();
+        }
         if (done is not null && now >= done.GoneAt && trick.Count > 0) { trick.Clear(); best = null; }
         flights.RemoveAll(f => now > f.At + FlyMs);
         moves.Clear();

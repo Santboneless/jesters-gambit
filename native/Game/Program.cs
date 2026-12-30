@@ -205,6 +205,7 @@ public sealed unsafe class App {
     }
     public void Go(IScreen next) {
         Uncover();
+        question = null;
         if (next is Title or Solo) Entrance.Leave();
         changedAt = Ui.Now;
         Ui.Reset();
@@ -319,13 +320,16 @@ public sealed unsafe class App {
     /// <summary>A question before something is lost.</summary>
     public void Ask(string title, string text, string yes, Cmd key, Action go, Action no, string stay = "Keep playing") => Ask(title, text, yes, Shortcut.Cap(key), () => Ui.Pressed(key), go, no, stay);
     public void Ask(string title, string text, string yes, char key, Action go, Action no, string stay = "Keep playing") => Ask(title, text, yes, Shortcut.Cap(key), () => Ui.Pressed(key), go, no, stay);
-    void Ask(string title, string text, string yes, string cap, Func<bool> pressed, Action go, Action no, string stay) {
+    /// <summary>The same over whatever is shown, before a new game takes the place of an old one. The keyboard starts at the answer that loses nothing.</summary>
+    public void Question(string title, string text, string yes, Action go, string stay) => question = () => Ask(title, text, yes, "", () => false, go, () => question = null, stay, "no");
+    Action? question;
+    void Ask(string title, string text, string yes, string cap, Func<bool> pressed, Action go, Action no, string stay, string first = "yes") {
         var b = Ui.Panel(560, 178 + Draw.Height(text, 20, 500), title);
         Draw.Para(text, b.X, b.Y + 6, b.W, 20, Ink, 1.2f, .5f);
         float w = Ui.Wide(yes) + 34;
-        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, Desktop.Look.Gold, key: cap) || pressed()) { no(); Then(go); }
-        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, 170, 44), stay) || Ui.Shut()) no();
-        Ui.First("yes");
+        if (Ui.Button("yes", new(b.Cx - w - 8, b.B - 40, w, 44), yes, first == "yes" ? Desktop.Look.Gold : Desktop.Look.Wood, key: cap) || pressed()) { no(); Then(go); }
+        if (Ui.Button("no", new(b.Cx + 8, b.B - 40, Math.Max(170, Ui.Wide(stay)), 44), stay, first == "no" ? Desktop.Look.Gold : Desktop.Look.Wood) || Ui.Shut()) no();
+        Ui.First(first);
     }
     /// <summary>All the shortcuts. A lesson has no scoreboard, and is left without a question.</summary>
     /// <summary>Without `again` it can't be started again. What has no key isn't there.</summary>
@@ -404,6 +408,7 @@ public sealed unsafe class App {
         screen.Frame(ms);
         Cover?.Show();
         if (Cover is null) Secrets.Show(this);
+        if (question is { } asks) using (Ui.Layer(3)) asks(); // also over the buttons of an example
         Honours.Notes(this, Cover is null && screen is not Title && screen is not (Table { Rests: false } or SealedTable { Rests: false }), (screen as Table)?.Parts ?? (screen as SealedTable)?.Parts);
         Net.Banner();
         SoundPanel();
@@ -490,7 +495,7 @@ public sealed unsafe class App {
 
     /// <summary>
     /// Plays by itself for the tests, with a clock of its own (60 pictures to a second, however long they take):
-    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…; part:NAME is a big part of the table) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · watch ID [mine] (opens an example) · see [NAME] (lets it play to its end, with pictures) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
+    ///   real [off] (time runs as on a clock: with a server) · clip N (so many letters on the clipboard) · quick MS (the last pictures took no longer) · rules MODES (those the server has) · agree (the room shows the server's rules) · wrong TEXT (something went wrong online) · act (waits for your turn, and makes your move) · walk [NAME] (the rest of a run on the Road, with pictures) · show CARD MS (a card, so long after its blow) · click ID · key NAME · wait MS · until ID (or ID|ID|…; part:NAME is a big part of the table) · on PAGE (the name of its class) · shot NAME · record [NAME] (mixes the sound, and writes it down) · pad BUTTON [down|up] (a controller) · unplug · play ROUNDS · known / newcomer (whether somebody has met the Jester) · lesson ID (starts it) · learn [NAME] (does what the Jester asks to the end of the lesson; a picture whenever he has spoken) · watch ID [mine] (opens an example) · see [NAME] (lets it play to its end, with pictures) · roll N (the mouse wheel) · seed N · date YYYY-MM-DD · save ENTRY VALUE (into the save file) · saved ENTRY VALUE (is it there like this?) · bound ACTION KEY (has it this key?) · copied TEXT (what was copied begins like this) · restart (the program as it is killed and started again, with what is in the save file) · forget (no game waits any more) · mark, and later: same (the table still stands like that) or once (one more game was counted) · gone ID (it isn't there) · size W H · tap (a click in the middle of the window) · beaten (all nine bosses, for the Sorcerer) · say TEXT
     /// In every picture it looks whether something can't be pressed because it lies outside of the window or under something else, and whether the big parts of the table lie on each other. Then it says WRONG, and ends with 1.
     /// </summary>
     sealed class Robot(App app) {
@@ -561,6 +566,17 @@ public sealed unsafe class App {
             if (how != "up") { if (axis >= 0) Tell(0x650, axis, to); else Tell(0x651, button, 1); Step(3); }
             if (how != "down") { if (axis >= 0) Tell(0x650, axis, 0); else Tell(0x652, button, 0); Step(3); }
         }
+        /// <summary>What lies on the table, and how many games were counted.</summary>
+        string marked = "";
+        long games;
+        long Games => Stats.Read(app.Save[Counter.Key]).All.Games;
+        string Stands() {
+            static string All<T>(IEnumerable<T> list) => string.Join(' ', list);
+            if (app.screen is SealedTable { View: var v }) return $"{v.Phase}, round {v.Round}, turn {v.Turn}, hand {All(v.Hand)}, {All(v.HandCounts)} cards, table {All(v.Table)}, seals {All(v.Seals.Select(s => $"{string.Join('.', s.Colours)}+{s.White}+{s.Black}"))}, won {All(v.Won)}, points {All(v.Points)}";
+            var t = (Table)app.screen;
+            var g = t.Game;
+            return $"{All(g.Players)}, {g.Phase}, round {g.Round}, turn {g.Turn}, hands {string.Join(" / ", g.Hands.Select(All))}, table {All(g.Table)}, bids {string.Join(',', g.Bids)}, won {All(g.Won)}, points {All(g.Scores)}{(t.Foe is { } f ? $", life {f.Lives}" : "")}";
+        }
         Box? Find(string id) => id.Contains('|') ? id.Split('|').Select(Find).FirstOrDefault(b => b is not null) : id.StartsWith("part:", StringComparison.Ordinal) ? (app.screen as Table)?.Parts.Where(p => p.Id == id[5..]).Select(p => (Box?)p.B).FirstOrDefault() : app.Ui.Things.Where(t => t.Id == id || (id.EndsWith('*') && t.Id.StartsWith(id[..^1], StringComparison.Ordinal))).Select(t => (Box?)t.B).FirstOrDefault();
         void Click(Box b) {
             app.Ui.MouseMove((int)(b.Cx * app.Draw.K), (int)(b.Cy * app.Draw.K));
@@ -586,8 +602,18 @@ public sealed unsafe class App {
                     case "key": app.Ui.KeyDown(what switch { "left" => Key.Left, "right" => Key.Right, "up" => Key.Up, "down" => Key.Down, "enter" => Key.Enter, "space" => Key.Space, "esc" => Key.Esc, "back" => Key.Back, "pagedown" => Key.PageDown, "home" => Key.Home, "end" => Key.End, "tab" => Key.Next, _ => Shortcut.Named(what) is > 0 and var named ? named : what[0] }); Step(3); break;
                     case "roll": app.Ui.Roll(-float.Parse(what, System.Globalization.CultureInfo.InvariantCulture)); Step(30); break;
                     case "real": real = what != "off"; break;
+                    case "act" when app.screen is SealedTable fate:
+                        while (fate.View.Turn is { } turn && turn != fate.View.You) Step();
+                        for (var (was, i) = (Stands(), 0); i < 300 && Stands() == was; i++) Act(Level.Hard, i);
+                        break;
                     case "act": while (app.screen is Table at && at.Game.Turn != at.Me) Step(); for (int i = 0; i < 300 && app.screen is Table my && my.Game.Turn == my.Me; i++) Act(Level.Hard, i); break;
                     case "known": app.Save.MeetJester(); break;
+                    case "restart": app.Save.Reopen(); KeptGames.Anew(); app.Go(new Title(app)); break;
+                    case "mark": (marked, games) = (Stands(), Games); break;
+                    case "same": if (Stands() is var stands && stands != marked) throw new InvalidOperationException($"the table is another one:\n{marked}\n{stands}"); break;
+                    case "once": if (Games != games + 1) throw new InvalidOperationException($"{Games - games} games were counted since then"); break;
+                    case "gone": if (Find(what) is not null) throw new InvalidOperationException($"\"{what}\" is still there"); break;
+                    case "forget": foreach (var key in (string[])[FreeGame.Store, StoryBattle.Store, SealedFate.Store]) app.Save[key] = null; break;
                     case "newcomer": app.Save.Forget(); app.Go(new Title(app)); break;
                     case "lesson": Tutor.Start(app, what, () => app.Go(new Guide(app, app.Home, (SealedLessons.ById(what) is null ? Lessons.ById(what).Mode : SealedSetup.Chapter) ?? "start"))); Step(); break;
                     case "learn": Learn(what); break;

@@ -12,7 +12,9 @@ public sealed class Counter(App app, Opponents against, string? known = null) {
     public int[] BotRounds = [];
     // Not the seed: the same cards can be played more than once.
     public string Id => id;
-    readonly string id = known ?? $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
+    readonly string id = known ?? New();
+    /// <summary>A name for a game that nobody has played.</summary>
+    public static string New() => $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
     int rounds;
     bool? ended;
     /// <summary>`won`: null until the game is over.</summary>
