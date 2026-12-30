@@ -1,0 +1,116 @@
+// The table on phones lying on their side, where there is hardly any room (TEST-31): what you need for your bid, the others' bids and
+// with half-blind the cards that only you can see, isn't covered by the question. For more modes, windows and moments:
+// node tools/look/tables.mts
+import { expect, test } from '@playwright/test';
+import type { Browser } from '@playwright/test';
+import { faults } from './lies.ts';
+import { startServer } from './server.ts';
+import type { TestServer } from './server.ts';
+import { SKIP, installSpeed } from './speed.ts';
+import { installPretended, moments, newGame, settle, show } from './tables.ts';
+
+// When a test with the pretended server (tables.ts) fails, saving its trace never ends.
+test.use({ trace: 'off' });
+
+let server: TestServer;
+test.beforeEach(async ({}, info) => {
+  server = await startServer(Number(process.env['E2E_PORT'] ?? 3199) + info.workerIndex);
+});
+test.afterEach(() => server.stop());
+
+async function open(browser: Browser, viewport: { width: number; height: number }, touch = true) {
+  const ctx = await browser.newContext({ viewport, hasTouch: touch, isMobile: touch, reducedMotion: 'reduce' });
+  await ctx.addInitScript(() => {
+    localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0.7, music: false, musicVolume: 0.6 }));
+    localStorage.setItem('jg-met-jester', '1');
+    sessionStorage.setItem('jg-entered', '1');
+  });
+  const page = await ctx.newPage();
+  await installPretended(page);
+  await installSpeed(page, SKIP);
+  await page.goto(server.url);
+  return page;
+}
+const MODES = { 'side bets': { sideBets: true }, 'half-blind': { halfBlind: true }, both: { halfBlind: true, sideBets: true } };
+
+for (const viewport of [{ width: 844, height: 390 }, { width: 667, height: 331 }]) {
+  test(`a bid at ${viewport.width} × ${viewport.height}: the question covers neither the others' bids nor their small cards`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const page = await open(browser, viewport);
+    for (const [mode, modifiers] of Object.entries(MODES)) for (const players of [4, 5, 6]) for (const round of [4, 8]) {
+      const { state } = moments(newGame(players, { modifiers }), round).find((m) => m.name === 'bid')!;
+      await show(page, state);
+      const check = async (when: string) => {
+        // Your own plate only says that you are bidding.
+        const own = (await page.locator('.seat.me').boundingBox())!;
+        const mine = (at: string) => { const [x, y] = at.split(' ')[0]!.split(',').map(Number) as [number, number]; return x >= own.x && x < own.x + own.width && y >= own.y - 1 && y < own.y + own.height; };
+        const wrong = (await faults(page)).filter((f) => f.kind !== 'small' && f.kind !== 'short' && !mine(f.at) && (/^\.pips|\.mcard/.test(f.what) || f.kind === 'outside'));
+        expect(wrong, `${mode}, ${players} players, round ${round}, ${when}`).toEqual([]);
+      };
+      await check('at first');
+      if (!('sideBets' in modifiers)) continue;
+      await page.locator('.side-bet .sb-btn').nth(1).click();
+      await settle(page);
+      await check('with somebody chosen');
+    }
+    await page.context().close();
+  });
+
+  test(`the highest questions at ${viewport.width} × ${viewport.height} end at the top bar, and every button in them can be reached`, async ({ browser }) => {
+    test.setTimeout(90_000);
+    const page = await open(browser, viewport);
+    for (const [name, modifiers] of [['bid', { halfBlind: true, sideBets: true }], ['sword', { doubleEdge: true }]] as const) for (const players of [3, 4, 6]) {
+      const game = newGame(players, { modifiers });
+      const { state } = moments(game, game.config.rounds).find((m) => m.name === name)!;
+      await show(page, state);
+      await page.locator('.side-bet .sb-btn, .de-panel .sb-btn:enabled').nth(name === 'bid' ? 1 : 0).click();
+      await settle(page);
+      const where = `${name}, ${players} players`;
+      const bar = await page.locator('.topbar').evaluate((e) => Math.max(...[...e.children].map((c) => c.getBoundingClientRect().bottom)));
+      expect((await page.locator('.action-main').boundingBox())!.y, where).toBeGreaterThanOrEqual(bar - 3);
+      for (const b of await page.locator('.prompt button').filter({ visible: true }).all()) {
+        await b.scrollIntoViewIfNeeded();
+        expect(await b.evaluate((e) => {
+          const r = e.getBoundingClientRect();
+          const top = document.elementFromPoint(r.left + r.width / 2, r.top + r.height / 2);
+          return r.top >= 0 && r.bottom <= innerHeight && (e.contains(top) || !!top?.closest('.bids-wait'));
+        }), `${where}: ${await b.textContent()}`).toBe(true);
+      }
+    }
+    await page.context().close();
+  });
+}
+
+test('667 × 331: choosing one of six trumps covers neither the menu nor the others, and long names no card on the table', async ({ browser }) => {
+  const page = await open(browser, { width: 667, height: 331 });
+  const covered = async (what: RegExp) => (await faults(page)).filter((f) => f.kind === 'covered' && what.test(f.what) && /action-main|suit-btn/.test(f.by));
+  let game = newGame(5, { trumpRule: 'standard', extraSuits: ['white', 'black'], firstDealer: 0 });
+  for (let seed = 1; game.phase !== 'chooseTrump'; seed++) game = newGame(5, { trumpRule: 'standard', extraSuits: ['white', 'black'], firstDealer: 0, seed });
+  await show(page, game);
+  await expect(page.locator('.suit-btn')).toHaveCount(6);
+  expect((await covered(/^\.topbar|^\.pips/)).filter((f) => f.much > 0.1)).toEqual([]);
+  await page.locator('.topbar button').filter({ hasText: 'Menu' }).click({ trial: true, timeout: 5000 });
+  for (const players of [5, 9]) for (const { name, state } of moments(newGame(players), 4)) {
+    if (!name.includes('cards')) continue;
+    await show(page, state);
+    expect(await covered(/^\.trick figure/), `${players} players, ${name}`).toEqual([]);
+  }
+  await page.context().close();
+});
+
+test('nothing moves or changes its size during a round (D-085): eight plates in a large window, from the first bid to the last trick', async ({ browser }) => {
+  const page = await open(browser, { width: 1920, height: 950 }, false);
+  let first: [string, number[]][] | null = null;
+  for (const { name, state } of moments(newGame(8), 4)) {
+    if (name === 'results') continue; // they lie over it
+    await show(page, state, { fresh: !first });
+    const now = await page.locator('.arena, .hand, .seat').evaluateAll((all) => all.map((e): [string, number[]] => {
+      const r = e.getBoundingClientRect();
+      return [`${e.classList[0]} ${e.classList.contains('seat') ? e.querySelector('.seat-name-text')!.textContent : ''}`, [r.x, r.y, r.width, r.height]];
+    }));
+    first ??= now;
+    expect(now.map(([who]) => who)).toEqual(first.map(([who]) => who));
+    now.forEach(([who, at], i) => at.forEach((v, k) => expect(Math.abs(v - first![i]![1][k]!), `${name}: ${who}, ${['x', 'y', 'width', 'height'][k]}`).toBeLessThanOrEqual(1)));
+  }
+  await page.context().close();
+});
