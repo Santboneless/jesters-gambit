@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 import { ACHIEVEMENTS, achieved, isHidden, wayTo } from '@wizard/game-engine';
 import type { Achievement } from '@wizard/game-engine';
-import { loadAchieved, past, tell, untold } from './achieved.ts';
+import { loadAchieved, onFound, past, tell, untold } from './achieved.ts';
 import { NewTag } from './modesign.tsx';
 import { Sprite, mix } from './art/Pixel.tsx';
 import { PALETTE } from './art/data.ts';
@@ -25,7 +25,9 @@ const TICK: Grid = ['.......KK', '......KGK', 'KK...KGK.', 'KGK.KGK..', '.KGKGK.
 
 export function AchievementsPage({ onBack }: { onBack: () => void }) {
   useLongPage(onBack);
-  const [[mine, before]] = useState(() => { const p = past(); return [loadAchieved(p), p] as const; });
+  const look = () => { const p = past(); return [loadAchieved(p), p] as const; };
+  const [[mine, before], setSeen] = useState(look);
+  useEffect(() => onFound(() => setSeen(look())), []); // eslint-disable-line react-hooks/exhaustive-deps
   const have = new Set(achieved(mine));
   /** From a game that you left: nobody has told you yet. */
   const [fresh] = useState(() => new Set(untold()));

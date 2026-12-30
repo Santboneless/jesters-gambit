@@ -33,7 +33,7 @@ const NINE = BOSSES.filter((b) => !b.secret);
 const LAST = BOSSES.find((b) => b.secret)!;
 
 type Text = { id: string; name: string; /** What it takes. */ how: string; /** Hidden until you have it: all that is said before. */ hint?: string };
-/** In the order they are shown: a game, the bids, the tricks, the modes, the story, the daily deal, friends. */
+/** In the order they are shown: a game, the bids, the tricks, the modes, the story, the daily deal, friends, the easter eggs. */
 export const ACHIEVEMENTS = [
   { id: 'start', name: "Well, it's a start", how: 'Finish your first game.' },
   { id: 'win', name: 'The crown fits', how: 'Win a game.' },
@@ -52,6 +52,9 @@ export const ACHIEVEMENTS = [
   { id: 'served', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.' },
   { id: 'jester', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', hint: 'Too many hats, too little trick.' },
+  { id: 'fools', name: 'Court of fools', how: 'Sit at the table when 3 Jesters or more meet in one trick.', hint: 'Somebody has invited too many of them.' },
+  { id: 'giant', name: 'Giant killer', how: 'Win a trick with a 1 while a 13 lies in it.', hint: 'The smallest is not afraid of the biggest.' },
+  { id: 'wedding', name: 'Royal wedding', how: 'See the 11 and the 12 of the same colour in one trick.', hint: 'Two of the same colour, and they are made for each other.' },
   { id: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode, in free play, online or in the weekly challenge.' },
   { id: 'sealed', name: 'Signed and sealed', how: 'In Sealed Fate, take 3 seals or more, and end the round without a single one, not even a black one.' },
   { id: 'boss', name: 'No hard feelings', how: 'Beat a boss of story mode.' },
@@ -68,9 +71,19 @@ export const ACHIEVEMENTS = [
   { id: 'odd', name: 'Odd one out', how: 'Win a weekly challenge.' },
   { id: 'friends', name: 'Real people', how: 'Finish an online game with other people.' },
   { id: 'rival', name: 'Still friends?', how: 'Win an online game against other people.' },
+  // Easter eggs (D-195): no game brings them, they are found on the pages (`find`).
+  { id: 'tickled', name: 'That tickles!', how: 'Tap the big name of the game until somebody comes out.', hint: 'The name of the game is ticklish.' },
+  { id: 'knock', name: 'Nobody home', how: 'Knock three times on the castle wall beside a page.', hint: 'There is somebody behind the castle wall. Be polite.' },
+  { id: 'magic', name: 'The magic word', how: 'Give the magic word as your name: abracadabra.', hint: 'The game asks who you are. Say what a magician says.' },
+  { id: 'poke', name: 'Curiosity wins', how: 'Poke a secret until it gives up.', hint: 'Do not touch this one. Really.' },
 ] as const satisfies readonly Text[];
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id'];
 export type Achievement = Text & { id: AchievementId };
+/** Easter eggs on the pages (D-195). */
+export const FOUND = ['tickled', 'knock', 'magic', 'poke'] as const satisfies readonly AchievementId[];
+export type FoundId = (typeof FOUND)[number];
+/** What has to be typed as a name for `magic`. */
+export const MAGIC_WORD = 'abracadabra';
 
 // ---- what is kept -----------------------------------------------------------------------------
 export type Achieved = {
@@ -143,6 +156,8 @@ export function proven(past: Past): AchievementId[] {
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => is[id]);
 }
+/** An easter egg was found on a page: no game brought it. The same object if it was there before. */
+export const find = (a: Achieved, id: FoundId): Achieved => put(a, [id], '');
 export const catchUp = (a: Achieved, past: Past): Achieved => put(a, proven(past), '');
 
 // ---- a table ----------------------------------------------------------------------------------
@@ -214,6 +229,10 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
       add('served', card?.kind === 'wizard' && wizards >= 2);
       add('jester', card?.kind === 'jester');
       add('hats', wizards >= 3);
+      const has = (rank: number, suit?: string) => trick.cards.some(({ card: c }) => c.kind === 'number' && c.rank === rank && (!suit || c.suit === suit));
+      add('fools', trick.cards.filter((p) => p.card.kind === 'jester').length >= 3);
+      add('giant', card?.kind === 'number' && card.rank === 1 && has(13));
+      add('wedding', trick.cards.some(({ card: c }) => c.kind === 'number' && c.rank === 12 && has(11, c.suit)));
       // The round is over, so this was its last trick.
       add('last', !!end && !end.chaos && trick.winner === you && met(end, you) && cardsOf(end, perTrick) >= 5);
     }

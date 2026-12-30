@@ -2,7 +2,7 @@
 // on the solo page, and setting up a game, where nothing moves whatever is changed. (The keys themselves: apps/web/test/keymap.test.ts.)
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
-import { LESSONS, MODE_LESSONS, TRICK_LESSONS } from '@wizard/game-engine';
+import { ACHIEVEMENTS, LESSONS, MODE_LESSONS, TRICK_LESSONS } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
@@ -53,8 +53,8 @@ test('achievements and statistics are two pages, each with its own button on the
   const page = await openPage(browser);
   await button(page, 'Achievements').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Achievements');
-  await expect(page.locator('.achievements li[data-id]')).toHaveCount(33);
-  await expect(page.getByText('0 of 33')).toBeVisible();
+  await expect(page.locator('.achievements li[data-id]')).toHaveCount(ACHIEVEMENTS.length);
+  await expect(page.getByText(`0 of ${ACHIEVEMENTS.length}`)).toBeVisible();
   await button(page, 'Back').click();
   await button(page, 'Statistics').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Statistics');

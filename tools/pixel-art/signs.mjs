@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { kit, svg } from './kit.mjs';
 
 const N = 18;
-const { each, el, re, po, ln, less, Art } = kit(N);
+const { each, el, re, po, ln, less, both, Art } = kit(N);
 
 const hat = (a, x, y, s, mat) => { // a Sorcerer's hat with its brim at (x, y)
   a.p(po([x - 3.4 * s, y], [x - 1.2 * s, y - 6 * s], [x + 2.2 * s, y - 9 * s], [x + 1.6 * s, y - 5.5 * s], [x + 3.4 * s, y]), mat);
@@ -53,6 +53,18 @@ const SIGNS = {
   served: (a) => { a.p(less(el(9, 13, 7, 8.6), re(0, 13, 18, 18)), 'gold'); a.p(re(1, 13, 17, 16), 'brown', { dark: 1 }); a.p(re(8, 2, 10, 4), 'gold', { dark: 0, light: 0 }); a.p(el(9, 2, 1.8, 1), 'gold', { dark: 0, light: 0 }); a.f(ln(1.2, [4.6, 10], [6.6, 7]), 'W'); },
   jester: (a) => { a.p(po([3, 12], [5, 5], [2, 4.4], [5.4, 2.2], [9.4, 5.4], [9.4, 12]), 'purple', { dark: 1 }); a.p(po([15, 12], [13, 5], [16, 4.4], [12.6, 2.2], [8.6, 5.4], [8.6, 12]), 'gold', { dark: 1 }); a.p(re(3, 12, 15, 15), 'red', { dark: 1 }); a.p(el(1.9, 5.6, 1.4, 1.4), 'gold', { dark: 0 }); a.p(el(16.1, 5.6, 1.4, 1.4), 'gold', { dark: 0 }); a.t(5, 13, 'F..F..F'); },
   hats: (a) => { hat(a, 13, 8.6, 0.72, 'teal'); hat(a, 5, 8.6, 0.72, 'red'); hat(a, 9, 15.4, 0.95, 'purple'); a.t(8, 11, 'F'); },
+  fools: (a) => { // three bells from three caps
+    for (const [x, y, mat] of [[4.5, 5.5, 'purple'], [13.5, 5.5, 'red'], [9, 12.5, 'gold']]) { a.p(re(x - 1, y - 4.5, x + 1, y - 2), 'gold', { dark: 0, light: 0 }); a.p(el(x, y, 3.4, 3.2), mat, { dark: 1 }); a.f(re(x - 2, y + 0.5, x + 2, y + 1.5), 'K'); a.f(re(x - 0.5, y + 1.5, x + 0.5, y + 2.5), 'K'); }
+  },
+  giant: (a) => { // a sling, and the stone in it
+    a.p(ln(2.4, [9, 17], [9, 10.6]), 'brown', { dark: 1 }); a.p(ln(2.2, [9, 11], [4, 6], [3.6, 2.6]), 'brown', { dark: 1 }); a.p(ln(2.2, [9, 11], [14, 6], [14.4, 2.6]), 'brown', { dark: 1 });
+    a.f(ln(1.1, [4, 4], [9, 7]), 'R'); a.f(ln(1.1, [14, 4], [9, 7]), 'R'); a.p(el(9, 6.4, 2.3, 2.1), 'stone', { dark: 1 });
+  },
+  wedding: (a) => { // two rings
+    const ring = (x, y) => less(el(x, y, 5, 5), el(x, y, 3, 3));
+    a.p(ring(6.2, 11.4), 'gold', { dark: 1 }); a.p(ring(11.8, 11.4), 'metal', { dark: 1 }); a.f(both(ring(6.2, 11.4), re(6, 5, 12, 11)), 'Y');
+    a.p(po([4, 5.2], [6.2, 7.6], [8.4, 5.2], [7.2, 3.2], [5.2, 3.2]), 'teal', { dark: 1 }); a.p(po([9.8, 5.2], [12, 7.6], [14.2, 5.2], [13, 3.2], [11, 3.2]), 'red', { dark: 1 });
+  },
   // modes, story, daily deal, friends
   modes: (a) => {
     const wheel = el(9, 9, 7.6, 7.6);
@@ -85,6 +97,22 @@ const SIGNS = {
   },
   friends: (a) => { a.p(po([9, 16], [9.6, 11.4], [12.6, 10], [15.6, 11.4], [17, 16]), 'teal', { dark: 1 }); a.p(el(12.8, 6.6, 2.9, 3.1), 'skin', { dark: 1 }); a.p(po([1, 17], [1.8, 12], [5.4, 10.4], [9.2, 12], [10.2, 17]), 'red', { dark: 1 }); a.p(el(5.6, 6.6, 3.5, 3.7), 'skin', { dark: 1 }); a.f(less(el(5.6, 5.8, 3.6, 3.8), re(0, 5, 18, 18)), 'B'); a.f(less(el(12.8, 5.8, 3, 3.2), re(0, 5, 18, 18)), 'Y'); a.t(4, 6, 'K..K'); a.t(12, 6, 'K..K'); a.t(4, 8, 'KKK'); a.t(12, 8, 'KKK'); },
   rival: (a) => { a.p(re(6, 10, 12, 13), 'gold', { dark: 1 }); a.p(less(el(3.6, 5.6, 2.6, 3), el(3.6, 5.6, 1.2, 1.6)), 'gold', { dark: 0 }); a.p(less(el(14.4, 5.6, 2.6, 3), el(14.4, 5.6, 1.2, 1.6)), 'gold', { dark: 0 }); a.p(po([4, 2], [14, 2], [13.4, 7.6], [11, 10.6], [7, 10.6], [4.6, 7.6]), 'gold'); a.p(re(4, 14, 14, 16), 'brown', { dark: 1 }); a.t(7, 4, 'KKK', '..K', '.KK', '...', '.K.'); },
+  // the easter eggs
+  tickled: (a) => { // a feather
+    a.p(po([4, 14], [4, 9], [8, 4], [15.6, 1.4], [15.4, 7], [11.4, 12], [7, 14]), 'teal', { dark: 1 }); a.f(ln(1.1, [2, 16.4], [13.4, 4.2]), 'W'); a.t(9, 11, 'K.', '.K'); a.t(6, 6, 'K'); a.p(ln(1.2, [1.6, 16.6], [3.4, 14.6]), 'bone', { dark: 0, light: 0 });
+  },
+  knock: (a) => { // a door with a knocker
+    a.p(po([2, 17], [2, 7], [4.4, 2.8], [9, 1], [13.6, 2.8], [16, 7], [16, 17]), 'stone', { dark: 1 }); a.p(po([4, 17], [4, 7.6], [6, 4.4], [9, 3.2], [12, 4.4], [14, 7.6], [14, 17]), 'brown', { dark: 1 });
+    a.f(re(7, 4, 8, 17), 'b'); a.f(re(11, 5, 12, 17), 'b'); a.p(less(el(9, 11, 2.6, 2.6), el(9, 11, 1.3, 1.3)), 'gold', { dark: 0 }); a.p(re(8, 7, 10, 9), 'gold', { dark: 0, light: 0 });
+  },
+  magic: (a) => { // a wand, and what comes out of it
+    a.p(ln(2.4, [2.4, 15.6], [10, 8]), 'dark', { dark: 1 }); a.p(ln(2.4, [9, 9], [10.8, 7.2]), 'white', { dark: 0, light: 0 });
+    a.t(11, 2, '..F..', '..F..', 'FFWFF', '..F..', '..F..'); a.t(5, 3, '.l.', 'lWl', '.l.'); a.t(14, 10, '.u.', 'uWu', '.u.'); a.t(9, 0, 'Y'); a.t(16, 8, 'Y'); a.t(3, 8, 'Y');
+  },
+  poke: (a) => { // a cat
+    a.p(po([2.4, 9], [2.4, 1.6], [6.4, 4.4], [11.6, 4.4], [15.6, 1.6], [15.6, 9], [14.4, 13.6], [9, 16.4], [3.6, 13.6]), 'dark', { dark: 1 }); a.t(3, 4, 'h', 'hh'); a.t(13, 4, '.h', 'hh');
+    a.t(4, 8, 'YYYY', 'YYKY', '.YY.'); a.t(10, 8, 'YYYY', 'YKYY', '.YY.'); a.t(8, 11, 'hh'); a.t(7, 13, 'W..W', '.WW.');
+  },
   // not found yet
   hidden: (a) => { a.p(re(3, 1, 15, 17), 'purple', { dark: 1 }); a.t(7, 4, '.FF.', 'F..F', '...F', '..F.', '.F..', '....', '.F..'); },
 };

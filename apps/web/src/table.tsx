@@ -15,6 +15,7 @@ import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { Narrator } from './narrator.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
+import { useDrag } from './drag.ts';
 import { play } from './fx/audio.ts';
 import { CoinDraw, useTosses } from './cointoss.tsx';
 import { crackURL } from './art/crack.ts';
@@ -250,10 +251,10 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const me = view.players.find((p) => p.id === (hotseat ? actor : view.you));
   /** "Ana's" or, for you, "Your" (chaos labels). */
   const whose = (id: string) => (!hotseat && id === view.you ? 'Your' : `${nameOf(id)}'s`);
-  // Chaos: a banner when the hands pass to the left.
+  // Chaos: a banner when the hands pass to the left; not when somebody comes back in the middle of a round, or sees a trick again.
   const passed = view.phase === 'playing' && view.players.some((p) => p.holdsHandOf);
   useEffect(() => {
-    if (!passed) return;
+    if (!passed || replay || view.currentTrick.length > 0 || view.players.some((p) => p.tricksWon > 0)) return;
     const id = ++heraldId.current;
     setHerald({ id, title: `${modeName('chaos')}!`, sub: 'Every hand passes to the left' });
     play('shuffle');
@@ -347,6 +348,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
     later(() => setSentAt((k) => (k === tableKey ? null : k)), 1200);
     onAction(a);
   };
+  useDrag(handRef, myTurn && view.phase === 'playing' && !holding && !sending ? tableKey : null);
   // 3. Bids wait until the cards have been dealt.
   const bidLocked = dealing || sending;
 
@@ -837,7 +839,7 @@ function BidMeter({ view }: { view: PlayerView }) {
   const all = bids.length === view.players.length;
   const verdict = bids.length === 0 ? 'no bids' : diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
   const kind = bids.length === 0 ? 'none' : diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
-  const title = pairs ? `${sum} tricks bid, and there are ${most}` : `${sum} tricks bid for ${most} ${most === 1 ? 'card' : 'cards'} each` +
+  const title = (pairs ? `${sum} tricks bid, and there are ${most}` : `${sum} tricks bid for ${most} ${most === 1 ? 'card' : 'cards'} each`) +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
     <span className={`bid-meter ${kind} ${all ? '' : 'partial'} ${most === view.round ? '' : 'other-size'}`} title={title} role="img" aria-label={`Bids ${sum}, ${pairs ? 'tricks' : 'cards'} ${most}, ${verdict}${all ? '' : ' so far'}`}>
@@ -1012,18 +1014,22 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
       cell={(round, id) => {
         const r = of(round);
         const d = r.scoreDelta[id] ?? 0;
-        return { total: r.totals[id] ?? 0, detail: <>{r.bids[id]}/{r.tricksWon[id]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span></> };
+        // Chaos: what was won for this bid, by whoever held the cards.
+        return { total: r.totals[id] ?? 0, detail: <>{r.bids[id]}/{r.tricksWon[holderOf(r, id)]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span></> };
       }}
-      about="Best first. In each round: the total, then bid / won and the points."
+      about={`Best first. In each round: the total, then bid / won and the points.${view.history.some((r) => r.handFrom) ? ' With absolute chaos "won" is what somebody else won with your cards, and the points are for both hands.' : ''}`}
     />
   );
 }
+
+/** Who played this player's cards: with chaos somebody else. */
+const holderOf = (r: RoundResult, id: string): string => Object.entries(r.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
 
 /** Chaos: everybody scores twice, so each half says what it is for: the own bid (somebody else played it) and the hand played (with somebody else's bid). */
 function chaosNotes(view: PlayerView, last: RoundResult, id: string): [string, string] {
   const name = (p: string) => (p === view.you ? 'you' : (view.players.find((x) => x.id === p)?.name ?? ''));
   const from = last.handFrom?.[id] ?? id;
-  const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
+  const holder = holderOf(last, id);
   const was = last.originalBids?.[id] ?? last.bids[id];
   return [
     `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`,

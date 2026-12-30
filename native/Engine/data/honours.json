@@ -17,6 +17,9 @@
   {"id":"served","name":"First come, first served","how":"Play a Sorcerer first, and win a trick with another Sorcerer in it."},
   {"id":"jester","name":"The last laugh","how":"Win a trick with a Jester. It takes a trick full of them."},
   {"id":"hats","name":"Hat party","how":"Sit at the table when 3 Sorcerers or more meet in one trick.","hint":"Too many hats, too little trick."},
+  {"id":"fools","name":"Court of fools","how":"Sit at the table when 3 Jesters or more meet in one trick.","hint":"Somebody has invited too many of them."},
+  {"id":"giant","name":"Giant killer","how":"Win a trick with a 1 while a 13 lies in it.","hint":"The smallest is not afraid of the biggest."},
+  {"id":"wedding","name":"Royal wedding","how":"See the 11 and the 12 of the same colour in one trick.","hint":"Two of the same colour, and they are made for each other."},
   {"id":"modes","name":"A bit of everything","how":"Finish a game of every additional mode, in free play, online or in the weekly challenge."},
   {"id":"sealed","name":"Signed and sealed","how":"In Sealed Fate, take 3 seals or more, and end the round without a single one, not even a black one."},
   {"id":"boss","name":"No hard feelings","how":"Beat a boss of story mode."},
@@ -32,7 +35,11 @@
   {"id":"week","name":"The usual, please","how":"Play the daily deal 7 days in a row."},
   {"id":"odd","name":"Odd one out","how":"Win a weekly challenge."},
   {"id":"friends","name":"Real people","how":"Finish an online game with other people."},
-  {"id":"rival","name":"Still friends?","how":"Win an online game against other people."}
+  {"id":"rival","name":"Still friends?","how":"Win an online game against other people."},
+  {"id":"tickled","name":"That tickles!","how":"Tap the big name of the game until somebody comes out.","hint":"The name of the game is ticklish."},
+  {"id":"knock","name":"Nobody home","how":"Knock three times on the castle wall beside a page.","hint":"There is somebody behind the castle wall. Be polite."},
+  {"id":"magic","name":"The magic word","how":"Give the magic word as your name: abracadabra.","hint":"The game asks who you are. Say what a magician says."},
+  {"id":"poke","name":"Curiosity wins","how":"Poke a secret until it gives up.","hint":"Do not touch this one. Really."}
  ],
  "modes": {"halfBlind":"Half-blind bidding","teams":"Teams","sideBets":"Side bets","doubleEdge":"Double-edged sword","chaos":"Absolute chaos","wild":"The Jester's wheel","stacked":"Stacked decks","extreme":"Sealed Fate"},
  "covers": [
@@ -46,5 +53,12 @@
   {"kind":"cloth","id":"night","name":"Starry night","by":{"achievement":"week"}},
   {"kind":"cloth","id":"water","name":"Deep water","by":{"boss":"hydra"}},
   {"kind":"cloth","id":"royal","name":"King's purple","by":{"achievement":"nine"}}
+ ],
+ "word": "abracadabra",
+ "eggs": [
+  {"id":"tickled","card":{"kind":"jester"},"taps":5,"says":["Hee hee! Stop it, that tickles!","Again? I was in the middle of a joke.","Hands off the letters! They have just been painted.","One more time, and the G falls down."]},
+  {"id":"knock","card":{"kind":"number","suit":"clubs","rank":2},"taps":3,"says":["Who is there? Nobody! Nobody at all!","We are closed. We were never open.","Please leave the gold in front of the wall.","I am only a stone. A talking stone."]},
+  {"id":"magic","card":{"kind":"wizard"},"taps":0,"says":["You know the word! Not so loud, everybody can hear you.","It works better with a hat.","Say it backwards, and nothing happens. I have tried."]},
+  {"id":"poke","card":{"kind":"number","suit":"hearts","rank":1},"taps":3,"says":["All right, all right! You have found me.","Is nothing secret any more?","I was hiding so well."]}
  ]
 }

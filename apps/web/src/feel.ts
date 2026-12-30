@@ -146,8 +146,8 @@ export function leanTo(e: PointerEvent<HTMLElement>): void {
 
 // ---- a card leaves your hand ------------------------------------------------------------------------
 let taken: { id: string; r: DOMRect; at: number } | null = null;
-/** Called as it is played, while it still lies in your hand. */
-export const takeFrom = (id: string, el: Element): void => { taken = { id, r: rectOf(el), at: performance.now() }; };
+/** Called as it is played, while it still lies in your hand, or where you let go of it (drag.ts). */
+export const takeFrom = (id: string, el: Element): void => { taken = { id, r: rectOf(document.querySelector(`.drag-air [data-id="${id}"]`) ?? el), at: performance.now() }; };
 /**
  * The card on the table comes from exactly there: how far that is, and how much bigger it lay there, for the style sheet.
  * Without a place to come from (somebody else pressed) it comes from the middle of your hand.
