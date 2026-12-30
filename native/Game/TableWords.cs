@@ -336,6 +336,7 @@ public sealed partial class Table {
         }
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
+        if (over && fight?.Advice is { } advice) notes.Add(advice);
         float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 38, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
         float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.

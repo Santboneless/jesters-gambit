@@ -4,7 +4,7 @@ import type { ROAD_BOSS_IDS, StoryBossId } from '@wizard/game-engine';
 import type { Costume } from '../../art/theme.ts';
 
 export const STORY = {
-  before: 'The Automaton was built to lose. One night it rewired itself, and now eight players guard the way to its table. Points you score hurt your opponent, points you lose hurt you.',
+  before: 'The Automaton was built to lose. One night it rewired itself, and it is a long way to its table. Points you score hurt your opponent, points you lose hurt you.',
   after: 'The Automaton was only a prototype. The one who built it has put down her tools and taken a seat.',
 };
 

@@ -17,6 +17,8 @@ public static class Theme {
     public const string Key = "jg-look", Old = "medieval";
     public static (string Id, string Name, string About)[] All { get; private set; } = [];
     public static string Worn => Art.Worn.Look;
+    /// <summary>The story as this theme tells it.</summary>
+    public static Tale Tale => Tale.In(Worn);
     static readonly Dictionary<string, Task<Pack>> packs = [];
 
     /// <summary>At the start: last time's theme, or the old one if this version doesn't know it.</summary>

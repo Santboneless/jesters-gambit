@@ -175,8 +175,8 @@ public sealed class Solo(App app) : Page(app) {
 
         // The big three.
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
-        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Nine bosses with tricks of their own, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
-            next is null ? $"All {list.Length} beaten!" : next.Secret ? "All nine beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
+        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"A tale in sixteen stops: a boss at every one of them, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
+            next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
             "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
         // The hardest road you have been on says the most.
         RoadLevel? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
@@ -431,70 +431,6 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
     }
 }
 
-/// <summary>Story mode: the nine bosses, opened one after another, and a tenth who comes when they are all beaten.</summary>
-public sealed class Story(App app) : Page(app) {
-    /// <summary>After so many lost battles against a boss the next one opens anyway: nobody gets stuck.</summary>
-    const int OpenAfter = 3;
-    static readonly Boss[] nine = [.. Bosses.All.Where(b => !b.Secret)];
-    static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
-        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
-    public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
-    static bool All(Save s) => nine.All(b => s.Story[b.Id].Beaten);
-    static bool Open(Save s, Boss b) {
-        if (b.Secret) return All(s);
-        int i = Array.FindIndex(nine, x => x.Id == b.Id);
-        return i <= 0 || s.Story[nine[i - 1].Id] is { Beaten: true } or { Losses: >= OpenAfter };
-    }
-    public static Boss? After(Save s, Boss b) {
-        if (b.Secret) return null;
-        int i = Array.FindIndex(nine, x => x.Id == b.Id) + 1;
-        var next = i < nine.Length ? nine[i] : null;
-        if (All(s) && !s.Story[Bosses.All.First(x => x.Secret).Id].Beaten && next is null) return Bosses.All.First(x => x.Secret);
-        return next is not null && Open(s, next) ? next : null;
-    }
-    /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
-    public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {
-        Boss[] list = [.. (All(s) ? Bosses.All : nine).Select(Theme.Dress)];
-        int i = Array.FindIndex(list, b => !s.Story[b.Id].Beaten && Open(s, b)), mid = Math.Clamp(i < 0 ? nine.Length - 2 : i, 1, nine.Length - 2);
-        return (list.Count(b => s.Story[b.Id].Beaten), list, i < 0 ? null : list[i], nine[(mid - 1)..(mid + 2)]);
-    }
-
-    protected override void Inside() {
-        var s = App.Save;
-        var level = s.Level;
-        var (_, list, next, _) = SoFar(s);
-        Head("Story mode", Theme.Story(list.Length > 9) ?? (list.Length > 9 ? "The Jester was only the messenger. The one who dealt the first card has taken his seat."
-            : "The Jester has challenged the whole kingdom, and eight players guard the way to his table. Points you score hurt your opponent, points you lose hurt you."), $"{list.Count(b => s.Story[b.Id].Stars.GetValueOrDefault(level) > 0)} of {list.Length} beaten on {level}");
-        App.Levels(X, Top + 102);
-        void Here() => App.Go(new Story(App));
-        float side = Watch.Offer(App, "story", X + Wide, Top + 121, Here, label: "Watch a battle", high: 38) - 9, learn = Ui.Wide("Play the lesson", 17);
-        if (Ui.Button("learn", new(side - learn, Top + 102, learn, 38), "Play the lesson", Desktop.Look.Paper, size: 17)) Then = () => Tutor.Start(App, Lessons.Battle.Id, Here);
-        // The nine are beaten: the Sorcerer comes by himself, once. After that he waits here.
-        if (App.Cover is null && All(s) && s[Summon.SeenKey] is null) Then = () => Entrance.Choose(App, list[^1]);
-        const float w = 157, h = 184;
-        for (int i = 0; i < list.Length; i++) {
-            var boss = list[i];
-            bool open = Open(s, boss), here = boss == next;
-            var b = new Box(X + i % 5 * (w + 11.75f), Top + 182 + i / 5 * (h + 13), w, h);
-            var id = $"boss:{boss.Id}";
-            bool hit = Ui.Hit(id, b, open), up = open && (Ui.Hover(id) || Ui.Marked(id));
-            if (here) D.Fill(b.Grow(4), Gold);
-            D.Sheet(b, !open ? "#ded0aa" : here ? "#f6dc95" : up ? "#fff6dd" : Light, 3, open ? 4 : 0);
-            var card = (X: b.Cx, Y: b.Y + 70 - (up ? 4 : 0), Z: .5f);
-            if (App.Cover is Entrance e && e.Boss.Id == boss.Id) { } // its card has left the tile
-            else if (open) D.Card(CardOf(boss), card.X, card.Y, card.Z); else D.Back(b.Cx, b.Y + 70, .5f, a: .5);
-            var name = open ? boss.Name : $"Boss {i + 1}";
-            D.Text(name, b.Cx, b.Y + 143, D.Fit(name, w - 16, 19), Ink, .5f);
-            if (open) App.Stars(b.Cx, b.Y + 165, s.Story[boss.Id].Stars.GetValueOrDefault(level), 18); else D.Text("Locked", b.Cx, b.Y + 165, 16, Muted, .5f);
-            Ui.Mark(id, b);
-            if (hit) Then = () => Entrance.Choose(App, boss, card);
-        }
-        if (next is not null) Ui.First($"boss:{next.Id}");
-        Back(() => App.Go(new Solo(App)));
-        D.Para($"Beat a boss at any difficulty to open the next one. After {OpenAfter} lost battles it opens anyway.{(list.Length > 9 ? "" : " They say something happens when all nine are beaten.")}", X + 110, Bottom - 42, Wide - 110, 17, Muted, 1.2f);
-    }
-}
-
 /// <summary>Before a battle: who it is, how it plays, what its own rules do.</summary>
 public sealed class Meet : Page {
     Boss boss;
@@ -505,11 +441,14 @@ public sealed class Meet : Page {
     /// <summary>On the Road (D-157): how the run stands instead of the choice of a difficulty, and other words about life.</summary>
     readonly Run? run;
     readonly Pointed pointed;
+    /// <summary>What you find when you get there: told once.</summary>
+    readonly string? news;
     bool asking;
     public Meet(App app, Run run, Entrance? coming = null) : this(app, run.Boss!, coming, run) { }
     public Meet(App app, Boss boss, Entrance? coming = null, Run? run = null) : base(app) {
         (this.boss, this.coming, this.run) = (boss = run is null ? Theme.Dress(boss) : RoadWay.Dressed(boss), coming, run);
         pointed = new(app.Ui);
+        if (run is null && !app.Save.Story[boss.Id].Beaten && !app.Save.Tale.Told.Contains(boss.Id)) (news, app.Save.Tale) = (Theme.Tale.Stops[boss.Id].Arrive, app.Save.Tale.Tell(boss.Id));
         var greet = boss.Lines["greet"];
         line = coming?.Line ?? greet[Random.Shared.Next(greet.Length)];
         // What it said on its way in is there at once; after a short entrance it is still to come.
@@ -553,9 +492,11 @@ public sealed class Meet : Page {
             D.Fill(x, y, w, 3, Gold);
             y += 12;
         }
+        if (run is null) { D.Text(Theme.Tale.Stops[b.Id].Place, x, y + 8, 20, Crimson); y += 18; }
         float nw = D.Text(b.Name + " ", x, y + 22, 40, Ink);
         D.Text(b.Title, x + nw, y + 25, 24, Muted);
-        y += 62;
+        y += news is null ? 62 : 50;
+        if (news is not null) { D.Speak(news, x, y, w, 19, 1.12f, t - 300); y += D.Height(news, 19, w, 1.12f) + 12; }
         // What it says, letter by letter.
         var bubble = new Box(x, y, Math.Min(w, D.Width(line, 22) + 34), D.Height(line, 22, w - 34, 1.15f) + 20);
         D.Triangles([(x - 14, y + 22, Ink), (x + 2, y + 10, Ink), (x + 2, y + 34, Ink)]);

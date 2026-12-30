@@ -116,11 +116,8 @@ public static class Honours {
     /// <summary>What earns it, in one sentence. A boss you haven't met has no name yet, as on the story page.</summary>
     static string HowTo(App app, Earnable c) => c.Achievement is { } a ? Theme.Say(Achieved.Of(a).How) : Open(app.Save, c.Boss!) ? $"Beat {Theme.Dress(Bosses.ById(c.Boss!)).Name} in story mode." : $"Beat boss {Bosses.All.ToList().FindIndex(b => b.Id == c.Boss) + 1} of story mode.";
 
-    /// <summary>The story has come this far (Story in Screens.cs).</summary>
-    static bool Open(Save s, string boss) {
-        string[] nine = [.. Bosses.All.Where(b => !b.Secret).Select(b => b.Id)];
-        return Array.IndexOf(nine, boss) is var i && (i == 0 || (i > 0 && s.Story[nine[i - 1]] is { Beaten: true } or { Losses: >= 3 }));
-    }
+    /// <summary>The story has come this far.</summary>
+    static bool Open(Save s, string boss) => s.Way.Open(Bosses.ById(boss));
 
     static string? pointed;
     static bool cloths;

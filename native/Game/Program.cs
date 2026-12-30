@@ -594,7 +594,10 @@ public sealed unsafe class App {
                     case "beaten":
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
                         foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
+                        app.Save.Tale = new([.. app.Save.Tale.Told.Append("begin").Distinct()], []); // the tale is another matter: see `tale`
                         break;
+                    // boss, difficulty, stars: a battle of the story as if it had been fought (0: lost)
+                    case "fought": { var q = what.Split(' '); app.Save.Fought(q[0], Enum.Parse<Difficulty>(q[1], true), int.Parse(q[2])); break; }
                     case "pad": Pad(what.Split(' ')); break;
                     case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;

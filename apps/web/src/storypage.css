@@ -1,0 +1,77 @@
+/* The way of story mode and its tale (storypage.tsx, D-193). */
+
+/* Where you are: a picture, words, buttons. As high as the longest piece of the tale needs, so nothing below it moves. */
+.story-now { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 10px 20px; align-items: center; min-height: 148px; padding: 10px 20px; }
+.story-now > .cardwrap { zoom: 0.55; }
+.story-now h2 { color: var(--crimson-dark); }
+.story-now p { margin: 0; }
+.story-now .tale { font-size: 20px; line-height: 1.32; min-height: 5.3em; }
+.story-now > .row { flex-direction: column; align-items: stretch; justify-content: center; text-align: center; gap: 6px; min-width: 150px; }
+.story-now.secret { background: #2c1d4d; color: #ffe9a8; box-shadow: 0 0 0 3px #b18af0; }
+.story-now.secret h2 { color: #ffe27a; }
+.story-more { margin-top: -4px; }
+
+/* The way: to the right, down, and back to the left (--at6, --x6 …: where a stop lies, and where the next step goes). */
+.boss-grid.story-way { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 24px 22px; }
+.story-way > li { --x: var(--x6); --y: var(--y6); position: relative; grid-area: var(--at6); }
+.story-way > li.goes-on::after {
+  content: ''; position: absolute; z-index: 1; width: 26px; height: 6px; pointer-events: none;
+  left: calc(50% + var(--x) * (50% + 11px)); top: calc(50% + var(--y) * (50% + 12px)); transform: translate(-50%, -50%) rotate(calc(var(--y) * 90deg));
+  background: repeating-linear-gradient(90deg, var(--edge) 0 6px, transparent 6px 10px); opacity: 0.8;
+}
+.story-way > li.goes-on.behind::after { background: repeating-linear-gradient(90deg, var(--crimson-dark) 0 6px, transparent 6px 10px); opacity: 1; }
+.story-way button.boss-tile { position: relative; align-content: start; gap: 3px; padding: 8px 4px; }
+.story-way button.boss-tile .cardwrap { zoom: 0.5; margin-bottom: 6px; }
+.story-way .boss-tile-name { font-size: 18px; line-height: 1.1; }
+.stop-place { font-size: 15px; line-height: 1.15; color: var(--muted); text-align: center; }
+.boss-tile.secret .stop-place { color: #d9c4f5; }
+.story-way .stars svg { width: 18px; height: 18px; }
+.stop-check { position: absolute; right: 6px; top: 6px; width: 27px; height: 24px; z-index: 1; fill: #2f8f45; stroke: var(--ink); stroke-width: 0.4; }
+.stop-passed { position: absolute; left: 4px; right: 4px; top: 44px; z-index: 1; padding: 1px 2px; background: var(--wood); color: var(--cream); border: 2px solid var(--ink); font-size: 15px; text-align: center; }
+
+/* The place on the page of a boss, and what you find there. */
+.meet-place { font-size: 20px; color: var(--crimson-dark); margin-bottom: -10px !important; }
+.meet-tale { font-size: 20px; line-height: 1.3; }
+.battle-help { margin: 0; max-width: 46ch; font-size: 19px; text-align: center; }
+
+/* The tale to read again. */
+.tale-book { max-width: 720px; }
+.tale-book section { display: grid; gap: 8px; }
+.tale-book h2 { margin: 0; font-size: 24px; color: var(--crimson-dark); }
+.tale-book h2 .muted { font-size: 0.75em; }
+.tale-book p { margin: 0; font-size: 20px; line-height: 1.4; }
+
+@media (max-width: 640px) {
+  /* The letter first, what the mode is about when there is nothing to tell. */
+  .story-page:has(.telling) .story-about { display: none; }
+  .story-now { grid-template-columns: auto minmax(0, 1fr); gap: 8px 12px; padding: 10px 12px; }
+  .story-now > .cardwrap { zoom: 0.3; }
+  .telling .story-words { display: contents; }
+  .story-now .tale { grid-column: 1 / -1; font-size: 18px; line-height: 1.28; min-height: 7.7em; }
+  .story-now > .row { grid-column: 1 / -1; flex-direction: row; align-items: center; min-width: 0; }
+  .story-now > .row > .primary { flex: 1 1 auto; }
+  .boss-grid.story-way { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 20px 14px; }
+  .story-way > li { --x: var(--x3); --y: var(--y3); grid-area: var(--at3); }
+  .story-way > li.goes-on::after { width: 16px; left: calc(50% + var(--x) * (50% + 7px)); top: calc(50% + var(--y) * (50% + 10px)); }
+  .story-way .boss-tile-name { font-size: 16px; }
+  .stop-place { font-size: 13.5px; }
+}
+@media (max-width: 359px) {
+  .story-now .tale { font-size: 17px; min-height: 9em; }
+  .story-way button.boss-tile .cardwrap { zoom: 0.4; }
+  .story-way .boss-tile-name { font-size: 14.5px; }
+}
+/* Phones on their side: what you came for first, the words about the mode later. */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .story-about { display: none; }
+  .story-now { min-height: 118px; padding: 6px 14px; gap: 6px 14px; }
+  .story-now > .cardwrap { zoom: 0.4; }
+  .story-now h2 { font-size: 20px; }
+  .story-now .tale { font-size: 17px; line-height: 1.25; min-height: 5em; }
+  .story-now > .row { min-width: 130px; }
+  .boss-grid.story-way { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 20px 16px; }
+  .story-way > li.goes-on::after { width: 18px; left: calc(50% + var(--x) * (50% + 8px)); top: calc(50% + var(--y) * (50% + 10px)); }
+  .story-way .boss-tile-name { font-size: 16px; }
+  .stop-place { font-size: 13.5px; }
+  .meet-tale { font-size: 17px; line-height: 1.25; }
+}

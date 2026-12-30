@@ -422,7 +422,7 @@ describe('achievements (D-131)', () => {
     assert.equal(once.battle!.stars, null);
     // (The cards were played all the same: that you won all three tricks stays true.)
     assert.deepEqual(achieved(at({ table: once })), ['all']);
-    const weak = fought(strong, [[[[3, 3], [3, 0]], { undone: true }], ...times(2, [[1, 0], [9, 0]] as Deal)]);
+    const weak = fought(strong, [[[[3, 3], [3, 0]], { undone: true }], ...times(2, [[1, 0], [3, 0]] as Deal)]);
     assert.ok(weak.battle!.stars! > 0);
     assert.deepEqual(achieved(at({ table: weak })).filter((id) => ['single', 'times', 'thousand'].includes(id)), []);
   });

@@ -67,7 +67,7 @@ export const SHOWCASES: readonly Showcase[] = [
     ],
   },
   {
-    id: 'story', title: 'A boss battle', about: 'Nine bosses with tricks of their own, and points that hurt', boss: 'goblin',
+    id: 'story', title: 'A boss battle', about: 'Sixteen bosses with tricks of their own, and points that hurt', boss: 'goblin',
     scene: { dealer: 0, turnUp: 'S6', rules: { hands: [2, 3, 4] }, players: [{ id: 'you', name: 'You' }, { id: 'guest1', name: 'Gus' }, { id: 'boss', name: 'Grik' }, { id: 'guest2', name: 'Pip' }],
       hands: { you: ['Z1', 'H3'], guest1: ['D4', 'H5'], boss: ['H13', 'D12'], guest2: ['C2', 'C7'] } },
     beats: [

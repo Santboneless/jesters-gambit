@@ -1,7 +1,7 @@
 // Looks (D-084): what the cards, the table and the frame look like. Every player picks their own, also online: the
 // server only knows colour and number. A look's cast, moves, effects and sounds are loaded when it is first chosen.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import type { Boss, BossId } from '@wizard/game-engine';
+import type { Boss, BossId, Tale } from '@wizard/game-engine';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
 import type { Grid } from './data.ts';
@@ -14,11 +14,11 @@ export type LookId = 'medieval' | 'clockwork';
 /** Who plays a story boss in a look. The way it plays, its rules and its life stay; the card shown is the same number. */
 export type Costume = Partial<Pick<Boss, 'name' | 'title' | 'strategy' | 'twists' | 'heads' | 'bystanders' | 'mate' | 'lines'>> & { /** Nerine plays otherwise in the story than on the Road, where she sings keepsakes to sleep. */ inStory?: Pick<Boss, 'strategy' | 'twists'>; /** The last boss, when he rises again. */ rise?: string; she?: boolean; /** What the seats that share the boss's life are called. */ headTag?: string; /** What the keepsake did that was out of play in a round. */ slept?: string };
 /** The drawings of a look; card keys are ranks, "wizard" and "jester". */
-export type Pack = { /** Who plays the tune in this look (tools/music). The first one does until the player chooses another. */ bands?: readonly Band[]; bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after the nine are beaten. */ story?: { before: string; after: string }; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; table?: TableLook; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
+export type Pack = { /** Who plays the tune in this look (tools/music). The first one does until the player chooses another. */ bands?: readonly Band[]; bosses?: Partial<Record<BossId, Costume>>; /** The head of the story page: before and after all but the last one are beaten. */ story?: { before: string; after: string }; /** The story as it goes in this look (D-193). */ tale?: Tale; /** What stands left and right of the menus, and turns beside it; the card back's emblem. */ skin?: { tower: Grid; towerPalette: Record<string, string>; cog: Grid; emblem: Grid; table?: TableLook; brass: Record<string, string> }; codes: string; fixed: readonly string[]; cards: Record<string, { name: string; scene: string; parts: readonly Part[] }> };
 
 export const LOOKS: Record<LookId, { name: string; about: string }> = {
   medieval: { name: 'The Old Kingdom', about: 'Gnomes, knights and dragons, in front of the castle.' },
-  clockwork: { name: 'The Clockwork Court', about: 'Steam, brass and gears, and ten bosses of its own.' },
+  clockwork: { name: 'The Clockwork Court', about: 'Steam, brass and gears, and bosses and a story of its own.' },
 };
 const LOAD: Partial<Record<LookId, () => Promise<{ PACK: Pack }>>> = { clockwork: () => import('../themes/clockwork/index.ts') };
 export const PACKS: Partial<Record<LookId, Pack>> = { medieval: { codes: CODES, fixed: FIXED, cards: CARDS } };

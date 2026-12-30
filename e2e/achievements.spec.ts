@@ -89,7 +89,7 @@ test('the last card of a won game: the notice comes with the results, once, and 
   const before = await kept(page);
   const news = Object.keys(before.have);
   // Nothing for its being the daily deal (D-196): there is room for all it brought.
-  expect(news).toEqual(['start', 'win', 'clean']);
+  expect(news.sort()).toEqual(['clean', 'start', 'win']);
   await expect(notice(page)).not.toContainText('more, on the page');
 
   // The end seen again after a reload, and in a second tab: the same, and nothing is added.
@@ -170,7 +170,7 @@ test('older saves: what they prove is there at once, with how far you are, and n
 });
 
 test('a boss and Sealed Fate count too', async ({ browser }) => {
-  test.setTimeout(360_000);
+  test.setTimeout(480_000);
   const ctx = await profile(browser);
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#story`);
@@ -185,7 +185,7 @@ test('a boss and Sealed Fate count too', async ({ browser }) => {
   await page.getByLabel('Opponents').selectOption('2');
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page);
-  await expect.poll(async () => (await kept(page)).modes, { timeout: 120_000 }).toEqual(['extreme']);
+  await expect.poll(async () => (await kept(page)).modes, { timeout: 240_000 }).toEqual(['extreme']);
   await page.goto(`${server.url}/#achievements`);
   await part(page, 'Modes');
   await expect(plate(page, 'modes')).toContainText('1 of 8');

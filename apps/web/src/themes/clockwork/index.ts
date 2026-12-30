@@ -15,6 +15,7 @@ import * as powers from './powers.ts';
 import { TABLE } from './room.ts';
 import { BRASS, COG, EMBLEM, TOWER, TOWER_PALETTE } from './skin.ts';
 import { LEVELS, SOUNDS } from './sounds.ts';
+import { TALE } from './tale.ts';
 import './look.css';
 
 const named = <T,>(all: Record<string, T>): Record<string, T> => Object.fromEntries(Object.entries(all).map(([id, v]) => [`clockwork:${id}`, v]));
@@ -33,4 +34,4 @@ for (const high of [machines, powers]) {
   Object.assign(LEVEL, named(high.LEVELS));
 }
 
-export const PACK: Pack = { bands: BANDS, codes: CODES, fixed: FIXED, cards: CARDS, bosses: { ...BOSSES, ...ROAD_BOSSES }, story: STORY, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
+export const PACK: Pack = { bands: BANDS, codes: CODES, fixed: FIXED, cards: CARDS, bosses: { ...BOSSES, ...ROAD_BOSSES }, story: STORY, tale: TALE, skin: { tower: TOWER, towerPalette: TOWER_PALETTE, cog: COG, emblem: EMBLEM, table: TABLE, brass: BRASS } };
