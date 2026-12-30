@@ -9,7 +9,7 @@ jobs:
       fail-fast: false
       matrix:
         browser: [firefox]
-        n: [1, 2, 3]
+        n: [mute, mute2, log, log2, log3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -25,3 +25,5 @@ jobs:
           sudo apt-get install -y --no-install-recommends pulseaudio
           pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
       - run: npx playwright test -c e2e --project=${{ matrix.browser }} e2e/saves.spec.ts -g "leaves the stars of the other" --repeat-each=12 --retries=0
+        env:
+          HOW: ${{ matrix.n }}

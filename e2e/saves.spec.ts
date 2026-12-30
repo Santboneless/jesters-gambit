@@ -102,6 +102,16 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   test.setTimeout(180_000);
   const page = await openPage(browser);
   const said: string[] = [];
+  if (process.env.HOW!.startsWith('mute')) await page.addInitScript(() => localStorage.setItem('wizard.sound.v2', JSON.stringify({ muted: true, volume: 0, music: false, musicVolume: 0 })));
+  else await page.addInitScript(() => {
+    const seen: Record<string, number> = {};
+    for (const [n, C] of [['ctx', BaseAudioContext], ['actx', AudioContext], ['src', AudioScheduledSourceNode], ['buf', AudioBufferSourceNode], ['node', AudioNode], ['par', AudioParam], ['ab', AudioBuffer], ['el', HTMLMediaElement]] as [string, any][]) for (const k of Object.getOwnPropertyNames(C.prototype)) {
+      const d = Object.getOwnPropertyDescriptor(C.prototype, k)!;
+      if (typeof d.value !== 'function' || k === 'constructor') continue;
+      const f = d.value;
+      C.prototype[k] = function (...a: unknown[]) { seen[`${n}.${k}`] = (seen[`${n}.${k}`] ?? 0) + 1; console.log(`> ${n}.${k} #${seen[`${n}.${k}`]} ${a.map((x) => (typeof x === 'number' ? x.toFixed(3) : typeof x)).join(',')} @${(this as any).currentTime ?? (this as any).context?.currentTime ?? ''}`); const r = f.apply(this, a); console.log('<'); return r; };
+    }
+  });
   page.on('console', (m) => said.push(m.text().slice(0, 700)));
   page.on('pageerror', (e) => said.push(`ERR ${e.message} ${e.stack}`.slice(0, 900)));
   await page.goto(`${server.url}/#story`);
@@ -121,7 +131,7 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   const alive = () => Promise.race([page.evaluate(() => 1), new Promise<number>((r) => setTimeout(() => r(0), 9000))]);
   for (let i = 0; i < 60 && !(await Promise.race([page.getByRole('button', { name: /^(Try|Fight) again$|All bosses/ }).first().isVisible(), new Promise<boolean>((r) => setTimeout(() => r(false), 9000))])); i++) {
     await new Promise((r) => setTimeout(r, 500));
-    if (!(await alive())) { await new Promise((r) => setTimeout(r, 25_000)); console.log('HUNG', JSON.stringify(said.slice(-14), null, 1)); throw new Error('hung'); }
+    if (!(await alive())) { await new Promise((r) => setTimeout(r, 25_000)); console.log('HUNG', JSON.stringify(said.slice(-30), null, 1)); throw new Error('hung'); }
   }
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
