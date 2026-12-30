@@ -263,7 +263,7 @@ const STORY: readonly Boss[] = [
     id: 'demon', name: 'Dax', title: 'the Demon', card: 29,
     strategy: 'He never plays alone, so neither do you. Your partner tries to help: leave them the tricks they have bid.',
     twists: [{ modifier: true, title: 'Teams', text: 'Two against two: you and the partner he has picked for you against him and his imp. Half of what each of the two scores counts, and half of what each loses.' }],
-    heads: ['Imp Inky'], bystanders: [], mate: 'Unicorn Una', rounds: 10, life: { you: 220, boss: 175 },
+    heads: ['Imp Inky'], bystanders: [], mate: 'Unicorn Una', rounds: 10, life: { you: 220, boss: 175 }, road: 155,
     lifeAt: { easy: { you: 240, boss: 185 }, hard: { you: 200, boss: 180 }, challenge: { you: 180, boss: 215 } },
     options: { modifiers: { teams: true } }, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 60 },
     lines: {
@@ -280,7 +280,7 @@ const STORY: readonly Boss[] = [
     id: 'king', name: 'King Ralf', title: 'who has laid a place for you', card: 12,
     strategy: 'A full table: seven players, and tricks are rare. His guests must look good, so spoil their bids, and it is he who pays.',
     twists: [{ title: 'The banquet', text: 'Seven sit at his table, and five of them are his guests. Every guest who misses a bid embarrasses the host, and costs him 4 life.' }],
-    heads: [], bystanders: ['Peasant Pip', 'Griffin Greta', 'Brother Ambrose', 'Archer Ash', 'Nell the Necromancer'], rounds: 8, life: { you: 200, boss: 165 },
+    heads: [], bystanders: ['Peasant Pip', 'Griffin Greta', 'Brother Ambrose', 'Archer Ash', 'Nell the Necromancer'], rounds: 8, life: { you: 200, boss: 165 }, road: 120,
     lifeAt: { easy: { you: 220, boss: 170 }, hard: { you: 180, boss: 175 }, challenge: { you: 170, boss: 190 } },
     options: {}, level: 'hard', bystanderLevel: 'medium',
     // A guest's kept bid is worth to him about what a missed one costs him.
@@ -303,7 +303,7 @@ const FROM_THE_ROAD: Record<(typeof ROAD_BOSS_IDS)[number], Partial<Boss>> = {
   queen: { life: { you: 250, boss: 115 }, lifeAt: { easy: { you: 270, boss: 105 }, hard: { you: 200, boss: 145 }, challenge: { you: 180, boss: 145 } } },
   kraken: { life: { you: 230, boss: 155 }, lifeAt: { easy: { you: 245, boss: 135 }, hard: { you: 200, boss: 170 }, challenge: { you: 185, boss: 165 } } },
   siren: {
-    life: { you: 240, boss: 125 }, lifeAt: { easy: { you: 250, boss: 125 }, hard: { you: 195, boss: 130 }, challenge: { you: 180, boss: 140 } }, lulls: false,
+    life: { you: 240, boss: 125 }, lifeAt: { easy: { you: 250, boss: 125 }, hard: { you: 195, boss: 130 }, challenge: { you: 180, boss: 140 } }, lulls: false, road: 150,
     strategy: 'Everything she sings comes back. Count twice what has been played: the card you fear may be there a second time.',
     twists: [{ modifier: true, title: 'Stacked decks', text: 'Her song has an echo: two decks in one, and everybody plays two cards to a trick. Of equal cards the first one counts.' }],
     options: { modifiers: { stacked: true } },
@@ -340,9 +340,9 @@ export function bossAt(boss: Boss, difficulty: Difficulty): Boss {
 
 export { ROAD_BOSSES };
 export const bossById = (id: BossId): Boss => BOSSES.find((b) => b.id === id)!;
-/** As it plays on the Road. */
-export function bossOnRoad(id: BossId): Boss {
-  const own = ROAD_BOSSES.find((b) => b.id === id);
+/** As it plays on the Road. `echo`: Nerine sings there as in the story, with stacked decks (on the two long roads, D-201). */
+export function bossOnRoad(id: BossId, echo = false): Boss {
+  const own = id === 'siren' && echo ? undefined : ROAD_BOSSES.find((b) => b.id === id);
   if (own) return own;
   const b = bossById(id);
   return { ...b, life: { ...b.life, boss: b.road ?? b.life.boss } };

@@ -149,7 +149,8 @@ function checkRound(id: Id, f: Fight, where: () => string) {
     if (!won[BOSS_ID] && theirs > 0) saw('giant: bid 0 and kept it, no steps');
     if (blow.toYou === 0 && won[BOSS_ID]) saw('giant: his steps were kept off by a keepsake');
   }
-  if (id === 'siren') {
+  // (On the two long roads she has stacked decks instead, D-201.)
+  if (id === 'siren' && bossOf(f.run)!.lulls) {
     const eligible = [...new Set(kit)].filter((k) => { const x = keepsake(k); return x.kind !== 'eye' && !x.use && !['heart', 'basket', 'candle', 'thumb'].includes(k); });
     check(!kit.length || eligible.length === 0 || !!blow.asleep, 'siren: nobody sleeps although somebody could', where);
     if (kit.length && !blow.asleep) saw('siren: a bag in which nothing can sleep');

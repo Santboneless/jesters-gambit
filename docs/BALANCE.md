@@ -258,6 +258,23 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 
 On the endless road (120 runs, everything found) a quarter stays below 2,900, half below 7,400, nine in ten below 26,300: 3,000, 10,000 and 30,000. A person who plays better than the bot can have more on every road.
 
+**With Dax, King Ralf and stacked decks on the long roads** (D-201, 30 Dec 2026), the same seeds before and after. Easy, Medium and Hard are the same fights as before, move by move, so their numbers stay.
+
+| Challenge | whole road before | after | bosses before | after |
+|---|---|---|---|---|
+| medium bot (300 runs) | 2.0 | 2.7 | 5.7 | 5.7 |
+| hard bot (300) | 4.3 | 6.3 | 6.3 | 6.4 |
+| medium, knows (300) | 5.0 | 3.7 | 7.0 | 7.0 |
+| medium, knows and is wise (500) | 15.0 | 15.6 | 9.2 | 9.2 |
+| **Endless**, everything found, the wise one (250) | | | 12.1 | 12.1 |
+
+- Their life on the Road (`road` in `boss.ts`): Dax 155, King Ralf 120, Nerine with stacked decks 150 (with her song 130). With 150, 150 and 130 King Ralf took half of a life in every fight and Nerine only a quarter.
+- **Who ends a run** there (the wise one, in % of the fights with them): the three 8 each, and beside them Ignara 8, Mortimer 7, Bertram 12, the Jester 14, the Sorcerer 54. For a bot that knows its bag but not what to take, Dax ends 23 and Nerine 21, for a hard bot King Ralf 27: what is easy depends on the bag.
+- **What was tried:** any two of the sixteen stay at home. Then the simple ones are missing, too, and everybody else moves forward: half a boss less on average (8.6 instead of 9.2). So the first eight always come.
+- A run is about as long as before (129 clicks instead of 125, for the wise one): two cards to a trick are twice as many clicks in one fight of fifteen.
+- The stars stay right (400 runs, the wise one): most points without the end 10,956; to the end 11,667, 12,516 and 13,095 (fewest, middle, most), and a third of those has three stars.
+- **Not measured:** people, and how long seven at a table feel on a phone.
+
 **The endless road** (`OPEN=1 … far 300 endless`), at least so many bosses, of 100 runs:
 
 | You | 1 | 5 | 10 | 15 | 20 | 25 | 30 | 40 | longest |

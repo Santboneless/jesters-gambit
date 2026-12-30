@@ -23,7 +23,7 @@ public static class FightWords {
         int you = Math.Max(0, r.Delta[Seat(players, Battle.You)]), theirs = boss.Mate is null ? 0 : Math.Max(0, r.Delta[Seat(players, mate)]) / 2;
         var parts = new List<Gain>();
         if (theirs > 0) parts.Add(new(theirs, 0, null, $"+{theirs}", $"Half of {boss.Mate}'s", Seat: mate));
-        void Own(int hit, string what) { if (hit != 0) parts.Add(new(hit, 0, null, hit > 0 ? $"+{hit}" : $"−{-hit}", what)); }
+        void Own(long hit, string what) { if (hit != 0) parts.Add(new(hit, 0, null, hit > 0 ? $"+{hit}" : $"−{-hit}", what)); }
         Own(Whole(now.Slip), boss.Mate is null ? "Its own missed bid" : "Their missed bid");
         Own(-now.Bounced, "Bounced off");
         Own(now.Shamed, "Bids the others missed");

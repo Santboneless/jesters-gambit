@@ -88,6 +88,8 @@ button.tip-chip.keep:hover { filter: brightness(1.15); }
 
 /* At the table: left and right of the hand, which is never more than seven cards wide here. They take no room of their own. */
 .table.game > .beside-hand { grid-row: -2; align-self: end; height: 0; position: relative; z-index: calc(var(--z-hand) + 1); --room: calc(50% - 560px * var(--hand-zoom, 0.5) - 14px); }
+/* Two cards to a trick: up to fourteen lie closer together, in the room of seven, so that nothing beside them covers any. */
+.table.game:has(> .beside-hand) > .hand.dock.many { justify-self: center; width: calc(1110px * var(--hand-zoom, 0.5) + 2 * var(--sp-2)); max-width: 100%; }
 .beside-hand.left { justify-self: start; width: 100%; pointer-events: none; }
 .beside-hand.right { justify-self: end; width: 100%; pointer-events: none; }
 .beside-hand > * { position: absolute; bottom: var(--sp-1); width: var(--room); pointer-events: auto; }

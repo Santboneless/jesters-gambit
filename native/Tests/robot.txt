@@ -1419,3 +1419,23 @@ wait 300
 gone go-on
 key esc
 forget
+# The two long roads have three tables of their own (D-201): a partner, seven at the table, two cards to a trick with a full bag beside them.
+road challenge 9 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 1
+until bid:*
+play 1
+wait 1200
+shot r-dax-round
+road challenge 13 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 1
+until bid:*
+play 1
+wait 1200
+shot r-king-round
+road challenge 13 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 2
+until bid:*
+play 3
+wait 900
+shot r-nerine-round
+click next
+until bid:*
+wait 900
+shot r-nerine-hand

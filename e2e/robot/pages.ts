@@ -83,7 +83,7 @@ const PAGES: Record<string, Moment> = {
   'choose-powers': { saved: () => { const kit: KeepsakeId[] = [...x('sleeve', 2), ...x('keyhole', 2), ...PASSIVE.slice(0, 9)]; const s = seedWhere((n) => { const o = offerOf({ ...ready(n, { kit, bosses: 14, level: 'challenge' }), picked: 14 }); return o.includes('sleeve') && o.includes('keyhole'); }); return run({ ...ready(s, { kit, bosses: 14, level: 'challenge', life: 40 }), picked: 14 }); } },
   'choose-treasure': { saved: () => { const kit: KeepsakeId[] = [...PASSIVE.slice(0, 10), 'candle', 'vane']; const s = seedWhere((n) => { const o = offerOf({ ...ready(n, { kit, bosses: 12, level: 'challenge' }), picked: 12 }); return o.includes('candle') && o.includes('vane'); }); return run({ ...ready(s, { kit, bosses: 12, level: 'challenge', life: 90, burnt: 1 }), picked: 12 }); } },
   'choose-last-easy': { saved: () => run({ ...ready(4, { kit: ['purse', 'soup', 'net', 'beads', 'candle'], bosses: 5, level: 'easy', life: 150, beads: 3 }), picked: 5 }) },
-  ...Object.fromEntries((['queen', 'golem', 'kraken', 'giant', 'siren', 'witch', 'hydra', 'dragon', 'lich', 'sphinx', 'jester', 'crusader', 'basilisk', 'goblin'] as BossId[]).map((id, i) => [`meet-${id}`, { saved: () => {
+  ...Object.fromEntries((['queen', 'golem', 'kraken', 'giant', 'siren', 'witch', 'hydra', 'dragon', 'lich', 'sphinx', 'jester', 'crusader', 'basilisk', 'goblin', 'demon', 'king'] as BossId[]).map((id, i) => [`meet-${id}`, { saved: () => {
     const at = seedPlace(id); return run(ready(at.seed, { kit: i % 2 ? HEARTS : FULL, bosses: at.bosses, level: 'challenge', life: i % 2 ? 390 : 1, beads: 4 }));
   } }])),
   'meet-first': { saved: () => run(ready(4, { kit: ['spyglass'], bosses: 0, level: 'easy' })) },
@@ -97,7 +97,7 @@ const PAGES: Record<string, Moment> = {
   'result-last-chance': { saved: () => run(most({ kit: ['coin', 'hourglass', 'magpie', 'herbs', 'paper'], bosses: 9, level: 'challenge', life: 60 }, (f) => battleOf(f).lastChance, (f) => battleOf(f).blows.at(-1)!.toYou, false)) },
   'result-candle': { saved: () => run(most({ kit: ['coin', 'candle', 'magpie', 'herbs', 'paper'], bosses: 9, level: 'challenge', life: 60 }, (f) => battleOf(f).lastChance, (f) => battleOf(f).blows.at(-1)!.toYou, false)) },
   'result-boss-rule': { saved: () => run(most({ kit: PASSIVE, bosses: seedPlace('giant').bosses, level: 'challenge', life: 150 }, (f) => over(f) && !!battleOf(f).blows.at(-1)!.stomped, deeds, true, 200)) },
-  ...Object.fromEntries((['golem', 'witch', 'giant', 'dragon', 'hydra', 'siren', 'lich', 'queen', 'jester', 'wizard'] as BossId[]).map((id, i) => [`sum-${id}`, { saved: () => {
+  ...Object.fromEntries((['golem', 'witch', 'giant', 'dragon', 'hydra', 'siren', 'lich', 'queen', 'jester', 'wizard', 'demon'] as BossId[]).map((id, i) => [`sum-${id}`, { saved: () => {
     const level: RoadLevel = i % 3 === 2 ? 'medium' : 'challenge';
     const kit = SUMS[i % SUMS.length]!;
     // Different rounds, and not only good ones.

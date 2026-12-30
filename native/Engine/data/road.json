@@ -303,7 +303,7 @@
    "kind": "eye",
    "name": "Dealer's Chair",
    "gain": "You always bid last",
-   "when": "If all bids then add up to the number of cards, your kept bid does 15 more damage.",
+   "when": "If all bids then add up to the number of tricks, your kept bid does 15 more damage.",
    "tale": "Still warm from the last dealer."
   },
   {
@@ -329,7 +329,7 @@
    "kind": "eye",
    "name": "Spyglass",
    "gain": "See a whole hand",
-   "when": "Choose an opponent, and see all their cards until the round is over. In the next one you choose again.",
+   "when": "Choose another player, and see all their cards until the round is over. In the next one you choose again.",
    "tale": "Rude, but useful.",
    "use": "any",
    "per": "round",

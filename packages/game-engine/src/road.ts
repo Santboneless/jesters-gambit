@@ -5,14 +5,14 @@
 // Everything here is pure: a run is played again from its seed and your moves (apps/web/src/road.ts).
 // What each keepsake is worth, and how strong the bosses are: tools/balance/road.ts, docs/BALANCE.md §9.
 
-import { BOSS_ID, YOU_ID, bossAt, bossOnRoad, isBossSide, missedBid } from './boss.ts';
+import { BOSS_ID, MATE_ID, YOU_ID, bossAt, bossOnRoad, isBossSide, missedBid } from './boss.ts';
 import type { Battle, Blows, Boss, BossId, Difficulty } from './boss.ts';
-import { cardsInRound, createConfig } from './config.ts';
+import { cardsInRound, createConfig, tricksInRound } from './config.ts';
 import { clone } from './clone.ts';
 import { CROWN, deckSuits, isCrown } from './deck.ts';
 import { applyAction, createGame, hideCards, modifiersNow } from './game.ts';
 import { createRng, roundSeed, shuffle } from './rng.ts';
-import { scoreForRound } from './rules.ts';
+import { scoreForRound, trickWinnerIndex } from './rules.ts';
 import type { ActionResult, Card, CompletedTrick, GameState, NumberCard, PlayerId, RoundResult, Suit } from './types.ts';
 import type { PlayerView } from './view.ts';
 
@@ -113,10 +113,10 @@ export const WRITTEN: readonly Written[] = [
   { id: 'herbs', kind: 'heart', most: 3, name: 'Bunch of Herbs', gain: `+{${W.herbs}} life`, when: 'after every round, whatever happened in it.', tale: 'Rub it on. Or eat it. Nobody knows.' },
   { id: 'basket', kind: 'heart', most: 3, name: 'Full Basket', gain: `+{${ROAD.basket}} life`, when: 'after every fight you win.', tale: 'Bread, apples, and something still warm.' },
   { id: 'slippers', kind: 'heart', most: 3, name: 'Soft Slippers', gain: `+{${W.slippers}} life`, when: 'for every round without a single trick.', tale: 'For heroes who would rather stay in.' },
-  { id: 'chair', kind: 'eye', name: "Dealer's Chair", gain: 'You always bid last', when: `If all bids then add up to the number of cards, your kept bid does ${W.chair} more damage.`, tale: 'Still warm from the last dealer.' },
+  { id: 'chair', kind: 'eye', name: "Dealer's Chair", gain: 'You always bid last', when: `If all bids then add up to the number of tricks, your kept bid does ${W.chair} more damage.`, tale: 'Still warm from the last dealer.' },
   { id: 'hat', kind: 'eye', name: 'Pointed Hat', gain: 'See every Sorcerer', when: `You see who holds one. And +${W.hat} damage for each one you play.`, tale: 'Slightly singed at the top.' },
   { id: 'keyhole', kind: 'eye', most: 3, name: 'Keyhole', gain: "See the boss's best card", when: 'In every round, from the deal on.', tale: 'Kneel down. Nobody is looking. Except you.', more: { gain: "The boss's {1} best cards" } },
-  { id: 'spyglass', kind: 'eye', name: 'Spyglass', gain: 'See a whole hand', when: 'Choose an opponent, and see all their cards until the round is over. In the next one you choose again.', tale: 'Rude, but useful.', use: 'any', per: 'round', needs: 'player' },
+  { id: 'spyglass', kind: 'eye', name: 'Spyglass', gain: 'See a whole hand', when: 'Choose another player, and see all their cards until the round is over. In the next one you choose again.', tale: 'Rude, but useful.', use: 'any', per: 'round', needs: 'player' },
   { id: 'sleeve', kind: 'eye', most: 3, name: 'Wide Sleeve', gain: 'Swap a card', when: 'Before you bid: one of your cards for the top card of the deck.', tale: 'There is always room for one more.', use: 'beforeBid', per: 'round', needs: 'card' },
   { id: 'thoughts', kind: 'eye', name: 'Second Thoughts', gain: 'Change your bid by 1', when: 'When all bids are in, and before your first card.', tale: 'On the other hand...', use: 'afterBids', per: 'round', needs: 'oneMoreOrLess' },
   { id: 'sand', kind: 'eye', most: 2, name: 'Handful of Sand', gain: 'Deal again', when: 'Before you bid: everybody gets new cards.', tale: 'Look, over there!', use: 'beforeBid', per: 'round' },
@@ -231,29 +231,41 @@ export const HUGE = 1e15;
 /** Everybody but the last one, from the simplest rules to the meanest. */
 const ON_THE_ROAD: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 'golem', 'basilisk', 'hydra', 'kraken', 'sphinx', 'giant', 'dragon', 'lich', 'siren', 'jester'];
 const AT_THE_END: BossId = 'wizard';
-/** All fifteen. Dax and King Ralf are at home in the story only (D-196). */
-export const ROAD_FOLK: readonly BossId[] = [...ON_THE_ROAD, AT_THE_END];
+/** On the two long roads Dax and King Ralf walk along, too (D-201): there are more of them than places. */
+const ON_THE_LONG_ROADS: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 'golem', 'basilisk', 'hydra', 'kraken', 'sphinx', 'giant', 'demon', 'dragon', 'king', 'lich', 'siren', 'jester'];
+/** The first eight of them come every time, so that the road begins as gently as it did; two of the others stay at home. */
+const ALWAYS = 8;
+/** How many there were before that. A run that began then goes on with them (`Run.folk` in apps/web/src/road.ts). */
+export const FIFTEEN = 15;
+/** Everybody who can be met on the Road, as it is now. */
+export const ROAD_FOLK: readonly BossId[] = [...ON_THE_LONG_ROADS, AT_THE_END];
+/** Is it one of the two long roads, with the new ones on it? `folk`: how many there were when the run began. */
+const isLong = (level: RoadLevel, folk: number): boolean => folk > FIFTEEN && (level === 'challenge' || level === 'endless');
 
 /**
  * Who stands where on this road. The list is cut into as many pieces as there are places, and one of each piece is there:
  * so a short road has other bosses every time, and the simple ones still come first. Within a stretch of three they are
  * shuffled, but not on the shortest road, where a stretch is half of the way and a beginner would meet the Hydra first.
  * Who waits at the end is always the same. The endless road is the longest one again and again: from the second `lap` on in
- * any order, but the last of the fifteen stays the last.
+ * any order, but the last of the fifteen stays the last. On the two long ones two of the meaner ones stay at home every time, by lot (D-201).
  */
-export function roadOrder(seed: number, level: RoadLevel, lap = 0): BossId[] {
-  if (level === 'endless') return lap ? [...shuffle(ON_THE_ROAD, createRng(roundSeed(roundSeed(seed, 0x20ad), lap))), AT_THE_END] : roadOrder(seed, 'challenge');
+export function roadOrder(seed: number, level: RoadLevel, lap = 0, folk: number = ROAD_FOLK.length): BossId[] {
+  const long = isLong(level, folk);
+  const walk = long ? ON_THE_LONG_ROADS : ON_THE_ROAD;
+  if (level === 'endless') return lap ? [...shuffle(walk, createRng(roundSeed(roundSeed(seed, 0x20ad), lap))).slice(0, LAP - 1), AT_THE_END] : roadOrder(seed, 'challenge', 0, folk);
   const rng = createRng(roundSeed(seed, 0x20ad));
   const places = ROADS[level].bosses - 1;
-  const cut = (i: number) => Math.round((i * ON_THE_ROAD.length) / places);
-  const there = Array.from({ length: places }, (_, i) => shuffle(ON_THE_ROAD.slice(cut(i), cut(i + 1)), rng)[0]!);
+  const home = long ? shuffle(walk.slice(ALWAYS), createRng(roundSeed(roundSeed(seed, 0x20ad), 0x4073e))).slice(places - ALWAYS) : [];
+  const come = walk.filter((id) => !home.includes(id));
+  const cut = (i: number) => Math.round((i * come.length) / places);
+  const there = Array.from({ length: places }, (_, i) => shuffle(come.slice(cut(i), cut(i + 1)), rng)[0]!);
   const order: BossId[] = [];
   for (let i = 0; i < places; i += STRETCH) order.push(...(level === 'easy' ? there.slice(i, i + STRETCH) : shuffle(there.slice(i, i + STRETCH), rng)));
   return [...order, AT_THE_END];
 }
 /** Who stands at this place. Nobody, if the road has ended before it. */
-export const roadBossId = (seed: number, level: RoadLevel, beaten: number): BossId | undefined =>
-  level === 'endless' ? roadOrder(seed, level, Math.floor(beaten / LAP))[beaten % LAP] : roadOrder(seed, level)[beaten];
+export const roadBossId = (seed: number, level: RoadLevel, beaten: number, folk?: number): BossId | undefined =>
+  level === 'endless' ? roadOrder(seed, level, Math.floor(beaten / LAP), folk)[beaten % LAP] : roadOrder(seed, level, 0, folk)[beaten];
 /** Does a treasure wait here? After every third boss. */
 export const treasureAt = (beaten: number): boolean => beaten > 0 && beaten % STRETCH === 0;
 
@@ -276,19 +288,27 @@ function roundLife(life: number): number {
   while (life / unit > 20_000) unit *= 10;
   return Math.min(HUGE, Math.max(5, Math.round(life / unit) * unit));
 }
+/** On the Road every guest of King Ralf's who misses a bid costs him the fortieth part of his life: in the story it is 4 of 165. */
+const SHAME = 40;
+/** The rule in the words for the Road, whatever the look calls it. */
+export const shameHere = (text: string): string => text.replace(/costs him \d+ life/, 'costs him a fortieth of his life');
 /** The boss as it stands at this place of the road. `you`: the life you bring, and the most you can have. */
-export function roadBoss(id: BossId, beaten: number, kit: Kit, level: RoadLevel): Boss {
-  const boss = bossAt(bossOnRoad(id), level === 'endless' ? 'challenge' : level);
+export function roadBoss(id: BossId, beaten: number, kit: Kit, level: RoadLevel, folk: number = ROAD_FOLK.length): Boss {
+  const known = bossOnRoad(id, isLong(level, folk));
+  const boss = bossAt(known, level === 'endless' ? 'challenge' : level);
   const strength = strengthAt(ROADS[level], beaten) * (kit.includes('thumb') ? 2 / 3 : 1);
   const might = mightAt(ROADS[level], beaten);
+  const life = { you: lifeWith(kit, beaten), boss: roundLife(known.life.boss * strength) };
   return {
     ...boss,
     ...(might > 1 ? { might } : {}),
     rounds: ROAD_HANDS.length,
-    life: { you: lifeWith(kit, beaten), boss: roundLife(bossOnRoad(id).life.boss * strength) },
+    life,
     options: { ...boss.options, hands: ROAD_HANDS },
     // The fire starts at five cards, as in the story; here that is the third round.
     ...(boss.fierceFrom === undefined ? {} : { fierceFrom: ROAD_HANDS.indexOf(boss.fierceFrom) + 1, twists: boss.twists.map((t) => ({ ...t, text: t.text.replace(`round ${boss.fierceFrom}`, `round ${ROAD_HANDS.indexOf(boss.fierceFrom!) + 1}`) })) }),
+    // His life grows on the way, and what a guest costs him grows with it.
+    ...(boss.shame ? { shame: Math.max(1, Math.round(life.boss / SHAME)), twists: boss.twists.map((t) => ({ ...t, text: shameHere(t.text) })) } : {}),
   };
 }
 
@@ -401,7 +421,7 @@ export function usePower(s: GameState, id: KeepsakeId, choice: PowerChoice, kit:
     }
     case 'thoughts': {
       const bid = (next.bids[YOU_ID] ?? 0) + (choice.delta ?? 0);
-      if (Math.abs(choice.delta ?? 0) !== 1 || bid < 0 || bid > cardsInRound(next.config, next.round)) return null;
+      if (Math.abs(choice.delta ?? 0) !== 1 || bid < 0 || bid > tricksInRound(next.config, next.round)) return null;
       next.bids[YOU_ID] = bid;
       return next;
     }
@@ -462,6 +482,8 @@ export type RoadBlows = Blows & {
   deeds: Deed[];
   /** What your bid itself hit for, before the keepsakes; and what the boss's own missed bid cost it. */
   base?: number;
+  /** Two against two: what your partner's points hit for. */
+  mate?: number;
   slip?: number;
   /** What the boss's own rules did: how much bounced off it, what its steps cost you, and what slept through the round. */
   bounced?: number;
@@ -494,10 +516,12 @@ type Moment = {
   others: number;
   /** Tricks you won with a 1 to 6, Jesters and Sorcerers you played, and whether the first trick, the last and the Crown's were yours. */
   small: number; jesters: number; sorcerers: number; first: boolean; last: boolean; crown: boolean;
-  /** All bids together are as many as the cards. */
+  /** All bids together are as many as the tricks. */
   even: boolean;
   /** What the round is worth to you by the card game, and what the boss's side makes and loses. */
   yours: number; doubled: boolean; gain: number; loss: number;
+  /** Two against two: what your partner scores or loses, already halved. `yours` is halved then, too, and `part` says so: 0.5. */
+  mate?: number; part?: number;
   /** Under chaos you play for somebody else's bid: too few tricks cost them their points, not you. */
   passed?: boolean;
   /** What the boss's steps cost you, and how much every blow counts. */
@@ -519,17 +543,20 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   const dry = m.past === 0 && has('umbrella');
   let yours = m.yours;
   let most = 0;
+  const part = (m.doubled ? 2 : 1) * (m.part ?? 1);
+  // Your partner's points hit with yours, and their missed bid hurts you; only yours is one that a keepsake forgives.
+  const [help, harm] = [Math.max(0, m.mate ?? 0), Math.max(0, -(m.mate ?? 0))];
   let base = Math.max(0, yours);
   if (near) {
-    const half = (scoreForRound(m.bid, m.bid) / 2) * (m.doubled ? 2 : 1);
+    const half = Math.round((scoreForRound(m.bid, m.bid) / 2) * part);
     // What the missed bid has cost you comes back.
-    if (!(m.passed && m.won < m.bid)) yours -= scoreForRound(m.bid, m.won) * (m.doubled ? 2 : 1);
+    if (!(m.passed && m.won < m.bid)) yours -= scoreForRound(m.bid, m.won) * part;
     base = Math.max(0, yours);
     yours += half;
     most = Math.max(0, yours) - base;
     if (most > 0) deeds.push({ id: 'steady', hit: most });
   }
-  let hit = Math.max(0, yours);
+  let hit = Math.max(0, yours) + help;
   let own = Math.max(0, -yours);
   let heal = 0;
   let times = 1;
@@ -563,7 +590,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   strike('cat', W.cat * m.others);
   if (m.won === 0) mend('slippers', W.slippers);
   mend('herbs', W.herbs);
-  let hurt = own + m.gain + m.stomp;
+  let hurt = own + harm + m.gain + m.stomp;
   const brittle = has('glass') ? Math.round(hurt * W.brittle ** n('glass')) - hurt : 0;
   hurt += brittle;
   /** So much less of it. */
@@ -599,7 +626,8 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   return { base, hit, hurt, heal, own, kept, near, deeds };
 }
 
-const yourCard = (t: CompletedTrick): Card => t.cards.find((c) => c.playerId === YOU_ID)!.card;
+/** What you played to this trick: one card, or two with stacked decks. */
+const yourCards = (t: CompletedTrick): Card[] => t.cards.filter((c) => c.playerId === YOU_ID).map((c) => c.card);
 
 /** The fight after these rounds. `toss`: who won the coin toss after a draw. As in the story, but with what you brought and carry. */
 export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: readonly RoadRound[], toss: PlayerId | null = null): RoadBattle {
@@ -610,8 +638,9 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
   rounds.forEach(({ result: r, tricks, coin, undone, taken }, i) => {
     if (b.winner || b.draw) return;
     const { bid, won } = yourRound(r);
-    const played = tricks.map(yourCard);
-    const mine = tricks.filter((t) => t.winner === YOU_ID).map(yourCard);
+    const played = tricks.flatMap(yourCards);
+    // The cards that have won: with stacked decks one of your two.
+    const mine = tricks.filter((t) => t.winner === YOU_ID).map((t) => t.cards[trickWinnerIndex(t.cards, r.trumpSuit)]!.card);
     const sleeps = asleep(boss, start.seed, r.round, kit);
     const awake = sleeps ? kit.filter((k) => k !== sleeps) : kit;
     const stomp = (boss.stomps ?? 0) * (boss.might ?? 1) * Object.entries(r.tricksWon).reduce((n, [id, t]) => n + (isBossSide(id) ? t : 0), 0);
@@ -619,19 +648,21 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
     const share = 1 / Math.max(1, sides.length);
     const factor = boss.fierceFrom !== undefined && r.round >= boss.fierceFrom ? 1.5 : b.risen ? boss.rises!.factor : 1;
     const loss = sides.reduce((a, d) => a + Math.max(0, -d), 0) * share;
+    const shamed = (boss.shame ?? 0) * Object.keys(r.bids).filter((id) => id !== YOU_ID && !isBossSide(id) && missedBid(r, id)).length;
+    const part = boss.mate ? 0.5 : 1;
     const dry = i === turned && awake.includes('umbrella');
     const o = roadRound(awake, {
       bid, won, bossBid: r.bids[BOSS_ID] ?? -1, bossMissed: Object.keys(r.bids).some((id) => isBossSide(id) && missedBid(r, id)), others: Object.keys(r.bids).filter((id) => id !== YOU_ID && missedBid(r, id)).length,
       small: mine.filter((c) => c.kind === 'number' && c.rank <= 6).length, crown: mine.some(isCrown),
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,
-      yours: r.scoreDelta[YOU_ID] ?? 0, doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
-      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss,
+      yours: (r.scoreDelta[YOU_ID] ?? 0) * part, ...(boss.mate ? { part, mate: (r.scoreDelta[MATE_ID] ?? 0) * part } : {}), doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
+      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss: loss + shamed,
       stomp, factor, life: b.you, max: max.you, bossMax: max.boss, beads: b.beads, past: i - turned, missed, beaten: start.beaten,
     });
     // Stone stops your blows, not what he does to himself, and not what is eaten away.
     const eaten = o.deeds.find((d) => d.id === 'worm')?.hit ?? 0;
-    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss - eaten));
+    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss - shamed - eaten));
     const before = { you: b.you, boss: b.boss, beads: b.beads, missed, burnt: b.burnt, risen: b.risen, ashes: b.ashes };
     const toBoss = Math.min(HUGE, Math.round((o.hit - bounced) * factor));
     const toYou = Math.round(o.hurt * factor);
@@ -653,7 +684,7 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
       b.blows.push({ round: r.round, toBoss, toYou: damage, healed, mended, you: b.you, boss: b.boss, ...(rose ? { rose } : {}), ...more, deeds });
     };
     const last = i === rounds.length - 1;
-    land(toYou, { ...(o.base ? { base: o.base } : {}), ...(loss ? { slip: loss } : {}), ...(bounced ? { bounced } : {}), ...(stomp ? { stomped: Math.round(stomp * factor) } : {}), ...(sleeps ? { asleep: sleeps } : {}) });
+    land(toYou, { ...(o.base ? { base: o.base } : {}), ...(boss.mate && r.scoreDelta[MATE_ID]! > 0 ? { mate: r.scoreDelta[MATE_ID]! * part } : {}), ...(loss ? { slip: loss } : {}), ...(bounced ? { bounced } : {}), ...(shamed ? { shamed } : {}), ...(stomp ? { stomped: Math.round(stomp * factor) } : {}), ...(sleeps ? { asleep: sleeps } : {}) });
     // A string that sleeps neither grows nor breaks, and a net that sleeps or stays dry catches nobody.
     if (sleeps !== 'beads') b.beads = o.kept ? before.beads + 1 : o.near ? before.beads : 0;
     if (!o.kept && !o.near && sleeps !== 'net' && !dry) missed++;

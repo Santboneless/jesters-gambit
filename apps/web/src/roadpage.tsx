@@ -2,7 +2,7 @@
 // table are those of story mode (boss.tsx); how a run goes and is kept: road.ts; the keepsakes: keepsakes.tsx.
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties, ReactNode } from 'react';
-import { LAP, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, foundBehind, howMany, inShort, keepsake, lifeWith, roadOrder, roadStars, roadView, treasureAt, STARS } from '@wizard/game-engine';
+import { LAP, MATE_ID, ROAD, YOU_ID, battlePlayers, bossById, currentPlayerId, foundBehind, howMany, inShort, keepsake, lifeWith, roadOrder, roadStars, roadView, shameHere, treasureAt, STARS } from '@wizard/game-engine';
 import type { Boss, BossId, Deed, KeepsakeId, Points, PowerChoice, RoadBattle, RoadLevel, RoundResult } from '@wizard/game-engine';
 import { awaitsMove, botDelay, turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -12,7 +12,7 @@ import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CoinBet } from './cointoss.tsx';
 import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { atStake, battleOf, begun, bossOf, canUse, bossesText, choose, choosing, endlessOpen, fightId, giveUp, lastRound, loadRuns, nextStep, offerOf, openFight, opened, pointsOf, rescue, runSeen, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
+import { atStake, battleOf, begun, bossOf, canUse, bossesText, choose, choosing, endlessOpen, fightId, folkOf, giveUp, lastRound, loadRuns, nextStep, offerOf, openFight, opened, pointsOf, rescue, runSeen, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { keptWords } from './kept.ts';
 import { big } from './numbers.ts';
@@ -22,7 +22,7 @@ import { linkFrom } from './sharetext.ts';
 import { bossParts } from './roadsum.ts';
 import { fightHistory, rulesDid, whyHurt } from './fightsum.ts';
 import type { BossDid } from './fightsum.ts';
-import { BestRound, DamageRow, OwnDeeds, Why } from './fightresult.tsx';
+import { BestRound, DamageRow, MateDeed, OwnDeeds, Why } from './fightresult.tsx';
 import type { RoundBlow } from './roadsum.ts';
 import { desktop, tabStorage } from './platform.ts';
 import { reducedMotion } from './art/motion.ts';
@@ -44,7 +44,7 @@ const ELSEWHERE = 'This run went on in another window. This is how it stands now
 const OVER = { label: 'Start over', title: 'Start the Road over?' };
 /** On the first page of the rules of a fight, below how the boss plays. */
 const HOW: readonly string[] = [
-  'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.',
+  'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 tricks.',
   'If you both fall in the same round, the coin decides. If you leave, the run goes on where you left it.',
 ];
 
@@ -63,6 +63,7 @@ function dressed(b: Boss): Boss {
   const c = inCostume(b);
   const here = (text: string) => {
     if (b.fierceFrom) return text.replace(/From round \d+/, `From round ${b.fierceFrom}`);
+    if (b.shame) return shameHere(text);
     return b.stomps ? text.replace(/costs you \d+ life/, `costs you ${Math.round(10 * b.stomps * (b.might ?? 1)) / 10} life`) : text;
   };
   return { ...c, twists: c.twists.map((t) => ({ ...t, text: here(t.text) })) };
@@ -357,13 +358,15 @@ function Result({ battle, round, boss, from, saves }: { battle: RoadBattle; roun
   const undone = now.after === 'undone';
   const coin = all.find((b) => b.after === 'double' || b.after === 'nothing');
   const { toBoss, toYou, mended, healed, deeds, fierce, own } = lastRound(battle, boss, from);
+  /** Two against two: what both of you scored counts by halves, and that is said first. */
+  const halves = boss.mate && !undone ? (first.base ?? 0) + (first.mate ?? 0) : 0;
   return (
     <div className="road-result">
       <DamageRow boss={boss} toBoss={toBoss} toYou={toYou} mended={mended} healed={healed} rose={!undone && !!first.rose} />
       {!undone && <Why why={first.toYou && coin?.after !== 'nothing' ? whyHurt(boss, round) : []} rules={rulesDid(boss, first, fierce, first.asleep ? `${say(keepsake(first.asleep).name)} ${PACKS[chosenLook()]?.bosses?.[boss.id]?.slept ?? 'slept through this round'}.` : '', true)} />}
       {(undone || coin) && <p className="coin-says" role="status">{undone ? 'This round never happened.' : coin!.after === 'nothing' ? 'Nothing! The coin is on your side.' : 'Double. The coin has no heart.'}</p>}
       {battle.lastChance && <p className="last-chance" role="status">{saves ? `Your life has run out, but ${saves === 'feather' ? 'the feather' : 'a candle'} is left to burn.` : `That would be the end of your road. ${battle.can.length > 1 ? 'Two things are' : 'One thing is'} left to try.`}</p>}
-      {deeds.length + own.length > 0 && <ul className="deeds" aria-label={deeds.length ? 'Your keepsakes' : 'What else counted'}><Deeds deeds={deeds} own={own} boss={boss} /></ul>}
+      {deeds.length + own.length + halves > 0 && <ul className="deeds" aria-label={halves ? 'What counted' : deeds.length ? 'Your keepsakes' : 'What else counted'}>{halves > 0 && !!first.base && <li><b className="pos">+{big(first.base)}</b> half of your points</li>}<MateDeed boss={boss} hit={halves ? first.mate : 0} /><Deeds deeds={deeds} own={own} boss={boss} /></ul>}
     </div>
   );
 }
@@ -382,16 +385,20 @@ function Deeds({ deeds, own, boss }: { deeds: readonly Deed[]; own: readonly Bos
 /** The last round for the stage before the results (blow.tsx): the numbers, and how the keepsakes look that fly there. */
 export function blowOf(battle: RoadBattle, boss: Boss, from: number): RoundBlow {
   const { toBoss, toYou, deeds, own } = lastRound(battle, boss, from);
-  return { base: battle.blows.at(-1)!.base ?? 0, parts: [...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(own)], total: toBoss, hurt: toYou };
+  const { base = 0, mate } = battle.blows.at(-1)!;
+  return {
+    base, ...(boss.mate ? { word: 'Half of your points' } : {}),
+    parts: [...(mate ? [{ name: `Half of ${boss.mate}'s`, hit: mate, seat: MATE_ID }] : []), ...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(own, boss)], total: toBoss, hurt: toYou,
+  };
 }
-const Did = ({ battle, boss, from }: { battle: RoadBattle; boss: Boss; from: number }) => { const { deeds, own } = lastRound(battle, boss, from); return <Deeds deeds={deeds} own={own} boss={boss} />; };
+const Did = ({ battle, boss, from }: { battle: RoadBattle; boss: Boss; from: number }) => { const { deeds, own } = lastRound(battle, boss, from); return <><MateDeed boss={boss} hit={battle.blows.at(-1)!.mate} /><Deeds deeds={deeds} own={own} boss={boss} /></>; };
 
 // ---- the pages between ------------------------------------------------------------------------
 /** The way so far: the faces of those you have beaten, and how many are still to come. */
 function Way({ run }: { run: Run }) {
   // Without an end: the fifteen you are walking through now.
   const lap = run.level === 'endless' ? Math.floor(run.bosses / LAP) : 0;
-  const order = roadOrder(run.seed, run.level, lap);
+  const order = roadOrder(run.seed, run.level, lap, folkOf(run));
   const first = lap * LAP;
   return (
     <ol className={`way n${order.length}`} start={first + 1} aria-label={`${LEVEL_NAME[run.level]}: ${bossesText(run.bosses, run.level)} beaten`}>

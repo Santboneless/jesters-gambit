@@ -34,8 +34,8 @@ function play(f: Fight, well = true): Fight {
   }
   const v = roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied);
   if (!well && v.phase === 'bidding') {
-    const all = yourMove(f, { type: 'bid', bid: v.handSize });
-    return all.ok ? all.fight : go({ type: 'bid', bid: v.handSize - 1 });
+    const all = yourMove(f, { type: 'bid', bid: v.tricks });
+    return all.ok ? all.fight : go({ type: 'bid', bid: v.tricks - 1 });
   }
   if (!well && v.phase === 'playing') return go({ type: 'play', cardId: v.legalCardIds[0]! });
   return go(chooseBotMove(v, 'medium', { rng, seen: cardsPlayedThisRound(f.game) })!);
@@ -139,10 +139,11 @@ describe('the run', () => {
   });
   test('with everything in the bag, against every boss: a reload at any moment changes neither cards, bots, coin nor powers', () => {
     const used = new Set<KeepsakeId>();
-    for (let bosses = 0; bosses < 15; bosses++) {
+    for (let n = 0; n < 20; n++) {
+      const bosses = n % 15;
       // Every other time without what keeps the blows away, and without what ends a fight at once: there is nothing to toss the coin for then.
-      const bag = everything(40 + bosses, bosses, 'challenge');
-      const all = tables(bosses % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady', 'jar', 'shell', 'pack', 'boots', 'thumb', 'worm'].includes(id)) } : bag);
+      const bag = everything(60 + n, bosses, 'challenge');
+      const all = tables(n % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady', 'jar', 'shell', 'pack', 'boots', 'thumb', 'worm', 'glass', 'star', 'drum', 'coat'].includes(id)) } : bag);
       for (const f of all) for (const u of f.used) used.add(u.id);
       if (all.some((f) => f.rounds.some((r) => r.coin))) used.add('coin');
       for (let i = 0; i < all.length - 1; i += 5) {
@@ -401,7 +402,9 @@ describe('the results explain themselves', () => {
     const now = battleOf(f).blows.at(-1)!;
     const theirs = Object.entries(result.scoreDelta).filter(([id]) => id === BOSS_ID || id.startsWith('head')).reduce((n, [, d]) => n + Math.max(0, d), 0);
     const steady = now.deeds.some((d) => d.id === 'steady');
-    const sum = (steady ? 0 : Math.max(0, -result.scoreDelta[YOU_ID]!)) + ((explained && biteOf(f)?.counts) || theirs) + (now.stomped ?? 0) + now.deeds.reduce((n, d) => n + (d.hurt ?? 0), 0);
+    // With a partner both of you lose by halves, and that is said there, too (`whyHurt`).
+    const share = bossOf(f.run)!.mate ? 1 / 2 : 1;
+    const sum = ((steady ? 0 : Math.max(0, -result.scoreDelta[YOU_ID]!)) + Math.max(0, -(result.scoreDelta['mate'] ?? 0))) * share + ((explained && biteOf(f)?.counts) || theirs) + (now.stomped ?? 0) + now.deeds.reduce((n, d) => n + (d.hurt ?? 0), 0);
     const before = battleOf({ ...f, rounds: f.rounds.slice(0, -1) });
     const { fierceFrom } = bossOf(f.run)!;
     return Math.max(0, sum) * (before.risen || (fierceFrom && result.round >= fierceFrom) ? 1.5 : 1);
@@ -419,7 +422,7 @@ describe('the results explain themselves', () => {
     for (const f of ends) {
       const might = bossOf(f.run)!.might ?? 1;
       const bite = biteOf(f);
-      if (bite) assert.ok(bite.heads === 3 || (might > 1 && bite.counts > bite.points), JSON.stringify(bite));
+      if (bite) assert.ok(bite.heads > 1 || (might > 1 && bite.counts > bite.points), JSON.stringify(bite));
       else assert.ok(battleOf(f).blows.at(-1)!.toYou === 0 || might === 1 || Object.entries(f.rounds.at(-1)!.result.scoreDelta).every(([id, d]) => id !== BOSS_ID || d <= 0));
     }
   });

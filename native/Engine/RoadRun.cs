@@ -33,8 +33,8 @@ public readonly record struct RoadScore(int Bosses, long Points, long Damage) {
         return $"Jester's Gambit, the Road ({level})\n{Text(level)}{(stars > 0 ? $" {new string('★', stars)}{new string('☆', 3 - stars)}" : "")}{(with == "" ? "" : $"\nWith {with}{(kinds.Count > named ? $" and {kinds.Count - named} more" : "")}")}";
     }
 }
-/// <summary>What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, or it was in a fury.</summary>
-public readonly record struct BossDid(string What, int Hit, double Times = 0);
+/// <summary>What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, its guests missed theirs, or it was in a fury.</summary>
+public readonly record struct BossDid(string What, long Hit, double Times = 0);
 /// <summary>A run that has ended.</summary>
 public readonly record struct RoadEnd(RoadScore Score, long Began, RoadLevel Level);
 /// <summary>A move in a fight as it is saved: one of the card game, "power" (something you carry), "coin", "hourglass", or "take" (you leave it at that).</summary>
@@ -73,6 +73,8 @@ public readonly record struct RoadStep(long At, RoadMove Move);
 
 /// <summary>`Began`: when; a later run has a higher number, always. `Open`: the roads walked to their end before it began, what was found behind them can be on this one (D-177). `Kit`: what you carry, in the order you found it. `Picked`: how often you have chosen, once before every fight. `Life`, `Beads`, `Burnt`: as you come to the next fight, or came to the one that is on. `Moves`, `Steps`: the fight that is on.</summary>
 public sealed record Run(long Began, RoadLevel Level, RoadLevel[] Open, uint Seed, RoadScore Score, string[] Kit, int Picked, int Life, int Beads, int Burnt, RoadStep[] Moves, long Steps) {
+    /// <summary>How many bosses there were to be met when it began (D-201). Fifteen, if the save doesn't say it: before Dax and King Ralf came to the long roads.</summary>
+    public int Folk { get; init; } = Road.Folk;
     /// <summary>Has anything happened yet that would be lost?</summary>
     public bool Begun => Picked > 0;
     public int Bosses => Score.Bosses;
@@ -80,12 +82,12 @@ public sealed record Run(long Began, RoadLevel Level, RoadLevel[] Open, uint See
     public bool Choosing => Picked <= Bosses;
     public string[] Offer => Road.Offer(Seed, Bosses, Kit, Level, Open);
     /// <summary>Those on the way, from the first to the last; without an end the fifteen you are walking through now, `First` of them all.</summary>
-    public string[] Order => Road.Order(Seed, Level, First / Road.Lap);
+    public string[] Order => Road.Order(Seed, Level, First / Road.Lap, Folk);
     public int First => Level == RoadLevel.Endless ? Bosses / Road.Lap * Road.Lap : 0;
     /// <summary>The most life you can have now.</summary>
     public int Most => Road.LifeWith(Kit, Bosses);
     /// <summary>The boss that is next, as it stands there.</summary>
-    public Boss? Boss => Road.BossIdAt(Seed, Level, Bosses) is { } id ? Road.BossAt(id, Bosses, Kit, Level) : null;
+    public Boss? Boss => Road.BossIdAt(Seed, Level, Bosses, Folk) is { } id ? Road.BossAt(id, Bosses, Kit, Level, Folk) : null;
     /// <summary>You take one of the three, or (null) rest instead.</summary>
     public Run Choose(string? what) {
         if (!Choosing || (what is not null && !Offer.Contains(what))) return this;
@@ -229,8 +231,9 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         bool fierce = risen || round >= Boss.FierceFrom;
         var first = now[0];
         var own = new List<BossDid>();
-        if (first.Slip > 0) own.Add(new("its own missed bid", Rules.Round(first.Slip)));
+        if (first.Slip > 0) own.Add(new(Boss.Mate is null ? "its own missed bid" : "their missed bid", Rules.Round(first.Slip)));
         if (first.Bounced > 0) own.Add(new("bounced off", -first.Bounced));
+        if (first.Shamed > 0) own.Add(new("bids the others missed", first.Shamed));
         if (fierce && first.ToBoss > 0) own.Add(new("fury", 0, 1.5));
         // Without a wound there is nothing to drain.
         return (first.ToBoss, toYou, mended, after == Afterwards.Nothing ? 0 : now.Sum(b => b.Healed), deeds, fierce, [.. own]);
@@ -323,7 +326,7 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<RoadLevel, RoadScore> Be
         if (!old && Part(r, "moves") is { ValueKind: JsonValueKind.Array } list) foreach (var m in list.EnumerateArray()) { if (Whole(Part(m, "at")) is not { } at || MoveOf(Part(m, "move")) is not { } move) break; moves.Add(new(at, move)); }
         int most = Road.LifeWith(kit, score.Bosses);
         return new(began, level, open, unchecked((uint)seed), score, [.. kit], Small(Part(r, "picked")) is { } picked ? Math.Min(picked, score.Bosses + 1) : score.Bosses, Math.Clamp(Small(Part(r, "life")) ?? most, 1, most), Small(Part(r, "beads")) ?? 0,
-            Math.Min(Road.Many(kit, "candle"), Small(Part(r, "burnt")) ?? (Part(r, "burnt") is { ValueKind: JsonValueKind.True } ? 1 : 0)), [.. moves], old ? 0 : Whole(Part(r, "steps")) ?? 0);
+            Math.Min(Road.Many(kit, "candle"), Small(Part(r, "burnt")) ?? (Part(r, "burnt") is { ValueKind: JsonValueKind.True } ? 1 : 0)), [.. moves], old ? 0 : Whole(Part(r, "steps")) ?? 0) { Folk = (int)Math.Clamp(Whole(Part(r, "folk")) ?? 0, Road.Fifteen, Road.Folk) };
     }
     /// <summary>Reads what was saved, leaving out what is damaged.</summary>
     public static Runs Read(string? raw) {
@@ -375,6 +378,7 @@ public sealed record Runs(Run? Run, IReadOnlyDictionary<RoadLevel, RoadScore> Be
                 j.WriteNumber("began", r.Began); j.WriteString("level", Id(r.Level)); j.WriteNumber("seed", r.Seed);
                 Score(r.Score);
                 j.WriteStartArray("open"); foreach (var d in r.Open) j.WriteStringValue(Id(d)); j.WriteEndArray();
+                if (r.Folk > Road.Fifteen) j.WriteNumber("folk", r.Folk);
                 j.WriteStartArray("kit"); foreach (var k in r.Kit) j.WriteStringValue(k); j.WriteEndArray();
                 j.WriteNumber("picked", r.Picked); j.WriteNumber("life", r.Life); j.WriteNumber("beads", r.Beads); j.WriteNumber("burnt", r.Burnt);
                 j.WriteStartArray("moves");
