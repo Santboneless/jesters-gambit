@@ -250,10 +250,10 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const me = view.players.find((p) => p.id === (hotseat ? actor : view.you));
   /** "Ana's" or, for you, "Your" (chaos labels). */
   const whose = (id: string) => (!hotseat && id === view.you ? 'Your' : `${nameOf(id)}'s`);
-  // Chaos: a banner when the hands pass to the left.
+  // Chaos: a banner when the hands pass to the left; not when somebody comes back in the middle of a round, or sees a trick again.
   const passed = view.phase === 'playing' && view.players.some((p) => p.holdsHandOf);
   useEffect(() => {
-    if (!passed) return;
+    if (!passed || replay || view.currentTrick.length > 0 || view.players.some((p) => p.tricksWon > 0)) return;
     const id = ++heraldId.current;
     setHerald({ id, title: `${modeName('chaos')}!`, sub: 'Every hand passes to the left' });
     play('shuffle');
