@@ -196,34 +196,43 @@ A separate game. Its rules follow a published card game by Stefan Dorra; its nam
 
 ## 11. Boss battles (Play solo → Story mode, built 2026-12-22, D-070)
 
-Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards).
+Short games against one opponent with a character of its own, at a normal table for 4 (you, the boss opposite you, two others who only play cards). Two bosses have another table (D-193): Dax plays two against two, and at King Ralf's there are seven.
 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
 2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **coin toss** of §8, and you call.
-3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the other two players help the boss. **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
+3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the others at the table help the boss (never your own partner). **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
 4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
 5. Bosses never see more than a player in their seat would.
 
 | # | Boss | How it plays | Its own rule |
 |---|---|---|---|
 | 1 | Grik, the Coin Thief | greedy, often bids one too many | none |
-| 2 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
-| 3 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
-| 4 | Vesper, the Basilisk | reads your hidden cards | half-blind bidding |
-| 5 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
-| 6 | Neferu, the Sphinx | bets on what the others will do | side bets |
+| 2 | Old Clod, the Golem | slow and honest | stone skin: in every round the first 6 of your damage bounce off; what his own missed bid costs him, he feels |
+| 3 | Bertram, the Giant | greedy | big feet: every trick he wins costs you 6 life, whatever he bid |
+| 4 | Queen Maud | thinks her bid through | court manners: whoever has the colour that was led must follow it; no trump instead (Sorcerers and Jesters as always) |
+| 5 | Wanda of the Bog | always bids 0 and ducks every trick she can | bids can't add up (if her 0 is forbidden she bids 1) |
+| 6 | The Hydra | three heads that help each other and share one life; each counts a third | three against one |
 | 7 | Ignara, the Dragon | hurts you even at her own cost | from round 5 every blow counts 1.5 times |
-| 8 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
-| 9 | The Jester | the strongest bidder | the Jester's wheel |
+| 8 | Little Dot, the Kraken | often bids one too many | ink: the deck has a fifth colour, black |
+| 9 | Sir Cole, the Crusader | careful, spoils your bid | double-edged sword |
+| 10 | Vesper, the Basilisk | reads your hidden cards | half-blind bidding |
+| 11 | Neferu, the Sphinx | bets on what the others will do | side bets |
+| 12 | Dax, the Demon | he and his imp help each other, and so do your partner and you | teams, two against two: half of what each of the two scores and loses counts |
+| 13 | King Ralf | wants his guests to look good | the banquet: seven at the table, 8 rounds; every one of his five guests who misses a bid costs him 4 life |
+| 14 | Nerine, the Siren | thinks her bid through, glad when you miss yours | stacked decks: two decks in one, two cards from everybody to a trick, 8 rounds |
+| 15 | Mortimer, the Lich | remembers every card | heals what you lose when you miss |
+| 16 | The Jester | the strongest bidder | the Jester's wheel |
 
-**Secret (spoiler!):** when all nine are beaten, at any difficulty, the tenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
+First those who play plain cards, then one new rule after the other. The seven that were not in the story before D-193 are 2, 3, 4, 8, 12, 13 and 14; five of them came from the Road (§12), where Nerine has another rule. In the team battle **your partner** sits opposite you and Dax to your left; a draw is still between you and him. A guest **misses** the bid they played for: under chaos that would be the one that came with their cards.
+
+**Secret (spoiler!):** when all sixteen are beaten, at any difficulty, the seventeenth boss appears: **the Sorcerer**, the hardest of all. Two rules of his own: the deck holds **eight Sorcerers** instead of four (64 cards), and he has a **second life**: the first time his life runs out he rises with 60% of it, and from then on every round is played with **absolute chaos** (§9) and every blow counts 1.5 times, both ways (D-079). If you fall in the round he rises in, you have lost.
 
 ## 12. The Road (Play solo → The Road, built 2026-12-25, D-157)
 
 Battles as in §11, one after the other, with one life for all of them, against three opponents.
 
 1. **Four roads** (D-162): *Easy* with 6 bosses, *Medium* with 9, *Hard* with 12, *Challenge* with 15. The bosses play as they do in the story at this difficulty. Who stands where is another matter every time: the simple ones first, shuffled three by three (not on *Easy*, where the very first is always one of the three simplest), and always the Sorcerer at the end. Only on *Challenge* you meet all fifteen. You begin with 150 life and get 20 back after every win. If your life runs out, the road ends.
-2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. The bosses begin with about a quarter of their life in the story; the last one has 0.7 times as much as there on *Easy*, 1.05 times on *Medium*, 1.7 times on *Hard* and 2.2 times on *Challenge*.
+2. **A fight** has rounds of 3, 4, 5 and 6 cards, then of 7. After twelve rounds the side with the greater share of its life left wins. Every boss has a life of its own for the Road (`road` in `boss.ts`, `life` in `roadbosses.ts`), whatever it has in the story. The first one begins with about a quarter of that; the last one has 0.7 times as much on *Easy*, 1.05 times on *Medium*, 1.7 times on *Hard* and 2.2 times on *Challenge*.
 3. **The further, the harder they hit:** what a boss scores costs you more and more life, up to 1.2 times on *Medium*, 1.6 times on *Hard* and twice as much on *Challenge*. Your own missed bids always cost what they cost.
 4. **Before every fight** you choose one of three **keepsakes**, small rules that only you have until the road ends. Instead you can rest (50 life), except before the first fight. After every third boss the three are **treasures**: rare and strong.
 5. **Found again, they count again:** most keepsakes can be in your bag more than once (`most` in `KEEPSAKES`: two to six). Damage, life and protection add up, what multiplies multiplies again (6); what you press yourself can be pressed once more. One you have already is offered twice as often as a new one, and one that is full never.
@@ -235,7 +244,7 @@ Battles as in §11, one after the other, with one life for all of them, against 
 11. **Points** (D-178), for every fight: 100 for the boss and 10 more for each one before it; 10 for every bid you kept; up to 50 for the share of life you have left; 10 for every round it took less than five. A lost fight: up to 50 for what the boss has lost, and the bids. The end of a road: 500. All of it ×1 on *Easy*, ×1.5 on *Medium*, ×2 on *Hard*, ×3 on *Challenge* and *Endless*. **Stars** (D-180) are for the points of a whole run, when it is over: *Easy* 750, 1,500 and 1,750; *Medium* 1,700, 3,300 and 3,750; *Hard* 3,000, 6,000 and 6,700; *Challenge* 5,500, 11,300 and 12,700; *Endless* 3,000, 10,000 and 30,000. Single bosses give none here.
 12. **Score:** bosses beaten, then points, then all the damage you dealt. The best on each road, the last run and the ten with the most points (*Best runs*) are kept in the browser, and a run can be copied as text for your friends. You can start over at any time (D-159): the run ends as it stands, and counts.
 
-**Five bosses live on the Road only:**
+**Five bosses were on the Road first** (now they are in the story, too: §11). Four play the same way in both; Nerine sings only here:
 
 | Boss | Rule |
 |---|---|

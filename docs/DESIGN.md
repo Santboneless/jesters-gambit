@@ -120,7 +120,8 @@ Pictures of any boss at any moment, with what is covered or cut: `node tools/loo
 
 **Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Sorcerer** (D-075):
 purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
-one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own. With reduced
+one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own.
+The cards of all beaten bosses circle in two rings that turn against each other (ten outside, the rest inside, D-193). With reduced
 motion only his card and words are shown.
 
 **Rules at hand** (`ruletips.tsx`, D-076): chips with a pop-up below them, short points only. Hover opens, a click or tap pins,
@@ -386,7 +387,7 @@ the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 
 - New art: see `tools/pixel-art/README.md`.
 
 ## Boss entrance (D-086)
-`bossentrance.tsx`: `BossEntrance` lies over the page while the boss's page is put in below (`onCover`), `Versus` does the same with the table. Their looks (palette, particles, frame) are by theme in the same file; styles in `bossentrance.css`. A boss of a new theme needs nothing here.
+`bossentrance.tsx`: `BossEntrance` lies over the page while the boss's page is put in below (`onCover`), `Versus` does the same with the table. Their looks (palette, particles, frame) are by theme in the same file; styles in `bossentrance.css`. A boss of a new theme needs nothing here, and neither does a new boss: its card brings its character, its effects and its sound, and the colour of the card (`bossCard`) the wall, the banner and the light. Pictures of them: `node tools/look/entrances.mts <folder> bosses=demon,king,sorcerer`. The words move up on a low window, so that a greeting of two lines always fits. In C# a name of a length that no boss had before needs `node native/tools/entrances.mjs`.
 
 ## A steady table (D-085)
 Rows of the table: top bar, (life bars), arena `1fr`, action bar `--bar-h`, hand. Only the arena takes what is left, so everything else must have a height that is known when the round starts. New things for the action bar: one line fits (`--line-h`); a line that some rule needs all the time gets `extra-line`; anything bigger simply grows upwards over the table (`useBarOverflow` gives it a background). Never let a phase, a hint or an empty hand change a row's height: `e2e` has a test for it.

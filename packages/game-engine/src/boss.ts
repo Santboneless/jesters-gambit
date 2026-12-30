@@ -107,8 +107,8 @@ const STORY: readonly Boss[] = [
     id: 'witch', name: 'Wanda', title: 'of the Bog', card: 6,
     strategy: 'She always bids 0 and ducks every trick she can. Play low and leave her with one she cannot duck: every trick she wins hurts her.',
     twists: [{ title: 'Her brew', text: "The bids may never add up to the number of cards: in every round, someone must miss. If her 0 is forbidden, she bids 1." }],
-    heads: [], bystanders: ['Archer Ash', 'Troll Tor'], rounds: 10, life: { you: 190, boss: 145 }, road: 145,
-    lifeAt: { easy: { you: 200, boss: 130 }, hard: { you: 140, boss: 165 }, challenge: { you: 140, boss: 195 } },
+    heads: [], bystanders: ['Archer Ash', 'Troll Tor'], rounds: 10, life: { you: 190, boss: 170 }, road: 145,
+    lifeAt: { easy: { you: 210, boss: 140 }, hard: { you: 140, boss: 180 }, challenge: { you: 140, boss: 195 } },
     options: { forbidBidSumEqualsHandSize: true }, level: 'medium', bystanderLevel: 'medium', persona: { zero: true, budget: 60 },
     lines: {
       greet: ['A pinch of nothing, a spoon of zero…', 'Come closer, dear. The pot is still empty.'],
@@ -124,8 +124,8 @@ const STORY: readonly Boss[] = [
     id: 'crusader', name: 'Sir Cole', title: 'the Crusader', card: 8,
     strategy: 'Bids carefully, then uses the sword to spoil a bid that looks safe. Yours, usually.',
     twists: [{ modifier: true, title: 'Double-edged sword', text: 'From round 3, once the bids are in, each player may push one other bid up or down, and pays for it with their own.' }],
-    heads: [], bystanders: ['Queen Maud the Fair', 'Brother Ambrose'], rounds: 10, life: { you: 270, boss: 115 }, road: 115,
-    lifeAt: { easy: { you: 280, boss: 110 }, hard: { you: 200, boss: 145 }, challenge: { you: 190, boss: 145 } },
+    heads: [], bystanders: ['Queen Maud the Fair', 'Brother Ambrose'], rounds: 10, life: { you: 250, boss: 145 }, road: 115,
+    lifeAt: { easy: { you: 280, boss: 135 }, hard: { you: 200, boss: 155 }, challenge: { you: 190, boss: 165 } },
     options: { modifiers: { doubleEdge: true } }, level: 'medium', bystanderLevel: 'medium', persona: { budget: 60, cares: { [YOU_ID]: -0.25 } },
     lines: {
       greet: ['Draw your cards, stranger.', 'My blade cuts both ways. Mostly your way.'],
@@ -141,8 +141,8 @@ const STORY: readonly Boss[] = [
     id: 'basilisk', name: 'Vesper', title: 'the Basilisk', card: 18,
     strategy: 'Reads the cards you cannot see. Bid on what you know and look at what the others are missing.',
     twists: [{ modifier: true, title: 'Stone gaze', text: 'While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you.' }],
-    heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 }, road: 125,
-    lifeAt: { easy: { you: 240, boss: 105 }, hard: { you: 190, boss: 145 }, challenge: { you: 180, boss: 155 } },
+    heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 145 }, road: 125,
+    lifeAt: { easy: { you: 240, boss: 105 }, hard: { you: 190, boss: 155 }, challenge: { you: 180, boss: 175 } },
     options: { modifiers: { halfBlind: true } }, level: 'medium', bystanderLevel: 'medium', persona: { sharp: 30 },
     lines: {
       greet: ['Look at me. Go on. Jussst once.', 'I sssee your cardsss. Do you?'],
@@ -158,8 +158,8 @@ const STORY: readonly Boss[] = [
     id: 'hydra', name: 'The Hydra', title: 'three heads, one life', card: 17,
     strategy: 'All three opponents are one beast. The heads help each other to their bids and share one life.',
     twists: [{ title: 'Three heads', text: 'Every head counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three.' }],
-    heads: ['Left head', 'Right head'], bystanders: [], rounds: 10, life: { you: 220, boss: 125 }, road: 125,
-    lifeAt: { easy: { you: 210, boss: 110 }, hard: { you: 200, boss: 140 }, challenge: { you: 170, boss: 155 } },
+    heads: ['Left head', 'Right head'], bystanders: [], rounds: 10, life: { you: 220, boss: 115 }, road: 125,
+    lifeAt: { easy: { you: 220, boss: 105 }, hard: { you: 195, boss: 145 }, challenge: { you: 170, boss: 160 } },
     options: {}, level: 'medium', bystanderLevel: 'medium', persona: { budget: 120 },
     lines: {
       greet: ['We are hungry. I am hungry. Quiet, both of you!', 'Which one of us do you want to lose to?'],
@@ -175,8 +175,8 @@ const STORY: readonly Boss[] = [
     id: 'sphinx', name: 'Neferu', title: 'the Sphinx', card: 25,
     strategy: 'She studies the table and bets on what the others will do. Be hard to read.',
     twists: [{ modifier: true, title: 'Riddles', text: "With your bid you may also bet on how many tricks another player wins." }],
-    heads: [], bystanders: ['Nell the Necromancer', 'King Ralf'], rounds: 10, life: { you: 250, boss: 130 }, road: 130,
-    lifeAt: { easy: { you: 230, boss: 115 }, hard: { you: 200, boss: 160 }, challenge: { you: 180, boss: 165 } },
+    heads: [], bystanders: ['Nell the Necromancer', 'King Ralf'], rounds: 10, life: { you: 250, boss: 145 }, road: 130,
+    lifeAt: { easy: { you: 230, boss: 115 }, hard: { you: 200, boss: 170 }, challenge: { you: 180, boss: 175 } },
     options: { modifiers: { sideBets: true } }, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 80 },
     lines: {
       greet: ['Answer me: how many tricks will you win? I already know.', 'Three thousand years, and still they bid too high.'],
@@ -192,8 +192,8 @@ const STORY: readonly Boss[] = [
     id: 'dragon', name: 'Ignara', title: 'the Dragon', card: 13,
     strategy: 'She plays to hurt you, even if it costs her. Survive the small rounds and strike when the fire starts.',
     twists: [{ title: 'Dragonfire', text: 'From round 5 on, every blow counts one and a half times, for both of you.' }],
-    heads: [], bystanders: ['Griffin Greta', 'Troll Tor'], rounds: 10, life: { you: 260, boss: 160 }, road: 160,
-    lifeAt: { easy: { you: 270, boss: 130 }, hard: { you: 220, boss: 190 }, challenge: { you: 220, boss: 210 } },
+    heads: [], bystanders: ['Griffin Greta', 'Troll Tor'], rounds: 10, life: { you: 260, boss: 125 }, road: 160,
+    lifeAt: { easy: { you: 270, boss: 115 }, hard: { you: 220, boss: 155 }, challenge: { you: 220, boss: 180 } },
     options: {}, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 60, cares: { [YOU_ID]: -0.5 } }, fierceFrom: 5,
     lines: {
       greet: ['You smell of courage. And of butter.', 'Kneel, or be toast.'],
@@ -210,7 +210,7 @@ const STORY: readonly Boss[] = [
     strategy: 'Remembers every card ever played and never makes the same mistake twice. Your mistakes feed him.',
     twists: [{ title: 'Life drain', text: 'Whenever you miss your bid, the Lich heals as much as you lose.' }],
     heads: [], bystanders: ['Nell the Necromancer', 'Sir Kay'], rounds: 11, life: { you: 230, boss: 115 }, road: 115,
-    lifeAt: { easy: { you: 250, boss: 100 }, hard: { you: 180, boss: 145 }, challenge: { you: 170, boss: 155 } },
+    lifeAt: { easy: { you: 250, boss: 105 }, hard: { you: 180, boss: 145 }, challenge: { you: 170, boss: 165 } },
     options: {}, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 120, budget: 700, cares: { [YOU_ID]: -0.35 } }, drains: true,
     lines: {
       greet: ['I have waited nine hundred years for a decent opponent. Pity.', 'Sit. The dead have time.'],
@@ -263,8 +263,8 @@ const STORY: readonly Boss[] = [
     id: 'demon', name: 'Dax', title: 'the Demon', card: 29,
     strategy: 'He never plays alone, so neither do you. Your partner tries to help: leave them the tricks they have bid.',
     twists: [{ modifier: true, title: 'Teams', text: 'Two against two: you and the partner he has picked for you against him and his imp. Half of what each of the two scores counts, and half of what each loses.' }],
-    heads: ['Imp Inky'], bystanders: [], mate: 'Unicorn Una', rounds: 10, life: { you: 230, boss: 140 },
-    lifeAt: { easy: { you: 240, boss: 120 }, hard: { you: 200, boss: 155 }, challenge: { you: 190, boss: 165 } },
+    heads: ['Imp Inky'], bystanders: [], mate: 'Unicorn Una', rounds: 10, life: { you: 220, boss: 175 },
+    lifeAt: { easy: { you: 240, boss: 185 }, hard: { you: 200, boss: 180 }, challenge: { you: 180, boss: 215 } },
     options: { modifiers: { teams: true } }, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 60 },
     lines: {
       greet: ['Sign here. And here. The small print? What small print?', 'I have found you a partner. You can thank me later. In writing.'],
@@ -280,8 +280,8 @@ const STORY: readonly Boss[] = [
     id: 'king', name: 'King Ralf', title: 'who has laid a place for you', card: 12,
     strategy: 'A full table: seven players, and tricks are rare. His guests must look good, so spoil their bids, and it is he who pays.',
     twists: [{ title: 'The banquet', text: 'Seven sit at his table, and five of them are his guests. Every guest who misses a bid embarrasses the host, and costs him 4 life.' }],
-    heads: [], bystanders: ['Peasant Pip', 'Griffin Greta', 'Brother Ambrose', 'Archer Ash', 'Nell the Necromancer'], rounds: 8, life: { you: 200, boss: 150 },
-    lifeAt: { easy: { you: 220, boss: 130 }, hard: { you: 180, boss: 170 }, challenge: { you: 170, boss: 190 } },
+    heads: [], bystanders: ['Peasant Pip', 'Griffin Greta', 'Brother Ambrose', 'Archer Ash', 'Nell the Necromancer'], rounds: 8, life: { you: 200, boss: 165 },
+    lifeAt: { easy: { you: 220, boss: 170 }, hard: { you: 180, boss: 175 }, challenge: { you: 170, boss: 190 } },
     options: {}, level: 'hard', bystanderLevel: 'medium',
     // A guest's kept bid is worth to him about what a missed one costs him.
     persona: { sharp: 80, budget: 150, cares: { guest1: 0.13, guest2: 0.13, guest3: 0.13, guest4: 0.13, guest5: 0.13 } }, shame: 4,
@@ -298,12 +298,12 @@ const STORY: readonly Boss[] = [
 ];
 /** The others came from the Road (roadbosses.ts). What is different here: their life, and Nerine, whose song has nothing to put to sleep. */
 const FROM_THE_ROAD: Record<(typeof ROAD_BOSS_IDS)[number], Partial<Boss>> = {
-  golem: { life: { you: 260, boss: 110 }, lifeAt: { easy: { you: 290, boss: 95 }, hard: { you: 200, boss: 120 }, challenge: { you: 190, boss: 120 } } },
-  giant: { life: { you: 270, boss: 140 }, lifeAt: { easy: { you: 290, boss: 125 }, hard: { you: 220, boss: 155 }, challenge: { you: 210, boss: 155 } }, level: 'medium' },
-  queen: { life: { you: 230, boss: 145 }, lifeAt: { easy: { you: 250, boss: 130 }, hard: { you: 190, boss: 160 }, challenge: { you: 180, boss: 165 } } },
-  kraken: { life: { you: 230, boss: 135 }, lifeAt: { easy: { you: 245, boss: 120 }, hard: { you: 200, boss: 155 }, challenge: { you: 185, boss: 160 } } },
+  golem: { life: { you: 260, boss: 95 }, lifeAt: { easy: { you: 290, boss: 90 }, hard: { you: 200, boss: 95 }, challenge: { you: 190, boss: 110 } } },
+  giant: { life: { you: 270, boss: 125 }, lifeAt: { easy: { you: 290, boss: 120 }, hard: { you: 220, boss: 135 }, challenge: { you: 210, boss: 145 } }, level: 'medium' },
+  queen: { life: { you: 250, boss: 115 }, lifeAt: { easy: { you: 270, boss: 105 }, hard: { you: 200, boss: 145 }, challenge: { you: 180, boss: 145 } } },
+  kraken: { life: { you: 230, boss: 155 }, lifeAt: { easy: { you: 245, boss: 135 }, hard: { you: 200, boss: 170 }, challenge: { you: 185, boss: 165 } } },
   siren: {
-    life: { you: 230, boss: 135 }, lifeAt: { easy: { you: 245, boss: 120 }, hard: { you: 195, boss: 155 }, challenge: { you: 180, boss: 165 } }, lulls: false,
+    life: { you: 240, boss: 125 }, lifeAt: { easy: { you: 250, boss: 125 }, hard: { you: 195, boss: 130 }, challenge: { you: 180, boss: 140 } }, lulls: false,
     strategy: 'Everything she sings comes back. Count twice what has been played: the card you fear may be there a second time.',
     twists: [{ modifier: true, title: 'Stacked decks', text: 'Her song has an echo: two decks in one, and everybody plays two cards to a trick. Of equal cards the first one counts.' }],
     options: { modifiers: { stacked: true } },
