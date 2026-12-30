@@ -11,21 +11,18 @@ export function deckSuits(spec: DeckSpec): Suit[] {
 /**
  * Card ids are stable and human readable: "H13", "S1", "W5" (white 5), "Z2" (Sorcerer), "N4" (Jester).
  * Z and N are the group's letters for Sorcerer (Zauberer) and Jester (Narr); D-041.
- * In stacked decks (EX10) the same card of the second and third deck is "H13b" and "H13c".
+ * In stacked decks (EX10) the same card of the second and third deck is "H13b" and "H13c". Only the coloured cards are there
+ * several times: of the Sorcerers and Jesters there are as many as the deck says, however many decks there are.
  */
 export function createDeck(spec: DeckSpec): Card[] {
-  const one = singleDeck(spec);
-  const more = Array.from({ length: (spec.decks ?? 1) - 1 }, (_, i) => one.map((c) => ({ ...c, id: c.id + 'bc'[i]! })));
-  return [...one, ...more.flat()];
-}
-
-function singleDeck(spec: DeckSpec): Card[] {
   const cards: Card[] = [];
   for (const suit of deckSuits(spec)) {
     for (let rank = 1; rank <= spec.maxRank; rank++) {
       cards.push({ id: `${SUIT_LETTER[suit]}${rank}`, kind: 'number', suit, rank });
     }
   }
+  const one = cards.slice();
+  for (let i = 1; i < (spec.decks ?? 1); i++) cards.push(...one.map((c) => ({ ...c, id: c.id + 'bc'[i - 1]! })));
   for (let i = 1; i <= spec.wizards; i++) cards.push({ id: `Z${i}`, kind: 'wizard' });
   for (let i = 1; i <= spec.jesters; i++) cards.push({ id: `N${i}`, kind: 'jester' });
   return cards;

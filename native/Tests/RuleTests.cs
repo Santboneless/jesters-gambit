@@ -61,7 +61,7 @@ static class RuleTests {
             That(half.Tricks.Count == 0 && half.Turn == half.Table[0].Seat, "once more round the table");
             Played Lay(int seat, string card) => new(seat, Card.Parse(card));
             That(Rules.Winner([Lay(0, "H2"), Lay(1, "H13b"), Lay(2, "H13"), Lay(0, "D1"), Lay(1, "D2"), Lay(2, "D3")], Suit.Spades) == 1, "of two Dragons the first");
-            That(Rules.Winner([Lay(0, "S13b"), Lay(1, "Z2b"), Lay(2, "Z1"), Lay(0, "S13"), Lay(1, "D2"), Lay(2, "D3")], Suit.Spades) == 1, "of two Sorcerers the first");
+            That(Rules.Winner([Lay(0, "S13b"), Lay(1, "Z2"), Lay(2, "Z1"), Lay(0, "S13"), Lay(1, "D2"), Lay(2, "D3")], Suit.Spades) == 1, "of two Sorcerers the first");
         }),
         ("colours must be followed, and cards must be yours", () => {
             var g = Until(New(), x => x.Phase == Phase.Playing && x.Table.Count > 0 && x.LegalCards(x.Turn!.Value).Count < x.Hands[x.Turn.Value].Count);

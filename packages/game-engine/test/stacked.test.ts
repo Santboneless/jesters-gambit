@@ -24,14 +24,18 @@ function round(hands: Record<string, string[]>, turnUp = 'S6'): GameState {
 const play = (s: GameState, ...cards: string[]) => cards.reduce((g, cardId) => must(g, { type: 'play', playerId: currentPlayerId(g)!, cardId }), s);
 
 describe('stacked decks (EX10)', () => {
-  test('the deck is the usual one, two or three times, and every card has an id of its own', () => {
+  test('every coloured card is there two or three times with an id of its own, but there are never more than four Sorcerers and four Jesters', () => {
     for (const decks of [2, 3]) {
       const cards = createDeck(stacked(4, { decks }).deck);
-      assert.equal(cards.length, 60 * decks);
+      assert.equal(cards.length, 52 * decks + 8);
       assert.equal(new Set(cards.map((c) => c.id)).size, cards.length);
       const kings = cards.filter((c): c is Extract<Card, { kind: 'number' }> => c.kind === 'number' && c.suit === 'hearts' && c.rank === 12);
       assert.deepEqual(kings.map((c) => c.id), ['H12', 'H12b', 'H12c'].slice(0, decks));
-      assert.equal(cards.filter((c) => c.kind === 'wizard').length, 4 * decks);
+      for (const n of [3, 6, 7, 12]) for (const preset of n === 12 ? ['balanced', 'proportional', 'conservative'] : [undefined]) {
+        const { deck, deckSize } = stacked(n, { decks, ...(preset ? { preset } : {}) });
+        const all = createDeck(deck);
+        assert.deepEqual([all.length, all.filter((c) => c.kind === 'wizard').length, all.filter((c) => c.kind === 'jester').length], [deckSize, 4, 4], `${n} players, ${preset}`);
+      }
     }
     assert.equal(createDeck(createConfig({ playerCount: 4, decks: 3 }).deck).length, 60); // only with the mode
     assert.throws(() => stacked(4, { decks: 4 }));
@@ -84,8 +88,9 @@ describe('stacked decks (EX10)', () => {
     assert.equal(winner('H13b', 'H13', 'H2', 'D1', 'D2', 'D3'), 'a');
     assert.equal(winner('H2', 'H13', 'H13b', 'D1', 'D2', 'D3'), 'b');
     assert.equal(winner('H2', 'S13b', 'H3', 'S13', 'D2', 'D3'), 'b'); // the twin of the second time round comes too late
-    assert.equal(winner('H2', 'H3', 'Z1b', 'Z1', 'Z2', 'Z3'), 'c');
-    assert.equal(winner('N1b', 'N1', 'N2', 'N3', 'N4', 'N2b'), 'a');
+    assert.equal(winner('H2', 'H3', 'Z4', 'Z1', 'Z2', 'Z3'), 'c');
+    assert.equal(winner('N3', 'N1', 'N2', 'N4', 'H4', 'H4b'), 'b');
+    assert.equal(winner('N2', 'N1', 'N3', 'Z1', 'N4', 'Z2'), 'a');
     const s = round({ a: ['H2', 'S13'], b: ['S13b', 'D1'], c: ['H3', 'D2'] });
     const done = play(s, 'H2', 'S13b', 'H3', 'S13', 'D1', 'D2').completedTricks[0]!;
     assert.equal(done.cards[trickWinnerIndex(done.cards, 'spades')]!.card.id, 'S13b');

@@ -479,11 +479,11 @@ export const MODE_LESSONS: readonly ModeLesson[] = [
     ],
   },
   {
-    id: 'stacked', mode: 'stacked', title: 'Stacked decks', about: 'Two cards to every trick, and every card is there twice',
+    id: 'stacked', mode: 'stacked', title: 'Stacked decks', about: 'Two cards to every trick, and every coloured card is there twice',
     scene: { players: PLAYERS, dealer: 0, rules: { modifiers: { stacked: true } }, turnUp: 'S6',
       hands: { you: ['H13b', 'S9', 'D13', 'C2'], pip: ['H5', 'H8', 'D6', 'D2'], kay: ['H13', 'H3', 'D13b', 'C4'] } },
     steps: [
-      { say: 'Two decks in one! Every card is there twice, and to every trick everybody plays two cards: first one each, and then one more each.', next: 'Go on' },
+      { say: 'Two decks in one! Every coloured card is there twice, and to every trick everybody plays two cards: first one each, and then one more each.', next: 'Go on' },
       { say: 'So you hold four cards, but there are only two tricks to win. That is why your bids stop at 2.', next: 'I see' },
       pip({ bid: 0 }), kay({ bid: 1 }),
       { you: { bid: 2 }, say: 'You have two Dragons and a trump, and you play last in the first trick. How many of the two tricks will you win?',

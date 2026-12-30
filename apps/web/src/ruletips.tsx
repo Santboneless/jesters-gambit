@@ -20,7 +20,7 @@ const WHEEL_RULES: Record<WildRule, RuleTip> = {
   doublePoints: { title: 'Double points', points: ['Every point won or lost in this round counts twice.'] },
 };
 const TEAMS_TIP: RuleTip = { title: 'Teams', points: ['Your partner sits opposite you. Everyone bids and plays alone.', 'At the end the scores of both partners are added; the best team wins.'] };
-const STACKED_TIP = (decks: number): RuleTip => ({ title: 'Stacked decks', points: [`${decks === 3 ? 'Three' : 'Two'} decks in one, so every card is there ${decks === 3 ? 'three times' : 'twice'}.`, 'To every trick everybody plays one card, and then everybody one more. You win it with either of yours.', 'Of equal cards the first one counts.', 'There are half as many tricks as you hold cards.'] });
+const STACKED_TIP = (decks: number): RuleTip => ({ title: 'Stacked decks', points: [`${decks === 3 ? 'Three' : 'Two'} decks in one, so every coloured card is there ${decks === 3 ? 'three times' : 'twice'}. But there are only four Sorcerers and four Jesters.`, 'To every trick everybody plays one card, and then everybody one more. You win it with either of yours.', 'Of equal cards the first one counts.', 'There are half as many tricks as you hold cards.'] });
 const NO_SUM_TIP: RuleTip = { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of tricks, so somebody always misses.'] };
 const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), absolute chaos, or double points.'] };
 

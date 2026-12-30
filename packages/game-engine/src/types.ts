@@ -78,7 +78,7 @@ export type SideBetResult = SideBet & { points: number };
 /** Deck composition. Ranks run 1..maxRank in each colour: the four, plus any extra colours (EX2). */
 export type DeckSpec = {
   maxRank: number; wizards: number; jesters: number; extraSuits?: ExtraSuit[];
-  /** Stacked decks (EX10): this many of these decks in one. The numbers above are those of one deck. Absent: 1. */
+  /** Stacked decks (EX10): every coloured card is there this many times. Sorcerers and Jesters are not multiplied. Absent: 1. */
   decks?: number;
 };
 

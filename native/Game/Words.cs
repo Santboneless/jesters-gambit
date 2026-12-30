@@ -24,7 +24,7 @@ public static class Words {
         teams = new("Teams", "Your partner sits opposite you. Everyone bids and plays alone.", "At the end the scores of both partners are added; the best team wins."),
         noSum = new("Bids can't add up", "The last player to bid may not make all bids add up to the number of tricks, so somebody always misses."),
         wheel = new("The Jester's wheel", "Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.", "It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), chaos, or double points.");
-    static Tip Stacked(int decks) => new("Stacked decks", $"{(decks == 3 ? "Three" : "Two")} decks in one, so every card is there {(decks == 3 ? "three times" : "twice")}.",
+    static Tip Stacked(int decks) => new("Stacked decks", $"{(decks == 3 ? "Three" : "Two")} decks in one, so every coloured card is there {(decks == 3 ? "three times" : "twice")}. But there are only four Sorcerers and four Jesters.",
         "To every trick everybody plays one card, and then everybody one more. You win it with either of yours.", "Of equal cards the first one counts.", "There are half as many tricks as you hold cards.");
     static Tip Of(Wild w) => w switch { Wild.HalfBlind => halfBlind, Wild.SideBets => sideBets, Wild.DoubleEdge => sword, Wild.Chaos => chaos, _ => doubled };
 

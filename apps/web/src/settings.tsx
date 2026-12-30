@@ -98,8 +98,8 @@ export function GameFacts({ playerCount, settings: s }: Count & { settings: Game
       ['Time', c ? `about ${minutes(playerCount, c.rounds, s.stacked)} min` : '–'],
       ['Cards', c?.deckSize ?? '–'],
       ['Colours', c ? `${4 + (c.deck.extraSuits?.length ?? 0)}, from 1 to ${c.deck.maxRank}` : '–'],
-      [say('Sorcerers'), c ? c.deck.wizards * (c.deck.decks ?? 1) : '–'],
-      [say('Jesters'), c ? c.deck.jesters * (c.deck.decks ?? 1) : '–'],
+      [say('Sorcerers'), c ? c.deck.wizards : '–'],
+      [say('Jesters'), c ? c.deck.jesters : '–'],
     ];
   }
   return <dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;

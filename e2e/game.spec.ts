@@ -395,7 +395,8 @@ test('stacked decks (EX10): two cards from everybody, the second one half over t
   await expect(decks).toBeDisabled(); // only with the mode
   await page.getByText('Stacked decks', { exact: true }).click();
   await decks.selectOption('Three');
-  await expect(page.locator('.game-facts')).toContainText('180');
+  await expect(page.locator('.game-facts')).toContainText('164');
+  await expect(page.locator('.game-facts dd')).toHaveText(['10', /min/, '164', '4, from 1 to 13', '4', '4']); // never more than four Sorcerers and four Jesters (D-192)
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await expect(page.locator('.mod-badge')).toHaveText('Stacked decks');
 
