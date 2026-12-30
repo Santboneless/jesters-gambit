@@ -201,7 +201,9 @@ Short games against one opponent with a character of its own, at a normal table 
 1. The card game is unchanged. On top of it, both sides have **life**. After every round, **points you score hit the boss and points you lose hurt you**; the boss's points work the same way against you.
 2. Whoever runs out of life first loses. After the last round the side with the greater share of its life left wins. **Draw:** if both fall in the same round, or are exactly even after the last one, you and the boss settle it with the **coin toss** of §8, and you call.
 3. **Difficulty:** Easy, Medium, Hard or Challenge, chosen on the list or before a battle. It changes how well the boss plays and both life totals; on Challenge the other two players help the boss. **Stars** are counted per difficulty: one for winning, two with a third of your life left, three with two thirds.
-4. Beat a boss at any difficulty to open the next. After three lost battles the next one opens anyway. Progress is kept in the browser.
+4. Beat a boss at any difficulty to open the next. What an older save had open (another order, and three lost battles opened the next boss) stays open, with everybody who stands before it now. Progress is kept in the browser.
+   - **Stuck** (D-195): after the fifth lost battle in a row against a boss, and after every further one, the results offer one way out. Above Easy: the next lower difficulty, if this boss was never fought to the end on any lower one. On Easy: *Go on to the next boss*; the boss then counts as **passed by**, not as beaten, and waits. A win ends the row, a battle given up is no loss. Nobody comes after the Jester, so there is no such offer there.
+   - **The tale** (D-193) is told once, in small pieces: a beginning, what you find at every stop, what comes of the first win, an end. All of it can be read again on the page of the way.
 5. Bosses never see more than a player in their seat would.
 
 | # | Boss | How it plays | Its own rule |

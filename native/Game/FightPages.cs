@@ -66,7 +66,7 @@ public sealed partial class Table {
             var n = Words.Count(rounds.Length, "round");
             y += Lines(to, fight.Won ? $"After {n} you have {now.You} of {boss.Life.You} life left." : $"After {n} {boss.Name} had {now.Boss} of {boss.Life.Boss} life left.", cx, y, w, 20, Ink);
             y += Lines(to, FightWords.Best(rounds), cx, y, w, 20, Ink) + 4;
-            if (fight.Advice is { } advice) y += Lines(to, advice, cx, y, w, 19, Crimson) + 4; // a way out (D-195)
+            if (fight.Advice is { } advice) y += Lines(to, advice, cx, y, w, 19, Ink) + 4; // a way out (D-195)
             to?.Fill(cx - w / 2, y, w, 2, Edge);
             y += 10;
             y += Lines(to, $"The last round: {Bid(r).Sub}", cx, y, w, 18, Muted);
