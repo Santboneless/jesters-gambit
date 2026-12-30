@@ -1107,7 +1107,7 @@ wait 500
 shot w-first-game
 key q
 key q
-# The two bosses of the story with another table (D-193): Dax makes his entrance, and plays two against two; King Ralf has seven at his table.
+# The two bosses of the story with another table (D-193): Dax makes his entrance, and plays two against two, and King Ralf has seven at his table.
 enters demon
 wait 1900
 shot b-dax-enters

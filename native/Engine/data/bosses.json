@@ -85,20 +85,20 @@
   ],
   "life": {
    "you": 260,
-   "boss": 110
+   "boss": 95
   },
   "lifeAt": {
    "easy": {
     "you": 290,
-    "boss": 95
+    "boss": 90
    },
    "hard": {
     "you": 200,
-    "boss": 120
+    "boss": 95
    },
    "challenge": {
     "you": 190,
-    "boss": 120
+    "boss": 110
    }
   },
   "rounds": 10,
@@ -156,20 +156,20 @@
   ],
   "life": {
    "you": 270,
-   "boss": 140
+   "boss": 125
   },
   "lifeAt": {
    "easy": {
     "you": 290,
-    "boss": 125
+    "boss": 120
    },
    "hard": {
     "you": 220,
-    "boss": 155
+    "boss": 135
    },
    "challenge": {
     "you": 210,
-    "boss": 155
+    "boss": 145
    }
   },
   "rounds": 10,
@@ -227,21 +227,21 @@
    "Sir Kay"
   ],
   "life": {
-   "you": 230,
-   "boss": 145
+   "you": 250,
+   "boss": 115
   },
   "lifeAt": {
    "easy": {
-    "you": 250,
-    "boss": 130
+    "you": 270,
+    "boss": 105
    },
    "hard": {
-    "you": 190,
-    "boss": 160
+    "you": 200,
+    "boss": 145
    },
    "challenge": {
     "you": 180,
-    "boss": 165
+    "boss": 145
    }
   },
   "rounds": 10,
@@ -301,17 +301,17 @@
   "rounds": 10,
   "life": {
    "you": 190,
-   "boss": 145
+   "boss": 170
   },
   "road": 145,
   "lifeAt": {
    "easy": {
-    "you": 200,
-    "boss": 130
+    "you": 210,
+    "boss": 140
    },
    "hard": {
     "you": 140,
-    "boss": 165
+    "boss": 180
    },
    "challenge": {
     "you": 140,
@@ -375,21 +375,21 @@
   "rounds": 10,
   "life": {
    "you": 220,
-   "boss": 125
+   "boss": 115
   },
   "road": 125,
   "lifeAt": {
    "easy": {
-    "you": 210,
-    "boss": 110
+    "you": 220,
+    "boss": 105
    },
    "hard": {
-    "you": 200,
-    "boss": 140
+    "you": 195,
+    "boss": 145
    },
    "challenge": {
     "you": 170,
-    "boss": 155
+    "boss": 160
    }
   },
   "options": {},
@@ -446,21 +446,21 @@
   "rounds": 10,
   "life": {
    "you": 260,
-   "boss": 160
+   "boss": 125
   },
   "road": 160,
   "lifeAt": {
    "easy": {
     "you": 270,
-    "boss": 130
+    "boss": 115
    },
    "hard": {
     "you": 220,
-    "boss": 190
+    "boss": 155
    },
    "challenge": {
     "you": 220,
-    "boss": 210
+    "boss": 180
    }
   },
   "options": {},
@@ -520,20 +520,20 @@
   ],
   "life": {
    "you": 230,
-   "boss": 135
+   "boss": 155
   },
   "lifeAt": {
    "easy": {
     "you": 245,
-    "boss": 120
+    "boss": 135
    },
    "hard": {
     "you": 200,
-    "boss": 155
+    "boss": 170
    },
    "challenge": {
     "you": 185,
-    "boss": 160
+    "boss": 165
    }
   },
   "rounds": 10,
@@ -596,22 +596,22 @@
   ],
   "rounds": 10,
   "life": {
-   "you": 270,
-   "boss": 115
+   "you": 250,
+   "boss": 145
   },
   "road": 115,
   "lifeAt": {
    "easy": {
     "you": 280,
-    "boss": 110
+    "boss": 135
    },
    "hard": {
     "you": 200,
-    "boss": 145
+    "boss": 155
    },
    "challenge": {
     "you": 190,
-    "boss": 145
+    "boss": 165
    }
   },
   "options": {
@@ -676,7 +676,7 @@
   "rounds": 10,
   "life": {
    "you": 220,
-   "boss": 125
+   "boss": 145
   },
   "road": 125,
   "lifeAt": {
@@ -686,11 +686,11 @@
    },
    "hard": {
     "you": 190,
-    "boss": 145
+    "boss": 155
    },
    "challenge": {
     "you": 180,
-    "boss": 155
+    "boss": 175
    }
   },
   "options": {
@@ -752,7 +752,7 @@
   "rounds": 10,
   "life": {
    "you": 250,
-   "boss": 130
+   "boss": 145
   },
   "road": 130,
   "lifeAt": {
@@ -762,11 +762,11 @@
    },
    "hard": {
     "you": 200,
-    "boss": 160
+    "boss": 170
    },
    "challenge": {
     "you": 180,
-    "boss": 165
+    "boss": 175
    }
   },
   "options": {
@@ -827,21 +827,21 @@
   "mate": "Unicorn Una",
   "rounds": 10,
   "life": {
-   "you": 230,
-   "boss": 140
+   "you": 220,
+   "boss": 175
   },
   "lifeAt": {
    "easy": {
     "you": 240,
-    "boss": 120
+    "boss": 185
    },
    "hard": {
     "you": 200,
-    "boss": 155
+    "boss": 180
    },
    "challenge": {
-    "you": 190,
-    "boss": 165
+    "you": 180,
+    "boss": 215
    }
   },
   "options": {
@@ -905,16 +905,16 @@
   "rounds": 8,
   "life": {
    "you": 200,
-   "boss": 150
+   "boss": 165
   },
   "lifeAt": {
    "easy": {
     "you": 220,
-    "boss": 130
+    "boss": 170
    },
    "hard": {
     "you": 180,
-    "boss": 170
+    "boss": 175
    },
    "challenge": {
     "you": 170,
@@ -983,21 +983,21 @@
    "Archer Ash"
   ],
   "life": {
-   "you": 230,
-   "boss": 135
+   "you": 240,
+   "boss": 125
   },
   "lifeAt": {
    "easy": {
-    "you": 245,
-    "boss": 120
+    "you": 250,
+    "boss": 125
    },
    "hard": {
     "you": 195,
-    "boss": 155
+    "boss": 130
    },
    "challenge": {
     "you": 180,
-    "boss": 165
+    "boss": 140
    }
   },
   "rounds": 8,
@@ -1069,7 +1069,7 @@
   "lifeAt": {
    "easy": {
     "you": 250,
-    "boss": 100
+    "boss": 105
    },
    "hard": {
     "you": 180,
@@ -1077,7 +1077,7 @@
    },
    "challenge": {
     "you": 170,
-    "boss": 155
+    "boss": 165
    }
   },
   "options": {},
