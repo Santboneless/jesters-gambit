@@ -42,7 +42,7 @@ public sealed record Boss {
     /// <summary>So much of your damage bounces off in every round; what each trick of its side costs you besides; what every guest at its table who misses a bid costs it.</summary>
     public int Armour { get; init; }
     public int Stomps { get; init; }
-    public int Shame { get; init; }
+    public long Shame { get; init; }
     // On the Road only (Road.cs).
     /// <summary>The life it is measured by there, when its place in the story asks for another (`Bosses.OnRoad`).</summary>
     public long? OnRoad { get; init; }
@@ -81,8 +81,8 @@ public static class Bosses {
     static readonly IReadOnlyList<Boss> onTheRoad = [.. Road.Data.GetProperty("bosses").EnumerateArray().Select(Read)];
     /// <summary>As it plays in the story.</summary>
     public static Boss ById(string id) => All.First(b => b.Id == id);
-    /// <summary>As it plays on the Road.</summary>
-    public static Boss OnRoad(string id) => onTheRoad.FirstOrDefault(b => b.Id == id) ?? (ById(id) is { OnRoad: { } life } b ? b with { Life = b.Life with { Boss = life } } : ById(id));
+    /// <summary>As it plays on the Road. `echo`: Nerine sings there as in the story, with stacked decks (on the two long roads, D-201).</summary>
+    public static Boss OnRoad(string id, bool echo = false) => (echo && id == "siren" ? null : onTheRoad.FirstOrDefault(b => b.Id == id)) ?? (ById(id) is { OnRoad: { } life } b ? b with { Life = b.Life with { Boss = life } } : ById(id));
 
     static Boss[] Load() {
         using var s = typeof(Bosses).Assembly.GetManifestResourceStream("bosses.json")!;
@@ -128,7 +128,7 @@ public static class Bosses {
 /// What one round did to both sides, and the life left after it. What the boss's own rules had to do with it: `Bounced` off its stone,
 /// `Stomped` by its feet, `Shamed` by its guests, and `Slip`: what it lost by its own missed bid.
 /// </summary>
-public record Blow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose, int Bounced = 0, int Stomped = 0, int Shamed = 0, double Slip = 0);
+public record Blow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose, int Bounced = 0, int Stomped = 0, long Shamed = 0, double Slip = 0);
 
 /// <summary>How a battle stands after the rounds played so far.</summary>
 public sealed class Battle {
@@ -165,7 +165,8 @@ public sealed class Battle {
             double gain = theirs.Sum(s => Math.Max(0, r.Delta[s])) * share, loss = theirs.Sum(s => Math.Max(0, -r.Delta[s])) * share;
             // Stone stops your blows, not what he does to himself.
             double bounced = Math.Min(boss.Armour, won);
-            int stomped = boss.Stomps * theirs.Sum(s => r.Won[s]), shamed = boss.Shame == 0 ? 0 : boss.Shame * guests.Count(r.Missed);
+            int stomped = boss.Stomps * theirs.Sum(s => r.Won[s]);
+            long shamed = boss.Shame == 0 ? 0 : boss.Shame * guests.Count(r.Missed);
             int toBoss = Rules.Round((won - bounced + loss + shamed) * factor), toYou = Rules.Round((lost + gain + stomped) * factor);
             his = Math.Max(0, his - toBoss);
             you = Math.Max(0, you - toYou);

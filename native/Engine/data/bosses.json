@@ -830,6 +830,7 @@
    "you": 220,
    "boss": 175
   },
+  "road": 155,
   "lifeAt": {
    "easy": {
     "you": 240,
@@ -907,6 +908,7 @@
    "you": 200,
    "boss": 165
   },
+  "road": 120,
   "lifeAt": {
    "easy": {
     "you": 220,
@@ -1041,7 +1043,8 @@
    "lose": [
     "No encore, then."
    ]
-  }
+  },
+  "road": 150
  },
  {
   "id": "lich",

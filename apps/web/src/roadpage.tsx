@@ -44,7 +44,7 @@ const ELSEWHERE = 'This run went on in another window. This is how it stands now
 const OVER = { label: 'Start over', title: 'Start the Road over?' };
 /** On the first page of the rules of a fight, below how the boss plays. */
 const HOW: readonly string[] = [
-  'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.',
+  'Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 tricks.',
   'If you both fall in the same round, the coin decides. If you leave, the run goes on where you left it.',
 ];
 

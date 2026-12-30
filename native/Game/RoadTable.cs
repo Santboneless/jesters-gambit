@@ -48,15 +48,18 @@ public sealed class RoadPlay {
         static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
         static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
         var (_, _, _, _, did, _, own) = At.LastRound();
-        return [.. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0)), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..]))];
+        var last = At.Battle.Blows[^1];
+        // Two against two: half of your partner's points come from their plate.
+        Gain[] mate = last.Mate > 0 ? [new(last.Mate, 0, null, $"+{last.Mate}", $"Half of {Theme.Dress(At.Boss).Mate}'s", Seat: Battle.Mate)] : [];
+        return [.. mate, .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0)), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..]))];
     }
-    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou); }
+    public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points"); }
 
     // ---- words ----------------------------------------------------------------------------------------
     /// <summary>What starting over means.</summary>
     public string Ending => RoadWay.Ending(saved.Run is { } r && At.Battle.Won is not null ? r.Score : At.Score, At.Run.Level);
     public Tip[] Tips(Boss b) => [
-        new($"The Road: {b.Name}", [b.Strategy, .. RoadWay.Harder(b) is { } more ? [more] : (string[])[], "Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 cards.",
+        new($"The Road: {b.Name}", [b.Strategy, .. RoadWay.Harder(b) is { } more ? [more] : (string[])[], "Points you score hurt the boss, points you lose hurt you, and the same the other way round. Rounds have 3, 4, 5, 6 and then always 7 tricks.",
             "If you both fall in the same round, the coin decides. If you leave, the run goes on where you left it."]),
         .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {Theme.Say(t.Title)}", t.Text)),
         .. At.Run.Kit.Length == 0 ? [] : (Tip[])[new("What you carry", [.. At.Run.Kit.Distinct().Select(id => Road.Of(id, Road.Many(At.Run.Kit, id))).Select(k => $"{{b {k.Name}{(k.Many > 1 ? $" ×{k.Many}" : "")}}}: {k.Text}")])],

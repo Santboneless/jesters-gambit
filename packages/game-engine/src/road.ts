@@ -546,7 +546,7 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   const [help, harm] = [Math.max(0, m.mate ?? 0), Math.max(0, -(m.mate ?? 0))];
   let base = Math.max(0, yours);
   if (near) {
-    const half = (scoreForRound(m.bid, m.bid) / 2) * part;
+    const half = Math.round((scoreForRound(m.bid, m.bid) / 2) * part);
     // What the missed bid has cost you comes back.
     if (!(m.passed && m.won < m.bid)) yours -= scoreForRound(m.bid, m.won) * part;
     base = Math.max(0, yours);

@@ -34,7 +34,7 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
 
   // Your points. With a Steady Hand a bid that is off by one costs nothing and brings half of what it would have been worth.
   // Under chaos too few tricks cost the one who bid, not you. (What your own bid costs you in other hands goes off it, as in the card game.)
-  const half = near ? (10 + 5 * bid) * twice * share : 0;
+  const half = near ? Math.round((10 + 5 * bid) * twice * share) : 0; // (whole points)
   const own0 = (r.scoreDelta[YOU_ID]! + (near && !(r.handFrom && won < bid) ? 10 * twice : 0)) * share;
   const base = Math.max(0, own0);
   let own = Math.max(0, -(own0 + half));

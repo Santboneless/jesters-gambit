@@ -31,7 +31,7 @@ public static partial class RoadWay {
     /// <summary>As this theme plays it. Its fire starts in another round here than in the story.</summary>
     public static Boss Dressed(Boss b) {
         var c = Theme.Dress(b);
-        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
+        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Shame > 0 ? Road.ShameHere(text) : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
         return c with { Twists = [.. c.Twists.Select(t => t with { Text = Here(t.Text) })] };
     }
     [GeneratedRegex(@"From round \d+")] private static partial Regex FromRound();

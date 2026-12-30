@@ -328,6 +328,7 @@ describe('Dax, King Ralf and stacked decks on the Road', () => {
     const steady = dax(['steady'], [2, 1], [3, 1]);
     assert.deepEqual([steady.toYou, steady.toBoss], [20, 10 + 5]); // half of a kept 2, and of that the half
     assert.equal(dax(['steady'], [2, 2], [2, 1]).toYou, 5 + 10, 'nobody forgives your partner');
+    assert.equal(dax(['steady'], [1, 0], [0, 0]).deeds[0]!.hit, 8, 'a half of a half, in whole points');
     // The coat, the lid, the bridge and the umbrella are there for whatever comes.
     assert.equal(dax(['coat'], [2, 2], [3, 1]).toYou, 13);
     assert.equal(dax(['bridge'], [2, 2], [3, 1]).toYou, 10);
