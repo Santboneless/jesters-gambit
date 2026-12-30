@@ -7,7 +7,7 @@ using static Draw;
 
 public sealed class Story : Page {
     static readonly Dictionary<string, Suit> suits = new() { ["goblin"] = Suit.Clubs, ["witch"] = Suit.Clubs, ["crusader"] = Suit.Diamonds, ["basilisk"] = Suit.Clubs, ["hydra"] = Suit.Spades, ["sphinx"] = Suit.Diamonds, ["dragon"] = Suit.Hearts, ["lich"] = Suit.Spades,
-        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts };
+        ["queen"] = Suit.Hearts, ["golem"] = Suit.Diamonds, ["kraken"] = Suit.Spades, ["giant"] = Suit.Clubs, ["siren"] = Suit.Hearts, ["demon"] = Suit.Hearts, ["king"] = Suit.Diamonds };
     public static Card CardOf(Boss b) => b.Card == "wizard" ? Card.Wizard(1) : b.Card == "jester" ? Card.Jester(1) : Card.Number(suits.GetValueOrDefault(b.Id, Suit.Hearts), int.Parse(b.Card));
     /// <summary>For the solo page: how far the story is, who comes next, and three faces for the picture.</summary>
     public static (int Beaten, Boss[] List, Boss? Next, Boss[] Faces) SoFar(Save s) {

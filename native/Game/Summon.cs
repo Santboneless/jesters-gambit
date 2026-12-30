@@ -1,4 +1,4 @@
-// The Sorcerer's own entrance (summon.tsx, D-075): the cards of the beaten bosses fly in, circle faster and faster over a
+// The Sorcerer's own entrance (summon.tsx, D-075): the cards of all the beaten bosses fly in, circle faster and faster over a
 // magic circle and melt into one card, and he steps out of it. And once more in the middle of a battle, when he rises for his
 // second life. The night, the circle, the light and the lightning are painted on the Board; the cards are the game's own.
 namespace JestersGambit.Desktop;
@@ -10,7 +10,7 @@ public sealed class Summon : Cover {
     public const string SeenKey = "jg-wizard-seen";
     static readonly Color[] violet = ["#ffffff", "#e3d0ff", "#b18af0", "#7a4cff", "#442b74"], gold = ["#fffbe0", "#ffe27a", "#f2b632"];
     static readonly Color bright = "#cfd6ff", warm = "#ffe9a8";
-    static readonly Card[] cards = [.. Bosses.All.Where(b => !b.Secret).Select(Story.CardOf)];
+    static readonly Card[] beaten = [.. Bosses.All.Where(b => !b.Secret).Select(Story.CardOf)];
 
     sealed class Spark { public float X, Y, Vx, Vy, Life, Max; public Color[] Ramp = violet; }
     readonly Boss boss;
@@ -52,12 +52,19 @@ public sealed class Summon : Cover {
     void Face() { App.Save[SeenKey] = "1"; App.Go(new Meet(App, boss, null, run)); }
     float Size => rises ? 1.35f : 1.5f;
 
+    /// <summary>So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-193: there are sixteen).</summary>
+    const int Ring = 10;
     /// <summary>Where card i is: on a tilted ring that turns faster and faster and closes at the flash.</summary>
     (float X, float Y, float Depth, float Seen, float Z, float Deg) Orbit(int i, float t) {
-        float start = 350 + i * (1170f / cards.Length), inn = Smooth(start, start + 620, t), close = Smooth(flash - 850, flash - 40, t), turn = i / (float)cards.Length * Tau + .0006f * t + 5.4f * MathF.Pow(Math.Clamp(t / (float)flash, 0, 1), 3.2f) * 2.2f;
+        int n = beaten.Length;
+        bool inside = i >= Ring;
+        var (at, of, way, near) = inside ? (i - Ring, n - Ring, -1f, .5f) : (i, Math.Min(n, Ring), 1f, 1f);
+        // The last one is there at the same time, however many there are.
+        float start = 350 + i * Math.Min(130f, 1040f / Math.Max(1, n - 1)), inn = Smooth(start, start + 620, t), close = Smooth(flash - 850, flash - 40, t), turn = way * (at / (float)of * Tau + .0006f * t + 5.4f * MathF.Pow(Math.Clamp(t / (float)flash, 0, 1), 3.2f) * 2.2f);
         var (depth, along) = MathF.SinCos(turn);
-        float r = Math.Min(D.W * .4f, D.H * .46f) * (1 - close) * (2.6f - 1.6f * inn);
-        return (D.W / 2 + along * r, D.H * .46f + depth * r * .42f - (1 - close) * 14, depth, inn, .62f * (.82f + .24f * depth) * (1 - .55f * close), along * -9);
+        // On the inner ring they are a little smaller, and lie between those in front and those behind.
+        float r = near * Math.Min(D.W * .4f, D.H * .46f) * (1 - close) * (2.6f - 1.6f * inn);
+        return (D.W / 2 + along * r, D.H * .46f + depth * r * .42f - (1 - close) * 14, depth * near, inn, (inside ? .8f : 1) * .62f * (.82f + .24f * depth) * (1 - .55f * close), along * -9);
     }
 
     protected override void Picture() {
@@ -67,10 +74,10 @@ public sealed class Summon : Cover {
         Paint(Back, t);
         using var _ = D.With(rises ? Math.Min(1, t / 200) * (1 - Smooth(ends - 200, ends, t)) : Math.Min(1, t / 500));
         Back.Show();
-        if (!rises && t < flash) foreach (var (o, i) in Enumerable.Range(0, cards.Length).Select(i => (Orbit(i, t), i)).OrderBy(x => x.Item1.Depth)) {
+        if (!rises && t < flash) foreach (var (o, i) in Enumerable.Range(0, beaten.Length).Select(i => (Orbit(i, t), i)).OrderBy(x => x.Item1.Depth)) {
             if (o.Seen <= 0) continue;
-            D.Card(cards[i], o.X, o.Y, o.Z, o.Deg, o.Seen);
-            D.Shine(cards[i], o.X, o.Y, o.Z, o.Deg, 1.6f * Smooth(flash - 700, flash, t));
+            D.Card(beaten[i], o.X, o.Y, o.Z, o.Deg, o.Seen);
+            D.Shine(beaten[i], o.X, o.Y, o.Z, o.Deg, 1.6f * Smooth(flash - 700, flash, t));
         }
         if (t < flash) return;
         D.Glow(cx, cy, CardW * Size * 1.15f, CardH * Size * .95f, violet[3].At(.9));
@@ -108,7 +115,7 @@ public sealed class Summon : Cover {
         float w = Back.W, h = Back.H, cell = Back.Cell, wide = Math.Min(w * .36f, h * .42f);
         void One(float x, float y, float vx, float vy, float max, Color[] ramp) => sparks.Add(new() { X = x, Y = y, Vx = vx, Vy = vy, Max = max, Ramp = ramp });
         for (int n = Beats(); n > 0; n--) {
-            if (!rises && t < flash) for (int i = 0; i < cards.Length; i++) if (Orbit(i, t) is { Seen: > .1f } o && Rnd(0, 1) < .55f) One(o.X / cell, o.Y / cell + Rnd(-10, 14), Rnd(-14, 14), Rnd(-6, 26), Rnd(.35f, .8f), Rnd(0, 1) < .3f ? gold : violet);
+            if (!rises && t < flash) for (int i = 0; i < beaten.Length; i++) if (Orbit(i, t) is { Seen: > .1f } o && Rnd(0, 1) < .55f) One(o.X / cell, o.Y / cell + Rnd(-10, 14), Rnd(-14, 14), Rnd(-6, 26), Rnd(.35f, .8f), Rnd(0, 1) < .3f ? gold : violet);
             // Light is drawn up out of the circle the whole time.
             if (t > flash * .35 && Rnd(0, 1) < .7f) { var (s, c) = MathF.SinCos(Rnd(0, Tau)); One(w / 2 + c * wide, h * .64f + s * wide * .3f, -c * 10, Rnd(-60, -25), Rnd(.6f, 1.3f), Rnd(0, 1) < .25f ? gold : violet); }
         }

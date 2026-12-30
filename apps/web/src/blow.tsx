@@ -68,7 +68,7 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
     const spot = (sel: string) => table?.querySelector<HTMLElement>(sel) ?? null;
     const item = (i: number) => list.current?.children[i] as HTMLElement | undefined;
     /** Where it comes from: its place in your bag (or among what you use), or the boss's face. */
-    const home = (i: number) => (parts[i]!.id ? spot(`.beside-hand [data-keep="${parts[i]!.id}"], .beside-hand [data-id="${parts[i]!.id}"]`) : spot('.battle-face'));
+    const home = (i: number) => (parts[i]!.id ? spot(`.beside-hand [data-keep="${parts[i]!.id}"], .beside-hand [data-id="${parts[i]!.id}"]`) : spot(parts[i]!.seat ? `[data-seat="${parts[i]!.seat}"]` : '.battle-face'));
     const hop = (e: HTMLElement | null, z: number) => e?.animate([{ transform: 'none', filter: 'none' }, { transform: `translateY(-12px) scale(${z}) rotate(-4deg)`, filter: 'brightness(1.12)', offset: 0.35 }, { transform: 'translateY(2px) scale(0.97)', offset: 0.75 }, { transform: 'none', filter: 'none' }], { duration: 380, easing: 'ease-out' });
     /** It sets off for `to`. */
     const send = (i: number, to: Element | null, ms: number) => {
@@ -111,7 +111,7 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
   const turn = real[at - 1];
   return (
     <div className="blow-stage" ref={root} onClick={done} aria-hidden="true">
-      <span className={`blow-word ${thrown ? 'thrown' : ''}`} key={at}>{turn?.name ?? 'Your damage'}</span>
+      <span className={`blow-word ${thrown ? 'thrown' : ''}`} key={at}>{turn?.name ?? blow.word ?? 'Your damage'}</span>
       <b ref={sum} className={`sum heat${heat} ${thrown ? 'thrown' : ''}`}>{big(at ? sums(blow)[at]! : base)}</b>
       <ul className="deeds blow-parts" ref={list}>{children}</ul>
     </div>

@@ -14,7 +14,8 @@
 
 /* The words lie over the effects of the character (their canvas is at 60). */
 .be-words {
-  position: fixed; left: 0; right: 0; top: 69vh; top: 69dvh; z-index: 61; padding: 0 12px; display: grid; justify-items: center; align-content: start; gap: 6px;
+  /* On a low window higher up: under the name there is room for the title and a greeting of two lines. */
+  position: fixed; left: 0; right: 0; top: min(69vh, 100vh - min(15vh, 132px) - 130px); top: min(69dvh, 100dvh - min(15vh, 132px) - 130px); z-index: 61; padding: 0 12px; display: grid; justify-items: center; align-content: start; gap: 6px;
   text-align: center; pointer-events: none; transition: opacity 0.14s, transform 0.14s;
 }
 .be-words.gone { opacity: 0; transform: translateY(24px); }

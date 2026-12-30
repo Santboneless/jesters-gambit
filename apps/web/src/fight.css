@@ -1,0 +1,75 @@
+/* Fights (D-194): only damage and your own score count. The plates of the others have no shield, the results are what both sides lost. */
+
+/* ---- plates ---- */
+.table.game.fight .arena .seat:not(.me) { grid-template-columns: minmax(0, 1fr); }
+.table.game.fight .arena .seat:not(.me) > :is(.seat-name, .seat-stats) { grid-column: 1; }
+@media (min-width: 700px) and (min-height: 521px) {
+  .table.game.fight .arena .seat:not(.me) { width: calc((var(--seat-w) - var(--shield-w)) * var(--t, 1)); }
+}
+@media (min-width: 700px) and (max-width: 1100px) and (min-height: 761px) { .table.game.fight:not(.many-players) .arena .seat:not(.me) { width: 124px; } }
+/* Who it is stands beside the bid, so that the name has its line for itself. */
+.table.game .seat .seat-tag.side { flex: none; padding: 0 5px; font-family: 'Pixelify Sans', system-ui, sans-serif; font-size: 12px; line-height: 16px; font-weight: 700; text-transform: uppercase; white-space: nowrap; background: var(--crimson-dark); color: var(--cream); }
+.table.game .seat .seat-tag.side.you { background: #23682f; }
+.table.game.fight .seat .seat-stats { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
+
+/* Two against two (your partner sits below its face), and seven at the table: the boss speaks from its life bar, as it does over the results. */
+@media (min-width: 700px) and (min-height: 521px), (min-aspect-ratio: 13/10) {
+  .boss-aside .battle-say { left: auto; right: 0; top: calc(100% + 12px); }
+  .boss-aside .battle-say::before { left: auto; right: 40px; top: -10px; transform: rotate(135deg); }
+}
+
+/* Phones on their side: the life bars have taken a line, so the two lines of a plate are close together. */
+@media (min-aspect-ratio: 13/10) and (max-height: 520px) {
+  .table.game.fight .arena.ring .seat.seat:not(.me) { padding-block: 1px; }
+  .table.game.fight .arena .seat .seat-name { line-height: 1.1; }
+  .table.game.fight .arena .seat .seat-stats { line-height: 1.15; }
+  .table.game .seat .seat-tag.side { padding: 0 4px; line-height: 14px; }
+  .fight.many-players:not(.no-trick) > .actionbar > .action-main.action-main { padding: 2px 8px; gap: 1px 10px; }
+  .fight.many-players:not(.no-trick) > .actionbar.actionbar.actionbar h2 { font-size: 15px; line-height: 17px; }
+  .fight.many-players:not(.no-trick) :is(.follow-note, .next-trick) { padding-block: 0; border-width: 1px; font-size: 13px; line-height: 16px; }
+  .fight.many-players:not(.no-trick) .follow-note svg { width: 13px; height: 13px; }
+  .fight .overlay-panel h2.ribbon { white-space: nowrap; }
+  .modal .sheet-wrap:has(.fight-sheet) .sheet-box { max-height: calc(50 * var(--vh) / var(--page, 1)); }
+}
+@media (min-aspect-ratio: 13/10) and (max-height: 350px) {
+  .fight.many-players:not(.no-trick) > .actionbar > .action-main.action-main { padding: 2px 5px; column-gap: 5px; }
+  .fight.many-players:not(.no-trick) > .actionbar.actionbar.actionbar h2 { font-size: 14px; }
+  .fight .overlay-panel h2.ribbon { font-size: 18px; gap: 9px; } .fight .overlay-panel .ribbon-sub { font-size: 14px; }
+}
+
+/* ---- after a round, in the story and on the Road ---- */
+.road-result { display: grid; justify-items: center; gap: 6px; }
+.road-why { margin: 0; font-size: 17px; text-align: center; }
+.coin-says, .last-chance { margin: 0; font-weight: 700; font-size: 20px; }
+.last-chance { color: var(--red); }
+.deeds { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 12px; margin: 0; padding: 0; list-style: none; font-size: 18px; }
+.deeds li { display: flex; align-items: center; gap: 4px; }
+.deeds .tile { width: 36px; height: 36px; } .deeds .thing { width: 32px; height: 32px; }
+.deeds .times { padding: 0 6px 1px; color: #fff3d2; background: #b3281c; border: 2px solid var(--ink); }
+.deeds .own img { display: block; width: 32px; height: 32px; image-rendering: pixelated; }
+/* The label stands on the line of its number. */
+.battle-damage.battle-damage { align-items: baseline; gap: 4px 36px; font-size: calc(24px * var(--t, 1)); }
+.battle-damage .sum { font-size: 2em; line-height: 1; }
+.road-why, .fight-notes, .fight-end { max-width: 62ch; text-wrap: balance; text-align: center; }
+.fight-notes, .fight-end { margin: 0; }
+.last-round { display: grid; justify-items: center; gap: 4px; padding-top: 8px; border-top: 2px solid var(--edge); }
+.last-round-head { margin: 0; text-align: center; }
+.last-round .battle-damage.battle-damage { font-size: calc(19px * var(--t, 1)); }
+
+@media (max-height: 520px) and (min-aspect-ratio: 13/10) {
+  .deeds { font-size: 14px; gap: 2px 8px; }
+  .deeds .tile { width: 24px; height: 24px; border-width: 1px; } .deeds .thing { width: 21px; height: 21px; } .deeds .own img { width: 21px; height: 21px; }
+  .coin-says, .last-chance { font-size: 15px; } .road-why, .fight-notes, .fight-end { font-size: 14px; }
+  .battle-damage.battle-damage { gap: 2px 22px; font-size: 16px; }
+}
+
+/* ---- the fight so far ---- */
+.fight-sheet th, .fight-sheet td { text-align: right; }
+.fight-sheet thead tr:first-child th[scope='colgroup'] { text-align: center; color: var(--ink); border-bottom: none; }
+.fight-sheet thead { position: sticky; top: 0; z-index: 2; } .sheet.fight-sheet thead th { position: static; }
+.fight-sheet thead tr + tr th:first-child { text-align: right; border-right: none; }
+.fight-sheet .his { border-left: 2px solid var(--ink); }
+.fight-sheet th[scope='row'] small { display: block; font-size: 12px; font-weight: 400; color: var(--muted); }
+.fight-sheet .start > *, .fight-sheet .undone td { color: var(--muted); }
+.fight-sheet .none { color: var(--muted); }
+.fight-sheet .latest > * { background: #f3e2b0; }

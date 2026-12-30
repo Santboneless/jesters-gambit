@@ -1117,3 +1117,25 @@ wait 500
 shot w-first-game
 key q
 key q
+# Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-194).
+calm
+seed 3
+story king easy
+until bid:*
+wait 500
+shot x-king
+play 1
+wait 1500
+shot x-king-round
+key s
+wait 200
+shot x-king-rounds
+key esc
+story demon easy
+play 2
+wait 1500
+shot x-dax-round
+key s
+wait 200
+key esc
+calm off

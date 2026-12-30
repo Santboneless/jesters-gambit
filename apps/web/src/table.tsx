@@ -50,7 +50,7 @@ type Props = {
   /** What the Menu offers (Resume, New game, Main menu…). */
   menu: MenuOptions;
   gameOverExtra?: ReactNode;
-  /** Boss battles: what the round or the battle came to, below the table of the results. */
+  /** Boss battles: what the round came to, instead of the table of the results. */
   resultNote?: ReactNode;
   /** At the end of a game, below everything it brought. */
   endNote?: ReactNode;
@@ -67,6 +67,12 @@ type Props = {
   seatTags?: Record<string, string>;
   /** Boss battles: a strip under the top bar. `settled` is false while the round's last trick is still on the table, `decided` while a coin still has to fall. */
   banner?: (settled: boolean, decided: boolean) => ReactNode;
+  /**
+   * Boss battles (D-194): only damage and your own score count. So the plates of the others have no points, the results are what
+   * `resultNote` says instead of the table of all players, and the scoreboard is `sheet`. `tags`: what stands on whose plate,
+   * and with `marked` whose side they are on. `aside`: the boss doesn't sit in the middle of the far side, below its face: it speaks from its life bar.
+   */
+  fight?: { tags: Readonly<Record<string, { text: string; side: 'you' | 'boss'; marked: boolean }>>; sheet: ReactNode; aside: boolean };
   /** Boss battles: how it ended, instead of the winner on points. */
   verdict?: { title: string; sub: string; won: boolean; /** What it brought: before the points, which don't decide here. */ note?: ReactNode };
   /** Boss battles: the lives, said with the results of a round to those who can't see them. */
@@ -78,7 +84,7 @@ type Props = {
   beside?: { left: ReactNode; right: ReactNode; /** For a screen reader, with the cards of every round. */ dealt?: string };
   /** The Road: a keepsake lets you see these players' cards. They see them too, unlike the face-down ones of half-blind. */
   open?: ReadonlySet<string>;
-  /** The number of rounds isn't said, because nobody expects to play them all; and what a round did to both sides stands above the points. */
+  /** The number of rounds isn't said, because nobody expects to play them all. */
   endless?: boolean;
   /** Boss battles: a draw, instead of the tie on points; and the boss's face for it. */
   drawText?: string;
@@ -181,7 +187,7 @@ function teamLabel(view: PlayerView, team: number): string {
   return `Team ${TEAMS[team]?.name ?? team + 1} (${names.join(' & ')})`;
 }
 
-export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, aloud, house, first, drawText, drawFace, blow, stage, coach, record, replay, example, beside, open, endless }: Props) {
+export function GameTable({ view: given, onAction, offline, hotseat, disabled, menu, gameOverExtra, error, nextRoundAt, seatTags, late, roundOverExtra, resultNote, endNote, turnTitle, banner, verdict, fight, aloud, house, first, drawText, drawFace, blow, stage, coach, record, replay, example, beside, open, endless }: Props) {
   // A tie: the game is over for this table when the coin has been seen to fall (D-161), not when the news of it comes.
   const [trickGone, setTrickGone] = useState(given.phase !== 'playing');
   const toss = useTosses(replay ? null : given.duel, trickGone);
@@ -311,7 +317,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       table: tableRef, heldMs: show.endHoldMs.current, good, later,
       // (How a battle ends is heard when its last blow has landed.)
       jingle: view.phase === 'gameOver' && !blow ? (verdict && !verdict.won ? 'round-bad' : 'game-over') : good ? 'round-good' : 'round-bad',
-      seats: view.players.map(({ id }) => ({ id, good: (last.scoreDelta[id] ?? 0) >= 0, chip: (last.scoreDelta[id] ?? 0) > 0 })),
+      seats: view.players.filter((p) => !fight || p.id === view.you).map(({ id }) => ({ id, good: (last.scoreDelta[id] ?? 0) >= 0, chip: (last.scoreDelta[id] ?? 0) > 0 })),
       // Compact seats (many players on a phone) have no shield: the coins rise from the score.
       spots: ['.shield-frame', '.seat-score'],
     });
@@ -411,7 +417,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const barRef = useRef<HTMLElement>(null);
   useBarOverflow(barRef);
   /** At the end of a round the sign says how your bid went; at the end of the game, who won. */
-  const bidWords = view.phase === 'roundOver' && !hotseat ? bidVerdict(last, view.you) : null;
+  const bidWords = view.phase === 'roundOver' && !hotseat ? bidVerdict(last, view.you, !!fight) : null;
   /** Nothing to do or to read in the action bar: the round's results lie over it. */
   const idle = roundOver && !endHolding && view.phase !== 'duel' && !error && !hint && !coach;
   // The words lie on the table, except where they need more room than it has, or where the results lie over it.
@@ -426,17 +432,19 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const extraLine = view.config.forbidBidSumEqualsHandSize || !!(m?.halfBlind || m?.chaos || m?.wild);
   // Plates that have a marker while cards are played have the room for it from the start (face-down cards are gone by then).
   const more = open ? 24 : chaos || marked || view.teamScores ? 17 : 0;
-  const seatW = n > 4 ? 212 : 244; // with room for long names where few sit
-  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { ...(n > 6 ? { w: 158, h: 54 + more } : { w: seatW, h: 64 + more }), phone: 48 + (more && 20), high: marked || blind ? 200 : 0 });
+  const seatW = n > 6 ? 158 : n > 4 ? 212 : 244; // with room for long names where few sit
+  /** In a fight only your own plate has a shield: the others are narrower by that. */
+  const shield = !fight ? 0 : n > 6 ? 16 : 48;
+  const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: seatW, h: (n > 6 ? 54 : 64) + more, shield, phone: 48 + (more && 20), high: marked || blind ? 200 : fight ? 142 : 0 });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, results)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${seating.beside ? 'cards-beside' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
-      style={{ '--seat-w': `${seatW}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${fight ? `fight ${fight.aside ? 'boss-aside' : ''}` : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, results)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${seating.beside ? 'cards-beside' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+      style={{ '--seat-w': `${seatW}px`, '--shield-w': `${shield}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}
         rounds={view.config.rounds}
         {...(coach ? { title: coach.label } : endless ? { title: `Round ${view.round}` } : {})}
         badges={[...(house ?? []), ...ruleBadges(view)]}
-        menu={replay ? null : example ?? <GameMenu options={menu} rules={rulesInPlay(view, first)} scoreboard={view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null} />}
+        menu={replay ? null : example ?? <GameMenu options={menu} rules={rulesInPlay(view, first)} {...(fight ? { fight: true, scoreboard: fight.sheet } : { scoreboard: view.history.length > 0 ? <ScoreSheet view={view} hotseat={hotseat ?? false} /> : null })} />}
       >
         <span className={`trump-spot ${reveal.chip} ${coach?.look === 'trump' && !reveal.busy ? 'pointed' : ''}`}><ClassicTrump view={view} /></span>
         <BidMeter view={view} />
@@ -457,13 +465,13 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       <TableScene table={seating.table} arena={arenaRef} />
       <section className={`arena ${seating.places ? 'ring' : 'strip'}`} ref={arenaRef} data-table={seating.table ? Object.values(seating.table).map(Math.round).join(' ') : undefined}>
         {/* Desktop: plaques around the oval. Phones (and 7–12 players on phones, X02): a strip of chips. */}
-        <section className="shields seats" aria-label="Scoreboard" ref={seatsRef}>
+        <section className="shields seats" aria-label={fight ? 'Players' : 'Scoreboard'} ref={seatsRef}>
           {view.players.map((p) => (
             <Seat
               key={p.id}
               id={p.id}
               name={p.name}
-              score={p.score}
+              score={fight && p.id !== view.you ? null : p.score}
               bid={p.holdsHandOf ? p.playBid : p.bid}
               won={shownWon(p)}
               stands={stakes.of(p.id)}
@@ -477,6 +485,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
               delta={roundOver && last && show.settled ? (last.scoreDelta[p.id] ?? null) : null}
               deltaKey={last?.round ?? 0}
               tag={seatTags?.[p.id] ?? null}
+              side={fight?.tags[p.id] ?? null}
               team={p.team}
               style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
               extra={
@@ -543,13 +552,12 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
           )}
           {view.phase !== 'duel' && verdict?.note}
           {verdict && <NewAchievements {...news} />}
-          {endless && view.phase !== 'duel' && resultNote}
-          <RoundSummary view={view}>
-            {!endless && view.phase !== 'duel' && resultNote}
+          {fight ? <>{resultNote}<FightNotes view={view} last={last} /></> : <RoundSummary view={view}>
+            {view.phase !== 'duel' && resultNote}
             {decided && <DecidingTrick what={decided} />}
             {view.phase === 'gameOver' && !verdict && <NewAchievements {...news} />}
             {view.phase === 'gameOver' && endNote}
-          </RoundSummary>
+          </RoundSummary>}
           {/* The full score sheet is behind its button in the top bar; when the game ends it is also shown here. */}
           {view.phase === 'gameOver' && !verdict && view.history.length > 0 && <ScoreSheet view={view} hotseat={hotseat ?? false} />}
         </TableOverlay>
@@ -688,7 +696,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
       {beside && <div className="beside-hand left">{beside.left}</div>}
       {beside && <div className="beside-hand right">{beside.right}</div>}
       <Narrator view={view} ready={myTurn && !holding && !dealing && !sending} ended={results && view.phase !== 'duel'} replay={!!replay} quiet={!!replay || (!!coach && !coach.loose)}
-        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} dealt={beside?.dealt ?? ''} />
+        notBid={forbiddenBid} draw={drawText} verdict={verdict ?? null} fight={!!fight} more={[aloud, newsWords(news)].filter(Boolean).join(' ')} dealt={beside?.dealt ?? ''} />
     </div>
   );
 }
@@ -706,10 +714,13 @@ export function phoneHandBoost(cards: number): number {
   return Math.round(Math.max(1, Math.min(byCount, fits, tall)) * 100) / 100;
 }
 
+/** Two against two: the colours of the life bars. */
+const SIDES = { you: '#2f8f45', boss: '#b3281c' };
 function Seat(props: {
   id: string;
   name: string;
-  score: number;
+  /** Null: it doesn't count here (the others in a fight). */
+  score: number | null;
   bid: number | null;
   won: number;
   /** How the bid stands (stakes.tsx); `danger`: your card is about to win one too many; `word`: what has just happened to it. */
@@ -725,29 +736,31 @@ function Seat(props: {
   delta: number | null;
   deltaKey: number;
   tag: string | null;
+  /** In a fight: the boss, its heads, your partner. */
+  side: { text: string; side: 'you' | 'boss'; marked: boolean } | null;
   team: number | null;
   style: CSSProperties;
   /** Mode-specific extras under the seat (half-blind: the cards this player can't see). */
   extra?: ReactNode;
 }) {
-  const { tag, id, name, score, bid, won, stands, danger, word, dealer, active, away, you, pointed, delta, deltaKey, extra, team, style } = props;
-  const shown = useCountUp(score, 1100);
-  const counting = shown !== score;
-  const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : null;
+  const { tag, side, id, name, score, bid, won, stands, danger, word, dealer, active, away, you, pointed, delta, deltaKey, extra, team, style } = props;
+  const shown = useCountUp(score ?? 0, 1100);
+  const counting = score !== null && shown !== score;
+  const teamColour = team !== null ? (TEAMS[team]?.colour ?? '#3b2a1c') : side?.marked ? SIDES[side.side] : null;
   return (
     <div className={`seat ${active ? 'active' : ''} ${away ? 'away' : ''} ${you ? 'me' : ''} ${pointed ? 'pointed' : ''} ${teamColour ? 'teamed' : ''} ${stands ? `stake-${stands}` : ''} ${danger ? 'stake-danger' : ''}`} data-seat={id} role="group" aria-label={name}
       style={teamColour ? ({ ...style, '--team': teamColour } as CSSProperties) : style}>
       {stands && <span className="stake" aria-hidden="true" style={stands === 'over' || stands === 'short' ? { backgroundImage: `url(${crackURL()})` } : undefined} />}
       {word && <span className="stake-word" key={word} aria-hidden="true">{word}</span>}
       <span className="turn-flag">{active ? (you ? 'YOUR TURN' : 'TURN') : ''}</span>
-      <span className={`shield-frame ${counting ? 'counting' : ''}`}>
+      {score !== null && <span className={`shield-frame ${counting ? 'counting' : ''}`}>
         {delta !== null && (
           <span key={deltaKey} className={`delta ${delta >= 0 ? 'pos' : 'neg'}`}>
             {delta >= 0 ? `+${delta}` : delta}
           </span>
         )}
         <ScoreShield score={shown} offline={away} label={`${name}: ${score} points`} />
-      </span>
+      </span>}
       <span className="seat-name" title={name}>
         <span className="seat-name-text">
           {name}
@@ -756,9 +769,10 @@ function Seat(props: {
         {dealer && <DealerCoin />}
         {tag && <BotBadge tag={tag} />}
       </span>
-      <span className="seat-score">{shown}<span className="sr-only"> points</span></span>
+      {score !== null && <span className="seat-score">{shown}<span className="sr-only"> points</span></span>}
       <span className="seat-stats">
         {away ? <span className="seat-away"><span className="away-word">offline</span><span className="away-short" aria-hidden="true">away</span></span> : <BidPips bid={bid} won={won} />}
+        {side?.text && <span className={`seat-tag side ${side.side}`}>{side.text}</span>}
       </span>
       {extra && <span className="seat-extra">{extra}</span>}
     </div>
@@ -1046,6 +1060,20 @@ function ChaosCells({ view, last, id }: { view: PlayerView; last: RoundResult; i
 
 /** Whoever hasn't typed in a name is called "You". */
 const winsBy = (name: string): string => `${name} ${/^you$/i.test(name) ? 'win' : 'wins'}`;
+
+/** A fight has no table of the results: what else there is to know about your own points. */
+function FightNotes({ view, last }: { view: PlayerView; last: RoundResult }) {
+  const bet = view.you ? last.sideBets?.[view.you] : undefined;
+  const was = view.you ? last.originalBids?.[view.you] : undefined;
+  if (view.phase === 'duel' || (!bet && !last.wild && (was === undefined || was === last.bids[view.you!]))) return null;
+  return (
+    <p className="muted small fight-notes">
+      {was !== undefined && was !== last.bids[view.you!] && <span>Before the sword your bid was {was}. </span>}
+      {bet && <span>Your side bet is in your points: <SideBetCell bet={bet} view={view} />. </span>}
+      {last.wild && <span>The Jester's wheel: {WILD_INFO[last.wild].name}.{last.wild === 'doublePoints' ? ' All points counted twice.' : ''}</span>}
+    </p>
+  );
+}
 
 function RoundSummary({ view, children }: { view: PlayerView; children?: ReactNode }) {
   const last = view.history.at(-1);

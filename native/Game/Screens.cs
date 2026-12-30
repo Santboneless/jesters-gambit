@@ -548,6 +548,6 @@ public sealed class Meet : Page {
     public static Table Table(App app, Boss boss) {
         var level = app.Save.Level;
         var b = Theme.Dress(boss.At(level));
-        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
+        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(Battle.Players(b, "").Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
     }
 }

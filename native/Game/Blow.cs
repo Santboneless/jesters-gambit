@@ -5,13 +5,13 @@ namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
-/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it. `Says`: "×1.5"; `Bad`: it hurts you.</summary>
-public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "", string Name = "", bool Bad = false) {
+/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it. `Says`: "×1.5"; `Bad`: it hurts you; `Seat`: it comes from this player's plate (your partner's).</summary>
+public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "", string Name = "", bool Bad = false, string? Seat = null) {
     /// <summary>It changes the number. Everything else (what protects, heals or hurts you) goes to your life in the moment of the blow.</summary>
     public bool Counts => Hit != 0 || Times > 0;
 }
-/// <summary>A round: what your bid was worth, what came to it, and what both lose in the end.</summary>
-public sealed record RoundBlow(long From, Gain[] Parts, long Total, int Hurt);
+/// <summary>A round: what your bid was worth, what came to it, and what both lose in the end. `Word`: what the first number is, where it isn't simply your damage.</summary>
+public sealed record RoundBlow(long From, Gain[] Parts, long Total, int Hurt, string? Word = null);
 
 public sealed class Blow(App app, RoundBlow blow) {
     /// <summary>The number stands alone for so long; what is added comes this fast, and every × has its moment. Then it hangs in the air, both blows fly, and everybody sees what they did.</summary>
@@ -76,7 +76,7 @@ public sealed class Blow(App app, RoundBlow blow) {
         return (0, 1);
     }
 
-    /// <summary>The number in the middle, and what is in the air. `home`: where a keepsake lies; without one, the boss's face.</summary>
+    /// <summary>The number in the middle, and what is in the air. `home`: where a keepsake lies, or somebody's plate ("seat:mate"); without one, the boss's face.</summary>
     public void Show(Draw d, Func<string, Box?> home, Box face, Box you) {
         double t = T;
         // Its sounds, sparks and strokes, once each.
@@ -95,7 +95,7 @@ public sealed class Blow(App app, RoundBlow blow) {
             float a = (float)Math.Clamp(t / 160, 0, 1);
             using var _ = d.With(a);
             for (int i = 0; i < 3; i++) d.Glow(Cx(d), Cy(d) - 10, 330 - 60 * i, 165 - 30 * i, new Color(12, 8, 18, 120));
-            d.Outlined(came > 0 ? real[came - 1].Name : "Your damage", Cx(d), Cy(d) - 62, 24, hot[0], Ink, 2);
+            d.Outlined(came > 0 ? real[came - 1].Name : blow.Word ?? "Your damage", Cx(d), Cy(d) - 62, 24, hot[0], Ink, 2);
             double since = came > 0 && real[came - 1].Times > 0 ? (app.Ui.Now - struck) / 300 : t / 300;
             float much = came > 0 ? Math.Min(.6f, .24f + .07f * strikes) : .3f, z = since is >= 0 and < 1 ? 1 + much * MathF.Sin(MathF.PI * MathF.Sqrt((float)since)) : 1;
             d.Outlined(Numbers.Big(Sum(came)), Cx(d), Cy(d), Big * z, hot[Math.Min(4, real.Take(came).Count(p => p.Times > 0))], Ink, 4);
@@ -104,13 +104,14 @@ public sealed class Blow(App app, RoundBlow blow) {
             var p = blow.Parts[i];
             double sets = p.Counts ? plan.At[k++] - Flight : plan.Goes, takes = p.Counts ? Flight : Strike;
             float f = (float)((t - sets) / takes);
-            if (f is < 0 or >= 1 || (p.Id is { } id ? home(id) : face) is not { } from) continue;
+            if (f is < 0 or >= 1 || ((p.Id ?? (p.Seat is { } seat ? $"seat:{seat}" : null)) is { } id ? home(id) : face) is not { } from) continue;
             var to = p.Counts ? number : you;
             float e = f * f, x = from.Cx + (to.Cx - from.Cx) * e, y = from.Cy + (to.Cy - from.Cy) * e - 46 * 4 * f * (1 - f), w = d.Width(p.Says, 20) + 12;
-            var b = Box.Mid(x, y, 40 + w, 42);
+            var b = Box.Mid(x, y, (p.Seat is null ? 40 : 8) + w, 42);
             d.Sheet(b, Light, 2, 3);
             if (p.Id is { } it) Keeps.Tile(d, it, new(b.X + 4, b.Y + 4, 34, 34));
-            if (p.Times > 0) { d.Fill(new(b.X + 40, b.Y + 7, w - 4, 28), "#b3281c"); d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, "#fff3d2", .5f); }
+            if (p.Seat is not null) d.Text(p.Says, b.Cx, b.Cy, 20, Green, .5f);
+            else if (p.Times > 0) { d.Fill(new(b.X + 40, b.Y + 7, w - 4, 28), "#b3281c"); d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, "#fff3d2", .5f); }
             else d.Text(p.Says, b.X + 38 + w / 2, b.Cy, 20, p.Bad || p.Hit < 0 ? Red : Green, .5f);
         }
         float go = (float)((t - plan.Goes) / Strike);
@@ -121,13 +122,11 @@ public sealed class Blow(App app, RoundBlow blow) {
     }
     /// <summary>The red tag of what multiplies.</summary>
     public static void Tag(Draw d, Box b, string says) { d.Fill(b, Ink); d.Fill(b.Grow(-2), "#b3281c"); d.Text(says, b.Cx, b.Cy, 18, "#fff3d2", .5f); }
-    /// <summary>What a round did, in a line of the results: the number a little larger, and then the rest.</summary>
-    public static void Line(Draw d, float cx, float y, string boss, long total, IReadOnlyList<(string N, string Who, Color C)> rest) {
-        const float big = 32, size = 22;
-        string all = total > 0 ? $"−{Numbers.Big(total)}" : "0";
-        float at = cx - (d.Width(all, big) + 8 + d.Width(boss, size) + rest.Sum(x => 22 + d.Width($"{x.N} {x.Who}", size))) / 2;
-        at += d.Text(all, at, y, big, total > 0 ? Green : Ink) + 8;
-        at += d.Text(boss, at, y + 2, size, Ink) + 22;
-        foreach (var (n, who, c) in rest) { at += d.Text(n + " ", at, y + 2, size, c); at += d.Text(who, at, y + 2, size, Ink) + 22; }
+    /// <summary>What a round did to both sides, in a line of the results: two big numbers, and then the rest.</summary>
+    public static void Line(Draw d, float cx, float y, string boss, long total, long hurt, IReadOnlyList<(string N, string Who, Color C)> rest) {
+        const float big = 46, size = 22, gap = 34;
+        (string N, string Who, Color C, float Size)[] all = [(total > 0 ? $"−{Numbers.Big(total)}" : "0", boss, total > 0 ? Green : Ink, big), (hurt > 0 ? $"−{Numbers.Big(hurt)}" : "0", "you", hurt > 0 ? Red : Ink, big), .. rest.Select(x => (x.N, x.Who, x.C, size))];
+        float at = cx - (all.Sum(x => d.Width(x.N, x.Size) + (x.Who == "" ? 0 : 8 + d.Width(x.Who, size)) + gap) - gap) / 2;
+        foreach (var (n, who, c, z) in all) { at += d.Text(n, at, y, z, c); if (who != "") at += 8 + d.Text(who, at + 8, y + (z > size ? 7 : 0), size, Ink); at += gap; }
     }
 }
