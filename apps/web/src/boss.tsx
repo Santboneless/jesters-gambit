@@ -107,7 +107,7 @@ export function arrive(b: Boss, from: Element | null = null): Arrival {
   if (!met.includes(b.id)) store.set(MET_KEY, [...met, b.id].join(' ').trim());
   return { boss: b, from, short: met.includes(b.id), line: pick(inCostume(b).lines.greet) };
 }
-/** The Sorcerer comes out of the cards of the nine. From then on he doesn't come by himself any more. */
+/** The Sorcerer comes out of the cards of all the others. From then on he doesn't come by himself any more. */
 export function SecretEntrance({ onDone }: { onDone: () => void }) {
   return <Summon mode="appear" cards={NINE.map(bossCard)} name={inCostume(WIZARD).name} {...sheOf(WIZARD)} quote={inCostume(WIZARD).lines.greet[0]!} onDone={() => { store.set(SEEN_KEY, '1'); onDone(); }} />;
 }
