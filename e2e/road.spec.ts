@@ -697,8 +697,7 @@ test('found again a keepsake counts again, and Nerine sings one of them to sleep
   await expect(bag(page).getByRole('button', { name: 'Empty Purse ×3' })).toBeVisible();
   await expect(bag(page).getByRole('button', { name: 'Big Heart', exact: true })).toBeVisible();
 
-  const siren = (s: number) => bossOf(ready(s, { bosses: 12, kit, level: 'challenge' }))!.id === 'siren';
-  const run = playOut(ready(seedFor(siren), { bosses: 12, kit, level: 'challenge' }), true, (f) => currentPlayerId(f.game) === YOU_ID).end;
+  const run = playOut(against('siren', 'hard', kit), true, (f) => currentPlayerId(f.game) === YOU_ID).end;
   const table = await newPage(await profile(browser, { ...NOTHING, run: run.run }));
   const asleep = sleeping(run)!;
   await expect(table.locator('.keep.spent')).toHaveCount(1);
@@ -758,7 +757,7 @@ test('against the Kraken five colours can be trump, and all of them are in sight
 
 test('which keepsake sleeps is said in words too, and the rule of the boss comes before a full bag', async ({ browser }) => {
   const kit: KeepsakeId[] = ['stone', 'purse', 'soup', 'coat', 'net', 'herbs'];
-  const { run } = playOut(against('siren', 'challenge', kit), true, yours).end;
+  const { run } = playOut(against('siren', 'hard', kit), true, yours).end;
   const name = keepsake(sleeping(openFight(run, 'You'))!).name;
   const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width: 844, height: 390 }, hasTouch: true, isMobile: true }));
   const asleep = page.getByRole('button', { name: `${name}, does nothing in this round`, exact: true });
@@ -775,7 +774,7 @@ test('which keepsake sleeps is said in words too, and the rule of the boss comes
 
 test('the words fit the table and the look: the fifth colour is called Onyx, and what the Magnet takes has not slept', async ({ browser }) => {
   const kraken = against('kraken', 'hard', []);
-  const siren = playOut(against('siren', 'challenge', ['stone']), true, (f) => f.game.phase === 'roundOver').end;
+  const siren = playOut(against('siren', 'hard', ['stone']), true, (f) => f.game.phase === 'roundOver').end;
   for (const [look, words] of [['medieval', 'Whetstone slept through this round.'], ['clockwork', 'Whetstone was stuck to him in this round.']] as const) {
     const before = await newPage(await profile(browser, { ...NOTHING, run: kraken }, 1, {}, look));
     await expect(before.locator('.boss-about')).toContainText('the deck has a fifth colour, Onyx, which is black.');
@@ -939,4 +938,35 @@ test('every page between the fights: the button that leads on is in sight, no tr
   const upright = await newPage(await profile(browser, { ...NOTHING, run: { ...ready(seed, { kit: have, bosses: 4 }), picked: 4 } }, 1, { viewport: { width: 390, height: 844 }, hasTouch: true }));
   const box = (sel: string) => upright.locator(`.offer[data-id=sleeve] ${sel}`).evaluate((e) => { const r = e.getBoundingClientRect(); return { top: r.top, bottom: r.bottom }; });
   expect((await box('.keep-many')).bottom).toBeLessThanOrEqual((await box('.uses')).top);
+});
+
+test('Dax, King Ralf and two cards to a trick on the long roads: the page says their rule, the partner is in the sum, and the bag covers no card (D-201)', async ({ browser }) => {
+  const kit: KeepsakeId[] = ['net', 'beads', 'coat', 'cat', 'heart', 'heart', 'sleeve', 'thoughts', 'spyglass', 'herbs', 'horn'];
+  // Fourteen cards at once.
+  const full = (f: Fight) => yours(f) && f.game.hands[YOU_ID]!.length === 14;
+  const { run } = playOut(against('siren', 'challenge', kit, (r) => full(playOut(r, true, full).end)), true, full).end;
+  for (const [width, height, touch] of [[1366, 625, false], [844, 390, true], [667, 331, true]] as const) {
+    const page = await newPage(await profile(browser, { ...NOTHING, run }, 1, { viewport: { width, height }, hasTouch: touch, isMobile: touch }));
+    const cards = page.locator('.hand .cardbtn');
+    await expect(cards).toHaveCount(14);
+    await expect(page.locator('.mod-badge')).toHaveText('Stacked decks', { ignoreCase: true });
+    const box = async (what: string) => page.locator(what).evaluateAll((all) => all.map((e) => { const r = e.getBoundingClientRect(); return { left: r.left, right: r.right }; }));
+    const [hand, left, right] = [await box('.hand .cardbtn'), await box('.beside-hand.left .tile'), await box('.beside-hand.right .power')];
+    expect(Math.max(...left.map((b) => b.right))).toBeLessThanOrEqual(Math.min(...hand.map((b) => b.left)));
+    expect(Math.min(...right.map((b) => b.left))).toBeGreaterThanOrEqual(Math.max(...hand.map((b) => b.right)));
+    // Every card can be pressed: at least so much of it is in sight.
+    const lefts = hand.map((b) => b.left).sort((a, b) => a - b);
+    for (let i = 1; i < lefts.length; i++) expect(lefts[i]! - lefts[i - 1]!).toBeGreaterThan(20);
+  }
+  const banquet = await newPage(await profile(browser, { ...NOTHING, run: against('king', 'challenge', []) }, 1));
+  await expect(banquet.locator('.boss-about')).toContainText('costs him a fortieth of his life');
+  await button(banquet, 'Fight').click();
+  await expect(banquet.locator('.seat')).toHaveCount(7);
+  // Your partner has made points: they stand there beside yours, and count by halves.
+  const over = (f: Fight) => f.game.phase === 'roundOver' && (battleOf(f).blows.at(-1)!.mate ?? 0) > 0 && (battleOf(f).blows.at(-1)!.base ?? 0) > 0;
+  const team = playOut(against('demon', 'challenge', ['heart', 'heart'], (r) => over(playOut(r, true, over).end)), true, over).end;
+  const blow = battleOf(team).blows.at(-1)!;
+  const page = await newPage(await profile(browser, { ...NOTHING, run: team.run }, 1));
+  await expect(page.locator('.deeds')).toContainText(`+${blow.base} half of your points`);
+  await expect(page.locator('.deeds')).toContainText(`+${blow.mate} half of Unicorn Una's`);
 });
