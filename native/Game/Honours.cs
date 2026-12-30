@@ -415,8 +415,8 @@ public sealed class HonoursPage : Page {
             at += wide + 10;
         }
         if (Ui.Pressed(Key.Right) || Ui.Pressed(Key.Left)) {
-            int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), to = (now + (Ui.Pressed(Key.Right) ? 1 : 3)) % 4;
-            Turn(Achieved.Groups[to].Id);
+            int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), next = (now + (Ui.Pressed(Key.Right) ? 1 : 3)) % 4;
+            Turn(Achieved.Groups[next].Id);
         }
         Press("covers", new(right - 190, Top - 8, 190, 42), "Things to put on", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
 
