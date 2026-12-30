@@ -1,4 +1,4 @@
-// The Sorcerer's own entrance (D-075). `appear`: the nine beaten bosses' cards fly in, circle faster and faster over a
+// The Sorcerer's own entrance (D-075). `appear`: the beaten bosses' cards fly in, circle faster and faster over a
 // magic circle and melt into one card, and he steps out of it. `rise`: his second life in the middle of a battle.
 // The night, the circle, the light and the lightning are painted on one coarse grid (whole pixels, like the cards);
 // the cards are the game's own.
@@ -28,7 +28,7 @@ type Bolt = { pts: [number, number][]; born: number };
 
 /** Where card i of n is at time t: on a tilted ring that turns faster and faster and closes at the flash. */
 function orbit(i: number, n: number, t: number, w: number, h: number) {
-  const start = 350 + i * 130;
+  const start = 350 + i * (1170 / n);
   const flash = APPEAR.flash;
   const inn = smooth(start, start + 620, t);
   const close = smooth(flash - 850, flash - 40, t);

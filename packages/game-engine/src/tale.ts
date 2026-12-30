@@ -18,6 +18,8 @@ export type Stop = {
   after: string;
 };
 export type Tale = {
+  /** What brings the invitation: the title of the first pages. */
+  letter: string;
   /** Page by page, before the first boss, and after the last one. */
   begin: readonly string[];
   end: readonly string[];
@@ -29,6 +31,7 @@ export type Tale = {
 export const TALE_WORDS = 45;
 
 export const TALE: Tale = {
+  letter: 'The Letter',
   begin: [
     'One evening in autumn there is a letter under every door in the kingdom. “Come to my table and beat me,” it says, “if you can.” It is signed by the Jester, with a drawing of himself, laughing.',
     'Yours has something in it that nobody else has got: a playing card. On the back stands your name. The front is empty.',

@@ -1,7 +1,6 @@
 // Looks (D-084): what the cards, the table and the frame look like. Every player picks their own, also online: the
 // server only knows colour and number. A look's cast, moves, effects and sounds are loaded when it is first chosen.
 import { useLayoutEffect, useSyncExternalStore } from 'react';
-import { TALE } from '@wizard/game-engine';
 import type { Boss, BossId, Tale } from '@wizard/game-engine';
 import { CARDS, CODES, FIXED } from './cards.ts';
 import type { Part } from './cards.ts';
@@ -82,9 +81,6 @@ export function inCostume(boss: Boss, look: LookId = chosen): Boss {
   const { inStory, ...worn } = PACKS[look]?.bosses?.[boss.id] ?? {};
   return { ...boss, ...worn, ...(boss.lulls ? {} : inStory) };
 }
-
-/** The tale of story mode as this look tells it. */
-export const taleOf = (look: LookId = chosen): Tale => PACKS[look]?.tale ?? TALE;
 
 /** The two special cards have other names in other looks. */
 export const specialName = (kind: 'wizard' | 'jester', look: LookId = activeLook()): string => (PACKS[look] ?? PACKS.medieval!).cards[kind]!.name;

@@ -4,6 +4,7 @@
 import type { Tale } from '@wizard/game-engine';
 
 export const TALE: Tale = {
+  letter: 'The Telegram',
   begin: [
     'One foggy evening the telegraph rattles in every house of the city. COME AND PLAY ME. STOP. I SHALL NOT LOSE ANY MORE. STOP. It is signed by the Automaton from the old fair.',
     'Everybody knows it. It was built to lose, one penny a game, and it has lost every evening for thirty years. Then one night it opened its own back and changed the wires.',

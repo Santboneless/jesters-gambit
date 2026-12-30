@@ -3,7 +3,7 @@ import { readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page, Route } from '@playwright/test';
-import { LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
+import { BOSS_IDS, LESSONS, MODE_LESSONS, answerTo } from '@wizard/game-engine';
 import type { LessonMove } from '@wizard/game-engine';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
@@ -617,7 +617,7 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   await page.getByRole('button', { name: 'Play solo' }).click();
   await expect(page.getByText('First up: Grik the Coin Thief')).toBeVisible();
   await page.getByRole('button', { name: 'Start the story' }).click();
-  await expect(page.locator('.boss-tile')).toHaveCount(9);
+  await expect(page.locator('.boss-tile')).toHaveCount(16);
   await expect(page.locator('.boss-tile:enabled')).toHaveCount(1);
   await page.getByRole('button', { name: /^Grik/ }).click();
   await expect(page.getByRole('heading', { name: /Grik the Coin Thief/ })).toBeVisible();
@@ -654,15 +654,16 @@ test('boss battles: meet the first boss, fight a round, life goes down; the othe
   expect(errors).toEqual([]);
 });
 
-test('boss battles: progress is kept, and three lost battles open the next boss', async ({ browser }) => {
+test('boss battles: progress is kept, and what three lost battles had opened before D-195 stays open', async ({ browser }) => {
   const page = await openPage(browser);
   await page.goto(server.url);
   await page.evaluate(() => localStorage.setItem('jg-bosses', JSON.stringify({ goblin: { stars: 2, losses: 1 }, witch: { stars: 0, losses: 3 } })));
   await page.goto(`${server.url}/#story`);
   await page.reload();
-  await expect(page.locator('.boss-tile:enabled')).toHaveCount(3);
+  // The old order was Grik, Wanda, Sir Cole: he was open, and so is everybody who stands before him now.
+  await expect(page.locator('.boss-tile:enabled')).toHaveCount(9);
   await expect(page.getByRole('button', { name: 'Grik the Coin Thief, 2 of 3 stars' })).toBeVisible();
-  await expect(page.getByText('1 of 9 beaten')).toBeVisible();
+  await expect(page.getByText('1 of 16 beaten')).toBeVisible();
 });
 
 test('boss battles: every blow is shown once, the rules are at hand, and the battle can be restarted', async ({ browser }) => {
@@ -709,19 +710,18 @@ test('boss battles: every blow is shown once, the rules are at hand, and the bat
   expect(await you.getAttribute('aria-valuenow')).toBe(await you.getAttribute('aria-valuemax'));
 });
 
-test('boss battles: difficulties have their own stars, and the Sorcerer comes when all nine are beaten', async ({ browser }) => {
+test('boss battles: difficulties have their own stars, and the Sorcerer comes when all sixteen are beaten', async ({ browser }) => {
   const page = await openPage(browser, {}, SKIP);
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(server.url);
-  const nine = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
-  // Lost three times to the last one: the next would open, but there is no next one yet.
-  await page.evaluate((ids) => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 3 } : { stars: { easy: 2 }, losses: 0 }])))), nine);
+  // Lost many times to the last one, and passed by: that brings nobody.
+  await page.evaluate((ids) => localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(ids.map((id) => [id, id === 'jester' ? { stars: {}, losses: 6, row: 6, passed: true } : { stars: { easy: 2 }, losses: 0, row: 0 }])))), BOSS_IDS.filter((id) => id !== 'wizard'));
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-tile')).toHaveCount(9);
-  await expect(page.getByText('0 of 9 beaten on Medium')).toBeVisible();
+  await expect(page.locator('.boss-tile')).toHaveCount(16);
+  await expect(page.getByText('0 of 16 beaten on Medium')).toBeVisible();
   await page.getByRole('radio', { name: 'Easy' }).click();
-  await expect(page.getByText('8 of 9 beaten on Easy')).toBeVisible();
+  await expect(page.getByText('15 of 16 beaten on Easy')).toBeVisible();
 
   await page.evaluate(() => { const p = JSON.parse(localStorage.getItem('jg-bosses')!); p.jester.stars.hard = 1; localStorage.setItem('jg-bosses', JSON.stringify(p)); });
   await page.reload();
@@ -733,7 +733,7 @@ test('boss battles: difficulties have their own stars, and the Sorcerer comes wh
   await expect(page.getByText('They help the boss.')).toBeVisible();
   // He is on the list from now on, and doesn't make his entrance again.
   await page.getByRole('button', { name: 'All bosses' }).click();
-  await expect(page.locator('.boss-tile')).toHaveCount(10);
+  await expect(page.locator('.boss-tile')).toHaveCount(17);
   expect(errors).toEqual([]);
 });
 
@@ -2561,15 +2561,15 @@ test('themes (D-084): chosen at home, kept after a reload, changed in the middle
   await page.locator('.how').getByRole('button', { name: 'Back' }).click();
   await expect(cast.nth(1)).toHaveText('Inventor');
 
-  // Story mode has bosses of its own in the theme, all ten of them.
-  const ids = ['goblin', 'witch', 'crusader', 'basilisk', 'hydra', 'sphinx', 'dragon', 'lich', 'jester'];
+  // Story mode has bosses of its own in the theme, all of them.
+  const ids = BOSS_IDS.filter((id) => id !== 'wizard');
   await page.evaluate((all) => {
     localStorage.setItem('jg-bosses', JSON.stringify(Object.fromEntries(all.map((id) => [id, { stars: { medium: 1 }, losses: 0 }]))));
     localStorage.setItem('jg-wizard-seen', '1');
   }, ids);
   await page.goto(`${server.url}/#story`);
-  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Chemist', 'Diver', 'Pipe Viper', 'Triplets', 'Timekeeper', 'Locomotive', 'Echo', 'Automaton', 'Inventor']);
-  await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Professor Nil', 'Captain Brine', 'Hissandra', 'The Triplets', 'Meridian', 'Number Thirteen', 'Miss Echo', 'The Automaton', 'The Inventor']);
+  await expect(page.locator('.boss-tile .pc-name')).toHaveText(['Sweep', 'Digger', 'Strider', 'Baroness', 'Chemist', 'Triplets', 'Locomotive', 'Submarine', 'Diver', 'Pipe Viper', 'Timekeeper', 'Crucible', 'Tycoon', 'Magnet', 'Echo', 'Automaton', 'Inventor']);
+  await expect(page.locator('.boss-tile-name')).toHaveText(['Smudge', 'Big Doug', 'Lofty', 'Baroness Bea', 'Professor Nil', 'The Triplets', 'Number Thirteen', 'Old Bubbles', 'Captain Brine', 'Hissandra', 'Meridian', 'Cinder', 'Theodore T. Tycoon', 'Baron Cling', 'Miss Echo', 'The Automaton', 'The Inventor']);
   expect(await look()).toBe('clockwork');
 
   // In a game: the hand changes with the theme, and the game goes on.
