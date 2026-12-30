@@ -268,7 +268,8 @@ test('keyboard (D-098): a number chooses and Space plays, R and Q pressed twice 
   await expect(page.locator('.round')).toHaveText(/Round 2/);
 
   // The rest of the bar.
-  for (const [key, title] of [['s', 'Scoreboard'], ['k', 'Settings'], ['o', 'Settings']] as const) {
+  // (In a fight the scoreboard has its rounds, D-194.)
+  for (const [key, title] of [['s', 'The fight so far'], ['k', 'Settings'], ['o', 'Settings']] as const) {
     await keys.press(key);
     await expect(dialog.getByRole('heading', { name: title })).toBeVisible();
     await keys.press(key);

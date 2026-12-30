@@ -3,7 +3,8 @@
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, BrowserContextOptions, Page } from '@playwright/test';
 import { YOU_ID } from '@wizard/game-engine';
-import { fightHistory } from '../apps/web/src/fightsum.ts';
+import { fightHistory, whyHurt } from '../apps/web/src/fightsum.ts';
+import { bossOf } from '../apps/web/src/savekinds.ts';
 import { MOMENTS, between, fightOf, findBattle, stored } from './fights.ts';
 import type { Played } from './fights.ts';
 import { faults } from './lies.ts';
@@ -55,7 +56,10 @@ test('after a round: your bid with its points, what both sides lost, why, and no
     await expect(page.locator('.ribbon-sub')).toContainText(`: ${plus(history.at(-1)!.scoreDelta[YOU_ID]!)} points`);
     await expect(page.locator('.battle-damage > span').nth(0)).toContainText(minus(now.toBoss));
     await expect(page.locator('.battle-damage > span').nth(1)).toHaveText(`${minus(now.toYou)} you`);
-    await expect(page.locator('.road-why')).toContainText(boss === 'demon' ? /Half of the \d+ points/ : /kept a bid of \d+: \d+ points against you|You lost|points\./);
+// (That your own missed bid cost you something says the ribbon already.)
+    const why = whyHurt(bossOf(table.from), history.at(-1)!).join(' ');
+    if (why) await expect(page.locator('.road-why')).toContainText(why);
+    if (boss === 'demon') expect(why).toMatch(/Half of the \d+ points/);
     await expect(page.locator('.seat.me .shield-frame')).toBeVisible();
     await expect(page.locator('.narrator')).toContainText(`you lose ${now.toYou}. `);
     await onlyYours(page);
