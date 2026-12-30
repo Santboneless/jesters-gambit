@@ -303,6 +303,10 @@ place where a card lay goes with it to the table. `useCloseUp`: cards slide from
 page stays as a picture for a moment, `inert`, without names or roles. The row of your hand reaches 26 px up into the table (`--head`),
 because it scrolls and would cut off a card that rises; that strip lets every click through.
 
+**A card pulled onto the table** (`drag.ts`, D-193): `useDrag(hand, turn)`, one line at each table. `turn` is a word for this moment of the
+game, or null while you may not play; when it changes, the card is let go. A copy follows the pointer in `.drag-air`, the card itself keeps
+its place, empty (`data-held`). `data-drop` on the table: let go now and it is played. Then the card is clicked, and `takeFrom` finds the copy.
+
 ## The keepsakes (D-160)
 
 `art/thing.tsx` (`Thing`, `InRoom`) and `art/thing.css`; drawn by `tools/pixel-art/keepsakes.py`. A thing is 44×44 pixels and ends on its

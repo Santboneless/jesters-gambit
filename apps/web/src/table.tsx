@@ -15,6 +15,7 @@ import { CardBack, MiniCard, PixelCard, cardName } from './art/PixelCard.tsx';
 import { Narrator } from './narrator.tsx';
 import { reducedMotion, useCountUp, usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
+import { useDrag } from './drag.ts';
 import { play } from './fx/audio.ts';
 import { CoinDraw, useTosses } from './cointoss.tsx';
 import { crackURL } from './art/crack.ts';
@@ -347,6 +348,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
     later(() => setSentAt((k) => (k === tableKey ? null : k)), 1200);
     onAction(a);
   };
+  useDrag(handRef, myTurn && view.phase === 'playing' && !holding && !sending ? tableKey : null);
   // 3. Bids wait until the cards have been dealt.
   const bidLocked = dealing || sending;
 

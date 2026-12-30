@@ -175,6 +175,7 @@ function Glance() {
             <li>{say('A Sorcerer or a Jester, always')}</li>
             <li>None of these? Anything</li>
           </ul>
+          <p className="muted browser-only">Press the card, or pull it onto the table.</p>
         </div>
         <div>
           <h3>Who wins the trick</h3>
