@@ -15,8 +15,8 @@ type Record_ = {
   tried: Difficulty[];
   /** Passed by without having beaten it (D-195). */
   passed?: true;
-  /** It was open before the way was a longer one (D-193), when three lost battles opened the next boss, too. */
-  open?: true;
+  /** How it stood when the way became a longer one (D-193), if that had opened the one behind it in the old order: beaten, or lost to three times. */
+  before?: 'beaten' | 'lost';
 };
 export type Progress = Partial<Record<BossId, Record_>>;
 const KEY = 'jg-bosses';
@@ -45,16 +45,12 @@ export function loadProgress(): Progress {
       const tried = Array.isArray(r.tried) ? (r.tried as unknown[]) : [];
       p[b.id] = {
         stars, losses: count(r.losses, 1e6), row: count(r.row, 1e6), tried: DIFFICULTIES.filter((d) => stars[d] || tried.includes(d)),
-        ...(r.passed === true ? { passed: true } : {}), ...(r.open === true ? { open: true } : {}),
+        ...(r.passed === true ? { passed: true } : {}),
       };
+      // A save from before counts no losses in a row.
+      const then = r.row !== undefined ? r.before : !OLD_WAY.includes(b.id) ? null : won(p[b.id]) ? 'beaten' : p[b.id]!.losses >= OLD_LOSSES ? 'lost' : null;
+      if (then === 'beaten' || then === 'lost') p[b.id]!.before = then;
     }
-    // A save from before (it counts no losses in a row): what was open then stays open.
-    OLD_WAY.forEach((id, i) => {
-      const next = OLD_WAY[i + 1];
-      const r = p[id];
-      if (next && r && raw?.[id]?.row === undefined && (won(r) || r.losses >= OLD_LOSSES)) p[next] = { ...(p[next] ?? none()), open: true };
-    });
-    if (OLD_WAY.every((id) => won(p[id]) && raw?.[id]?.row === undefined)) p.wizard = { ...(p.wizard ?? none()), open: true };
   } catch { /* unreadable: start afresh */ }
   return p;
 }
@@ -84,8 +80,10 @@ export const isPassed = (p: Progress, b: Boss) => !!p[b.id]?.passed && !isBeaten
 export const allBeaten = (p: Progress) => WAY.every((b) => isBeaten(p, b));
 /** Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there, also those who came to the way later. */
 export function isOpen(p: Progress, b: Boss): boolean {
-  if (b.secret) return allBeaten(p) || !!p[b.id]?.open || isBeaten(p, b);
-  const far = WAY.reduce((most, x, i) => Math.max(most, isBeaten(p, x) || p[x.id]?.passed ? i + 1 : p[x.id]?.open ? i : 0), 0);
+  // What was open before the way was a longer one stays open: he, too, for those who had beaten the nine.
+  if (b.secret) return allBeaten(p) || OLD_WAY.every((id) => p[id]?.before === 'beaten') || isBeaten(p, b);
+  const behind = OLD_WAY.map((id, i) => (p[id]?.before ? WAY.findIndex((x) => x.id === OLD_WAY[i + 1]) : 0));
+  const far = Math.max(...behind, ...WAY.map((x, i) => (isBeaten(p, x) || p[x.id]?.passed ? i + 1 : 0)));
   return WAY.findIndex((x) => x.id === b.id) <= far;
 }
 /** Whom the pages know of: the last one only when he has come. */

@@ -11,8 +11,10 @@ public sealed class Fought {
     public int Losses, Row;
     /// <summary>The difficulties at which a battle against it was fought to its end.</summary>
     public readonly SortedSet<Difficulty> Tried = [];
-    /// <summary>Passed by without having beaten it; and it was open before the way was a longer one, when three lost battles opened the next boss, too.</summary>
-    public bool Passed, Open;
+    /// <summary>Passed by without having beaten it.</summary>
+    public bool Passed;
+    /// <summary>How it stood when the way became a longer one, if that had opened the one behind it in the old order: "beaten", or "lost" to three times.</summary>
+    public string? Before;
     public bool Beaten => Stars.Values.Any(s => s > 0);
 }
 
@@ -50,21 +52,19 @@ public sealed class Journey {
         var of = Bosses.All.ToDictionary(b => b.Id, _ => new Fought());
         using var doc = Parse(text);
         if (doc is null || doc.RootElement.ValueKind != JsonValueKind.Object) return new(of, null);
-        var before = new HashSet<string>(); // written before losses were counted in a row
         foreach (var (id, r) in of) {
             if (Get(doc.RootElement, id) is not { ValueKind: JsonValueKind.Object } e) continue;
             // Before there were difficulties it was one number of stars: that was today's medium.
             var stars = Get(e, "stars");
             if (stars is { ValueKind: JsonValueKind.Number }) r.Stars[Difficulty.Medium] = Count(stars, 3);
             else if (stars is { } s) foreach (var d in levels) if (Count(Get(s, Id(d)), 3) is > 0 and var n) r.Stars[d] = n;
-            (r.Losses, r.Row, r.Passed, r.Open) = (Count(Get(e, "losses"), 1_000_000), Count(Get(e, "row"), 1_000_000), Get(e, "passed") is { ValueKind: JsonValueKind.True }, Get(e, "open") is { ValueKind: JsonValueKind.True });
+            (r.Losses, r.Row, r.Passed) = (Count(Get(e, "losses"), 1_000_000), Count(Get(e, "row"), 1_000_000), Get(e, "passed") is { ValueKind: JsonValueKind.True });
             string[] tried = Get(e, "tried") is { ValueKind: JsonValueKind.Array } t ? [.. t.EnumerateArray().Where(x => x.ValueKind == JsonValueKind.String).Select(Word)] : [];
             foreach (var d in levels) if (r.Stars.GetValueOrDefault(d) > 0 || tried.Contains(Id(d))) r.Tried.Add(d);
-            if (Get(e, "row") is null) before.Add(id);
+            // A save from before counts no losses in a row.
+            if (Get(e, "row") is null) r.Before = !old.Contains(id) ? null : r.Beaten ? "beaten" : r.Losses >= OldLosses ? "lost" : null;
+            else if (Get(e, "before") is { ValueKind: JsonValueKind.String } then && Word(then) is "beaten" or "lost") r.Before = Word(Get(e, "before")!.Value);
         }
-        // What was open then stays open.
-        for (int i = 0; i + 1 < old.Length; i++) if (before.Contains(old[i]) && of[old[i]] is var r && (r.Beaten || r.Losses >= OldLosses)) of[old[i + 1]].Open = true;
-        if (old.All(id => before.Contains(id) && of[id].Beaten)) of[last.Id].Open = true;
         return new(of, text);
     }
     /// <summary>A text with half a character in it can't be read as one.</summary>
@@ -80,7 +80,7 @@ public sealed class Journey {
     /// <summary>On to the next one, without having beaten this one.</summary>
     public Journey PassBy(string boss) { Of[boss].Passed = true; return Read(Text()); }
 
-    static readonly HashSet<string> ours = ["stars", "losses", "row", "tried", "passed", "open"];
+    static readonly HashSet<string> ours = ["stars", "losses", "row", "tried", "passed", "before"];
     public string Text() {
         using var doc = Parse(text);
         JsonElement? there = doc?.RootElement;
@@ -89,7 +89,7 @@ public sealed class Journey {
             j.WriteStartObject();
             foreach (var (id, x) in Of) {
                 var was = there is { } t ? Get(t, id) : null;
-                if (was is null && x is { Losses: 0, Stars.Count: 0, Tried.Count: 0, Passed: false, Open: false }) continue;
+                if (was is null && x is { Losses: 0, Stars.Count: 0, Tried.Count: 0, Passed: false, Before: null }) continue;
                 j.WriteStartObject(id);
                 j.WriteStartObject("stars");
                 foreach (var d in levels) j.WriteNumber(Id(d), x.Stars.GetValueOrDefault(d));
@@ -103,7 +103,7 @@ public sealed class Journey {
                     foreach (var w in tried.EnumerateArray().Where(w => w.ValueKind == JsonValueKind.String).Select(Word).Where(w => w != "" && !levels.Any(d => Id(d) == w)).Distinct()) j.WriteStringValue(w);
                 j.WriteEndArray();
                 if (x.Passed) j.WriteBoolean("passed", true);
-                if (x.Open) j.WriteBoolean("open", true);
+                if (x.Before is not null) j.WriteString("before", x.Before);
                 Rest(j, was, ours.Contains);
                 j.WriteEndObject();
             }
@@ -124,9 +124,11 @@ public sealed class Journey {
     public bool Passed(Boss b) => Of[b.Id] is { Passed: true, Beaten: false };
     /// <summary>Somebody is open when the one before is beaten or passed by. Whoever was further once finds everything open up to there, also those who came to the way later.</summary>
     public bool Open(Boss b) {
-        if (b.Secret) return AllBeaten || Of[b.Id].Open || Of[b.Id].Beaten;
-        int far = Stops.Select((x, i) => Of[x.Id] is var r && (r.Beaten || r.Passed) ? i + 1 : r.Open ? i : 0).Max();
-        return Array.FindIndex(Stops, x => x.Id == b.Id) <= far;
+        // What was open before the way was a longer one stays open: he, too, for those who had beaten the nine.
+        if (b.Secret) return AllBeaten || old.All(id => Of[id].Before == "beaten") || Of[b.Id].Beaten;
+        static int At(string id) => Array.FindIndex(Stops, x => x.Id == id);
+        int far = Math.Max(Stops.Select((x, i) => Of[x.Id] is { Beaten: true } or { Passed: true } ? i + 1 : 0).Max(), old.SkipLast(1).Select((id, i) => Of[id].Before is null ? 0 : At(old[i + 1])).Max());
+        return At(b.Id) <= far;
     }
     /// <summary>Whom the pages know of: the last one only when he has come.</summary>
     public IReadOnlyList<Boss> Listed => Open(last) ? Bosses.All : Stops;
