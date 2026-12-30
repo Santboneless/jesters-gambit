@@ -105,7 +105,7 @@ test('a won game earns a card back: chosen in Settings, it lies on the table, al
   await expect(cover(page, 'own')).toBeChecked();
   await expect(cover(page, 'crown')).toHaveAttribute('aria-disabled', 'true');
   await expect(cover(page, 'crown')).toContainText('Win a game.');
-  await expect(cover(page, 'moth')).toContainText('Beat boss 2 of story mode.'); // no name before you meet
+  await expect(cover(page, 'moth')).toContainText('Beat boss 5 of story mode.'); // no name before you meet
   await cover(page, 'crown').click({ force: true });
   await expect(cover(page, 'own')).toBeChecked();
   expect(await saved(page, 'jg-back')).toBeNull();

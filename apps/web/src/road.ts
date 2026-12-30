@@ -9,7 +9,7 @@ import {
   DIFFICULTIES, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
   getPlayerView, howMany, isBossSide, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
-import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
+import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound, RunSeen } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { asWritten, bag, withRest } from './newer.ts';
@@ -274,6 +274,13 @@ export function scoreOf(f: Fight): Score {
   const undone = new Set(b.blows.filter((x) => x.after === 'undone').map((x) => x.round));
   const damage = b.blows.reduce((n, x) => n + (undone.has(x.round) ? 0 : x.toBoss), 0);
   return { bosses: f.run.bosses + (b.winner === 'you' ? 1 : 0), points: f.run.points + pointsOf(f).all, damage: Math.min(HUGE, f.run.damage + damage) };
+}
+
+/** What the achievements want to know of the run (D-196). Before every fight you chose a keepsake or a rest. */
+export function runSeen(f: Fight, battle: RoadBattle = battleOf(f)): RunSeen {
+  const { level, kit, picked } = f.run;
+  const score = scoreOf(f);
+  return { beaten: score.bosses, life: battle.you, road: level, points: score.points, kit, rests: picked - kit.length };
 }
 
 // ---- what is kept -----------------------------------------------------------------------------

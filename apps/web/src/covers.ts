@@ -2,7 +2,7 @@
 // is earned: it is yours as long as the achievement (achieved.ts) or the beaten boss (story.ts) is there. So older saves
 // have at once what they earned before. Only your choice is kept, on this device; the server never hears of it.
 // The drawings: tools/pixel-art/covers.mjs. Loaded when somebody opens the theme page, or at the start if one was chosen.
-import { yourAchievements } from './achieved.ts';
+import { everAchieved } from './achieved.ts';
 import { COVER_KEYS, setCovers } from './art/cover.ts';
 import type { BackArt, ClothArt } from './art/cover.ts';
 import { BACK_ART, CLOTH_EMBLEMS } from './art/covers.ts';
@@ -26,7 +26,7 @@ export const CLOTHS = list<'cloth', ClothArt>('cloth', {
 const listOf = (kind: Kind): readonly { id: string; art: BackArt | ClothArt }[] => (kind === 'back' ? BACKS : CLOTHS);
 
 /** The ids of what this player has earned so far. */
-export const earned = (): ReadonlySet<string> => new Set(coversFor(new Set(yourAchievements()), beatenBosses(loadProgress())).map((c) => c.id));
+export const earned = (): ReadonlySet<string> => new Set(coversFor(new Set(everAchieved()), beatenBosses(loadProgress())).map((c) => c.id));
 
 const isYours = (kind: Kind, id: string, mine: ReadonlySet<string>) => mine.has(id) && listOf(kind).some((c) => c.id === id);
 /** What is chosen now; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more). */

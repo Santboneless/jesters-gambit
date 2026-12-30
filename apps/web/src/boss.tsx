@@ -16,7 +16,7 @@ import {
   bossById,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, StoryBossId } from '@wizard/game-engine';
+import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, RunSeen, StoryBossId } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
@@ -380,8 +380,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   /** When the battle is over: what stands with the results, and the buttons below them, which stay in sight. */
   note?: ReactNode;
   end: ReactNode;
-  /** On the Road: the bosses beaten on it, this one included as soon as it is. */
-  run?: number;
+  /** On the Road: what the achievements want to know of it. */
+  run?: RunSeen;
   road?: RoadParts;
   onRules: OpenRules;
   /** A lesson or an example (D-158): the Jester speaks, nothing counts, and `foot` stands below the results of the round. */
@@ -427,7 +427,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       error={error}
       {...(coach ? { coach, ...(example ? { example } : {}) } : {})}
       disabled={disabled ?? false}
-      record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
+      record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, fight: battle, ...(run ? { run } : {}) } }}
       seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
       menu={{ ...menu, onRules: () => onRules('glance'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
       banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} waits={makes && landed < battle.blows.length} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
