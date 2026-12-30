@@ -1,7 +1,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSSES, BOSS_ID, DIFFICULTIES, WILD_RULES, YOU_ID, applyAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, bossById, chooseBotMove, createBattle, createConfig, createGame, createRng, currentPlayerId, getPlayerView, nextBattleRound, modifiersNow } from '../src/index.ts';
-import type { GameState, RoundResult } from '../src/index.ts';
+import { BOSSES, BOSS_ID, DIFFICULTIES, MATE_ID, WILD_RULES, YOU_ID, applyAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, bossById, bossOnRoad, cardsInRound, chooseBotMove, isBossSide, missedBid, teamOfSeat, createBattle, createConfig, createGame, createRng, currentPlayerId, getPlayerView, nextBattleRound, modifiersNow } from '../src/index.ts';
+import type { BossId, GameState, RoundResult } from '../src/index.ts';
 import { players } from './helpers.ts';
 
 const round = (n: number, scoreDelta: Record<string, number>): RoundResult => ({ round: n, dealer: YOU_ID, trumpSuit: null, bids: {}, tricksWon: {}, scoreDelta, totals: {} }) as unknown as RoundResult;
@@ -11,7 +11,7 @@ describe('boss battles', () => {
     const boss = { ...bossById('goblin'), life: { you: 100, boss: 100 } };
     const b = battleState(boss, [round(1, { you: 30, boss: -10, guest1: 50 }), round(2, { you: -20, boss: 20, guest1: -90 })]);
     assert.deepEqual(b.blows, [
-      { round: 1, toBoss: 40, toYou: 0, healed: 0, you: 100, boss: 60 },
+      { round: 1, toBoss: 40, toYou: 0, healed: 0, you: 100, boss: 60, slip: 10 },
       { round: 2, toBoss: 0, toYou: 40, healed: 0, you: 60, boss: 60 },
     ]);
     assert.equal(b.winner, null);
@@ -119,12 +119,73 @@ describe('boss battles', () => {
     assert.deepEqual([hydra.blows[0]!.toYou, hydra.blows[0]!.toBoss], [30, 10]);
   });
 
-  test('the boss sits opposite you, whoever else is at the table', () => {
+  test('the boss sits opposite you, whoever else is at the table; two against two your partner does', () => {
     for (const boss of BOSSES) {
       const ids = battlePlayers(boss, 'Sam').map((p) => p.id);
       assert.equal(ids.indexOf(YOU_ID), 0);
-      assert.equal(ids.indexOf(BOSS_ID), ids.length / 2, boss.name);
+      assert.equal(ids.indexOf(boss.mate ? MATE_ID : BOSS_ID), Math.ceil(ids.length / 2), boss.name);
+      assert.equal(new Set(ids).size, ids.length);
+      // Every round fits into the deck, and nobody holds more cards than a hand may have.
+      const { config } = createBattle(boss, 'Sam', 1);
+      assert.ok(cardsInRound(config, config.rounds) * ids.length <= config.deckSize && config.rounds === boss.rounds, boss.name);
     }
+    assert.deepEqual(battlePlayers(bossById('king'), 'Sam').map((p) => p.id), ['you', 'guest1', 'guest2', 'guest3', 'boss', 'guest4', 'guest5']);
+  });
+  test('Dax: two against two, and each side counts by halves', () => {
+    const dax = { ...bossById('demon'), life: { you: 200, boss: 200 } };
+    const s = createBattle(dax, 'Sam', 1);
+    const teams = s.players.map((p, i) => [p.id, teamOfSeat(i, 4)]);
+    assert.deepEqual(teams, [['you', 0], ['boss', 1], ['mate', 0], ['head2', 1]]);
+    assert.deepEqual([YOU_ID, MATE_ID, BOSS_ID, 'head2', 'guest1'].map(isBossSide), [false, false, true, true, false]);
+    // Your partner's missed bid costs you half, and what they score hits as half; the same over there.
+    const b = battleState(dax, [round(1, { you: 40, mate: -10, boss: -20, head2: 30 })]);
+    assert.deepEqual(b.blows, [{ round: 1, toBoss: 30, toYou: 20, healed: 0, you: 180, boss: 170, slip: 10 }]);
+    // In a draw it is still you and he who toss, not the teams.
+    const toss = battleDuel({ ...s, phase: 'roundOver' });
+    assert.deepEqual([toss.duel!.callers, toss.duel!.others], [[YOU_ID], [BOSS_ID]]);
+    const r = applyAction(toss, { type: 'callCoin', playerId: YOU_ID, side: 'cap' });
+    assert.ok(r.ok && r.state.phase === 'gameOver');
+    assert.ok([YOU_ID, BOSS_ID].includes(r.state.duel!.winner!));
+  });
+  test('your partner is yours at every difficulty, also when the whole table is against you', () => {
+    for (const d of DIFFICULTIES) {
+      const cares = battleBot(bossAt(bossById('demon'), d), MATE_ID).persona.cares!;
+      assert.ok(cares[BOSS_ID]! < 0 && cares.head2! < 0 && !(cares[YOU_ID]! < 0), d);
+    }
+  });
+  test('King Ralf pays for every guest who misses a bid, and not for you or himself', () => {
+    const king = { ...bossById('king'), life: { you: 200, boss: 200 } };
+    const bids = { you: 1, boss: 1, guest1: 0, guest2: 1, guest3: 2, guest4: 0, guest5: 0 };
+    const none = Object.fromEntries(Object.keys(bids).map((id) => [id, 0]));
+    const tricksWon = { ...none, guest1: 1, guest3: 1, guest4: 2 };
+    const [blow] = battleState(king, [{ ...round(4, { ...none, you: -10, boss: -10 }), bids, tricksWon }]).blows;
+    // guest1, guest2, guest3 and guest4 have missed: 16, and 10 for his own.
+    assert.deepEqual([blow!.shamed, blow!.slip, blow!.toBoss, blow!.toYou], [16, 10, 26, 10]);
+    assert.ok(king.twists[0]!.text.includes(`costs him ${king.shame} life`));
+  });
+  test('under chaos a guest misses the bid that came with their cards', () => {
+    const r = { ...round(1, {}), bids: { a: 1, b: 0 }, tricksWon: { a: 1, b: 0 }, handFrom: { a: 'b', b: 'a' } };
+    assert.deepEqual([missedBid(r, 'a'), missedBid(r, 'b')], [true, true]);
+    assert.deepEqual([missedBid({ ...r, handFrom: undefined! }, 'a'), missedBid({ ...r, handFrom: undefined! }, 'b')], [false, false]);
+  });
+  test('stone and big feet count in the story, too', () => {
+    const golem = { ...bossById('golem'), life: { you: 100, boss: 100 } };
+    const b = battleState(golem, [round(1, { you: 30, boss: -10 }), round(2, { you: -10, boss: 20 })]);
+    // The first 6 of your blow bounce off; what his own missed bid costs him he feels.
+    assert.deepEqual(b.blows.map((x) => [x.toBoss, x.bounced ?? 0, x.slip ?? 0]), [[34, 6, 10], [0, 0, 0]]);
+    const giant = { ...bossById('giant'), life: { you: 100, boss: 100 } };
+    const [step] = battleState(giant, [{ ...round(3, { you: 20, boss: -10 }), tricksWon: { you: 0, boss: 2, guest1: 1 } }]).blows;
+    assert.deepEqual([step!.toYou, step!.stomped, step!.toBoss], [12, 12, 30]);
+  });
+  test('Nerine: two decks in the story, her lullaby on the Road', () => {
+    const [here, there] = [bossById('siren'), bossOnRoad('siren')];
+    assert.deepEqual([here.options.modifiers?.stacked, !!here.lulls, there.options.modifiers?.stacked, there.lulls], [true, false, undefined, true]);
+    const s = createBattle(here, 'Sam', 1);
+    assert.equal(s.hands[YOU_ID]!.length, 2);
+  });
+  test('the Road does not notice when a boss gets another life in the story', () => {
+    const measured = { goblin: 150, queen: 140, witch: 145, crusader: 115, golem: 120, basilisk: 125, hydra: 125, kraken: 130, sphinx: 130, giant: 135, dragon: 160, lich: 115, siren: 130, jester: 180, wizard: 125 };
+    for (const [id, life] of Object.entries(measured)) assert.equal(bossOnRoad(id as BossId).life.boss, life, id);
   });
 
   for (const boss of BOSSES) {
