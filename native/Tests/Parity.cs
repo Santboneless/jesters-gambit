@@ -20,7 +20,7 @@ static class Parity {
             last is null ? "-" : Join<string>([$"{last.Round}", Join(last.Bids), Join(last.Won), Join(last.Delta), Join(last.Totals), Join(Enumerable.Range(0, g.Seats).Select(i => last.SideBets?[i] is { } x ? $"{x.Points}" : "-"))], ";"),
             g.Duel is { } d ? Join<string>([Join(d.Callers, " "), Join(d.Others, " "), Join(d.Tosses.Select(t => $"{(int)t.Call}{(int)t.Result}{t.Left.Length}"), " ")], ";") : "-",
             v is null ? "-" : Join(v.Legal, " "), v is null ? "-" : Join(v.PlayBids.Select(Opt)), Opt(g.Winner),
-            b is null ? "-" : Join<string>([$"{b.YourLife}", $"{b.BossLife}", b.Won is { } won ? won ? "1" : "0" : "-", b.Draw ? "1" : "0", b.Risen ? "1" : "0", $"{b.Stars}", Join(b.Blows.Select(x => $"{x.ToBoss}.{x.ToYou}.{x.Healed}"), " ")], ";"),
+            b is null ? "-" : Join<string>([$"{b.YourLife}", $"{b.BossLife}", b.Won is { } won ? won ? "1" : "0" : "-", b.Draw ? "1" : "0", b.Risen ? "1" : "0", $"{b.Stars}", Join(b.Blows.Select(x => $"{x.ToBoss}.{x.ToYou}.{x.Healed}.{x.Bounced}.{x.Stomped}.{x.Shamed}.{x.Slip}"), " ")], ";"),
         ], "|");
     }
     internal static string Hash(string text) {

@@ -6,7 +6,7 @@
 //   node tools/balance/combos.ts show paper,shell [bid] [won]  one bag in one round, line by line (add: past=1 life=40 gain=30 boss=golem …)
 //   node tools/balance/combos.ts fight coin,lid boss=witch life=30 level=hard   such a fight to play yourself, in the browser and in C#
 //   node tools/balance/combos.ts wild [runs] [seed]            whole fights with bags picked by chance, every power used by chance
-import { BOSSES, KEEPSAKE_IDS, LAP, ROADS, ROAD_BOSSES, YOU_ID, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, inShort, keepsake, lifeWith, mostOf, roadBossId, roadRound, roadView, scoreForRound } from '@wizard/game-engine';
+import { KEEPSAKE_IDS, LAP, ROADS, ROAD_FOLK, YOU_ID, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, inShort, keepsake, lifeWith, mostOf, roadBossId, roadRound, roadView, scoreForRound } from '@wizard/game-engine';
 import type { KeepsakeId, RoadLevel } from '@wizard/game-engine';
 import { NOTHING, battleOf, canUse, lastRound, bossOf, nextStep, openFight, pointsOf, startRun, withFight, yourMove } from '../../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run } from '../../apps/web/src/road.ts';
@@ -92,7 +92,7 @@ function fight(kit: KeepsakeId[], args: string[]): void {
   const places = q.bosses ? [Number(q.bosses)] : Array.from({ length: Math.min(ROADS[level].bosses, LAP) }, (_, i) => i).filter((i) => boss || i === 4);
   const seeds = Array.from({ length: 500 }, (_, i) => i + Number(q.seed ?? 1));
   const [bosses, seed] = places.flatMap((p) => seeds.filter((s) => !boss || roadBossId(s, level, p) === boss).slice(0, 1).map((s) => [p, s] as const))[0] ?? [];
-  if (bosses === undefined || seed === undefined) throw new Error(`"${boss}" is never there. The bosses: ${[...BOSSES, ...ROAD_BOSSES].map((b) => b.id).join(', ')}. Not every road has all of them, and each has its places.`);
+  if (bosses === undefined || seed === undefined) throw new Error(`"${boss}" is never there. The bosses: ${ROAD_FOLK.join(', ')}. Not every road has all of them, and each has its places.`);
   const life = Math.min(Number(q.life ?? Infinity), lifeWith(kit, bosses));
   const run: Run = { ...startRun(NOTHING, Date.now(), seed, level), bosses, picked: bosses + 1, kit, life, beads: Number(q.beads ?? 0), burnt: Number(q.burnt ?? 0) };
   console.log(`${bossOf(run)!.name}, boss ${bosses + 1} on the road "${level}", seed ${seed}.\n\nBrowser: open the game, paste this into the console, then Solo > The Road (your own road there is gone after it):`);

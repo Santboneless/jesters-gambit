@@ -103,6 +103,8 @@ public sealed record RoundResult {
     /// <summary>Chaos: whose hand each player held, and the points of each as bidder and as holder.</summary>
     public int[]? HandFrom { get; init; }
     public (int AsBidder, int AsHolder)[]? Chaos { get; init; }
+    /// <summary>Did they miss the bid they played for? Under chaos that is the one that came with their cards. (Their points don't say it: a side bet or somebody else's cards count there, too.)</summary>
+    public bool Missed(int seat) => Bids[HandFrom?[seat] ?? seat] != Won[seat];
 }
 
 /// <summary>The two sides of the coin: a crown, and a fool's cap.</summary>

@@ -382,6 +382,94 @@
      ]
     }
    },
+   "demon": {
+    "name": "Cinder",
+    "title": "of Cinder & Partners",
+    "strategy": "He never works alone, so neither do you. Your partner tries to help: leave them the tricks they have bid.",
+    "twists": [
+     {
+      "modifier": true,
+      "title": "Teams",
+      "text": "Two against two: you and the partner he has hired for you against him and his clerk. Half of what each of the two scores counts, and half of what each loses."
+     }
+    ],
+    "heads": [
+     "Clerk Coke"
+    ],
+    "mate": "Carousel Cleo",
+    "lines": {
+     "greet": [
+      "Welcome to the firm. Mind the furnace, it is hungry.",
+      "I took the liberty of hiring you a partner. On your wages."
+     ],
+     "hit": [
+      "The figures never lie. I pay them not to.",
+      "Overtime! Marvellous!"
+     ],
+     "miss": [
+      "Coke! The other valve!",
+      "That comes out of the biscuit money."
+     ],
+     "youMiss": [
+      "Tut. I shall have to put that in the books.",
+      "And your partner pays half. Teamwork!"
+     ],
+     "low": [
+      "We may be… slightly… insolvent."
+     ],
+     "win": [
+      "Liquidated. Nothing personal."
+     ],
+     "lose": [
+      "Closed! Out of business! After only four hundred years!"
+     ]
+    }
+   },
+   "king": {
+    "name": "Theodore T. Tycoon",
+    "title": "who owns the restaurant",
+    "strategy": "A full table: seven players, and tricks are rare. His investors must look good, so spoil their bids, and it is he who pays.",
+    "twists": [
+     {
+      "title": "The business lunch",
+      "text": "Seven sit at his table, and five of them are his investors. Everyone of them who misses a bid makes his shares fall, and costs him 4 life."
+     }
+    ],
+    "bystanders": [
+     "Stoker Stan",
+     "Marksman Max",
+     "Mouse No. 9",
+     "Cyclist Cy",
+     "Lab Rat Lou"
+    ],
+    "lines": {
+     "greet": [
+      "Sit down! Order anything! It is all mine anyway.",
+      "Time is money, and lunch is both."
+     ],
+     "hit": [
+      "Cha-ching!",
+      "Up four points! Waiter, the good cheese!"
+     ],
+     "miss": [
+      "Nobody tell the newspapers.",
+      "A small correction. Perfectly normal."
+     ],
+     "youMiss": [
+      "Bankrupt before the soup! A record!",
+      "Buy cheap, my friend. Buy cheap."
+     ],
+     "low": [
+      "Sell! SELL! …Who is buying?"
+     ],
+     "win": [
+      "I own you now. Try the pudding."
+     ],
+     "lose": [
+      "Here. The company. It was mostly debts."
+     ]
+    }
+   },
    "wizard": {
     "name": "The Inventor",
     "title": "who built them all",
@@ -609,6 +697,16 @@
      }
     ],
     "slept": "was stuck to him in this round",
+    "inStory": {
+     "strategy": "Whatever he picks up, a second one sticks to it. Count twice what has been played: the card you fear may be there again.",
+     "twists": [
+      {
+       "modifier": true,
+       "title": "Stacked decks",
+       "text": "Two decks cling together, and everybody plays two cards to a trick. Of equal cards the first one counts."
+      }
+     ]
+    },
     "bystanders": [
      "Surgeon Silas",
      "Marksman Maud"

@@ -76,6 +76,8 @@ export type Boss = {
   /** What every bystander who misses their bid costs the boss: they are its guests. */
   shame?: number;
   // On the Road only (road.ts):
+  /** The life it is measured by there, when its place in the story asks for another (`bossOnRoad`). */
+  road?: number;
   /** In every round one of your keepsakes does nothing. */
   lulls?: boolean;
   /** Its points cost you so many times as much life: the further down the road, the harder they hit. */
@@ -88,7 +90,7 @@ const STORY: readonly Boss[] = [
     id: 'goblin', name: 'Grik', title: 'the Coin Thief', card: 2,
     strategy: 'Greedy. He bids one trick too many more often than not, so let him choke on it.',
     twists: [],
-    heads: [], bystanders: ['Gnome Gus', 'Peasant Pip'], rounds: 10, life: { you: 270, boss: 150 },
+    heads: [], bystanders: ['Gnome Gus', 'Peasant Pip'], rounds: 10, life: { you: 270, boss: 150 }, road: 150,
     lifeAt: { easy: { you: 300, boss: 130 }, hard: { you: 200, boss: 160 }, challenge: { you: 190, boss: 155 } },
     options: {}, level: 'medium', bystanderLevel: 'medium', persona: { nerve: 0.8, budget: 30 },
     lines: {
@@ -105,7 +107,7 @@ const STORY: readonly Boss[] = [
     id: 'witch', name: 'Wanda', title: 'of the Bog', card: 6,
     strategy: 'She always bids 0 and ducks every trick she can. Play low and leave her with one she cannot duck: every trick she wins hurts her.',
     twists: [{ title: 'Her brew', text: "The bids may never add up to the number of cards: in every round, someone must miss. If her 0 is forbidden, she bids 1." }],
-    heads: [], bystanders: ['Archer Ash', 'Troll Tor'], rounds: 10, life: { you: 190, boss: 145 },
+    heads: [], bystanders: ['Archer Ash', 'Troll Tor'], rounds: 10, life: { you: 190, boss: 145 }, road: 145,
     lifeAt: { easy: { you: 200, boss: 130 }, hard: { you: 140, boss: 165 }, challenge: { you: 140, boss: 195 } },
     options: { forbidBidSumEqualsHandSize: true }, level: 'medium', bystanderLevel: 'medium', persona: { zero: true, budget: 60 },
     lines: {
@@ -122,7 +124,7 @@ const STORY: readonly Boss[] = [
     id: 'crusader', name: 'Sir Cole', title: 'the Crusader', card: 8,
     strategy: 'Bids carefully, then uses the sword to spoil a bid that looks safe. Yours, usually.',
     twists: [{ modifier: true, title: 'Double-edged sword', text: 'From round 3, once the bids are in, each player may push one other bid up or down, and pays for it with their own.' }],
-    heads: [], bystanders: ['Queen Maud the Fair', 'Brother Ambrose'], rounds: 10, life: { you: 270, boss: 115 },
+    heads: [], bystanders: ['Queen Maud the Fair', 'Brother Ambrose'], rounds: 10, life: { you: 270, boss: 115 }, road: 115,
     lifeAt: { easy: { you: 280, boss: 110 }, hard: { you: 200, boss: 145 }, challenge: { you: 190, boss: 145 } },
     options: { modifiers: { doubleEdge: true } }, level: 'medium', bystanderLevel: 'medium', persona: { budget: 60, cares: { [YOU_ID]: -0.25 } },
     lines: {
@@ -139,7 +141,7 @@ const STORY: readonly Boss[] = [
     id: 'basilisk', name: 'Vesper', title: 'the Basilisk', card: 18,
     strategy: 'Reads the cards you cannot see. Bid on what you know and look at what the others are missing.',
     twists: [{ modifier: true, title: 'Stone gaze', text: 'While bidding, half your cards (at most 3) are face down for you, but the others see them. Theirs are open to you.' }],
-    heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 },
+    heads: [], bystanders: ['Archer Ash', 'Sir Kay'], rounds: 10, life: { you: 220, boss: 125 }, road: 125,
     lifeAt: { easy: { you: 240, boss: 105 }, hard: { you: 190, boss: 145 }, challenge: { you: 180, boss: 155 } },
     options: { modifiers: { halfBlind: true } }, level: 'medium', bystanderLevel: 'medium', persona: { sharp: 30 },
     lines: {
@@ -156,7 +158,7 @@ const STORY: readonly Boss[] = [
     id: 'hydra', name: 'The Hydra', title: 'three heads, one life', card: 17,
     strategy: 'All three opponents are one beast. The heads help each other to their bids and share one life.',
     twists: [{ title: 'Three heads', text: 'Every head counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three.' }],
-    heads: ['Left head', 'Right head'], bystanders: [], rounds: 10, life: { you: 220, boss: 125 },
+    heads: ['Left head', 'Right head'], bystanders: [], rounds: 10, life: { you: 220, boss: 125 }, road: 125,
     lifeAt: { easy: { you: 210, boss: 110 }, hard: { you: 200, boss: 140 }, challenge: { you: 170, boss: 155 } },
     options: {}, level: 'medium', bystanderLevel: 'medium', persona: { budget: 120 },
     lines: {
@@ -173,7 +175,7 @@ const STORY: readonly Boss[] = [
     id: 'sphinx', name: 'Neferu', title: 'the Sphinx', card: 25,
     strategy: 'She studies the table and bets on what the others will do. Be hard to read.',
     twists: [{ modifier: true, title: 'Riddles', text: "With your bid you may also bet on how many tricks another player wins." }],
-    heads: [], bystanders: ['Nell the Necromancer', 'King Ralf'], rounds: 10, life: { you: 250, boss: 130 },
+    heads: [], bystanders: ['Nell the Necromancer', 'King Ralf'], rounds: 10, life: { you: 250, boss: 130 }, road: 130,
     lifeAt: { easy: { you: 230, boss: 115 }, hard: { you: 200, boss: 160 }, challenge: { you: 180, boss: 165 } },
     options: { modifiers: { sideBets: true } }, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 80 },
     lines: {
@@ -190,7 +192,7 @@ const STORY: readonly Boss[] = [
     id: 'dragon', name: 'Ignara', title: 'the Dragon', card: 13,
     strategy: 'She plays to hurt you, even if it costs her. Survive the small rounds and strike when the fire starts.',
     twists: [{ title: 'Dragonfire', text: 'From round 5 on, every blow counts one and a half times, for both of you.' }],
-    heads: [], bystanders: ['Griffin Greta', 'Troll Tor'], rounds: 10, life: { you: 260, boss: 160 },
+    heads: [], bystanders: ['Griffin Greta', 'Troll Tor'], rounds: 10, life: { you: 260, boss: 160 }, road: 160,
     lifeAt: { easy: { you: 270, boss: 130 }, hard: { you: 220, boss: 190 }, challenge: { you: 220, boss: 210 } },
     options: {}, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 60, cares: { [YOU_ID]: -0.5 } }, fierceFrom: 5,
     lines: {
@@ -207,7 +209,7 @@ const STORY: readonly Boss[] = [
     id: 'lich', name: 'Mortimer', title: 'the Lich', card: 21,
     strategy: 'Remembers every card ever played and never makes the same mistake twice. Your mistakes feed him.',
     twists: [{ title: 'Life drain', text: 'Whenever you miss your bid, the Lich heals as much as you lose.' }],
-    heads: [], bystanders: ['Nell the Necromancer', 'Sir Kay'], rounds: 11, life: { you: 230, boss: 115 },
+    heads: [], bystanders: ['Nell the Necromancer', 'Sir Kay'], rounds: 11, life: { you: 230, boss: 115 }, road: 115,
     lifeAt: { easy: { you: 250, boss: 100 }, hard: { you: 180, boss: 145 }, challenge: { you: 170, boss: 155 } },
     options: {}, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 120, budget: 700, cares: { [YOU_ID]: -0.35 } }, drains: true,
     lines: {
@@ -224,7 +226,7 @@ const STORY: readonly Boss[] = [
     id: 'jester', name: 'The Jester', title: 'whose gambit this is', card: 'jester',
     strategy: 'No plan at all, or the best one of all. The rules change every round, and only he finds it funny.',
     twists: [{ modifier: true, title: "The Jester's wheel", text: 'Every round has another special rule, drawn when the cards are dealt.' }],
-    heads: [], bystanders: ['Demon Dax', 'The Archmage'], rounds: 12, life: { you: 250, boss: 180 },
+    heads: [], bystanders: ['Demon Dax', 'The Archmage'], rounds: 12, life: { you: 250, boss: 180 }, road: 180,
     lifeAt: { easy: { you: 250, boss: 150 }, hard: { you: 220, boss: 205 }, challenge: { you: 210, boss: 235 } },
     options: { modifiers: { wild: true } }, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 100, budget: 500, cares: { [YOU_ID]: -0.35 } },
     lines: {
@@ -244,7 +246,7 @@ const STORY: readonly Boss[] = [
       { title: 'Eight Sorcerers', text: 'The deck holds eight Sorcerers instead of four. Even your best card may not be safe.' },
       { title: 'Second life', text: 'When his life runs out for the first time he rises again with more than half of it, and brings chaos: from then on every hand passes to the left after the bids, and every blow counts one and a half times, for both of you.' },
     ],
-    heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 245, boss: 125 },
+    heads: [], bystanders: ['The Jester', 'Mortimer'], rounds: 12, life: { you: 245, boss: 125 }, road: 125,
     lifeAt: { easy: { you: 275, boss: 120 }, hard: { you: 220, boss: 145 }, challenge: { you: 210, boss: 160 } },
     options: { wizards: 8 }, level: 'hard', bystanderLevel: 'hard', persona: { sharp: 140, budget: 500, cares: { [YOU_ID]: -0.4 } }, rises: { life: 0.6, factor: 1.5, modifiers: { chaos: true } },
     lines: {
@@ -280,7 +282,9 @@ const STORY: readonly Boss[] = [
     twists: [{ title: 'The banquet', text: 'Seven sit at his table, and five of them are his guests. Every guest who misses a bid embarrasses the host, and costs him 4 life.' }],
     heads: [], bystanders: ['Peasant Pip', 'Griffin Greta', 'Brother Ambrose', 'Archer Ash', 'Nell the Necromancer'], rounds: 8, life: { you: 200, boss: 150 },
     lifeAt: { easy: { you: 220, boss: 130 }, hard: { you: 180, boss: 170 }, challenge: { you: 170, boss: 190 } },
-    options: {}, level: 'hard', bystanderLevel: 'medium', persona: { sharp: 80, budget: 150 }, shame: 4,
+    options: {}, level: 'hard', bystanderLevel: 'medium',
+    // A guest's kept bid is worth to him about what a missed one costs him.
+    persona: { sharp: 80, budget: 150, cares: { guest1: 0.13, guest2: 0.13, guest3: 0.13, guest4: 0.13, guest5: 0.13 } }, shame: 4,
     lines: {
       greet: ['Sit, sit! There is always room for one more. Mostly for one less.', 'You are late. The soup is not.'],
       hit: ['A toast! To me!', 'Seconds, anybody?'],
@@ -303,6 +307,8 @@ const FROM_THE_ROAD: Record<(typeof ROAD_BOSS_IDS)[number], Partial<Boss>> = {
     strategy: 'Everything she sings comes back. Count twice what has been played: the card you fear may be there a second time.',
     twists: [{ modifier: true, title: 'Stacked decks', text: 'Her song has an echo: two decks in one, and everybody plays two cards to a trick. Of equal cards the first one counts.' }],
     options: { modifiers: { stacked: true } },
+    // Two cards to a trick: in the eighth round that is a hand of sixteen.
+    rounds: 8,
   },
 };
 /** All of the story, in its order: the one who comes last is a secret. */
@@ -335,7 +341,12 @@ export function bossAt(boss: Boss, difficulty: Difficulty): Boss {
 export { ROAD_BOSSES };
 export const bossById = (id: BossId): Boss => BOSSES.find((b) => b.id === id)!;
 /** As it plays on the Road. */
-export const bossOnRoad = (id: BossId): Boss => ROAD_BOSSES.find((b) => b.id === id) ?? bossById(id);
+export function bossOnRoad(id: BossId): Boss {
+  const own = ROAD_BOSSES.find((b) => b.id === id);
+  if (own) return own;
+  const b = bossById(id);
+  return { ...b, life: { ...b.life, boss: b.road ?? b.life.boss } };
+}
 
 /** Seats around the table for a battle, in turn order: the boss sits opposite you, the others left and right. Two against two: there your partner sits. */
 export function battlePlayers(boss: Boss, yourName: string): { id: PlayerId; name: string }[] {
@@ -358,8 +369,8 @@ export function createBattle(boss: Boss, yourName: string, seed: number, firstDe
 
 /** How a seat other than yours plays in this battle. */
 export function battleBot(boss: Boss, id: PlayerId): { level: BotLevel; persona: Persona } {
-  // Whatever the difficulty: your partner is on your side.
-  if (id === MATE_ID) return { level: boss.bystanderLevel, persona: { budget: 120, cares: { [YOU_ID]: 0.6 } } };
+  // Whatever the difficulty: your partner is on your side. (Your points count for them as much as their own: sim.ts knows the teams.)
+  if (id === MATE_ID) return { level: boss.bystanderLevel, persona: { budget: 120, sharp: 40, cares: { [BOSS_ID]: -0.3, head2: -0.3 } } };
   if (!isBossSide(id)) return { level: boss.bystanderLevel, persona: boss.ganged ? { budget: 200, cares: { [YOU_ID]: -0.6, [BOSS_ID]: 0.4 } } : {} };
   // The heads of one beast want each other to succeed.
   const family = boss.heads.length ? Object.fromEntries([BOSS_ID, ...boss.heads.map((_, i) => `head${i + 2}`)].filter((h) => h !== id).map((h) => [h, 0.6])) : {};
@@ -384,6 +395,9 @@ export type Battle = {
   risen: boolean;
 };
 
+/** Did they miss the bid they played for? Under chaos that is the one that came with their cards. (Their points don't say it: a side bet or somebody else's cards count there, too.) */
+export const missedBid = (r: RoundResult, id: PlayerId): boolean => (r.bids[r.handFrom?.[id] ?? id] ?? 0) !== (r.tricksWon[id] ?? 0);
+
 /** The state of a battle after these rounds. `coin`: who won the toss after a draw. */
 export function battleState(boss: Boss, history: readonly RoundResult[], coin: PlayerId | null = null): Battle {
   const max = { ...boss.life };
@@ -401,7 +415,7 @@ export function battleState(boss: Boss, history: readonly RoundResult[], coin: P
     // Stone stops your blows, not what he does to himself.
     const bounced = Math.min(boss.armour ?? 0, won);
     const stomped = (boss.stomps ?? 0) * Object.entries(r.tricksWon).reduce((n, [id, t]) => n + (isBossSide(id) ? t : 0), 0);
-    const shamed = (boss.shame ?? 0) * Object.entries(r.bids).filter(([id, bid]) => id !== YOU_ID && !isBossSide(id) && bid !== (r.tricksWon[id] ?? 0)).length;
+    const shamed = (boss.shame ?? 0) * Object.keys(r.bids).filter((id) => id !== YOU_ID && !isBossSide(id) && missedBid(r, id)).length;
     const toBoss = Math.round((won - bounced + loss + shamed) * factor);
     const toYou = Math.round((lost + gain + stomped) * factor);
     b.boss = Math.max(0, b.boss - toBoss);
@@ -414,7 +428,7 @@ export function battleState(boss: Boss, history: readonly RoundResult[], coin: P
       b.risen = true;
       b.boss = Math.round(max.boss * boss.rises!.life);
     }
-    b.blows.push({ round: r.round, toBoss, toYou, healed, you: b.you, boss: b.boss, ...(rose ? { rose } : {}), ...(bounced ? { bounced } : {}), ...(stomped ? { stomped } : {}), ...(shamed ? { shamed } : {}), ...(loss ? { slip: loss } : {}) });
+    b.blows.push({ round: r.round, toBoss, toYou, healed, you: b.you, boss: b.boss, ...(rose ? { rose } : {}), ...(bounced ? { bounced } : {}), ...(stomped ? { stomped } : {}), ...(shamed ? { shamed } : {}), ...(loss ? { slip: Math.round(loss) } : {}) });
     if (b.you === 0 && b.boss === 0) b.draw = true;
     else if (b.boss === 0) b.winner = 'you';
     else if (b.you === 0) b.winner = 'boss';

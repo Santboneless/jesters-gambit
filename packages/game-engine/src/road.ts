@@ -5,7 +5,7 @@
 // Everything here is pure: a run is played again from its seed and your moves (apps/web/src/road.ts).
 // What each keepsake is worth, and how strong the bosses are: tools/balance/road.ts, docs/BALANCE.md §9.
 
-import { BOSS_ID, YOU_ID, bossAt, bossOnRoad, isBossSide } from './boss.ts';
+import { BOSS_ID, YOU_ID, bossAt, bossOnRoad, isBossSide, missedBid } from './boss.ts';
 import type { Battle, Blows, Boss, BossId, Difficulty } from './boss.ts';
 import { cardsInRound, createConfig } from './config.ts';
 import { clone } from './clone.ts';
@@ -231,6 +231,8 @@ export const HUGE = 1e15;
 /** Everybody but the last one, from the simplest rules to the meanest. */
 const ON_THE_ROAD: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 'golem', 'basilisk', 'hydra', 'kraken', 'sphinx', 'giant', 'dragon', 'lich', 'siren', 'jester'];
 const AT_THE_END: BossId = 'wizard';
+/** All fifteen. Dax and King Ralf are at home in the story only (D-193). */
+export const ROAD_FOLK: readonly BossId[] = [...ON_THE_ROAD, AT_THE_END];
 
 /**
  * Who stands where on this road. The list is cut into as many pieces as there are places, and one of each piece is there:
@@ -485,9 +487,6 @@ export type RoadBattle = Omit<Battle, 'blows'> & {
 export function yourRound(r: RoundResult): { bid: number; won: number } {
   return { bid: r.bids[r.handFrom?.[YOU_ID] ?? YOU_ID] ?? 0, won: r.tricksWon[YOU_ID] ?? 0 };
 }
-
-/** Did they miss the bid they played for? (Their points don't say it: a side bet or somebody else's cards count there, too.) */
-const missedBid = (r: RoundResult, id: PlayerId): boolean => (r.bids[r.handFrom?.[id] ?? id] ?? 0) !== (r.tricksWon[id] ?? 0);
 
 type Moment = {
   bid: number; won: number; bossBid: number; bossMissed: boolean;
