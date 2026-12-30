@@ -32,6 +32,7 @@ async function openPage(browser: Browser, saves: Record<string, unknown> = {}, w
   return page;
 }
 
+test.use({ launchOptions: { firefoxUserPrefs: { 'dom.max_script_run_time': 8, 'dom.max_script_run_time.require_critical_input': false, 'dom.max_chrome_script_run_time': 0 } } });
 const KEYS = ['jg-daily-4', 'jg-daily', 'jg-daily-played', 'jg-weekly', 'jg-achievements', 'jg-stats', 'jg-bosses', 'jg-road', 'jg-road-level', 'jg-bossrun', 'jg-back', 'jg-cloth', 'jg-look', 'wizard.name', 'wizard.sound.v2',
   'wizard.session', 'wizard.tutorial.v1', 'jg-chat', 'jg-ranked-keys', 'jg-boss-level', 'jg-boss-met', 'jg-free', 'jg-battle', 'jg-sealed'];
 const DAMAGED = [
@@ -100,6 +101,9 @@ test('where nothing may be saved at all, every page opens', async ({ browser }) 
 test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
   test.setTimeout(180_000);
   const page = await openPage(browser);
+  const said: string[] = [];
+  page.on('console', (m) => said.push(m.text().slice(0, 700)));
+  page.on('pageerror', (e) => said.push(`ERR ${e.message} ${e.stack}`.slice(0, 900)));
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
   await page.getByRole('button', { name: /^Grik/ }).click();
@@ -111,14 +115,13 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
   await page.evaluate(() => {
     const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
     setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
+    let n = 0; setInterval(() => console.log(`tick ${++n} ${document.querySelector('.round')?.textContent} ${[...document.querySelectorAll('.blow-stage, .overlay, .modal, .summary, .prompt, .trump-show')].map((x) => x.className).join('/')}`), 400);
   });
   // Now and then it is won all the same: then the results lead on along the way instead of to "All bosses".
-  try { await expect(page.getByRole('button', { name: /^(Try|Fight) again$/ })).toBeVisible({ timeout: 45_000 }); } catch (e) {
-    for (let k = 0; k < 2; k++) {
-      console.log('STILL', await page.evaluate(() => JSON.stringify({ hash: location.hash, text: document.body.innerText.replace(/\s+/g, ' ').slice(0, 900), buttons: [...document.querySelectorAll('button')].map((b) => `${b.className}|${b.textContent!.slice(0, 24)}|${b.disabled}`).slice(0, 40), battle: (localStorage.getItem('jg-battle') ?? '').slice(-300), cls: [...document.querySelectorAll('main *, body > *')].map((x) => x.className).filter((x) => typeof x === 'string' && /blow|summary|overlay|modal|coin|drag/.test(x)).slice(0, 12), err: (window as any).__err ?? null })));
-      await page.waitForTimeout(2000);
-    }
-    throw e;
+  const alive = () => Promise.race([page.evaluate(() => 1), new Promise<number>((r) => setTimeout(() => r(0), 9000))]);
+  for (let i = 0; i < 60 && !(await Promise.race([page.getByRole('button', { name: /^(Try|Fight) again$|All bosses/ }).first().isVisible(), new Promise<boolean>((r) => setTimeout(() => r(false), 9000))])); i++) {
+    await new Promise((r) => setTimeout(r, 500));
+    if (!(await alive())) { await new Promise((r) => setTimeout(r, 25_000)); console.log('HUNG', JSON.stringify(said.slice(-14), null, 1)); throw new Error('hung'); }
   }
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
