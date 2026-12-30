@@ -15,6 +15,7 @@ import {
   battleState,
   bossAt,
   bossById,
+  cardsInRound,
   getPlayerView,
 } from '@wizard/game-engine';
 import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, RunSeen, StoryBossId } from '@wizard/game-engine';
@@ -446,7 +447,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       {...(road ? { beside: road.beside, ...(road.open ? { open: road.open } : {}), endless: true } : {})}
       roundOverExtra={foot ?? road?.next ??
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
-          Next round: deal {game.round + 1} cards
+          Next round: deal {cardsInRound(game.config, game.round + 1)} cards
         </button>
       }
       gameOverExtra={foot ?? end}
