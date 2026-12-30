@@ -247,7 +247,7 @@ public sealed class Fight {
     Help? Way => Over && !Won && road is null && coach is null ? app.Save.Way.HelpFor(Boss.Id, Level) : null;
     /// <summary>And a sentence with the results.</summary>
     public string? Advice => Way switch {
-        Help.Easier e => $"{app.Save.Story[Boss.Id].Row} lost in a row. On {e.At} it is more of a game, and {Level} will still be here afterwards.",
-        Help.On => $"{app.Save.Story[Boss.Id].Row} lost in a row. You may leave {Boss.Name} for later: the way goes on, and back, too.", _ => null,
+        Help.Easier e => $"{app.Save.Story[Boss.Id].Row} lost in a row. On {e.At} it is more of a game, and {Level} can wait.",
+        Help.On => $"{app.Save.Story[Boss.Id].Row} lost in a row. You can leave {Boss.Name} for later and come back.", _ => null,
     };
 }

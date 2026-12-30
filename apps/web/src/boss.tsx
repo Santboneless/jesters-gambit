@@ -170,10 +170,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     const way = helpFor(progress, bossById(from.boss), from.level);
     const lost = `${progress[from.boss]?.row ?? STUCK} lost in a row.`;
     const help = !way ? null : 'easier' in way ? {
-      text: `${lost} On ${LEVELS[way.easier].name} it is more of a game, and ${LEVELS[from.level].name} will still be here afterwards.`, label: `Try it on ${LEVELS[way.easier].name}`,
+      text: `${lost} On ${LEVELS[way.easier].name} it is more of a game, and ${LEVELS[from.level].name} can wait.`, label: `Try it on ${LEVELS[way.easier].name}`,
       go: () => makeRoom(() => { store.set(LEVEL_KEY, way.easier); setLevel(way.easier); begin(from.boss, way.easier); }),
     } : {
-      text: `${lost} You may leave ${boss.name} for later: the way goes on, and back, too.`, label: 'Go on to the next boss',
+      text: `${lost} You can leave ${boss.name} for later and come back.`, label: 'Go on to the next boss',
       go: () => { due('by'); setProgress(passBy(from.boss)); meet(null); },
     };
     return (
