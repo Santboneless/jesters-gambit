@@ -260,7 +260,16 @@
    "tale": "The coin has no favourites.",
    "use": "afterRound"
   },
-  {"id":"heart","kind":"heart","most":6,"name":"Big Heart","gain":"+{40} life","when":"now, and for the rest of the road.","tale":"Beats for two."},
+  {
+   "id": "heart",
+   "kind": "heart",
+   "most": 6,
+   "name": "Big Heart",
+   "gain": "+{40} life",
+   "when": "now, and for the rest of the road.",
+   "tale": "Beats for two.",
+   "more": {"when":"in all, for the rest of the road. Each one gives you 40 at once."}
+  },
   {"id":"soup","kind":"heart","most":3,"name":"Warm Soup","gain":"+{8} life","when":"every time you keep your bid.","tale":"Cures everything but bad bids."},
   {
    "id": "herbs",
@@ -313,7 +322,7 @@
    "gain": "See the boss's best card",
    "when": "In every round, from the deal on.",
    "tale": "Kneel down. Nobody is looking. Except you.",
-   "more": {"gain":"See its {1} best cards"}
+   "more": {"gain":"The boss's {1} best cards"}
   },
   {
    "id": "spyglass",

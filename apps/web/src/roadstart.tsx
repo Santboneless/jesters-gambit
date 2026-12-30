@@ -2,7 +2,7 @@
 // what there is to find, and your best runs (D-178).
 import { useEffect, useRef, useState } from 'react';
 import type { CSSProperties } from 'react';
-import { DIFFICULTIES, KEEPSAKES, ROAD_LEVELS, STARS, roadStars } from '@wizard/game-engine';
+import { DIFFICULTIES, KEEPSAKES, ROAD, ROAD_LEVELS, STARS, roadStars } from '@wizard/game-engine';
 import type { RoadLevel } from '@wizard/game-engine';
 import { Stars } from './boss.tsx';
 import { tipOf } from './keepsakes.tsx';
@@ -97,7 +97,8 @@ export function Start({ saved, note, onStart, onBack }: { saved: Saved; note: st
           {!shut && <span className="muted road-stars-at"> Stars for {STARS[level].map(big).join(', ').replace(/, (?=[^ ]*$)/, ' and ')} points.</span>}
         </p>
         <ul className="road-how">
-          <li>Your life has to last for all of them: a win gives only a little back.</li>
+          <li>Points you score hurt the boss. Points you lose, and points it scores, hurt you.</li>
+          <li>Your life has to last for all of them: a win gives only {ROAD.heal} back.</li>
           <li>Before every fight you choose <b>a keepsake</b>, a rule that only you have. Found again, most <b>count twice</b>.</li>
           <li>Every third boss guards <b>a treasure</b>.</li>
           <li>What you carry is added up first. Then every <b>×</b> multiplies it.</li>

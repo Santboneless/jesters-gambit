@@ -14,7 +14,7 @@ type Rng = () => number;
 /** What a table knows together: what anybody there has been told. */
 type Told = { n: number; /** Which game of the evening. */ game: number; pub: string; at: number; view: AnyView; hands: Map<string, string[]> };
 
-const PLAIN_KEYS = ['kind', 'config', 'wild', 'you', 'phase', 'round', 'handSize', 'players', 'currentPlayer', 'trump', 'currentTrick', 'lastTrick', 'hand', 'hiddenCount', 'othersHidden', 'mySideBet', 'originalBids', 'adjust', 'legalCardIds', 'history', 'duel', 'winner', 'teamScores', 'winnerTeam'];
+const PLAIN_KEYS = ['kind', 'config', 'wild', 'you', 'phase', 'round', 'handSize', 'tricks', 'players', 'currentPlayer', 'trump', 'currentTrick', 'lastTrick', 'hand', 'hiddenCount', 'othersHidden', 'mySideBet', 'originalBids', 'adjust', 'legalCardIds', 'history', 'duel', 'winner', 'teamScores', 'winnerTeam'];
 const FATE_KEYS = ['kind', 'config', 'you', 'phase', 'round', 'players', 'currentPlayer', 'pool', 'magician', 'blackLeft', 'currentTrick', 'lastTrick', 'hand', 'legalCardIds', 'returnOptions', 'history', 'winners'];
 const PRIVATE = new Set(['you', 'hand', 'hiddenCount', 'othersHidden', 'mySideBet', 'legalCardIds', 'returnOptions']);
 const publicOf = (v: AnyView): string => JSON.stringify(v, (k, x: unknown) => (PRIVATE.has(k) ? undefined : x));
