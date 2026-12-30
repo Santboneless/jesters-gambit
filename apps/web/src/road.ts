@@ -9,6 +9,8 @@ import {
   DIFFICULTIES, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
   getPlayerView, howMany, isBossSide, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
+import { biteIn, bossDid } from './fightsum.ts';
+import type { Bite, BossDid } from './fightsum.ts';
 import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound, RunSeen } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
@@ -193,8 +195,6 @@ export function atStake(f: Fight): { hurt: number; nothing: number; keep: number
 
 /** What the last round did in the end, with what the coin made of it. `from`: your life when the fight began. */
 export type Told = { toBoss: number; toYou: number; mended: number; healed: number; deeds: readonly Deed[]; /** Every blow counted one and a half times. */ fierce: boolean; own: readonly BossDid[] };
-/** What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, or it was in a fury. */
-export type BossDid = { what: 'slip' | 'armour' | 'fury'; hit?: number; times?: number };
 export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
   const { blows, max } = battle;
   const { round } = blows.at(-1)!;
@@ -218,30 +218,15 @@ export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
     return some ? { ...rest, heal: some } : { ...rest, text: 'your life is full' };
   });
   const fierce = risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom);
-  const own: BossDid[] = [
-    ...(first.slip ? [{ what: 'slip', hit: Math.round(first.slip) } as const] : []),
-    ...(first.bounced ? [{ what: 'armour', hit: -first.bounced } as const] : []),
-    ...(fierce && first.toBoss ? [{ what: 'fury', times: 1.5 } as const] : []),
-  ];
+  const own = bossDid(first, fierce);
   return {
     toBoss: first.toBoss, toYou, mended, own,
     // Without a wound there is nothing to drain.
     healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds: real, fierce,
   };
 }
-/**
- * What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same: far down the
- * road it counts for more, and of three heads each counts a third. As it is before your keepsakes and any fire.
- */
-export function biteOf(f: Fight): { points: number; counts: number; heads: number; further: boolean } | null {
-  const last = f.rounds.at(-1);
-  if (!last) return null;
-  const sides = Object.entries(last.result.scoreDelta).filter(([id]) => isBossSide(id)).map(([, d]) => d);
-  const might = bossOf(f.run)!.might ?? 1;
-  const points = sides.reduce((n, d) => n + Math.max(0, d), 0);
-  if (!points || (might === 1 && sides.length === 1)) return null;
-  return { points, counts: Math.round((points / sides.length) * might), heads: sides.length, further: might > 1 };
-}
+/** What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same (`biteIn`). */
+export const biteOf = (f: Fight): Bite | null => { const last = f.rounds.at(-1); return last ? biteIn(bossOf(f.run)!, last.result) : null; };
 /** How many candles are still to burn, if your life runs out. */
 export const candlesLeft = (f: Fight): number => howMany(f.run.kit, 'candle') - battleOf(f).burnt;
 /** What burns, and lets you go on, if your life runs out now. */
