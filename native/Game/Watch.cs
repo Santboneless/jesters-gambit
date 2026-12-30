@@ -141,7 +141,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
     void Say(string text) {
         // The boss goes by the name it has in this theme.
         if (Show.Boss is { } id && Bosses.ById(id) is var boss) text = text.Replace(boss.Name, Theme.Dress(boss).Name);
-        (Words, WordsAt, all) = (Theme.Say(text), ui.Now, false);
+        (Words, WordsAt, all) = (Theme.SayCards(text), ui.Now, false);
     }
     /// <summary>How long it takes to read this, his speaking included; and what goes along with his words comes a little after they have begun.</summary>
     static double ReadMs(string words) => 900 + words.Length * 47;

@@ -61,3 +61,13 @@ button.road-pick {
 }
 /* Small phones: no room for the stars beside the number of bosses. */
 @media (max-width: 385px) and (max-aspect-ratio: 13/10) { .road-pick:not(.endless) .stars { grid-column: 1 / -1; justify-self: start; } }
+/* The smallest phones on their side: "Set out" in sight. */
+@media (max-height: 350px) and (min-aspect-ratio: 13/10) {
+  .road-start { gap: 5px; }
+  .road-start .setup-head .muted { display: none; }
+  .road-start .setup-head h1 { font-size: 22px; line-height: 1; }
+  .road-start-panel { padding-block: 5px; gap: 3px 12px; }
+  .road-how li:nth-child(4) { display: none; } /* the treasures: the way there shows them in gold */
+  .road-start .road-stars-at { display: none; } /* the stars stand on the roads, and at the end of one it says how many points the next takes */
+  .road-how { font-size: calc(12px / var(--page, 1)); line-height: 1.08; gap: 1px; }
+}

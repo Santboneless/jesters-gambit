@@ -36,6 +36,45 @@ const autoplay = (page: Page) => page.evaluate(() => {
   }, 200);
 });
 
+test('the ranked page while a match goes on without you: when it is over, there is a new rating and nothing to go back to', async ({ browser }) => {
+  const page = await openPage(browser, { width: 844, height: 390 });
+  // The server says so once, and the next time it is over.
+  let asked = 0;
+  await page.routeWebSocket(/\/ws$/, (ws) => {
+    const line = ws.connectToServer();
+    line.onMessage((data) => {
+      const m = JSON.parse(String(data));
+      if (m.t !== 'ranking') return ws.send(data);
+      asked += 1;
+      const last = { at: 1, place: 4, of: 4, rating: 1180, change: -20 };
+      ws.send(JSON.stringify(asked === 1 ? { ...m, inMatch: true } : { ...m, me: { ...m.me, rating: 1180, games: 1, place: 1, history: [last] } }));
+    });
+  });
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Ranked play' }).click();
+  await expect(page.getByRole('button', { name: 'Back to your match' })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Find a match' })).toBeVisible();
+  await expect(page.locator('.rating-now')).toHaveText('1180');
+  await expect(page.locator('.rating-chart figcaption')).toContainText('4th of 4');
+  // It doesn't go on asking.
+  await page.waitForTimeout(3500);
+  expect(asked).toBe(2);
+});
+test('looking for a match with the keyboard: after stopping, Enter looks again', async ({ browser }) => {
+  const page = await openPage(browser, { width: 1366, height: 625 });
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'Ranked play' }).click();
+  await page.getByPlaceholder('e.g. Sam').fill('Ana');
+  await page.keyboard.press('Enter');
+  for (const key of ['Escape', 'Enter']) {
+    await expect(page.getByRole('button', { name: 'Stop looking' })).toBeFocused();
+    await page.keyboard.press(key);
+    await expect(page.getByRole('button', { name: 'Find a match' })).toBeFocused();
+    await page.keyboard.press('Enter');
+  }
+  await expect(page.getByRole('button', { name: 'Stop looking' })).toBeVisible();
+});
+
 const SIZES = [{ width: 1280, height: 720 }, { width: 375, height: 667 }, { width: 320, height: 568 }, { width: 667, height: 375 }, { width: 768, height: 1024 }];
 for (const size of SIZES) {
   test(`ranked play with bots (R01), ${size.width} px: nobody comes, bots fill the table, are marked as bots, and the match counts`, async ({ browser }) => {

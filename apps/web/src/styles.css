@@ -809,7 +809,7 @@ button.mod-badge { min-height: 28px; box-shadow: none; cursor: help; }
 .side-bet .sb-title { margin: 0; font-size: 18px; font-weight: 700; color: var(--plum-light); }
 .side-bet .sb-title .muted { font-weight: 400; font-size: 15px; }
 .sb-row { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
-.sb-q { font-size: 17px; margin-right: 4px; }
+.sb-q { font-size: 17px; margin-right: 4px; } .sb-who { white-space: pre-wrap; }
 .bids { position: relative; }
 .bids-wait {
   position: absolute; left: 50%; top: 50%; translate: -50% -50%; width: max-content; max-width: 88vw; padding: 3px 12px 5px; font-size: 17px; line-height: 1.15; font-weight: 700; text-align: center;
@@ -1311,7 +1311,7 @@ h2.ribbon.made { background: #2f6b2f; }
 }
 .pips-num { font-weight: 700; color: var(--ink); display: none; }
 .pips.many .pips-num { display: inline; }
-.pips-wait { font-style: italic; }
+.pips-wait { font-style: italic; line-height: 1; } /* no higher than the bid that comes: the plate keeps its size (D-085) */
 
 /* the trick: each card beside its player's plate (places from tablelayout.ts), as big as it is near */
 .arena .trick { position: absolute; inset: 0; z-index: 5; pointer-events: none; } /* in front of plates and words: cards fly over them */

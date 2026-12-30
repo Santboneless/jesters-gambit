@@ -126,7 +126,8 @@ public sealed class RoadStart(App app) : RoadPage(app) {
         "No end. Every boss is stronger than the one before, and you can carry as much of a kind as you like. How far do you get?",
     ];
     static readonly (string Thing, string Text)[] how = [
-        ("heart", "Your life has to last for all of them: a win gives only a little back."), ("beads", "Before every fight you choose {b a keepsake}, a rule that only you have. Found again, most {b count twice}."),
+        ("stone", "Points you score hurt the boss. Points you lose, and points it scores, hurt you."),
+        ("heart", $"Your life has to last for all of them: a win gives only {Road.Heal} back."), ("beads", "Before every fight you choose {b a keepsake}, a rule that only you have. Found again, most {b count twice}."),
         ("crown", "Every third boss guards {b a treasure}."), ("shell", "What you carry is added up first. Then every {b ×} multiplies it."),
     ];
 

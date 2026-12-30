@@ -130,7 +130,8 @@ public sealed class Tutor : ICoach<Table, Move> {
     public void Update(Table t, double ms) {
         if (t.Paused) { due += ms; return; }
         if (Own) {
-            var says = Lessons.Advice(t.Game, t.Me);
+            // While your card lies in a trick that isn't over, nobody knows yet whether it is yours: he waits for the end of it.
+            var says = t.Game.Phase == Phase.Playing && t.Game.Table.Any(p => p.Seat == t.Me) ? "" : Lessons.Advice(t.Game, t.Me);
             if (says != advice) (advice, due) = (says, Now + (Words == "" ? 0 : Pause(t)));
             if (Words != advice && Now >= due) Say(advice);
             return;

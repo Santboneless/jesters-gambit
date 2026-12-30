@@ -118,6 +118,7 @@ function Ask({ what, game, names, onDone, onClose }: { what: Keepsake; game: Gam
           {game.players.filter((p) => p.id !== YOU_ID).map((p) => <button key={p.id} data-player={p.id} onClick={() => onDone({ target: p.id })}>{names.get(p.id) ?? p.name}</button>)}
         </div>
       )}
+      {what.needs === 'card' && <p className="ask-which"><b>Which card goes?</b></p>}
       {what.needs === 'card' && (
         <div className="ask-cards" role="group" aria-label="Which card goes?">
           {hand.map((c) => (

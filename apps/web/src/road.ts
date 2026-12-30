@@ -7,7 +7,7 @@
 // lead to the same table, so a reload can neither change the cards nor undo anything.
 import {
   DIFFICULTIES, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
-  getPlayerView, howMany, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
+  getPlayerView, howMany, isBossSide, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
 import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
@@ -228,6 +228,19 @@ export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
     // Without a wound there is nothing to drain.
     healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds: real, fierce,
   };
+}
+/**
+ * What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same: far down the
+ * road it counts for more, and of three heads each counts a third. As it is before your keepsakes and any fire.
+ */
+export function biteOf(f: Fight): { points: number; counts: number; heads: number; further: boolean } | null {
+  const last = f.rounds.at(-1);
+  if (!last) return null;
+  const sides = Object.entries(last.result.scoreDelta).filter(([id]) => isBossSide(id)).map(([, d]) => d);
+  const might = bossOf(f.run)!.might ?? 1;
+  const points = sides.reduce((n, d) => n + Math.max(0, d), 0);
+  if (!points || (might === 1 && sides.length === 1)) return null;
+  return { points, counts: Math.round((points / sides.length) * might), heads: sides.length, further: might > 1 };
 }
 /** How many candles are still to burn, if your life runs out. */
 export const candlesLeft = (f: Fight): number => howMany(f.run.kit, 'candle') - battleOf(f).burnt;

@@ -81,6 +81,19 @@ export const inCostume = (boss: Boss, look: LookId = chosen): Boss => ({ ...boss
 
 /** The two special cards have other names in other looks. */
 export const specialName = (kind: 'wizard' | 'jester', look: LookId = activeLook()): string => (PACKS[look] ?? PACKS.medieval!).cards[kind]!.name;
+/**
+ * A sentence about cards that lie there in this look ("a Dragon" → "a Locomotive"), for the examples: all names of cards, and
+ * "the Sorcerer" is the card, too.
+ */
+export function sayCards(text: string): string {
+  const [from, to] = [PACKS.medieval!.cards, PACKS[activeLook()]?.cards];
+  if (!to || to === from) return text;
+  const other = new Map(Object.keys(from).flatMap((key) => (to[key] ? [[from[key]!.name, to[key].name] as const] : [])));
+  return text.replace(new RegExp(`\\b(?:([Aa])n? )?(${[...other.keys()].join('|')})(s?)\\b(?!'s wheel)`, 'g'), (_, a: string | undefined, name: string, many: string) => {
+    const now = other.get(name)!;
+    return `${a ? `${a}${/^[AEIOU]/.test(now) ? 'n' : ''} ` : ''}${now}${many}`;
+  });
+}
 /** A sentence of the rules with the special cards' names of this look ("a Sorcerer" → "an Inventor"). "The Sorcerer" and "the Jester" are the bosses, and keep their names. */
 export function say(text: string): string {
   if (activeLook() === 'medieval') return text;

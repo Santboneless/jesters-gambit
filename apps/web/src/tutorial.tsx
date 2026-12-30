@@ -109,7 +109,9 @@ function LessonTable({ lesson, label, onFinish, onPlay, onAgain, onClose }: { le
     }), botDelay(own));
     return () => clearTimeout(t);
   }, [free, key, paused]); // eslint-disable-line react-hooks/exhaustive-deps
-  const advice = own ? freeAdvice(own) : '';
+  // While your card lies in a trick that isn't over, nobody knows yet whether it is yours: he waits for the end of it.
+  const open = own?.phase === 'playing' && own.currentTrick.some((c) => c.playerId === YOU);
+  const advice = own && !open ? freeAdvice(own) : '';
   const [heard, setHeard] = useState('');
   useEffect(() => {
     if (!advice) return;

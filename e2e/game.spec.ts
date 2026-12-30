@@ -1568,6 +1568,15 @@ test('ranked play (R01): four people find each other, play, and see their new ra
   await ana.waitForTimeout(500);
   await shot(ana, 'result');
   await shot(ben, 'result-phone');
+  // Also on a phone on its side, where they stand beside the scores: whole names, and both buttons.
+  for (const size of [{ width: 844, height: 390 }, { width: 667, height: 331 }]) {
+    await ana.setViewportSize(size);
+    const names = ana.getByRole('table', { name: 'New ratings' }).locator('tbody th');
+    await expect.poll(() => names.evaluateAll((ths) => ths.filter((e) => e.scrollWidth > e.clientWidth).length)).toBe(0);
+    for (const name of ['Find another match', 'Leave']) await expect(ana.getByRole('button', { name, exact: true })).toBeInViewport({ ratio: 1 });
+    await shot(ana, `result-${size.width}`);
+  }
+  await ana.setViewportSize({ width: 1280, height: 720 });
   const row = await ana.getByRole('table', { name: 'New ratings' }).getByRole('row', { name: /Ana/ }).textContent();
 
   // Back on the page: the new rating, the last match, and your own row on the ladder. Also after a refresh.
@@ -2186,6 +2195,31 @@ test('tutorial: "How to play" teaches the game at the table, says why a move is 
   // Still in the room.
   await expect(page.getByRole('button', { name: 'Add medium bot' })).toBeVisible();
   await expect(page.locator('body')).not.toHaveClass(/game-screen/);
+});
+
+test('tutorial: in your own round the Jester gives no advice about a trick that is still open', async ({ browser }) => {
+  const page = await openPage(browser, { reducedMotion: 'reduce' }, 6);
+  await page.goto(server.url);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.locator('[data-lesson="yours"]').click();
+  await page.locator('.coach-next').click();
+  await page.evaluate(() => {
+    const all = ((window as unknown as { said: string[] }).said = [] as string[]);
+    new MutationObserver(() => {
+      const now = document.querySelector('.coach-say .sr-only')?.textContent;
+      if (now && now !== all.at(-1)) all.push(now);
+    }).observe(document.body, { childList: true, subtree: true, characterData: true });
+  });
+  // All five, so that he has something to say to the end.
+  await page.locator('.bids .bid').last().click();
+  const done = page.getByRole('button', { name: 'Finish the tutorial' });
+  await expect(async () => {
+    await page.locator('.hand .cardbtn.legal:enabled').first().click({ timeout: 200 }).catch(() => {});
+    await expect(done).toBeVisible({ timeout: 50 });
+  }).toPass({ timeout: 60_000, intervals: [50] });
+  const said = await page.evaluate(() => (window as unknown as { said: string[] }).said);
+  expect(said.length).toBeGreaterThan(3);
+  expect(said.filter((t) => t.includes('with 0 cards left'))).toEqual([]);
 });
 
 test('title page (D-093): every visit starts there, a newcomer meets the Jester and his tutorial, and both can be skipped', async ({ browser }) => {
