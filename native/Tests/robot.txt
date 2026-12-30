@@ -1109,7 +1109,8 @@ key q
 key q
 # Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-194).
 calm
-battle king easy 3
+seed 3
+story king easy
 until bid:*
 wait 500
 shot x-king
@@ -1120,7 +1121,7 @@ key s
 wait 200
 shot x-king-rounds
 key esc
-battle demon easy 3
+story demon easy
 play 2
 wait 1500
 shot x-dax-round

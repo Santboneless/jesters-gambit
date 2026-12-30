@@ -62,7 +62,7 @@ export function storySoFar(): { beaten: number; total: number; next: Boss | null
 
 const SUIT_OF: Partial<Record<BossId, 'hearts' | 'diamonds' | 'clubs' | 'spades'>> = {
   goblin: 'clubs', witch: 'clubs', crusader: 'diamonds', basilisk: 'clubs', hydra: 'spades', sphinx: 'diamonds', dragon: 'hearts', lich: 'spades',
-  queen: 'hearts', golem: 'diamonds', kraken: 'spades', giant: 'clubs', siren: 'hearts',
+  queen: 'hearts', golem: 'diamonds', kraken: 'spades', giant: 'clubs', siren: 'hearts', demon: 'hearts', king: 'diamonds',
 };
 export function bossCard(boss: Boss): Card {
   if (typeof boss.card !== 'number') return { id: `boss-${boss.id}`, kind: boss.card };
