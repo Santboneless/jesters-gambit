@@ -28,7 +28,8 @@
   .fight.many-players:not(.no-trick) > .actionbar.actionbar.actionbar h2 { font-size: 15px; line-height: 17px; }
   .fight.many-players:not(.no-trick) :is(.follow-note, .next-trick) { padding-block: 0; border-width: 1px; font-size: 13px; line-height: 16px; }
   .fight.many-players:not(.no-trick) .follow-note svg { width: 13px; height: 13px; }
-  .fight .overlay-panel h2.ribbon { white-space: nowrap; }
+  .fight .overlay-panel h2.ribbon { white-space: nowrap; margin-bottom: 5px; }
+  .fight .overlay-panel:has(.battle-end) h2.ribbon { margin-bottom: 9px; } /* its shadow lay on the words */
   .modal .sheet-wrap:has(.fight-sheet) .sheet-box { max-height: calc(50 * var(--vh) / var(--page, 1)); }
 }
 @media (min-aspect-ratio: 13/10) and (max-height: 350px) {
