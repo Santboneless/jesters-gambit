@@ -11,6 +11,8 @@ public sealed class Fight {
     public Badge[] Badges { get; private set; } = [];
     readonly App app;
     Battle state;
+    /// <summary>How it stands, for the achievements.</summary>
+    public Battle State => state;
     /// <summary>A draw: you and the boss toss the coin for it.</summary>
     public bool Drawn { get; private set; }
     public bool Over => state.Won is not null;
@@ -171,7 +173,7 @@ public sealed class Fight {
         double t1 = (now - blowAt) / 1900, shakes = (now - blowAt) / 300;
         // Your bar shakes when it is hit.
         float far = app.Calm || blow is not { ToYou: > 0 } || shakes > 1 ? 0 : Math.Min(9, 3 + 14f * blow.ToYou / Boss.Life.You) * (float)(1 - shakes) * MathF.Sin((float)shakes * 18);
-        Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), t.Game.Players[t.Me].Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
+        Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), Titled(d, t.Game.Players[t.Me].Name, half), you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
         Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
         // He is thrown back when he is hit, and it hurts for a moment; if he wasn't, he lunges at your bar.
@@ -203,6 +205,8 @@ public sealed class Fight {
         d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
         d.Speak(say, q.X + 15, q.Y + 9, 300, size, 1.2f, since);
     }
+    /// <summary>With your title, if there is room beside the numbers (D-197).</summary>
+    static string Titled(Draw d, string name, float w) => Honours.Title is { } title && $"{name}, {title}" is var both && d.Width(both, 20) < w - 110 ? both : name;
     static void Side(Draw d, Box b, string name, double shown, long life, long max, Color light, Color dark, bool right, long hit, int healed, double t) {
         d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
         float w = d.Text($" / {Numbers.Big(max)}", b.R, b.Y + 12, 16, Muted, 1);

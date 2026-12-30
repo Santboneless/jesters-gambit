@@ -1,8 +1,8 @@
 // The Road (D-157, D-162) for parity.mjs: whole runs of the browser version on all five roads, with a player who takes any
 // keepsake and uses it whenever it can be used. Tests/RoadTests.cs plays them again in C#, works out every bot's move, every
 // offer, every blow and what is saved by itself, and has to get the same everywhere.
-import { DIFFICULTIES, KEEPSAKE_IDS, ROAD_FOLK, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
-import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
+import { DIFFICULTIES, nothingYet, noStats, witness, KEEPSAKE_IDS, ROAD_FOLK, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
+import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, runSeen, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
 
 const YOU = 'you';
 const base64 = (text) => Buffer.from(text, 'utf8').toString('base64');
@@ -33,6 +33,7 @@ export function whole(f, describe) {
 export function* roadLines({ describe, hash, moveCode }, runs = 80) {
   const seen = { power: 0, coin: 0, hourglass: 0, take: 0, walked: 0, crown: 0 };
   const texts = [];
+  const earned = new Set();
   for (let n = 0; n < runs; n++) {
     const dice = createRng(roundSeed(157, n));
     const any = (list) => list[Math.floor(dice() * list.length)];
@@ -40,6 +41,9 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     let saved = { ...NOTHING };
     const seed = Math.floor(dice() * 4294967296);
     saved = { ...saved, run: { ...startRun(saved, 1000 + n, seed, level), open: n % 2 ? DIFFICULTIES : [] } };
+    // What the achievements see of it (D-196): each run on its own, with nothing saved before it.
+    let proof = nothingYet();
+    const past = { stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [] };
     const words = ['R', n, seed];
     // Every third player begins with a full bag, or most of the road would never be seen.
     if (n % 3 !== 0) {
@@ -67,7 +71,12 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
         words.push(hash(whole(f, describe)));
         const b = battleOf(f);
         saved = withFight(saved, f);
-        if (b.winner) break;
+        if (b.winner) {
+          proof = witness(proof, { id: `r${n}`, against: 'bosses', view: getPlayerView(f.game, YOU), battle: { boss: boss.id, level: level === 'endless' ? 'challenge' : level, stars: b.winner === 'you' ? 1 : 0, fight: b, run: runSeen(f, b) } }, past);
+          for (const id of Object.keys(proof.have)) earned.add(id);
+          words.push(hash(JSON.stringify(proof)));
+          break;
+        }
         if (f.run.steps && dice() < 0.02) texts.push(text(saved));
         // After a round: the coin and the hourglass, sometimes.
         const mine = [];
@@ -108,6 +117,9 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     if (saved.last.bosses === lengthOf(level)) seen.walked++;
     yield words.join(' ');
   }
+  const ofTheRoad = ['single', 'run', 'road', 'walked', 'endless', 'norest', 'noshield', 'close', 'candle', 'coinsave', 'coinloss', 'times', 'thousand', 'alike', 'found'];
+  const never = ofTheRoad.filter((id) => !earned.has(id));
+  if (never.length) console.error(`achievements of the Road that no run has brought: ${never.join(', ')}`);
   if (Object.values(seen).some((n) => !n)) throw new Error(`not everything was seen: ${JSON.stringify(seen)}`);
 
   for (let seed = 0; seed < 200; seed++) for (const [i, level] of ROAD_LEVELS.entries()) {

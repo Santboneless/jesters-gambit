@@ -345,8 +345,10 @@ public sealed partial class Table : IScreen {
             d.Fill(b.Grow(beat + 3) with { Y = b.Y - beat - 3 + 4 }, Ink);
             d.Fill(b.Grow(beat + 3), Ink); d.Fill(b.Grow(beat), Gold);
         }
+        if (s == me && Honours.Framing && !active) d.Fill(b.Grow(2) with { H = b.H + 8 }, Ink);
         d.Sheet(b, back, 3, active ? 0 : 4);
         StakePlate(s, b);
+        if (s == me) Honours.Frame(d, b, false);
         if (active) {
             var flag = s == me ? "YOUR TURN" : "TURN";
             float fw = d.Width(flag, 11, Face.Bold, .9f) + 18;

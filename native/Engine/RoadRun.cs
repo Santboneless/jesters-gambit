@@ -205,6 +205,8 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         return points == 0 || (Boss.Might == 1 && side.Length == 1) ? null : (points, Rules.Round(points / (double)side.Length * Boss.Might), side.Length, Boss.Might > 1);
     } }
     public RoadPoints Points => Road.Points(Run.Level, Run.Bosses, Battle, Rounds);
+    /// <summary>What the achievements want to know of the run (D-196). Before every fight you chose a keepsake or a rest.</summary>
+    public RunSeen Seen => new(Score.Bosses, Battle.You, Run.Level, Score.Points, Run.Kit, Run.Picked - Run.Kit.Length);
     /// <summary>What the last round did in the end, with what the coin made of it. `Fierce`: every blow counted one and a half times.</summary>
     public (long ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce, BossDid[] Own) LastRound() {
         var blows = Battle.Blows;

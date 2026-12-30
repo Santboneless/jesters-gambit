@@ -51,12 +51,33 @@ public readonly record struct Fall(CoinSide Result, int Way, double From) {
 public sealed class Coin(Draw d) {
     public const int W = 132, H = 168, Ground = H - 12, Across = 56;
     const double R = 27, Thick = 6, Blur = 3.2;
-    static readonly double[] Rim = [0xf8, 0xd0, 0x50, 0xdc, 0x9b, 0x2a, 0xdc, 0x9b, 0x2a, 0xa3, 0x62, 0x1b, 0x1d, 0x16, 0x22];
+    /// <summary>The gold of the picture, from dark to light. Another metal (D-197) takes its place, step by step.</summary>
+    static readonly Color[] gold = ["#5e3014", "#a3621b", "#dc9b2a", "#f8d050", "#fff2b0"];
+    static double[] RimOf(Color[] m) => [.. ((Color[])[m[3], m[2], m[2], m[1], "#1d1622"]).SelectMany(c => (double[])[c.R, c.G, c.B])];
+    static double[] Rim = RimOf(gold);
+    static string metal = "";
+    /// <summary>What the coin is made of; null: gold.</summary>
+    public static string? Metal {
+        set { metal = value is null ? "" : $"/{value}"; Rim = RimOf(value is null ? gold : Honours.MetalOf(value)); }
+    }
+    /// <summary>One side in this metal, made when it is first wanted. Both themes have the same coin.</summary>
+    public static string Face(CoinSide s, string? of) {
+        string plain = s == CoinSide.Crown ? "toss/crown" : "toss/cap";
+        if (of is null) return plain;
+        var name = $"{plain}/{of}";
+        if (!made.Add(name)) return name;
+        static int Of(Color c) => 255 << 24 | c.B << 16 | c.G << 8 | c.R;
+        var (from, to) = (gold.Select(Of).ToArray(), Honours.MetalOf(of).Select(Of).ToArray());
+        var was = Art.Picture(plain);
+        Art.Add(name, new(was.W, was.H, [.. was.Px.Select(p => Array.IndexOf(from, p) is >= 0 and var i ? to[i] : p)]));
+        return name;
+    }
+    static readonly HashSet<string> made = [];
     readonly float[] sum = new float[W * H * 4];
     readonly int[] px = new int[W * H];
 
     /// <summary>The picture of one side, lying there.</summary>
-    public static string Face(CoinSide s) => s == CoinSide.Crown ? "toss/crown" : "toss/cap";
+    public static string Face(CoinSide s) => Face(s, metal.Length == 0 ? null : metal[1..]);
     /// <summary>How it waits: it turns slowly and shows both sides.</summary>
     public static double Waited(double t) => t / 1100;
     /// <summary>Its table stands at (cx, y) with its middle; `cell`: how large one of its pixels is.</summary>
