@@ -213,6 +213,8 @@ public sealed partial class Table : IScreen {
     // ---- the picture ----------------------------------------------------------------------------------
     static readonly Color Dusk = new(255, 255, 255);
     const float HandZoom = .62f;
+    /// <summary>On the Road your bag lies beside your hand: two cards to a trick make up to fourteen, and they lie closer together, in the room of seven.</summary>
+    const int Widest = 7;
     readonly Dictionary<Card, (float, float, float)> handAt = [];
     bool myMove;
     /// <summary>In a lesson: the button the Jester points at.</summary>
@@ -552,7 +554,7 @@ public sealed partial class Table : IScreen {
         int n = cards.Length + v.HiddenCount;
         if (n == 0) return;
         bool playing = myMove && g.Phase == Phase.Playing && !Sending;
-        float w = CardW * HandZoom, h = CardH * HandZoom, step = n == 1 ? 0 : Math.Min(w + 6, (d.W - 90 - w) / (n - 1)), x0 = d.W / 2 - (step * (n - 1)) / 2, y0 = d.H - 26 - h / 2;
+        float w = CardW * HandZoom, h = CardH * HandZoom, step = n == 1 ? 0 : Math.Min(w + 6, (road is null ? d.W - 90 - w : (Widest - 1) * (w + 6)) / (n - 1)), x0 = d.W / 2 - (step * (n - 1)) / 2, y0 = d.H - 26 - h / 2;
         if (myMove) d.Glow(d.W / 2, d.H - 16, d.W * .46f, 130, new(255, 214, 92, 120));
         d.Clip(new(16, 16, d.W - 32, d.H - 32));
         (int I, float X, float Y)? raised = null;

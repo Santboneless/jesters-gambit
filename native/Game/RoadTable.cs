@@ -49,7 +49,8 @@ public sealed class RoadPlay {
         static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
         var (_, _, _, _, did, _, own) = At.LastRound();
         var last = At.Battle.Blows[^1];
-        // Two against two: half of your partner's points come from their plate.
+        // Two against two: half of your partner's points come from their plate. (What the coin did to the round is a blow of its own.)
+        if (last.After != Afterwards.Undone) last = At.Battle.Blows.First(b => b.Round == last.Round);
         Gain[] mate = last.Mate > 0 ? [new(last.Mate, 0, null, $"+{last.Mate}", $"Half of {Theme.Dress(At.Boss).Mate}'s", Seat: Battle.Mate)] : [];
         return [.. mate, .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0)), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..]))];
     }
@@ -127,7 +128,7 @@ public sealed partial class Table {
         (Keepsake K, Box B)? shown = null;
         string[] all = [.. f.Run.Kit.Distinct()], still = [.. all.Where(id => !Keeps.IsPower(id))], powers = [.. all.Where(Keeps.IsPower)];
         // The hand has the middle; what is left on each side of it.
-        int cards = Math.Max(g.Cards, 1);
+        int cards = Math.Clamp(g.Cards, 1, Widest);
         float w = CardW * HandZoom, side = d.W / 2 - ((w + 6) * (cards - 1) + w) / 2 - 28 - 16, floor = d.H - 30;
         const float tile = 40, gap = 7;
         int row = Math.Max(3, (int)((Math.Min(side, 292) + gap) / (tile + gap)));
@@ -264,7 +265,7 @@ public sealed partial class Table {
         var first = all[0];
         bool undone = last.After == Afterwards.Undone;
         var coin = all.FirstOrDefault(x => x.After is Afterwards.Double or Afterwards.Nothing);
-        var (toBoss, toYou, mended, healed, did, fierce, own) = road.At.LastRound();
+        var (toBoss, toYou, mended, healed, _, fierce, _) = road.At.LastRound();
         var parts = road.Gains();
         float y0 = y;
         if (to is not null) {
@@ -283,7 +284,9 @@ public sealed partial class Table {
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
         if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : $"That would be the end of your road. {(b.MayToss && b.MayUndo ? "Two things are" : "One thing is")} left to try.", 20, Red);
-        y += Gains(to, [.. parts.Select((p, i) => (p, i < did.Length ? "" : $" {own[i - did.Length].What}"))], cx, y, w);
+        // Two against two what both of you scored counts by halves, and that is said first.
+        if (boss.Mate is not null && !undone && first.Base > 0) parts = [new(first.Base, 0, null, $"+{first.Base}", Seat: Battle.You), .. parts];
+        y += Gains(to, [.. parts.Select(p => (p, p.Seat == Battle.You ? " half of your points" : p.Seat is not null ? $" half of {boss.Mate}'s" : p.Id is not null ? "" : $" {char.ToLowerInvariant(p.Name[0])}{p.Name[1..]}"))], cx, y, w);
         if (Over) {
             var level = road.At.Run.Level;
             var score = road.At.Score;
