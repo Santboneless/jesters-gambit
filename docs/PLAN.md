@@ -1,6 +1,6 @@
 # The plan: what is open, and how you can help
 
-*Last updated: 29 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
+*Last updated: 30 December 2026.* What is already done is in the [progress log](ROADMAP.md#progress-log).
 
 You don't have to write code to help. The biggest gap right now is **people playing**: computers have tested nearly everything, humans have not.
 
@@ -27,11 +27,12 @@ You don't have to write code to help. The biggest gap right now is **people play
 
 ### To everybody who works on the game: new in `main` since the 29th of December
 
-Join `main` into your branch before you go on. Four things came in together (details: the last rows of the [progress log](ROADMAP.md#progress-log)):
+Join `main` into your branch before you go on. Five things came in (details: the last rows of the [progress log](ROADMAP.md#progress-log)):
 
 - **Stacked decks, a new mode** (EX10, D-190, [RULES.md](RULES.md) §9): two or three decks in one, and everybody plays **two cards to a trick**. So a round's number is no longer always the number of cards, and a trick no longer always has one card from everybody. In your code ask `cardsInRound`, `tricksInRound` and `cardsPerTrick` (C#: `CardsIn`, `TricksIn`, `PerTrick`), or `view.tricks`, instead of counting with `round`; and look for a card on the table by the card, not by its player. The copies are called `H13b` and `H13c`; since the 30th only the coloured cards have copies, and there are four Sorcerers and four Jesters at most (D-192). There are eight additional modes now: a page that lists them needs room for eight.
 - **A game against bots goes on after a reload** (NEW-16, D-191): free play, story battles and Sealed Fate. They run through `useSavedGame` (`usesave.tsx`, `savegame.ts`). Whatever you give to `createGame` beside `config` also has to go into `FreeFrom` (`savekinds.ts`), or it is gone after a reload. The C# version does the same after it was closed, with a save of its own (`Kept.cs`, `KeptGames.cs`, D-194).
 - **Ranked play in C#** (the first half of NEW-14). Chat and emotes are still missing there. Whoever takes them will work in `Wire.cs`, `Online.cs` and `OnlineTable.cs`, which have changed.
+- **Story mode is a journey** (D-196 to D-200, [RULES.md](RULES.md) §11): sixteen stops and the Sorcerer, two new bosses, a tale, and help after five lost battles. **A fight shows damage and your own score, no table of points** (`fightsum.ts`, `fightresult.tsx`; C#: `FightPages.cs`): a test that looks for `.summary` in a fight looks in vain. **No achievement may need other people, the daily deal or the weekly challenge**; a new one needs a `group`, a sign and a proof in both languages.
 - **Nine faults repaired** in the browser and on the server, among them: *Leave* works without a connection, two settings changed quickly both count, *Find another match* no longer leads back to the old one, and three pages fit on small phones.
 
 After a change to the modes, lessons or achievements run both `node native/tools/share.mjs` and `node native/tools/badges.mjs`, and commit what they write. **Please try:** Stacked decks with real people (TEST-7), above all with 5 or 6 players. By our estimate a full game with 6 takes about 35 minutes then; is that too long?
@@ -52,7 +53,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | **TEST-3** | **A phone, on its side** | Does it ask to be turned when you hold it upright at a table, and does everything fit once you have? Every mode, 3 to 12 players, with Safari's bars and without. On Android: does *Turn it for me* work? Most wanted: **iPhone (Safari)**; the automatic tests know its engine, but no real phone | A phone | S |
 | **TEST-14** | **Your own computer's window** | Just play in the browser as you always have it open: bars, bookmarks, zoom, two windows side by side. Is a text too small, a card too small, anything covered? Say how big the window is (type `innerWidth + 'x' + innerHeight` into the console, or send a picture) | A laptop or a very big screen | S |
 | **TEST-4** | **Somebody who never played** | Give them the title page and say nothing. Where do they get stuck? Can they play after the tutorial? Do they find the examples (*Watch*), are those too fast or too slow, and which mode do they want to try afterwards (D-158)? | A patient friend, 30 min | S |
-| **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often | Story mode, 10 min a battle | M |
+| **TEST-5** | **Boss battles** | Which boss, which difficulty, won or lost, and did it feel fair? The aims are in [BALANCE.md](BALANCE.md) §4; so far only bots have fought all of them often. **New and never fought by a human:** Dax (do you and your partner feel like a team?), King Ralf (is a round with seven too long?) and Nerine with stacked decks. And the tale: too much to read, or do you want more? | Story mode, 10 min a battle | M |
 | **TEST-6** | **A game night with 3 to 6** | A whole online game: waiting times, understanding whose turn it is, somebody reloading in the middle or losing the connection | 3 to 6 people, 45 min | S |
 | **TEST-7** | **The additional modes** | One mode an evening: the wheel, half-blind, teams, side bets, the sword, chaos, **stacked decks** (new: is a trick of two cards each too long with 6 players?). Fun, or only complicated? Which would you miss? | 4 people | M |
 | **TEST-8** | **A big table with 7 to 12** | Too long? Too many bids of 0? Bots say Sorcerers win half of the tricks with 12 players: try the deck with fewer specials too | 7 or more people | M |
