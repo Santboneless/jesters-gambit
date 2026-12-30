@@ -99,7 +99,8 @@ test('where nothing may be saved at all, every page opens', async ({ browser }) 
 
 test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
   test.setTimeout(180_000);
-  const page = await openPage(browser);
+  // Without sound: at forty times the speed with sound Firefox froze here in about one of fifteen battles (FIX-18 in PLAN.md).
+  const page = await openPage(browser, { 'wizard.sound.v2': { muted: true, volume: 0, music: false, musicVolume: 0 } });
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
   await page.getByRole('button', { name: /^Grik/ }).click();

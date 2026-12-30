@@ -66,6 +66,7 @@ No code needed. Write down what confused, bored or annoyed you, not only what br
 | Code | What | Why, and where | Size |
 |---|---|---|---|
 | **FIX-8** | Balance after the tests | Boss life in `boss.ts` (TEST-5), decks for big tables (TEST-8), modes nobody misses (TEST-7) | S each |
+| **FIX-18** | Firefox froze in a test | Seen only by a test at forty times the speed, with sound, in about one of fifteen battles, also on `main` before the new story; never without sound (24 of 24), never in Chromium or WebKit. The page stops answering a moment after a round has ended, and no call to the sound is open. Has anybody seen it while playing? Then it is urgent. If not: Firefox's own profiler on `e2e/saves.spec.ts` (*two windows*) with the sound switched on again | M |
 
 ## For your agent
 
