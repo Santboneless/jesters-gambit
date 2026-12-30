@@ -34,6 +34,7 @@ public abstract class Page(App app) : IScreen {
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
         if (Speaks) App.Speaker(new(D.W - 60, 14, 44, 40));
+        Secrets.Knocked(App, paper);
         Inside();
         if (this is not SettingsPage && Ui.Pressed(Cmd.Settings)) Then ??= () => App.Go(new SettingsPage(App, this, Again));
         var act = Then;
@@ -89,7 +90,8 @@ public sealed class Title(App app) : IScreen {
                 }
             }
         }
-        if (t < 1500 || gone > 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
+        if (gone == 0) { Secrets.Tickled(app, new(x, y - 74, d.W - 2 * x, 148)); x += Secrets.Sway(app, "tickled") * 5; }
+        if (t < 1500 || gone > 0 || Secrets.Sway(app, "tickled") != 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
         int turn = t < 1900 || d.Calm ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
         double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
         float down = gone * gone * 460;

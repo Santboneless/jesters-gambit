@@ -6,6 +6,14 @@ record
 wait 2500
 memory
 shot 1-title
+# The easter eggs (D-195): the name of the game is ticklish.
+tap 700 208
+tap 700 208
+tap 700 208
+tap 700 208
+tap 700 208
+wait 1700
+shot 1-title-tickled
 # With the keyboard alone: into free play, and a first round.
 key enter
 wait 600

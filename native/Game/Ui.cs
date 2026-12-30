@@ -34,6 +34,8 @@ public sealed unsafe class Ui(Draw d) {
     bool hand;
     /// <summary>Something has been pressed: its name.</summary>
     public Action<string>? OnPress;
+    /// <summary>What stands in the line that is being typed in, in every picture.</summary>
+    public Action<string>? OnType;
 
     // ---- what comes in --------------------------------------------------------------------------------
     /// <summary>The top-most thing under the mouse, as the last frame drew it.</summary>
@@ -312,6 +314,7 @@ public sealed unsafe class Ui(Draw d) {
             keys.RemoveAll(k => k is > 32 and < 0x40000000); // letters belong to the word, not to the shortcuts
         }
         text = Cut(text, most); // also what was pasted with a button
+        if (on) OnType?.Invoke(text);
         d.Sheet(b, on ? "#ffffff" : Draw.Light, 3, 0);
         // Of something long its end, where the next letter goes.
         var seen = text;

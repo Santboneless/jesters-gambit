@@ -18,6 +18,7 @@ public sealed unsafe class App {
     public readonly Sound Sound;
     public Options Options = new();
     IScreen screen = null!;
+    public IScreen Screen => screen;
     /// <summary>Is this the kind of page that is shown?</summary>
     public bool At<T>() => screen is T;
     readonly nint window;
@@ -76,6 +77,7 @@ public sealed unsafe class App {
         Net = new(this);
         Honours.Start(this);
         Ui.OnPress = Pressed;
+        Ui.OnType = text => Secrets.Typed(this, text);
         var icon = Art.Emblem;
         fixed (int* px = icon.Px) SDL_SetWindowIcon(window, SDL_CreateRGBSurfaceWithFormatFrom(px, icon.W, icon.H, 32, icon.W * 4, Rgba));
         SDL_StartTextInput();
@@ -401,6 +403,7 @@ public sealed unsafe class App {
         Cover?.Step();
         screen.Frame(ms);
         Cover?.Show();
+        if (Cover is null) Secrets.Show(this);
         Honours.Notes(this, Cover is null && screen is not Title && screen is not (Table { Rests: false } or SealedTable { Rests: false }), (screen as Table)?.Parts ?? (screen as SealedTable)?.Parts);
         Net.Banner();
         SoundPanel();
@@ -590,7 +593,12 @@ public sealed unsafe class App {
                     case "learn": Learn(what); break;
                     case "watch": { var q = what.Split(' '); Watch.Open(app, q[0], () => app.Go(new Guide(app, app.Home)), true, q.Length > 1); Step(); break; }
                     case "see": See(what); break;
-                    case "tap": app.Ui.MouseMove((int)(app.Draw.W / 2 * app.Draw.K), (int)(app.Draw.H / 2 * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2); break;
+                    case "tap": { // in the middle, or at a place: "tap 20 300"; a number below 0 counts from the other side
+                        var q = what.Split(' ', StringSplitOptions.RemoveEmptyEntries).Select(float.Parse).ToArray();
+                        float Of(int i, float all) => q.Length < 2 ? all / 2 : q[i] < 0 ? all + q[i] : q[i];
+                        app.Ui.MouseMove((int)(Of(0, app.Draw.W) * app.Draw.K), (int)(Of(1, app.Draw.H) * app.Draw.K)); Step(); app.Ui.MouseDown(); Step(); app.Ui.MouseUp(); Step(2);
+                        break;
+                    }
                     case "beaten":
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
                         foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);

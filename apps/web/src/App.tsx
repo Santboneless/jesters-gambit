@@ -6,6 +6,7 @@ import type { HowPlace } from './howto.tsx';
 import { Castle } from './art/Castle.tsx';
 import { useLook } from './art/theme.ts';
 import { SoundControl, toggleSound } from './fx/SoundControl.tsx';
+import { Secrets } from './secrets.tsx';
 import { TurnPhone } from './turnphone.tsx';
 import { Learn, Watch } from './watch.tsx';
 import type { ShowId } from '@wizard/game-engine';
@@ -255,6 +256,7 @@ export function App() {
         </Later>
       )}
       {settings && <Prefs at={settings} onClose={() => setSettings(null)} />}
+      <Secrets quiet={rules || intro || !!show || !!settings || !!room} page={mode} />
       <SoundControl />
       <Controller />
       <TurnPhone />

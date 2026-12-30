@@ -1,7 +1,7 @@
 // The achievements on this device (D-131). Which there are, and what proves one, is decided in the engine (achievements.ts);
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
-import { EXTRA_MODES, achieved, catchUp, readAchieved, witness } from '@wizard/game-engine';
-import type { Achieved, AchievementId, Past, Seen } from '@wizard/game-engine';
+import { EXTRA_MODES, achieved, catchUp, find, readAchieved, witness } from '@wizard/game-engine';
+import type { Achieved, AchievementId, FoundId, Past, Seen } from '@wizard/game-engine';
 import { mostInARun, walked } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { asWritten, withRest } from './newer.ts';
@@ -25,6 +25,16 @@ export function update(change: (a: Achieved) => Achieved): Achieved {
 }
 /** A game that ended without you at the table (online): the same look at it, and nothing is said. */
 export const lookBack = (seen: Seen): void => void update((a) => witness(a, seen, past()));
+/** An easter egg was found (D-195), and whoever found it is told right there. True the first time. */
+export function found(id: FoundId): boolean {
+  let first = false;
+  update((a) => { const b = find(a, id); first = b !== a; return b; });
+  if (first) { untold(); tell([id]); for (const f of looking) f(); }
+  return first;
+}
+const looking = new Set<() => void>();
+/** The page of the achievements shows it at once. */
+export const onFound = (f: () => void): (() => void) => { looking.add(f); return () => looking.delete(f); };
 /** With what older saves prove. */
 export const loadAchieved = (p: Past = past()): Achieved => update((a) => catchUp(a, p));
 

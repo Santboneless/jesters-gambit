@@ -1,7 +1,7 @@
 // The achievements (D-131), the days in a row and the shared text (D-130), and the trick that decided a game (D-136) for
 // parity.mjs: games of the web version looked at after every move, with all kinds of things saved before, and damaged saves.
 // Tests/HonoursTests.cs looks at the same in C#, and has to find the same everywhere.
-import { ACHIEVEMENTS, BOSSES, DIFFICULTIES, EXTRA_MODES, ROADS, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battleStars, battleState, bossAt, catchUp, chooseBotMove, chooseExtremeBotMove, countGame, createBattle, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, gameWinner, getExtremeView, getPlayerView, nextBattleRound, nothingYet, readAchieved, readStats, roundSeed, turningPoint, wayTo, witness } from '../../packages/game-engine/src/index.ts';
+import { ACHIEVEMENTS, BOSSES, FOUND, DIFFICULTIES, EXTRA_MODES, ROADS, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battleStars, battleState, bossAt, catchUp, chooseBotMove, chooseExtremeBotMove, countGame, createBattle, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, gameWinner, getExtremeView, getPlayerView, nextBattleRound, nothingYet, readAchieved, readStats, roundSeed, turningPoint, wayTo, witness } from '../../packages/game-engine/src/index.ts';
 import { YOU, localDay, newDaily, nextStep, readDays, resultOf, withGame, yourMove } from '../../apps/web/src/daily.ts';
 import { coversFor } from '../../apps/web/src/coverlist.ts';
 import { remember } from '../../apps/web/src/decided.ts';
@@ -137,7 +137,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     for (const id of achieved(a, `s${g}:p0`)) earned.set(id, earned.get(id) + 1);
     yield line({ k: 'sealed', g, against: against === 'people' ? 1 : 0, botRounds: botRounds ?? null, past: was, have: kept, looks });
   }
-  const never = [...earned].filter(([, count]) => !count).map(([id]) => id);
+  const never = [...earned].filter(([id, count]) => !count && !FOUND.includes(id)).map(([id]) => id);
   if (never.length || Object.values(kinds).some((count) => !count)) throw new Error(`not everything was seen: ${never.join()} ${JSON.stringify(kinds)}`);
 
   // What was kept, whole and damaged.
