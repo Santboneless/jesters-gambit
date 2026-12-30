@@ -7,7 +7,7 @@ import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, bite
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { big } from '../src/numbers.ts';
-import { blowMs, sums, timing } from '../src/roadsum.ts';
+import { blowMs, bossParts, heard, passed, restOf, slipsOf, stepUp, sums, timing } from '../src/roadsum.ts';
 import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
@@ -329,6 +329,20 @@ describe('the endless road and what a walked road opens', () => {
     assert.deepEqual(sums({ base: 20, parts: [], total: 20 }), [20]);
     // Everything that multiplies is one factor, as in the rules: 30 × 1.15 × 3 ends at 103, and not at 35 × 3 = 105.
     assert.deepEqual(sums({ base: 30, parts: [{ times: 1.15 }, { times: 3 }, { hit: 10 }], total: 113 }), [30, 35, 103, 113]);
+  });
+  test('the boss\'s own missed bid counts before everything that multiplies, its stone and its guests after it (D-202)', () => {
+    const own = [{ what: 'slip', hit: 10 }, { what: 'armour', hit: -6 }, { what: 'shame', hit: 5 }, { what: 'fury', times: 1.5 }] as const;
+    const parts = [...bossParts(slipsOf(own)), { id: 'purse', hit: 20 }, { id: 'glass', times: 3 }, ...bossParts(restOf(own))];
+    assert.deepEqual(parts.map((p) => ('what' in p ? p.what : 'id' in p ? p.id : '')), ['slip', 'purse', 'glass', 'armour', 'shame', 'fury']);
+    assert.deepEqual(sums({ base: 20, parts, total: 224 }), [20, 30, 50, 150, 144, 149, 224]);
+  });
+  test('what is heard while the damage grows: additions climb step by step, the hammer by whole tones, and the boss has sounds of his own (D-203)', () => {
+    const all = heard([{ what: 'slip', hit: 10 }, { id: 'purse', hit: 20 }, { id: 'coat', hurt: -7 }, { id: 'sock', hit: 15 }, { id: 'glass', times: 3 }, { id: 'shell', times: 1.5 }, { id: 'worm', hit: 20 }, { what: 'armour', hit: -6 }, { what: 'fury', times: 1.5 }]);
+    assert.deepEqual(all.map((x) => x.name), ['slip', 'add', 'add', 'times', 'times', 'bite', 'bounce', 'fury']); // (what only protects you is heard with the blow)
+    assert.ok(all[2]!.pitch > all[1]!.pitch && all[4]!.pitch > all[3]!.pitch && all[4]!.volume > all[3]!.volume);
+    assert.ok(heard(Array.from({ length: 40 }, () => ({ hit: 5 }))).every((x) => x.pitch <= 4 && x.volume <= 1));
+    assert.equal(stepUp(5), 2);
+    assert.deepEqual([passed(40, 90), passed(40, 100), passed(100, 900), passed(90, 12_000), passed(0, 0), passed(500, 100)], [0, 100, 0, 10_000, 0, 0]);
   });
 });
 

@@ -210,7 +210,7 @@ public static partial class Road {
         /// <summary>Under chaos you play for somebody else's bid: too few tricks cost them their points, not you.</summary>
         public bool Passed { get; init; }
         /// <summary>What the round is worth to you by the card game, and what the boss's side makes and loses.</summary>
-        public double Yours { get; init; } public bool Doubled { get; init; } public double Gain { get; init; } public double Loss { get; init; }
+        public double Yours { get; init; } public bool Doubled { get; init; } public double Gain { get; init; } public double Loss { get; init; } public double Guests { get; init; }
         /// <summary>Two against two: what your partner scores or loses, already halved. `Yours` is halved then, too, and `Part` says so: 0.5. (0: it is all yours.)</summary>
         public double Mate { get; init; } public double Part { get; init; }
         /// <summary>What the boss's steps cost you, and how much every blow counts.</summary>
@@ -220,7 +220,7 @@ public static partial class Road {
         public int Past { get; init; } public int Missed { get; init; } public int Beaten { get; init; }
     }
     /// <summary>`Base`: by the card game alone. `Own`: the part of `Hurt` that is your own missed bid. `Near`: off by one, with a Steady Hand.</summary>
-    internal readonly record struct Outcome(long Base, double Hit, double Hurt, int Heal, double Own, bool Kept, bool Near, List<Deed> Deeds);
+    internal readonly record struct Outcome(long Base, double Hit, double Hurt, int Heal, double Own, double Times, bool Kept, bool Near, List<Deed> Deeds);
 
     internal static Outcome Round(IReadOnlyList<string> kit, Moment m) {
         var deeds = new List<Deed>();
@@ -282,6 +282,8 @@ public static partial class Road {
         if (dry) { Ward("umbrella", hurt); own = 0; }
         Strike("hedgehog", hurt / 3);
         if (Has("shadow") && most > 0) { hit += most; deeds.Add(new("shadow", Hit: (long)most)); }
+        // Its own missed bid is part of the blow (D-202): multiplied with the rest.
+        hit += m.Loss;
         // Everything is added up: now it is multiplied (D-176).
         void Grow(string id, double by) { if (Has(id) && by > 1 && hit > 0) { times *= by; deeds.Add(new(id, Times: by)); } }
         double Power(string id, int n) => Math.Pow(W(id), n);
@@ -301,11 +303,11 @@ public static partial class Road {
         if (brittle > 0) deeds.Add(new("glass", Hurt: Rules.Round(brittle)));
         hit = Math.Min(Huge, times > 1 ? Math.Floor(hit * times + .5) : hit);
         if (Has("leech") && hit > 0) Mend("leech", Math.Min(W("sip"), Math.Floor(hit * W("leech") + .5)));
-        // What it does to itself, and what is eaten away, is not your blow.
+        // What is a share of its life is not multiplied: with a full bag any boss would fall at once.
         double eaten = Math.Floor(m.BossMax * W("worm") * N("worm") + .5);
         if (eaten > 0) deeds.Add(new("worm", Hit: (long)eaten));
-        hit += m.Loss + eaten;
-        return new((long)start, hit, hurt, heal, own, kept, near, deeds);
+        hit += eaten + m.Guests;
+        return new((long)start, hit, hurt, heal, own, times, kept, near, deeds);
     }
     internal static int Candle => (int)worth["candle"];
     internal static double Feather => worth["feather"];
@@ -375,12 +377,12 @@ public sealed class RoadBattle {
                 Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(r.Missed), Others = Enumerable.Range(1, players.Count - 1).Count(r.Missed), Passed = r.HandFrom is not null,
                 Small = mine.Count(c => c.IsNumber && c.Rank <= 6), Crown = mine.Any(c => c.IsCrown), Jesters = played.Count(c => c.Kind == Kind.Jester), Sorcerers = played.Count(c => c.Kind == Kind.Wizard),
                 First = tricks.Count > 0 && tricks[0].Winner == me, Last = tricks.Count > 0 && tricks[^1].Winner == me, Even = r.Bids.Sum() == tricks.Count, Yours = r.Delta[me] * part, Part = part, Mate = other, Doubled = r.Wild == Wild.DoublePoints,
-                Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = loss + shamed,
+                Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = loss, Guests = shamed,
                 Stomp = stomp, Factor = factor, Life = You, Max = Max.You, BossMax = Max.Boss, Beads = Beads, Past = i - turned, Missed = missed, Beaten = start.Beaten,
             });
-            // Stone stops your blows, not what he does to himself.
+            // Stone stops your blows, not what he does to himself, with all that has multiplied it.
             double eaten = o.Deeds.FirstOrDefault(d => d.Id == "worm")?.Hit ?? 0; // through stone too
-            double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - loss - shamed - eaten));
+            double bounced = Math.Min(boss.Armour, Math.Max(0, o.Hit - Math.Floor(loss * o.Times + .5) - shamed - eaten));
             var before = (You, Boss, Beads, missed, Burnt, Risen, Ashes);
             long toBoss = (long)Math.Min(Road.Huge, Math.Floor((o.Hit - bounced) * factor + .5));
             int toYou = Rules.Round(o.Hurt * factor);

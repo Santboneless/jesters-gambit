@@ -130,7 +130,8 @@ public sealed class Fight {
                     int power = Power(b.ToBoss);
                     app.Sound.Play("blow", 0, .55 + .15 * power);
                     app.Particles.Hit(Face, power);
-                    if (power == 3) t.Quake();
+                    if (power == 3) { app.Sound.Play("crush", 0, Math.Min(1, .6 + b.ToBoss / (2.0 * Boss.Life.Boss))); t.Quake(); }
+                    if (b.Boss == 0 || b.Rose) app.Sound.Play("fall", 0, .8);
                 }
                 if (b.ToYou > 0) app.Sound.Play("hurt", 0, Math.Min(1, .6 + b.ToYou / (double)Boss.Life.You));
             }

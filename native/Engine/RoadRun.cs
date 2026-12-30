@@ -33,8 +33,8 @@ public readonly record struct RoadScore(int Bosses, long Points, long Damage) {
         return $"Jester's Gambit, the Road ({level})\n{Text(level)}{(stars > 0 ? $" {new string('★', stars)}{new string('☆', 3 - stars)}" : "")}{(with == "" ? "" : $"\nWith {with}{(kinds.Count > named ? $" and {kinds.Count - named} more" : "")}")}";
     }
 }
-/// <summary>What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, its guests missed theirs, or it was in a fury.</summary>
-public readonly record struct BossDid(string What, long Hit, double Times = 0);
+/// <summary>What the boss itself did to your blow: it missed its bid (`Slip`: that counts before your keepsakes, D-202), some of it bounced off, its guests missed theirs, or it was in a fury.</summary>
+public readonly record struct BossDid(string What, long Hit, double Times = 0, bool Slip = false);
 /// <summary>A run that has ended.</summary>
 public readonly record struct RoadEnd(RoadScore Score, long Began, RoadLevel Level);
 /// <summary>A move in a fight as it is saved: one of the card game, "power" (something you carry), "coin", "hourglass", or "take" (you leave it at that).</summary>
@@ -231,7 +231,7 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         bool fierce = risen || round >= Boss.FierceFrom;
         var first = now[0];
         var own = new List<BossDid>();
-        if (first.Slip > 0) own.Add(new(Boss.Mate is null ? "its own missed bid" : "their missed bid", Rules.Round(first.Slip)));
+        if (first.Slip > 0) own.Add(new(Boss.Mate is null ? "its own missed bid" : "their missed bid", Rules.Round(first.Slip), Slip: true));
         if (first.Bounced > 0) own.Add(new("bounced off", -first.Bounced));
         if (first.Shamed > 0) own.Add(new("bids the others missed", first.Shamed));
         if (fierce && first.ToBoss > 0) own.Add(new("fury", 0, 1.5));

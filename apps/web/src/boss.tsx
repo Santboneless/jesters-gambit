@@ -510,7 +510,7 @@ function BattleBar({ boss, yourName, battle, waits, from, history, coin, tips, o
       setShown(n);
       setBlow({ ...last, n, ...(last.rose ? { fallen: true } : {}) });
       setSay({ id: n, text: pick(boss.lines[remark(battle, blows, history)]) });
-      if (last.toBoss) takesIt(his, last.toBoss / battle.max.boss);
+      if (last.toBoss) takesIt(his, last.toBoss / battle.max.boss, last.boss === 0 || !!last.rose);
       // Second life: the bar runs empty first, then he rises and it fills again.
       if (last.rose) {
         later(onRise, 900);
@@ -547,11 +547,13 @@ function BattleBar({ boss, yourName, battle, waits, from, history, coin, tips, o
   );
 }
 
-/** The blow lands on his face: he is thrown back, the harder the more it took of his life, and it hurts for a moment. */
-function takesIt(face: Element | null, share: number): void {
+/** The blow lands on his face: he is thrown back, the harder the more it took of his life, and it hurts for a moment. `last`: it was the last of it. */
+function takesIt(face: Element | null, share: number, last = false): void {
   if (!face || reducedMotion()) return;
   const power = share > 0.3 ? 3 : share > 0.12 ? 2 : 1;
   hitSound('blow', 0.55 + 0.15 * power, 1);
+  if (power === 3) hitSound('crush', Math.min(1, 0.6 + share / 2));
+  if (last) hitSound('fall', 0.8);
   blowEffect(face, power);
   const [z, tilt] = [4 + 5 * power, 3 + 3.5 * power];
   face.animate([

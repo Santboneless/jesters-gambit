@@ -87,15 +87,16 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   times *= (1 + 0.3 * n('boots') * won) * 2 ** (n('star') * sorcerers) * (1 + 0.06 * n('pack') * bag.length) * 1.5 ** n('shell') * 3 ** n('glass');
   if (at.past % 2) times *= 3 ** n('jar');
   const blow = (base + Math.max(0, partner) + adds.reduce((a, b) => a + b, 0)) * times;
-  // Stone skin takes from your blows only; what he loses by his own bid he loses.
+  // Stone skin takes from your blows only; what he loses by his own bid he loses, multiplied like the rest (D-202).
+  const slip = part((d) => -d) * times;
   // "Whatever happened in it": the worm eats through stone (D-183).
-  const hit = Math.max(0, blow - (boss.armour ?? 0)) + 0.1 * n('worm') * at.bossMax + part((d) => -d)
+  const hit = Math.max(0, blow - (boss.armour ?? 0)) + 0.1 * n('worm') * at.bossMax + slip
     + (boss.shame ?? 0) * everybody.filter((id) => id !== YOU_ID && !isBossSide(id) && missed(id)).length;
   return {
     hit: hit * factor, hurt: hurt * factor, kept, near,
     // The blow, the worm and what the hedgehog gives back are rounded once each.
     loose: 1 + factor * (0.5 + (n('worm') ? 0.5 : 0) + (n('hedgehog') ? times : 0)),
-    heal: 4 * n('herbs') + (kept ? 8 * n('soup') : 0) + (won === 0 ? 15 * n('slippers') : 0), leech: n('leech') * Math.min(40, 0.15 * blow),
+    heal: 4 * n('herbs') + (kept ? 8 * n('soup') : 0) + (won === 0 ? 15 * n('slippers') : 0), leech: n('leech') * Math.min(40, 0.15 * (blow + slip)),
   };
 }
 
@@ -147,7 +148,7 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
       if (life !== b.you && !(b.you === up && life === 0)) say(`LIFE ${b.you}, promised ${life}; ${about}`);
       // What stands under the results, one after the other, comes to the blow.
       const factor = (boss.fierceFrom && now.result.round >= boss.fierceFrom) || was.risen ? 1.5 : 1;
-      const lines = (blow.deeds.reduce((sum, d) => Math.round((sum + (d.hit ?? 0)) * (d.times ?? 1)), (blow.base ?? 0) + (blow.mate ?? 0)) + (blow.slip ?? 0) + (blow.shamed ?? 0) - (blow.bounced ?? 0)) * factor;
+      const lines = (blow.deeds.reduce((sum, d) => Math.round((sum + (d.hit ?? 0)) * (d.times ?? 1)), (blow.base ?? 0) + (blow.mate ?? 0) + (blow.slip ?? 0)) + (blow.shamed ?? 0) - (blow.bounced ?? 0)) * factor;
       if (Math.abs(lines - blow.toBoss) > 1 + blow.deeds.reduce((n, d) => n * (d.times ?? 1), blow.deeds.some((d) => d.times) ? 1 : 0) * factor) say(`LINES ${lines}, hit ${blow.toBoss}; ${about}`);
       if (!sleeps || sleeps !== 'beads') beads = p.kept ? beads + 1 : p.near ? beads : 0;
       if (b.beads !== beads) say(`BEADS ${b.beads}, promised ${beads}`);

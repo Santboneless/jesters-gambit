@@ -6,11 +6,12 @@ import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import './blow.css';
 import { embers } from './fx/cardfx.ts';
-import { duckMusic, play } from './fx/audio.ts';
+import { duckMusic } from './fx/audio.ts';
 import { hitSound } from './fx/synth.ts';
+import { useCountUp } from './art/motion.ts';
 import { useKeys } from './keys.ts';
 import { big } from './numbers.ts';
-import { FLY_MS, STRIKE_MS, counts, sums, timing } from './roadsum.ts';
+import { FLY_MS, STRIKE_MS, counts, heard, passed, stepUp, sums, timing } from './roadsum.ts';
 import type { RoundBlow } from './roadsum.ts';
 
 type Point = { x: number; y: number };
@@ -35,6 +36,8 @@ function thing(of: Element): HTMLElement {
   return e;
 }
 
+/** So long the number runs before it stands again: as long as `climb` is heard, and shorter than the pause before the next one. */
+const ROLL_MS = 140;
 /** The number swells and falls back. */
 function pump(e: HTMLElement | null, much: number): void {
   e?.animate([{ transform: 'none' }, { transform: `scale(${1 + much}) rotate(${-much * 7}deg)`, offset: 0.3 }, { transform: `scale(${1 - much / 5})`, offset: 0.7 }, { transform: 'none' }], { duration: 300, easing: 'ease-out' });
@@ -78,6 +81,8 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
     };
     duckMusic(0.55, when.lands / 1000 + 0.3);
     let times = 0;
+    const [sound, all] = [heard(parts), sums(blow)];
+    if (base) hitSound('sum', 0.8);
     const timers = parts.flatMap((p, i) => {
       if (!counts(p)) return [setTimeout(() => send(i, spot('.life.you .life-bar'), STRIKE_MS), when.goes)];
       const k = real.indexOf(p);
@@ -86,13 +91,17 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
         setTimeout(() => send(i, sum.current, FLY_MS), when.at[k]! - FLY_MS),
         setTimeout(() => {
           setAt(k + 1);
-          if (n) { hitSound('times', Math.min(1, 0.7 + 0.08 * n), 2 ** (Math.min(12, 2 * (n - 1)) / 12)); strike(sum.current, n); }
-          else { play('chip', { volume: 0.4 }); pump(sum.current, 0.1); }
+          const { name, volume, pitch } = sound[k]!;
+          hitSound(name, volume, pitch);
+          if (n) { hitSound('climb', Math.min(1, 0.6 + 0.1 * n), pitch); strike(sum.current, n); } else pump(sum.current, 0.1);
+          const mark = passed(all[k]!, all[k + 1]!);
+          if (mark) hitSound('mark', 0.9, stepUp(Math.log10(mark) - 2));
         }, when.at[k]),
       ];
     });
     timers.push(
       setTimeout(() => {
+        if (total) hitSound('wind', Math.min(1, 0.55 + 0.1 * times));
         const [face, you] = [spot('.battle-face'), spot('.life.you .life-bar')];
         const size = sum.current ? parseFloat(getComputedStyle(sum.current).fontSize) : 40;
         if (total && sum.current && face) fly(number(total), middle(sum.current), middle(face), STRIKE_MS, { size, grow: 0.8 });
@@ -100,6 +109,8 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
         setThrown(true);
       }, when.goes),
       setTimeout(land, when.lands),
+      // What has kept something from you, or gives you something back, is heard after the blow.
+      setTimeout(() => { if (parts.some((p) => (p.hurt ?? 0) < 0)) hitSound('ward', 0.7); if (parts.some((p) => p.heal)) hitSound('mend', 0.7); }, when.lands + 130),
       setTimeout(done, when.ends),
     );
     pump(sum.current, 0.35);
@@ -109,10 +120,12 @@ export function BlowStage({ blow, children, onLand, onDone }: { blow: RoundBlow;
   useKeys({ Space: done, Enter: done });
   const heat = Math.min(4, real.slice(0, at).filter((p) => p.times).length);
   const turn = real[at - 1];
+  /** It runs up to where it stands. */
+  const shown = useCountUp(at ? sums(blow)[at]! : base, ROLL_MS);
   return (
     <div className="blow-stage" ref={root} onClick={done} aria-hidden="true">
       <span className={`blow-word ${thrown ? 'thrown' : ''}`} key={at}>{turn?.name ?? blow.word ?? 'Your damage'}</span>
-      <b ref={sum} className={`sum heat${heat} ${thrown ? 'thrown' : ''}`}>{big(at ? sums(blow)[at]! : base)}</b>
+      <b ref={sum} className={`sum heat${heat} ${thrown ? 'thrown' : ''}`}>{big(shown)}</b>
       <ul className="deeds blow-parts" ref={list}>{children}</ul>
     </div>
   );

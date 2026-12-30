@@ -5,8 +5,8 @@ namespace JestersGambit.Desktop;
 using Engine;
 using static Draw;
 
-/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it. `Says`: "×1.5"; `Bad`: it hurts you; `Seat`: it comes from this player's plate (your partner's).</summary>
-public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "", string Name = "", bool Bad = false, string? Seat = null) {
+/// <summary>One line of the sum: a keepsake (`Id`), or what the boss itself had to do with it. `Says`: "×1.5"; `Bad`: it hurts you; `Seat`: it comes from this player's plate (your partner's); `Sound`: what is heard, where it isn't the step up or the hammer (D-203).</summary>
+public readonly record struct Gain(long Hit, double Times, string? Id = null, string Says = "", string Name = "", bool Bad = false, string? Seat = null, string? Sound = null) {
     /// <summary>It changes the number. Everything else (what protects, heals or hurts you) goes to your life in the moment of the blow.</summary>
     public bool Counts => Hit != 0 || Times > 0;
 }
@@ -34,7 +34,7 @@ public sealed class Blow(App app, RoundBlow blow) {
     readonly Gain[] real = [.. blow.Parts.Where(p => p.Counts)];
     readonly double began = app.Ui.Now;
     double was = -1, struck = -1e9;
-    int strikes;
+    int strikes, hammers, adds;
     double T => app.Ui.Now - began;
     public bool Landed => T >= plan.Lands;
     /// <summary>`rises`: the results wait until his second life covers the table.</summary>
@@ -48,6 +48,19 @@ public sealed class Blow(App app, RoundBlow blow) {
         }
         return came > 0 && came == real.Length ? blow.Total : (long)Math.Floor(sum * by + .5);
     }
+
+    /// <summary>The number runs up to where it stands (D-203).</summary>
+    const double Roll = 140;
+    long Shown(double t, int came) {
+        long to = Sum(came);
+        if (came == 0 || (t - plan.At[came - 1]) / Roll is not (< 1 and var k)) return to;
+        long from = Sum(came - 1);
+        return from + (long)Math.Round((to - from) * (1 - Math.Pow(1 - k, 3)));
+    }
+    /// <summary>The n-th step up in D major without its half tones, as the music has it: a factor for the pitch. Two octaves are enough.</summary>
+    static double StepUp(int n) => Math.Pow(2, Math.Min(24, 12 * (n / 5) + ((int[])[0, 2, 4, 7, 9])[n % 5]) / 12.0);
+    /// <summary>The number has passed 100, 1,000, 10,000 …: which of them, or 0.</summary>
+    static double Passed(long from, long to) => Math.Pow(10, Math.Floor(Math.Log10(Math.Max(1, to)))) is >= 100 and var mark && from < mark ? mark : 0;
 
     static readonly Color[] hot = ["#fff2cf", "#ffd95e", "#ffb13b", "#ff7d2e", "#ff4a2e"];
     const float Big = 88;
@@ -83,12 +96,20 @@ public sealed class Blow(App app, RoundBlow blow) {
         var number = Box.Mid(Cx(d), Cy(d), d.Width($"{Numbers.Big(Sum(Came))}", Big), Big);
         for (int i = 0; i < real.Length; i++) {
             if (was >= plan.At[i] || t < plan.At[i]) continue;
+            double pitch = 1;
             if (real[i].Times > 0) {
                 (struck, strikes) = (app.Ui.Now, strikes + 1);
-                app.Sound.Play("times", 0, Math.Min(1, .7 + .08 * strikes), Math.Pow(2, Math.Min(12, 2 * (strikes - 1)) / 12.0));
                 app.Particles.Embers(number, strikes);
-            } else { app.Sound.Play("chip", 0, .4); }
+                if (real[i].Sound is null) app.Sound.Play("times", 0, Math.Min(1, .7 + .08 * ++hammers), pitch = Math.Pow(2, Math.Min(12, 2 * (hammers - 1)) / 12.0));
+                app.Sound.Play("climb", 0, Math.Min(1, .6 + .1 * strikes), pitch);
+            } else if (real[i].Sound is null) app.Sound.Play("add", 0, Math.Min(1, .65 + .05 * adds), StepUp(adds++));
+            if (real[i].Sound is { } own) app.Sound.Play(own, 0, own == "fury" ? .9 : .8);
+            if (Passed(Sum(i), Sum(i + 1)) is > 0 and var mark) app.Sound.Play("mark", 0, .9, StepUp((int)Math.Round(Math.Log10(mark)) - 2));
         }
+        if (was < 0 && blow.From > 0) app.Sound.Play("sum", 0, .8);
+        if (was < plan.Goes && t >= plan.Goes && blow.Total > 0) app.Sound.Play("wind", 0, Math.Min(1, .55 + .1 * strikes));
+        // What has kept something from you, or gives you something back, is heard after the blow.
+        if (was < plan.Lands + 130 && t >= plan.Lands + 130) foreach (var s in blow.Parts.Where(p => !p.Counts && p.Sound is not null).Select(p => p.Sound!).Distinct()) app.Sound.Play(s, 0, .7);
         was = t;
         int came = Came;
         if (t < plan.Goes) {
@@ -98,7 +119,7 @@ public sealed class Blow(App app, RoundBlow blow) {
             d.Outlined(came > 0 ? real[came - 1].Name : blow.Word ?? "Your damage", Cx(d), Cy(d) - 62, 24, hot[0], Ink, 2);
             double since = came > 0 && real[came - 1].Times > 0 ? (app.Ui.Now - struck) / 300 : t / 300;
             float much = came > 0 ? Math.Min(.6f, .24f + .07f * strikes) : .3f, z = since is >= 0 and < 1 ? 1 + much * MathF.Sin(MathF.PI * MathF.Sqrt((float)since)) : 1;
-            d.Outlined(Numbers.Big(Sum(came)), Cx(d), Cy(d), Big * z, hot[Math.Min(4, real.Take(came).Count(p => p.Times > 0))], Ink, 4);
+            d.Outlined(Numbers.Big(Shown(t, came)), Cx(d), Cy(d), Big * z, hot[Math.Min(4, real.Take(came).Count(p => p.Times > 0))], Ink, 4);
         }
         for (int i = 0, k = 0; i < blow.Parts.Length; i++) {
             var p = blow.Parts[i];

@@ -28,7 +28,7 @@ const say = (m: Moment) => `bid ${m.bid}, won ${m.won}, ${m.past ? 'second' : 'f
 function reads(o: Outcome, m: Moment): { hit: number; hurt: number } {
   let [hit, by] = [o.base, 1];
   for (const { id, hit: h = 0, times = 1 } of o.deeds) if (id !== 'worm') { hit += h; by *= times; }
-  hit = Math.round(hit * by) + m.loss + o.deeds.filter((d) => d.id === 'worm').reduce((n, d) => n + d.hit!, 0);
+  hit = Math.round((hit + m.loss) * by) + o.deeds.filter((d) => d.id === 'worm').reduce((n, d) => n + d.hit!, 0);
   const near = o.near ? 0 : Math.max(0, -m.yours);
   return { hit, hurt: near + m.gain + m.stomp + o.deeds.reduce((n, d) => n + (d.hurt ?? 0), 0) };
 }
