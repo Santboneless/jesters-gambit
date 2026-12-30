@@ -64,6 +64,25 @@ function snap(a: A, at: number, freq: number, dur: number, vol: number, q = 1.4)
   src.start(t);
 }
 
+/** Air that is pushed aside: noise whose colour moves from `f0` to `f1`, swelling to `top` (0 to 1) of its length. */
+function air(a: A, at: number, f0: number, f1: number, dur: number, vol: number, top = 0.8, q = 1.1) {
+  const t = a.ctx.currentTime + at;
+  const buf = a.ctx.createBuffer(1, Math.ceil(a.ctx.sampleRate * dur), a.ctx.sampleRate);
+  const d = buf.getChannelData(0);
+  for (let i = 0; i < d.length; i++) { const x = i / d.length; d[i] = (Math.random() * 2 - 1) * (x < top ? (x / top) ** 2 : (1 - x) / (1 - top)); }
+  const src = a.ctx.createBufferSource();
+  src.buffer = buf;
+  const f = a.ctx.createBiquadFilter();
+  f.type = 'bandpass';
+  f.frequency.setValueAtTime(f0, t);
+  f.frequency.exponentialRampToValueAtTime(f1, t + dur);
+  f.Q.value = q;
+  const g = a.ctx.createGain();
+  g.gain.value = vol;
+  src.connect(f).connect(g).connect(a.out);
+  src.start(t);
+}
+
 /** How your bid stands (D-105): it is reached, your heart beats, it breaks. */
 export type BidSound = 'bid-exact' | 'heart' | 'crack';
 export function bidSound(name: BidSound, volume = 1) {
@@ -130,8 +149,14 @@ export function coinNotes(a: A, name: CoinSound) {
   }
 }
 
-/** A blow in a fight (D-181): a × hammers it larger, it lands on the boss, or on you. */
-export const HIT_SOUNDS = ['times', 'blow', 'hurt'] as const;
+/**
+ * A blow in a fight (D-181, D-203), in the order in which it is heard. `sum`: the first number stands there. `add`: something
+ * comes to it, every time a step higher. What the boss does to it has sounds of its own: `slip`, his missed bid; `bounce`, his
+ * stone; `bite`, the Bookworm in his life; `fury`. `times`: a × hammers it larger, and `climb`: the number runs up. `mark`: it has
+ * passed 100, 1,000, … `wind`: it flies. Then it lands: `blow`, `crush` for a third of his life and more, `fall` for the last
+ * of it; `hurt` on you, `ward` where something has protected you, `mend` where something heals.
+ */
+export const HIT_SOUNDS = ['sum', 'add', 'slip', 'bounce', 'bite', 'fury', 'times', 'climb', 'mark', 'wind', 'blow', 'crush', 'fall', 'hurt', 'ward', 'mend'] as const;
 export type HitSound = (typeof HIT_SOUNDS)[number];
 /** `pitch`: 2 is an octave higher. */
 export function hitSound(name: HitSound, volume = 1, pitch = 1) {
@@ -155,10 +180,65 @@ export function hitNotes(a: A, name: HitSound, pitch = 1) {
     tone(a, { type: 'sine', f0: 165, f1: 38, dur: 0.32, vol: 0.34, attack: 0.002 });
     tone(a, { type: 'triangle', f0: 330, f1: 82, dur: 0.12, vol: 0.14, attack: 0.002 });
     [[0.012, 1900, 0.05, 0.8], [0.05, 3100, 0.035, 0.5], [0.1, 1400, 0.05, 0.4]].forEach(([at, f, dur, v]) => snap(a, at!, f!, dur!, v!));
-  } else {
+  } else if (name === 'hurt') {
     snap(a, 0, 760, 0.07, 1);
     tone(a, { type: 'sine', f0: 210, f1: 62, dur: 0.2, vol: 0.24, attack: 0.002 });
     tone(a, { type: 'triangle', f0: 233, f1: 174, at: 0.02, dur: 0.16, vol: 0.07 });
+  } else if (name === 'sum') {
+    // It is put on the table: a soft drum, and an open fifth.
+    tone(a, { type: 'sine', f0: 150, f1: 73.42, dur: 0.22, vol: 0.2, attack: 0.003 });
+    snap(a, 0, 900, 0.05, 0.5);
+    [293.66, 440].forEach((f0) => tone(a, { type: 'triangle', f0, dur: 0.32, vol: 0.05, attack: 0.012 }));
+  } else if (name === 'add') {
+    // A coin on a counter; the note says how far it has come.
+    snap(a, 0, 3400, 0.022, 0.6, 2);
+    [1, 2, 3.01].forEach((k, i) => tone(a, { type: 'triangle', f0: 587.33 * k * pitch, dur: 0.2 / (1 + i * 0.5), vol: 0.11 / (1 + 1.4 * i), attack: 0.002 }));
+  } else if (name === 'slip') {
+    // Somebody steps on a banana skin, and sits.
+    tone(a, { type: 'square', f0: 520, f1: 1240, dur: 0.11, vol: 0.03 });
+    tone(a, { type: 'triangle', f0: 1240, f1: 196, at: 0.1, dur: 0.16, vol: 0.08 });
+    tone(a, { type: 'sine', f0: 170, f1: 70, at: 0.23, dur: 0.14, vol: 0.2, attack: 0.002 });
+    snap(a, 0.23, 700, 0.05, 0.7);
+  } else if (name === 'bounce') {
+    // Iron on stone.
+    snap(a, 0, 1700, 0.04, 1);
+    [1, 1.52, 2.31].forEach((k, i) => tone(a, { type: 'square', f0: 311 * k, dur: 0.12 / (1 + i * 0.4), vol: 0.028 / (1 + i), attack: 0.002 }));
+    tone(a, { type: 'sine', f0: 140, f1: 90, dur: 0.1, vol: 0.14, attack: 0.002 });
+  } else if (name === 'bite') {
+    [0, 0.075, 0.15].forEach((at, i) => { snap(a, at, 1500 + 500 * i, 0.045, 0.9 - 0.15 * i, 0.9); tone(a, { type: 'square', f0: 150 - 18 * i, f1: 80, at, dur: 0.05, vol: 0.035 }); });
+  } else if (name === 'fury') {
+    air(a, 0, 260, 1500, 0.34, 1.1, 0.35, 0.6);
+    tone(a, { type: 'sawtooth', f0: 73.42, f1: 146.83, dur: 0.32, vol: 0.055, attack: 0.03, vibrato: [27, 9] });
+    tone(a, { type: 'sine', f0: 110, f1: 55, at: 0.05, dur: 0.3, vol: 0.2 });
+  } else if (name === 'climb') {
+    // A counter that runs: six teeth, closer and higher.
+    [0, 0.045, 0.085, 0.12, 0.15, 0.175].forEach((at, i) => { snap(a, at, 2600 + 380 * i, 0.016, 0.45, 2.6); tone(a, { type: 'triangle', f0: 587.33 * pitch * 2 ** (([0, 2, 4, 7, 9, 12] as const)[i]! / 12), at, dur: 0.06, vol: 0.045 + 0.006 * i, attack: 0.002 }); });
+  } else if (name === 'mark') {
+    // A new place in the number: a small fanfare of bells.
+    [587.33, 880, 1174.66, 1480].forEach((f, i) => tone(a, { type: 'sine', f0: f * pitch, at: i * 0.035, dur: 0.6 - i * 0.07, vol: 0.05, attack: 0.003 }));
+    [2349, 2960, 3520].forEach((f, i) => tone(a, { type: 'triangle', f0: Math.min(6000, f * pitch), at: 0.12 + i * 0.05, dur: 0.16, vol: 0.016 }));
+  } else if (name === 'wind') {
+    // It draws back, and flies: exactly as long as it hangs in the air and is on its way (HANG_MS + STRIKE_MS).
+    air(a, 0, 240, 2600, 0.46, 0.6, 0.86, 0.9);
+    tone(a, { type: 'triangle', f0: 146.83, f1: 587.33, dur: 0.44, vol: 0.05, attack: 0.2 });
+  } else if (name === 'crush') {
+    // Under the blow: the floor gives way, and stones fall for a while.
+    tone(a, { type: 'sine', f0: 98, f1: 27, dur: 0.75, vol: 0.26, attack: 0.002 });
+    snap(a, 0, 180, 0.5, 1.6, 0.5);
+    [1, 1.41, 2.09, 2.83].forEach((k, i) => tone(a, { type: 'triangle', f0: 196 * k, dur: 0.6 / (1 + i * 0.4), vol: 0.05 / (1 + i * 0.7), attack: 0.002 }));
+    [[0.14, 1300], [0.2, 2200], [0.27, 900], [0.35, 1700], [0.45, 1100], [0.57, 1500]].forEach(([at, f], i) => snap(a, at!, f!, 0.05, 0.6 - 0.08 * i));
+  } else if (name === 'fall') {
+    // The last of his life: it goes down, down, and lies.
+    [587.33, 440, 349.23, 293.66, 220].forEach((f0, i) => tone(a, { type: 'triangle', f0, f1: f0 * 0.94, at: 0.1 + i * 0.075, dur: 0.16, vol: 0.075 }));
+    tone(a, { type: 'sine', f0: 110, f1: 36, at: 0.5, dur: 0.4, vol: 0.3, attack: 0.003 });
+    snap(a, 0.5, 300, 0.22, 1.4, 0.6);
+  } else if (name === 'ward') {
+    // A shield takes it.
+    snap(a, 0, 2100, 0.04, 0.6);
+    [1, 1.34, 2.02, 2.9].forEach((k, i) => tone(a, { type: 'triangle', f0: 440 * k, dur: 0.34 / (1 + i * 0.5), vol: 0.07 / (1 + i * 0.6), attack: 0.002 }));
+  } else {
+    // Something warm.
+    [440, 554.37, 659.26, 880].forEach((f0, i) => tone(a, { type: 'sine', f0, at: i * 0.055, dur: 0.34, vol: 0.06, attack: 0.02 }));
   }
 }
 

@@ -126,13 +126,21 @@ describe('the keepsakes, one by one', () => {
     const hit = (won: number, yours: number) => roadRound(['steady'], moment(2, won, { yours, passed: true })).hit;
     assert.deepEqual([hit(1, 30), hit(3, 30 - 10)], [30 + 20, 30 + 20]);
   });
-  test('several together: everything is added first, then multiplied, and what the boss does to itself comes last', () => {
-    // Kept 0 (20) + purse 20 + first bead 6 + salt 15 = 61, cornered: 122, paper: 183; the boss missed by one: + 10.
+  test('several together: everything is added first, then multiplied, and the boss\'s own missed bid is part of it (D-202)', () => {
+    // Kept 0 (20) + purse 20 + first bead 6 + salt 15, and the boss missed by one: + 10 = 71; cornered: 142, paper: 213.
     const o = roadRound(['purse', 'beads', 'rat', 'paper', 'salt'], moment(0, 0, { life: 10, bossMissed: true, loss: 10 }));
-    assert.equal(o.hit, 193);
+    assert.equal(o.hit, 213);
     // Every deed says its own part, in this order.
     assert.equal(o.base, 20);
     assert.deepEqual(o.deeds.map((d) => [d.id, d.hit ?? `×${d.times}`]), [['purse', 20], ['beads', 6], ['salt', 15], ['rat', '×2'], ['paper', '×1.5']]);
+    // Also when you have missed yours and nothing else hits; and it feeds the leech.
+    assert.equal(roadRound(['shell', 'glass'], moment(1, 0, { loss: 10 })).hit, 45);
+    assert.equal(roadRound(['leech'], moment(1, 0, { loss: 20 })).heal, 3);
+  });
+  test('what is a share of the boss\'s life is not multiplied: the Bookworm, and King Ralf\'s guests', () => {
+    const plain = roadRound([], moment(1, 1)).hit;
+    assert.equal(roadRound(['worm', 'glass'], moment(1, 1)).hit, 3 * plain + 20);
+    assert.equal(roadRound(['glass'], moment(1, 1, { guests: 15 })).hit, 3 * plain + 15);
   });
   test('those that multiply, multiply each other, whatever they are and however many', () => {
     assert.deepEqual(both('shell', moment(1, 1)), [[30, 0, 0], [45, 0, 0]]);
@@ -317,8 +325,8 @@ describe('Dax, King Ralf and stacked decks on the Road', () => {
     // 40 of you, 30 of your partner; the imp lost 10, of which 5 count. Dax made 20: 10 for you.
     const b = dax(['stone'], [2, 2], [1, 1]);
     assert.deepEqual([b.base, b.mate, b.slip, b.toBoss, b.toYou], [20, 15, 5, 20 + 15 + 8 + 5, 10]);
-    // What multiplies takes your partner's part along.
-    assert.equal(dax(['shell'], [2, 2], [1, 1]).toBoss, Math.round(35 * 1.5) + 5);
+    // What multiplies takes your partner's part along, and what they have lost.
+    assert.equal(dax(['shell'], [2, 2], [1, 1]).toBoss, 60); // (20 + 15 + 5) × 1.5
   });
   test('Steady Hand, Safety Net and Paper Sword look at your bid only; your partner\'s missed one hurts by half', () => {
     const plain = dax([], [2, 1], [3, 1]);
@@ -652,6 +660,10 @@ describe('a fight', () => {
     assert.deepEqual([his(0, 0).toBoss, his(0, 0).bounced ?? 0], [10, 0]);
     assert.deepEqual([his(1, 1).toBoss, his(1, 1).bounced], [24, 6]);
     assert.deepEqual([his(0, 1).toBoss, his(0, 1).bounced], [34, 6]);
+    // Multiplied (D-202) he feels all of it, too: 15 of his own, and of your 45 all but the first 6.
+    const both = (won: number, yours: number) => roadBattle(clod, start, ['shell'], [round(1, 1, yours, scoreForRound(1, won))]).blows[0]!;
+    assert.deepEqual([both(0, 0).toBoss, both(0, 0).bounced ?? 0], [15, 0]);
+    assert.deepEqual([both(0, 1).toBoss, both(0, 1).bounced], [15 + 45 - 6, 6]);
   });
   test('two hourglasses undo two rounds, and two candles are two more lives', () => {
     const kit: Kit = ['hourglass', 'hourglass'];

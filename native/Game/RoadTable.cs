@@ -43,7 +43,7 @@ public sealed class RoadPlay {
         RoadWay.Go(app);
     }
 
-    /// <summary>What the last round did, line by line: your keepsakes, and what the boss itself did to your blow comes last.</summary>
+    /// <summary>What the last round did, line by line, as it counts: first the boss's own missed bid, which is multiplied like the rest (D-202), then your keepsakes; its armour, its guests and its fury come last.</summary>
     public Gain[] Gains() {
         static string Said(Deed x) => string.Join(" ", ((string[])[x.Times > 0 ? $"×{Road.InShort(x.Times)}" : "", x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : "", x.Hurt > 0 ? $"−{Numbers.Big(x.Hurt)}" : x.Hurt < 0 ? $"blocks {Numbers.Big(-x.Hurt)}" : "", x.Heal > 0 ? $"+{x.Heal} life" : "", x.Text ?? ""]).Where(t => t != ""));
         static string Does(BossDid x) => x.Times > 0 ? $"×{Road.InShort(x.Times)}" : x.Hit > 0 ? $"+{Numbers.Big(x.Hit)}" : $"−{Numbers.Big(-x.Hit)}";
@@ -52,7 +52,8 @@ public sealed class RoadPlay {
         // Two against two: half of your partner's points come from their plate. (What the coin did to the round is a blow of its own.)
         if (last.After != Afterwards.Undone) last = At.Battle.Blows.First(b => b.Round == last.Round);
         Gain[] mate = last.Mate > 0 ? [new(last.Mate, 0, null, $"+{last.Mate}", $"Half of {Theme.Dress(At.Boss).Mate}'s", Seat: Battle.Mate)] : [];
-        return [.. mate, .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0)), .. own.Select(x => new Gain(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..]))];
+        Gain Own(BossDid x) => new(x.Hit, x.Times, null, Does(x), char.ToUpperInvariant(x.What[0]) + x.What[1..], Sound: x.Slip ? "slip" : x.Times > 0 ? "fury" : x.Hit < 0 ? "bounce" : null);
+        return [.. mate, .. own.Where(x => x.Slip).Select(Own), .. did.Select(x => new Gain(x.Hit, x.Times, x.Id, Said(x), Theme.Say(Road.Of(x.Id).Name), x.Hurt > 0, Sound: x.Id == "worm" ? "bite" : x.Hit != 0 || x.Times > 0 ? null : x.Hurt < 0 ? "ward" : x.Heal > 0 ? "mend" : null)), .. own.Where(x => !x.Slip).Select(Own)];
     }
     public RoundBlow Blow() { var (toBoss, toYou, _, _, _, _, _) = At.LastRound(); return new(At.Battle.Blows[^1].Base, Gains(), toBoss, toYou, At.Boss.Mate is null ? null : "Half of your points"); }
 

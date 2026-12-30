@@ -19,7 +19,7 @@ import { big } from './numbers.ts';
 import { ShareResult } from './shareresult.tsx';
 import { roadText } from './roadtext.ts';
 import { linkFrom } from './sharetext.ts';
-import { bossParts } from './roadsum.ts';
+import { bossParts, restOf, slipsOf } from './roadsum.ts';
 import { fightHistory, rulesDid, whyHurt } from './fightsum.ts';
 import type { BossDid } from './fightsum.ts';
 import { BestRound, DamageRow, MateDeed, OwnDeeds, Why } from './fightresult.tsx';
@@ -373,12 +373,13 @@ function Result({ battle, round, boss, from, saves }: { battle: RoadBattle; roun
 const did = ({ hit, times, hurt, heal, text }: Deed): ReactNode => (
   <>{hit ? <b className="pos">+{big(hit)}</b> : null}{times ? <b className="times">×{inShort(times)}</b> : null}{hurt ? <b className={hurt > 0 ? 'neg' : 'pos'}>{hurt > 0 ? `−${big(hurt)}` : `blocks ${big(-hurt)}`}</b> : null}{heal ? <b className="pos">+{heal} life</b> : null}{text ? <b>{text}</b> : null}</>
 );
-/** One line for each of them; what the boss itself did to your blow comes last. */
+/** One line for each of them, as they count: first the boss's own missed bid, which is multiplied like the rest (D-202); its armour, its guests and its fury come last. */
 function Deeds({ deeds, own, boss }: { deeds: readonly Deed[]; own: readonly BossDid[]; boss: Boss }) {
   return (
     <>
+      <OwnDeeds own={slipsOf(own)} boss={boss} />
       {deeds.map((d, i) => <li key={`${d.id} ${i}`} className={keepsake(d.id).kind} title={say(keepsake(d.id).name)}><span className="tile"><Thing id={d.id} label={say(keepsake(d.id).name)} /></span>{did(d)}</li>)}
-      <OwnDeeds own={own} boss={boss} />
+      <OwnDeeds own={restOf(own)} boss={boss} />
     </>
   );
 }
@@ -388,7 +389,7 @@ export function blowOf(battle: RoadBattle, boss: Boss, from: number): RoundBlow 
   const { base = 0, mate } = battle.blows.at(-1)!;
   return {
     base, ...(boss.mate ? { word: 'Half of your points' } : {}),
-    parts: [...(mate ? [{ name: `Half of ${boss.mate}'s`, hit: mate, seat: MATE_ID }] : []), ...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(own, boss)], total: toBoss, hurt: toYou,
+    parts: [...(mate ? [{ name: `Half of ${boss.mate}'s`, hit: mate, seat: MATE_ID }] : []), ...bossParts(slipsOf(own), boss), ...deeds.map((d) => ({ ...d, name: say(keepsake(d.id).name) })), ...bossParts(restOf(own), boss)], total: toBoss, hurt: toYou,
   };
 }
 const Did = ({ battle, boss, from }: { battle: RoadBattle; boss: Boss; from: number }) => { const { deeds, own } = lastRound(battle, boss, from); return <><MateDeed boss={boss} hit={battle.blows.at(-1)!.mate} /><Deeds deeds={deeds} own={own} boss={boss} /></>; };

@@ -248,6 +248,18 @@ It is gone: the Road took its place (D-157), see §9. Its numbers are in the his
 | everything found: whole road | 73 | 49 | 37 | 30 |
 | points of a run, on average | 1,430 | 2,730 | 3,900 | 6,450 |
 
+**With the boss's own missed bid multiplied** (D-202, 30 Dec 2026; the wise bot, 300 runs each, the same seeds before and after):
+
+| Road | bosses before | after | whole road before | after |
+|---|---|---|---|---|
+| Easy | 5.3 | 5.4 | 70 % | 71 % |
+| Medium | 7.4 | 7.5 | 51 % | 52 % |
+| Hard | 8.3 | 8.3 | 29 % | 29 % |
+| Challenge | 9.2 | 9.2 | 15 % | 16 % |
+| **Endless**, everything found (200) | 12.6 | 13.1 |  |  |
+
+A tenth of a boss more at most on the four roads, half a boss on the endless one. So no life was changed. **Not measured:** the other bots, and people who choose their bag around it.
+
 **Stars** (D-180; 200 runs each, the wise one, nothing found yet). Whoever comes to the end has more points than anybody who doesn't, on every road, so the second star says "to the end" and the third "well":
 
 | | Easy | Medium | Hard | Challenge |

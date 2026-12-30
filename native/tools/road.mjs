@@ -49,11 +49,13 @@ export function* roadLines({ describe, hash, moveCode }, runs = 100) {
     let proof = nothingYet();
     const past = { stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [] };
     const words = ['R', n, seed];
+    // Now and then somebody, on the easy road and with a full bag, wants nothing that protects them.
+    const bare = (id) => n % 15 !== 5 || keepsake(id).kind !== 'shield';
     // Every third player begins with a full bag, or most of the road would never be seen.
     if (n % 3 !== 0) {
       const kit = [];
       const many = n % 3 === 1 ? 8 : 20;
-      while (kit.length < many) { const id = any(KEEPSAKE_IDS); if (kit.filter((k) => k === id).length < mostOf(id, level)) kit.push(id); }
+      while (kit.length < many) { const id = any(KEEPSAKE_IDS); if (bare(id) && kit.filter((k) => k === id).length < mostOf(id, level)) kit.push(id); }
       saved.run = { ...saved.run, kit, life: 150 + 40 * kit.filter((k) => k === 'heart').length };
       words.push(`+${kit.join(',')}`);
     } else words.push('+');
@@ -64,7 +66,8 @@ export function* roadLines({ describe, hash, moveCode }, runs = 100) {
       if (from && saved.run.bosses >= from + 4) { saved = giveUp(saved); words.push('.', hash(text(saved))); break; }
       while (choosing(saved.run)) {
         const offer = offerOf(saved.run);
-        const what = dice() < 0.1 ? 'rest' : any(offer);
+        const liked = offer.filter(bare);
+        const what = dice() < 0.1 || !liked.length ? 'rest' : any(liked);
         words.push(hash(offer.join()), what);
         saved = { ...saved, run: choose(saved.run, what) };
       }

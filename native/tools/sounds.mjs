@@ -73,7 +73,7 @@ const { sounds, music } = await inWebApp(async ({ RATE, MUSIC, look, only }) => 
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }
   for (const name of look ? [] : synth.HIT_SOUNDS) {
-    const ctx = new OfflineAudioContext(1, 0.6 * RATE, RATE);
+    const ctx = new OfflineAudioContext(1, 1.1 * RATE, RATE);
     synth.hitNotes({ ctx, out: ctx.destination }, name);
     sounds.push(packed(name, mono(await ctx.startRendering())));
   }

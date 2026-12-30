@@ -23,11 +23,11 @@ public static class FightWords {
         int you = Math.Max(0, r.Delta[Seat(players, Battle.You)]), theirs = boss.Mate is null ? 0 : Math.Max(0, r.Delta[Seat(players, mate)]) / 2;
         var parts = new List<Gain>();
         if (theirs > 0) parts.Add(new(theirs, 0, null, $"+{theirs}", $"Half of {boss.Mate}'s", Seat: mate));
-        void Own(long hit, string what) { if (hit != 0) parts.Add(new(hit, 0, null, hit > 0 ? $"+{hit}" : $"−{-hit}", what)); }
-        Own(Whole(now.Slip), boss.Mate is null ? "Its own missed bid" : "Their missed bid");
-        Own(-now.Bounced, "Bounced off");
+        void Own(long hit, string what, string? sound = null) { if (hit != 0) parts.Add(new(hit, 0, null, hit > 0 ? $"+{hit}" : $"−{-hit}", what, Sound: sound)); }
+        Own(Whole(now.Slip), boss.Mate is null ? "Its own missed bid" : "Their missed bid", "slip");
+        Own(-now.Bounced, "Bounced off", "bounce");
         Own(now.Shamed, "Bids the others missed");
-        if (now.ToBoss > 0 && Fierce(boss, blows.Take(blows.Count - 1), now.Round)) parts.Add(new(0, 1.5, null, "×1.5", "Fury"));
+        if (now.ToBoss > 0 && Fierce(boss, blows.Take(blows.Count - 1), now.Round)) parts.Add(new(0, 1.5, null, "×1.5", "Fury", Sound: "fury"));
         return new(boss.Mate is null ? you : you / 2, [.. parts], now.ToBoss, now.ToYou, boss.Mate is null ? null : "Half of your points");
     }
 

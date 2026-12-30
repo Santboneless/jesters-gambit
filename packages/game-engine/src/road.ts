@@ -518,8 +518,8 @@ type Moment = {
   small: number; jesters: number; sorcerers: number; first: boolean; last: boolean; crown: boolean;
   /** All bids together are as many as the tricks. */
   even: boolean;
-  /** What the round is worth to you by the card game, and what the boss's side makes and loses. */
-  yours: number; doubled: boolean; gain: number; loss: number;
+  /** What the round is worth to you by the card game, and what the boss's side makes and loses. `guests`: what those at its table cost it. */
+  yours: number; doubled: boolean; gain: number; loss: number; guests?: number;
   /** Two against two: what your partner scores or loses, already halved. `yours` is halved then, too, and `part` says so: 0.5. */
   mate?: number; part?: number;
   /** Under chaos you play for somebody else's bid: too few tricks cost them their points, not you. */
@@ -531,7 +531,7 @@ type Moment = {
   past: number; missed: number;
   beaten: number;
 };
-type Outcome = { /** By the card game alone. */ base: number; hit: number; hurt: number; heal: number; own: number; kept: boolean; /** Off by one, with a Steady Hand: neither kept nor missed. */ near: boolean; deeds: Deed[] };
+type Outcome = { /** By the card game alone. */ base: number; hit: number; hurt: number; heal: number; own: number; /** All that multiplied the blow, as one factor. */ times: number; kept: boolean; /** Off by one, with a Steady Hand: neither kept nor missed. */ near: boolean; deeds: Deed[] };
 
 /** One round with everything you carry. `own`: the part of `hurt` that is your own missed bid. */
 export function roadRound(kit: Kit, m: Moment): Outcome {
@@ -601,6 +601,8 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   if (dry) { ward('umbrella', hurt); own = 0; }
   strike('hedgehog', hurt / 3);
   if (has('shadow') && most > 0) { hit += most; deeds.push({ id: 'shadow', hit: most }); }
+  // Its own missed bid is part of the blow (D-202): multiplied with the rest.
+  hit += m.loss;
   // Everything is added up: now it is multiplied (D-176).
   const grow = (id: KeepsakeId, by: number) => { if (has(id) && by > 1 && hit > 0) { times *= by; deeds.push({ id, times: by }); } };
   if (kept) {
@@ -619,11 +621,11 @@ export function roadRound(kit: Kit, m: Moment): Outcome {
   if (brittle > 0) deeds.push({ id: 'glass', hurt: Math.round(brittle) });
   hit = Math.min(HUGE, times > 1 ? Math.round(hit * times) : hit);
   if (has('leech') && hit > 0) mend('leech', Math.min(W.sip, Math.round(hit * W.leech)));
-  // What it does to itself, and what is eaten away, is not your blow.
+  // What is a share of its life is not multiplied: with a full bag any boss would fall at once.
   const eaten = Math.round(m.bossMax * W.worm * n('worm'));
   if (eaten > 0) deeds.push({ id: 'worm', hit: eaten });
-  hit += m.loss + eaten;
-  return { base, hit, hurt, heal, own, kept, near, deeds };
+  hit += eaten + (m.guests ?? 0);
+  return { base, hit, hurt, heal, own, times, kept, near, deeds };
 }
 
 /** What you played to this trick: one card, or two with stacked decks. */
@@ -657,12 +659,12 @@ export function roadBattle(boss: Boss, start: RoadStart, kit: Kit, rounds: reado
       jesters: played.filter((c) => c.kind === 'jester').length, sorcerers: played.filter((c) => c.kind === 'wizard').length,
       first: tricks[0]?.winner === YOU_ID, last: tricks.at(-1)?.winner === YOU_ID, even: Object.values(r.bids).reduce((a, n) => a + n, 0) === tricks.length,
       yours: (r.scoreDelta[YOU_ID] ?? 0) * part, ...(boss.mate ? { part, mate: (r.scoreDelta[MATE_ID] ?? 0) * part } : {}), doubled: r.wild === 'doublePoints', passed: !!r.handFrom,
-      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss: loss + shamed,
+      gain: sides.reduce((a, d) => a + Math.max(0, d), 0) * share * (boss.might ?? 1), loss, guests: shamed,
       stomp, factor, life: b.you, max: max.you, bossMax: max.boss, beads: b.beads, past: i - turned, missed, beaten: start.beaten,
     });
-    // Stone stops your blows, not what he does to himself, and not what is eaten away.
+    // Stone stops your blows, not what he does to himself (with all that has multiplied it), and not what is eaten away.
     const eaten = o.deeds.find((d) => d.id === 'worm')?.hit ?? 0;
-    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - loss - shamed - eaten));
+    const bounced = Math.min(boss.armour ?? 0, Math.max(0, o.hit - Math.round(loss * o.times) - shamed - eaten));
     const before = { you: b.you, boss: b.boss, beads: b.beads, missed, burnt: b.burnt, risen: b.risen, ashes: b.ashes };
     const toBoss = Math.min(HUGE, Math.round((o.hit - bounced) * factor));
     const toYou = Math.round(o.hurt * factor);
