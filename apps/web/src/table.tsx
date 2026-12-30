@@ -837,7 +837,7 @@ function BidMeter({ view }: { view: PlayerView }) {
   const all = bids.length === view.players.length;
   const verdict = bids.length === 0 ? 'no bids' : diff === 0 ? 'even' : diff < 0 ? `${-diff} under` : `${diff} over`;
   const kind = bids.length === 0 ? 'none' : diff === 0 ? 'even' : diff < 0 ? 'under' : 'over';
-  const title = pairs ? `${sum} tricks bid, and there are ${most}` : `${sum} tricks bid for ${most} ${most === 1 ? 'card' : 'cards'} each` +
+  const title = (pairs ? `${sum} tricks bid, and there are ${most}` : `${sum} tricks bid for ${most} ${most === 1 ? 'card' : 'cards'} each`) +
     (all ? '' : ` (${view.players.length - bids.length} still to bid)`);
   return (
     <span className={`bid-meter ${kind} ${all ? '' : 'partial'} ${most === view.round ? '' : 'other-size'}`} title={title} role="img" aria-label={`Bids ${sum}, ${pairs ? 'tricks' : 'cards'} ${most}, ${verdict}${all ? '' : ' so far'}`}>

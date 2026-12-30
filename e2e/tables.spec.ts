@@ -130,3 +130,13 @@ test('a window made upright and small: the words leave the cards on the table fr
   }).toBeLessThanOrEqual(0);
   await page.context().close();
 });
+
+test('stacked decks: the meter of the bids says how many still have to bid', async ({ browser }) => {
+  const page = await open(browser, { width: 1366, height: 768 }, false);
+  for (const stacked of [false, true]) {
+    const s = newGame(4, { firstDealer: 3, modifiers: { stacked } });
+    await show(page, s);
+    await expect(page.locator('.bid-meter')).toHaveAttribute('title', / \(4 still to bid\)$/);
+  }
+  await page.context().close();
+});
