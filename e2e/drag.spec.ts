@@ -523,6 +523,28 @@ test('a lesson: once the Jester points at a card, no other one comes along', asy
   expect(others).toBeGreaterThan(0);
 });
 
+test('the lesson of the Road is a table in a dialog: there, too, the card is pulled as soon as it is up to you', async ({ browser }) => {
+  const page = await profile(browser);
+  await installSpeed(page, SKIP);
+  await page.goto(`${server.url}/#online`);
+  await page.getByRole('button', { name: 'How to play' }).click();
+  await page.getByRole('button', { name: 'Play: The Road' }).click();
+  const lesson = page.getByRole('dialog', { name: /^Lesson:/ });
+  await lesson.locator('.offer.press-me[data-id="horn"]').click(); // once he asks for it
+  await lesson.locator('.power.press-me').click();
+  await page.locator('.modal.ask [data-player="boss"]').click();
+  await expect(lesson.locator('.coach-say')).toContainText('say 3');
+  await lesson.locator('.bid[data-n="3"]').click();
+  for (let i = 0; i < 3; i++) {
+    const id = (await lesson.locator('.hand .cardbtn.pointed.legal').getAttribute('data-id'))!;
+    await pull(page, mouse(page), id);
+    await expect(lit(page)).toHaveCount(1);
+    await page.mouse.up();
+    await expect(lesson.locator(`.hand [data-id="${id}"]`)).toHaveCount(0);
+    await expect(page.locator('.drag-air')).toHaveCount(0);
+  }
+});
+
 test('an example that plays by itself is only there to look at', async ({ browser }) => {
   const page = await profile(browser);
   await page.goto(`${server.url}/#online`);
