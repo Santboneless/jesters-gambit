@@ -51,7 +51,7 @@
   {"id":"run","group":"road","name":"Just one more","how":"Beat 3 bosses on one Road."},
   {"id":"road","group":"road","name":"No time to sit down","how":"Beat nine bosses on one Road."},
   {"id":"walked","group":"road","name":"Are we there yet?","how":"Walk a Road to its end, past the last boss."},
-  {"id":"fifteen","group":"road","name":"All of them","how":"Walk the longest Road to its end: all fifteen bosses, on Challenge."},
+  {"id":"fifteen","group":"road","name":"All of them","how":"Walk the longest Road to its end: fifteen bosses, on Challenge."},
   {"id":"endless","group":"road","name":"Further than the map","how":"Beat 20 bosses on the endless road."},
   {"id":"laurels","group":"road","name":"Worth the walk","how":"End a Road with three stars."},
   {"id":"norest","group":"road","name":"Sleep is for later","how":"Walk a Road to its end without a single rest."},

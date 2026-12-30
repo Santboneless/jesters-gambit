@@ -26,7 +26,7 @@ const ABOUT: Record<RoadLevel, string> = {
   easy: 'A walk. The bosses make more mistakes, and never hit harder than usual.',
   medium: 'The way it is meant to be. Towards the end the bosses hit a little harder.',
   hard: 'A long way. The bosses remember every card, and the last ones hit hard: you will need more life.',
-  challenge: 'All fifteen bosses at their very best, and the whole table helps them. Stack what you find.',
+  challenge: 'Fifteen bosses at their very best, and the whole table helps them. Stack what you find.',
   endless: 'No end. Every boss is stronger than the one before, and you can carry as much of a kind as you like. How far do you get?',
 };
 
