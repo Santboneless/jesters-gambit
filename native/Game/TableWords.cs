@@ -181,9 +181,9 @@ public sealed partial class Table {
             app.Speaker(new(rules.X - 56, 26, 44, 40));
             if (tutor is null && ui.Button("scores", cup, "", inside: (b, c) => d.Put("icon/cup", Box.Mid(b.Cx, b.Cy, 24, 24), 1, c))) then = () => Open(Menu.Scores);
         }
-        float room = tutor is null ? cup.X - 12 : tutor is Watch ? d.W - 38 - Watch.Tools : cup.R, teams = g.InTeams ? Teams(room) : room;
+        float room = tutor is null ? cup.X - 12 : tutor is Watch ? d.W - 38 - Watch.Tools : cup.R, teams = Teamed ? Teams(room) : room;
         Point(tutor?.Shows("teams") == true, new(teams, 30, room - teams, 32));
-        if (g.InTeams) Parts.Add(("teams", new(teams, 27, room - teams, 38)));
+        if (Teamed) Parts.Add(("teams", new(teams, 27, room - teams, 38)));
         // The special rules in play, as many as there is room for; the last chip then holds the rest.
         float end = teams - 8;
         Badge[] all = [.. fight?.Badges ?? deal?.Badges ?? [], .. Words.Badges(v)];
@@ -309,9 +309,10 @@ public sealed partial class Table {
         var last = g.History[^1];
         bool over = Over;
         if (road is { Betting: true }) { Bet(); return; }
+        if (fight is not null) { FightSummary(last); return; }
         var mine = BidVerdict(last);
-        string head = mine is { } m ? m.Title : over ? fight is null ? "Game over" : fight.Won ? road is { Ended: true } ? "The end of the Road!" : "Victory!" : "Defeated" : $"Round {g.Round} complete";
-        string sub = mine is { } q ? q.Sub : !over ? "Scores are in" : fight is not null ? $"{fight.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Tossed ? ", by the coin" : "")}" : Winner() + (g.Duel is null ? "" : ", after a coin toss");
+        string head = mine is { } m ? m.Title : over ? "Game over" : $"Round {g.Round} complete";
+        string sub = mine is { } q ? q.Sub : !over ? "Scores are in" : Winner() + (g.Duel is null ? "" : ", after a coin toss");
         // The rows, best first, and their columns.
         int[] order = [.. Enumerable.Range(0, g.Seats).OrderByDescending(s => last.Totals[s]).ThenByDescending(s => s == g.Winner)];
         var cols = new List<(string Head, Func<int, (string Text, Color C, string? Small)> Cell)> { ("Player", s => (NameOf(s), Ink, null)) };
@@ -336,13 +337,11 @@ public sealed partial class Table {
         }
         float[] wide = [.. cols.Select(c => 26 + Math.Max(d.Width(c.Head, 20), order.Max(s => { var (t, _, small) = c.Cell(s); return Math.Max(d.Width(t, 20), small is null ? 0 : d.Width(small, 14)); })))];
         if (last.Wild is { } wild) notes.Add($"The Jester's wheel: {Words.Wheel(wild).Name}.{(wild == Wild.DoublePoints ? " All points counted twice." : "")}");
-        float hit = road is not null ? RoadResult(null, 0, 0, 0) : fight is null ? 0 : 38, stars = road is null && over && fight is { Won: true } ? 44 : 0, w = Math.Max(road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, wide.Sum() + 80); // (room for three buttons side by side)
-        float top = fight is null ? 78 : 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
+        float w = Math.Max(780, wide.Sum() + 80); // (room for three buttons side by side)
+        float top = 78, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
         // Everything but the rows; those of a big table move together, so that the buttons below them stay in the window.
-        float rest = 116 + 14 + 35 + notes.Count * 24 + hit + stars + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } && Rated is null ? 100 : 66) + 24;
+        float rest = 116 + 14 + 35 + notes.Count * 24 + (over ? deal?.EndRoom ?? 0 : 0) + (tutor is { Own: false } ? 0 : over && net is { Hosts: false } && Rated is null ? 100 : 66) + 24;
         rest += Extras(w - 60, bottom - top - 6 - rest - (last.Chaos is null ? 27 : 35) * order.Length); // (after chaos every row has two lines)
-        // At the end of a fight on the Road there may be more to say than there is room for: then who had how many points can be read on the plates.
-        if (road is not null && over && (bottom - top - 6 - rest) / order.Length < (last.Chaos is null ? 23 : 30)) { order = []; rest -= 35; }
         float row = Math.Min(last.Chaos is null ? g.Seats > 8 ? 28 : 33 : 40, (bottom - top - 6 - rest) / Math.Max(1, order.Length)), h = rest + order.Length * row;
         float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - ResultsAt) / 220, 0, 1);
@@ -354,7 +353,7 @@ public sealed partial class Table {
         float rw = Math.Max(d.Width(head, 36), d.Width(sub, 20)) + 80;
         var ribbon = new Box(b.Cx - rw / 2, b.Y + 20, rw, 94);
         Ribbon = ribbon;
-        d.Sign(ribbon, over && fight is not null ? fight.Won ? "#2f6b2f" : Crimson : mine is { Made: true } ? "#2f6b2f" : Wood);
+        d.Sign(ribbon, mine is { Made: true } ? "#2f6b2f" : Wood);
         if (mine is { Made: true } && partied != g.Round && now - ResultsAt > 160) { partied = g.Round; app.Particles.Party(ribbon); }
         d.Text(head, b.Cx, ribbon.Y + 36, 36, Cream, .5f);
         d.Text(sub, b.Cx, ribbon.Y + 68, 20, "#f7dc8c", .5f);
@@ -379,8 +378,6 @@ public sealed partial class Table {
         }
         y += 8;
         foreach (var n in notes) { d.Text(n, b.Cx, y + 10, 18, Muted, .5f); y += 24; }
-        if (road is not null) { RoadResult(d, b.Cx, y, w - 60); y += hit; } else if (fight is not null) { fight.Damage(d, b.Cx, y + 16); y += hit; }
-        if (stars > 0) { app.Stars(b.Cx, y + 18, fight!.Stars, 34, now - ResultsAt - 500); y += stars; }
         y = Extras(b.Cx, y, w - 60);
         var f = new Flow { GapX = 12 };
         if (tutor is not null) {
@@ -388,15 +385,14 @@ public sealed partial class Table {
             Press(f, "finish", "Finish the tutorial", tutor.Finish, Desktop.Look.Gold);
             Press(f, "retry", "Try it again", again);
         } else if (net is not null) Next(f);
-        else if (road is not null) RoadNext(f, over);
-        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(Dealt()), Desktop.Look.Gold);
         else if (deal is not null) deal.Ends(f, (text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w));
-        else if (fight is null) {
+        else {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
             Press(f, "sheet", "All rounds", () => Open(Menu.Scores));
             Press(f, "settings", "Change settings", () => app.Go(new FreePlay(app)));
             Press(f, "home", "Main menu", app.Home);
-        } else fight.Ends(app, (id, label, go, gold) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood), again);
+        }
         f.Draw(b.Cx, y + 10, w - 60);
     }
     string Winner() => g.WinningTeam is { } t ? $"Team {Words.Teams[t].Name} ({string.Join(" & ", g.Players.Where((_, s) => g.TeamOf(s) == t).Select(p => p.Name))}) wins with {g.TeamScores![t]} points" : $"{(g.Winner == me ? "You win" : $"{NameOf(g.Winner!.Value)} wins")} with {g.Scores[g.Winner!.Value]} points";
@@ -472,7 +468,7 @@ public sealed partial class Table {
                 if (ui.Pressed(Cmd.Settings)) then = () => Set();
                 break;
             }
-            case Menu.Scores: Sheet(close); break;
+            case Menu.Scores: if (fight is null) Sheet(close); else FightSheet(close); break;
             case Menu.Keys: app.KeyList(MayAgain ? restart : null, close, tutor is not null, () => Set(true)); break;
             case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Cmd.Again, again, close); break;
             case Menu.Again: app.Ask(road is not null ? "Start the Road over?" : deal is not null ? "Start this deal again?" : fight is null ? "Start a new game?" : "Restart this battle?", road is not null ? road.Ending : deal is not null ? DailyDeal.AgainText : fight is null ? "Same players and the same rules, freshly shuffled. This game's scores are lost." : $"You start again from round 1 against {fight.Boss.Name}, with full life and fresh cards. It doesn't count as a loss.", restart, Cmd.Again, again, close); break;

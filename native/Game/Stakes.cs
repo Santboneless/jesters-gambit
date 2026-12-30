@@ -20,7 +20,7 @@ public sealed partial class Table {
     /// <summary>A plate is a line higher only while there is something to read in it (D-175), and as high as everywhere else again after that.</summary>
     const float Line = 22;
     float[] grown = [];
-    bool Marked(int s) => g.InTeams || v.OthersHidden[s].Count > 0 || v.MySideBet?.Target == s || (g.OriginalBids[s] is { } first && g.Bids[s] != first) || g.HandFrom is not null;
+    bool Marked(int s) => Teamed || v.OthersHidden[s].Count > 0 || v.MySideBet?.Target == s || (g.OriginalBids[s] is { } first && g.Bids[s] != first) || g.HandFrom is not null;
     void Grow(double ms) {
         bool fresh = grown.Length != g.Seats;
         if (fresh) grown = new float[g.Seats];
@@ -32,7 +32,8 @@ public sealed partial class Table {
     Box PlateOf(int s) {
         var p = l.Places[Order(s)];
         float tall = (g.Seats > 6 ? 54 : 61) + grown[s], y = l.Arena.Y + p.Y - tall / 2;
-        return new(l.Arena.X + p.X - l.PlateW / 2, Math.Max(y, l.Arena.Y + 2), l.PlateW, tall); // never up into the life bars
+        float wide = s == me ? l.PlateW : l.Others;
+        return new(l.Arena.X + p.X - wide / 2, Math.Max(y, l.Arena.Y + 2), wide, tall); // never up into the life bars
     }
 
     void Stakes() {
@@ -102,6 +103,10 @@ public sealed partial class Table {
     /// <summary>What the sign over a round's results says: did your bid come true? Null where that has no simple answer.</summary>
     (bool Made, string Title, string Sub)? BidVerdict(RoundResult r) {
         if (g.Phase != Phase.RoundOver || Over) return null;
+        return Bid(r);
+    }
+    /// <summary>The same, whenever it was. In a fight with what it was worth, because no table says it there.</summary>
+    (bool Made, string Title, string Sub) Bid(RoundResult r) {
         if (r.Chaos is { } chaos) {
             // Your bid was in somebody else's hands, and you played for theirs.
             static string Points(int n) => n > 0 ? $"+{n}" : n < 0 ? $"−{-n}" : "0";
@@ -109,7 +114,7 @@ public sealed partial class Table {
             return (own > 0 && hand > 0, $"{Points(r.Delta[me])} points", $"Your bid {Points(own)}, the hand you played {Points(hand)}");
         }
         int bid = r.Bids[me], won = r.Won[me];
-        return (won == bid, won == bid ? "Bid made!" : $"Missed by {Math.Abs(won - bid)}", $"You bid {bid} and won {(won == 0 ? "none" : won)}");
+        return (won == bid, won == bid ? "Bid made!" : $"Missed by {Math.Abs(won - bid)}", $"You bid {bid} and won {(won == 0 ? "none" : won)}{(fight is null ? "" : $": {Words.Signed(r.Delta[me])} points")}");
     }
     int partied = -1;
 }

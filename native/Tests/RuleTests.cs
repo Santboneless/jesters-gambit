@@ -103,13 +103,26 @@ static class RuleTests {
                 That(battle.BossLife == boss.Life.Boss && battle.Won is null && boss.Lines["greet"].Length > 0, boss.Name);
             }
         }),
+        ("Nerine has stacked decks in the story and her lullaby on the Road, in every theme", () => {
+            var (here, there) = (Bosses.ById("siren"), Bosses.OnRoad("siren"));
+            That(here.Mods == Mods.Stacked && !here.Lulls && there.Mods == 0 && there.Lulls, "her rules");
+            foreach (var look in (string[])["medieval", "clockwork"]) {
+                That(here.Dress(look).Twists[0].Title == "Stacked decks" && there.Dress(look).Twists[0].Title != "Stacked decks", look);
+                That(here.Dress(look).Strategy != there.Dress(look).Strategy, look);
+            }
+        }),
+        ("Dax plays two against two, King Ralf's table has seven seats", () => {
+            That(string.Join(" ", Battle.Players(Bosses.ById("demon"), "Ana").Select(p => p.Id)) == "you boss mate head2", "Dax's table");
+            That(string.Join(" ", Battle.Players(Bosses.ById("king"), "Ana").Select(p => p.Id)) == "you guest1 guest2 guest3 boss guest4 guest5", "the banquet");
+            That(Bosses.ById("demon").Dress("clockwork").Mate is { } c && c != Bosses.ById("demon").Mate, "the partner has no costume");
+        }),
         ("another theme gives the bosses other names and words, and nothing else", () => {
             foreach (var b in Bosses.All) {
                 var hard = b.At(Difficulty.Hard);
                 var c = hard.Dress("clockwork");
                 That(c.Name != b.Name && c.Lines.Keys.Order().SequenceEqual(b.Lines.Keys.Order()), $"{b.Id} has no costume");
                 That(c.Heads.Length == b.Heads.Length && c.Bystanders.Length == b.Bystanders.Length && c.Twists.Select(t => t.Modifier).SequenceEqual(b.Twists.Select(t => t.Modifier)), $"{b.Id}: other seats or rules");
-                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Lines = b.Lines, Rise = b.Rise, She = b.She } == hard, $"{b.Id} plays differently");
+                That(c with { Name = b.Name, Title = b.Title, Strategy = b.Strategy, Twists = b.Twists, Heads = b.Heads, HeadTag = b.HeadTag, Bystanders = b.Bystanders, Mate = b.Mate, Lines = b.Lines, Rise = b.Rise, She = b.She, Slept = b.Slept } == hard, $"{b.Id} plays differently");
                 That(c.Dress("medieval") == hard && b.Dress("no such theme") == b, $"{b.Id} does not come back");
             }
         }),

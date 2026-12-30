@@ -1,7 +1,7 @@
 // The Road (D-157, D-162) for parity.mjs: whole runs of the browser version on all five roads, with a player who takes any
 // keepsake and uses it whenever it can be used. Tests/RoadTests.cs plays them again in C#, works out every bot's move, every
 // offer, every blow and what is saved by itself, and has to get the same everywhere.
-import { DIFFICULTIES, KEEPSAKE_IDS, ROAD_BOSSES, BOSSES, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
+import { DIFFICULTIES, KEEPSAKE_IDS, ROAD_FOLK, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
 import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
 
 const YOU = 'you';
@@ -119,9 +119,9 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     yield ['O', seed, i, kit.join() || '-', hash(places.map((k) => { const id = roadBossId(seed, level, k); const b = roadBoss(id, k, kit, level); return `${id}/${b.life.you}/${b.life.boss}/${b.might ?? 1}/${roadOffer(seed, k, kit, level, open).join()}`; }).join())].join(' ');
   }
   // Every boss with its first cards, whether or not it was met in a run.
-  for (const b of [...BOSSES, ...ROAD_BOSSES]) for (const kit of [[], ['chair', 'crown']]) {
-    const boss = roadBoss(b.id, 2, kit, 'medium');
-    yield ['P', b.id, kit.join() || '-', hash(describe(createRoadFight(boss, battlePlayers(boss, 'Ana'), 77, kit), null))].join(' ');
+  for (const id of ROAD_FOLK) for (const kit of [[], ['chair', 'crown']]) {
+    const boss = roadBoss(id, 2, kit, 'medium');
+    yield ['P', id, kit.join() || '-', hash(describe(createRoadFight(boss, battlePlayers(boss, 'Ana'), 77, kit), null))].join(' ');
   }
 
   // Saved texts, whole and damaged, and those of the time before there were four roads.

@@ -110,6 +110,14 @@ bubble comes out beside that seat (on phones: below the face). Both bars empty t
 number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
+**Only damage and your own score count** (D-194; `fightsum.ts` has the numbers and words, `fightresult.tsx` and `fight.css` what you see, `GameTable`'s `fight` switches it on, for the story and the Road alike; in C#
+`FightWords.cs` and `FightPages.cs`). The *plates* of the others have a name, bid, tricks, turn, dealer and markers, but no shield and no "+30"; they are narrower by that (`shield` in `useSeating`), and the cards are bigger for it. Your own plate
+keeps its shield. The boss's tag stands beside its bid. *After a round:* the ribbon with your bid, your tricks and your points; two big numbers, what the boss lost and what you lost; one line that says why it
+hurt you ("Grik kept a bid of 3: 50 points against you."); and what came to your blow, one item each, with the same words as on the table before. *At the end:* the stars, what is left, your best blow, the bids you
+kept, then the last round. *The scoreboard* (S) is the history of the fight: from the first lives every row leads to the lives after it, and a test adds it up. With a partner (Dax) both count by halves, and it says so wherever a number is a half;
+the plates have a stripe in the colour of their life bar, and PARTNER or WITH DAX. Where the boss doesn't sit below its face (a partner sits there, or there are seven at the table) it speaks from its life bar (`boss-aside`).
+Pictures of any boss at any moment, with what is covered or cut: `node tools/look/fights.mts <folder> bosses=king,demon moments=full,both`.
+
 **Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Sorcerer** (D-075):
 purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
 one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own. With reduced
@@ -339,7 +347,7 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
 2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
    from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). What the boss does to
-   the blow himself (his missed bid, his stone, his fury) comes last, from his face.
+   the blow himself (his missed bid, his stone, his guests, his fury) comes last, from his face. In the story too (D-194); half of your partner's points fly there from their plate.
 3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
 4. **Then the results**, the end of the fight, its music, or the coin.
 

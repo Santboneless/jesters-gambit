@@ -438,6 +438,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       disabled={disabled ?? false}
       record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       fight={{
+        aside: !!boss.mate || game.players.length > 6,
         tags: Object.fromEntries(game.players.flatMap((p) => { const tag = tagOf(boss, p.id); return tag ? [[p.id, tag]] : []; })),
         sheet: battle.blows.length ? <FightSheet boss={boss} rounds={fightHistory(battle, game.history, start)} from={start} max={battle.max.boss} /> : null,
       }}

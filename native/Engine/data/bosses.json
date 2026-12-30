@@ -16,6 +16,7 @@
    "you": 270,
    "boss": 150
   },
+  "road": 150,
   "lifeAt": {
    "easy": {
     "you": 300,
@@ -66,6 +67,221 @@
   }
  },
  {
+  "id": "golem",
+  "name": "Old Clod",
+  "title": "the Golem",
+  "card": 15,
+  "strategy": "Slow and honest, but small blows do nothing to him. Bid high, keep it, and hit him with everything at once.",
+  "twists": [
+   {
+    "title": "Stone skin",
+    "text": "In every round the first 6 of your damage bounce off him. What a missed bid costs him, he feels."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Troll Tor",
+   "Gnome Gus"
+  ],
+  "life": {
+   "you": 260,
+   "boss": 110
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 290,
+    "boss": 95
+   },
+   "hard": {
+    "you": 200,
+    "boss": 120
+   },
+   "challenge": {
+    "you": 190,
+    "boss": 120
+   }
+  },
+  "rounds": 10,
+  "options": {},
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "budget": 60
+  },
+  "armour": 6,
+  "lines": {
+   "greet": [
+    "Hm. Guest.",
+    "You sit. I… already sit."
+   ],
+   "hit": [
+    "Heavy.",
+    "Good. Stone."
+   ],
+   "miss": [
+    "…Crumb.",
+    "Something fell off."
+   ],
+   "youMiss": [
+    "Soft.",
+    "You broke. Quick."
+   ],
+   "low": [
+    "Is that… a crack?"
+   ],
+   "win": [
+    "Now you are gravel."
+   ],
+   "lose": [
+    "Good place… for a garden."
+   ]
+  }
+ },
+ {
+  "id": "giant",
+  "name": "Bertram",
+  "title": "the Giant",
+  "card": 22,
+  "strategy": "Where he treads, it hurts. Take the tricks yourself, or let the others have them: anyone but him.",
+  "twists": [
+   {
+    "title": "Big feet",
+    "text": "Every trick he wins costs you 6 life, whatever he bid."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Peasant Pip",
+   "Griffin Greta"
+  ],
+  "life": {
+   "you": 270,
+   "boss": 140
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 290,
+    "boss": 125
+   },
+   "hard": {
+    "you": 220,
+    "boss": 155
+   },
+   "challenge": {
+    "you": 210,
+    "boss": 155
+   }
+  },
+  "rounds": 10,
+  "options": {},
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "nerve": 0.5,
+   "budget": 120
+  },
+  "stomps": 6,
+  "lines": {
+   "greet": [
+    "Oh! Is somebody down there?",
+    "Sorry about your roof."
+   ],
+   "hit": [
+    "Oops. Was that yours?",
+    "STOMP. Hee."
+   ],
+   "miss": [
+    "I stood on my own foot.",
+    "Your cards are so small!"
+   ],
+   "youMiss": [
+    "Did you say something? You are very far away.",
+    "Crunch. Was that important?"
+   ],
+   "low": [
+    "My knees… are a long way up…"
+   ],
+   "win": [
+    "I will put you on my shelf."
+   ],
+   "lose": [
+    "Careful, everybody! I am going to faint!"
+   ]
+  }
+ },
+ {
+  "id": "queen",
+  "name": "Queen Maud",
+  "title": "who is not amused",
+  "card": 11,
+  "strategy": "At her table the colours are followed, so high cards of every colour win more than you are used to. Trumps have to wait their turn.",
+  "twists": [
+   {
+    "title": "Court manners",
+    "text": "If you have the colour that was led, you follow it. No trump instead: only a Sorcerer or a Jester may cut in."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "King Ralf",
+   "Sir Kay"
+  ],
+  "life": {
+   "you": 230,
+   "boss": 145
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 250,
+    "boss": 130
+   },
+   "hard": {
+    "you": 190,
+    "boss": 160
+   },
+   "challenge": {
+    "you": 180,
+    "boss": 165
+   }
+  },
+  "rounds": 10,
+  "options": {
+   "mayTrumpInsteadOfFollowing": false
+  },
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 20
+  },
+  "lines": {
+   "greet": [
+    "Elbows off the table. We are about to win.",
+    "You may bid. You may also curtsy."
+   ],
+   "hit": [
+    "Naturally.",
+    "We expected nothing less of ourselves."
+   ],
+   "miss": [
+    "That did not happen. Nobody saw it.",
+    "Somebody will be blamed for this."
+   ],
+   "youMiss": [
+    "How very common.",
+    "We shall pretend not to laugh. Ha."
+   ],
+   "low": [
+    "Guards! …Guards?"
+   ],
+   "win": [
+    "You may go. Backwards, please."
+   ],
+   "lose": [
+    "We wished to retire anyway."
+   ]
+  }
+ },
+ {
   "id": "witch",
   "name": "Wanda",
   "title": "of the Bog",
@@ -87,6 +303,7 @@
    "you": 190,
    "boss": 145
   },
+  "road": 145,
   "lifeAt": {
    "easy": {
     "you": 200,
@@ -139,6 +356,227 @@
   }
  },
  {
+  "id": "hydra",
+  "name": "The Hydra",
+  "title": "three heads, one life",
+  "card": 17,
+  "strategy": "All three opponents are one beast. The heads help each other to their bids and share one life.",
+  "twists": [
+   {
+    "title": "Three heads",
+    "text": "Every head counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three."
+   }
+  ],
+  "heads": [
+   "Left head",
+   "Right head"
+  ],
+  "bystanders": [],
+  "rounds": 10,
+  "life": {
+   "you": 220,
+   "boss": 125
+  },
+  "road": 125,
+  "lifeAt": {
+   "easy": {
+    "you": 210,
+    "boss": 110
+   },
+   "hard": {
+    "you": 200,
+    "boss": 140
+   },
+   "challenge": {
+    "you": 170,
+    "boss": 155
+   }
+  },
+  "options": {},
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "budget": 120
+  },
+  "lines": {
+   "greet": [
+    "We are hungry. I am hungry. Quiet, both of you!",
+    "Which one of us do you want to lose to?"
+   ],
+   "hit": [
+    "We planned that! No, I did!",
+    "Snap! Snap! Snap!"
+   ],
+   "miss": [
+    "That was HIS trick!",
+    "Ow! Which one of us was that?"
+   ],
+   "youMiss": [
+    "Mine! No, mine! No, ours!",
+    "It tastes of wrong bids."
+   ],
+   "low": [
+    "Two heads are… still better than one…"
+   ],
+   "win": [
+    "Burp. Pardon us."
+   ],
+   "lose": [
+    "This is YOUR fault. And yours!"
+   ]
+  }
+ },
+ {
+  "id": "dragon",
+  "name": "Ignara",
+  "title": "the Dragon",
+  "card": 13,
+  "strategy": "She plays to hurt you, even if it costs her. Survive the small rounds and strike when the fire starts.",
+  "twists": [
+   {
+    "title": "Dragonfire",
+    "text": "From round 5 on, every blow counts one and a half times, for both of you."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Griffin Greta",
+   "Troll Tor"
+  ],
+  "rounds": 10,
+  "life": {
+   "you": 260,
+   "boss": 160
+  },
+  "road": 160,
+  "lifeAt": {
+   "easy": {
+    "you": 270,
+    "boss": 130
+   },
+   "hard": {
+    "you": 220,
+    "boss": 190
+   },
+   "challenge": {
+    "you": 220,
+    "boss": 210
+   }
+  },
+  "options": {},
+  "level": "hard",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 60,
+   "cares": {
+    "you": -0.5
+   }
+  },
+  "fierceFrom": 5,
+  "lines": {
+   "greet": [
+    "You smell of courage. And of butter.",
+    "Kneel, or be toast."
+   ],
+   "hit": [
+    "BURN.",
+    "Feel that? That was a small one."
+   ],
+   "miss": [
+    "You scratched a scale. How dare you.",
+    "Grrrrh."
+   ],
+   "youMiss": [
+    "Crispy.",
+    "Your cards are on fire. So are you."
+   ],
+   "low": [
+    "Enough games. NOW I am angry."
+   ],
+   "win": [
+    "Ashes. As usual."
+   ],
+   "lose": [
+    "The hoard… is yours…"
+   ]
+  }
+ },
+ {
+  "id": "kraken",
+  "name": "Little Dot",
+  "title": "the Kraken",
+  "card": 19,
+  "strategy": "Eight arms, and she wants something in every one of them: she often bids one too many. Count the colours, there are five.",
+  "twists": [
+   {
+    "title": "Ink",
+    "text": "There is ink all over the cards: the deck has a fifth colour, Onyx, which is black. It can be trump, like any other."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Siren Sal",
+   "Goblin Grub"
+  ],
+  "life": {
+   "you": 230,
+   "boss": 135
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 245,
+    "boss": 120
+   },
+   "hard": {
+    "you": 200,
+    "boss": 155
+   },
+   "challenge": {
+    "you": 185,
+    "boss": 160
+   }
+  },
+  "rounds": 10,
+  "options": {
+   "extraSuits": [
+    "black"
+   ]
+  },
+  "level": "medium",
+  "bystanderLevel": "medium",
+  "persona": {
+   "nerve": 0.4,
+   "budget": 80
+  },
+  "lines": {
+   "greet": [
+    "Eight arms, one hand of cards. Guess how I feel.",
+    "Come in, the water is horrible."
+   ],
+   "hit": [
+    "Got it! Got it! Got it! Got it!",
+    "And that one, and that one. Thank you."
+   ],
+   "miss": [
+    "Which arm was that?!",
+    "It slipped. Everything down here is wet."
+   ],
+   "youMiss": [
+    "Only two hands? Oh, you poor thing.",
+    "A bit of ink in your eye?"
+   ],
+   "low": [
+    "I can still count on… three of them…"
+   ],
+   "win": [
+    "Down you go. Mind the anchor."
+   ],
+   "lose": [
+    "Pull the plug, then. See if I care."
+   ]
+  }
+ },
+ {
   "id": "crusader",
   "name": "Sir Cole",
   "title": "the Crusader",
@@ -161,6 +599,7 @@
    "you": 270,
    "boss": 115
   },
+  "road": 115,
   "lifeAt": {
    "easy": {
     "you": 280,
@@ -239,6 +678,7 @@
    "you": 220,
    "boss": 125
   },
+  "road": 125,
   "lifeAt": {
    "easy": {
     "you": 240,
@@ -292,76 +732,6 @@
   }
  },
  {
-  "id": "hydra",
-  "name": "The Hydra",
-  "title": "three heads, one life",
-  "card": 17,
-  "strategy": "All three opponents are one beast. The heads help each other to their bids and share one life.",
-  "twists": [
-   {
-    "title": "Three heads",
-    "text": "Every head counts for a third: a third of what it scores hurts you, and a third of what it loses hurts all three."
-   }
-  ],
-  "heads": [
-   "Left head",
-   "Right head"
-  ],
-  "bystanders": [],
-  "rounds": 10,
-  "life": {
-   "you": 220,
-   "boss": 125
-  },
-  "lifeAt": {
-   "easy": {
-    "you": 210,
-    "boss": 110
-   },
-   "hard": {
-    "you": 200,
-    "boss": 140
-   },
-   "challenge": {
-    "you": 170,
-    "boss": 155
-   }
-  },
-  "options": {},
-  "level": "medium",
-  "bystanderLevel": "medium",
-  "persona": {
-   "budget": 120
-  },
-  "lines": {
-   "greet": [
-    "We are hungry. I am hungry. Quiet, both of you!",
-    "Which one of us do you want to lose to?"
-   ],
-   "hit": [
-    "We planned that! No, I did!",
-    "Snap! Snap! Snap!"
-   ],
-   "miss": [
-    "That was HIS trick!",
-    "Ow! Which one of us was that?"
-   ],
-   "youMiss": [
-    "Mine! No, mine! No, ours!",
-    "It tastes of wrong bids."
-   ],
-   "low": [
-    "Two heads are… still better than one…"
-   ],
-   "win": [
-    "Burp. Pardon us."
-   ],
-   "lose": [
-    "This is YOUR fault. And yours!"
-   ]
-  }
- },
- {
   "id": "sphinx",
   "name": "Neferu",
   "title": "the Sphinx",
@@ -384,6 +754,7 @@
    "you": 250,
    "boss": 130
   },
+  "road": 130,
   "lifeAt": {
    "easy": {
     "you": 230,
@@ -437,76 +808,238 @@
   }
  },
  {
-  "id": "dragon",
-  "name": "Ignara",
-  "title": "the Dragon",
-  "card": 13,
-  "strategy": "She plays to hurt you, even if it costs her. Survive the small rounds and strike when the fire starts.",
+  "id": "demon",
+  "name": "Dax",
+  "title": "the Demon",
+  "card": 29,
+  "strategy": "He never plays alone, so neither do you. Your partner tries to help: leave them the tricks they have bid.",
   "twists": [
    {
-    "title": "Dragonfire",
-    "text": "From round 5 on, every blow counts one and a half times, for both of you."
+    "modifier": true,
+    "title": "Teams",
+    "text": "Two against two: you and the partner he has picked for you against him and his imp. Half of what each of the two scores counts, and half of what each loses."
+   }
+  ],
+  "heads": [
+   "Imp Inky"
+  ],
+  "bystanders": [],
+  "mate": "Unicorn Una",
+  "rounds": 10,
+  "life": {
+   "you": 230,
+   "boss": 140
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 240,
+    "boss": 120
+   },
+   "hard": {
+    "you": 200,
+    "boss": 155
+   },
+   "challenge": {
+    "you": 190,
+    "boss": 165
+   }
+  },
+  "options": {
+   "modifiers": {
+    "teams": true
+   }
+  },
+  "level": "hard",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 60
+  },
+  "lines": {
+   "greet": [
+    "Sign here. And here. The small print? What small print?",
+    "I have found you a partner. You can thank me later. In writing."
+   ],
+   "hit": [
+    "It was all in the contract.",
+    "A pleasure doing business."
+   ],
+   "miss": [
+    "Inky! We talked about this!",
+    "I shall take that off somebody's wages."
+   ],
+   "youMiss": [
+    "Read the clause about mistakes. All nine pages.",
+    "And your partner pays half. How lovely."
+   ],
+   "low": [
+    "Perhaps we could… renegotiate?"
+   ],
+   "win": [
+    "Paid in full. Next, please."
+   ],
+   "lose": [
+    "Torn up! My beautiful contract!"
+   ]
+  }
+ },
+ {
+  "id": "king",
+  "name": "King Ralf",
+  "title": "who has laid a place for you",
+  "card": 12,
+  "strategy": "A full table: seven players, and tricks are rare. His guests must look good, so spoil their bids, and it is he who pays.",
+  "twists": [
+   {
+    "title": "The banquet",
+    "text": "Seven sit at his table, and five of them are his guests. Every guest who misses a bid embarrasses the host, and costs him 4 life."
    }
   ],
   "heads": [],
   "bystanders": [
+   "Peasant Pip",
    "Griffin Greta",
-   "Troll Tor"
+   "Brother Ambrose",
+   "Archer Ash",
+   "Nell the Necromancer"
   ],
-  "rounds": 10,
+  "rounds": 8,
   "life": {
-   "you": 260,
-   "boss": 160
+   "you": 200,
+   "boss": 150
   },
   "lifeAt": {
    "easy": {
-    "you": 270,
+    "you": 220,
     "boss": 130
    },
    "hard": {
-    "you": 220,
-    "boss": 190
+    "you": 180,
+    "boss": 170
    },
    "challenge": {
-    "you": 220,
-    "boss": 210
+    "you": 170,
+    "boss": 190
    }
   },
   "options": {},
   "level": "hard",
   "bystanderLevel": "medium",
   "persona": {
-   "sharp": 60,
+   "sharp": 80,
+   "budget": 150,
    "cares": {
-    "you": -0.5
+    "guest1": 0.13,
+    "guest2": 0.13,
+    "guest3": 0.13,
+    "guest4": 0.13,
+    "guest5": 0.13
    }
   },
-  "fierceFrom": 5,
+  "shame": 4,
   "lines": {
    "greet": [
-    "You smell of courage. And of butter.",
-    "Kneel, or be toast."
+    "Sit, sit! There is always room for one more. Mostly for one less.",
+    "You are late. The soup is not."
    ],
    "hit": [
-    "BURN.",
-    "Feel that? That was a small one."
+    "A toast! To me!",
+    "Seconds, anybody?"
    ],
    "miss": [
-    "You scratched a scale. How dare you.",
-    "Grrrrh."
+    "Who moved my chair?",
+    "More gravy. Quickly. Nobody look."
    ],
    "youMiss": [
-    "Crispy.",
-    "Your cards are on fire. So are you."
+    "Ha! Your sleeve is in the soup!",
+    "We do not play with our food here. Or so badly."
    ],
    "low": [
-    "Enough games. NOW I am angry."
+    "Is it… already time for the bill?"
    ],
    "win": [
-    "Ashes. As usual."
+    "You wash up. All of it."
    ],
    "lose": [
-    "The hoard… is yours…"
+    "Take the good spoon. You have earned it."
+   ]
+  }
+ },
+ {
+  "id": "siren",
+  "name": "Nerine",
+  "title": "the Siren",
+  "card": 26,
+  "strategy": "Everything she sings comes back. Count twice what has been played: the card you fear may be there a second time.",
+  "twists": [
+   {
+    "modifier": true,
+    "title": "Stacked decks",
+    "text": "Her song has an echo: two decks in one, and everybody plays two cards to a trick. Of equal cards the first one counts."
+   }
+  ],
+  "heads": [],
+  "bystanders": [
+   "Unicorn Una",
+   "Archer Ash"
+  ],
+  "life": {
+   "you": 230,
+   "boss": 135
+  },
+  "lifeAt": {
+   "easy": {
+    "you": 245,
+    "boss": 120
+   },
+   "hard": {
+    "you": 195,
+    "boss": 155
+   },
+   "challenge": {
+    "you": 180,
+    "boss": 165
+   }
+  },
+  "rounds": 8,
+  "options": {
+   "modifiers": {
+    "stacked": true
+   }
+  },
+  "level": "hard",
+  "bystanderLevel": "medium",
+  "persona": {
+   "sharp": 100,
+   "cares": {
+    "you": -0.3
+   }
+  },
+  "lulls": false,
+  "lines": {
+   "greet": [
+    "Hush now. Put everything down.",
+    "I know a song about you. It is short."
+   ],
+   "hit": [
+    "La, la, laaa.",
+    "In perfect tune."
+   ],
+   "miss": [
+    "A frog in my throat. He will be sorry.",
+    "Who is out of tune here?!"
+   ],
+   "youMiss": [
+    "Sleepy, darling?",
+    "You were humming along. I saw it."
+   ],
+   "low": [
+    "My voice… it breaks…"
+   ],
+   "win": [
+    "Sleep well. Deep, deep down."
+   ],
+   "lose": [
+    "No encore, then."
    ]
   }
  },
@@ -532,6 +1065,7 @@
    "you": 230,
    "boss": 115
   },
+  "road": 115,
   "lifeAt": {
    "easy": {
     "you": 250,
@@ -608,6 +1142,7 @@
    "you": 250,
    "boss": 180
   },
+  "road": 180,
   "lifeAt": {
    "easy": {
     "you": 250,
@@ -691,6 +1226,7 @@
    "you": 245,
    "boss": 125
   },
+  "road": 125,
   "lifeAt": {
    "easy": {
     "you": 275,
