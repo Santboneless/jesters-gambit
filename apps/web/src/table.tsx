@@ -1012,18 +1012,22 @@ function ScoreSheet({ view, hotseat }: { view: PlayerView; hotseat: boolean }) {
       cell={(round, id) => {
         const r = of(round);
         const d = r.scoreDelta[id] ?? 0;
-        return { total: r.totals[id] ?? 0, detail: <>{r.bids[id]}/{r.tricksWon[id]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span></> };
+        // Chaos: what was won for this bid, by whoever held the cards.
+        return { total: r.totals[id] ?? 0, detail: <>{r.bids[id]}/{r.tricksWon[holderOf(r, id)]} <span className={d >= 0 ? 'pos' : 'neg'}>{d >= 0 ? `+${d}` : d}</span></> };
       }}
-      about="Best first. In each round: the total, then bid / won and the points."
+      about={`Best first. In each round: the total, then bid / won and the points.${view.history.some((r) => r.handFrom) ? ' With absolute chaos "won" is what somebody else won with your cards, and the points are for both hands.' : ''}`}
     />
   );
 }
+
+/** Who played this player's cards: with chaos somebody else. */
+const holderOf = (r: RoundResult, id: string): string => Object.entries(r.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
 
 /** Chaos: everybody scores twice, so each half says what it is for: the own bid (somebody else played it) and the hand played (with somebody else's bid). */
 function chaosNotes(view: PlayerView, last: RoundResult, id: string): [string, string] {
   const name = (p: string) => (p === view.you ? 'you' : (view.players.find((x) => x.id === p)?.name ?? ''));
   const from = last.handFrom?.[id] ?? id;
-  const holder = Object.entries(last.handFrom ?? {}).find(([, bidder]) => bidder === id)?.[0] ?? id;
+  const holder = holderOf(last, id);
   const was = last.originalBids?.[id] ?? last.bids[id];
   return [
     `bid ${last.bids[id]}${was !== last.bids[id] ? ` (was ${was})` : ''}, ${name(holder)} won ${last.tricksWon[holder]}`,

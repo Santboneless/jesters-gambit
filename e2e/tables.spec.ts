@@ -3,11 +3,12 @@
 // node tools/look/tables.mts
 import { expect, test } from '@playwright/test';
 import type { Browser } from '@playwright/test';
+import type { GameState } from '@wizard/game-engine';
 import { faults } from './lies.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
-import { installPretended, moments, newGame, settle, show } from './tables.ts';
+import { ends, installPretended, moments, newGame, settle, show } from './tables.ts';
 
 // When a test with the pretended server (tables.ts) fails, saving its trace never ends.
 test.use({ trace: 'off' });
@@ -128,6 +129,20 @@ test('a window made upright and small: the words leave the cards on the table fr
     const top = (await words.boundingBox())!.y;
     return Math.max(...await page.locator('.trick figure .cardwrap').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().bottom))) - top;
   }).toBeLessThanOrEqual(0);
+  await page.context().close();
+});
+
+test('the score sheet under absolute chaos: beside each bid stands what was won for it, with the same cards', async ({ browser }) => {
+  const page = await open(browser, { width: 1366, height: 768 }, false);
+  const { state } = ends(newGame(4, { rounds: 3, modifiers: { chaos: true } })).find((m) => m.name === 'over')! as { state: GameState };
+  await show(page, state);
+  const told: string[] = [];
+  for (const p of [...state.players].sort((a, b) => state.scores[b.id]! - state.scores[a.id]! || Number(b.id === state.duel?.winner) - Number(a.id === state.duel?.winner))) for (const r of state.history) {
+    const holder = Object.keys(r.handFrom!).find((id) => r.handFrom![id] === p.id)!;
+    told.push(`${r.bids[p.id]}/${r.tricksWon[holder]} ${r.scoreDelta[p.id]! >= 0 ? '+' : ''}${r.scoreDelta[p.id]}`);
+  }
+  await expect(page.locator('#score-sheet .sheet-detail')).toHaveText(told);
+  await expect(page.locator('#score-sheet')).toContainText('won with your cards');
   await page.context().close();
 });
 
