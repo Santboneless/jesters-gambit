@@ -22,6 +22,7 @@ import { MAX_NAME_LENGTH } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
+import { useTitle } from './art/cover.ts';
 import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { reducedMotion, useCountUp, useTimers } from './art/motion.ts';
@@ -571,6 +572,8 @@ function youTakeIt(face: Element | null, bar: Element | null, share: number): vo
 const LIFE_MS = 700;
 function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'boss'; name: string; now: number; max: number; hit: number; healed?: number; blow: number }) {
   const share = now / max;
+  const own = useTitle();
+  const title = who === 'you' ? own : null;
   const bar = useRef<HTMLSpanElement>(null);
   const was = useRef(share);
   useEffect(() => {
@@ -580,7 +583,7 @@ function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'bo
   const shown = useCountUp(now, LIFE_MS);
   return (
     <div className={`life ${who} ${share <= 0.3 ? 'low' : ''}`}>
-      <span className="life-name">{name}</span>
+      <span className="life-name">{name}{title && <span className="life-title" aria-hidden="true">, {title}</span>}</span>
       <span className="life-num"><b>{big(shown)}</b> / {big(max)}</span>
       <span className="life-bar" ref={bar} role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>
         <span className="life-fill" style={{ width: `${share * 100}%` }} />

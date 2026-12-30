@@ -10,6 +10,7 @@ import { createPortal } from 'react-dom';
 import type { Boss, Card } from '@wizard/game-engine';
 import { STAGE, LivingCard, drawShow } from './art/LivingCard.tsx';
 import { CardBack } from './art/PixelCard.tsx';
+import { useTitle } from './art/cover.ts';
 import { mix, suitColours } from './art/Pixel.tsx';
 import { SCENE } from './art/cards.ts';
 import { hitMs, moveOf } from './art/moves.ts';
@@ -635,9 +636,11 @@ export function Versus({ boss, card, you, onCover, onDone }: {
     },
     () => { if (!s.current.covered) cover.current(); onDone(); },
   );
-  const plate = (name: string, life: number) => (
+  const title = useTitle();
+  const plate = (name: string, life: number, under: string | null = null) => (
     <div className="vs-plate">
       <p className="vs-name" style={vars({ '--n': Math.max(6, name.length) })}>{name}</p>
+      {under && <p className="vs-title">{under}</p>}
       <p className="vs-life"><span className="vs-bar"><span /></span><b>{life}</b></p>
     </div>
   );
@@ -646,7 +649,7 @@ export function Versus({ boss, card, you, onCover, onDone }: {
       <canvas ref={canvas} className="vs-ground" />
       <div className="vs-side you" ref={(el) => { sides.current[0] = el; }}>
         <div className="vs-hand">{[0, 1, 2, 3, 4].map((i) => <span key={i} className="cardwrap" style={vars({ '--k': i - 2 })}><CardBack /></span>)}</div>
-        {plate(you, boss.life.you)}
+        {plate(you, boss.life.you, title)}
       </div>
       <div className="vs-side boss" ref={(el) => { sides.current[1] = el; }}>
         <canvas ref={figure} className="vs-figure" width={(SCENE.w + 2 * STAGE.side) * 2} height={(SCENE.h + STAGE.top) * 2} />

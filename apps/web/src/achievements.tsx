@@ -6,7 +6,7 @@ import type { AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wiza
 import { loadAchieved, past, tell, untold, update } from './achieved.ts';
 import { Sprite } from './art/Pixel.tsx';
 import { SIGNS } from './art/signs.ts';
-import { beatenBosses, coversFor } from './coverlist.ts';
+import { KIND_NAME, beatenBosses, coversFor } from './coverlist.ts';
 import type { Cover } from './coverlist.ts';
 import { howOf } from './honourwords.ts';
 import { loadProgress } from './story.ts';
@@ -62,7 +62,7 @@ export function NewAchievements({ ids, covers }: News) {
         ))}
       </ul>}
       {more > 0 && <p className="muted small">and {more} more, on the page <i>Achievements</i></p>}
-      {covers.length > 0 && <p className="small new-covers">New in <i>Settings</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{c.kind === 'back' ? 'card back' : 'tablecloth'} <b>“{c.name}”</b></span>)}</p>}
+      {covers.length > 0 && <p className="small new-covers">New in <i>Settings</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{KIND_NAME[c.kind]} <b>“{c.name}”</b></span>)}</p>}
     </section>
   );
 }

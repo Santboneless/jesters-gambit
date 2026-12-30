@@ -63,6 +63,7 @@
 .boss .vs-plate { right: 3vw; }
 @keyframes vs-plate { from { transform: translateY(150px); } }
 .vs-name { font-weight: 700; line-height: 1.05; white-space: nowrap; font-size: min(58px, calc(34vw / (var(--n) * 0.56))); }
+.vs-title { font-size: 22px; line-height: 1.1; white-space: nowrap; } /* yours, from Settings (D-197) */
 .vs-life { display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 10px; align-items: center; }
 .vs-life b { font-size: 26px; line-height: 1; }
 .vs-bar { height: 18px; background: #3a2b33; border: 3px solid #1d1622; }
