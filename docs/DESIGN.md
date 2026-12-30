@@ -102,8 +102,13 @@ something; a fist that floats beside a head looks wrong. A limb that goes up in 
 
 ## Boss battles (`boss.tsx`, D-070)
 
-Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
-highlighted. **Meet:** the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
+Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-193): all stops in play order, to the right, down and back to the
+left (6 in a row, 3 on a phone held upright, 9 in C#), joined by a dotted path that turns red behind you. A stop shows the boss's
+card, its name, its place and the stars; beaten ones have a tick, those passed by a ribbon, those to come are card backs. Above it
+a panel says where you are: the piece of the tale that is due (letter by letter; the first press says all of it, the next goes on),
+then the next stop with the one golden button. It is in sight at once in every window, and never a dialog: whoever is in a hurry
+clicks on a boss. The panel keeps its height while it speaks. No piece of the tale is longer than 45 words (`tale.ts`, tested).
+**Meet:** the place, and the first time what you find there; the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
 the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
 its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
 bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the
