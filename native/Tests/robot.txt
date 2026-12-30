@@ -607,7 +607,7 @@ shot 65-guide-controller
 pad right
 until story
 click story
-click boss:witch
+click boss:goblin
 wait 300
 pad bottom
 until fight

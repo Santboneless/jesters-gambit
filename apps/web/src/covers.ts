@@ -23,7 +23,7 @@ export const CLOTHS = list<'cloth', ClothArt>('cloth', {
   water: { cloth: ['#0c202c', '#12303f', '#194052', '#225064', '#2d6177', '#3c778b'], weave: 'waves', thread: '#7fa39a', emblem: CLOTH_EMBLEMS.water },
   moss: { cloth: ['#141a17', '#1d2520', '#28332b', '#344137', '#435245', '#586857'], weave: 'damask', thread: '#a58f52', emblem: CLOTH_EMBLEMS.moss },
   slate: { cloth: ['#16171d', '#21232b', '#2d303a', '#3a3d49', '#4a4e5b', '#5f6472'], weave: 'quilt', thread: '#a9a27c', emblem: CLOTH_EMBLEMS.slate },
-  sand: { cloth: ['#241812', '#35241a', '#463123', '#58402e', '#6b503b', '#806650'], weave: 'waves', thread: '#c29a55', emblem: CLOTH_EMBLEMS.sand },
+  sand: { cloth: ['#221710', '#302017', '#3f2c1f', '#4f3929', '#604735', '#735b47'], weave: 'waves', thread: '#c29a55', emblem: CLOTH_EMBLEMS.sand },
   cap: { cloth: ['#2a1026', '#3d1837', '#512248', '#642e59', '#77406a', '#8a5680'], weave: 'quilt', thread: '#c5a04a', emblem: CLOTH_EMBLEMS.cap },
   royal: { cloth: ['#21142e', '#2f1e40', '#3f2a54', '#4e3667', '#5f447a', '#735890'], weave: 'damask', thread: '#c09a45', emblem: CLOTH_EMBLEMS.royal },
 });

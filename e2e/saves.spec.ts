@@ -112,7 +112,8 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
     const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
     setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
   });
-  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 120_000 });
+  // Now and then it is won all the same: then the results lead on along the way instead of to "All bosses".
+  await expect(page.getByRole('button', { name: /^(Try|Fight) again$/ })).toBeVisible({ timeout: 120_000 });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
   expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);
