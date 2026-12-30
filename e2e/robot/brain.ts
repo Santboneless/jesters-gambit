@@ -247,7 +247,7 @@ export function expected(w: Walk): Looks {
   const table: Looks = {
     place, round: game.round,
     you: [b.you, b.max.you], boss: [b.boss, b.max.boss],
-    seats: v.players.map((p) => `${p.id}: bid ${(p.holdsHandOf ? p.playBid : p.bid) ?? '-'}, won ${p.tricksWon}, ${p.score} points${v.othersHidden[p.id]?.length ? `, holds ${v.othersHidden[p.id]!.map(cardWord).join(' + ')}` : ''}`),
+    seats: v.players.map((p) => `${p.id}: bid ${(p.holdsHandOf ? p.playBid : p.bid) ?? '-'}, won ${p.tricksWon}${p.id === YOU_ID ? `, ${p.score} points` : ''}${v.othersHidden[p.id]?.length ? `, holds ${v.othersHidden[p.id]!.map(cardWord).join(' + ')}` : ''}`),
     keeps: keeps(f.run, b, b.winner ? null : sleeping(f), true, !b.winner && f.rounds.filter((x) => !x.undone).length % 2 === (game.phase === 'roundOver' ? 0 : 1)),
     powers: [...new Set(f.run.kit)].filter((id) => keepsake(id).use && keepsake(id).use !== 'afterRound').map((id) => { const left = usesLeft(f, id); return `${id}${left > 1 ? ` ×${left}` : ''}${canUse(f, id) ? '' : ' (off)'}`; }),
   };
@@ -263,7 +263,8 @@ export function expected(w: Walk): Looks {
   const last = b.blows.at(-1)!;
   const both = b.blows.filter((x) => x.round === last.round);
   const result = {
-    bids: Object.fromEntries(game.players.map((p) => p.id).map((id) => [id, game.history.at(-1)!.scoreDelta[id]!])),
+    // Only your own points are to be seen in a fight (D-197).
+    bids: { [YOU_ID]: game.history.at(-1)!.scoreDelta[YOU_ID]! },
     after: last.after === 'undone' ? 'undone' : both.find((x) => x.after)?.after ?? null,
   };
   if (place === 'round') return { ...table, result, buttons: [...b.can, b.lastChance ? 'take' : 'deal'] };

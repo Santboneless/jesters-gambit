@@ -90,18 +90,18 @@ export function useStakes({ on, round, tricks, players, you, leading, cards, lan
   return { of, danger, word };
 }
 
-/** What the sign over a round's results says: did your bid come true? Null where that has no simple answer. */
-export function bidVerdict(last: RoundResult | undefined, you: string | null): { made: boolean; title: string; sub: string } | null {
+/** What the sign over a round's results says: did your bid come true? Null where that has no simple answer. `withPoints`: also what it was worth, because no table says it (fights). */
+export function bidVerdict(last: RoundResult | undefined, you: string | null, withPoints = false): { made: boolean; title: string; sub: string } | null {
   const bid = you ? last?.bids[you] : undefined;
   if (!last || !you || bid === undefined) return null;
   const half = last.chaos?.[you];
+  const points = (n: number) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
   if (half) {
     // Chaos: your bid was in somebody else's hands, and you played for theirs.
-    const points = (n: number) => (n > 0 ? `+${n}` : String(n).replace('-', '−'));
     return { made: half.asBidder > 0 && half.asHolder > 0, title: `${points(last.scoreDelta[you] ?? 0)} points`, sub: `Your bid ${points(half.asBidder)}, the hand you played ${points(half.asHolder)}` };
   }
   const won = last.tricksWon[you] ?? 0;
-  return { made: won === bid, title: won === bid ? 'Bid made!' : `Missed by ${Math.abs(won - bid)}`, sub: `You bid ${bid} and won ${won || 'none'}` };
+  return { made: won === bid, title: won === bid ? 'Bid made!' : `Missed by ${Math.abs(won - bid)}`, sub: `You bid ${bid} and won ${won || 'none'}${withPoints ? `: ${points(last.scoreDelta[you] ?? 0)} points` : ''}` };
 }
 
 /** The sign over the results. `party`: the bid came true just now. */

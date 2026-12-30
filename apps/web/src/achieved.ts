@@ -1,8 +1,8 @@
 // The achievements on this device (D-131). Which there are, and what proves one, is decided in the engine (achievements.ts);
 // here they are kept, next to what the statistics, the story and the daily deal have saved. On the screen: achievements.tsx.
-import { EXTRA_MODES, achieved, catchUp, find, readAchieved, witness } from '@wizard/game-engine';
+import { EXTRA_MODES, KEEPSAKE_IDS, achieved, catchUp, find, readAchieved, witness } from '@wizard/game-engine';
 import type { Achieved, AchievementId, FoundId, Past, Seen } from '@wizard/game-engine';
-import { mostInARun, walked } from './road.ts';
+import { loadRuns, mostInARun, walked } from './road.ts';
 import { dailyStreak, load as loadDays } from './dailysaves.ts';
 import { asWritten, withRest } from './newer.ts';
 import { storage } from './platform.ts';
@@ -11,7 +11,10 @@ import { loadProgress } from './story.ts';
 
 const KEY = 'jg-achievements';
 
-export const past = (): Past => ({ stats: loadStats(), story: loadProgress(), streak: dailyStreak(), days: Object.values(loadDays()).flatMap((d) => d.result ?? []), run: mostInARun(), walked: walked() });
+export function past(): Past {
+  const runs = loadRuns();
+  return { stats: loadStats(), story: loadProgress(), streak: dailyStreak(), days: Object.values(loadDays()).flatMap((d) => d.result ?? []), run: mostInARun(runs), walked: walked(runs), best: runs.best };
+}
 
 /** Read again before every change, because another tab may have added something. It is a set, so nothing can count twice. */
 export function update(change: (a: Achieved) => Achieved): Achieved {
@@ -19,8 +22,8 @@ export function update(change: (a: Achieved) => Achieved): Achieved {
   const after = change(before);
   if (after === before) return after;
   const there = asWritten(KEY);
-  const newer = (Array.isArray(there['modes']) ? there['modes'] : []).filter((m) => typeof m === 'string' && !Object.hasOwn(EXTRA_MODES, m));
-  storage.set(KEY, JSON.stringify(withRest(there, { ...after, modes: [...after.modes, ...newer] })));
+  const newer = (key: 'modes' | 'found', known: readonly string[]) => (Array.isArray(there[key]) ? there[key] : []).filter((m) => typeof m === 'string' && !known.includes(m));
+  storage.set(KEY, JSON.stringify(withRest(there, { ...after, modes: [...after.modes, ...newer('modes', Object.keys(EXTRA_MODES))], found: [...after.found, ...newer('found', KEEPSAKE_IDS)] })));
   return after;
 }
 /** A game that ended without you at the table (online): the same look at it, and nothing is said. */
@@ -43,17 +46,19 @@ const TOLD = 'jg-told';
 export function untold(): AchievementId[] {
   const mine = yourAchievements();
   const text = storage.get(TOLD);
-  if (text === null) return tell(mine), [];
+  if (text === null) return tell(), [];
   let told: unknown = null;
   try { told = JSON.parse(text); } catch { /* damaged: all of them are known */ }
-  if (!Array.isArray(told)) return tell(mine), [];
+  if (!Array.isArray(told)) return tell(), [];
   return mine.filter((id) => !told.includes(id));
 }
-export function tell(ids: readonly AchievementId[] = yourAchievements()): void {
+export function tell(ids: readonly string[] = everAchieved()): void {
   let told: unknown = [];
   try { told = JSON.parse(storage.get(TOLD) ?? '[]'); } catch { /* damaged */ }
   storage.set(TOLD, JSON.stringify([...new Set([...(Array.isArray(told) ? told : []), ...ids])]));
 }
 
-/** Which achievements this player has, for whatever they may open ("nine", "week" …; the list: ACHIEVEMENTS in the engine). */
+/** Which achievements of the list this player has. */
 export const yourAchievements = (): AchievementId[] => achieved(loadAchieved());
+/** The same with those that are no longer on it (D-199), for whatever they have opened. */
+export const everAchieved = (): string[] => Object.keys(loadAchieved().have);

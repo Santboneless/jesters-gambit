@@ -2,7 +2,7 @@
 // on the keepsakes and what lay on the table, without a look at `roadRound`. Then whole fights are played with many bags.
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import { BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROADS, ROAD_HANDS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, isBossSide, isCrown, lifeWith, mostOf, roadBattle, roadBoss, roadView } from '@wizard/game-engine';
+import { BOSS_ID, DIFFICULTIES, KEEPSAKES, KEEPSAKE_IDS, ROADS, ROAD_FOLK, ROAD_HANDS, YOU_ID, cardsPerTrick, cardsPlayedThisRound, chooseBotMove, createRng, deckSuits, getPlayerView, howMany, isBossSide, isCrown, lifeWith, mostOf, roadBattle, roadBoss, roadOrder, roadView, trickWinnerIndex } from '@wizard/game-engine';
 import type { Boss, KeepsakeId, Kit, RoadLevel, RoadRound } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, lastRound, lengthOf, nextStep, openFight, sleeping, startRun, usesLeft, yourMove } from '../src/road.ts';
 import type { Fight, RoadMove, Run } from '../src/road.ts';
@@ -22,16 +22,20 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   const kept = bid === won;
   const near = n('steady') > 0 && Math.abs(bid - won) === 1;
   const missedIt = !kept && !near;
-  const mine = tricks.filter((t) => t.winner === YOU_ID).map((t) => t.cards.find((c) => c.playerId === YOU_ID)!.card);
-  const played = tricks.map((t) => t.cards.find((c) => c.playerId === YOU_ID)!.card);
+  // With stacked decks two of the cards in a trick are yours, and one of all of them has won it.
+  const mine = tricks.map((t) => t.cards[trickWinnerIndex(t.cards, r.trumpSuit)]!).filter((c) => c.playerId === YOU_ID).map((c) => c.card);
+  const played = tricks.flatMap((t) => t.cards.filter((c) => c.playerId === YOU_ID).map((c) => c.card));
+  // Two against two: your points and your partner's count by halves.
+  const share = boss.mate ? 1 / 2 : 1;
+  const partner = boss.mate ? r.scoreDelta['mate']! / 2 : 0;
   const twice = r.wild === 'doublePoints' ? 2 : 1;
   const theirs = everybody.filter(isBossSide);
   const part = (f: (d: number) => number) => theirs.reduce((sum, id) => sum + Math.max(0, f(r.scoreDelta[id]!)), 0) / theirs.length;
 
   // Your points. With a Steady Hand a bid that is off by one costs nothing and brings half of what it would have been worth.
   // Under chaos too few tricks cost the one who bid, not you. (What your own bid costs you in other hands goes off it, as in the card game.)
-  const half = near ? (10 + 5 * bid) * twice : 0;
-  const own0 = r.scoreDelta[YOU_ID]! + (near && !(r.handFrom && won < bid) ? 10 * twice : 0);
+  const half = near ? Math.round((10 + 5 * bid) * twice * share) : 0; // (whole points)
+  const own0 = (r.scoreDelta[YOU_ID]! + (near && !(r.handFrom && won < bid) ? 10 * twice : 0)) * share;
   const base = Math.max(0, own0);
   let own = Math.max(0, -(own0 + half));
   /** What each kind adds, all of a kind together. */
@@ -63,7 +67,8 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   if (missedIt) own *= 1 + 0.5 * n('paper');
   if (missedIt && at.caught < n('net') && !(at.past === 0 && n('umbrella'))) own = 0;
   const might = boss.might ?? 1;
-  let hurt = own + part((d) => d) * might + (boss.stomps ?? 0) * might * theirs.reduce((sum, id) => sum + r.tricksWon[id]!, 0);
+  // No keepsake forgives your partner's missed bid; what makes a round hurt less helps against it.
+  let hurt = own + Math.max(0, -partner) + part((d) => d) * might + (boss.stomps ?? 0) * might * theirs.reduce((sum, id) => sum + r.tricksWon[id]!, 0);
   if (n('glass')) hurt = Math.round(hurt * 1.5);
   if (kept && n('bridge')) hurt /= 2;
   hurt = Math.max(0, hurt - 7 * n('coat'));
@@ -81,10 +86,11 @@ function promised(bag: Kit, boss: Boss, { result: r, tricks }: RoadRound, at: Be
   }
   times *= (1 + 0.3 * n('boots') * won) * 2 ** (n('star') * sorcerers) * (1 + 0.06 * n('pack') * bag.length) * 1.5 ** n('shell') * 3 ** n('glass');
   if (at.past % 2) times *= 3 ** n('jar');
-  const blow = (base + adds.reduce((a, b) => a + b, 0)) * times;
+  const blow = (base + Math.max(0, partner) + adds.reduce((a, b) => a + b, 0)) * times;
   // Stone skin takes from your blows only; what he loses by his own bid he loses.
   // "Whatever happened in it": the worm eats through stone (D-183).
-  const hit = Math.max(0, blow - (boss.armour ?? 0)) + 0.1 * n('worm') * at.bossMax + part((d) => -d);
+  const hit = Math.max(0, blow - (boss.armour ?? 0)) + 0.1 * n('worm') * at.bossMax + part((d) => -d)
+    + (boss.shame ?? 0) * everybody.filter((id) => id !== YOU_ID && !isBossSide(id) && missed(id)).length;
   return {
     hit: hit * factor, hurt: hurt * factor, kept, near,
     // The blow, the worm and what the hedgehog gives back are rounded once each.
@@ -141,7 +147,7 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
       if (life !== b.you && !(b.you === up && life === 0)) say(`LIFE ${b.you}, promised ${life}; ${about}`);
       // What stands under the results, one after the other, comes to the blow.
       const factor = (boss.fierceFrom && now.result.round >= boss.fierceFrom) || was.risen ? 1.5 : 1;
-      const lines = (blow.deeds.reduce((sum, d) => Math.round((sum + (d.hit ?? 0)) * (d.times ?? 1)), blow.base ?? 0) + (blow.slip ?? 0) - (blow.bounced ?? 0)) * factor;
+      const lines = (blow.deeds.reduce((sum, d) => Math.round((sum + (d.hit ?? 0)) * (d.times ?? 1)), (blow.base ?? 0) + (blow.mate ?? 0)) + (blow.slip ?? 0) + (blow.shamed ?? 0) - (blow.bounced ?? 0)) * factor;
       if (Math.abs(lines - blow.toBoss) > 1 + blow.deeds.reduce((n, d) => n * (d.times ?? 1), blow.deeds.some((d) => d.times) ? 1 : 0) * factor) say(`LINES ${lines}, hit ${blow.toBoss}; ${about}`);
       if (!sleeps || sleeps !== 'beads') beads = p.kept ? beads + 1 : p.near ? beads : 0;
       if (b.beads !== beads) say(`BEADS ${b.beads}, promised ${beads}`);
@@ -186,7 +192,7 @@ function fightWith(run: Run, dice: () => number): { fight: Fight; wrong: string[
         const { hands, stock, trump, round, phase } = f.game;
         const all = [...Object.values(hands).flat(), ...stock].map((c) => c.id);
         const crowns = Object.values(hands).flat().filter(isCrown);
-        if (phase === 'bidding' && (new Set(all).size !== all.length || Object.values(hands).some((h) => h.length !== ROAD_HANDS[round - 1]))) say(`${id}: the cards don't add up`);
+        if (phase === 'bidding' && (new Set(all).size !== all.length || Object.values(hands).some((h) => h.length !== ROAD_HANDS[round - 1]! * cardsPerTrick(f.game.config)))) say(`${id}: the cards don't add up`);
         if (crowns.length > 1 || crowns.some((c) => c.kind === 'number' && c.suit !== trump.suit)) say(`${id}: the Crown`);
         continue;
       }
@@ -223,7 +229,7 @@ describe('every keepsake does what it says', () => {
   test('bags of 5 to 15, on every road and against every boss', () => {
     const wrong: string[] = [];
     const met = new Set<string>();
-    // Every place on the four roads.
+    // Every place on the four roads, and every boss there is, those who were the last to come three times (D-201).
     const places = DIFFICULTIES.flatMap((level) => Array.from({ length: ROADS[level].bosses }, (_, bosses) => ({ level, bosses })));
     for (let i = 0; i < places.length * Math.ceil(count(2) / 3); i++) {
       const dice = createRng(77 + i);
@@ -232,8 +238,15 @@ describe('every keepsake does what it says', () => {
       met.add(bossOf(run)!.id);
       wrong.push(...fightWith(run, dice).wrong);
     }
+    for (const [i, id] of ([...ROAD_FOLK, 'demon', 'king', 'siren', 'demon', 'king', 'siren'] as const).entries()) for (let more = 0; more < count(2) / 2; more++) {
+      const dice = createRng(7000 + 100 * i + more);
+      const seed = Array.from({ length: 500 }, (_, s) => 500 * more + s).find((s) => roadOrder(s, 'challenge').includes(id))!;
+      const run = runWith(seed, bagOf(dice), roadOrder(seed, 'challenge').indexOf(id), dice, 'challenge');
+      met.add(bossOf(run)!.id);
+      wrong.push(...fightWith(run, dice).wrong);
+    }
     assert.deepEqual(wrong, []);
-    assert.equal(met.size, 15);
+    assert.deepEqual([...met].sort(), [...ROAD_FOLK].sort());
   });
   test('far down the endless road, with more in the bag than anybody can carry elsewhere', () => {
     const wrong: string[] = [];

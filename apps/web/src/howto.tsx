@@ -81,7 +81,7 @@ export function HowTo({ onClose, page = 'start', lesson: first, ask, onPlay }: {
         <section id="how-bosses" aria-labelledby="how-bosses-title">
           <h2 id="how-bosses-title">Bosses</h2>
           <ul className="how-tiles two">
-            <Tile id="story" lesson={BATTLE_LESSON.id} name="Story mode" line="Nine bosses, one after the other. Your points hurt the boss, and the points you lose hurt you." />
+            <Tile id="story" lesson={BATTLE_LESSON.id} name="Story mode" line="Sixteen bosses, one after the other. Your points hurt the boss, and the points you lose hurt you." />
             <Tile id="road" name="The Road" line="One life for all the bosses. Before every fight you choose a keepsake, a small rule that only you have." />
           </ul>
         </section>

@@ -99,7 +99,8 @@ test('where nothing may be saved at all, every page opens', async ({ browser }) 
 
 test('story mode in two windows: a battle that ends here leaves the stars of the other one alone', async ({ browser }) => {
   test.setTimeout(180_000);
-  const page = await openPage(browser);
+  // Without sound: at forty times the speed with sound Firefox froze here in about one of fifteen battles (FIX-18 in PLAN.md).
+  const page = await openPage(browser, { 'wizard.sound.v2': { muted: true, volume: 0, music: false, musicVolume: 0 } });
   await page.goto(`${server.url}/#story`);
   await page.getByRole('radio', { name: 'Challenge' }).click(); // the shortest: you lose
   await page.getByRole('button', { name: /^Grik/ }).click();
@@ -112,7 +113,8 @@ test('story mode in two windows: a battle that ends here leaves the stars of the
     const free = (sel: string) => [...document.querySelectorAll<HTMLButtonElement>(sel)].filter((b) => !b.disabled).at(-1);
     setInterval(() => (free('.next-round-btn') ?? free('.coin-calls button') ?? free('.prompt button.bid') ?? free('.cardbtn.legal'))?.click(), 400);
   });
-  await expect(page.getByRole('button', { name: 'All bosses' })).toBeVisible({ timeout: 120_000 });
+  // Now and then it is won all the same: then the results lead on along the way instead of to "All bosses".
+  await expect(page.getByRole('button', { name: /^(Try|Fight) again$/ })).toBeVisible({ timeout: 120_000 });
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as Record<string, { stars: Record<string, number>; losses: number }>);
   expect([saved['goblin']!.stars['hard'], saved['witch']!.stars['easy']]).toEqual([3, 2]);
   expect(saved['goblin']!.stars['challenge']! > 0 ? 5 : 6).toBe(saved['goblin']!.losses);

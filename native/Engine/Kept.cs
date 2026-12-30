@@ -242,7 +242,7 @@ public sealed record StoryBattle(string Boss, Difficulty Level, string Name, int
     public override Move? Bot(Game g, string dice) { var (level, persona) = Battle.BotFor(boss, g.Players[g.Turn!.Value].Id); return Rolls(g, dice, level, persona); }
     internal override void Print(Game g, Notes to) {
         base.Print(g, to);
-        to.Add("life", $"{boss.Life.You}:{boss.Life.Boss}"); to.Add("battle", boss.Rounds); to.Add("fierce", boss.FierceFrom); to.Add("drains", boss.Drains);
+        to.Add("life", $"{boss.Life.You}:{boss.Life.Boss}"); to.Add("battle", boss.Rounds); to.Add("fierce", boss.FierceFrom); to.Add("drains", boss.Drains); to.Add("armour", boss.Armour); to.Add("stomps", boss.Stomps); to.Add("shame", boss.Shame);
         if (boss.Rises is { } r) to.Add("rises", string.Create(CultureInfo.InvariantCulture, $"{r.Life} {r.Factor} {(int)r.Mods}"));
     }
     internal override void Write(Utf8JsonWriter j) { j.WriteString("boss", Boss); j.WriteString("level", Level.ToString().ToLowerInvariant()); j.WriteString("name", Name); j.WriteNumber("dealer", Dealer); j.WriteNumber("seed", Seed); }

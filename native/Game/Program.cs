@@ -628,7 +628,10 @@ public sealed unsafe class App {
                     case "beaten":
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"beaten\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");
                         foreach (var b in Bosses.All) if (!b.Secret && !app.Save.Story[b.Id].Beaten) app.Save.Fought(b.Id, Difficulty.Medium, 1);
+                        app.Save.Tale = new([.. app.Save.Tale.Told.Append("begin").Distinct()], []); // the tale is another matter: see `tale`
                         break;
+                    // boss, difficulty, stars: a battle of the story as if it had been fought (0: lost)
+                    case "fought": { var q = what.Split(' '); app.Save.Fought(q[0], Enum.Parse<Difficulty>(q[1], true), int.Parse(q[2])); break; }
                     case "pad": Pad(what.Split(' ')); break;
                     case "unplug": Tell(0x654, 0, 0); Step(3); break;
                     case "type": app.Ui.TextIn(what); Step(2); break;
@@ -642,6 +645,14 @@ public sealed unsafe class App {
                         Step(2);
                         break;
                     }
+                    case "story": { // a battle of the story, whether or not it is open: the boss, and the difficulty
+                        var q = what.Split(' ');
+                        if (q.Length > 1) app.Save.Level = Enum.Parse<Difficulty>(q[1], true);
+                        Meet.Fight(app, Bosses.ById(q[0]));
+                        Step(2);
+                        break;
+                    }
+                    case "enters": Entrance.Choose(app, Bosses.ById(what), (app.Draw.W / 2, app.Draw.H / 2, .5f)); Step(2); break; // a boss is chosen in the story: its entrance
                     case "date": app.Today = () => what; break;
                     case "save": { // an entry of the save file, as another program may have left it, and the keys read anew
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"save\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");

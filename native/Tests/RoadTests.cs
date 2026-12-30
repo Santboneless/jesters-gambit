@@ -17,7 +17,7 @@ static class RoadTests {
         static string Did(Deed d) => $"{d.Id}:{d.Hit}:{d.Hurt}:{d.Heal}:{Num(d.Times)}";
         return string.Join('|', [
             Parity.Describe(f.Game, null), $"{b.You}", $"{b.Boss}", $"{b.Max.You}", $"{b.Max.Boss}", b.Won is { } won ? won ? "1" : "0" : "-", b.Draw ? "1" : "0", b.Risen ? "1" : "0", $"{b.Beads}", $"{b.Burnt}", $"{b.Ashes}", $"{(b.MayToss ? 1 : 0) + (b.MayUndo ? 1 : 0)}", b.LastChance ? "1" : "0",
-            string.Join(';', b.Blows.Select(x => string.Join(',', (string[])[$"{x.Round}", $"{x.Base}", Num(x.Slip), $"{x.ToBoss}", $"{x.ToYou}", $"{x.Healed}", $"{x.Mended}", $"{x.You}", $"{x.Boss}", $"{x.Bounced}", $"{x.Stomped}", x.Asleep ?? "-", x.Rose ? "1" : "0", x.After switch { Afterwards.Double => "double", Afterwards.Nothing => "nothing", Afterwards.Undone => "undone", _ => "-" }, string.Join(' ', x.Deeds.Select(Did))]))),
+            string.Join(';', b.Blows.Select(x => string.Join(',', (string[])[$"{x.Round}", $"{x.Base}", $"{x.Mate}", Num(x.Slip), $"{x.Shamed}", $"{x.ToBoss}", $"{x.ToYou}", $"{x.Healed}", $"{x.Mended}", $"{x.You}", $"{x.Boss}", $"{x.Bounced}", $"{x.Stomped}", x.Asleep ?? "-", x.Rose ? "1" : "0", x.After switch { Afterwards.Double => "double", Afterwards.Nothing => "nothing", Afterwards.Undone => "undone", _ => "-" }, string.Join(' ', x.Deeds.Select(Did))]))),
             f.Sleeping ?? "-", string.Join('/', v.OthersHidden.Select(h => string.Join(' ', h))), string.Join(' ', f.Run.Kit.Distinct().Select(id => $"{id}{f.UsesLeft(id)}{(f.CanUse(id) ? "+" : "")}")), $"{f.Run.Steps}", $"{f.Score.Damage}", $"{f.Score.Points}",
         ]);
     }
@@ -41,14 +41,16 @@ static class RoadTests {
                         var (level, kit) = ((RoadLevel)int.Parse(w[2]), Kit(w[3]));
                         RoadLevel[] open = (seed % 3) switch { 0 => [], 1 => [RoadLevel.Easy], _ => Road.Four };
                         var places = level == RoadLevel.Endless ? Enumerable.Range(0, 60).Select(k => k * (1 + (int)(seed % 8))) : Enumerable.Range(0, Road.Plan(level).Bosses);
-                        var text = string.Join(',', places.Select(k => { var id = Road.BossIdAt(seed, level, k)!; var b = Road.BossAt(id, k, kit, level); return $"{id}/{b.Life.You}/{b.Life.Boss}/{Num(b.Might)}/{string.Join(',', Road.Offer(seed, k, kit, level, open))}"; }));
-                        if (Parity.Hash(text) != w[4]) Bad($"another road: {text}");
+                        foreach (var (folk, is_) in ((int, string)[])[(Road.Folk, w[4]), (Road.Fifteen, w[5])]) {
+                        var text = string.Join(',', places.Select(k => { var id = Road.BossIdAt(seed, level, k, folk)!; var b = Road.BossAt(id, k, kit, level, folk); return $"{id}/{b.Life.You}/{b.Life.Boss}/{Num(b.Might)}/{string.Join(',', Road.Offer(seed, k, kit, level, open))}"; }));
+                        if (Parity.Hash(text) != is_) Bad($"another road: {text}");
+                        }
                         Interlocked.Increment(ref others);
                         break;
                     }
                     case "P": {
-                        var boss = Road.BossAt(w[1], 2, Kit(w[2]), RoadLevel.Medium);
-                        if (Parity.Hash(Parity.Describe(Game.RoadFight(boss, Battle.Players(boss, "Ana"), 77, Kit(w[2])), null)) != w[3]) Bad("other first cards");
+                        var boss = Road.BossAt(w[1], 2, Kit(w[3]), Enum.Parse<RoadLevel>(w[2], true));
+                        if (Parity.Hash(Parity.Describe(Game.RoadFight(boss, Battle.Players(boss, "Ana"), 77, Kit(w[3])), null)) != w[4]) Bad("other first cards");
                         Interlocked.Increment(ref others);
                         break;
                     }
@@ -75,10 +77,11 @@ static class RoadTests {
         var level = (RoadLevel)(n % 5);
         var kit = w[3][1..].Length == 0 ? [] : w[3][1..].Split(',');
         var saved = Runs.Nothing;
-        var run = saved.Fresh(1000 + n, uint.Parse(w[2]), level) with { Kit = kit, Life = Road.LifeWith(kit), Open = n % 2 == 1 ? Road.Four : [] };
+        var run = saved.Fresh(1000 + n, uint.Parse(w[2]), level) with { Kit = kit, Life = Road.LifeWith(kit), Open = n % 2 == 1 ? Road.Four : [], Folk = n % 10 < 5 ? Road.Fifteen : Road.Folk };
         if (level == RoadLevel.Endless) run = run with { Score = run.Score with { Bosses = 6 + n }, Picked = 6 + n };
         saved = saved with { Run = run };
         int at = 4;
+        var (proof, past) = (Achieved.Nothing, new Past(new Stats(), new Dictionary<string, IReadOnlyDictionary<Difficulty, int>>(), new(0, 0), []));
         while (saved.Run is { } now) {
             if (w[at] == ".") { saved = saved.GiveUp(); at++; if (Parity.Hash(saved.Text()) != w[at++]) bad($"given up in another way: {saved.Text()}"); break; }
             while (now.Choosing) {
@@ -93,7 +96,11 @@ static class RoadTests {
             for (;;) {
                 if (Parity.Hash(Whole(f)) != w[at++]) { bad($"after {f.Run.Steps} steps against {boss.Id}, boss {now.Bosses + 1}, another table:\n  {Whole(f)}\n  carrying {string.Join(' ', now.Kit)}"); return; }
                 saved = saved.With(f);
-                if (f.Battle.Won is not null) break;
+                if (f.Battle.Won is { } won) {
+                    proof = proof.Witness(new TableSeen($"r{n}", Opponents.Bosses, new View(f.Game, 0)) { Battle = new(boss.Id, Road.Plays(level), won ? 1 : 0, f.Seen, f.Battle.Shown) }, past);
+                    if (Parity.Hash(proof.Text()) != w[at++]) { bad($"other achievements against boss {now.Bosses + 1}: {proof.Text()}"); return; }
+                    break;
+                }
                 Interlocked.Increment(ref steps);
                 if (w[at][0] == '!') { var s = f.AtStake(); if ($"!{s.Hurt},{s.Nothing},{s.Keep},{s.Double}" != w[at]) { bad($"another stake: {s}, not {w[at]}"); return; } at++; }
                 while (w[at][0] == 'x') { try { f.Mine(MoveOf(w[at][1..])); bad($"{Text(w[at][1..])} is possible here"); return; } catch (RuleException) { at++; } }

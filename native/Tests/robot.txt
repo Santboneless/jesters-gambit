@@ -302,6 +302,16 @@ click bots+
 key esc
 # A whole battle.
 click story
+# The tale begins (D-196): a first press says all of it at once.
+wait 900
+shot 18a-letter
+click go
+wait 60
+click go
+wait 60
+click skip
+wait 60
+shot 18b-first-stop
 click at:Easy
 click boss:goblin
 # He makes an entrance: his card flies in, bursts, and he says his name.
@@ -347,7 +357,7 @@ key q
 wait 100
 key q
 forget
-# All nine are beaten: the Sorcerer comes by himself, once.
+# All sixteen are beaten: the Sorcerer comes by himself, once.
 beaten
 click story
 wait 1900
@@ -597,7 +607,7 @@ shot 65-guide-controller
 pad right
 until story
 click story
-click boss:witch
+click boss:goblin
 wait 300
 pad bottom
 until fight
@@ -1134,6 +1144,51 @@ wait 500
 shot w-first-game
 key q
 key q
+# Seven at the king's table, and two against two: the plates, what a round did, and the rounds so far (D-197).
+calm
+seed 3
+story king easy
+until bid:*
+wait 500
+shot x-king
+play 1
+wait 1500
+shot x-king-round
+key s
+wait 200
+shot x-king-rounds
+key esc
+story demon easy
+play 2
+wait 1500
+shot x-dax-round
+key s
+wait 200
+key esc
+calm off
+# The two bosses of the story with another table (D-196): Dax makes his entrance, and plays two against two, and King Ralf has seven at his table.
+enters demon
+wait 1900
+shot b-dax-enters
+until fight
+story demon medium
+until bid:*
+wait 700
+shot b-dax-table
+play 2
+wait 900
+shot b-dax-round
+story king hard
+until bid:*
+wait 700
+shot b-king-table
+play 2
+wait 900
+shot b-king-round
+key q
+wait 100
+key q
+wait 200
 forget
 # Games against bots go on after the program was closed (KeptGames.cs). Free play with stacked decks, killed in the middle of a trick: back with a controller, to the end, and counted once.
 on Solo
@@ -1364,3 +1419,23 @@ wait 300
 gone go-on
 key esc
 forget
+# The two long roads have three tables of their own (D-201): a partner, seven at the table, two cards to a trick with a full bag beside them.
+road challenge 9 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 1
+until bid:*
+play 1
+wait 1200
+shot r-dax-round
+road challenge 13 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 1
+until bid:*
+play 1
+wait 1200
+shot r-king-round
+road challenge 13 270 heart,heart,heart,cat,soup,sleeve,thoughts,spyglass,herbs,horn 2
+until bid:*
+play 3
+wait 900
+shot r-nerine-round
+click next
+until bid:*
+wait 900
+shot r-nerine-hand

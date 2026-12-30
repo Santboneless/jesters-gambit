@@ -1,6 +1,6 @@
 # Items together: what could go wrong in a bag
 
-*29 December 2026.* There are 57 keepsakes on the Road, so 1,596 pairs, and on the endless road bags of forty. Nobody can try that alone. This page is a list of **odd bags to try**, cut into twelve jobs, one for each agent. Every line says what to carry, what to do, and what has to come out by today's rules ([RULES.md](RULES.md) §12, `packages/game-engine/src/road.ts`).
+*29 December 2026.* There are 57 keepsakes on the Road, so 1,596 pairs, and on the endless road bags of forty. Nobody can try that alone. This page is a list of **odd bags to try**, cut into thirteen jobs, one for each agent. Every line says what to carry, what to do, and what has to come out by today's rules ([RULES.md](RULES.md) §12, `packages/game-engine/src/road.ts`).
 
 ## What a computer has checked already
 
@@ -20,7 +20,7 @@ So what is left is what a formula doesn't see: **does the player understand it, 
 
 For the agent that leads the others:
 
-> Read AGENTS.md, docs/SWARM.md and docs/ITEM-TESTS.md of github.com/Santboneless/jesters-gambit. Give each of your agents one job from ITEM-1 to ITEM-12, each with a clone (or git worktree) and a branch of its own from the newest `main`. Look first whether there is an issue or a branch with that code. At the end send me one table: what is broken (with the bag, the boss and the seed), what you repaired, and what is right by the rules but feels wrong. The last kind is for the owner to decide: change no rule yourselves.
+> Read AGENTS.md, docs/SWARM.md and docs/ITEM-TESTS.md of github.com/Santboneless/jesters-gambit. Give each of your agents one job from ITEM-1 to ITEM-13, each with a clone (or git worktree) and a branch of its own from the newest `main`. Look first whether there is an issue or a branch with that code. At the end send me one table: what is broken (with the bag, the boss and the seed), what you repaired, and what is right by the rules but feels wrong. The last kind is for the owner to decide: change no rule yourselves.
 
 For every agent:
 
@@ -222,6 +222,26 @@ Not single rounds but five roads each, with the bot that knows how to choose (`t
 | **Eat them up** | Bookworm ×2, Giant's Thumb | Every boss is gone after four rounds, whatever you do: is that a win? |
 | **My bag is my weapon** | Backpack ×2 and one of everything | From how many items on is it the best one? |
 | **One of a kind** | Endless road, only Whetstones; then only Echo Shells up to five | Which stack breaks the endless road, and at which boss? |
+
+## ITEM-13. The three tables of the long roads (D-201)
+
+On *Challenge* and *Endless* only: `node tools/balance/combos.ts fight <bag> boss=demon level=challenge` (also `king`, `siren`). Pictures of all three with a full bag: `node tools/look/roads.mts <folder>`. The rules are in [RULES.md](RULES.md) §12, 13. With a test of their own: the halves, whose bid a keepsake looks at, the fortieth, two cards in a trick, Second Thoughts, the chair.
+
+| Bag, and against whom | Do this | By the rules |
+|---|---|---|
+| Echo Shell, Whetstone, against Dax | Keep your bid while your partner keeps theirs | (half of yours + 8 + half of theirs) ×1.5. *Is it clear that the partner's half is multiplied, too?* |
+| Steady Hand, Safety Net, against Dax | Keep your bid while your partner misses by one | Neither helps: 5 for every trick they are off. *Does somebody expect the Steady Hand to forgive the partner?* |
+| Steady Hand, against Dax | Bid 1, win none | +8: a half of a half, in whole points |
+| Pinch of Salt, Hand Mirror, against Dax | The imp misses, Dax keeps the bid that you have, too | +15 for the imp, ×2 for Dax |
+| Spyglass, against Dax | Choose your partner | Allowed: "another player" |
+| Black Cat ×3, Echo Shell, against King Ralf | Four guests and he miss | 5 × 18, ×1.5; his fortieths come on top and are not multiplied |
+| Empty Purse ×3, Empty Throne ×2, against King Ralf | Bid 0 in every round | It is easier among seven. *Too easy?* |
+| Giant's Thumb, against King Ralf | Any round | The fortieth is of the life he begins with, a third is gone already |
+| Falling Star ×2, Pointed Hat, against Nerine | Two Sorcerers into one trick | ×16, and +30. The other one is lost for a trick of its own |
+| Small Folk, Fool's Rattle, against Nerine | A 3 that wins beside a Jester | +15 and +15; the 3 beside a 9 that wins: nothing |
+| The Crown, Wide Sleeve, against Nerine | Any round | One Crown among up to fourteen cards |
+| Dealer's Chair, against Nerine | Make all bids add up to the *tricks* | +15 |
+| Everything you press, against Nerine at 844 × 390 | Round 5 or later | Fourteen cards lie in the room of seven, and nothing covers one |
 
 ---
 

@@ -2,6 +2,7 @@
 // need contrast, or who don't want things to move. Measured in Chromium, which can imitate other eyes and other settings.
 import { expect, test } from '@playwright/test';
 import type { Browser, BrowserContext, Page } from '@playwright/test';
+import { BOSSES } from '@wizard/game-engine';
 import { unreachable } from './reach.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
@@ -322,6 +323,8 @@ async function tooFaint(page: Page): Promise<string[]> {
 }
 
 const PLAYED = JSON.stringify({ bots: { games: 3, wins: 1, bids: [[4, 6], [2, 6]], bestRound: 30, bestGame: 90 }, people: {}, bosses: {}, row: 4, longestRow: 6, counted: [] });
+/** Half of the way behind you: at its beginning nearly every stop is locked, and says nothing. */
+const HALFWAY = JSON.stringify(Object.fromEntries(BOSSES.slice(0, 10).map((b) => [b.id, { stars: { medium: 2 }, losses: 1 }])));
 for (const look of LOOKS) test(`contrast (${look}): all words on the main pages and at the table have at least 4.5 : 1`, async ({ browser }) => {
   test.setTimeout(150_000);
   const page = await openPage(browser, { look });
@@ -332,7 +335,7 @@ for (const look of LOOKS) test(`contrast (${look}): all words on the main pages 
   };
   for (const hash of ['', '#solo', '#free', '#story', '#road', '#stats', '#achievements']) {
     await go(page, hash);
-    if (!hash) await page.evaluate((s) => localStorage.setItem('jg-stats', s), PLAYED); // without a game the statistics are four words
+    if (!hash) await page.evaluate(([s, b]) => { localStorage.setItem('jg-stats', s!); localStorage.setItem('jg-bosses', b!); }, [PLAYED, HALFWAY]); // without a game the statistics are four words
     await read(hash || 'home');
   }
   await freeGame(page, { modes: ['Teams'] });

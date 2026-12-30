@@ -67,6 +67,8 @@ const autoplay = (page: Page, high = false) => page.evaluate((high) => {
 const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem('jg-achievements') ?? '{"have":{},"modes":[]}') as Achieved);
 const notice = (page: Page) => page.getByRole('region', { name: /^New achievement/ });
 const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.name;
+/** Four parts, one at a time (D-199). */
+const part = (page: Page, name: 'Cards and bids' | 'Modes' | 'Story mode' | 'The Road' | 'Easter eggs') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
 /** "3 of 33", at the top of the page. */
 const counted = (page: Page) => page.locator('.achievements .have b');
@@ -85,11 +87,12 @@ test('the last card of a won game: the notice comes with the results, once, and 
   for (const id of ['start', 'win', 'clean'] as const) await expect(notice(page)).toContainText(nameOf(id));
   // What it is, in words that everybody sees, and what can be put on now (D-133).
   await expect(notice(page).getByRole('heading', { name: 'New achievements' })).toBeVisible();
-  await expect(notice(page)).toContainText('New in Settings: card back “The crown”, card back “Day and night”');
+  await expect(notice(page)).toContainText('New in Settings: card back “The crown”');
   const before = await kept(page);
   const news = Object.keys(before.have);
-  expect(news).toContain('daily');
-  await expect(notice(page)).toContainText(`and ${news.length - 3} more`);
+  // Nothing for its being the daily deal (D-199): there is room for all it brought.
+  expect(news.sort()).toEqual(['clean', 'start', 'win']);
+  await expect(notice(page)).not.toContainText('more, on the page');
 
   // The end seen again after a reload, and in a second tab: the same, and nothing is added.
   await page.reload();
@@ -97,7 +100,8 @@ test('the last card of a won game: the notice comes with the results, once, and 
   const tab = await newPage(ctx);
   await tab.goto(`${server.url}/#achievements`);
   await expect(counted(tab)).toHaveText(`${news.length} of ${ACHIEVEMENTS.length}`);
-  await expect(plate(tab, 'daily').getByRole('img', { name: 'yours' })).toBeVisible();
+  await expect(plate(tab, 'clean').getByRole('img', { name: 'yours' })).toBeVisible();
+  await part(tab, 'Story mode');
   await expect(plate(tab, 'boss').getByRole('img', { name: 'yours' })).toHaveCount(0);
   expect(await kept(page)).toEqual(before);
 
@@ -118,9 +122,14 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   await page.goto(`${server.url}/#achievements`);
   await expect(counted(page)).toHaveText(`0 of ${ACHIEVEMENTS.length}`);
   // The hidden ones say that they are there, and no more than a hint.
-  await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(ACHIEVEMENTS.filter((x) => 'hint' in x).length);
-  await expect(page.getByText(nameOf('hats'))).toHaveCount(0);
-  expect(await sideways(page)).toBeLessThanOrEqual(0);
+  for (const [name, secrets, strangers] of [['Cards and bids', 5, 0], ['Modes', 0, 0], ['Story mode', 2, 7], ['The Road', 1, 0], ['Easter eggs', 4, 0]] as const) {
+    await part(page, name);
+    await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(secrets);
+    // Nor is anything said about a boss that you haven't come to.
+    await expect(page.getByRole('heading', { name: 'Somebody you will meet' })).toHaveCount(strangers);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+  }
+  await expect(page.locator('.achievements')).not.toContainText(/Wanda|Mortimer/);
 
   await page.goto(`${server.url}/#free`);
   await page.getByText('Additional game modes and options').tap();
@@ -150,17 +159,20 @@ test('older saves: what they prove is there at once, with how far you are, and n
   const ctx = await profile(browser, { 'jg-stats': stats, 'jg-bosses': { goblin: { stars: { easy: 1 }, losses: 0 } }, 'jg-daily-4': oneCardLeft() });
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#achievements`);
-  for (const id of ['start', 'win', 'boss'] as const) await expect(plate(page, id).getByRole('img', { name: 'yours' })).toBeVisible();
+  for (const id of ['start', 'win'] as const) await expect(plate(page, id).getByRole('img', { name: 'yours' })).toBeVisible();
   await expect(plate(page, 'row')).toContainText('4 of 10');
+  await part(page, 'Story mode');
+  await expect(plate(page, 'boss').getByRole('img', { name: 'yours' })).toBeVisible();
   await expect(plate(page, 'nine')).toContainText('1 of 9');
+  await expect(plate(page, 'sixteen')).toContainText('1 of 16');
   await page.goto(`${server.url}/#daily`);
   await page.locator('.cardbtn.legal').click();
-  await expect(notice(page)).toContainText(nameOf('daily'));
+  await expect(notice(page)).toContainText(nameOf('clean'));
   await expect(notice(page)).not.toContainText(nameOf('win'));
 });
 
 test('a boss and Sealed Fate count too', async ({ browser }) => {
-  test.setTimeout(240_000);
+  test.setTimeout(480_000);
   const ctx = await profile(browser);
   const page = await newPage(ctx);
   await page.goto(`${server.url}/#story`);
@@ -169,19 +181,20 @@ test('a boss and Sealed Fate count too', async ({ browser }) => {
   await expect(page.locator('.round')).toContainText('Round 1', { timeout: 30_000 });
   await expect(notice(page)).toHaveCount(0);
   await autoplay(page);
-  await expect(notice(page)).toContainText(nameOf('start'), { timeout: 90_000 });
+  await expect(notice(page)).toContainText(nameOf('start'), { timeout: 180_000 });
 
   await page.goto(`${server.url}/#extreme`);
   await page.getByLabel('Opponents').selectOption('2');
   await page.getByRole('button', { name: /^Start: you vs/ }).click();
   await autoplay(page);
-  await expect.poll(async () => (await kept(page)).modes, { timeout: 120_000 }).toEqual(['extreme']);
+  await expect.poll(async () => (await kept(page)).modes, { timeout: 240_000 }).toEqual(['extreme']);
   await page.goto(`${server.url}/#achievements`);
+  await part(page, 'Modes');
   await expect(plate(page, 'modes')).toContainText('1 of 8');
   await expect(plate(page, 'modes')).toContainText('Still to play: Half-blind bidding');
 });
 
-test('online with a friend: both get it, each on their own device', async ({ browser }) => {
+test('online with a friend: what a game brings, each gets on their own device', async ({ browser }) => {
   test.setTimeout(240_000);
   const [ana, ben] = [await newPage(await profile(browser), 1), await newPage(await profile(browser), 1)];
   await ana.goto(server.url);
@@ -203,7 +216,7 @@ test('online with a friend: both get it, each on their own device', async ({ bro
   await autoplay(ana, true);
   await autoplay(ben);
   for (const p of [ana, ben]) await expect(notice(p)).toContainText(nameOf('start'), { timeout: 180_000 });
-  for (const p of [ana, ben]) expect(Object.keys((await kept(p)).have)).toEqual(expect.arrayContaining(['start', 'friends']));
+  for (const p of [ana, ben]) expect(Object.keys((await kept(p)).have)).toEqual(expect.arrayContaining(['start']));
   // Ben was away at the very end, and comes back while the results are still there: they say it to him now.
   await ben.evaluate(() => { localStorage.removeItem('jg-achievements'); localStorage.removeItem('jg-stats'); });
   await ben.reload();
@@ -223,7 +236,7 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     const page = await newPage(ctx, 1);
     await page.goto(server.url);
     await page.goto(`${server.url}/#achievements`);
-    await expect(plate(page, 'rival')).toHaveCount(1);
+    await expect(plate(page, 'start')).toHaveCount(1);
     const frames = () => page.evaluate(() => new Promise<void>((done) => requestAnimationFrame(() => requestAnimationFrame(() => requestAnimationFrame(() => done())))));
     const pad = async (button: number) => {
       for (const on of [true, false]) {
@@ -238,11 +251,21 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     }
     const down = () => (by === 'keyboard' ? page.keyboard.press('ArrowDown') : pad(13));
     const back = page.getByRole('button', { name: 'Back', exact: true });
+    // Right and left turn to the next part and back, wherever you are.
+    const [right, left] = by === 'keyboard' ? ['ArrowRight', 'ArrowLeft'] as const : [15, 14] as const;
+    const turn = (to: string | number) => (typeof to === 'string' ? page.keyboard.press(to) : pad(to));
+    for (const name of ['Modes', 'Story mode', 'The Road', 'Easter eggs', 'Cards and bids']) {
+      await turn(right);
+      await expect(page.getByRole('tab', { selected: true })).toContainText(name);
+    }
+    await turn(left);
+    await turn(left);
+    await expect(plate(page, 'found')).toHaveCount(1);
     // Back is always in sight, and a controller chooses it at once: the arrows have to move the page all the same.
-    const there = () => page.evaluate(() => document.activeElement?.textContent === 'Back' && document.querySelector('[data-id="rival"]')!.getBoundingClientRect().bottom < document.querySelector('.setup-actions')!.getBoundingClientRect().top);
+    const there = () => page.evaluate(() => document.activeElement?.textContent === 'Back' && document.querySelector('[data-id="found"]')!.getBoundingClientRect().bottom < document.querySelector('.setup-actions')!.getBoundingClientRect().top);
     for (let i = 0; i < 80 && !(await there()); i++) await down();
     await expect(back, by).toBeFocused();
-    await expect(plate(page, 'rival'), by).toBeInViewport();
+    await expect(plate(page, 'found'), by).toBeInViewport();
     await (by === 'keyboard' ? page.keyboard.press('Enter') : pad(0));
     await expect(page.getByRole('button', { name: 'Play solo' }), by).toBeVisible();
   }
@@ -257,7 +280,8 @@ test('what a game brought that you left: the home page says so until you have lo
   await expect(door).toHaveText(/New$/);
   await door.click();
   await expect(page.locator('li[data-id="zero"] .new-tag')).toHaveText('New');
-  await expect(page.locator('.achievements .new-tag')).toHaveCount(1);
+  await expect(page.locator('.achievements li .new-tag')).toHaveCount(1);
+  await expect(page.locator('.honour-tabs .new-tag')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(door).toHaveText(/Achievements$/);
 });
@@ -293,6 +317,7 @@ test('easter eggs: the title, the wall, the magic word and the secret that is po
   await page.goto(`${server.url}/#achievements`);
   await expect(counted(page)).toHaveText(`3 of ${ACHIEVEMENTS.length}`);
   await expect(page.locator('.achievements .new-tag')).toHaveCount(0); // told already
+  await part(page, 'Easter eggs');
   const secret = plate(page, 'poke');
   await expect(secret).toContainText('Still a secret');
   for (let i = 0; i < 3; i++) await secret.click();

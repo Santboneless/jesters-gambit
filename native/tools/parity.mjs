@@ -7,6 +7,7 @@ import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
 import { honourLines } from './honours.mjs';
+import { wayLines } from './way.mjs';
 import { sealedLines } from './sealed.mjs';
 import { showLines } from './showcases.mjs';
 
@@ -40,7 +41,7 @@ function describe(s, battle) {
     last ? [last.round, by(last.bids), by(last.tricksWon), by(last.scoreDelta), by(last.totals), s.players.map((p) => { const b = last.sideBets?.[p.id]; return b ? b.points : '-'; }).join(',')].join(';') : '-',
     s.duel ? [s.duel.callers.map(seat).join(' '), s.duel.others.map(seat).join(' '), s.duel.tosses.map((t) => `${t.call === 'crown' ? 0 : 1}${t.result === 'crown' ? 0 : 1}${(t.call === t.result ? t.callers : t.others).length}`).join(' ')].join(';') : '-',
     v ? v.legalCardIds.join(' ') : '-', v ? v.players.map((p) => opt(p.playBid)).join(',') : '-', v ? [v.winner].map((w) => (w ? seat(w) : '-')) : opt(getPlayerView(s, null).winner && seat(getPlayerView(s, null).winner)),
-    battle ? [battle.you, battle.boss, battle.winner === null ? '-' : battle.winner === 'you' ? 1 : 0, battle.draw ? 1 : 0, battle.risen ? 1 : 0, battleStars(battle), battle.blows.map((b) => `${b.toBoss}.${b.toYou}.${b.healed}`).join(' ')].join(';') : '-',
+    battle ? [battle.you, battle.boss, battle.winner === null ? '-' : battle.winner === 'you' ? 1 : 0, battle.draw ? 1 : 0, battle.risen ? 1 : 0, battleStars(battle), battle.blows.map((b) => `${b.toBoss}.${b.toYou}.${b.healed}.${b.bounced ?? 0}.${b.stomped ?? 0}.${b.shamed ?? 0}.${b.slip ?? 0}`).join(' ')].join(';') : '-',
   ].join('|');
 }
 function hash(text) {
@@ -70,8 +71,9 @@ for (let g = 0; g < games; g++) {
   let boss = null;
   let head;
   if (g % 3 === 2) {
-    const b = any(BOSSES.length);
-    const d = any(4);
+    // All of them, one after the other, and then again at the next difficulty: 204 games see everything once.
+    const b = Math.floor(g / 3) % BOSSES.length;
+    const d = Math.floor(g / 3 / BOSSES.length) % 4;
     const dealer = any(4);
     boss = bossAt(BOSSES[b], DIFFICULTIES[d]);
     s = createBattle(boss, 'Ana', seed, dealer);
@@ -162,6 +164,8 @@ if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.l
 if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
 // The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
 if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
+// How far the story is, and its tale (D-196, D-198).
+if (!show) for (const line of await wayLines({ hash })) console.log(line);
 // Sealed Fate: whole games.
 if (!show) for (const line of sealedLines({ hash })) console.log(line);
 // The examples that play by themselves (D-158): how the table stands after every step of them.

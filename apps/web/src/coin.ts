@@ -6,6 +6,8 @@
 // the one before. How it falls was decided before any of this; `way` only says how it gets there.
 import type { CoinSide } from '@wizard/game-engine';
 import { CODES, COIN, COLOURS, SIDES } from './art/coin.ts';
+import { wornMetal } from './art/cover.ts';
+import type { Metal } from './art/cover.ts';
 
 /** What the coin is about to do. It is the same toss everywhere, for a draw and for Double or Nothing (D-182). */
 export type Fall = { result: CoinSide; /** 0 to 3: over or back, and whether it leans the wrong way first. */ way: number; /** How far it was turned when it was tossed. */ from?: number };
@@ -95,23 +97,34 @@ const R = 27;
 const THICK = 6;
 type Texture = Uint8ClampedArray; // COIN x COIN, RGBA
 let faces: Record<CoinSide, Texture> | null = null;
+let made: Metal | null = null;
+/** The gold of the picture, from dark to light. Another metal (D-200) takes its place, step by step. */
+const GOLD: Metal = ['#5e3014', '#a3621b', '#dc9b2a', '#f8d050', '#fff2b0'];
 const rgb = (hex: string) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16)) as [number, number, number];
-function texture(px: string): Texture {
+function texture(px: string, metal: Metal): Texture {
   const out = new Uint8ClampedArray(COIN * COIN * 4);
   let at = 0;
   let run = 0;
   for (const ch of px) {
     if (ch >= '0' && ch <= '9') { run = run * 10 + Number(ch); continue; }
-    const colour = COLOURS[CODES.indexOf(ch) - 1];
+    const its = COLOURS[CODES.indexOf(ch) - 1];
+    const colour = metal[GOLD.indexOf(its!)] ?? its;
     for (let n = run || 1; n > 0; n--, at++) if (colour) out.set([...rgb(colour), 255], at * 4);
     run = 0;
   }
   return out;
 }
-export const sides = (): Record<CoinSide, Texture> => (faces ??= { crown: texture(SIDES.crown), cap: texture(SIDES.cap) });
+/** Both sides of the coin you have chosen, or of this one. */
+export function sides(metal: Metal | null = wornMetal()): Record<CoinSide, Texture> {
+  if (faces && made === metal) return faces;
+  made = metal;
+  RIM = rim(metal ?? GOLD);
+  return (faces = { crown: texture(SIDES.crown, metal ?? GOLD), cap: texture(SIDES.cap, metal ?? GOLD) });
+}
 
 /** The milled edge, light and dark, above and below; and the dark line around it. */
-const RIM = [...rgb('#f8d050'), ...rgb('#dc9b2a'), ...rgb('#dc9b2a'), ...rgb('#a3621b'), ...rgb('#1d1622')];
+const rim = (m: Metal) => [m[3], m[2], m[2], m[1], '#1d1622'].flatMap(rgb);
+let RIM = rim(GOLD);
 
 /** Adds the coin to `sum` (four numbers a pixel, colours times how solid they are), its lowest point at (cx, ground). */
 function add(sum: Float32Array, w: number, h: number, cx: number, ground: number, q: Pose, part: number): void {

@@ -1,4 +1,4 @@
-// The achievements on the screen (achievements.tsx, D-131), the card backs and tablecloths they bring (covers.ts, D-133), the days in a row
+// The achievements on the screen (achievements.tsx, D-131), the card backs, tablecloths and the rest they bring (covers.ts, D-133, D-200), the days in a row
 // (D-130) and the trick that decided a game (replay.tsx, D-136). What they are, and when somebody has one, is decided in the
 // engine (Achievements.cs, Streak.cs, TurningPoint.cs); here they are kept in the save file and shown. The signs, the backs
 // and the cloths are the browser's, taken over by tools/badges.mjs and tools/cloths.mjs.
@@ -17,10 +17,11 @@ public sealed record News(string[] Ids, Earnable[] Covers) {
 
 public static class Honours {
     const string Key = "jg-achievements", OldDays = "jg-daily", OldRun = "jg-bossrun";
-    /// <summary>The card backs and the tablecloths there are.</summary>
-    public static readonly Earnable[] Backs = [.. Achieved.Covers.Where(c => c.Kind == "back")], Cloths = [.. Achieved.Covers.Where(c => c.Kind == "cloth")];
+    public static readonly Earnable[] Backs = Those("back");
+    /// <summary>All card backs, tablecloths, coins, frames for your plate, or titles there are (D-133, D-200).</summary>
+    static Earnable[] Those(string kind) => [.. Achieved.Covers.Where(c => c.Kind == kind)];
     /// <summary>"card back", "tablecloth"</summary>
-    internal static string KindName(Earnable c) => c.Kind == "back" ? "card back" : "tablecloth";
+    internal static string KindName(Earnable c) => c.Kind switch { "back" => "card back", "cloth" => "tablecloth", "frame" => "plate", var other => other };
 
     // ---- what is saved elsewhere ----------------------------------------------------------------------
     static JsonElement? Part(JsonElement? of, string name) => of is { ValueKind: JsonValueKind.Object } o && o.TryGetProperty(name, out var v) ? v : null;
@@ -34,7 +35,9 @@ public static class Honours {
             if (Part(Part(doc.RootElement, "best"), "bosses") is { ValueKind: JsonValueKind.Number } n && n.TryGetDouble(out double old) && double.IsInteger(old) && old >= 0) run = Math.Max(run, (int)Math.Min(old, Road.Plan(RoadLevel.Medium).Bosses));
         } catch (JsonException) { }
         return new(Stats.Read(app.Save[Counter.Key]), app.Save.Story.ToDictionary(b => b.Key, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.Stars), StreakOf(app, days),
-            [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, runs.Walked);
+            [.. days.Values.Select(d => d.Result).OfType<DailyResult>()], run, runs.Walked) {
+            Losses = app.Save.Story.ToDictionary(b => b.Key, b => b.Value.Losses), Best = runs.Best.ToDictionary(b => b.Key, b => (b.Value.Bosses, b.Value.Points)),
+        };
     }
     /// <summary>The days that were played, with those that only the lists of games know: today's, and the one from before the days had four rounds.</summary>
     static PlayedDays Played(App app, SortedDictionary<string, SavedDay> days) => PlayedDays.Read(app.Save[PlayedDays.Key]).With(Daily.ReadDays(app.Save[OldDays])).With(days);
@@ -79,8 +82,39 @@ public static class Honours {
         if (!ReferenceEquals(after, before)) app.Save[Key] = after.Text();
         return after;
     }
-    /// <summary>At the start: what is yours already, and the card back and the cloth you chose last time.</summary>
-    public static void Start(App app) { Load(app); app.Draw.OwnBack = Chosen(app, "back"); cloth = Chosen(app, "cloth"); }
+    /// <summary>At the start: what is yours already, and what you chose to put on last time.</summary>
+    public static void Start(App app) { Load(app); foreach (var kind in Kinds) Wear(app, kind); }
+    static readonly string[] Kinds = ["back", "cloth", "coin", "frame", "title"];
+    static void Wear(App app, string kind) {
+        var now = Chosen(app, kind);
+        switch (kind) {
+            case "back": app.Draw.OwnBack = now; break;
+            case "cloth": cloth = now; break;
+            case "coin": Coin.Metal = now; break;
+            case "frame": frame = now; break;
+            default: Title = now is null ? null : Achieved.Covers.First(c => c.Id == now).Name; break;
+        }
+    }
+    /// <summary>Your title, below your name when you meet a boss; null: none.</summary>
+    public static string? Title { get; private set; }
+    static string? frame;
+    public static bool Framing => frame is not null;
+    /// <summary>The metal around your own plate, lit from the top left; false: the plain one.</summary>
+    public static bool Frame(Draw d, Box b, bool ring) => Framed(d, frame, b, ring);
+    static bool Framed(Draw d, string? id, Box b, bool ring) {
+        if (id is null) return false;
+        Unpack();
+        var (light, main, dark) = frames[id];
+        if (ring) { d.Fill(b.Grow(2) with { H = b.H + 8 }, Ink); d.Fill(b, "#fff6dd"); }
+        d.Fill(b.X, b.Y, b.W, 3, light); d.Fill(b.X, b.Y, 3, b.H, light);
+        d.Fill(b.X + 3, b.B - 3, b.W - 3, 3, dark); d.Fill(b.R - 3, b.Y + 3, 3, b.H - 3, dark);
+        d.Fill(b.X, b.B - 3, 3, 3, main); d.Fill(b.R - 3, b.Y, 3, 3, main);
+        return true;
+    }
+    /// <summary>What it takes, with the names of the theme.</summary>
+    public static string How(Achievement a) => a.Boss is { } b ? Theme.Say(a.How).Replace("{boss}", Theme.Dress(Bosses.ById(b)).Name is var n && n.StartsWith("The ") ? $"the {n[4..]}" : n) : Theme.Say(a.How);
+    /// <summary>It is about a boss that you have not come to: so much is said, and no more.</summary>
+    public static string? NotMet(App app, Achievement a) => a.Boss is { } b && !Open(app.Save, b) ? $"It has to do with boss {Bosses.All.ToList().FindIndex(x => x.Id == b) + 1} of story mode." : null;
 
     /// <summary>Looks at a table, as often as you like: what it proves is written down, and what is new is said in a moment that suits.</summary>
     public static void Look(App app, TableSeen seen) => Look(app, seen.Game, a => a.Witness(seen, Past(app)));
@@ -102,53 +136,60 @@ public static class Honours {
     }
     /// <summary>What this game has brought. `beaten`: a boss of the story that fell in it for the first time.</summary>
     public static News Of(App app, string game, string? beaten = null) {
-        var ids = Achieved.Read(app.Save[Key]).Ids(game);
-        return new(ids, Achieved.CoversFor(ids, beaten is null ? [] : [beaten]));
+        var all = Achieved.Read(app.Save[Key]);
+        var ids = all.Ids(game);
+        // Two ways can lead to the same one (D-199): it is new only once.
+        var had = Achieved.CoversFor(all.Ever(but: game), [.. app.Save.Story.Where(b => b.Value.Beaten && b.Key != beaten).Select(b => b.Key)]);
+        return new(ids, [.. Achieved.CoversFor(ids, beaten is null ? [] : [beaten]).Except(had)]);
     }
 
-    // ---- card backs and tablecloths -------------------------------------------------------------------
+    // ---- card backs, tablecloths and the rest ---------------------------------------------------------
     static (double At, HashSet<string> Ids)? earned;
     /// <summary>The ids of those that this player has earned. Nothing is written down when one is: it is yours as long as the achievement or the beaten boss is there.</summary>
     static HashSet<string> Earned(App app) {
         if (earned is { } e && app.Ui.Now - e.At is >= 0 and < 500) return e.Ids; // asked in every picture
-        var ids = Achieved.CoversFor(Load(app).Ids(), [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)]).Select(c => c.Id).ToHashSet();
+        var ids = Achieved.CoversFor(Load(app).Ever(), [.. app.Save.Story.Where(b => b.Value.Beaten).Select(b => b.Key)]).Select(c => c.Id).ToHashSet();
         earned = (app.Ui.Now, ids);
         return ids;
     }
-    /// <summary>What is chosen; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more). `kind`: "back" or "cloth", as in the browser's keys.</summary>
+    /// <summary>What is chosen; null: the theme's own. That is also what an unknown name gives, or one that isn't yours (any more). `kind`: as in the browser's keys.</summary>
     public static string? Chosen(App app, string kind) => app.Save[$"jg-{kind}"] is { } id && Earned(app).Contains(id) && Achieved.Covers.Any(c => c.Kind == kind && c.Id == id) ? id : null;
     public static void Choose(App app, string kind, string? id) {
         app.Save[$"jg-{kind}"] = id;
-        if (kind == "back") app.Draw.OwnBack = Chosen(app, kind); else cloth = Chosen(app, kind);
+        Wear(app, kind);
     }
     /// <summary>What earns it, in one sentence. A boss you haven't met has no name yet, as on the story page.</summary>
-    static string HowTo(App app, Earnable c) => c.Achievement is { } a ? Theme.Say(Achieved.Of(a).How) : Open(app.Save, c.Boss!) ? $"Beat {Theme.Dress(Bosses.ById(c.Boss!)).Name} in story mode." : $"Beat boss {Bosses.All.ToList().FindIndex(b => b.Id == c.Boss) + 1} of story mode.";
+    static string HowTo(App app, Earnable c) => c.Achievement is { } a ? NotMet(app, Achieved.Of(a)) ?? How(Achieved.Of(a)) : Open(app.Save, c.Boss!) ? $"Beat {Theme.Dress(Bosses.ById(c.Boss!)).Name} in story mode." : $"Beat boss {Bosses.All.ToList().FindIndex(b => b.Id == c.Boss) + 1} of story mode.";
 
-    /// <summary>The story has come this far (Story in Screens.cs).</summary>
-    static bool Open(Save s, string boss) {
-        string[] nine = [.. Bosses.All.Where(b => !b.Secret).Select(b => b.Id)];
-        return Array.IndexOf(nine, boss) is var i && (i == 0 || (i > 0 && s.Story[nine[i - 1]] is { Beaten: true } or { Losses: >= 3 }));
-    }
+    /// <summary>The story has come this far.</summary>
+    static bool Open(Save s, string boss) => s.Way.Open(Bosses.ById(boss));
 
     static string? pointed;
-    static bool cloths;
+    static string kind = "back";
     public const float PickerHeight = 172;
-    /// <summary>Under the themes: the card backs or the tablecloths, yours to choose and the others with what earns them. Below them the words for the one you point at, or else for the one that is chosen.</summary>
+    static readonly (string Kind, string Label, string Own, string About)[] tabs = [
+        ("back", "Card back", "The theme's own", "The card back that goes with the theme."), ("cloth", "Tablecloth", "The theme's own", "The tablecloth that goes with the theme."), ("coin", "Coin", "Gold", "It decides a draw, and Double or Nothing."),
+        ("frame", "Your plate", "Plain", "The frame around your own plate at the table."), ("title", "Your title", "None", "It stands below your name when you meet a boss."),
+    ];
+    /// <summary>Under the themes: one kind of what can be put on, yours to choose and the others with what earns them. Below them the words for the one you point at, or else for the one that is chosen.</summary>
     public static void Pick(App app, Box b) {
         var (d, ui) = (app.Draw, app.Ui);
         float at = b.X;
-        foreach (var (key, label, on) in ((string, string, bool)[])[("covers:back", "Card back", !cloths), ("covers:cloth", "Tablecloth", cloths)]) {
-            float tab = d.Width(label, 18) + 28;
-            if (ui.Button(key, new(at, b.Y, tab, 28), on ? "" : label, Desktop.Look.Paper, size: 18, inside: !on ? null : (q, _) => { d.Fill(q.Grow(-3), "#24549c"); d.Text(label, q.Cx, q.Cy, 18, "#fff8e6", .5f); })) app.Then(() => (cloths, pointed) = (key == "covers:cloth", null));
+        foreach (var t in tabs) {
+            bool on = t.Kind == kind;
+            float tab = d.Width(t.Label, 18) + 28;
+            if (ui.Button($"covers:{t.Kind}", new(at, b.Y, tab, 28), on ? "" : t.Label, Desktop.Look.Paper, size: 18, inside: !on ? null : (q, _) => { d.Fill(q.Grow(-3), "#24549c"); d.Text(t.Label, q.Cx, q.Cy, 18, "#fff8e6", .5f); })) app.Then(() => (kind, pointed) = (t.Kind, null));
             at += tab + 7;
         }
-        string kind = cloths ? "cloth" : "back";
-        var list = cloths ? Cloths : Backs;
+        var (_, _, plain, what) = tabs.First(t => t.Kind == kind);
+        var list = Those(kind);
         var chosen = Chosen(app, kind);
         string? about = null;
-        (string? Id, string Name, Earnable? Cover)[] all = [(null, "The theme's own", null), .. list.Select(c => ((string?)c.Id, c.Name, (Earnable?)c))];
+        (string? Id, string Name, Earnable? Cover)[] all = [(null, plain, null), .. list.Select(c => ((string?)c.Id, c.Name, (Earnable?)c))];
         const float gap = 9;
-        float w = (b.W - gap * (all.Length - 1)) / all.Length;
+        // Many of them: the name stands in the line below. Few: they needn't be wider than their name.
+        bool many = all.Length > 7;
+        float w = Math.Min(150, (b.W - gap * (all.Length - 1)) / all.Length);
         for (int i = 0; i < all.Length; i++) {
             var (id, name, cover) = all[i];
             var q = new Box(b.X + i * (w + gap), b.Y + 40, w, 104);
@@ -158,21 +199,37 @@ public static class Honours {
             bool here = ui.Hover(key) || ui.Marked(key);
             if (on) { d.Fill(q.Grow(3) with { H = q.H + 10 }, Ink); d.Fill(q.Grow(3), Gold); }
             d.Sheet(q, here && yours ? "#fffaf0" : yours ? Light : Paper, 3, 0, on ? Ink : Edge);
-            Sample(d, kind, id, q.Cx, q.Y + 43, .31f, yours ? 1 : .35);
-            if (!yours) Lock(d, q.Cx, q.Y + 43);
-            d.Text(name, q.Cx, q.B - 15, d.Fit(name, w - 10, 17), yours ? Ink : Muted, .5f);
+            if (kind == "title") {
+                float high = d.Height(name, 17, w - 12, 1.12f);
+                d.Para(name, q.X + 6, q.Cy - high / 2 - (yours ? 0 : 14), w - 12, 17, yours ? Ink : Muted, 1.12f, .5f);
+                if (!yours) Lock(d, q.Cx, q.B - 22);
+            } else {
+                float cy = many ? q.Cy : q.Y + 43;
+                Sample(d, kind, id, q.Cx, cy, many ? .36f : .31f, yours ? 1 : .35);
+                if (!yours) Lock(d, q.Cx, cy);
+                if (!many) d.Text(name, q.Cx, q.B - 15, d.Fit(name, w - 10, 17), yours ? Ink : Muted, .5f);
+            }
             ui.Mark(key, q);
-            if (here || (about is null && pointed == key && !ui.Keyboard)) about = cover is null ? $"The {(cloths ? "tablecloth" : "card back")} that goes with the theme." : yours ? $"Yours: {HowTo(app, cover)}" : HowTo(app, cover);
+            if (here || (about is null && pointed == key && !ui.Keyboard)) about = cover is null ? what : Words(cover, yours);
         }
-        about ??= chosen is null ? "Good play brings others. Point at one to see how." : $"Yours: {HowTo(app, list.First(c => c.Id == chosen))}";
+        string Words(Earnable c, bool yours) => $"{(many ? $"“{c.Name}”" : yours ? "Yours" : "")}{(yours || many ? ": " : "")}{HowTo(app, c)}{(many && yours ? " It is yours." : "")}";
+        about ??= chosen is null ? "Good play brings others. Point at one to see how." : Words(list.First(c => c.Id == chosen), true);
         d.Text(about, b.Cx, b.Y + 160, d.Fit(about, b.W, 18), Muted, .5f);
     }
     /// <summary>A card with this back, or a small piece of a table with this cloth, as high as the card. `id` null: the theme's own.</summary>
     internal static void Sample(Draw d, string kind, string? id, float cx, float cy, float z, double a) {
         if (kind == "back") { d.BackAs(id, cx, cy, z, a, z < .2f ? 0 : 6); return; }
-        float h = CardH * z * .86f;
+        float h = CardH * z * (kind == "cloth" ? .74f : .86f);
         var b = Box.Mid(cx, cy, h * 52 / 35, h);
         using var _ = d.With((float)a);
+        if (kind == "coin") { d.Put(Coin.Face(CoinSide.Crown, id), Box.Mid(cx, cy, h, h)); return; }
+        if (kind == "frame") {
+            var plate = Box.Mid(cx, cy, h * 1.35f, h * .62f);
+            if (!Framed(d, id, plate, true)) d.Sheet(plate, "#fff6dd", 3, 4);
+            if (z > .2f) d.Text("You", plate.Cx, plate.Cy, 18, Ink, .5f);
+            return;
+        }
+        if (kind == "title") { d.Text("“ ”", cx, cy + h * .16f, h, Muted, .5f); return; }
         d.Fill(b.Grow(z < .2f ? 1 : 2), Ink);
         if (Laid(id ?? "own") is { } name) d.Put(d.Pic(name), b);
     }
@@ -217,6 +274,8 @@ public static class Honours {
 
     // ---- the signs ------------------------------------------------------------------------------------
     static bool unpacked;
+    /// <summary>What is done has a tick, also on the way of the story.</summary>
+    public static void Tick(Draw d, Box b) { Unpack(); d.Put("sign/tick", b); }
     /// <summary>The drawings, unpacked when somebody wants to see one.</summary>
     static void Unpack() {
         if (unpacked) return;
@@ -239,11 +298,17 @@ public static class Honours {
             Art.Add($"sign/{s.Name}", Painted(s.Value.GetString()!, k => palette[k]));
             Art.Add($"sign/{s.Name}/faded", Painted(s.Value.GetString()!, k => faded[k]));
         }
+        foreach (var m in doc.RootElement.GetProperty("coins").EnumerateObject()) metals[m.Name] = [.. m.Value.EnumerateArray().Select(c => (Color)c.GetString()!)];
+        foreach (var f in doc.RootElement.GetProperty("frames").EnumerateObject()) frames[f.Name] = (f.Value[0].GetString()!, f.Value[1].GetString()!, f.Value[2].GetString()!);
         foreach (var b in doc.RootElement.GetProperty("backs").EnumerateObject()) {
             var own = Colours(b.Value.GetProperty("colours"));
             Art.Add($"back/{b.Name}", Painted(b.Value.GetProperty("rows").GetString()!, k => own.TryGetValue(k, out var c) ? c : palette[k], round: true));
         }
     }
+    static readonly Dictionary<string, (Color Light, Color Main, Color Dark)> frames = [];
+    static readonly Dictionary<string, Color[]> metals = [];
+    /// <summary>The five steps of a metal, from dark to light.</summary>
+    public static Color[] MetalOf(string id) { Unpack(); return metals[id]; }
     /// <summary>The picture of a card back, 48 x 70 pixels.</summary>
     public static string BackPicture(string id) { Unpack(); return $"back/{id}"; }
     public static void Sign(Draw d, string id, Box b, bool faded = false) { Unpack(); d.Put($"sign/{id}{(faded ? "/faded" : "")}", b); }
@@ -298,24 +363,24 @@ public static class Honours {
     // ---- with the results -----------------------------------------------------------------------------
     /// <summary>Room for this many; the rest is on the page.</summary>
     const int Shown = 3;
-    static (float W, float H) Item(Draw d, Achievement a, float w, bool brief) => (w, brief ? 40 : Math.Max(40, 22 + d.Height(Theme.Say(a.How), 15, w - 46, 1.12f)));
+    static (float W, float H) Item(Draw d, Achievement a, float w, bool brief) => (w, brief ? 40 : Math.Max(40, 22 + d.Height(How(a), 15, w - 46, 1.12f)));
     /// <summary>What a game has brought, with its results: quiet, and only if there is something new. Returns how high it is; `d` null: only that. `brief`: without what it was for.</summary>
     public static float Results(Draw d, News news, float cx, float y, float w, bool brief, bool draw) {
         if (!news.Any) return 0;
         float top = y;
         var all = news.Ids.Take(Shown).Select(Achieved.Of).ToArray();
-        void Line(string text, float size, Color c, float high) { if (draw) d.Para(text, cx - w / 2, y + (high - size * 1.2f) / 2, w, size, c, 1.2f, .5f); y += high; }
+        void Line(string text, float size, Color c, float high) { high = Math.Max(high, d.Height(text, size, w, 1.2f) + 4); if (draw) d.Para(text, cx - w / 2, y + (high - d.Height(text, size, w, 1.2f)) / 2, w, size, c, 1.2f, .5f); y += high; }
         if (all.Length > 0) {
             Line(news.Ids.Length > 1 ? "New achievements" : "New achievement", 17, Muted, 22);
             // Beside each other, each as wide as its words need.
             const float gap = 22;
             float most = Math.Min(290, (w - gap * (all.Length - 1)) / all.Length), h = all.Max(a => Item(d, a, most, brief).H);
-            float[] wide = [.. all.Select(a => Math.Min(most, 46 + Math.Max(d.Width(a.Name, 19), brief ? 0 : d.Lines(Theme.Say(a.How), 15, most - 46).Max(l => d.Width(l, 15))) + 1))];
+            float[] wide = [.. all.Select(a => Math.Min(most, 46 + Math.Max(d.Width(a.Name, 19), brief ? 0 : d.Lines(How(a), 15, most - 46).Max(l => d.Width(l, 15))) + 1))];
             float x = cx - (wide.Sum() + gap * (all.Length - 1)) / 2;
             if (draw) for (int i = 0; i < all.Length; i++) {
                 Sign(d, all[i].Id, new(x, y + 2, 36, 36));
                 d.Text(all[i].Name, x + 46, brief ? y + 20 : y + 10, d.Fit(all[i].Name, most - 46, 19), Ink);
-                if (!brief) d.Para(Theme.Say(all[i].How), x + 46, y + 21, most - 46, 15, Muted, 1.12f);
+                if (!brief) d.Para(How(all[i]), x + 46, y + 21, most - 46, 15, Muted, 1.12f);
                 x += wide[i] + gap;
             }
             y += h;
@@ -331,7 +396,10 @@ public sealed class HonoursPage : Page {
     Achieved mine;
     readonly Past past;
     float pos, want, tall;
+    /// <summary>Sixty of them in one list are too many to look through (D-199): five parts, one at a time. Left and right turn the page.</summary>
+    static string group = "cards";
     public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); }
+    void Turn(string to) { if (to == group) return; group = to; pos = want = 0; App.Sound.Play("page"); }
     protected override float Breadth => Math.Min(D.W - 180, 1240);
 
     protected override void Inside() {
@@ -342,11 +410,25 @@ public sealed class HonoursPage : Page {
         float cw = D.Width(count, 20) + 24;
         D.Sheet(new(left + w + 16, Top - 1, cw, 32), have == all ? Gold : Light, 2, 0);
         D.Text(count, left + w + 28, Top + 15, 20, Ink);
-        var lead = "What good, brave or funny play can bring. Some bring a card back or a tablecloth as well.";
-        D.Text(lead, left, Top + 50, 19, Muted);
-        Press("covers", new(right - 190, Top - 4, 190, 44), "Backs and cloths", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
+        float at = left, wide = (right - left + 10) / Achieved.Groups.Length - 10;
+        foreach (var (id, name) in Achieved.Groups) {
+            var its = Achieved.All.Where(a => a.Group == id).ToArray();
+            bool on = id == group;
+            var words = $"{its.Count(a => mine.Has(a.Id))} of {its.Length}";
+            Press($"part:{id}", new(at, Top + 42, wide, 38), "", () => Turn(id), Desktop.Look.Paper, inside: (q, _) => {
+                if (on) D.Fill(q.Grow(-3), "#4b2a55");
+                float nw = D.Width(name, 20), all_ = nw + 10 + D.Width(words, 16), x = q.Cx - all_ / 2;
+                D.Text(name, x, q.Cy, 20, on ? Gold : Ink); D.Text(words, x + nw + 10, q.Cy + 1, 16, on ? Gold : Muted);
+            });
+            at += wide + 10;
+        }
+        if (Ui.Pressed(Key.Right) || Ui.Pressed(Key.Left)) {
+            int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), next = (now + (Ui.Pressed(Key.Right) ? 1 : Achieved.Groups.Length - 1)) % Achieved.Groups.Length;
+            Turn(Achieved.Groups[next].Id);
+        }
+        Press("covers", new(right - 190, Top - 8, 190, 42), "Things to put on", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
 
-        var view = new Box(left, Top + 72, right - left, Bottom - 58 - (Top + 72));
+        var view = new Box(left, Top + 92, right - left, Bottom - 58 - (Top + 92));
         const int across = 3;
         const float gap = 12;
         float tile = (view.W - 26 - gap * (across - 1)) / across, far = Math.Max(0, tall - view.H);
@@ -356,8 +438,9 @@ public sealed class HonoursPage : Page {
         pos = App.Calm || Math.Abs(want - pos) < .5f ? want : pos + (want - pos) * (1 - MathF.Exp(-(float)Ms / 70));
         D.Clip(view);
         float y = view.Y - pos + 2;
-        for (int i = 0; i < all; i += across) {
-            var row = Achieved.All.Skip(i).Take(across).ToArray();
+        var part = Achieved.All.Where(a => a.Group == group).ToArray();
+        for (int i = 0; i < part.Length; i += across) {
+            var row = part.Skip(i).Take(across).ToArray();
             float h = row.Max(a => Tile(a, 0, 0, tile, 0));
             if (y + h > view.Y && y < view.B) for (int k = 0; k < row.Length; k++) Tile(row[k], view.X + k * (tile + gap), y, tile, h);
             y += h + 11;
@@ -381,23 +464,25 @@ public sealed class HonoursPage : Page {
     }
     /// <summary>One plate; returns how high it has to be. `h` 0: only that.</summary>
     float Tile(Achievement a, float x, float y, float w, float h) {
-        bool yours = mine.Has(a.Id), hidden = mine.Hides(a), draw = h > 0;
+        bool yours = mine.Has(a.Id), draw = h > 0;
+        var stranger = yours ? null : Honours.NotMet(App, a);
+        bool hidden = mine.Hides(a) || stranger is not null;
         var ink = yours ? Ink : Muted;
         if (draw && a.Id == "poke") { // it moves a little when it is poked (Secrets.cs)
-            if (Ui.My >= Top + 72 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
+            if (Ui.My >= Top + 92 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
             x += Secrets.Sway(App, "poke") * 3;
         }
         if (draw) { if (yours) D.Sheet(new(x, y, w, h), Light); else D.Frame(new(x, y, w, h), 3, Edge); }
         const float size = 16.5f;
         float tx = x + 62, tw = w - 62 - 14, at = y + 11;
         if (draw) Honours.Sign(D, hidden ? "hidden" : a.Id, new(x + 14, y + 13, 36, 36), !yours);
-        var name = hidden ? "Still a secret" : a.Name;
+        var name = stranger is not null ? "Somebody you will meet" : hidden ? "Still a secret" : a.Name;
         if (draw) {
             float nw = D.Text(name, tx, at + 10, D.Fit(name, tw - 26, 20), ink);
             if (yours) D.Put("sign/tick", new(tx + nw + 8, at + 3, 18, 14));
         }
         at += 22;
-        var how = Theme.Say(hidden ? a.Hint! : a.How);
+        var how = stranger ?? (hidden ? Theme.Say(a.Hint!) : Honours.How(a));
         at += draw ? D.Para(how, tx, at, tw, size, ink, 1.16f) : D.Height(how, size, tw, 1.16f);
         if (!yours && mine.WayTo(a.Id, past) is { } way) {
             at += 5;
@@ -413,9 +498,8 @@ public sealed class HonoursPage : Page {
         if (Achieved.Covers.FirstOrDefault(c => c.Achievement == a.Id) is { } cover) {
             at += 4;
             if (draw) {
-                bool cloth = cover.Kind == "cloth";
-                Honours.Sample(D, cover.Kind, cover.Id, tx + (cloth ? 21 : 11), at + 15, .14f, yours ? 1 : .4);
-                float from = cloth ? 50 : 30;
+                float from = cover.Kind switch { "cloth" => 50, "frame" => 46, "coin" => 36, "title" => 0, _ => 30 };
+                if (from > 0) Honours.Sample(D, cover.Kind, cover.Id, tx + (from - 8) / 2, at + 15, .14f, yours ? 1 : .4);
                 var words = yours ? $"Brought you the {Honours.KindName(cover)} “{cover.Name}”" : $"Brings a {Honours.KindName(cover)}";
                 D.Text(words, tx + from, at + 15, D.Fit(words, tw - from, 15.5f), yours ? Crimson : Muted);
             }
@@ -442,8 +526,7 @@ public sealed partial class Table {
         glance = at;
         var seen = new TableSeen(counter.Id, counter.Against, v) {
             Bots = fight is not null ? null : [.. g.Players.Where((p, s) => s != me && p.Bot).Select(p => bots(p.Id).Item1)],
-            Battle = fight is null ? null : new(fight.Boss.Id, fight.Level, Over ? fight.Won ? Math.Max(1, fight.Stars) : 0 : null, road is { } r ? (r.At.Score.Bosses, r.At.Battle.You) : null),
-            Daily = deal is not null and not WeeklyChallenge, Weekly = deal is WeeklyChallenge, Streak = deal is not null and not WeeklyChallenge && Over ? Honours.StreakWith(app, deal.daily.Date) : null,
+            Battle = fight is null ? null : new(fight.Boss.Id, fight.Level, Over ? fight.Won ? Math.Max(1, fight.Stars) : 0 : null, road?.At.Seen, fight.State),
         };
         Honours.Look(app, seen);
     }

@@ -8,6 +8,7 @@ import type { ReactNode } from 'react';
 import type { CoinSide, Toss } from '@wizard/game-engine';
 import './cointoss.css';
 import { COIN } from './art/coin.ts';
+import { wornMetal } from './art/cover.ts';
 import { reducedMotion, useTimers } from './art/motion.ts';
 import { Thing } from './art/thing.tsx';
 import { FALLEN, HANGS, HOP_MS, LANDS, TOP, clicks, drawCoin, sideAt, sides, tablePixels } from './coin.ts';
@@ -19,13 +20,14 @@ import { choose, onArrows, ready, useKeys } from './keys.ts';
 
 export const SIDE_NAME: Record<CoinSide, string> = { crown: 'Crown', cap: 'Cap' };
 
-const pictures = new Map<CoinSide, string>();
+const pictures = new Map<string, string>();
 function picture(side: CoinSide): string {
-  let url = pictures.get(side);
+  const which = `${side} ${wornMetal()?.[2] ?? ''}`;
+  let url = pictures.get(which);
   if (!url) {
     const c = Object.assign(document.createElement('canvas'), { width: COIN, height: COIN });
     c.getContext('2d')!.putImageData(new ImageData(new Uint8ClampedArray(sides()[side]), COIN, COIN), 0, 0);
-    pictures.set(side, (url = c.toDataURL()));
+    pictures.set(which, (url = c.toDataURL()));
   }
   return url;
 }

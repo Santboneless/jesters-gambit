@@ -68,6 +68,10 @@ export const ROAD_BOSSES: Record<(typeof ROAD_BOSS_IDS)[number], Costume> = {
     strategy: 'Do not lean on a single keepsake: it may just be stuck to him.',
     twists: [{ title: 'Attraction', text: 'In every round he pulls one of your keepsakes out of your bag, all you have of it. Never what you use yourself, what belongs to the cards, Big Heart, Acorn, Full Basket, Second Candle, Phoenix Feather or Giant\'s Thumb.' }],
     slept: 'was stuck to him in this round',
+    inStory: {
+      strategy: 'Whatever he picks up, a second one sticks to it. Count twice what has been played: the card you fear may be there again.',
+      twists: [{ modifier: true, title: 'Stacked decks', text: 'Two decks cling together, and everybody plays two cards to a trick. Of equal cards the first one counts.' }],
+    },
     bystanders: ['Surgeon Silas', 'Marksman Maud'],
     lines: {
       greet: ['I find you very attractive. Your pockets, I mean.', 'Come closer. No? You will.'],

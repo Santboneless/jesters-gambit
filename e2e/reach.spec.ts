@@ -126,6 +126,8 @@ const RESULTS: Ask[] = [
   { what: '.summary thead th', how: 'scrolls' },
   { what: '.summary tr > :is(:first-child, :last-child)', how: 'scrolls' },
 ];
+/** A fight has no table of points (D-197): what both sides lost. */
+const FIGHT_RESULTS: Ask[] = [MENU, { what: '.overlay-foot button, .next-round-btn', how: 'now' }, { what: '.battle-damage > span', how: 'scrolls' }];
 
 /**
  * A game from the first bid to its end, looked at wherever something has to be pressed or read. `untilRound`: from this round on;
@@ -159,7 +161,7 @@ async function look(page: Page, name: string, untilRound = 0, jump = 99): Promis
       wrong.push(...await everywhere(page, [QUESTION, TRICK], at));
       seenTrick = true;
     } else {
-      wrong.push(...await everywhere(page, RESULTS, at));
+      wrong.push(...await everywhere(page, await page.locator('.table.fight').count() ? FIGHT_RESULTS : RESULTS, at));
       if (stage === 'over') return wrong;
       if (jump === 0) return wrong;
       results++;

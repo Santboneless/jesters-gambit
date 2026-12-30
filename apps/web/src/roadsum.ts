@@ -1,13 +1,15 @@
 // After a round in a fight (D-176, D-181, D-183) the blow is made before the results come: first what your bid did, then what every
 // keepsake adds, then one × after the other; then both blows land in the same moment, yours on the boss and his on you. Never
 // longer than a few seconds, however much there is to count; a click ends it, and with less motion there is nothing to wait for.
-import type { Blows, Deed } from '@wizard/game-engine';
-import type { BossDid } from './road.ts';
+import { MATE_ID } from '@wizard/game-engine';
+import type { Battle, Boss, Deed, RoundResult } from '@wizard/game-engine';
+import { bossDid, isFierce, yourPoints } from './fightsum.ts';
+import type { BossDid } from './fightsum.ts';
 
 /** One line of the sum: a keepsake, or what the boss itself had to do with it. `name`: said below the number in its turn. */
-export type Part = Omit<Deed, 'id'> & { id?: string; name?: string };
+export type Part = Omit<Deed, 'id'> & { id?: string; name?: string; /** Whose plate it comes from (your partner's); without one a keepsake comes out of your bag, and the rest from the boss. */ seat?: string };
 /** Everything about one round: what your bid was worth, what came to it, and what both lose in the end. */
-export type RoundBlow = { base: number; parts: readonly Part[]; total: number; hurt: number };
+export type RoundBlow = { base: number; parts: readonly Part[]; total: number; hurt: number; /** What the first number is, where it isn't simply your damage. */ word?: string };
 
 /** The number stands alone for so long; what is added comes this fast; every × has its moment. Together never longer than the second one. */
 const FIRST_MS = 560;
@@ -50,11 +52,22 @@ export function sums({ base, parts, total }: Pick<RoundBlow, 'base' | 'parts' | 
   return all;
 }
 
-/** What the boss had to do with it, in the order it counts: its own missed bid, its armour, its fury. */
-export const OWN: Record<BossDid['what'], string> = { slip: 'its own missed bid', armour: 'bounced off', fury: 'fury' };
-export const bossParts = (own: readonly BossDid[]): Part[] => own.map(({ what, hit, times }) => ({ name: OWN[what][0]!.toUpperCase() + OWN[what].slice(1), ...(hit ? { hit } : {}), ...(times ? { times } : {}) }));
+/** What the boss had to do with it, in the order it counts: its own missed bid, its armour, the others at its table, its fury. */
+export const OWN: Record<BossDid['what'], string> = { slip: 'its own missed bid', armour: 'bounced off', shame: 'bids the others missed', fury: 'fury' };
+/** Two against two: his helper may have missed it as well. */
+export const ownWords = (what: BossDid['what'], boss?: Boss): string => (what === 'slip' && boss?.mate ? 'their missed bid' : OWN[what]);
+export const bossParts = (own: readonly BossDid[], boss?: Boss): Part[] => own.map(({ what, hit, times }) => ({ name: ownWords(what, boss)[0]!.toUpperCase() + ownWords(what, boss).slice(1), ...(hit ? { hit } : {}), ...(times ? { times } : {}) }));
 
-/** In the story there is nothing to count, only to throw. */
-export const plainBlow = ({ toBoss, toYou }: Pick<Blows, 'toBoss' | 'toYou'>): RoundBlow => ({ base: toBoss, parts: [], total: toBoss, hurt: toYou });
+/** A round of the story: your points, half of your partner's, and what the boss's own rules did (D-197). */
+export function roundBlow(boss: Boss, battle: Pick<Battle, 'blows'>, r: RoundResult): RoundBlow & { own: readonly BossDid[]; mate: number } {
+  const now = battle.blows.at(-1)!;
+  const { you, mate, share } = yourPoints(boss, r);
+  const own = bossDid(now, isFierce(boss, battle.blows.slice(0, -1), now.round));
+  const theirs = Math.max(0, mate) * share;
+  return {
+    base: Math.max(0, you) * share, ...(share < 1 ? { word: 'Half of your points' } : {}), total: now.toBoss, hurt: now.toYou, own, mate: theirs,
+    parts: [...(theirs ? [{ name: `Half of ${boss.mate}'s`, hit: theirs, seat: MATE_ID }] : []), ...bossParts(own, boss)],
+  };
+}
 /** The results come so much later than without a blow (ms): the Jester waits as long, too. */
 export const blowMs = (b: RoundBlow | null): number => (b && b.total + b.hurt > 0 ? timing(b).ends : 0);

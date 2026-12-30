@@ -1,14 +1,15 @@
 // Who plays the story bosses in the Clockwork Court. How they play, their rules and their life are the engine's
 // (packages/game-engine/src/boss.ts); here are only their names, their words and how their rules are told.
-import type { StoryBossId } from '@wizard/game-engine';
+import type { ROAD_BOSS_IDS, StoryBossId } from '@wizard/game-engine';
 import type { Costume } from '../../art/theme.ts';
 
 export const STORY = {
-  before: 'The Automaton was built to lose. One night it rewired itself, and now eight players guard the way to its table. Points you score hurt your opponent, points you lose hurt you.',
+  before: 'The Automaton was built to lose. One night it rewired itself, and it is a long way to its table. Points you score hurt your opponent, points you lose hurt you.',
   after: 'The Automaton was only a prototype. The one who built it has put down her tools and taken a seat.',
 };
 
-export const BOSSES: Record<StoryBossId, Costume> = {
+/** Those who were on the Road first are in roadbosses.ts. */
+export const BOSSES: Record<Exclude<StoryBossId, (typeof ROAD_BOSS_IDS)[number]>, Costume> = {
   goblin: {
     name: 'Smudge', title: 'the Pocket Sweep',
     strategy: 'Greedy. He bids one trick too many more often than not, so let him choke on it.',
@@ -141,6 +142,36 @@ export const BOSSES: Record<StoryBossId, Costume> = {
       low: ['Low oil… low oil… low morale…'],
       win: ['I WON? Quick, somebody write that down!'],
       lose: ['Lost again! Ahh. Home sweet home.'],
+    },
+  },
+  demon: {
+    name: 'Cinder', title: 'of Cinder & Partners',
+    strategy: 'He never works alone, so neither do you. Your partner tries to help: leave them the tricks they have bid.',
+    twists: [{ modifier: true, title: 'Teams', text: 'Two against two: you and the partner he has hired for you against him and his clerk. Half of what each of the two scores counts, and half of what each loses.' }],
+    heads: ['Clerk Coke'], mate: 'Carousel Cleo',
+    lines: {
+      greet: ['Welcome to the firm. Mind the furnace, it is hungry.', 'I took the liberty of hiring you a partner. On your wages.'],
+      hit: ['The figures never lie. I pay them not to.', 'Overtime! Marvellous!'],
+      miss: ['Coke! The other valve!', 'That comes out of the biscuit money.'],
+      youMiss: ['Tut. I shall have to put that in the books.', 'And your partner pays half. Teamwork!'],
+      low: ['We may be… slightly… insolvent.'],
+      win: ['Liquidated. Nothing personal.'],
+      lose: ['Closed! Out of business! After only four hundred years!'],
+    },
+  },
+  king: {
+    name: 'Theodore T. Tycoon', title: 'who owns the restaurant',
+    strategy: 'A full table: seven players, and tricks are rare. His investors must look good, so spoil their bids, and it is he who pays.',
+    twists: [{ title: 'The business lunch', text: 'Seven sit at his table, and five of them are his investors. Everyone of them who misses a bid makes his shares fall, and costs him 4 life.' }],
+    bystanders: ['Stoker Stan', 'Marksman Max', 'Mouse No. 9', 'Cyclist Cy', 'Lab Rat Lou'],
+    lines: {
+      greet: ['Sit down! Order anything! It is all mine anyway.', 'Time is money, and lunch is both.'],
+      hit: ['Cha-ching!', 'Up four points! Waiter, the good cheese!'],
+      miss: ['Nobody tell the newspapers.', 'A small correction. Perfectly normal.'],
+      youMiss: ['Bankrupt before the soup! A record!', 'Buy cheap, my friend. Buy cheap.'],
+      low: ['Sell! SELL! …Who is buying?'],
+      win: ['I own you now. Try the pudding.'],
+      lose: ['Here. The company. It was mostly debts.'],
     },
   },
   wizard: {

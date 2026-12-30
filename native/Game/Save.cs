@@ -18,7 +18,7 @@ public sealed class Save {
         entries = Load();
     }
     /// <summary>For the test robot: as the next start finds it.</summary>
-    public void Reopen() => (entries, story) = (Load(), null);
+    public void Reopen() => (entries, way) = (Load(), null);
     static SortedDictionary<string, string> Read(string path) {
         using var doc = JsonDocument.Parse(System.IO.File.ReadAllBytes(path));
         if (doc.RootElement.GetProperty("version").GetInt32() > Version) throw new InvalidDataException("the save file is from a newer version");
@@ -84,44 +84,19 @@ public sealed class Save {
         get => levels.Cast<Difficulty?>().FirstOrDefault(d => Id(d!.Value) == this["jg-boss-level"]) ?? Difficulty.Medium;
         set => this["jg-boss-level"] = Id(value);
     }
-    /// <summary>The stars against each boss at each difficulty, and the battles lost against it.</summary>
-    public sealed class Record { public readonly Dictionary<Difficulty, int> Stars = []; public int Losses; public bool Beaten => Stars.Values.Any(s => s > 0); }
-    Dictionary<string, Record>? story;
-    public Dictionary<string, Record> Story {
-        get {
-            if (story is not null) return story;
-            story = Bosses.All.ToDictionary(b => b.Id, _ => new Record());
-            try {
-                using var doc = JsonDocument.Parse(this["jg-bosses"] ?? "{}");
-                foreach (var e in doc.RootElement.EnumerateObject()) {
-                    if (!story.TryGetValue(e.Name, out var r)) continue;
-                    if (e.Value.TryGetProperty("losses", out var l) && l.TryGetInt32(out int lost)) r.Losses = Math.Max(0, lost);
-                    if (!e.Value.TryGetProperty("stars", out var s)) continue;
-                    // Before there were difficulties it was one number: that was today's medium.
-                    if (s.ValueKind == JsonValueKind.Number) r.Stars[Difficulty.Medium] = Math.Clamp(s.GetInt32(), 0, 3);
-                    else foreach (var d in levels) if (s.TryGetProperty(Id(d), out var n) && n.TryGetInt32(out int stars)) r.Stars[d] = Math.Clamp(stars, 0, 3);
-                }
-            } catch (JsonException) { }
-            return story;
-        }
-    }
-    /// <summary>A battle is over: stars, or a loss.</summary>
+    (string? Text, Journey Way)? way;
+    /// <summary>How far it is (Engine/Journey.cs).</summary>
+    public Journey Way { get { var text = this["jg-bosses"]; if (way is not { } w || w.Text != text) way = w = (text, Journey.Read(text)); return w.Way; } }
+    /// <summary>What is remembered of each boss.</summary>
+    public IReadOnlyDictionary<string, Fought> Story => Way.Of;
+    /// <summary>A battle is over: stars, or a loss. What comes of a first win is told at the next look at the way.</summary>
     public void Fought(string boss, Difficulty at, int stars) {
-        var r = Story[boss];
-        if (stars == 0) r.Losses++; else r.Stars[at] = Math.Max(r.Stars.GetValueOrDefault(at), stars);
-        using var s = new MemoryStream();
-        using (var j = new Utf8JsonWriter(s)) {
-            j.WriteStartObject();
-            foreach (var (id, x) in Story.Where(x => x.Value.Losses > 0 || x.Value.Stars.Count > 0)) {
-                j.WriteStartObject(id);
-                j.WriteStartObject("stars");
-                foreach (var (d, n) in x.Stars) j.WriteNumber(Id(d), n);
-                j.WriteEndObject();
-                j.WriteNumber("losses", x.Losses);
-                j.WriteEndObject();
-            }
-            j.WriteEndObject();
-        }
-        this["jg-bosses"] = System.Text.Encoding.UTF8.GetString(s.ToArray());
+        bool first = stars > 0 && !Story[boss].Beaten;
+        this["jg-bosses"] = Way.Fight(boss, at, stars).Text();
+        if (first) Tale = Tale.Wait(boss);
     }
+    /// <summary>On to the next one, without having beaten this one.</summary>
+    public void PassBy(string boss) { this["jg-bosses"] = Way.PassBy(boss).Text(); Tale = Tale.Wait("by"); }
+    /// <summary>Which pieces of the tale have been told.</summary>
+    public Telling Tale { get => Telling.Read(this["jg-tale"]); set => this["jg-tale"] = value.Text(); }
 }

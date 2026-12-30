@@ -31,7 +31,7 @@ public static partial class RoadWay {
     /// <summary>As this theme plays it. Its fire starts in another round here than in the story.</summary>
     public static Boss Dressed(Boss b) {
         var c = Theme.Dress(b);
-        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
+        string Here(string text) => b.FierceFrom is { } from ? FromRound().Replace(text, $"From round {from}") : b.Shame > 0 ? Road.ShameHere(text) : b.Stomps > 0 ? CostsYou().Replace(text, $"costs you {(Math.Floor(10 * b.Stomps * b.Might + .5) / 10).ToString(CultureInfo.InvariantCulture)} life") : text;
         return c with { Twists = [.. c.Twists.Select(t => t with { Text = Here(t.Text) })] };
     }
     [GeneratedRegex(@"From round \d+")] private static partial Regex FromRound();
@@ -122,7 +122,7 @@ public sealed class RoadStart(App app) : RoadPage(app) {
     static readonly (Color On, Color Lit)[] colours = [("#277a3a", "#2f8f45"), ("#24549c", "#24549c"), ("#b3281c", "#b3281c"), ("#442b74", "#6a46a8"), ("#7a4a12", "#c98a1b")];
     static readonly string[] about = [
         "A walk. The bosses make more mistakes, and never hit harder than usual.", "The way it is meant to be. Towards the end the bosses hit a little harder.",
-        "A long way. The bosses remember every card, and the last ones hit hard: you will need more life.", "All fifteen bosses at their very best, and the whole table helps them. Stack what you find.",
+        "A long way. The bosses remember every card, and the last ones hit hard: you will need more life.", "Fifteen bosses at their very best, and the whole table helps them. Stack what you find.",
         "No end. Every boss is stronger than the one before, and you can carry as much of a kind as you like. How far do you get?",
     ];
     static readonly (string Thing, string Text)[] how = [

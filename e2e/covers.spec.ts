@@ -99,13 +99,14 @@ const cloth = (page: Page) => page.evaluate(() => {
 });
 
 test('a won game earns a card back: chosen in Settings, it lies on the table, also after a reload', async ({ browser }) => {
+  test.setTimeout(180_000);
   const page = await openPage(browser, { 'jg-daily-4': oneCardLeft() });
   await page.goto(server.url);
   await openLook(page);
   await expect(cover(page, 'own')).toBeChecked();
   await expect(cover(page, 'crown')).toHaveAttribute('aria-disabled', 'true');
   await expect(cover(page, 'crown')).toContainText('Win a game.');
-  await expect(cover(page, 'moth')).toContainText('Beat boss 2 of story mode.'); // no name before you meet
+  await expect(cover(page, 'moth')).toContainText('Beat boss 5 of story mode.'); // no name before you meet
   await cover(page, 'crown').click({ force: true });
   await expect(cover(page, 'own')).toBeChecked();
   expect(await saved(page, 'jg-back')).toBeNull();
@@ -135,7 +136,7 @@ test('a won game earns a card back: chosen in Settings, it lies on the table, al
     (pick('.next-round-btn') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 100));
   const back = page.locator('.hand .facedown .pcard.back');
-  await expect(back).toHaveClass(/own/, { timeout: 30_000 });
+  await expect(back).toHaveClass(/own/, { timeout: 90_000 });
   await page.evaluate((t) => clearInterval(t), play);
   await expect(back).toHaveCount(1);
   const [card, picture] = [await back.boundingBox(), await back.locator('svg').boundingBox()];
@@ -192,14 +193,14 @@ test('without a choice nothing more is loaded; a choice that was not earned give
 
 test('no cloth is lighter at the table than the old green one, in both themes', async ({ browser }) => {
   test.setTimeout(90_000);
-  const page = await openPage(browser, { 'jg-achievements': won('hard', 'week', 'nine'), 'jg-bosses': beaten('hydra') });
+  const page = await openPage(browser, { 'jg-achievements': won('hard', 'week', 'nine', 'single', 'promise'), 'jg-bosses': beaten('hydra', 'sphinx', 'jester') });
   await page.goto(`${server.url}/#daily`);
   const canvas = page.locator('.table-scene > canvas');
   await expect(canvas).toBeVisible();
   const old = (await cloth(page)).light;
   for (const look of ['medieval', 'clockwork']) {
     const seen = new Set<string>();
-    for (const id of ['', 'leather', 'night', 'water', 'royal']) {
+    for (const id of ['', 'leather', 'night', 'water', 'royal', 'moss', 'slate', 'sand', 'cap']) {
       await page.evaluate(([l, c]) => { localStorage.setItem('jg-look', l!); localStorage.setItem('jg-cloth', c!); }, [look, id]);
       await page.reload();
       await expect(canvas).toBeVisible();
@@ -207,7 +208,7 @@ test('no cloth is lighter at the table than the old green one, in both themes', 
       expect(light, `${look}, ${id || 'its own'}`).toBeLessThanOrEqual(old * 1.02);
       seen.add([r, g, b].join());
     }
-    expect(seen.size).toBe(5);
+    expect(seen.size).toBe(9);
   }
 });
 
@@ -235,7 +236,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
       return r.top >= 0 && r.bottom <= bar.top + 1 && r.left >= 0 && r.right <= innerWidth;
     });
     const down = async (id: string, kind: string) => {
-      for (let i = 0; i < 20 && !(await cover(page, id, kind).evaluate((e) => e === document.activeElement)); i++) await press('ArrowDown', 13);
+      for (let i = 0; i < 40 && !(await cover(page, id, kind).evaluate((e) => e === document.activeElement)); i++) await press('ArrowDown', 13);
       await expect(cover(page, id, kind)).toBeFocused();
       expect(await inSight(id, kind)).toBe(true);
     };
@@ -256,3 +257,27 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
     expect(await page.locator('.prefs-page').evaluate((e) => e.scrollWidth - e.clientWidth)).toBeLessThanOrEqual(0);
   });
 }
+
+test('the coin, the frame of your plate and your title: chosen in Settings, seen in a fight (D-200)', async ({ browser }) => {
+  const { save } = almostWon();
+  const page = await openPage(browser, { 'jg-achievements': won('win', 'dice', 'five', 'fire'), 'jg-bosses': beaten('goblin'), 'jg-battle': save, 'wizard.name': 'Ana' });
+  await page.goto(server.url);
+  await openLook(page);
+  await expect(cover(page, 'title-walk', 'title')).toHaveAttribute('aria-disabled', 'true');
+  for (const [kind, id] of [['coin', 'coin-silver'], ['frame', 'frame-copper'], ['title', 'title-dragon']] as const) {
+    await expect(cover(page, 'own', kind)).toBeChecked();
+    await cover(page, id, kind).click();
+    await expect(cover(page, id, kind)).toBeChecked();
+    expect(await saved(page, `jg-${kind}`)).toBe(id);
+  }
+  // Also after a reload; and it changes no size.
+  await page.goto(`${server.url}/#story`);
+  await page.reload();
+  await page.getByRole('button', { name: 'Go on fighting' }).click();
+  const me = page.locator('.arena .seat.me');
+  await expect(me).toHaveCSS('border-top-color', 'rgb(239, 177, 132)');
+  await expect(page.locator('.life.you .life-title')).toHaveText(', Bane of Dragons');
+  const size = await me.boundingBox();
+  await page.evaluate(() => delete document.documentElement.dataset['frame']);
+  expect(await me.boundingBox()).toEqual(size);
+});

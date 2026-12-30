@@ -6,10 +6,12 @@
 // cards, the bots' dice, the coin and what you may choose from, and your moves in the fight that is on. Played again they
 // lead to the same table, so a reload can neither change the cards nor undo anything.
 import {
-  DIFFICULTIES, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
+  DIFFICULTIES, FIFTEEN, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_FOLK, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
   getPlayerView, howMany, isBossSide, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
-import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound } from '@wizard/game-engine';
+import { biteIn, bossDid } from './fightsum.ts';
+import type { Bite, BossDid } from './fightsum.ts';
+import type { Boss, BossId, Deed, EngineError, GameState, KeepsakeId, PlayerId, Points, PowerChoice, RoadBattle, RoadLevel, RoadRound, RunSeen } from '@wizard/game-engine';
 import { turnKey } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { asWritten, bag, withRest } from './newer.ts';
@@ -32,6 +34,8 @@ export type Run = Score & {
   level: RoadLevel;
   /** The roads walked to their end before this run began: what was found behind them can be on this one (D-177). */
   open: readonly RoadLevel[];
+  /** How many bosses there were to be met when it began (D-201). Without it: fifteen, before Dax and King Ralf came to the long roads. */
+  folk?: number;
   seed: number;
   /** What you carry, in the order you found it. */
   kit: readonly KeepsakeId[];
@@ -57,7 +61,7 @@ export function better(a: Score, b: Score | null | undefined): boolean {
 }
 
 export function startRun(saved: Saved, now: number, seed: number, level: RoadLevel): Run {
-  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), level, open: walked(saved), seed, bosses: 0, points: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: 0, moves: [], steps: 0 };
+  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), level, open: walked(saved), folk: ROAD_FOLK.length, seed, bosses: 0, points: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: 0, moves: [], steps: 0 };
 }
 /** A run is over with this score: it is the last one, and perhaps the best on its road. */
 function ended(saved: Saved, { began, level }: Run, score: Score): Saved {
@@ -91,10 +95,11 @@ export function choose(run: Run, what: KeepsakeId | 'rest'): Run {
   return { ...run, kit, picked: run.picked + 1, life: Math.min(lifeWith(kit, run.bosses), run.life + more) };
 }
 
-const bossIdOf = (run: Run): BossId | undefined => roadBossId(run.seed, run.level, run.bosses);
+export const folkOf = (run: Run): number => run.folk ?? FIFTEEN;
+const bossIdOf = (run: Run): BossId | undefined => roadBossId(run.seed, run.level, run.bosses, folkOf(run));
 export function bossOf(run: Run): Boss | undefined {
   const id = bossIdOf(run);
-  return id && roadBoss(id, run.bosses, run.kit, run.level);
+  return id && roadBoss(id, run.bosses, run.kit, run.level, folkOf(run));
 }
 /** For the statistics and the achievements: the same fight after a reload. */
 export const fightId = (run: Run): string => `road-${run.began}-${run.bosses}`;
@@ -193,8 +198,6 @@ export function atStake(f: Fight): { hurt: number; nothing: number; keep: number
 
 /** What the last round did in the end, with what the coin made of it. `from`: your life when the fight began. */
 export type Told = { toBoss: number; toYou: number; mended: number; healed: number; deeds: readonly Deed[]; /** Every blow counted one and a half times. */ fierce: boolean; own: readonly BossDid[] };
-/** What the boss itself did to your blow, after your keepsakes: it missed its bid, some of it bounced off, or it was in a fury. */
-export type BossDid = { what: 'slip' | 'armour' | 'fury'; hit?: number; times?: number };
 export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
   const { blows, max } = battle;
   const { round } = blows.at(-1)!;
@@ -218,30 +221,15 @@ export function lastRound(battle: RoadBattle, boss: Boss, from: number): Told {
     return some ? { ...rest, heal: some } : { ...rest, text: 'your life is full' };
   });
   const fierce = risen || (boss.fierceFrom !== undefined && round >= boss.fierceFrom);
-  const own: BossDid[] = [
-    ...(first.slip ? [{ what: 'slip', hit: Math.round(first.slip) } as const] : []),
-    ...(first.bounced ? [{ what: 'armour', hit: -first.bounced } as const] : []),
-    ...(fierce && first.toBoss ? [{ what: 'fury', times: 1.5 } as const] : []),
-  ];
+  const own = bossDid(first, fierce);
   return {
     toBoss: first.toBoss, toYou, mended, own,
     // Without a wound there is nothing to drain.
     healed: after === 'nothing' ? 0 : now.reduce((n, b) => n + b.healed, 0), deeds: real, fierce,
   };
 }
-/**
- * What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same: far down the
- * road it counts for more, and of three heads each counts a third. As it is before your keepsakes and any fire.
- */
-export function biteOf(f: Fight): { points: number; counts: number; heads: number; further: boolean } | null {
-  const last = f.rounds.at(-1);
-  if (!last) return null;
-  const sides = Object.entries(last.result.scoreDelta).filter(([id]) => isBossSide(id)).map(([, d]) => d);
-  const might = bossOf(f.run)!.might ?? 1;
-  const points = sides.reduce((n, d) => n + Math.max(0, d), 0);
-  if (!points || (might === 1 && sides.length === 1)) return null;
-  return { points, counts: Math.round((points / sides.length) * might), heads: sides.length, further: might > 1 };
-}
+/** What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same (`biteIn`). */
+export const biteOf = (f: Fight): Bite | null => { const last = f.rounds.at(-1); return last ? biteIn(bossOf(f.run)!, last.result) : null; };
 /** How many candles are still to burn, if your life runs out. */
 export const candlesLeft = (f: Fight): number => howMany(f.run.kit, 'candle') - battleOf(f).burnt;
 /** What burns, and lets you go on, if your life runs out now. */
@@ -274,6 +262,13 @@ export function scoreOf(f: Fight): Score {
   const undone = new Set(b.blows.filter((x) => x.after === 'undone').map((x) => x.round));
   const damage = b.blows.reduce((n, x) => n + (undone.has(x.round) ? 0 : x.toBoss), 0);
   return { bosses: f.run.bosses + (b.winner === 'you' ? 1 : 0), points: f.run.points + pointsOf(f).all, damage: Math.min(HUGE, f.run.damage + damage) };
+}
+
+/** What the achievements want to know of the run (D-199). Before every fight you chose a keepsake or a rest. */
+export function runSeen(f: Fight, battle: RoadBattle = battleOf(f)): RunSeen {
+  const { level, kit, picked } = f.run;
+  const score = scoreOf(f);
+  return { beaten: score.bosses, life: battle.you, road: level, points: score.points, kit, rests: picked - kit.length };
 }
 
 // ---- what is kept -----------------------------------------------------------------------------
@@ -334,7 +329,7 @@ function readRun(v: unknown): Run | null {
   const most = lifeWith(kit, score.bosses);
   const life = whole(r['life']) ? r['life'] : most;
   return {
-    ...score, began: r['began'], level, open: DIFFICULTIES.filter((d) => Array.isArray(r['open']) && r['open'].includes(d)), seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
+    ...score, began: r['began'], level, open: DIFFICULTIES.filter((d) => Array.isArray(r['open']) && r['open'].includes(d)), ...(whole(r['folk']) && r['folk'] > FIFTEEN ? { folk: Math.min(r['folk'], ROAD_FOLK.length) } : {}), seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
     life: Math.min(most, Math.max(1, life)), beads: whole(r['beads']) ? r['beads'] : 0, burnt: Math.min(howMany(kit, 'candle'), whole(r['burnt']) ? r['burnt'] : r['burnt'] === true ? 1 : 0),
     moves: (bad < 0 ? list : list.slice(0, bad)) as Run['moves'], steps: whole(r['steps']) && !old ? r['steps'] : 0,
   };

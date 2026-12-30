@@ -147,6 +147,57 @@ const BACKS = {
     a.p(both(eye, po([CX, CY - 11], [CX + 2.7, CY - 3], [CX + 2.7, CY + 3], [CX, CY + 10.4], [CX - 2.7, CY + 3], [CX - 2.7, CY - 3])), 'ink');
     a.f(re(18, 29, 20, 32), 'H');
   } },
+  // New with the journey (D-200). Signposts and hills, the sun low: the way goes on.
+  path: { colours: { 0: '#d98a4e', 1: '#c2703f', 2: '#ecb067', 3: '#56714a', 4: '#3e5739', 5: '#74905a', 6: '#caa673', 7: '#96754c', 8: '#7d4d57', 9: '#64394a' }, draw: (a) => {
+    a.set((x, y) => y < 14 || (y < 17 && (x + y) % 2 === 0), '1');
+    a.set((x, y) => a.g[y][x] !== '1', '0');
+    a.set((x, y) => y > 24 && y < 40 && (y > 27 || (x + y) % 2 === 0), '2');
+    a.p(el(33, 25, 7.4), 'gold', { ink: false, dark: 0, light: 0 }); a.f(el(33, 25, 5.4), 'F');
+    a.p(po([0, 44], [6, 33], [11, 37], [19, 24], [27, 36], [33, 31], [41, 39], [48, 34], [48, 48], [0, 48]), '988', { ink: false, light: 1, dark: 0 });
+    a.p(less(el(12, 58, 26, 18), re(0, 71, 48, 90)), '534', { dark: 0 }); a.p(less(el(42, 66, 24, 18), re(0, 80, 48, 90)), '534', { dark: 0 });
+    const way = po([16, 71], [38, 71], [31, 62], [23, 57], [25, 53], [33, 50], [31, 48.4], [19, 52], [15, 57], [19, 63]);
+    a.f(way, '6'); a.f(less(way, po([17, 71], [30, 71], [26, 63], [17, 57], [21, 52], [31, 48.4], [19, 50], [12, 57], [14, 63])), '7');
+    a.p(re(9, 34, 12, 60), 'brown', { dark: 0 }); a.p(po([4, 36], [18, 36], [22, 39.5], [18, 43], [4, 43]), 'brown', { dark: 1 }); a.p(po([20, 46], [7, 46], [3, 49], [7, 52], [20, 52]), 'brown', { dark: 1 });
+    a.t(7, 39, 'KKKKKKKK'); a.t(9, 49, 'KKKKKKK');
+    for (const [x, y] of [[13, 9], [20, 12], [8, 14]]) a.t(x, y, 'K.K', '.K.');
+    for (const [x, y] of [[5, 62], [40, 56], [43, 63], [7, 66]]) a.t(x, y, '.5', '5.5');
+  } },
+  // Eight arms, and an eye on you.
+  arms: { colours: { 0: '#1b3a4c', 1: '#152f3f', 2: '#27516a', 3: '#c9745f', 4: '#97463f', 5: '#e9a184', 6: '#f3cdb0' }, draw: (a) => {
+    field(a, (x, y) => { const k = wrap(y + Math.round(1.6 * Math.sin(x / 4)), 9); return k < 1 ? 2 : k < 2 ? 1 : 0; });
+    const arm = (sx, sy) => curve(26, (t) => { const w = (t * 330 * Math.PI) / 180; const r = 9.4 * (1 - 0.82 * t); return [CX + sx * (13.2 + r * Math.cos(w + 2.6)), CY + sy * (21 + r * Math.sin(w + 2.6))]; });
+    const side = (sx, sy) => curve(20, (t) => { const w = (t * 300 * Math.PI) / 180; const r = 6.6 * (1 - 0.8 * t); return [CX + sx * (15 + r * Math.cos(w + 3.1)), CY + sy * (6.4 + r * Math.sin(w + 3.1))]; });
+    for (const [sx, sy] of [[-1, -1], [1, -1], [-1, 1], [1, 1]]) {
+      a.p(ln(3.6, [CX + sx * 5, CY + sy * 8], ...arm(sx, sy)), '534', { dark: 1 });
+      a.p(ln(2.8, [CX + sx * 7, CY + sy * 3], ...side(sx, sy)), '534', { dark: 1 });
+      arm(sx, sy).forEach(([x, y], i) => { if (i % 4 === 2 && i < 22) a.f(el(x, y, 0.8), '6'); });
+    }
+    a.p(el(CX, CY, 9.6, 11.6), '534'); a.p(el(CX, CY, 6, 6.4), 'gold', { dark: 1 }); a.p(re(CX - 4, CY - 1, CX + 4, CY + 1), 'ink'); a.f(re(CX - 4, CY - 2, CX - 2, CY - 1), 'H');
+  } },
+  // It has burnt, and there it is again.
+  phoenix: { colours: { 0: '#3b1f3d', 1: '#2f1831', 2: '#552e52', 3: '#ffcf5c', 4: '#f08a2c', 5: '#c8402a', 6: '#8c2433' }, draw: (a) => {
+    field(a, diamonds(12, 1.5));
+    const wing = [[24, 40], [17, 33], [13, 24], [13, 13], [9, 18], [8, 23], [5.6, 24], [6, 31], [4.6, 34], [8, 41], [8, 45], [15, 49], [24, 50]];
+    const m = po(...wing);
+    for (const q of [m, flip(m)]) a.p(q, '456', { dark: 2 });
+    for (const l of [[[22, 44], [13, 34], [10.6, 21]], [[22, 46], [12, 41], [7.6, 31]]]) { const q = ln(1.3, ...l); a.f(q, '3'); a.f(flip(q), '3'); }
+    for (const [x, y] of [[15, 63], [33, 63], [24, 66]]) { a.p(ln(3, [24, 48], [(24 + x) / 2, 56], [x, y]), '456', { dark: 0 }); a.p(el(x, y - 1, 2.6), '345', { dark: 1 }); a.f(el(x, y - 1, 0.9), 'K'); }
+    a.p(el(24, 42, 5, 9.6), '345', { dark: 1 }); a.p(ln(4, [24, 36], [24, 27]), '345', { dark: 0 }); a.p(el(24, 24, 4.2, 4), '345', { dark: 1 });
+    a.p(po([20.4, 24], [15.6, 26], [20.6, 26.6]), 'metal', { dark: 0 }); a.t(21, 23, 'KK');
+    for (const [x, y] of [[22, 19], [25, 18], [28, 19.6]]) a.p(ln(1.4, [24.6, 22], [x, y - 3]), '345', { dark: 0, light: 0 });
+    for (const [x, y] of [[24, 8], [9, 60], [39, 60], [39, 8], [9, 8]]) sparkle(a, x, y);
+  } },
+  // A window for everybody who sat along the way: sixteen panes and a rose.
+  window: { colours: { 0: '#2a2438', 1: '#1f1a2c', 2: '#3b3350', 3: '#c8453a', 4: '#3f8fb0', 5: '#e0b64a', 6: '#5d9a57', 7: '#8d62b8', 8: '#f3e2ae' }, draw: (a) => {
+    field(a, (x, y) => (wrap(y, 8) === 0 || wrap(x + (Math.floor(y / 8) % 2 ? 6 : 0), 12) === 0 ? 1 : 0));
+    a.p(el(CX, CY, 20.4, 20.4), 'stone', { dark: 1 });
+    a.f(el(CX, CY, 18.4, 18.4), 'K');
+    const pane = (r0, r1, w, half, c, l) => { const p = po(turn(r0, w - half), turn(r1, w - half * 0.9), turn(r1 + 0.8, w), turn(r1, w + half * 0.9), turn(r0, w + half)); a.f(p, c); a.f(both(p, el(...turn((r0 + r1) / 2 + 1.4, w - 3), 1.6)), l); };
+    for (let i = 0; i < 16; i++) pane(12, 17, i * 22.5 + 11.25, 9.2, '34567'[i % 5], '8');
+    for (let i = 0; i < 8; i++) pane(5.6, 10.6, i * 45, 18, '47536'[(i * 3) % 5], '8');
+    a.p(el(CX, CY, 4), 'gold', { dark: 1 }); a.f(el(CX, CY, 1.4), '3');
+    for (const y of [8, 62]) { a.p(el(CX, y, 3.4), 'stone', { dark: 0 }); a.f(el(CX, y, 2), y < 30 ? '4' : '3'); for (const x of [9, 39]) { a.p(el(x, y, 3.4), 'stone', { dark: 0 }); a.f(el(x, y, 2), y < 30 ? '5' : '7'); } }
+  } },
 };
 
 const S = kit(32);
@@ -162,6 +213,14 @@ const EMBLEMS = {
   },
   // a buckle
   leather: (a) => { const d = (r) => S.po([16, 16 - r], [16 + r, 16], [16, 16 + r], [16 - r, 16]); a.p(S.less(d(14.6), d(10.4)), 'gold'); a.p(S.less(S.el(16, 16, 7.4), S.el(16, 16, 4.4)), 'gold'); a.p(S.el(16, 16, 1.9), 'gold', { dark: 0 }); for (const [x, y] of [[16, 3.4], [28.6, 16], [16, 28.6], [3.4, 16]]) a.p(S.el(x, y, 2.3), 'gold', { dark: 0 }); },
+  // a hand with its palm open: nothing in it
+  slate: (a) => { a.p(S.po([10, 29], [10, 23], [5, 18], [4, 14.4], [6.4, 13.8], [10, 17], [10, 6], [12.6, 5.4], [13.8, 14], [14.4, 3.6], [17, 3.4], [17.8, 14], [19.4, 5], [22, 5.4], [21.4, 15], [23.6, 9.4], [26, 10], [24.4, 20], [22, 25], [22, 29]), 'gold', { dark: 1 }); a.f(S.ln(1.1, [11.6, 20], [16, 18.6], [21.4, 20.4]), 'K'); a.f(S.ln(1.1, [13, 25.4], [14.4, 21.6], [18, 19.6]), 'K'); },
+  // an oak leaf
+  moss: (a) => { const leaf = S.po([16, 2], [19.6, 5.4], [18.8, 8], [23.4, 8.6], [23.6, 12.4], [21, 13.8], [26, 16.6], [25, 20.6], [20.6, 20.4], [22, 24.4], [17.4, 25.4], [16.8, 30], [15.2, 30], [14.6, 25.4], [10, 24.4], [11.4, 20.4], [7, 20.6], [6, 16.6], [11, 13.8], [8.4, 12.4], [8.6, 8.6], [13.2, 8], [12.4, 5.4]); a.p(leaf, 'gold'); a.f(S.ln(1.2, [16, 5], [16, 27]), 'K'); for (const [y, d] of [[10, 5], [15, 6.6], [20.4, 5]]) { a.f(S.ln(1.1, [16, y + 3], [16 + d, y]), 'K'); a.f(S.ln(1.1, [16, y + 3], [16 - d, y]), 'K'); } },
+  // the sun behind a pyramid
+  sand: (a) => { for (let i = 0; i < 7; i++) { const w = Math.PI * (1 + i / 6); a.p(S.ln(1.8, [16 + 9.6 * Math.cos(w), 14.4 + 9.6 * Math.sin(w)], [16 + 13.4 * Math.cos(w), 14.4 + 13.4 * Math.sin(w)]), 'gold', { dark: 0, light: 0 }); } a.p(S.less(S.el(16, 14.4, 7), S.re(0, 16, 32, 32)), 'gold'); a.p(S.po([16, 9.6], [30, 28.6], [2, 28.6]), 'gold'); a.f(S.po([16, 9.6], [30, 28.6], [20, 28.6]), 'y'); a.f(S.ln(1.1, [16, 10], [20, 28.4]), 'K'); for (const y of [16.4, 22.4]) a.f(S.ln(1, [16 - (y - 9.6) * 0.72, y], [16 + (y - 9.6) * 0.72, y]), 'K'); },
+  // a fool's cap with three bells
+  cap: (a) => { const horn = S.po([13, 22], [12.4, 13], [8.4, 9.4], [5.4, 11.4], [4.4, 16], [2.4, 15.4], [2.6, 8.4], [7, 4.4], [13, 5.6], [18, 12], [18, 22]); a.p(horn, 'gold'); a.p(T(horn), 'gold'); a.p(S.po([12, 22], [13, 12], [16, 3.4], [19, 12], [20, 22]), 'gold'); a.p(S.re(7, 22, 25, 27), 'gold', { dark: 1 }); for (const [x, y] of [[3.6, 17.6], [28.4, 17.6], [16, 3]]) a.p(S.el(x, y, 2.3), 'gold', { dark: 1 }); for (const x of [9, 13, 17, 21]) a.f(S.re(x, 24, x + 2, 26), 'K'); },
   // a lily
   royal: (a) => { const side = S.po([15, 20], [12.4, 13], [8, 9.6], [3.6, 11.6], [2.6, 16.4], [5.4, 19.4], [8, 17.4], [7.4, 14.8], [9.6, 16], [10.6, 20]); for (const m of [side, T(side)]) a.p(m, 'gold'); a.p(S.po([16, 1.6], [20.4, 9], [19.6, 15], [17.6, 20.4], [14.4, 20.4], [12.4, 15], [11.6, 9]), 'gold'); const tail = S.po([13, 22], [11, 27], [7.6, 28.4], [12.6, 29], [16, 24]); for (const m of [tail, T(tail)]) a.p(m, 'gold', { dark: 1 }); a.p(S.po([16, 22], [18.4, 27], [16, 30.8], [13.6, 27]), 'gold', { dark: 1 }); a.p(S.re(8.6, 19.6, 23.4, 22.6), 'gold', { dark: 1 }); },
 };

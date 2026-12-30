@@ -1,10 +1,12 @@
-// Card backs and tablecloths that are earned (D-133): when they are yours, what can be chosen, and what a choice that no longer counts gives.
+// Card backs, tablecloths, coins, plates and titles that are earned (D-133, D-200): when they are yours, what can be chosen, and what a choice that no longer counts gives.
 import assert from 'node:assert/strict';
 import { beforeEach, test } from 'node:test';
 import { ACHIEVEMENTS, BOSSES } from '@wizard/game-engine';
 import { PALETTE, SUIT_COLOURS } from '../src/art/data.ts';
 import { CLOTH_EMBLEMS } from '../src/art/covers.ts';
-import { BACKS, CLOTHS, chooseCover, chosenCover, earned } from '../src/covers.ts';
+import { COVERS, coversFor } from '../src/coverlist.ts';
+import { sides } from '../src/coin.ts';
+import { BACKS, CLOTHS, COINS, FRAMES, LISTS, chooseCover, chosenCover, earned } from '../src/covers.ts';
 import { OLD_TABLE } from '../src/oldhall.ts';
 
 const saves = new Map<string, string>();
@@ -15,19 +17,19 @@ const beat = (...ids: string[]) => saves.set('jg-bosses', JSON.stringify(Object.
 
 test('a new player has none, and gets each by its own reason only', () => {
   assert.equal(earned().size, 0);
-  for (const c of [...BACKS, ...CLOTHS]) {
+  for (const c of COVERS) {
     saves.clear();
     if ('boss' in c.by) beat(c.by.boss);
     else achieve(c.by.achievement);
     assert.ok(earned().has(c.id), c.id);
     // A beaten boss is a won game too.
-    assert.deepEqual([...earned()].filter((id) => id !== c.id), 'boss' in c.by ? ['crown'] : [], `${c.id} brings nothing else`);
+    assert.deepEqual([...earned()].filter((id) => id !== c.id), 'boss' in c.by ? ['crown', 'title-start'] : [], `${c.id} brings nothing else`);
   }
 });
 
 test('older saves have at once what they prove: a won game, beaten bosses', () => {
   saves.set('jg-bosses', JSON.stringify(Object.fromEntries(BOSSES.filter((b) => !b.secret).map((b) => [b.id, { stars: 2, losses: 1 }])))); // as saved before there were difficulties
-  assert.deepEqual([...earned()].sort(), ['crown', 'moth', 'royal', 'scales', 'water']);
+  assert.deepEqual([...earned()].sort(), ['arms', 'cap', 'coin-copper', 'crown', 'moth', 'royal', 'sand', 'scales', 'title-guest', 'title-start', 'water', 'window']);
   beat('witch');
   assert.ok(earned().has('moth'));
   saves.set('jg-bosses', JSON.stringify({ witch: { stars: { easy: 0 }, losses: 9 } }));
@@ -35,8 +37,15 @@ test('older saves have at once what they prove: a won game, beaten bosses', () =
   assert.equal(earned().size, 0, 'nine lost battles are not a win');
 });
 
+test('what the achievements that left the list had opened stays open, and is not new a second time (D-199)', () => {
+  achieve('daily', 'week', 'friends');
+  assert.deepEqual([...earned()].sort(), ['days', 'night']);
+  assert.equal(chooseCover('cloth', 'night'), 'night');
+  assert.deepEqual(coversFor(new Set(['gold']), new Set()).map((c) => c.id), ['night']);
+});
+
 test('choosing: yours is kept, what you have not earned is refused, the default is always free', () => {
-  achieve('win', 'week');
+  achieve('win', 'gold');
   assert.equal(chosenCover('back'), null);
   assert.equal(chooseCover('back', 'crown'), 'crown');
   assert.equal(chooseCover('back', 'scales'), 'crown', 'not earned: the choice stays');
@@ -46,11 +55,15 @@ test('choosing: yours is kept, what you have not earned is refused, the default 
   assert.equal(chooseCover('back', null), null);
   assert.equal(saves.has('jg-back'), false);
   assert.equal(chosenCover('cloth'), 'night');
+  achieve('dice', 'five', 'start');
+  for (const [kind, id, not] of [['coin', 'coin-silver', 'coin-moon'], ['frame', 'frame-copper', 'frame-silver'], ['title', 'title-start', 'title-walk']] as const) {
+    assert.deepEqual([chosenCover(kind), chooseCover(kind, id), chooseCover(kind, not), saves.get(`jg-${kind}`)], [null, id, id, id]);
+  }
 });
 
 test('a saved choice that no longer counts gives the default', () => {
   for (const bad of ['unknown', '', 'night', 'constructor', '{"a":1}', 'scales']) {
-    achieve('win', 'week');
+    achieve('win', 'gold');
     saves.set('jg-back', bad);
     assert.equal(chosenCover('back'), null, bad);
   }
@@ -63,9 +76,13 @@ test('a saved choice that no longer counts gives the default', () => {
 });
 
 test('every one has a reason that exists and a name of its own, and none hangs on a secret achievement', () => {
-  const all = [...BACKS, ...CLOTHS];
+  const all = Object.values(LISTS).flat();
+  assert.equal(all.length, COVERS.length);
   assert.equal(new Set(all.map((c) => c.id)).size, all.length);
-  assert.equal(new Set(all.map((c) => c.name)).size, all.length);
+  // Within a kind: there can be a coin and a plate of silver.
+  for (const list of Object.values(LISTS)) assert.equal(new Set(list.map((c) => c.name)).size, list.length);
+  // No two for the same thing, so that there is always something to look forward to.
+  assert.equal(new Set(all.map((c) => JSON.stringify(c.by))).size, all.length);
   for (const { by } of all) {
     if ('boss' in by) assert.ok(BOSSES.some((b) => b.id === by.boss && !b.secret));
     else assert.ok(ACHIEVEMENTS.some((a) => a.id === by.achievement && !('hint' in a)));
@@ -78,6 +95,25 @@ test('the drawings are whole: 48x70 or 32x32, with colours for every letter', ()
     for (const c of new Set(art.rows.join(''))) assert.ok(c in art.colours || c in PALETTE, `${id}: ${c}`);
   }
   for (const g of Object.values(CLOTH_EMBLEMS)) assert.ok(g.length === 32 && g.every((r) => r.length === 32));
+});
+
+test('the coin in another metal: the same picture, with other metal only', () => {
+  const plain = sides(null).crown;
+  for (const { id, art } of COINS) {
+    const other = sides(art).crown;
+    assert.equal(other.length, plain.length);
+    let [same, new_] = [0, 0];
+    for (let i = 0; i < plain.length; i += 4) {
+      assert.equal(other[i + 3], plain[i + 3]);
+      if (plain[i + 3]) { if ([0, 1, 2].every((k) => other[i + k] === plain[i + k])) same++; else new_++; }
+    }
+    assert.ok(same > 300 && new_ > 900, `${id}: ${same} the same, ${new_} new`);
+  }
+  assert.deepEqual(sides(null).crown, plain);
+});
+
+test('a frame is never taken for the golden ring of whose turn it is', () => {
+  for (const { id, art } of FRAMES) assert.ok(apart(art.main, '#f4c542') > 0.12, `${id}: ${apart(art.main, '#f4c542').toFixed(3)}`);
 });
 
 // ---- cards stay as readable as on the old green cloth ----

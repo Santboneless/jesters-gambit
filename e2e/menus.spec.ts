@@ -53,7 +53,11 @@ test('achievements and statistics are two pages, each with its own button on the
   const page = await openPage(browser);
   await button(page, 'Achievements').click();
   await expect(page.getByRole('heading', { level: 1 })).toHaveText('Achievements');
-  await expect(page.locator('.achievements li[data-id]')).toHaveCount(ACHIEVEMENTS.length);
+  // In parts, one at a time (D-199); together they are all there.
+  const parts = page.locator('.achievements').getByRole('tab');
+  let there = 0;
+  for (let i = 0; i < await parts.count(); i++) { await parts.nth(i).click(); there += await page.locator('.achievements li[data-id]').count(); }
+  expect(there).toBe(ACHIEVEMENTS.length);
   await expect(page.getByText(`0 of ${ACHIEVEMENTS.length}`)).toBeVisible();
   await button(page, 'Back').click();
   await button(page, 'Statistics').click();

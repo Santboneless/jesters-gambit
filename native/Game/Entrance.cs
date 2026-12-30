@@ -33,7 +33,7 @@ public sealed class Entrance : Cover {
         app.Lay(new Entrance(app, boss, from, known));
         if (!known) app.Save[MetKey] = string.Join(' ', met.Append(boss.Id));
     }
-    /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of the nine.</summary>
+    /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of all the others.</summary>
     public static void Choose(App app, Run run) {
         var boss = run.Boss!;
         if (!Wanted(app)) { if (boss.Secret) app.Save[Summon.SeenKey] = "1"; app.Go(new Meet(app, run)); return; }
@@ -157,7 +157,7 @@ public sealed class Entrance : Cover {
 
     /// <summary>Over the character's own effects, so that the name can always be read.</summary>
     void Words(float t) {
-        float gone = (float)Math.Clamp((t - (leaves - (Short ? 40 : 60))) / 140, 0, 1), y = D.H * (Short ? .4f : .69f) + 24 * gone;
+        float gone = (float)Math.Clamp((t - (leaves - (Short ? 40 : 60))) / 140, 0, 1), y = (Short ? D.H * .4f : Math.Min(D.H * .69f, D.H - Math.Min(D.H * .15f, 132) - 146)) + 24 * gone; // on a low window higher up: under the name there is room for the title and a greeting of two lines
         if (gone >= 1) return;
         using var _ = D.With(1 - gone);
         float size = Math.Min(Math.Min(D.H * .15f, 132), (D.W - 32) / (Math.Max(5, Boss.Name.Length) * .6f)), cx = D.W / 2;
@@ -283,11 +283,12 @@ public sealed class Versus : Cover {
     static float Spring(float t) { t = Math.Clamp(t, 0, 1) - 1; return 1 + 2.2f * t * t * t + 1.2f * t * t; }
     /// <summary>A name, and the life it starts with: `share` of all it could have.</summary>
     void Plate(string name, long life, float share, bool right, float dx, float dy, float t) {
-        float size = Math.Min(58, D.W * .34f / (Math.Max(6, name.Length) * .56f)), w = Math.Min(D.W * .46f, Math.Max(300, D.Width(name, size) + 50)), h = size * 1.05f + 4 + 26 + 26;
+        float size = Math.Min(58, D.W * .34f / (Math.Max(6, name.Length) * .56f)), under = !right && Honours.Title is not null ? 26 : 0, w = Math.Min(D.W * .46f, Math.Max(300, D.Width(name, size) + 50)), h = size * 1.05f + 4 + 26 + 26 + under;
         var b = new Box(right ? D.W * .97f - w : D.W * .03f, D.H * .93f - h, w, h);
         b = b with { X = b.X + dx, Y = b.Y + dy + (1 - Spring((t - 200) / 240)) * 150 };
         scene.Plate(D, b, right ? "#571414" : "#6b3f14");
         D.Text(name, b.Cx, b.Y + 11 + size * .52f, D.Fit(name, w - 40, size), scene.Letters, .5f);
+        if (under > 0) D.Text(Honours.Title!, b.Cx, b.Y + 11 + size * 1.05f + 11, 22, scene.Letters, .5f);
         float n = D.Text(life.ToString(), b.R - 25, b.B - 28, 26, scene.Letters, 1), full = MathF.Floor(Math.Clamp((t - 300) / 500, 0, 1) * 12) / 12 * share;
         var bar = new Box(b.X + 25, b.B - 37, w - 60 - n, 18);
         D.Sheet(bar, "#3a2b33", 3, 0);

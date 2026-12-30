@@ -102,17 +102,31 @@ something; a fist that floats beside a head looks wrong. A limb that goes up in 
 
 ## Boss battles (`boss.tsx`, D-070)
 
-Three screens. **List:** nine cards in play order (5 per row, 3 below 860 px); locked bosses are card backs; the next one is
-highlighted. **Meet:** the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
+Three screens. **The way** (`storypage.tsx`, `storypage.css`, D-196): all stops in play order, to the right, down and back to the
+left (6 in a row, 3 on a phone held upright, 9 in C#), joined by a dotted path that turns red behind you. A stop shows the boss's
+card, its name, its place and the stars; beaten ones have a tick, those passed by a ribbon, those to come are card backs. Above it
+a panel says where you are: the piece of the tale that is due (letter by letter; the first press says all of it, the next goes on),
+then the next stop with the one golden button. It is in sight at once in every window, and never a dialog: whoever is in a hurry
+clicks on a boss. The panel keeps its height while it speaks. No piece of the tale is longer than 45 words (`tale.ts`, tested).
+**Meet:** the place, and the first time what you find there; the card plays its show, a line in a speech bubble, how it plays, its own rule, life. **Battle:**
 the normal table with a strip under the top bar (`GameTable`'s `banner`): your life on the left, the boss's on the right,
 its face between them. The boss's seat is right below the face, at the top of the table opposite you (D-072); its speech
 bubble comes out beside that seat (on phones: below the face). Both bars empty towards the edges. The bars move only when the round's last trick has been swept; the
 number floats up and a pale ghost shows what was lost. The boss speaks after every round (about 5 s; on phones
 no greeting, because the bubble would cover the seats). `verdict` replaces the winner on points in the final ribbon.
 
+**Only damage and your own score count** (D-197; `fightsum.ts` has the numbers and words, `fightresult.tsx` and `fight.css` what you see, `GameTable`'s `fight` switches it on, for the story and the Road alike; in C#
+`FightWords.cs` and `FightPages.cs`). The *plates* of the others have a name, bid, tricks, turn, dealer and markers, but no shield and no "+30"; they are narrower by that (`shield` in `useSeating`), and the cards are bigger for it. Your own plate
+keeps its shield. The boss's tag stands beside its bid. *After a round:* the ribbon with your bid, your tricks and your points; two big numbers, what the boss lost and what you lost; one line that says why it
+hurt you ("Grik kept a bid of 3: 50 points against you."); and what came to your blow, one item each, with the same words as on the table before. *At the end:* the stars, what is left, your best blow, the bids you
+kept, then the last round. *The scoreboard* (S) is the history of the fight: from the first lives every row leads to the lives after it, and a test adds it up. With a partner (Dax) both count by halves, and it says so wherever a number is a half;
+the plates have a stripe in the colour of their life bar, and PARTNER or WITH DAX. Where the boss doesn't sit below its face (a partner sits there, or there are seven at the table) it speaks from its life bar (`boss-aside`).
+Pictures of any boss at any moment, with what is covered or cut: `node tools/look/fights.mts <folder> bosses=king,demon moments=full,both`.
+
 **Difficulty** (D-074): a row of four buttons on the list and before a battle; green, blue, red, purple. **The Sorcerer** (D-075):
 purple instead of parchment (tile, life bar, glow). His entrance (`summon.tsx`, 5 s, a click skips to the end) is painted on
-one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own. With reduced
+one coarse pixel grid: stars, magic circle, light, lightning; the cards and the character are the game's own.
+The cards of all beaten bosses circle in two rings that turn against each other (ten outside, the rest inside, D-196). With reduced
 motion only his card and words are shown.
 
 **Rules at hand** (`ruletips.tsx`, D-076): chips with a pop-up below them, short points only. Hover opens, a click or tap pins,
@@ -343,7 +357,7 @@ same stage over the table (`Stage`, D-182); only who has which side differs. Cro
 1. **The number** that your bid was worth, large in the middle of the table, for 0.6 seconds. A missed bid starts at 0.
 2. **What did something brings its share:** the item hops in the bag, a copy of it with "+8" or "×2" flies into the number. What is added takes 0.15 seconds each, every × 0.43: the number swells, sparks fly,
    from the second × on it shakes. Each one sounds a whole tone higher, and the number goes from ink over orange to crimson. With many of them all of it gets faster (`ADDS`, `TIMES`). What the boss does to
-   the blow himself (his missed bid, his stone, his fury) comes last, from his face.
+   the blow himself (his missed bid, his stone, his guests, his fury) comes last, from his face. In the story too (D-197); half of your partner's points fly there from their plate.
 3. **Both blows land in the same moment:** yours on the boss's face, his on your bar, while whatever protects or heals you flies there from the bag. He is thrown back in three strengths (12 % and 30 % of his life), both bars fall, and he speaks.
 4. **Then the results**, the end of the fight, its music, or the coin.
 
@@ -382,7 +396,7 @@ the table with s^1.35 (two rows: s), words, seats and bars with 1 + 0.72 (s − 
 - New art: see `tools/pixel-art/README.md`.
 
 ## Boss entrance (D-086)
-`bossentrance.tsx`: `BossEntrance` lies over the page while the boss's page is put in below (`onCover`), `Versus` does the same with the table. Their looks (palette, particles, frame) are by theme in the same file; styles in `bossentrance.css`. A boss of a new theme needs nothing here.
+`bossentrance.tsx`: `BossEntrance` lies over the page while the boss's page is put in below (`onCover`), `Versus` does the same with the table. Their looks (palette, particles, frame) are by theme in the same file; styles in `bossentrance.css`. A boss of a new theme needs nothing here, and neither does a new boss: its card brings its character, its effects and its sound, and the colour of the card (`bossCard`) the wall, the banner and the light. Pictures of them: `node tools/look/entrances.mts <folder> bosses=demon,king,sorcerer`. The words move up on a low window, so that a greeting of two lines always fits. In C# a name of a length that no boss had before needs `node native/tools/entrances.mjs`.
 
 ## A steady table (D-085)
 Rows of the table: top bar, (life bars), arena `1fr`, action bar `--bar-h`, hand. Only the arena takes what is left, so everything else must have a height that is known when the round starts. New things for the action bar: one line fits (`--line-h`); a line that some rule needs all the time gets `extra-line`; anything bigger simply grows upwards over the table (`useBarOverflow` gives it a background). Never let a phase, a hint or an empty hand change a row's height: `e2e` has a test for it.

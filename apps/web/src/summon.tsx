@@ -1,4 +1,4 @@
-// The Sorcerer's own entrance (D-075). `appear`: the nine beaten bosses' cards fly in, circle faster and faster over a
+// The Sorcerer's own entrance (D-075). `appear`: the cards of all the beaten bosses fly in, circle faster and faster over a
 // magic circle and melt into one card, and he steps out of it. `rise`: his second life in the middle of a battle.
 // The night, the circle, the light and the lightning are painted on one coarse grid (whole pixels, like the cards);
 // the cards are the game's own.
@@ -26,16 +26,22 @@ const rnd = (a: number, b: number) => a + Math.random() * (b - a);
 type Spark = { x: number; y: number; vx: number; vy: number; life: number; max: number; ramp: readonly string[] };
 type Bolt = { pts: [number, number][]; born: number };
 
+/** So many cards fit on one ring. With more there is a second one inside it, which turns the other way (D-196: there are sixteen). */
+const RING = 10;
 /** Where card i of n is at time t: on a tilted ring that turns faster and faster and closes at the flash. */
 function orbit(i: number, n: number, t: number, w: number, h: number) {
-  const start = 350 + i * 130;
+  // The last one is there at the same time, however many there are.
+  const start = 350 + i * Math.min(130, 1040 / Math.max(1, n - 1));
+  const inside = i >= RING;
+  const [at, of, way, near] = inside ? [i - RING, n - RING, -1, 0.5] : [i, Math.min(n, RING), 1, 1];
   const flash = APPEAR.flash;
   const inn = smooth(start, start + 620, t);
   const close = smooth(flash - 850, flash - 40, t);
-  const turn = (i / n) * TAU + 0.0006 * t + 5.4 * Math.pow(clamp(t / flash), 3.2) * 2.2;
-  const r = Math.min(w * 0.4, h * 0.46) * (1 - close) * (2.6 - 1.6 * inn);
+  const turn = way * ((at / of) * TAU + 0.0006 * t + 5.4 * Math.pow(clamp(t / flash), 3.2) * 2.2);
+  const r = near * Math.min(w * 0.4, h * 0.46) * (1 - close) * (2.6 - 1.6 * inn);
   const depth = Math.sin(turn);
-  return { x: w / 2 + Math.cos(turn) * r, y: h * 0.46 + depth * r * 0.42 - (1 - close) * 14, depth, seen: inn, size: (0.82 + 0.24 * depth) * (1 - 0.55 * close), spin: Math.cos(turn) * -9 };
+  // On the inner ring they are a little smaller, and lie between those in front and those behind.
+  return { x: w / 2 + Math.cos(turn) * r, y: h * 0.46 + depth * r * 0.42 - (1 - close) * 14, depth: depth * near, seen: inn, size: (inside ? 0.8 : 1) * (0.82 + 0.24 * depth) * (1 - 0.55 * close), spin: Math.cos(turn) * -9 };
 }
 
 function paint(g: CanvasRenderingContext2D, t: number, mode: 'appear' | 'rise', stars: number[][], sparks: Spark[], bolts: Bolt[]) {

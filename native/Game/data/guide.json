@@ -30,7 +30,12 @@
  "bosses": {
   "title": "Bosses",
   "tiles": [
-   {"id":"story","lesson":"battle","name":"Story mode","line":"Nine bosses, one after the other. Your points hurt the boss, and the points you lose hurt you."},
+   {
+    "id": "story",
+    "lesson": "battle",
+    "name": "Story mode",
+    "line": "Sixteen bosses, one after the other. Your points hurt the boss, and the points you lose hurt you."
+   },
    {
     "id": "road",
     "lesson": "road",

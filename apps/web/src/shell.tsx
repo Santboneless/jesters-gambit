@@ -114,7 +114,7 @@ export type Seating = {
  * `apart`: the words are not on the table, but in a row of their own between table and hand.
  * `low`: the flat layout for phones on their side; `talk` when somebody speaks there (lessons).
  */
-export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** Its height on phones. */ phone: number; /** The question is high, and what the others have must stay in sight above it: where the table is lower than this, their plates go up. */ high?: number }): Seating {
+export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<string, Spot>, compact: boolean, apart: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; /** What only your own plate has, and how wide it is (a fight, D-197): the others' are narrower by that. */ shield?: number; /** Its height on phones. */ phone: number; /** The question is high, and what the others have must stay in sight above it: where the table is lower than this, their plates go up. */ high?: number }): Seating {
   const [box, setBox] = useState<Box | null>(null);
   useLayoutEffect(() => {
     const el = arena.current;
@@ -142,9 +142,9 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     return () => ro.disconnect();
   }, [arena, spots.size, compact, apart, low]);
   // Worked out once for a window and a number of players, not for every card.
-  const { w: plateW, h: plateH, phone, high = 0 } = plate;
+  const { w: plateW, h: plateH, phone, high = 0, shield = 0 } = plate;
   const n = spots.size;
-  const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone, high }) : null), [n, box, compact, low, plateW, plateH, phone, high]);
+  const l = useMemo(() => (box?.w ? layOut(n, box, compact, low, { w: plateW, h: plateH, phone, high, shield }) : null), [n, box, compact, low, plateW, plateH, phone, high, shield]);
   if (!l) return { places: null, cards: null, table: null };
   const ids = [...spots].sort((a, b) => a[1].k - b[1].k).map(([id]) => id);
   const of = (places: Place[] | null) => places && new Map(ids.map((id, i) => [id, places[i]!]));
@@ -153,11 +153,11 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
 /** Cards smaller than this are hard to read: then the turn wheel goes. */
 const SMALLEST = 0.24;
 type Box = { w: number; h: number; below: number; /** The height kept for the words, with the turn wheel. */ words: number; /** The turn wheel's part of it. */ wheel: number; /** The strip of chips. */ chips: number; s: number };
-function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number; high: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean; beside?: boolean } {
+function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact: boolean, low: false | 'play' | 'talk', plate: { w: number; h: number; phone: number; high: number; shield: number }): { places: Place[] | null; cards: Place[] | null; table: Ellipse; vars?: CSSProperties; wheelAway?: boolean; slim?: boolean; beside?: boolean } {
   const vars = (at: Words, more: object = {}) => ({ '--words-b': `${at.bottom}px`, '--words-w': `${at.w}px`, '--words-wide': `${at.wide}px`, ...more }) as CSSProperties;
   if (low) {
-    // The plates' text has a least size, so they can't get lower than two lines of it.
-    const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(48, plate.h * s) }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk', plate.high);
+    // The plates' text has a least size, so they can't get lower than two lines of it. In a fight these lines are close together (fight.css): the life bars have taken the room.
+    const l = lowLayout(n, w, h, below, { w: plate.w * s, h: Math.max(plate.shield ? 37 : 48, plate.h * s - (plate.shield ? 12 : 0)), shield: plate.shield * s }, { w: 118 * s, h: Math.min(plate.phone * 0.9, 56) }, s, low === 'talk', plate.high);
     const px = (v: number) => `${v.toFixed(1)}px`;
     return { places: l.places, cards: l.places, table: l.table, slim: l.slim, beside: l.beside, vars: vars(l.words, { '--words-w': '100%', '--words-wide': '100%', '--plate-me': px(l.row.plate), '--plate-w': px(l.plate.w), '--plate-h': px(l.plate.h), '--row-h': px(l.row.h), '--wheel-w': px(l.row.wheel), '--me-w': px(l.row.me), '--me-w-bidding': px(l.row.meBidding) }) };
   }
@@ -165,7 +165,7 @@ function layOut(n: number, { w, h, below, words, wheel, chips, s }: Box, compact
     const t = textScale(s);
     // A low window is a big one made smaller, not a narrow one. The notes on a plate (a third line: from 70 px) are the smallest words there are and don't shrink any more.
     const narrow = w / Math.min(1, s) < NARROW;
-    const lay = (high: number) => ringLayout(n, w, h, below, { w: (narrow ? Math.min(plate.w, 172) : plate.w) * t, h: plate.h * t + (plate.h > 70 ? Math.max(0, 1 - t) * 16 : 0) }, s, high ? { w: (narrow ? 520 : 640) * t, h: high } : null);
+    const lay = (high: number) => ringLayout(n, w, h, below, { w: (narrow ? Math.min(plate.w, 172) : plate.w) * t, shield: plate.shield * t, h: plate.h * t + (plate.h > 70 ? Math.max(0, 1 - t) * 16 : 0) }, s, high ? { w: (narrow ? 520 : 640) * t, h: high } : null);
     let l = lay(words);
     const wheelAway = words > 0 && l.zoom < SMALLEST * s;
     if (wheelAway) l = lay(words - wheel);

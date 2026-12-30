@@ -531,7 +531,7 @@ function Home({ resuming, onRanked, send, error, connected, waking, onSolo, onRu
       <div className="choices">
         <section className="panel choice" aria-labelledby="choice-solo">
           <h2 id="choice-solo">Solo</h2>
-          <p className="muted">Nine bosses, free play against bots with eight twists, and more:</p>
+          <p className="muted">Sixteen bosses, free play with eight twists, and more:</p>
           <button className="primary" onClick={onSolo}>Play solo</button>
           <ul className="straight-to" aria-label="Straight to">
             {STRAIGHT.map(({ id, name, line }) => (

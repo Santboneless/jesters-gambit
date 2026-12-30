@@ -207,15 +207,18 @@ test('a battle of the story: a reload in a trick and between two rounds, and bac
 });
 
 test('a battle that is over: its stars count once, in two windows as well', async ({ browser }) => {
-  // The boss needs one more round to win.
-  let t = begin(BATTLE, goblin(5, 'challenge'));
-  const rng = createRng(1);
-  let before = t;
-  while (!isOver(BATTLE, t)) {
-    if (BATTLE.actor(t.state, t.from) !== 'you') { t = nextStep(BATTLE, t)!; continue; }
-    before = t;
-    const r = yourMove(BATTLE, t, BATTLE.quick(t.state, 'you', rng)!);
-    if (r.ok) t = r.table;
+  // One card before the end. The bots' dice hang on the game's own number, so no two are alike; one that comes to the coin
+  // is no use here: which side is called decides who wins.
+  let [t, before] = [begin(BATTLE, goblin(5, 'challenge')), null as Table<BattleFrom, Fight> | null];
+  while (!before || before.state.game.phase === 'duel') {
+    t = begin(BATTLE, goblin(5, 'challenge'));
+    const rng = createRng(1);
+    while (!isOver(BATTLE, t)) {
+      if (BATTLE.actor(t.state, t.from) !== 'you') { t = nextStep(BATTLE, t)!; continue; }
+      before = t;
+      const r = yourMove(BATTLE, t, BATTLE.quick(t.state, 'you', rng)!);
+      if (r.ok) t = r.table;
+    }
   }
   const lost = battleOf(t.state, t.from).winner === 'boss';
   const ctx = await openBrowser(browser, { [BATTLE.key]: write(BATTLE, before) });
@@ -226,7 +229,7 @@ test('a battle that is over: its stars count once, in two windows as well', asyn
   }
   for (const page of [one, two]) {
     await page.locator('.cardbtn.legal').or(page.locator('.coin-calls button')).first().click();
-    await expect(button(page, 'All bosses')).toBeVisible();
+    await expect(button(page, /^(Try|Fight) again$/)).toBeVisible(); // (after a win there is no "All bosses")
   }
   const kept = await one.evaluate(() => JSON.parse(localStorage.getItem('jg-bosses')!) as { goblin: { losses: number } });
   expect(kept.goblin.losses).toBe(lost ? 1 : 0);

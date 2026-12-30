@@ -1,8 +1,10 @@
 // The Road (D-157, D-162) for parity.mjs: whole runs of the browser version on all five roads, with a player who takes any
 // keepsake and uses it whenever it can be used. Tests/RoadTests.cs plays them again in C#, works out every bot's move, every
 // offer, every blow and what is saved by itself, and has to get the same everywhere.
-import { DIFFICULTIES, KEEPSAKE_IDS, ROAD_BOSSES, BOSSES, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
-import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
+import { DIFFICULTIES, FIFTEEN, nothingYet, noStats, witness, KEEPSAKE_IDS, ROAD_FOLK, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
+import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, runSeen, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
+
+import { ON_THE_ROAD } from './honours.mjs';
 
 const YOU = 'you';
 const base64 = (text) => Buffer.from(text, 'utf8').toString('base64');
@@ -13,7 +15,7 @@ function text(saved) {
   const end = (e) => pick(e, ['bosses', 'points', 'damage', 'began', 'level']);
   const r = saved.run;
   return JSON.stringify({
-    run: r && { ...pick(r, ['began', 'level', 'seed', 'bosses', 'points', 'damage', 'open', 'kit', 'picked', 'life', 'beads', 'burnt']), moves: r.moves.map(move), steps: r.steps },
+    run: r && { ...pick(r, ['began', 'level', 'seed', 'bosses', 'points', 'damage', 'open', 'folk', 'kit', 'picked', 'life', 'beads', 'burnt']), moves: r.moves.map(move), steps: r.steps },
     best: Object.fromEntries(ROAD_LEVELS.filter((d) => saved.best[d]).map((d) => [d, pick(saved.best[d], ['bosses', 'points', 'damage'])])), last: end(saved.last), top: saved.top.map(end),
   });
 }
@@ -24,15 +26,16 @@ export function whole(f, describe) {
   const deed = (d) => `${d.id}:${d.hit ?? 0}:${d.hurt ?? 0}:${d.heal ?? 0}:${d.times ?? 0}`;
   return [
     describe(f.game, null), b.you, b.boss, b.max.you, b.max.boss, b.winner === null ? '-' : b.winner === 'you' ? 1 : 0, b.draw ? 1 : 0, b.risen ? 1 : 0, b.beads, b.burnt, b.ashes, b.can.length, b.lastChance ? 1 : 0,
-    b.blows.map((x) => [x.round, x.base ?? 0, x.slip ?? 0, x.toBoss, x.toYou, x.healed, x.mended, x.you, x.boss, x.bounced ?? 0, x.stomped ?? 0, x.asleep ?? '-', x.rose ? 1 : 0, x.after ?? '-', x.deeds.map(deed).join(' ')].join(',')).join(';'),
+    b.blows.map((x) => [x.round, x.base ?? 0, x.mate ?? 0, x.slip ?? 0, x.shamed ?? 0, x.toBoss, x.toYou, x.healed, x.mended, x.you, x.boss, x.bounced ?? 0, x.stomped ?? 0, x.asleep ?? '-', x.rose ? 1 : 0, x.after ?? '-', x.deeds.map(deed).join(' ')].join(',')).join(';'),
     sleeping(f) ?? '-', f.game.players.map((p) => (v.othersHidden[p.id] ?? []).map((c) => c.id).join(' ')).join('/'), [...new Set(f.run.kit)].map((id) => `${id}${usesLeft(f, id)}${canUse(f, id) ? '+' : ''}`).join(' '), f.run.steps, scoreOf(f).damage, scoreOf(f).points,
   ].join('|');
 }
 
 /** Lines for games.txt: `R` a whole run, `K` a saved text and what is read of it, `O` who stands where and what there is to choose. */
-export function* roadLines({ describe, hash, moveCode }, runs = 80) {
-  const seen = { power: 0, coin: 0, hourglass: 0, take: 0, walked: 0, crown: 0 };
+export function* roadLines({ describe, hash, moveCode }, runs = 100) {
+  const seen = { demon: 0, king: 0, siren: 0, power: 0, coin: 0, hourglass: 0, take: 0, walked: 0, crown: 0 };
   const texts = [];
+  const earned = new Set();
   for (let n = 0; n < runs; n++) {
     const dice = createRng(roundSeed(157, n));
     const any = (list) => list[Math.floor(dice() * list.length)];
@@ -40,6 +43,11 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     let saved = { ...NOTHING };
     const seed = Math.floor(dice() * 4294967296);
     saved = { ...saved, run: { ...startRun(saved, 1000 + n, seed, level), open: n % 2 ? DIFFICULTIES : [] } };
+    // Half of them began before Dax and King Ralf came to the long roads (D-201).
+    if (n % 10 < 5) delete saved.run.folk;
+    // What the achievements see of it (D-199): each run on its own, with nothing saved before it.
+    let proof = nothingYet();
+    const past = { stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [] };
     const words = ['R', n, seed];
     // Every third player begins with a full bag, or most of the road would never be seen.
     if (n % 3 !== 0) {
@@ -62,12 +70,18 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
       }
       const boss = bossOf(saved.run);
       words.push(hash([boss.id, boss.life.you, boss.life.boss, boss.might ?? 1, boss.fierceFrom ?? '-', boss.twists.map((t) => t.text).join()].join('|')));
+      if (boss.id !== 'siren' ? boss.id in seen : !boss.lulls) seen[boss.id]++;
       let f = openFight(saved.run, 'Ana');
       for (;;) {
         words.push(hash(whole(f, describe)));
         const b = battleOf(f);
         saved = withFight(saved, f);
-        if (b.winner) break;
+        if (b.winner) {
+          proof = witness(proof, { id: `r${n}`, against: 'bosses', view: getPlayerView(f.game, YOU), battle: { boss: boss.id, level: level === 'endless' ? 'challenge' : level, stars: b.winner === 'you' ? 1 : 0, fight: b, run: runSeen(f, b) } }, past);
+          for (const id of Object.keys(proof.have)) earned.add(id);
+          words.push(hash(JSON.stringify(proof)));
+          break;
+        }
         if (f.run.steps && dice() < 0.02) texts.push(text(saved));
         // After a round: the coin and the hourglass, sometimes.
         const mine = [];
@@ -108,6 +122,8 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     if (saved.last.bosses === lengthOf(level)) seen.walked++;
     yield words.join(' ');
   }
+  const never = ON_THE_ROAD.filter((id) => !earned.has(id));
+  if (never.length) throw new Error(`achievements of the Road that no run has brought: ${never.join(', ')}`);
   if (Object.values(seen).some((n) => !n)) throw new Error(`not everything was seen: ${JSON.stringify(seen)}`);
 
   for (let seed = 0; seed < 200; seed++) for (const [i, level] of ROAD_LEVELS.entries()) {
@@ -116,12 +132,13 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     const open = [[], ['easy'], DIFFICULTIES][seed % 3];
     // Without an end: as far as the numbers go.
     const places = level === 'endless' ? Array.from({ length: 60 }, (_, k) => k * (1 + (seed % 8))) : Array.from({ length: lengthOf(level) }, (_, k) => k);
-    yield ['O', seed, i, kit.join() || '-', hash(places.map((k) => { const id = roadBossId(seed, level, k); const b = roadBoss(id, k, kit, level); return `${id}/${b.life.you}/${b.life.boss}/${b.might ?? 1}/${roadOffer(seed, k, kit, level, open).join()}`; }).join())].join(' ');
+    const all = (folk) => hash(places.map((k) => { const id = roadBossId(seed, level, k, folk); const b = roadBoss(id, k, kit, level, folk); return `${id}/${b.life.you}/${b.life.boss}/${b.might ?? 1}/${roadOffer(seed, k, kit, level, open).join()}`; }).join());
+    yield ['O', seed, i, kit.join() || '-', all(ROAD_FOLK.length), all(FIFTEEN)].join(' ');
   }
   // Every boss with its first cards, whether or not it was met in a run.
-  for (const b of [...BOSSES, ...ROAD_BOSSES]) for (const kit of [[], ['chair', 'crown']]) {
-    const boss = roadBoss(b.id, 2, kit, 'medium');
-    yield ['P', b.id, kit.join() || '-', hash(describe(createRoadFight(boss, battlePlayers(boss, 'Ana'), 77, kit), null))].join(' ');
+  for (const id of ROAD_FOLK) for (const level of ['medium', 'challenge']) for (const kit of [[], ['chair', 'crown']]) {
+    const boss = roadBoss(id, 2, kit, level);
+    yield ['P', id, level, kit.join() || '-', hash(describe(createRoadFight(boss, battlePlayers(boss, 'Ana'), 77, kit), null))].join(' ');
   }
 
   // Saved texts, whole and damaged, and those of the time before there were four roads.
@@ -131,7 +148,7 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
   const { level: _, ...older } = run;
   const bad = [
     say({ bosses: 99 }), say({ bosses: -1 }), say({ damage: 'x' }), say({ began: null }), say({ seed: 1.5 }), say({ level: 'nightmare' }), say({ kit: ['stone', 'nothing', 3, 'lid', 'lid', ...Array(9).fill('stone')] }), say({ kit: 'stone' }), say({ life: 99999 }), say({ life: 0 }), say({ life: '?' }),
-    say({ beads: -2 }), say({ open: ['hard', 'easy', 7, 'endless'] }), say({ open: 'easy' }), say({ points: 'x' }), say({ level: 'endless', bosses: 47, kit: Array(30).fill('stone').concat(Array(9).fill('star')), picked: 48 }),
+    say({ beads: -2 }), say({ open: ['hard', 'easy', 7, 'endless'] }), say({ open: 'easy' }), say({ folk: undefined }), say({ folk: 15 }), say({ folk: 16 }), say({ folk: 99 }), say({ folk: -1 }), say({ folk: 'x' }), say({ points: 'x' }), say({ level: 'endless', bosses: 47, kit: Array(30).fill('stone').concat(Array(9).fill('star')), picked: 48 }),
     JSON.stringify({ top: [7, null, { bosses: 1 }, ...[3, 9, 1, 12, 5, 5, 8, 2, 30, 4, 11, 6].map((n) => ({ bosses: n % 5, points: n * 10, damage: n, began: 50 - n, level: n % 2 ? 'hard' : 'endless' })), { bosses: 1, points: 999, damage: 1, began: 3, level: 'backwards' }] }), say({ burnt: true }), say({ burnt: 5 }), say({ picked: 50 }), say({ picked: null }), say({ steps: -1 }), say({ moves: null }), say({ moves: [{ at: 0 }] }), say({ moves: [...run.moves.slice(0, 3), { at: 'x', move: { type: 'bid' } }, ...run.moves.slice(3)] }), say({ moves: [...run.moves, ...run.moves] }),
     ...['nonsense', 'power', 'coin', 'take', 'play', 'bid', 'callCoin', 'adjustBid', 'skipAdjust'].map((type) => say({ moves: run.moves.map((m, i) => (i === 2 ? { at: m.at, move: { type } } : m)) })),
     JSON.stringify({ run: older, best: { bosses: 4, damage: 99 }, last: { bosses: 4, damage: 99, began: 5 } }), JSON.stringify({ run: { ...older, bosses: 9 } }), JSON.stringify({ run: { ...older, bosses: 10 } }),

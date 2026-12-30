@@ -11,6 +11,8 @@ public sealed class Fight {
     public Badge[] Badges { get; private set; } = [];
     readonly App app;
     Battle state;
+    /// <summary>How it stands, for the achievements.</summary>
+    public Battle State => state;
     /// <summary>A draw: you and the boss toss the coin for it.</summary>
     public bool Drawn { get; private set; }
     public bool Over => state.Won is not null;
@@ -68,7 +70,9 @@ public sealed class Fight {
         Badges = [.. Boss.Twists.Where(t => !t.Modifier).Select(t => new Badge(t.Title, [new($"Boss rule: {Theme.Say(t.Title)}", t.Text)]))];
     }
     string Pick(string when) { var l = Boss.Lines[when]; return l[Random.Shared.Next(l.Length)]; }
-    public string? Tag(string id) => id == Battle.TheBoss ? "BOSS" : id.StartsWith("head", StringComparison.Ordinal) ? Boss.HeadTag : null;
+    /// <summary>What stands on somebody's plate, and whose side they are on; `Marked`: two play against two, and the plates have the colour of their side.</summary>
+    public (string Text, bool Yours)? Tag(string id) => id == Battle.TheBoss ? ("BOSS", false) : id == Battle.Mate ? ("PARTNER", true) : id.StartsWith("head", StringComparison.Ordinal) ? (Marked ? $"WITH  {Boss.Name.ToUpperInvariant()}" : Boss.HeadTag, false) : null;
+    public bool Marked => Boss.Mate is not null;
 
     public void Update(Table t) {
         var g = t.Game;
@@ -104,7 +108,9 @@ public sealed class Fight {
     }
     /// <summary>What the last round did, if it is still to be made; the Jester waits as long as it takes, too.</summary>
     RoundBlow? Last(Game g) => road is not null ? road.At.Battle.Blows.Count > 0 && road.At.Battle.Blows[^1].After == Afterwards.None ? road.Blow() : null
-        : Now(g).Blows is [.., var b] ? new(b.ToBoss, [], b.ToBoss, b.ToYou) : null;
+        : Made(g);
+    /// <summary>The last round of a battle of the story, with all that came to it.</summary>
+    public RoundBlow? Made(Game g) => Now(g).Blows is { Count: > 0 } all ? FightWords.Blow(Boss, all, g.Players, g.History.First(r => r.Round == all[^1].Round)) : null;
     public double MakesMs(Game g) => !app.Calm && Last(g) is { } b ? Blow.Ms(b) : 0;
     /// <summary>The blow in the middle of the table. `home`: where a keepsake lies.</summary>
     public void Show(Func<string, Box?> home) => blow?.Show(app.Draw, home, Face, Bars().You);
@@ -176,7 +182,7 @@ public sealed class Fight {
         double t1 = (now - blowAt) / 1900, shakes = (now - blowAt) / 300;
         // Your bar shakes when it is hit.
         float far = app.Calm || blow is not { ToYou: > 0 } || shakes > 1 ? 0 : Math.Min(9, 3 + 14f * blow.ToYou / Boss.Life.You) * (float)(1 - shakes) * MathF.Sin((float)shakes * 18);
-        Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), t.Game.Players[t.Me].Name, you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
+        Side(d, new(b.X + far, b.Y + 2 + Math.Abs(far) * .3f, half, 44), Titled(d, t.Game.Players[t.Me].Name, half), you.At(now), seen.YourLife, Boss.Life.You, "#5cb865", "#2f8f45", false, blow?.ToYou ?? 0, (blow as RoadBlow)?.Mended ?? 0, t1);
         Side(d, new(b.R - half, b.Y + 2, half, 44), Boss.Name, his.At(now), seen.BossLife, Boss.Life.Boss, "#e2604c", "#b3281c", true, blow?.ToBoss ?? 0, blow?.Healed ?? 0, t1);
         // Its face between them.
         // He is thrown back when he is hit, and it hurts for a moment; if he wasn't, he lunges at your bar.
@@ -203,11 +209,20 @@ public sealed class Fight {
         using var _ = d.With(pop);
         var q = new Box(d.W / 2 + 124, 163, w, h);
         if (t.Results && t.Ribbon.Y < q.B + 8) q = q with { X = Math.Max(q.X, t.Ribbon.R + 24) }; // beside the sign over tall results
-        d.Triangles([(q.X - 13, q.Y + 17, Ink), (q.X + 2, q.Y + 6, Ink), (q.X + 2, q.Y + 28, Ink)]);
+        // Two against two (your partner sits below its face), and seven at the table: it speaks from its life bar.
+        bool aside = Marked || t.Game.Seats > 6;
+        if (aside) {
+            q = q with { X = d.W - 34 - w, Y = 165 };
+            d.Triangles([(q.R - 52, q.Y + 2, Ink), (q.R - 30, q.Y + 2, Ink), (q.R - 41, q.Y - 13, Ink)]);
+        }
+        else d.Triangles([(q.X - 13, q.Y + 17, Ink), (q.X + 2, q.Y + 6, Ink), (q.X + 2, q.Y + 28, Ink)]);
         d.Sheet(q, "#fffaf0", 3, 2);
-        d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
+        if (aside) d.Triangles([(q.R - 49, q.Y + 4, "#fffaf0"), (q.R - 33, q.Y + 4, "#fffaf0"), (q.R - 41, q.Y - 7, "#fffaf0")]);
+        else d.Triangles([(q.X - 7, q.Y + 17, "#fffaf0"), (q.X + 4, q.Y + 9, "#fffaf0"), (q.X + 4, q.Y + 25, "#fffaf0")]);
         d.Speak(say, q.X + 15, q.Y + 9, 300, size, 1.2f, since);
     }
+    /// <summary>With your title, if there is room beside the numbers (D-200).</summary>
+    static string Titled(Draw d, string name, float w) => Honours.Title is { } title && $"{name}, {title}" is var both && d.Width(both, 20) < w - 110 ? both : name;
     static void Side(Draw d, Box b, string name, double shown, long life, long max, Color light, Color dark, bool right, long hit, int healed, double t) {
         d.Text(name, b.X, b.Y + 11, 20, right ? Ink : Muted);
         float w = d.Text($" / {Numbers.Big(max)}", b.R, b.Y + 12, 16, Muted, 1);
@@ -226,21 +241,30 @@ public sealed class Fight {
         if (healed > 0) d.Outlined($"+{healed}", x + (right ? 1 : -1) * 64, y, 32, "#9be38d", Ink, 3);
     }
 
-    /// <summary>What the last round did, in a line.</summary>
-    public void Damage(Draw d, float cx, float y) {
-        if (state.Blows.Count == 0) return;
-        var b = state.Blows[^1];
-        var rest = new List<(string, string, Color)> { (b.ToYou > 0 ? $"−{b.ToYou}" : "0", "you", b.ToYou > 0 ? Red : Ink) };
-        if (b.Healed > 0) rest.Add(($"+{b.Healed}", $"drained by {Boss.Name}", Red));
-        if (b.Rose) rest.Add(($"{Boss.Name} rises again!", "", Red));
-        Blow.Line(d, cx, y, Boss.Name, b.ToBoss, rest);
-    }
+    /// <summary>The blows so far, and on the Road what came after them.</summary>
+    public IReadOnlyList<Engine.Blow> Blows(Game g) => Now(g).Blows;
+    /// <summary>The life you came with.</summary>
+    public int From => road is null ? Boss.Life.You : Math.Min(road.At.Run.Life, Boss.Life.You);
+    /// <summary>Round by round, for the scoreboard and the end.</summary>
+    public FightRound[] Rounds(Game g) => FightWords.History(Boss.Name, road is not null ? road.At.Battle.Blows : Blows(g), g.Players, g.History, From, Boss.Life.Boss);
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
-        var next = Story.After(app.Save, Boss);
-        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
-        press("again", Won ? "Fight again" : "Try again", again, !Won || next is null);
-        if (!Won && next is not null) press("next", "Next boss", () => Entrance.Choose(app, next), false);
-        press("list", "All bosses", () => app.Go(new Story(app)), false);
+        var next = Won ? app.Save.Way.Next(Boss.Id) : null;
+        // The first win: what comes of it is told on the way, and there it goes on.
+        bool tale = Won && app.Save.Tale.Now == Boss.Id;
+        if (tale) press("list", "Go on", () => app.Go(new Story(app)), true);
+        else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && app.Save[Summon.SeenKey] is null ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
+        else next = null;
+        press("again", Won ? "Fight again" : "Try again", again, !tale && next is null);
+        if (Way is Help.Easier easier) press("help", $"Try it on {easier.At}", () => { app.Save.Level = easier.At; Meet.Fight(app, Bosses.ById(Boss.Id)); }, false);
+        if (Way is Help.On) press("help", "Go on to the next boss", () => { app.Save.PassBy(Boss.Id); app.Go(new Story(app)); }, false);
+        if (!tale) press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
+    /// <summary>After too many lost battles in a row (D-198): one calm way out beside the usual buttons.</summary>
+    Help? Way => Over && !Won && road is null && coach is null ? app.Save.Way.HelpFor(Boss.Id, Level) : null;
+    /// <summary>And a sentence with the results.</summary>
+    public string? Advice => Way switch {
+        Help.Easier e => $"{app.Save.Story[Boss.Id].Row} lost in a row. On {e.At} it is more of a game, and {Level} can wait.",
+        Help.On => $"{app.Save.Story[Boss.Id].Row} lost in a row. You can leave {Boss.Name} for later and come back.", _ => null,
+    };
 }

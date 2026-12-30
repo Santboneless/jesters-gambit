@@ -65,7 +65,7 @@
   {
    "id": "story",
    "title": "A boss battle",
-   "about": "Nine bosses with tricks of their own, and points that hurt",
+   "about": "Sixteen bosses with tricks of their own, and points that hurt",
    "boss": "goblin",
    "scene": {
     "dealer": 0,

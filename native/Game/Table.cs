@@ -213,6 +213,8 @@ public sealed partial class Table : IScreen {
     // ---- the picture ----------------------------------------------------------------------------------
     static readonly Color Dusk = new(255, 255, 255);
     const float HandZoom = .62f;
+    /// <summary>On the Road your bag lies beside your hand: two cards to a trick make up to fourteen, and they lie closer together, in the room of seven.</summary>
+    const int Widest = 7;
     readonly Dictionary<Card, (float, float, float)> handAt = [];
     bool myMove;
     /// <summary>In a lesson: the button the Jester points at.</summary>
@@ -245,10 +247,10 @@ public sealed partial class Table : IScreen {
         Parts.Clear();
         bool many = g.Seats > 6;
         // Plates that need a line more while cards lie on the table have the room for it from the start. In half-blind the line is gone by then.
-        bool more = g.InTeams || road is { Sees: true } || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
+        bool more = Teamed || road is { Sees: true } || ((g.Config.Mods | g.Mods) & (Mods.Chaos | Mods.SideBets | Mods.DoubleEdge)) != 0;
         bool extra = g.Config.ForbidEvenBids || (g.Config.Mods & (Mods.HalfBlind | Mods.Chaos | Mods.Wheel)) != 0;
         // In a lesson the words have a row of their own below the table; with narrower plates the cards are much bigger there.
-        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : tutor is null ? 244 : more ? 222 : 200, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Free ? 74 : 16 : extra ? 152 : 128, tutor is null ? 0 : 112);
+        l = Layout.For(g.Seats, d.W, tutor is null ? d.H : d.H - CoachRoom, fight is not null, many ? 158 : g.Seats > 4 ? 212 : tutor is null ? 244 : more ? 222 : 200, (many ? 54 : 61) + (more ? 22 : 0), tutor is not null ? tutor.Free ? 74 : 16 : extra ? 152 : 128, tutor is null ? 0 : 112, fight is null ? 0 : many ? 16 : 48);
         Grow(ms);
         bool wasMine = myMove;
         myMove = g.Turn == me && !Holding && !Over && g.Phase != Phase.Duel && (tutor?.Asks ?? true);
@@ -276,7 +278,7 @@ public sealed partial class Table : IScreen {
         d.TornEdge(new(16, 16, d.W - 32, d.H - 32), 16);
         TopBar();
         fight?.Bar(this);
-        fight?.Show(id => bag.TryGetValue(id, out var b) ? b : null);
+        fight?.Show(id => id.StartsWith("seat:", StringComparison.Ordinal) ? PlateOf(Array.FindIndex(g.Players, p => p.Id == id[5..])) : bag.TryGetValue(id, out var b) ? b : null);
         app.Particles.Show(false);
         Popup();
         PowerAsk();
@@ -301,6 +303,7 @@ public sealed partial class Table : IScreen {
         app.Sound.Play(good ? "score-up" : "score-down", 250);
         if (good) app.Sound.Play("coins", 400);
         for (int k = 0; k < g.Seats; k++) {
+            if (!Scores(k)) continue;
             int s = k, d1 = last.Delta[s];
             Soon(now + 200 + k * 120, () => {
                 app.Particles.Score(PlateOf(s).X + 29, PlateOf(s).Y + 26, d1 >= 0);
@@ -343,14 +346,18 @@ public sealed partial class Table : IScreen {
         Color back = s == me ? "#fff6dd" : Light;
         using var beat_ = d.With(1, s == me ? Beat() : 1, b.Cx, b.Cy);
         StakeLight(s, b, active);
-        if (g.InTeams) { d.Fill(b.Grow(4), Words.Teams[g.TeamOf(s)].Colour); }
+        var side = fight?.Tag(g.Players[s].Id);
+        if (Teamed) d.Fill(b.Grow(4), Words.Teams[g.TeamOf(s)].Colour);
+        if (fight is { Marked: true }) d.Fill(b.Grow(4), s == me || side is { Yours: true } ? "#2f8f45" : "#b3281c"); // the colours of the life bars
         if (active) {
             float beat = app.Calm ? 3 : 3 + .6f * MathF.Sin((float)now / 180);
             d.Fill(b.Grow(beat + 3) with { Y = b.Y - beat - 3 + 4 }, Ink);
             d.Fill(b.Grow(beat + 3), Ink); d.Fill(b.Grow(beat), Gold);
         }
+        if (s == me && Honours.Framing && !active) d.Fill(b.Grow(2) with { H = b.H + 8 }, Ink);
         d.Sheet(b, back, 3, active ? 0 : 4);
         StakePlate(s, b);
+        if (s == me) Honours.Frame(d, b, false);
         if (active) {
             var flag = s == me ? "YOUR TURN" : "TURN";
             float fw = d.Width(flag, 11, Face.Bold, .9f) + 18;
@@ -363,11 +370,11 @@ public sealed partial class Table : IScreen {
         if (now < scoresAt) score = scoresWere[s];
         float sw = small ? 34 : 40, sh = sw * 1.1f, bump = t is > 0 and < 1 && now >= scoresAt ? 1 + .06f * MathF.Abs(MathF.Sin((float)now / 90)) : 1;
         var shield = Box.Mid(b.X + (small ? 6 : 9) + sw / 2, b.Y + (small ? 27 : 30.5f), sw * bump, sh * bump);
-        Shield(shield, score);
-        float x = shield.Cx + sw / 2 + 8, room = b.R - x - 8;
+        if (Scores(s)) Shield(shield, score);
+        float x = Scores(s) ? shield.Cx + sw / 2 + 8 : b.X + 10, room = b.R - x - 8;
         // Name, dealer's coin, robot.
         bool dealer = g.Dealer == s, bot = s != me && IsBot(s);
-        string? tag = fight?.Tag(g.Players[s].Id) ?? Away(s);
+        string? tag = Away(s);
         float extras = (dealer ? 23 : 0) + (bot ? 21 : 0) + (tag is null ? 0 : d.Width(tag, 12, Face.Bold, .5f) + 5);
         var name = NameOf(s);
         float size = d.Fit(name, room - extras, small ? 16 : 18, 14);
@@ -376,11 +383,18 @@ public sealed partial class Table : IScreen {
         if (bot) d.Put("bot", new(nx, b.Y + (small ? 9 : 10), 18, 18));
         if (tag is not null) d.Text(tag, nx, b.Y + 20, 12, Muted, 0, Face.Bold, .5f);
         Pips(s, x, b.Y + (small ? 38 : 42));
+        // Who it is stands beside the bid, so that the name has its line for itself.
+        if (side is { } it) {
+            float tw = d.Width(it.Text, 12, Face.Bold, .5f) + 12;
+            var at = new Box(b.R - 8 - tw, b.Y + (small ? 29.5f : 33), tw, 18);
+            d.Fill(at, it.Yours ? "#23682f" : Crimson);
+            d.Text(it.Text, at.X + 6, at.Cy + .5f, 12, Cream, 0, Face.Bold, .5f);
+        }
         if (Rate(s) is { } rate) d.Text(rate, b.R - 10, b.Y + 42, char.IsDigit(rate[0]) ? 17 : 14, Muted, 1);
         if (grown[s] > Line * .6f) Marks(s, b);
         Point(tutor is not null && (tutor.Shows(s) || (tutor.Shows("bet") && v.MySideBet?.Target == s)), b);
         // What the round brought.
-        if (Results && g.History.Count > 0 && now - scoresAt >= 0) {
+        if (Results && Scores(s) && g.History.Count > 0 && now - scoresAt >= 0) {
             int delta = g.History[^1].Delta[s];
             var text = Words.Signed(delta);
             float w = d.Width(text, 18) + 14, up = app.Calm ? 0 : 1 - (float)Math.Clamp((now - scoresAt) / 300, 0, 1);
@@ -432,7 +446,7 @@ public sealed partial class Table : IScreen {
         }
         var unseen = v.OthersHidden[s];
         bool bet = v.MySideBet?.Target == s, changed = g.OriginalBids[s] is { } first && g.Bids[s] != first, passed = g.HandFrom is not null;
-        if (g.InTeams) Mark(unseen.Count > 0 || bet || changed || passed ? Words.Teams[g.TeamOf(s)].Name : $"Team {Words.Teams[g.TeamOf(s)].Name}", Words.Teams[g.TeamOf(s)].Colour, White);
+        if (Teamed) Mark(unseen.Count > 0 || bet || changed || passed ? Words.Teams[g.TeamOf(s)].Name : $"Team {Words.Teams[g.TeamOf(s)].Name}", Words.Teams[g.TeamOf(s)].Colour, White);
         if (bet) Mark($"{(unseen.Count > 0 ? "bet" : "your bet")}: {v.MySideBet!.Value.Tricks}", Plum, Gold);
         if (changed) Mark($"{(passed ? "bid " : "")}was {g.OriginalBids[s]}", White, Crimson);
         if (passed) {
@@ -540,7 +554,7 @@ public sealed partial class Table : IScreen {
         int n = cards.Length + v.HiddenCount;
         if (n == 0) return;
         bool playing = myMove && g.Phase == Phase.Playing && !Sending;
-        float w = CardW * HandZoom, h = CardH * HandZoom, step = n == 1 ? 0 : Math.Min(w + 6, (d.W - 90 - w) / (n - 1)), x0 = d.W / 2 - (step * (n - 1)) / 2, y0 = d.H - 26 - h / 2;
+        float w = CardW * HandZoom, h = CardH * HandZoom, step = n == 1 ? 0 : Math.Min(w + 6, (road is null ? d.W - 90 - w : (Widest - 1) * (w + 6)) / (n - 1)), x0 = d.W / 2 - (step * (n - 1)) / 2, y0 = d.H - 26 - h / 2;
         if (myMove) d.Glow(d.W / 2, d.H - 16, d.W * .46f, 130, new(255, 214, 92, 120));
         d.Clip(new(16, 16, d.W - 32, d.H - 32));
         (int I, float X, float Y)? raised = null;

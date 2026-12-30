@@ -5,7 +5,7 @@
 import { MOTION_KEY } from './art/motion.ts';
 import { KEYS_KEY } from './keymap.ts';
 
-export type PrefId = 'name' | 'motion' | 'fullscreen' | 'sound' | 'music' | 'band' | 'speak' | 'emotes' | 'theme' | 'back' | 'cloth' | 'keys';
+export type PrefId = 'name' | 'motion' | 'fullscreen' | 'sound' | 'music' | 'band' | 'speak' | 'emotes' | 'theme' | 'back' | 'cloth' | 'coin' | 'frame' | 'title' | 'keys';
 export type GroupId = 'general' | 'sound' | 'look' | 'keys';
 export type Pref = {
   id: PrefId;
@@ -35,6 +35,9 @@ export const PREFS: readonly { id: GroupId; name: string; prefs: readonly Pref[]
     { id: 'theme', name: 'Theme', about: 'Only you see it. Colours, numbers and rules are the same in all of them.', save: 'jg-look' },
     { id: 'back', name: 'Card back', save: 'jg-back' },
     { id: 'cloth', name: 'Tablecloth', save: 'jg-cloth' },
+    { id: 'coin', name: 'Coin', about: 'It decides a draw, and Double or Nothing.', save: 'jg-coin' },
+    { id: 'frame', name: 'Your plate', about: 'The frame around your own plate at the table.', save: 'jg-frame' },
+    { id: 'title', name: 'Your title', about: 'Below your name when you meet a boss.', save: 'jg-title' },
   ] },
   { id: 'keys', name: 'Keys', prefs: [{ id: 'keys', name: 'Keys', save: KEYS_KEY }] },
 ];
