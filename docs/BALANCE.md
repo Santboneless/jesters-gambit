@@ -98,20 +98,29 @@ Before the changes of D-068: side bets were made in 91–97% of rounds and earne
 
 `node tools/balance/bosses.ts [fights] [ids] [difficulty]` lets an easy, a medium and a hard bot fight every boss. Most people play somewhere between the easy and the medium bot. Aims since D-074: on **Easy** the easy bot wins most battles; on **Medium** the first bosses fall most of the time; on **Hard** a medium bot wins three in four against the first and one in three against the last; on **Challenge** even a hard bot loses more often than not from the second boss on.
 
-Share of battles won by the bot in your seat (160 fights, 80 for the hard bot; a few points up or down are chance):
+Share of battles won by the bot in your seat, in the order of the way (30 Dec 2026, D-196; 100 fights, 50 for the hard bot, so five points up or down are chance):
 
 | Boss | Easy: easy / medium bot | Medium: easy / medium bot | Hard: medium / hard bot | Challenge: medium / hard bot |
 |---|---|---|---|---|
-| Grik | 94% / 100% | 83% / 96% | 76% / 84% | 47% / 64% |
-| Wanda | 85% / 99% | 75% / 91% | 74% / 73% | 38% / 45% |
-| Sir Cole | 84% / 100% | 74% / 93% | 63% / 61% | 41% / 48% |
-| Vesper | 79% / 90% | 63% / 88% | 60% / 63% | 34% / 39% |
-| The Hydra | 75% / 94% | 53% / 90% | 68% / 69% | 38% / 43% |
-| Neferu | 70% / 90% | 60% / 89% | 56% / 75% | 28% / 30% |
-| Ignara | 71% / 91% | 36% / 79% | 44% / 63% | 22% / 38% |
-| Mortimer | 63% / 93% | 28% / 72% | 40% / 60% | 21% / 35% |
-| The Jester | 62% / 84% | 36% / 68% | 39% / 55% | 15% / 16% |
-| The Sorcerer (D-079, 200 fights) | 45% / 73% | 24% / 46% | 21% / 24% | 9% / 13% |
+| Grik | 94% / 100% | 83% / 98% | 76% / 86% | 42% / 66% |
+| Old Clod | 94% / 100% | 86% / 96% | 73% / 86% | 46% / 58% |
+| Bertram | 92% / 98% | 83% / 95% | 72% / 80% | 36% / 66% |
+| Queen Maud | 86% / 98% | 73% / 90% | 67% / 70% | 40% / 46% |
+| Wanda | 87% / 97% | 69% / 85% | 68% / 70% | 38% / 48% |
+| The Hydra | 82% / 96% | 64% / 93% | 66% / 68% | 37% / 40% |
+| Ignara | 82% / 95% | 61% / 88% | 65% / 74% | 34% / 40% |
+| Little Dot | 78% / 94% | 54% / 85% | 63% / 66% | 38% / 52% |
+| Sir Cole | 71% / 98% | 54% / 88% | 55% / 56% | 31% / 36% |
+| Vesper | 75% / 91% | 44% / 82% | 58% / 60% | 26% / 30% |
+| Neferu | 71% / 91% | 48% / 84% | 51% / 72% | 24% / 30% |
+| Dax | 68% / 92% | 48% / 74% | 39% / 68% | 22% / 22% |
+| King Ralf | 63% / 94% | 37% / 76% | 49% / 58% | 21% / 28% |
+| Nerine | 68% / 93% | 31% / 68% | 48% / 72% | 19% / 52% |
+| Mortimer | 55% / 95% | 28% / 70% | 43% / 70% | 19% / 32% |
+| The Jester | 59% / 82% | 40% / 69% | 38% / 58% | 15% / 12% |
+| The Sorcerer | 45% / 73% | 27% / 51% | 25% / 18% | 11% / 16% |
+
+**The way gets steeper, step by step.** On Medium the average of the two bots goes from about 90% against Grik to about 50% against Mortimer and the Jester. `node tools/balance/bosslife.ts [fights] [ids] [difficulty]` finds the life for it: it plays every battle once to its last round, and tries any two life totals on the same battles. What people do with a partner (Dax), with six others at the table (King Ralf) and with two cards to a trick (Nerine), no bot can say: TEST-5.
 
 Measured side by side on 23 Dec with the same 200 deals, the Jester gave 62% / 82%, 39% / 66%, 39% / 56% and 17% / 16%: the Sorcerer is harder everywhere. Before D-079 he was about level with the Jester (54% / 83%, 28% / 61%, 32% / 30%, 11% / 15%), and people found the Jester harder, because rules that change are harder for people than for bots; now he has them too.
 

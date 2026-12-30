@@ -404,7 +404,7 @@ html:has(.stats-page) { scroll-padding-bottom: 90px; }
 .pcard[data-tier='legendary'] { --metal: linear-gradient(135deg, #ffffff, #aab4c4 22%, #eef3f8 38%, #7d889c 58%, #dfe6ee 76%, #8f9aad); }
 .pcard[data-tier='mythic'] { --metal: linear-gradient(135deg, #fff6c8, #e0a52c 22%, #ffe98f 38%, #b2741a 58%, #ffdc6b 76%, #c98a1b); }
 .pcard[data-tier='divine'] { --metal: linear-gradient(135deg, #ff5fc1, #ffd23f, #3fe0a0, #3fb2ff, #9b6bff, #ff5fc1); }
-.pcard[data-tier] .pc-name { left: 5px; right: 5px; bottom: 5px; height: 22px; padding-top: 1px; border-radius: 0; }
+.pcard[data-tier] .pc-name { left: 5px; right: 5px; bottom: 5px; height: 22px; padding-top: 1px; border-radius: 0; letter-spacing: 0.02em; }
 /* mythic: a band of light sweeps across now and then (table only) */
 .pcard[data-tier='mythic']::after {
   content: ''; position: absolute; inset: 0; z-index: 1; pointer-events: none; border-radius: 4px; opacity: 0;
