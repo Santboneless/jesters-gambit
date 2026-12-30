@@ -556,7 +556,7 @@ public sealed partial class Table {
 }
 
 public sealed partial class SealedTable {
-    readonly string game = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
+    readonly string game;
     int looked;
     /// <summary>Looks at the table after every round; what is new comes as a note at the edge.</summary>
     void Honour() {

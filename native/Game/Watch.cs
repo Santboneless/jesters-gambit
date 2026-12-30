@@ -63,8 +63,7 @@ public sealed class Watch : ICoach<Table, Move>, ICoach<SealedTable, SealedMove>
         var bots = Daily.Names.ToArray();
         Random.Shared.Shuffle(bots);
         Player[] seats = [new(Battle.You, app.Save.Name), .. bots.Take(2).Select((n, i) => new Player($"bot{i + 1}", n, true))];
-        void Deal() => app.Go(new Table(app, Game.Start(seats, new Setup { Players = 3, Rounds = 5, FirstDealer = 2 }.Build(), app.Seed()), _ => (Level.Easy, null), "A short game vs 2 bots", Deal));
-        Deal();
+        KeptGames.RoomForFree(app, () => KeptGames.Begin(app, new FreeGame(seats, [Level.Easy, Level.Easy, Level.Easy], new Setup { Players = 3, Rounds = 5, FirstDealer = 2 }.Build(), app.Seed()), "A short game vs 2 bots"));
     }
 
     /// <summary>The button that opens an example, wherever there is something to see: a small one with a triangle. Was it pressed?</summary>

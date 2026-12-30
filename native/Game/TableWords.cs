@@ -389,7 +389,7 @@ public sealed partial class Table {
             Press(f, "retry", "Try it again", again);
         } else if (net is not null) Next(f);
         else if (road is not null) RoadNext(f, over);
-        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(fight is null ? Dealt() : Battle.Next(fight.Boss, g)), Desktop.Look.Gold);
+        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => { var next = fight is null ? Dealt() : Battle.Next(fight.Boss, g); Further(-1, null); Take(next); }, Desktop.Look.Gold);
         else if (deal is not null) deal.Ends(f, (text, size, c, high) => Say(f, text, size, c, high), (id, label, go, gold, w) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood, w: w));
         else if (fight is null) {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
@@ -479,7 +479,7 @@ public sealed partial class Table {
             case Menu.End: app.Ask("End the game for everybody?", "All go back to the lobby. This game's scores are lost.", "End it", 'e', () => net!.Send(Wire.BackToLobby()), close); break;
             case Menu.Leave when Rated is not null: app.Ask("Leave the match?", "A bot plays for you until you come back (Ranked play, Back to your match). If you stay away to the end, you are placed last.", "Leave", Cmd.Leave, net!.Leave, close); break;
             case Menu.Leave when net is not null: app.Ask("Leave the room?", "A bot plays your seat until you join again with the same name and room code.", "Leave", Cmd.Leave, net.Leave, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? "This game against the bots ends and can't be continued." : "This battle ends and can't be continued.", "Leave", Cmd.Leave, app.Home, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", road is not null ? "Your run is kept. Next time it goes on right here." : deal is not null ? deal.LeaveText : fight is null ? KeptGames.Leaves : KeptGames.LeavesBattle, "Leave", Cmd.Leave, app.Home, close); break;
         }
     }
 

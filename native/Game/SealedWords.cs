@@ -292,7 +292,7 @@ public sealed partial class SealedTable {
         y += 18;
         if (tutor is not null) return;
         var f = new Flow { GapX = 12 };
-        if (!Over) Press(f, "next", "Next round", () => Take(g.Apply(-1, new SealedMove.Next())), Desktop.Look.Gold, w: 190);
+        if (!Over) Press(f, "next", "Next round", () => { Further(-1, null); Take(g.Apply(-1, new SealedMove.Next())); }, Desktop.Look.Gold, w: 190);
         else {
             Press(f, "again", "Play again", again, Desktop.Look.Gold);
             Press(f, "sheet", "All rounds", () => Open(Menu.Scores));
@@ -378,7 +378,7 @@ public sealed partial class SealedTable {
             case Menu.Keys: app.KeyList(restart, close, tutor is not null, () => Set(true)); break;
             case Menu.Again when tutor is not null: app.Ask("Start this lesson again?", "The same cards from the beginning.", restart, Cmd.Again, again, close); break;
             case Menu.Again: app.Ask("Start a new game?", "Same players and the same rules, freshly shuffled. This game's scores are lost.", "New game", Cmd.Again, again, close); break;
-            case Menu.Leave: app.Ask("Leave to the main menu?", "This game against the bots ends and can't be continued.", "Leave", Cmd.Leave, app.Home, close); break;
+            case Menu.Leave: app.Ask("Leave to the main menu?", KeptGames.Leaves, "Leave", Cmd.Leave, app.Home, close); break;
         }
     }
 
@@ -459,7 +459,8 @@ public sealed class SealedSetup(App app) : Page(app) {
 
         var label = $"Start: you vs {bots} bots";
         float w = Ui.Wide(label);
-        Press("start", new(X, Bottom - 44, w, 44), label, Start, Desktop.Look.Gold);
+        bool waits = KeptGames.OfferSealed(App, new(X, box.B - 60, 408, 60));
+        Press("start", new(X, Bottom - 44, w, 44), label, Start, waits ? Desktop.Look.Wood : Desktop.Look.Gold);
         Press("guide", new(X + w + 12, Bottom - 44, 150, 44), "How to play", () => App.Go(new Guide(App, () => App.Go(new SealedSetup(App)), Chapter)));
         void Here() => App.Go(new SealedSetup(App));
         float lesson = Ui.Wide("Play the lesson", 18);
@@ -467,7 +468,7 @@ public sealed class SealedSetup(App app) : Page(app) {
         Watch.Offer(App, Chapter, X + Wide - lesson - 10, Top + 20, Here, label: "Watch an example", high: 40);
         Press("back", new(X + w + 174, Bottom - 44, 84, 44), "Back", App.Home);
         if (Ui.Pressed(Key.Esc)) Then = App.Home;
-        Ui.First("start");
+        if (!waits) Ui.First("start");
     }
     void Start() {
         var mine = name.Trim() is { Length: > 0 } typed ? typed : "You";
@@ -475,7 +476,6 @@ public sealed class SealedSetup(App app) : Page(app) {
         var seats = names.Take(bots).Select((n, i) => new Player($"bot{i + 1}", n, true)).ToList();
         seats.Insert(Random.Shared.Next(bots + 1), new(Battle.You, mine)); // at a random seat among the bots
         var cfg = SealedConfig.For(bots + 1, low ? SealedConfig.Low : SealedConfig.Standard);
-        void Deal() => App.Go(new SealedTable(App, SealedGame.Start(seats, cfg, App.Seed()), Deal));
-        Deal();
+        KeptGames.RoomForSealed(App, () => KeptGames.Begin(App, new SealedFate([.. seats], cfg, App.Seed())));
     }
 }

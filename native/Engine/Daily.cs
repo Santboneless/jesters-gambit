@@ -54,7 +54,7 @@ public sealed record Daily(string Date, string Dice, Game Game, SavedMove[] Move
 
     // ---- the game -------------------------------------------------------------------------------------
     /// <summary>A number from a text (FNV-1a, then the engine's own mixing), the same as in every browser.</summary>
-    static uint SeedFrom(string text) {
+    internal static uint SeedFrom(string text) {
         uint h = 0x811c9dc5;
         foreach (char c in text) h = unchecked((h ^ c) * 0x01000193);
         return Rng.Mix(h, 0);
@@ -76,7 +76,7 @@ public sealed record Daily(string Date, string Dice, Game Game, SavedMove[] Move
 
     static int You(Game g) => Array.FindIndex(g.Players, p => p.Id == Battle.You);
     /// <summary>The place in the game: changes with every turn (turnKey in shared-types, letter by letter).</summary>
-    static string Place(Game g) {
+    internal static string Place(Game g) {
         var phase = g.Phase switch { Phase.ChooseTrump => "chooseTrump", Phase.Bidding => "bidding", Phase.AdjustBids => "adjustBids", Phase.Playing => "playing", Phase.RoundOver => "roundOver", Phase.Duel => "duel", _ => "gameOver" };
         var duel = g.Duel is { } d ? $"{d.Tosses.Length}" : "";
         return $"{g.Round}|{phase}|{(g.Turn is { } t ? g.Players[t].Id : "null")}|{g.Tricks.Count}|{g.Table.Count}|{duel}|{g.AdjustIndex}";
