@@ -608,6 +608,14 @@ public sealed unsafe class App {
                         Step(2);
                         break;
                     }
+                    case "story": { // a battle of the story, whether or not it is open: the boss, and the difficulty
+                        var q = what.Split(' ');
+                        if (q.Length > 1) app.Save.Level = Enum.Parse<Difficulty>(q[1], true);
+                        Meet.Fight(app, Bosses.ById(q[0]));
+                        Step(2);
+                        break;
+                    }
+                    case "enters": Entrance.Choose(app, Bosses.ById(what), (app.Draw.W / 2, app.Draw.H / 2, .5f)); Step(2); break; // a boss is chosen in the story: its entrance
                     case "date": app.Today = () => what; break;
                     case "save": { // an entry of the save file, as another program may have left it, and the keys read anew
                         if (Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") is null) throw new InvalidOperationException("\"save\" writes into the save file: only with one of its own (JESTERS_GAMBIT_DATA)");

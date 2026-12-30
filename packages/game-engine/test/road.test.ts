@@ -2,7 +2,7 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  BOSSES, BOSS_ID, DIFFICULTIES, HUGE, KEEPSAKES, KEEPSAKE_IDS, LAP, ROAD, ROADS, ROAD_BOSSES, YOU_ID, afterWin, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
+  BOSS_ID, DIFFICULTIES, HUGE, KEEPSAKES, KEEPSAKE_IDS, LAP, ROAD, ROADS, ROAD_FOLK, YOU_ID, afterWin, applyAction, asleep, battlePlayers, battleBot, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved, modifiersNow, deckSuits, getPlayerView, howMany, isCrown, keepsake, keepsakeText, legalPlaysInState,
   foundBehind, lifeWith, mightAt, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roadOrder, roadRound, roadView, scoreForRound, strengthAt, tossCoin, treasureAt, trickWinnerIndex, usePower,
 } from '../src/index.ts';
 import type { Boss, BossId, GameState, KeepsakeId, Kit, RoadBattle, RoadLevel, RoadRound, RoundResult } from '../src/index.ts';
@@ -168,7 +168,7 @@ describe('the keepsakes, one by one', () => {
 describe('the road', () => {
   test('four roads: 6, 9, 12 and 15 bosses, each boss once, the simple ones first and the last one always at the end', () => {
     assert.deepEqual(DIFFICULTIES.map((d) => ROADS[d].bosses), [6, 9, 12, 15]);
-    const everybody = [...BOSSES, ...ROAD_BOSSES].map((b) => b.id).sort();
+    const everybody = [...ROAD_FOLK].sort();
     for (const level of DIFFICULTIES) {
       const { bosses } = ROADS[level];
       const orders = new Set<string>();
@@ -312,7 +312,7 @@ function playOn(boss: Boss, s: GameState, kit: Kit, stop: (s: GameState) => bool
 
 describe('the Crown', () => {
   test('takes the place of your lowest card in every round, is the highest trump, and only a Sorcerer beats it', () => {
-    for (const id of [...BOSSES, ...ROAD_BOSSES].map((b) => b.id)) {
+    for (const id of ROAD_FOLK) {
       for (let seed = 0; seed < 4; seed++) {
         const plain = table(id, [], seed);
         const { boss, game } = table(id, ['crown'], seed);
@@ -440,7 +440,7 @@ describe('what you use yourself', () => {
     assert.ok(!powerFits(next, 'thoughts'));
   });
   test('Handful of Sand: new cards for everybody, the same round, the same dealer, no bids; the rounds after it stay', () => {
-    for (const id of [...BOSSES, ...ROAD_BOSSES].map((b) => b.id)) {
+    for (const id of ROAD_FOLK) {
       const { boss, s } = yourBid(id, ['sand', 'crown'], 11);
       const again = usePower(s, 'sand', {}, ['sand', 'crown'])!;
       assert.equal(again.round, s.round);

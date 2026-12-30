@@ -143,7 +143,7 @@ public static partial class Road {
     }
     /// <summary>The boss as it stands at this place of the road. Its life for you is the most you can have.</summary>
     public static Boss BossAt(string id, int beaten, IReadOnlyList<string> kit, RoadLevel level) {
-        var known = Bosses.ById(id);
+        var known = Bosses.OnRoad(id);
         var boss = known.At(Plays(level));
         double strength = Plan(level).Strength(beaten) * (kit.Contains("thumb") ? 2 / 3.0 : 1);
         boss = boss with { Might = Plan(level).MightAt(beaten), Rounds = Hands.Length, Hands = Hands, Life = new(LifeWith(kit, beaten), RoundLife(known.Life.Boss * strength)) };
@@ -301,7 +301,7 @@ public sealed record Deed(string Id, long Hit = 0, int Hurt = 0, int Heal = 0, s
 public readonly record struct RoadPoints(int Boss, int Bids, int Life, int Fast, int End, double Times, long All);
 public enum Afterwards { None, Double, Nothing, Undone }
 /// <summary>`Base`: what the round was worth by the card game alone; `Slip`: what the boss has done to itself. `Mended`: what you got back. `Bounced`, `Stomped`, `Asleep`: what the boss's own rules did. `After`: this one is the coin or the hourglass, after the round itself.</summary>
-public sealed record RoadBlow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose, int Mended, Deed[] Deeds, long Base = 0, double Slip = 0, int Bounced = 0, int Stomped = 0, string? Asleep = null, Afterwards After = Afterwards.None)
+public sealed record RoadBlow(int Round, long ToBoss, int ToYou, int Healed, int You, long Boss, bool Rose, int Mended, Deed[] Deeds, long Base = 0, string? Asleep = null, Afterwards After = Afterwards.None)
     : Blow(Round, ToBoss, ToYou, Healed, You, Boss, Rose);
 
 /// <summary>The fight after these rounds: as in the story, but with what you brought and carry.</summary>
@@ -340,8 +340,6 @@ public sealed class RoadBattle {
             var (r, tricks, coin, undone, taken) = rounds[i];
             // Under chaos you play for the bid that came with your cards.
             int bid = r.Bids[r.HandFrom?[me] ?? me], won = r.Won[me];
-            // Did they miss the bid they played for? (Their points don't say it: a side bet or somebody else's cards count there, too.)
-            bool Missed(int s) => r.Bids[r.HandFrom?[s] ?? s] != r.Won[s];
             Card[] played = [.. tricks.Select(Yours)], mine = [.. tricks.Where(t => t.Winner == me).Select(Yours)];
             var sleeps = Road.Asleep(boss, start.Seed, r.Round, kit);
             var awake = sleeps is null ? kit : [.. kit.Where(k => k != sleeps)];
@@ -349,7 +347,7 @@ public sealed class RoadBattle {
             double loss = side.Sum(s => Math.Max(0, -r.Delta[s])) * share;
             bool dry = i == turned && awake.Contains("umbrella");
             var o = Road.Round(awake, new() {
-                Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(Missed), Others = Enumerable.Range(1, players.Count - 1).Count(Missed), Passed = r.HandFrom is not null,
+                Bid = bid, Won = won, BossBid = r.Bids[his], BossMissed = side.Any(r.Missed), Others = Enumerable.Range(1, players.Count - 1).Count(r.Missed), Passed = r.HandFrom is not null,
                 Small = mine.Count(c => c.IsNumber && c.Rank <= 6), Crown = mine.Any(c => c.IsCrown), Jesters = played.Count(c => c.Kind == Kind.Jester), Sorcerers = played.Count(c => c.Kind == Kind.Wizard),
                 First = tricks.Count > 0 && tricks[0].Winner == me, Last = tricks.Count > 0 && tricks[^1].Winner == me, Even = r.Bids.Sum() == tricks.Count, Yours = r.Delta[me], Doubled = r.Wild == Wild.DoublePoints,
                 Gain = side.Sum(s => Math.Max(0, r.Delta[s])) * share * boss.Might, Loss = loss,
