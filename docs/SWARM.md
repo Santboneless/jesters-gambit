@@ -1,6 +1,6 @@
 # The swarm list: what many agents can test and build at once
 
-*29 December 2026.* A lot is new, and most of it was only played by its makers. This page is made for somebody with several coding agents: every line is one job for one agent, and jobs of different blocks don't touch the same files.
+*30 December 2026.* A lot is new, and most of it was only played by its makers. This page is made for somebody with several coding agents: every line is one job for one agent, and jobs of different blocks don't touch the same files.
 
 **New in the last days:** the Road with four levels and an endless one, 57 keepsakes, points, stars for a whole road (#14, #46, #47) · the blow that is made on the table before anybody sees the result (D-183) · one coin for draws and Double or Nothing (#47) · new menus, examples that play by themselves, lessons, Settings with your own keys (#12 and later) · chat, emotes, ranked play (#6). In C#: all of it except chat, emotes and ranked play.
 
@@ -15,6 +15,8 @@ And this to every agent:
 > Your job is **TEST-33** from docs/SWARM.md. Read AGENTS.md first. Make every fault happen twice before you believe it, and make sure that your own script isn't the cause. One issue for each fault, with the form *Bug*: what a player notices, the steps, the window, a picture. Small and clear faults you repair yourself afterwards, all of this job in **one** branch and one pull request with a test for each; what is big or a matter of taste stays an issue.
 
 - **Browser:** `npm ci`, `npm run build:web`, then own scripts with Playwright; [e2e/road.spec.ts](../e2e/road.spec.ts) and [e2e/crowded.spec.ts](../e2e/crowded.spec.ts) show how a test sets the seed, the save (`localStorage`) and skips animations (`SKIP`). `npm run dev:web` needs a port of its own for each agent (`-- --port 5301`).
+- **Online:** `node tools/storm/run.ts` (an hour of storm over 12 tables), `node tools/storm/ranked.ts` (200 ranked matches).
+- **Every table at once:** `node tools/look/tables.mts <folder>` makes any moment of any game and measures what is covered, cut or too small.
 - **Rules alone** (thousands of games in a minute): `packages/game-engine`, `tools/balance/road.ts`, `tools/balance/weekly.ts`.
 - **C#:** .NET 8, `dotnet build -c Release native/Game -p:PublishAot=false`, and the robot that plays and takes pictures ([NATIVE.md](NATIVE.md)).
 - **Windows to look at:** 1366 × 625, 1366 × 768, 1536 × 730, 1920 × 950, 2560 × 1300, and 844 × 390 and 667 × 331 with touch. Always both themes. Look at the pictures, don't only measure them.
@@ -26,10 +28,7 @@ And this to every agent:
 
 | Code | Job | How, and when it is done |
 |---|---|---|
-| **TEST-27** | **An hour of storm online** | 12 rooms with 3 to 12 players against a real server: lost lines, reloads, two tabs, somebody taken out, a bot for a sleeper who comes back, chat and emotes as fast as the server allows, a restart of the server in the middle. Memory and answers stay the same; nobody is stuck |
-| **TEST-28** | **Ranked play** | 200 matches of bots and people who leave, come back, lose the line at the last card: ratings add up, nobody waits for ever in the search |
-| **TEST-29** | **Lessons and examples** | Every lesson to its end with every wrong move on the way; every example watched to its end, stopped in every scene, with another window size and theme in the middle |
-| **TEST-30** | **The bots** | 2 000 games for each mode: does a bot ever make a move that looks silly (a Sorcerer thrown away, its bid broken for nothing)? Collect the twenty silliest with their seeds |
+| **TEST-30** | **The bots** | 2 000 games for each mode: does a bot ever make a move that looks silly (a Sorcerer thrown away, its bid broken for nothing)? Collect the twenty silliest with their seeds. **The tools are there** (`node tools/balance/silly.ts`, `sillyfate.ts` for Sealed Fate), the list isn't |
 
 ## B. Look: is it beautiful, clear, in its place?
 
@@ -37,8 +36,6 @@ For every job: pictures of all windows and both themes, then a list with *what, 
 
 | Code | Job | Look for |
 |---|---|---|
-| **TEST-31** | **The table, everywhere** | Every mode, 3 to 12 players, every phase (trump, bids, 1 to 12 cards on the table, results, coin). Measure: does anything lie on something else, is any text cut or smaller than 12 px, does anything move or change its size during a round (D-085)? On the 26th one wrong class name moved the whole table (#17): look for more of that kind, names of classes that two pages use |
-| **TEST-32** | **The Road from start to end** | The four levels, the choice (also with ×2 to ×6), the way with 15 faces, the boss's page, a table with 15 items and 7 powers, long results with many items, the end. Do you know at every moment what to do, what an item does, and why you lost that much life? And the blow on the table (D-183): can you follow which item did what, does anything give the result away before it has landed? |
 | **TEST-33** | **Movement** | Film the deal, a card played, a trick taken, the results counting up, items and tips under the mouse, the coin, entrances: 30 pictures a second, side by side. What jumps, starts again, stops too early, comes too late, overlaps? With *less motion* nothing may be missing |
 | **TEST-34** | **Slow computers** | Processor slowed down 4 and 6 times: every page and a whole round. Which single piece of work takes longer than 80 ms, which movement gets below 30 pictures a second, does memory grow in two hours? |
 | **TEST-35** | **All pictures beside each other** | 30 ranks, Sorcerer, Jester, Crown and 57 items in both themes at the size at which they are really seen. The five weakest of each, and why (outline, light, shape at first sight, faces and arms). Read *Faces and arms* and *The keepsakes* in [DESIGN.md](DESIGN.md) first: the owner likes some old drawings better than newer ones. Only a list; drawing comes after his yes |

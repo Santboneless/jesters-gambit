@@ -196,6 +196,14 @@ public sealed record RoadFight(Run Run, Boss Boss, Game Game, bool Drawn, RoadRo
         }
     }
     /// <summary>What this fight has brought so far.</summary>
+    /// <summary>What the boss's side scored in the last round, and what your life feels of it, wherever that isn't the same (biteOf in road.ts): far down the road it counts for more, and of three heads each counts a third. As it is before your keepsakes and any fire.</summary>
+    public (int Points, int Counts, int Heads, bool Further)? Bite { get {
+        if (Rounds.Length == 0) return null;
+        var delta = Rounds[^1].Result.Delta;
+        int[] side = [.. Enumerable.Range(0, Game.Seats).Where(s => Engine.Battle.BossSide(Game.Players[s].Id)).Select(s => delta[s])];
+        int points = side.Sum(p => Math.Max(0, p));
+        return points == 0 || (Boss.Might == 1 && side.Length == 1) ? null : (points, Rules.Round(points / (double)side.Length * Boss.Might), side.Length, Boss.Might > 1);
+    } }
     public RoadPoints Points => Road.Points(Run.Level, Run.Bosses, Battle, Rounds);
     /// <summary>What the last round did in the end, with what the coin made of it. `Fierce`: every blow counted one and a half times.</summary>
     public (long ToBoss, int ToYou, int Mended, int Healed, Deed[] Deeds, bool Fierce, BossDid[] Own) LastRound() {

@@ -215,7 +215,7 @@ public sealed partial class Table {
         const float w = 760;
         string text = Theme.Say(k.Text);
         float words = d.Height(text, 20, w - 60, 1.15f);
-        var b = ui.Panel(w, 72 + 136 + 12 + words + 14 + (k.Needs == "card" ? 0 : 58) + (cards ? 142 : 0) + 78, Theme.Say(k.Name));
+        var b = ui.Panel(w, 72 + 136 + 12 + words + 14 + (k.Needs == "card" ? 26 : 58) + (cards ? 142 : 0) + 78, Theme.Say(k.Name));
         Keeps.InRoom(d, k, Box.Mid(b.Cx, b.Y + 62, 385, 136));
         float y = b.Y + 142;
         d.Para(text, b.X, y, b.W, 20, Ink, 1.15f, .5f);
@@ -229,6 +229,7 @@ public sealed partial class Table {
         if (k.Needs == "oneMoreOrLess") { One("for:less", $"One less: {Math.Max(0, bid - 1)}", () => Use(new(Delta: -1)), bid > 0); One("for:more", $"One more: {Math.Min(g.Cards, bid + 1)}", () => Use(new(Delta: 1)), bid < g.Cards); }
         if (k.Needs == "suit") foreach (var s in g.Config.Deck.Suits.Where(s => s != g.Trump.Suit)) { var tint = Art.Of(s); One($"for:{s}", tint.Name, () => Use(new(Suit: s)), true, (q, _) => { d.Fill(q.Grow(-3), Light); d.Icon(s, q.X + 24, q.Cy, 22); d.Text(tint.Name, q.X + 42, q.Cy, 20, tint.Dark); }, d.Width(tint.Name, 20) + 60); }
         if (k.Needs != "card") { f.Draw(b.Cx, y, b.W); y += 58; }
+        else { d.Text("Which card goes?", b.Cx, y + 8, 21, Ink, .5f); y += 26; }
         if (cards) {
             const float z = .56f;
             float cw = CardW * z, ch = CardH * z, step = Math.Min(cw + 8, (b.W - cw) / Math.Max(1, hand.Length - 1)), x0 = b.Cx - step * (hand.Length - 1) / 2;
@@ -272,6 +273,8 @@ public sealed partial class Table {
         }
         y += 38;
         void Line(string text, float size, Color c) { if (to is not null) d.Text(text, cx, y + size * .6f, d.Fit(text, w == 0 ? 700 : w, size), c, .5f); y += size * 1.3f; }
+        if (!undone && coin?.After != Afterwards.Nothing && road.At.Bite is { } bite)
+            Line($"{(bite.Heads > 1 ? "A third of " : "")}{boss.Name}{(boss.Name.EndsWith('s') ? "'" : "'s")} {bite.Points} points {(bite.Heads > 1 ? "counts" : "count")} as {bite.Counts}{(bite.Further ? " this far down the road" : "")}.", 18, Muted);
         if (!undone) {
             var said = new List<string>();
             if (first.Bounced > 0) said.Add($"{first.Bounced} of your damage bounced off.");
@@ -281,7 +284,7 @@ public sealed partial class Table {
             if (said.Count > 0) Line($"{(boss.Rises is null ? boss.Twists[0] : boss.Twists[^1]).Title}: {string.Join(" ", said)}", 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
-        if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : "That would be the end of your road. One thing is left to try.", 20, Red);
+        if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : $"That would be the end of your road. {(b.MayToss && b.MayUndo ? "Two things are" : "One thing is")} left to try.", 20, Red);
         if (parts.Length > 0) {
             // In lines as long as there is room.
             const float tile = 30, high = 38;
@@ -314,7 +317,7 @@ public sealed partial class Table {
         if (Over) {
             var level = road.At.Run.Level;
             var score = road.At.Score;
-            if (!road.Ended) Line($"So far: {score.Text(level)}. You go on with {Numbers.Big(road.Saved.Run!.Life)} life.", 20, Ink);
+            if (!road.Ended) Line($"So far: {score.Text(level)}. You go on with {Numbers.Big(road.Saved.Run!.Life)} life{(road.Saved.Run.Life > b.You ? $" (+{Numbers.Big(road.Saved.Run.Life - b.You)} for the win)" : "")}.", 20, Ink);
             else {
                 // The run is over: its stars, by its points alone (D-180).
                 int stars = Road.Stars(level, score.Points);

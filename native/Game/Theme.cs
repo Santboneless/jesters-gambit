@@ -55,6 +55,17 @@ public static class Theme {
         if (said.Count > 1000) said.Clear();
         return said[(cast, text)] = Named(Named(text, "Sorcerer", Art.Name(Card.Wizard(1))), "Jester", Art.Name(Card.Jester(1)));
     }
+    static Dictionary<string, string>? first;
+    /// <summary>A sentence about cards that lie there in this theme ("a Dragon" → "a Locomotive"), for the examples: all names of cards, and "the Sorcerer" is the card, too (sayCards in theme.ts).</summary>
+    public static string SayCards(string text) {
+        var cast = Art.Cast;
+        if (cast.Look == Old) return text;
+        first ??= Fetch(Old).Result.Figures.ToDictionary(f => f.Value.Name, f => f.Key);
+        return System.Text.RegularExpressions.Regex.Replace(text, $@"\b(?:([Aa])n? )?({string.Join('|', first.Keys)})(s?)\b(?!'s wheel)", m => {
+            var now = cast.Figures[first[m.Groups[2].Value]].Name;
+            return $"{(m.Groups[1].Success ? $"{m.Groups[1].Value}{("AEIOU".Contains(now[0]) ? "n" : "")} " : "")}{now}{m.Groups[3].Value}";
+        });
+    }
     static string Named(string text, string word, string name) {
         bool Letter(int i) => i >= 0 && i < text.Length && (char.IsAsciiLetterOrDigit(text[i]) || text[i] == '_');
         var made = new System.Text.StringBuilder();
