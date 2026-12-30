@@ -31,6 +31,7 @@ import { useKeys } from './keys.ts';
 import type { Coach } from './table.tsx';
 import { usePulse, useTimers } from './art/motion.ts';
 import { fromDealer, leanTo, takeFrom, useCloseUp, useDeal } from './feel.ts';
+import { useDrag } from './drag.ts';
 import { play } from './fx/audio.ts';
 import { warmUp } from './fx/cardsounds.ts';
 import { GameMenu } from './menu.tsx';
@@ -242,6 +243,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   const deal = { order: fromDealer(view.players), you: me };
   useDeal({ on: dealing, round: view.round, table: root, back: backRef, ...deal });
   useCloseUp(handRef, `${view.round} ${view.hand.map((c) => c.id).join()}`);
+  useDrag(handRef, myTurn && view.phase === 'playing' && !holding ? `${view.round}|${view.hand.length}|${view.currentTrick.length}|${coach?.id ?? ''}` : null);
   useEffect(() => {
     if (fresh) dealSounds(view.round, { ...deal, cards: view.hand.length });
   }, [view.round]); // eslint-disable-line react-hooks/exhaustive-deps

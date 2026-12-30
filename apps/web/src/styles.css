@@ -1528,6 +1528,26 @@ h2.ribbon.made { background: #2f6b2f; }
 .hand.dock.your-turn { background: radial-gradient(ellipse 46% 74% at 50% 100%, rgba(255, 214, 92, 0.42), transparent 72%) 0 100% / 100% calc(100% - var(--head)) no-repeat; }
 :root.calm { .hand.dock, .hand.dock .cardbtn, .table.game > .arena { transition: none; } }
 
+/* ---- a card pulled onto the table (drag.ts, D-193) ---- */
+/* The page doesn't scroll under the finger; a hand that is wider than the screen (data-long) can still be swiped sideways. */
+.hand.dock .cardbtn { user-select: none; -webkit-user-select: none; -webkit-touch-callout: none; }
+.hand.dock .cardbtn.legal { touch-action: none; }
+.hand.dock[data-long] .cardbtn.legal { touch-action: pan-x; }
+.hand.dock .cardbtn[data-held] { opacity: 0; transform: translateY(-10px); transition: none; }
+/* Over everything, so that nothing below answers to the mouse meanwhile. */
+.drag-air { position: fixed; inset: 0; z-index: calc(var(--z-herald) + 2); overflow: clip; cursor: grabbing; user-select: none; -webkit-user-select: none; }
+.drag-air.in-dialog { z-index: calc(var(--z-modal) + 1); }
+.drag-air.let-go { pointer-events: none; }
+.drag-air > div { position: absolute; left: 0; top: 0; line-height: 0; will-change: transform; }
+.drag-air .pcard { box-shadow: 0 14px 0 rgba(8, 6, 14, 0.35); }
+.drag-air.finger .pcard { translate: 0 -45%; animation: above-finger 0.12s ease-out; } /* so that the finger doesn't cover it */
+@keyframes above-finger { from { translate: 0 0; } }
+/* Let go now and it is played: the light goes from your hand to the table, and the card has it too. */
+.table.game[data-drop] > .hand.dock.your-turn { background: none; }
+.table.game[data-drop] > .arena { background: radial-gradient(ellipse 46% 46% at 50% 54%, rgba(255, 214, 92, 0.42), transparent 98%); }
+.drag-air[data-drop] .pcard { box-shadow: 0 0 0 4px var(--gold), 0 0 18px 6px var(--gold); }
+:root.calm .drag-air .pcard { animation: none; }
+
 /* ---- 7–12 players on a big screen: smaller plaques, bids as numbers ---- */
 .game.many-players .arena .seat { width: 158px; padding: 3px 6px 4px 4px; gap: 1px 6px; }
 .game.many-players .arena .seat .shield-svg { width: 30px; height: 33px; }
