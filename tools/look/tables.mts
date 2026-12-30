@@ -26,6 +26,7 @@ const MODES: Record<string, Table> = {
   chaos: { modifiers: { chaos: true } },
   teams: { modifiers: { teams: true } },
   everything: { forbidBidSumEqualsHandSize: true, modifiers: { halfBlind: true, sideBets: true, doubleEdge: true, chaos: true, teams: true } },
+  stacked: { modifiers: { stacked: true } },
   fate: {},
 };
 const WINDOWS = ['1366x625', '1366x768', '1536x730', '1920x950', '2560x1300', '844x390', '667x331'];

@@ -114,3 +114,19 @@ test('nothing moves or changes its size during a round (D-085): eight plates in 
   }
   await page.context().close();
 });
+
+test('a window made upright and small: the words leave the cards on the table free, also with all modes at once', async ({ browser }) => {
+  // The strip of players is there only after the table has found out that it needs one, and its height was missing then (reach.spec.ts failed one time in ten).
+  const page = await open(browser, { width: 844, height: 390 });
+  const game = newGame(4, { rounds: 3, modifiers: { halfBlind: true, sideBets: true, doubleEdge: true, chaos: true, teams: true } });
+  const { state } = moments(game, 3).find((m) => m.name === '3-cards')!;
+  await show(page, state);
+  await page.setViewportSize({ width: 320, height: 568 });
+  const words = page.locator('.action-main');
+  await expect(page.locator('.trick figure')).toHaveCount(3);
+  await expect.poll(async () => {
+    const top = (await words.boundingBox())!.y;
+    return Math.max(...await page.locator('.trick figure .cardwrap').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().bottom))) - top;
+  }).toBeLessThanOrEqual(0);
+  await page.context().close();
+});

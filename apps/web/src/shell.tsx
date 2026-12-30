@@ -136,6 +136,9 @@ export function useSeating(arena: RefObject<HTMLElement | null>, spots: Map<stri
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
+    // The strip of chips comes and goes with this very layout: its height is known only afterwards.
+    const chips = el.querySelector('.seats');
+    if (chips) ro.observe(chips);
     return () => ro.disconnect();
   }, [arena, spots.size, compact, apart, low]);
   // Worked out once for a window and a number of players, not for every card.
