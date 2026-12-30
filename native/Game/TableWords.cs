@@ -519,12 +519,14 @@ public sealed partial class Table {
                     Color tone = r.Delta[s] >= 0 ? Green : Red;
                     d.Text($"{r.Totals[s]}", right, y + (three ? 13 : row * .32f), now ? 21 : 18, Ink, 1);
                     float pw = d.Text(points, right, three ? y + 45 : y + row * .72f, 14, tone, 1);
-                    if (three) d.Text($"{r.Bids[s]}/{r.Won[s]}", right, y + 30, 14, Muted, 1); else if (!narrow) d.Text($"{r.Bids[s]}/{r.Won[s]}", right - pw - 6, y + row * .72f, 14, Muted, 1);
+                    int won = r.HandFrom is { } from ? r.Won[Array.IndexOf(from, s)] : r.Won[s]; // chaos: what was won for this bid, by whoever held the cards
+                    if (three) d.Text($"{r.Bids[s]}/{won}", right, y + 30, 14, Muted, 1); else if (!narrow) d.Text($"{r.Bids[s]}/{won}", right - pw - 6, y + row * .72f, 14, Muted, 1);
                 }
                 y += row;
             }
             d.Fill(x0 + first - 2, t.Y, 2, t.H, Ink);
-            d.Text($"Best first. In each round: the total, then {(narrow && !three ? "" : "bid / won and ")}the points.", b.Cx, y + 20, 17, Muted, .5f);
+            var about = $"Best first. In each round: the total, then {(narrow && !three ? "" : rounds.Any(r => r.HandFrom is not null) ? "bid / won (with chaos by whoever held your cards) and " : "bid / won and ")}the points.";
+            d.Text(about, b.Cx, y + 20, d.Fit(about, b.W, 17, 13), Muted, .5f);
         }
         if (ui.Button("resume", Box.Mid(b.Cx, b.B - 12, 180, 44), Over ? "Back" : "Resume game", Desktop.Look.Gold)) then = close;
         ui.First("resume");

@@ -118,7 +118,7 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   await page.goto(`${server.url}/#achievements`);
   await expect(counted(page)).toHaveText(`0 of ${ACHIEVEMENTS.length}`);
   // The hidden ones say that they are there, and no more than a hint.
-  await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(3);
+  await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(ACHIEVEMENTS.filter((x) => 'hint' in x).length);
   await expect(page.getByText(nameOf('hats'))).toHaveCount(0);
   expect(await sideways(page)).toBeLessThanOrEqual(0);
 
