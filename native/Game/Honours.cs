@@ -396,7 +396,7 @@ public sealed class HonoursPage : Page {
     Achieved mine;
     readonly Past past;
     float pos, want, tall;
-    /// <summary>Sixty of them in one list are too many to look through (D-199): four parts, one at a time. Left and right turn the page.</summary>
+    /// <summary>Sixty of them in one list are too many to look through (D-199): five parts, one at a time. Left and right turn the page.</summary>
     static string group = "cards";
     public HonoursPage(App app) : base(app) { past = Honours.Past(app); mine = Honours.Load(app); }
     void Turn(string to) { if (to == group) return; group = to; pos = want = 0; App.Sound.Play("page"); }
@@ -410,7 +410,7 @@ public sealed class HonoursPage : Page {
         float cw = D.Width(count, 20) + 24;
         D.Sheet(new(left + w + 16, Top - 1, cw, 32), have == all ? Gold : Light, 2, 0);
         D.Text(count, left + w + 28, Top + 15, 20, Ink);
-        float at = left, wide = (right - left - 3 * 10) / 4;
+        float at = left, wide = (right - left + 10) / Achieved.Groups.Length - 10;
         foreach (var (id, name) in Achieved.Groups) {
             var its = Achieved.All.Where(a => a.Group == id).ToArray();
             bool on = id == group;
@@ -423,7 +423,7 @@ public sealed class HonoursPage : Page {
             at += wide + 10;
         }
         if (Ui.Pressed(Key.Right) || Ui.Pressed(Key.Left)) {
-            int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), next = (now + (Ui.Pressed(Key.Right) ? 1 : 3)) % 4;
+            int now = Array.FindIndex(Achieved.Groups, g => g.Id == group), next = (now + (Ui.Pressed(Key.Right) ? 1 : Achieved.Groups.Length - 1)) % Achieved.Groups.Length;
             Turn(Achieved.Groups[next].Id);
         }
         Press("covers", new(right - 190, Top - 8, 190, 42), "Things to put on", () => App.Go(SettingsPage.Backs(App, () => App.Go(new HonoursPage(App)))), Desktop.Look.Paper);
@@ -469,7 +469,7 @@ public sealed class HonoursPage : Page {
         bool hidden = mine.Hides(a) || stranger is not null;
         var ink = yours ? Ink : Muted;
         if (draw && a.Id == "poke") { // it moves a little when it is poked (Secrets.cs)
-            if (Ui.My >= Top + 72 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
+            if (Ui.My >= Top + 92 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
             x += Secrets.Sway(App, "poke") * 3;
         }
         if (draw) { if (yours) D.Sheet(new(x, y, w, h), Light); else D.Frame(new(x, y, w, h), 3, Edge); }

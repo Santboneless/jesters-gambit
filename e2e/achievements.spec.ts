@@ -254,10 +254,11 @@ test('the list with the keyboard and with a controller: it scrolls to its end, a
     // Right and left turn to the next part and back, wherever you are.
     const [right, left] = by === 'keyboard' ? ['ArrowRight', 'ArrowLeft'] as const : [15, 14] as const;
     const turn = (to: string | number) => (typeof to === 'string' ? page.keyboard.press(to) : pad(to));
-    for (const name of ['Modes', 'Story mode', 'The Road', 'Cards and bids']) {
+    for (const name of ['Modes', 'Story mode', 'The Road', 'Easter eggs', 'Cards and bids']) {
       await turn(right);
       await expect(page.getByRole('tab', { selected: true })).toContainText(name);
     }
+    await turn(left);
     await turn(left);
     await expect(plate(page, 'found')).toHaveCount(1);
     // Back is always in sight, and a controller chooses it at once: the arrows have to move the page all the same.

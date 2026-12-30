@@ -174,15 +174,20 @@ function oneCardLeft(): { monday: string; saved: string } {
   throw new Error('no such week');
 }
 
-test('a week that was won brings its achievement, once', async ({ browser }) => {
+test('a week that was won is counted, once, and no achievement asks for it (D-199)', async ({ browser }) => {
   const { monday, saved } = oneCardLeft();
   const page = await openPage(browser, evening(monday, 2));
   await page.addInitScript((game) => { if (!localStorage.getItem('jg-weekly')) localStorage.setItem('jg-weekly', game); }, saved);
   await page.goto(`${server.url}/#weekly`);
   await page.locator('.cardbtn.legal').click();
   const news = page.locator('.new-achievements');
-  await expect(news).toContainText(/Odd one out|more, on the page/, { timeout: 30_000 });
-  expect(await page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have['odd'])).toBe(`weekly-${monday}:you`);
+  // What any game can bring, this one brings too.
+  await expect(news).toContainText(/The crown fits|more, on the page/, { timeout: 30_000 });
+  const have = () => page.evaluate(() => (JSON.parse(localStorage.getItem('jg-achievements')!) as { have: Record<string, string> }).have);
+  expect((await have())['win']).toBe(`weekly-${monday}:you`);
+  expect(Object.keys(await have())).not.toContain('odd');
+  await page.reload();
+  expect((await have())['win']).toBe(`weekly-${monday}:you`);
 });
 
 test('a page that stays open over midnight names the new deal and the new week, and so do last week\'s results (#33)', async ({ browser }) => {
