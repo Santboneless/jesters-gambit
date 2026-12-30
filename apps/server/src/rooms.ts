@@ -46,6 +46,7 @@ import {
   createExtremeGame,
   createGame,
   currentPlayerId,
+  deckSize,
   extremeCurrentPlayer,
   gameWinner,
   gameMetrics,
@@ -277,6 +278,16 @@ function tossed(g: GameState): GameState {
 }
 
 /**
+ * A game with stacked decks from the day before D-192, when every deck brought its own Sorcerers and Jesters: it is played to its
+ * end with as many as it began with. With only four of them the cards would run out in its last round.
+ */
+function wholeDeck(g: GameState): GameState {
+  const { deck } = g.config;
+  const was = { ...deck, wizards: deck.wizards * (deck.decks ?? 1), jesters: deck.jesters * (deck.decks ?? 1) };
+  return deckSize(deck) !== g.config.deckSize && deckSize(was) === g.config.deckSize ? { ...g, config: { ...g.config, deck: was } } : g;
+}
+
+/**
  * What is wrong with a saved room, or null (FIX-13). Tries once what the server is going to do with it: show everybody
  * the game, deal the next round, let a bot move. Damage that shows only then would stop the server, in a timer.
  */
@@ -284,10 +295,11 @@ function damageOf(snap: RoomSnapshot): string | null {
   try {
     const texts = [snap.code, snap.hostId, ...snap.seats.flatMap((s) => [s.id, s.name, s.token])];
     if (!texts.every((x) => typeof x === 'string')) return 'its code or something of a seat is missing';
-    const g = snap.game;
+    const g = snap.game && !isExtreme(snap.game) ? wholeDeck(snap.game) : snap.game;
     if (!g) return null;
     for (const s of snap.seats) viewOf(g, s.id);
-    if (g.phase === 'roundOver') applyAny(g, { type: 'startNextRound' });
+    const dealt = g.phase === 'roundOver' && applyAny(g, { type: 'startNextRound' });
+    if (dealt && dealt.ok) for (const s of snap.seats) viewOf(dealt.state, s.id);
     const id = actorOf(g);
     if (id && isExtreme(g)) chooseExtremeBotMove(getExtremeView(g, id));
     else if (id && !isExtreme(g)) chooseBotMove(getPlayerView(g, id), STAND_IN_LEVEL, { seen: cardsPlayedThisRound(g) });
@@ -411,7 +423,7 @@ export class RoomManager {
         hostId: snap.hostId,
         status: snap.status,
         settings: { ...DEFAULT_SETTINGS, ...snap.settings },
-        game: snap.game ? (isExtreme(snap.game) ? snap.game : tossed(snap.game)) : null,
+        game: snap.game ? (isExtreme(snap.game) ? snap.game : wholeDeck(tossed(snap.game))) : null,
         gameId: snap.gameId ?? null,
         seats: snap.seats.map((s) => ({
           ...s,
@@ -836,7 +848,7 @@ export class RoomManager {
 
   private backToLobby(client: Client): void {
     const ctx = this.requireHost(client);
-    if (!ctx) return;
+    if (!ctx || ctx.room.status === 'lobby') return; // sent twice: whoever is ready again already stays so
     this.clearRoundBreak(ctx.room);
     for (const s of ctx.room.seats) {
       // For everybody, also those who seem to be here: a line that died is noticed late. Gone as soon as they are ready again.

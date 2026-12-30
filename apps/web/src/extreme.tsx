@@ -173,7 +173,7 @@ function Seals({ seals }: { seals: SealSet }) {
   return <span className="xseals">{items.length ? items : <span className="muted">no seals</span>}</span>;
 }
 
-export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra, gameOverExtra, seatTags, turnTitle, coach, example, disabled, record }: {
+export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra, gameOverExtra, seatTags, offline, turnTitle, coach, example, disabled, record }: {
   view: ExtremeView;
   onAction: (a: ExtremeBotMove | { type: 'startNextRound' }) => void;
   error: string | null;
@@ -188,6 +188,8 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   record?: GameRecord | null;
   /** Small label per seat, e.g. "BOT" or "BOT PLAYING". */
   seatTags?: Record<string, string>;
+  /** Player ids currently offline (online games only). */
+  offline?: Set<string>;
   /** Online: say "Your turn" in the tab title while the tab is in the background. */
   turnTitle?: boolean;
   /** The tutorial: the Jester speaks in the action bar, instead of the usual prompt (see table.tsx). */
@@ -273,6 +275,8 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
   let prompt = '';
   if (view.phase === 'gameOver') prompt = `Game over: ${view.winners.map(nameOf).join(' and ')} ${view.winners.length > 1 || view.winners[0] === me ? 'win' : 'wins'}`;
   else if (view.phase === 'roundOver') prompt = `Round ${view.round} complete`;
+  // In the one line there is, so that nothing moves.
+  else if (view.currentPlayer && offline?.has(view.currentPlayer)) prompt = `Waiting for ${nameOf(view.currentPlayer)} (offline)…`;
   else if (!myTurn) prompt = `Waiting for ${nameOf(view.currentPlayer)} to ${view.phase === 'predict' ? 'predict' : view.phase === 'returnSeal' ? 'give back a seal' : 'play'}…`;
   else if (view.phase === 'predict') prompt = 'Your turn: which tricks will you win?';
   else if (view.phase === 'returnSeal') prompt = 'You won the trick: which seal do you give back?';
@@ -318,7 +322,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
         <section className="shields seats xseats" aria-label="Players" ref={seatsRef}>
           {view.players.map((p) => (
             <div key={p.id} data-seat={p.id} role="group" aria-label={p.id === me ? 'You' : p.name} style={seatVars(spots.get(p.id), n, seating.places?.get(p.id))}
-              className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''} ${coachShows(coach, p.id) ? 'pointed' : ''}`}>
+              className={`seat xseat ${turnPhase && p.id === view.currentPlayer ? 'active' : ''} ${p.id === me ? 'me' : ''} ${offline?.has(p.id) ? 'away' : ''} ${coachShows(coach, p.id) ? 'pointed' : ''}`}>
               <span className="turn-flag">{turnPhase && p.id === view.currentPlayer ? (p.id === me ? 'YOUR TURN' : 'TURN') : ''}</span>
               <span className="xname" title={p.name}>
                 <span className="seat-name-text">{p.id === me ? 'You' : p.name}</span>
@@ -328,7 +332,7 @@ export function ExtremeTable({ view, onAction, error, menu, late, roundOverExtra
               <span className="xpen" title="Penalty points (fewest win)">{p.penalty} pts</span>
               <span className="xseat-seals">
                 {view.magician === p.id ? <span className="xmagician">Doomsayer</span> : <Seals seals={p.seals} />}
-                <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>
+                {offline?.has(p.id) ? <span className="seat-away xwon">offline</span> : <span className="muted xwon">{view.phase === 'predict' && !p.predicted ? 'predicting…' : `won ${p.tricksWon}`}</span>}
               </span>
             </div>
           ))}

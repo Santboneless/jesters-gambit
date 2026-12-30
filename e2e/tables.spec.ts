@@ -3,11 +3,13 @@
 // node tools/look/tables.mts
 import { expect, test } from '@playwright/test';
 import type { Browser } from '@playwright/test';
+import { extremeCurrentPlayer } from '@wizard/game-engine';
+import type { ExtremeState, GameState } from '@wizard/game-engine';
 import { faults } from './lies.ts';
 import { startServer } from './server.ts';
 import type { TestServer } from './server.ts';
 import { SKIP, installSpeed } from './speed.ts';
-import { installPretended, moments, newGame, settle, show } from './tables.ts';
+import { ends, fateMoments, installPretended, moments, newGame, settle, show } from './tables.ts';
 
 // When a test with the pretended server (tables.ts) fails, saving its trace never ends.
 test.use({ trace: 'off' });
@@ -129,4 +131,48 @@ test('a window made upright and small: the words leave the cards on the table fr
     return Math.max(...await page.locator('.trick figure .cardwrap').evaluateAll((all) => all.map((e) => e.getBoundingClientRect().bottom))) - top;
   }).toBeLessThanOrEqual(0);
   await page.context().close();
+});
+
+test('the score sheet under absolute chaos: beside each bid stands what was won for it, with the same cards', async ({ browser }) => {
+  const page = await open(browser, { width: 1366, height: 768 }, false);
+  const { state } = ends(newGame(4, { rounds: 3, modifiers: { chaos: true } })).find((m) => m.name === 'over')! as { state: GameState };
+  await show(page, state);
+  const told: string[] = [];
+  for (const p of [...state.players].sort((a, b) => state.scores[b.id]! - state.scores[a.id]! || Number(b.id === state.duel?.winner) - Number(a.id === state.duel?.winner))) for (const r of state.history) {
+    const holder = Object.keys(r.handFrom!).find((id) => r.handFrom![id] === p.id)!;
+    told.push(`${r.bids[p.id]}/${r.tricksWon[holder]} ${r.scoreDelta[p.id]! >= 0 ? '+' : ''}${r.scoreDelta[p.id]}`);
+  }
+  await expect(page.locator('#score-sheet .sheet-detail')).toHaveText(told);
+  await expect(page.locator('#score-sheet')).toContainText('won with your cards');
+  await page.context().close();
+});
+
+test('stacked decks: the meter of the bids says how many still have to bid', async ({ browser }) => {
+  const page = await open(browser, { width: 1366, height: 768 }, false);
+  for (const stacked of [false, true]) {
+    const s = newGame(4, { firstDealer: 3, modifiers: { stacked } });
+    await show(page, s);
+    await expect(page.locator('.bid-meter')).toHaveAttribute('title', / \(4 still to bid\)$/);
+  }
+  await page.context().close();
+});
+
+test('Sealed Fate online: whoever has lost their line is marked as offline, and it says so while everybody waits for them', async ({ browser }) => {
+  for (const viewport of [{ width: 1366, height: 768 }, { width: 844, height: 390 }]) {
+    const page = await open(browser, viewport, viewport.height < 500);
+    const { state } = fateMoments(4, 1).find((m) => m.name === '2-cards')! as { state: ExtremeState };
+    const late = extremeCurrentPlayer(state)!;
+    const { name } = state.players.find((p) => p.id === late)!;
+    const seat = page.locator(`.seat[data-seat="${late}"]`);
+    await show(page, state, { bots: false });
+    await expect(seat.locator('.xwon')).toHaveText(/^won \d$/);
+    const height = async () => (await page.locator('.action-main').boundingBox())!.height;
+    const before = [await height(), (await seat.boundingBox())!.height];
+    await show(page, state, { fresh: false, bots: false, away: [late] });
+    await expect(seat).toHaveClass(/ away /);
+    await expect(seat.locator('.xwon')).toHaveText('offline');
+    await expect(page.locator('.prompt h2')).toHaveText(`Waiting for ${name} (offline)…`);
+    expect([await height(), (await seat.boundingBox())!.height], 'nothing moves').toEqual(before);
+    await page.context().close();
+  }
 });

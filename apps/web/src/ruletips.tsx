@@ -15,14 +15,14 @@ export type RuleTip = { title: string; points: readonly ReactNode[]; /** Instead
 const WHEEL_RULES: Record<WildRule, RuleTip> = {
   halfBlind: { title: 'Half-blind bidding', points: ['While you bid, half your cards (at most 3) are face down for you. The other players see them.', "You see the cards they can't see, under their seats.", 'When the last bid is in, all cards turn over.'] },
   sideBets: { title: 'Side bets', points: ["With your bid you may bet on how many tricks one other player wins, or choose \"No bet\".", 'Right: +10 points. Wrong: −10.', 'The bets stay secret until the round ends.'] },
-  doubleEdge: { title: 'Double-edged sword', points: ["In rounds with 3 cards or more, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", 'Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you.'] },
+  doubleEdge: { title: 'Double-edged sword', points: ["In rounds with 3 tricks or more, after the bids, each player may change one other player's bid or decline. The last bidder goes first.", 'Your own bid then moves twice as far, in the same direction: +1 for them is +2 for you.'] },
   chaos: { title: 'Absolute chaos', points: ['After the bids every hand passes to the left, and its bid goes with it: you play your right neighbour\'s cards.', 'Bid hit exactly: the bidder and the player holding the cards both get 20 + 10 per trick.', 'Too few tricks: the bidder loses 10 for each. Too many: the holder loses 10 for each.'] },
   doublePoints: { title: 'Double points', points: ['Every point won or lost in this round counts twice.'] },
 };
 const TEAMS_TIP: RuleTip = { title: 'Teams', points: ['Your partner sits opposite you. Everyone bids and plays alone.', 'At the end the scores of both partners are added; the best team wins.'] };
 const STACKED_TIP = (decks: number): RuleTip => ({ title: 'Stacked decks', points: [`${decks === 3 ? 'Three' : 'Two'} decks in one, so every coloured card is there ${decks === 3 ? 'three times' : 'twice'}. But there are only four Sorcerers and four Jesters.`, 'To every trick everybody plays one card, and then everybody one more. You win it with either of yours.', 'Of equal cards the first one counts.', 'There are half as many tricks as you hold cards.'] });
 const NO_SUM_TIP: RuleTip = { title: "Bids can't add up", points: ['The last player to bid may not make all bids add up to the number of tricks, so somebody always misses.'] };
-const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 cards or more), absolute chaos, or double points.'] };
+const WHEEL_TIP: RuleTip = { title: "The Jester's wheel", points: ['Round 1 is plain. From round 2 every round has one special rule, drawn when the cards are dealt.', 'It can be half-blind bidding, side bets, the double-edged sword (with 3 tricks or more), absolute chaos, or double points.'] };
 
 /** The normal game in a few lines, as this table plays it. */
 function basics(view: PlayerView): RuleTip[] {
