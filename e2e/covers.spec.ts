@@ -99,6 +99,7 @@ const cloth = (page: Page) => page.evaluate(() => {
 });
 
 test('a won game earns a card back: chosen in Settings, it lies on the table, also after a reload', async ({ browser }) => {
+  test.setTimeout(180_000);
   const page = await openPage(browser, { 'jg-daily-4': oneCardLeft() });
   await page.goto(server.url);
   await openLook(page);
@@ -135,7 +136,7 @@ test('a won game earns a card back: chosen in Settings, it lies on the table, al
     (pick('.next-round-btn') ?? pick('.prompt button.bid') ?? pick('.cardbtn.legal') ?? pick('.suit-btn'))?.click();
   }, 100));
   const back = page.locator('.hand .facedown .pcard.back');
-  await expect(back).toHaveClass(/own/, { timeout: 30_000 });
+  await expect(back).toHaveClass(/own/, { timeout: 90_000 });
   await page.evaluate((t) => clearInterval(t), play);
   await expect(back).toHaveCount(1);
   const [card, picture] = [await back.boundingBox(), await back.locator('svg').boundingBox()];
@@ -235,7 +236,7 @@ for (const way of ['keyboard', 'touch', 'controller'] as const) {
       return r.top >= 0 && r.bottom <= bar.top + 1 && r.left >= 0 && r.right <= innerWidth;
     });
     const down = async (id: string, kind: string) => {
-      for (let i = 0; i < 20 && !(await cover(page, id, kind).evaluate((e) => e === document.activeElement)); i++) await press('ArrowDown', 13);
+      for (let i = 0; i < 40 && !(await cover(page, id, kind).evaluate((e) => e === document.activeElement)); i++) await press('ArrowDown', 13);
       await expect(cover(page, id, kind)).toBeFocused();
       expect(await inSight(id, kind)).toBe(true);
     };

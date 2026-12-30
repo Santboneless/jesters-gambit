@@ -9,6 +9,8 @@ import { shareText } from '../../apps/web/src/sharetext.ts';
 import { readPlayed, streakOn, streakText, withDays } from '../../apps/web/src/streak.ts';
 
 const IDS = ACHIEVEMENTS.map((a) => a.id);
+/** What only a fight on the Road can prove. */
+export const ON_THE_ROAD = ['single', 'norest', 'noshield', 'candle', 'coinsave', 'coinloss', 'times', 'thousand', 'alike', 'found'];
 const MODES = Object.keys(EXTRA_MODES);
 /** All there is to know about what somebody has. */
 const all = (a, past) => `${JSON.stringify(a)}|${IDS.map((id) => { const w = wayTo(id, a, past); return w ? `${w.done}/${w.of}${w.left ? w.left.join() : ''}` : ''; }).join(';')}`;
@@ -29,23 +31,26 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     const tally = () => { const made = Array.from({ length: any(8) }, () => [any(2), 1 + any(3)]); const n = any(3); return { games: n, wins: any(n + 1), bids: made, bestRound: null, bestGame: null }; };
     const stats = JSON.stringify(none ? null : { ...(maybe(0.5) ? { bots: tally(), people: maybe(0.3) ? tally() : null, bosses: tally() } : {}), row, longestRow: row + any(2) });
     const most = maybe(0.3) ? 1 : 0.4; // all of them, or some
-    const story = none ? {} : Object.fromEntries(BOSSES.filter((b) => !b.secret && maybe(most)).map((b) => [b.id, { stars: Object.fromEntries(DIFFICULTIES.filter(() => maybe(0.5)).map((d) => [d, any(4)])), losses: any(9) }]));
+    const hard = most === 1 && maybe(0.5); // each of them on Hard as well
+    const story = none ? {} : Object.fromEntries(BOSSES.filter((b) => !b.secret && maybe(most)).map((b) => [b.id, { stars: { ...Object.fromEntries(DIFFICULTIES.filter(() => maybe(0.5)).map((d) => [d, any(4)])), ...(hard ? { hard: 1 + any(3) } : {}) }, losses: any(9) }]));
     const best = none ? 0 : any(9);
     return { stats, story, streak: { now: any(best + 1), best }, days: none ? [] : Array.from({ length: any(3) }, () => ({ hits: any(5), rounds: 4 })), run: none ? 0 : any(11), walked: none ? [] : DIFFICULTIES.filter(() => maybe(0.15)), best: none ? {} : Object.fromEntries(ROAD_LEVELS.filter(() => maybe(0.3)).map((l) => [l, { bosses: any(25), points: any(14000) }])) };
   }
   const have = () => (maybe(0.6) ? nothingYet() : { have: Object.fromEntries(IDS.filter(() => maybe(0.2)).map((id) => [id, maybe(0.5) ? '' : 'older'])), modes: MODES.filter(() => maybe(0.75)), found: KEEPSAKE_IDS.filter(() => maybe(0.4)) });
   const read = (p) => ({ ...p, stats: readStats(p.stats) });
 
-  for (let g = 0; g < games; g++) {
-    const boss = g % 4 === 3 ? BOSSES[any(BOSSES.length)] : null;
-    const level = any(4);
+  /** One game from its first card to its last. `who`: a battle of the story against this boss, played as well as the recorder can. */
+  function play(g, who = null, betting = false) {
+    const boss = who ?? (g % 4 === 3 ? BOSSES[any(BOSSES.length)] : null);
+    const level = who ? any(2) : any(4);
     const dealer = any(boss ? 4 : 3);
     const seed = any(2 ** 32);
-    const n = 3 + any(4);
-    const m = { halfBlind: maybe(0.15), teams: n % 2 === 0 && maybe(0.25), sideBets: maybe(0.15), doubleEdge: maybe(0.15), doubleEdgeOnce: false, chaos: maybe(0.1), wild: maybe(0.25) };
+    const n = maybe(0.1) ? 7 + any(2) : 3 + any(4);
+    const m = { halfBlind: maybe(0.15), teams: n % 2 === 0 && maybe(0.25), sideBets: maybe(0.3), doubleEdge: maybe(0.15), doubleEdgeOnce: false, chaos: maybe(0.1), wild: maybe(0.25) };
     // Few cards make tricks full of Sorcerers or Jesters; many cards are needed for some bids.
-    const few = maybe(0.35);
-    const hands = few ? (n === 3 ? [9, 8, 9, 7] : [1 + any(3), 2, 1 + any(3), 2]) : g % 5 === 0 ? [8, 6, 8].slice(any(2)) : Array.from({ length: 2 + any(5) }, () => 1 + any(6));
+    const few = !betting && maybe(0.35);
+    if (betting) m.sideBets = true;
+    const hands = few ? (n === 3 ? [9, 8, 9, 7] : [1 + any(3), 2, 1 + any(3), 2]) : betting ? [4, 5, 6, 5, 4, 6, 5, 6].map((c) => (n > 6 ? c - 1 : c)) : g % 5 === 0 && n < 7 ? [8, 6, 8].slice(any(2)) : Array.from({ length: 2 + any(5) }, () => 1 + any(6));
     const cards = few ? 5 : undefined;
     const bits = (m.halfBlind ? 1 : 0) | (m.teams ? 2 : 0) | (m.sideBets ? 4 : 0) | (m.doubleEdge ? 8 : 0) | (m.chaos ? 32 : 0) | (m.wild ? 64 : 0);
     let s = boss ? createBattle(bossAt(boss, DIFFICULTIES[level]), 'Ana', seed, dealer) : createGame({ players: Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `P${i}` })), config: createConfig({ playerCount: n, hands, modifiers: m, firstDealer: dealer, ...(cards ? { cardsPerColour: cards } : {}) }), seed });
@@ -53,7 +58,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     const against = boss ? 'bosses' : maybe(0.25) ? 'people' : 'bots';
     const bots = !boss && against === 'bots' && maybe(0.9) ? Array.from({ length: n - 1 }, () => (g % 2 ? 'hard' : ['easy', 'medium', 'hard'][any(3)])) : undefined;
     const botRounds = against === 'people' && maybe(0.4) ? [1 + any(4), 1 + any(6)] : undefined;
-    const run = boss && maybe(0.5) ? any(ROADS[DIFFICULTIES[level]].bosses) : null;
+    const run = boss && !who && maybe(0.5) ? any(ROADS[DIFFICULTIES[level]].bosses) : null;
     const was = before();
     const past = read(was);
     let a = have();
@@ -68,7 +73,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
       const stars = battle && (over ? battleStars(battle) : null);
       const seen = {
         id: `g${g}`, against, view, ...(bots ? { bots } : {}), ...(botRounds ? { botRounds } : {}), 
-        ...(battle ? { battle: { boss: boss.id, level: DIFFICULTIES[level], stars, fight: battle, ...(run === null ? {} : { run: { beaten: run + (stars ? 1 : 0), life: battle.you } }) } } : {}),
+        ...(battle ? { battle: { boss: boss.id, level: DIFFICULTIES[level], stars, ...(run === null ? { fight: battle } : { run: { beaten: run + (stars ? 1 : 0), life: battle.you } }) } } : {}),
       };
       const next = witness(a, seen, past);
       if (witness(next, seen, past) !== next) throw new Error(`game ${g}: looking twice adds something`);
@@ -90,22 +95,33 @@ export function* honourLines({ hash, moveCode }, games = 420) {
       const jesters = s.phase === 'playing' ? s.hands[id].filter((c) => c.kind === 'jester') : [];
       const persona = boss && id !== 'you' ? battleBot(boss, id) : { level: 'easy' };
       const move = jesters.length && s.currentTrick.every((p) => p.card.kind === 'jester') && maybe(0.8) ? { type: 'play', cardId: jesters[0].id }
-        : chooseBotMove(v, persona.level === 'hard' ? 'medium' : persona.level, { rng: dice, ...(persona.persona ? { persona: persona.persona } : {}) });
+        : chooseBotMove(v, (who && id === 'you') || (betting && id === you) ? 'hard' : persona.level === 'hard' ? 'medium' : persona.level, { rng: dice, ...(persona.persona ? { persona: persona.persona } : {}) });
       steps.push(moveCode(s, move));
       const r = applyAction(s, { ...move, playerId: id });
       if (!r.ok) throw new Error(r.error.message);
       s = r.state;
     }
-    for (const id of achieved(a, `g${g}:${you}`)) earned.set(id, earned.get(id) + 1);
+    const brought = achieved(a, `g${g}:${you}`);
     const point = boss ? null : turningPoint(getPlayerView(s, you), [...mine.values()]);
     const seat = (id) => s.players.findIndex((p) => p.id === id);
     if (!boss) {
       if (!point) kinds.none++; else { kinds.point++; kinds[point.how]++; if (!point.by) kinds.blameless++; if (m.teams) kinds.teams++; }
     }
-    yield line({
+    return { brought, text: line({
       k: 'game', g, ...(boss ? { boss: boss.id, level } : { n, bits, hands, cards: cards ?? null }), dealer, seed, you: seat(you), against: ['bots', 'people', 'bosses'].indexOf(against), bots: bots?.map((l) => ['easy', 'medium', 'hard'].indexOf(l)) ?? null, botRounds: botRounds ?? null,
       run, past: was, have: kept, steps: steps.join(' '), point: point && [point.round, point.trick, seat(point.bidder), point.how === 'saves' ? 1 : 0, point.by === null ? null : seat(point.by), point.card?.id ?? null, seat(point.instead)].join(),
-    });
+    }) };
+  }
+  const count = (brought) => { for (const id of brought) earned.set(id, earned.get(id) + 1); };
+  for (let g = 0; g < games; g++) { const { brought, text } = play(g); count(brought); yield text; }
+  // What so few games hardly ever bring: battles until one does, and only that one is written down.
+  let g = games;
+  for (const [id, boss] of [['broth', 'witch'], ['heads', 'hydra'], ['fire', 'dragon'], ['sword', 'crusader'], ['mates', 'demon'], ['guests', 'king'], ['dry', 'lich'], ['encore', 'wizard'], ['secret', 'wizard'], ['hundred', 'jester'], ['promise', 'goblin'], ['quick', 'goblin'], ['thread', 'dragon'], ['revenge', 'goblin'], ['hardway', 'goblin'], ['bets', null]]) {
+    for (let tries = 0; !earned.get(id); tries++) {
+      if (tries > 300) throw new Error(`300 battles against ${boss} do not bring ${id}`);
+      const { brought, text } = play(++g, BOSSES.find((b) => b.id === boss), !boss);
+      if (brought.includes(id)) { count(brought); yield text; }
+    }
   }
 
   // Sealed Fate has a table of its own: what counts of it, after every round.
@@ -134,7 +150,8 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     for (const id of achieved(a, `s${g}:p0`)) earned.set(id, earned.get(id) + 1);
     yield line({ k: 'sealed', g, against: against === 'people' ? 1 : 0, botRounds: botRounds ?? null, past: was, have: kept, looks });
   }
-  const never = [...earned].filter(([, count]) => !count).map(([id]) => id);
+  // (What only a fight on the Road brings is compared there: road.mjs.)
+  const never = [...earned].filter(([id, count]) => !count && !ON_THE_ROAD.includes(id)).map(([id]) => id);
   if (never.length || Object.values(kinds).some((count) => !count)) throw new Error(`not everything was seen: ${never.join()} ${JSON.stringify(kinds)}`);
 
   // What was kept, whole and damaged.

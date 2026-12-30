@@ -4,6 +4,8 @@
 import { DIFFICULTIES, nothingYet, noStats, witness, KEEPSAKE_IDS, ROAD_FOLK, ROAD_LEVELS, chooseBotMove, createRng, createRoadFight, battlePlayers, currentPlayerId, cardsPlayedThisRound, deckSuits, getPlayerView, isCrown, keepsake, mostOf, roadBoss, roadBossId, roadOffer, roadView, roundSeed } from '../../packages/game-engine/src/index.ts';
 import { NOTHING, atStake, battleOf, bossOf, canUse, choose, choosing, giveUp, lengthOf, nextStep, offerOf, openFight, readRuns, runSeen, scoreOf, sleeping, startRun, usesLeft, withFight, yourMove } from '../../apps/web/src/road.ts';
 
+import { ON_THE_ROAD } from './honours.mjs';
+
 const YOU = 'you';
 const base64 = (text) => Buffer.from(text, 'utf8').toString('base64');
 /** What is saved, always with its parts in the same order; Runs.Text() writes the same. */
@@ -117,9 +119,8 @@ export function* roadLines({ describe, hash, moveCode }, runs = 80) {
     if (saved.last.bosses === lengthOf(level)) seen.walked++;
     yield words.join(' ');
   }
-  const ofTheRoad = ['single', 'run', 'road', 'walked', 'endless', 'norest', 'noshield', 'close', 'candle', 'coinsave', 'coinloss', 'times', 'thousand', 'alike', 'found'];
-  const never = ofTheRoad.filter((id) => !earned.has(id));
-  if (never.length) console.error(`achievements of the Road that no run has brought: ${never.join(', ')}`);
+  const never = ON_THE_ROAD.filter((id) => !earned.has(id));
+  if (never.length) throw new Error(`achievements of the Road that no run has brought: ${never.join(', ')}`);
   if (Object.values(seen).some((n) => !n)) throw new Error(`not everything was seen: ${JSON.stringify(seen)}`);
 
   for (let seed = 0; seed < 200; seed++) for (const [i, level] of ROAD_LEVELS.entries()) {
