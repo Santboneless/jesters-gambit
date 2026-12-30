@@ -217,7 +217,7 @@ describe('lobby', () => {
     assert.deepEqual([clients[1]!.room.settings.stacked, clients[1]!.room.settings.decks], [true, 3]);
     startGame(mgr, clients);
     const v = clients[1]!.view!;
-    assert.deepEqual([v.handSize, v.tricks, v.hand.length, v.config.deck.decks, v.config.deckSize], [2, 1, 2, 3, 180]);
+    assert.deepEqual([v.handSize, v.tricks, v.hand.length, v.config.deck.decks, v.config.deckSize], [2, 1, 2, 3, 164]);
     playRoundOne(mgr, clients);
     assert.deepEqual([clients[0]!.view!.handSize, clients[0]!.view!.tricks], [4, 2]);
     const { stacked: _s, decks: _d, ...older } = clients[0]!.room.settings;

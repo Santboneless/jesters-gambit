@@ -308,7 +308,7 @@
   {
    "id": "stacked",
    "title": "Stacked decks",
-   "about": "Two cards to every trick, and every card is there twice",
+   "about": "Two cards to every trick, and every coloured card is there twice",
    "scene": {
     "players": [{"id":"you","name":"You"},{"id":"pip","name":"Pip"},{"id":"kay","name":"Sir Kay"}],
     "dealer": 0,

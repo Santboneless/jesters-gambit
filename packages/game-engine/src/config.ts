@@ -14,6 +14,8 @@ export const MAX_ROUNDS = 20;
 /** Stacked decks (EX10): how many decks there can be, and how many cards everybody plays to a trick. */
 export const STACKED_DECKS = [2, 3] as const;
 export const CARDS_PER_TRICK = 2;
+/** Stacked decks have at most this many Sorcerers, and as many Jesters, however many decks there are (D-192). */
+export const STACKED_SPECIALS = 4;
 
 export const ORIGINAL_MIN_PLAYERS = 3;
 export const ORIGINAL_MAX_PLAYERS = 6;
@@ -21,7 +23,7 @@ export const EXPANDED_MIN_PLAYERS = 7;
 export const EXPANDED_MAX_PLAYERS = 12;
 
 export function deckSize(spec: DeckSpec): number {
-  return (deckSuits(spec).length * spec.maxRank + spec.wizards + spec.jesters) * (spec.decks ?? 1);
+  return deckSuits(spec).length * spec.maxRank * (spec.decks ?? 1) + spec.wizards + spec.jesters;
 }
 
 /** Cards per colour (EX3): the host may choose from … to …. */
@@ -110,13 +112,13 @@ export function createConfig(options: ConfigOptions): GameConfig {
   if (cpc !== undefined && (!Number.isInteger(cpc) || cpc < MIN_CARDS_PER_COLOUR || cpc > MAX_CARDS_PER_COLOUR)) {
     throw new Error(`cards per colour must be a whole number from ${MIN_CARDS_PER_COLOUR} to ${MAX_CARDS_PER_COLOUR}`);
   }
-  // Stacked decks (EX10): the same deck several times. Everybody needs two cards for every trick.
+  // Stacked decks (EX10): every coloured card several times. Everybody needs two cards for every trick.
   const stacked = options.modifiers?.stacked ?? false;
   const decks = stacked ? (options.decks ?? STACKED_DECKS[0]) : 1;
   if (stacked && !(STACKED_DECKS as readonly number[]).includes(decks)) throw new Error('stacked decks are 2 or 3 decks');
   const perTrick = stacked ? CARDS_PER_TRICK : 1;
   const customDeck = extra.length > 0 || cpc !== undefined || options.wizards !== undefined;
-  const withExtras = (d: DeckSpec): DeckSpec => ({ ...d, ...(extra.length ? { extraSuits: [...extra] } : {}), ...(stacked ? { decks } : {}) });
+  const withExtras = (d: DeckSpec): DeckSpec => ({ ...d, ...(extra.length ? { extraSuits: [...extra] } : {}), ...(stacked ? { decks, wizards: Math.min(d.wizards, STACKED_SPECIALS), jesters: Math.min(d.jesters, STACKED_SPECIALS) } : {}) });
 
   if (mode === 'original') {
     if (playerCount < ORIGINAL_MIN_PLAYERS || playerCount > ORIGINAL_MAX_PLAYERS) {
@@ -145,7 +147,7 @@ export function createConfig(options: ConfigOptions): GameConfig {
         throw new Error(`unknown preset "${preset}" for ${playerCount} players`);
       }
       deck = withExtras({ ...deck, maxRank: cpc ?? deck.maxRank });
-      if (customDeck) rounds = Math.floor(deckSize(deck) / playerCount / perTrick);
+      if (customDeck || stacked) rounds = Math.floor(deckSize(deck) / playerCount / perTrick);
     }
     validateDeck(deck);
     if (deckSize(deck) < playerCount * rounds * perTrick) {

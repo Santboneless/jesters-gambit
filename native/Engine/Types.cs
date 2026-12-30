@@ -35,16 +35,16 @@ public sealed record Player(string Id, string Name, bool Bot = false);
 /// <summary>Ranks 1 to MaxRank in every colour, and the special cards.</summary>
 public sealed record Deck(int MaxRank, int Wizards, int Jesters, params Suit[] Extra) {
     public Suit[] Suits { get; } = [Suit.Hearts, Suit.Diamonds, Suit.Clubs, Suit.Spades, .. Extra];
-    /// <summary>Stacked decks (EX10): this many of these decks in one. The numbers above are those of one deck.</summary>
+    /// <summary>Stacked decks (EX10): every coloured card is there this many times. Sorcerers and Jesters are not multiplied.</summary>
     public int Copies { get; init; } = 1;
-    public int Size => (Suits.Length * MaxRank + Wizards + Jesters) * Copies;
+    public int Size => Suits.Length * MaxRank * Copies + Wizards + Jesters;
     public List<Card> Cards() {
         var cards = new List<Card>(Size);
         foreach (var s in Suits) for (int r = 1; r <= MaxRank; r++) cards.Add(Card.Number(s, r));
-        for (int i = 1; i <= Wizards; i++) cards.Add(Card.Wizard(i));
-        for (int i = 1; i <= Jesters; i++) cards.Add(Card.Jester(i));
         int one = cards.Count;
         for (int copy = 1; copy < Copies; copy++) for (int i = 0; i < one; i++) cards.Add(cards[i] with { Copy = copy });
+        for (int i = 1; i <= Wizards; i++) cards.Add(Card.Wizard(i));
+        for (int i = 1; i <= Jesters; i++) cards.Add(Card.Jester(i));
         return cards;
     }
 }

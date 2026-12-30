@@ -459,3 +459,35 @@ test('small phones: the stars and marks of every road are in its box', async ({ 
     })), `${look} at ${width}`).toEqual([]);
   }
 });
+
+test('what is on the table: no word is cut off in its box, however wide the window is', async ({ browser }) => {
+  const cut = async (page: Page, where: string) => {
+    for (const width of [320, 375, 480, 600, 700, 710, 760, 830, 870, 1012, 1100, 1300, 1366, 1440, 1920]) {
+      await page.setViewportSize({ width, height: 900 });
+      expect(await page.evaluate(() => [...document.querySelectorAll('.game-facts :is(dt, dd)')].filter((e) => {
+        const words = document.createRange();
+        words.selectNodeContents(e);
+        const w = words.getBoundingClientRect(), box = e.parentElement!.getBoundingClientRect();
+        return w.right > box.right - 4 || w.bottom > box.bottom;
+      }).map((e) => e.textContent)), `${where} at ${width}`).toEqual([]);
+    }
+  };
+  const free = await openPage(browser, '#free');
+  await cut(free, 'free play');
+  // The longest there are: twelve players, two more colours, thirty cards in each.
+  await free.setViewportSize({ width: 1366, height: 900 });
+  await button(free, /^Additional game modes and options/).click();
+  await free.getByLabel('Opponents').selectOption('11');
+  await free.getByLabel('Extra colours').selectOption('Pearl & Onyx');
+  await free.getByLabel('Cards per colour').fill('30');
+  await free.getByLabel('Cards per colour').press('Enter');
+  await expect(free.locator('.game-facts')).toContainText('6, from 1 to 30');
+  await cut(free, 'the longest words');
+  await cut(await openPage(browser, '#extreme'), 'Sealed Fate');
+  const lobby = await openPage(browser, '');
+  await lobby.getByLabel('Your name').fill('Ana');
+  await button(lobby, 'Create room').click();
+  for (let i = 0; i < 2; i++) await button(lobby, 'Add medium bot').click();
+  await expect(lobby.locator('.plist li')).toHaveCount(3);
+  await cut(lobby, 'the lobby');
+});

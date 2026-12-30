@@ -81,16 +81,16 @@ Final rules, 150 games per row (base: 300). The win shares of easy bots and sing
 | jester's wheel | 4 | 60 | 15 | 37 | 55% | 19.7 | 36 | 2.11 / 0.87 / 0.16 | 52% | 16% | 2.0 | 44% | 70% | 4.1 |
 | jester's wheel | 6 | 60 | 10 | 26 | 66% | 18.8 | 26 | 2.20 / 0.87 / 0.32 | 38% | 18% | 2.6 | 33% | 69% | 3.7 |
 
-**Stacked decks** (EX10, D-190; 29 Dec 2026, only 24 to 100 games per row, so the win shares and the seat still move by chance):
+**Stacked decks** (EX10, D-190, with four Sorcerers and four Jesters since D-192; 30 Dec 2026, 120 to 300 games per row):
 
 | Rule | Players | Deck | Rounds | ~min | Exact | Points/round | Swing | Win share hard / med / easy | Half-time leader wins | Last round flips it | Last − first bidder | Games |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|
-| stacked | 3 | 120 | 10 | 23 | 53% | 12.7 | 27 | 2.28 / 0.54 / 0.18 | 60% | 15% | 2.7 | 100 |
-| stacked | 4 | 120 | 10 | 29 | 59% | 12.9 | 24 | 1.80 / 1.03 / 0.13 | 43% | 38% | 3.1 | 60 |
-| stacked | 6 | 120 | 10 | 42 | 68% | 14.7 | 20 | 3.00 / 0.75 / 0.00 | 43% | 25% | 0.1 | 24 |
-| stacked, three decks | 4 | 180 | 10 | 29 | 59% | 12.9 | 24 | 2.10 / 0.85 / 0.20 | 54% | 29% | -0.5 | 40 |
+| stacked | 3 | 112 | 10 | 23 | 47% | 8.0 | 25 | 2.42 / 0.45 / 0.13 | 63% | 12% | 1.3 | 300 |
+| stacked | 4 | 112 | 10 | 29 | 53% | 8.9 | 23 | 2.59 / 0.64 / 0.13 | 52% | 24% | 2.4 | 200 |
+| stacked | 6 | 112 | 9 | 35 | 65% | 12.1 | 19 | 2.80 / 0.80 / 0.00 | 38% | 22% | 1.3 | 120 |
+| stacked, three decks | 4 | 164 | 10 | 29 | 49% | 6.6 | 22 | 2.92 / 0.49 / 0.10 | 54% | 20% | -0.7 | 160 |
 
-Bids come true about as often as in the plain game, and the better bot still wins. With 6 players it is long for 10 rounds: a short game is the better first try. The bots use the numbers they have for the plain game: their bids are off by 0.43 tricks on average here, 0.45 there.
+Bids come true about as often as in the plain game, and the better bot still wins. With 6 players it is long, even with 9 rounds: a short game is the better first try. With four Sorcerers in every deck one of them took 49% of the tricks at 4 players and 67% at 6; now it is 27% and 36% (plain game: 25% and 37%; medium bots). The bots use the numbers they have for the plain game: with 4 players and 10 rounds the bids of hard bots are off by 0.48 tricks on average here, 0.42 there, mostly too low.
 
 Before the changes of D-068: side bets were made in 91–97% of rounds and earned 12–20 points each; the last bidder gained 4.1 (4 players) and 6.2 (6 players) points a round with the sword; half-blind bids were exact in 30% (3 players) and 44% (4 players) of rounds.
 

@@ -162,7 +162,7 @@ Optional rules ticked under **Additional game modes and options** (free play and
 3. The draw has its own random stream of the game seed, so the deals are the same with the wheel on or off.
 
 **Stacked decks (EX10, built 2026-12-29, D-190).**
-1. **Two decks** (the host can take **three**) are shuffled into one. So every card is there twice or three times, Sorcerers and Jesters too.
+1. **Two decks** (the host can take **three**) are shuffled into one. So every **coloured** card is there twice or three times. But there are never more than **four Sorcerers and four Jesters**, however many decks and players there are (D-192). *Example:* two usual decks are 2 × 52 + 8 = 112 cards.
 2. A trick is **two laps**: everybody plays one card, then everybody plays another one, in the same order. Only then is the trick decided.
 3. So round *n* has **2 × *n* cards** in every hand and ***n* tricks**, and you bid 0 to *n*. *Example, round 5:* 10 cards each, 5 tricks, bids from 0 to 5.
 4. The first coloured card of the trick sets the colour **for both laps**, and you follow it with both cards as long as you have it (§3). A Sorcerer or a Jester is always allowed.

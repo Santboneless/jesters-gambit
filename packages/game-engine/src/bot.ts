@@ -118,7 +118,7 @@ class Knowledge {
     this.decks = view.config.deck.decks ?? 1;
     this.maxRank = view.config.deck.maxRank;
     this.unseen = Math.max(1, view.config.deckSize - all.length);
-    this.hiddenWizards = Math.max(0, view.config.deck.wizards * this.decks - all.filter((c) => c.kind === 'wizard').length);
+    this.hiddenWizards = Math.max(0, view.config.deck.wizards - all.filter((c) => c.kind === 'wizard').length);
   }
   /** Unseen cards of `suit` ranked above `rank`. */
   higher(suit: Suit, rank: number): number {

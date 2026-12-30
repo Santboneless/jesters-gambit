@@ -334,7 +334,7 @@ public sealed class OptionSheet(App app, Options o, Action? back = null) {
     public string Deck() {
         try {
             var c = o.Setup().Build();
-            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards * c.Deck.Copies} Sorcerers, {c.Deck.Jesters * c.Deck.Copies} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds, c.PerTrick > 1)} minutes";
+            return $"{c.Players} players: {c.Deck.Size}-card deck ({c.Deck.Suits.Length} colours of 1–{c.Deck.MaxRank}, {c.Deck.Wizards} Sorcerers, {c.Deck.Jesters} Jesters) · {c.Rounds} rounds, about {About(c.Players, c.Rounds, c.PerTrick > 1)} minutes";
         } catch (Exception e) when (e is ArgumentException or InvalidOperationException) { return o.Problem ?? e.Message; }
     }
 

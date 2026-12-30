@@ -55,7 +55,7 @@ public static class Bot {
             foreach (var c in all) if (c.IsNumber) known[c with { Copy = 0 }] = known.GetValueOrDefault(c with { Copy = 0 }) + 1;
             maxRank = v.Config.Deck.MaxRank; copies = v.Config.Deck.Copies;
             Unseen = Math.Max(1, v.Config.Deck.Size - all.Count);
-            HiddenWizards = Math.Max(0, v.Config.Deck.Wizards * copies - all.Count(c => c.Kind == Kind.Wizard));
+            HiddenWizards = Math.Max(0, v.Config.Deck.Wizards - all.Count(c => c.Kind == Kind.Wizard));
         }
         public int Higher(Suit suit, int rank) {
             int n = 0;
