@@ -40,10 +40,10 @@ const GOLD = 8;
 const LAST = BOSSES.find((b) => b.secret)!;
 /** Keepsakes: of one kind in one bag, and different ones ever. */
 const ALIKE = 7;
-const FOUND = 25;
+const FINDS = 25;
 
-/** On their page they stand in four groups (D-199). */
-export const HONOUR_GROUPS = { cards: 'Cards and bids', modes: 'Modes', story: 'Story mode', road: 'The Road' } as const;
+/** On their page they stand in five groups (D-199). */
+export const HONOUR_GROUPS = { cards: 'Cards and bids', modes: 'Modes', story: 'Story mode', road: 'The Road', eggs: 'Easter eggs' } as const;
 export type HonourGroup = keyof typeof HONOUR_GROUPS;
 type Text = {
   id: string; group: HonourGroup; name: string;
@@ -75,6 +75,9 @@ export const ACHIEVEMENTS = [
   { id: 'served', group: 'cards', name: 'First come, first served', how: 'Play a Sorcerer first, and win a trick with another Sorcerer in it.' },
   { id: 'jester', group: 'cards', name: 'The last laugh', how: 'Win a trick with a Jester. It takes a trick full of them.' },
   { id: 'hats', group: 'cards', name: 'Hat party', how: 'Sit at the table when 3 Sorcerers or more meet in one trick.', hint: 'Too many hats, too little trick.' },
+  { id: 'fools', group: 'cards', name: 'Court of fools', how: 'Sit at the table when 3 Jesters or more meet in one trick.', hint: 'Somebody has invited too many of them.' },
+  { id: 'giant', group: 'cards', name: 'Giant killer', how: 'Win a trick with a 1 while a 13 lies in it.', hint: 'The smallest is not afraid of the biggest.' },
+  { id: 'wedding', group: 'cards', name: 'Royal wedding', how: 'See the 11 and the 12 of the same colour in one trick.', hint: 'Two of the same colour, and they are made for each other.' },
   { id: 'modes', group: 'modes', name: 'A bit of everything', how: 'Finish a game of every additional mode. All of them can be played alone.' },
   { id: 'mix', group: 'modes', name: 'Rules? What rules?', how: 'Win a game with 3 additional modes or more at once.' },
   { id: 'bets', group: 'modes', name: 'I had a feeling', how: 'Win 3 side bets in one game.' },
@@ -116,11 +119,21 @@ export const ACHIEVEMENTS = [
   { id: 'thousand', group: 'road', name: 'What was that?', how: 'On the Road, do 1,000 damage or more in one blow.' },
   { id: 'alike', group: 'road', name: 'A theme of its own', how: 'Carry 7 keepsakes of one kind on one Road.' },
   { id: 'found', group: 'road', name: 'Deep pockets', how: 'Find 25 different keepsakes, on as many Roads as you like.' },
+  // Easter eggs (D-195): no game brings them, they are found on the pages (`find`).
+  { id: 'tickled', group: 'eggs', name: 'That tickles!', how: 'Tap the big name of the game until somebody comes out.', hint: 'The name of the game is ticklish.' },
+  { id: 'knock', group: 'eggs', name: 'Nobody home', how: 'Knock three times on the castle wall beside a page.', hint: 'There is somebody behind the castle wall. Be polite.' },
+  { id: 'magic', group: 'eggs', name: 'The magic word', how: 'Give the magic word as your name: abracadabra.', hint: 'The game asks who you are. Say what a magician says.' },
+  { id: 'poke', group: 'eggs', name: 'Curiosity wins', how: 'Poke a secret until it gives up.', hint: 'Do not touch this one. Really.' },
 ] as const satisfies readonly Text[];
 export type AchievementId = (typeof ACHIEVEMENTS)[number]['id'];
 export type Achievement = Text & { id: AchievementId };
 /** The same list, with all that an entry can have. */
 export const HONOURS: readonly Achievement[] = ACHIEVEMENTS;
+/** Easter eggs on the pages (D-195). */
+export const FOUND = ['tickled', 'knock', 'magic', 'poke'] as const satisfies readonly AchievementId[];
+export type FoundId = (typeof FOUND)[number];
+/** What has to be typed as a name for `magic`. */
+export const MAGIC_WORD = 'abracadabra';
 
 // ---- what is kept -----------------------------------------------------------------------------
 export type Achieved = {
@@ -208,6 +221,8 @@ export function proven(past: Past): AchievementId[] {
   };
   return ACHIEVEMENTS.map((a) => a.id).filter((id) => is[id]);
 }
+/** An easter egg was found on a page: no game brought it. The same object if it was there before. */
+export const find = (a: Achieved, id: FoundId): Achieved => put(a, [id], '');
 export const catchUp = (a: Achieved, past: Past): Achieved => put(a, proven(past), '');
 
 // ---- a table ----------------------------------------------------------------------------------
@@ -330,6 +345,10 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
       add('served', card?.kind === 'wizard' && wizards >= 2);
       add('jester', card?.kind === 'jester');
       add('hats', wizards >= 3);
+      const has = (rank: number, suit?: string) => trick.cards.some(({ card: c }) => c.kind === 'number' && c.rank === rank && (!suit || c.suit === suit));
+      add('fools', trick.cards.filter((p) => p.card.kind === 'jester').length >= 3);
+      add('giant', card?.kind === 'number' && card.rank === 1 && has(13));
+      add('wedding', trick.cards.some(({ card: c }) => c.kind === 'number' && c.rank === 12 && has(11, c.suit)));
       // The round is over, so this was its last trick.
       add('last', !!end && !end.chaos && trick.winner === you && met(end, you) && cardsOf(end, perTrick) >= 5);
     }
@@ -378,7 +397,7 @@ export function witness(a: Achieved, seen: Seen, past: Past): Achieved {
   if (run?.kit) {
     if (run.beaten === ROADS[road!].bosses) { add('norest', run.rests === 0); add('noshield', !run.kit.some((k) => kindOf(k) === 'shield')); }
     add('alike', KEEPSAKE_KINDS.some((kind) => run.kit!.filter((k) => kindOf(k) === kind).length >= ALIKE));
-    add('found', new Set([...a.found, ...run.kit]).size >= FOUND);
+    add('found', new Set([...a.found, ...run.kit]).size >= FINDS);
   }
   const next = put(a, [...got, ...proven(now)], gameOf(seen), over && !battle ? modes : [], run?.kit);
   return next.modes.length === MODE_IDS.length ? put(next, ['modes'], gameOf(seen)) : next;
@@ -397,7 +416,7 @@ export function wayTo(id: AchievementId, a: Achieved, past: Past): Way | null {
     case 'hardway': return way(theHardWay(past), SIXTEEN.length);
     case 'road': return way(past.run ?? 0, FAR);
     case 'endless': return way(past.best?.endless?.bosses ?? 0, FURTHER);
-    case 'found': return way(a.found.length, FOUND);
+    case 'found': return way(a.found.length, FINDS);
     case 'modes': return { ...way(a.modes.length, MODE_IDS.length), left: MODE_IDS.filter((m) => !a.modes.includes(m)).map((m) => EXTRA_MODES[m]) };
     default: return null;
   }

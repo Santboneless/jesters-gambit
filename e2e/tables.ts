@@ -134,11 +134,11 @@ export async function installPretended(page: Page): Promise<void> {
 }
 const isFate = (s: AnyState): s is ExtremeState => 'kind' in s;
 
-/** Shows this moment. `fresh`: the table is laid anew, as after a reload; without it the game goes on from what is there. */
-export async function show(page: Page, state: AnyState, { fresh = true, bots = true, you = YOU } = {}): Promise<void> {
+/** Shows this moment. `fresh`: the table is laid anew, as after a reload; without it the game goes on from what is there. `away`: these people have lost their line. */
+export async function show(page: Page, state: AnyState, { fresh = true, bots = true, you = YOU, away = [] as readonly string[] } = {}): Promise<void> {
   const room: ServerMessage = { t: 'room', room: {
     code: 'LOOK', status: 'inGame', settings: { ...DEFAULT_SETTINGS, game: isFate(state) ? 'extreme' : 'classic' },
-    players: state.players.map((p, i) => ({ id: p.id, name: p.name, connected: true, isHost: !i, bot: i && bots ? 'medium' : null, standIn: false, ready: true, nameTaken: false })),
+    players: state.players.map((p, i) => ({ id: p.id, name: p.name, connected: !away.includes(p.id), isHost: !i, bot: i && bots ? 'medium' : null, standIn: false, ready: true, nameTaken: false })),
   } };
   const game: ServerMessage = { t: 'game', view: isFate(state) ? getExtremeView(state, you) : getPlayerView(state, you), gameId: 'look', step: String(Math.random()), ...(state.phase === 'roundOver' ? { nextRoundInMs: 6000 } : {}) };
   await page.waitForFunction(() => '__push' in window); // the page has called its server
@@ -155,7 +155,7 @@ export async function show(page: Page, state: AnyState, { fresh = true, bots = t
 
 /** Until the table stands still: the trump card is in its chip, the words of a new round are gone, and nothing has moved for four frames. */
 export async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector('.table.game') && !document.querySelector('.herald, .trump-reveal, .dealing, .deal-back'), null, { polling: 'raf', timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('.table.game') && !document.querySelector('.herald, .trump-reveal, .trump-spot.waiting, .dealing, .deal-back'), null, { polling: 'raf', timeout: 20_000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
     const where = () => [...document.querySelectorAll('.arena, .topbar > *, .seat, .trick figure, .action-main, .overlay-panel, .hand .cardbtn, .prompt button, .coin-half li')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).join()).join('|');

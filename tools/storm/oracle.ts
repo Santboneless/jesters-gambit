@@ -25,7 +25,7 @@ export function watchRooms(mgr: RoomManager, fault: Note): void {
     const g = room.game;
     if (g) {
       const text = JSON.stringify(msg);
-      const said = new Set([...text.matchAll(/"id":"([A-Z]\d+)"/g)].map((x) => x[1]!));
+      const said = new Set([...text.matchAll(/"id":"([A-Z]\d+[bc]?)"/g)].map((x) => x[1]!));
       const mine = new Set(g.hidden?.[seat.id] ?? []);
       for (const [id, hand] of Object.entries(g.hands)) {
         const down = new Set(g.hidden?.[id] ?? []);

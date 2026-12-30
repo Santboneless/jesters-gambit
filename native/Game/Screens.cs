@@ -34,6 +34,7 @@ public abstract class Page(App app) : IScreen {
         D.Tile("tex/speckle", paper, 192);
         D.TornEdge(paper, 24);
         if (Speaks) App.Speaker(new(D.W - 60, 14, 44, 40));
+        Secrets.Knocked(App, paper);
         Inside();
         if (this is not SettingsPage && Ui.Pressed(Cmd.Settings)) Then ??= () => App.Go(new SettingsPage(App, this, Again));
         var act = Then;
@@ -89,7 +90,8 @@ public sealed class Title(App app) : IScreen {
                 }
             }
         }
-        if (t < 1500 || gone > 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
+        if (gone == 0) { Secrets.Tickled(app, new(x, y - 74, d.W - 2 * x, 148)); x += Secrets.Sway(app, "tickled") * 5; }
+        if (t < 1500 || gone > 0 || Secrets.Sway(app, "tickled") != 0) Logo(t); else d.Keep("logo", new(x - 20, y - 100, d.W - 2 * x + 60, 200), () => Logo(1e9));
         int turn = t < 1900 || d.Calm ? -1 : (int)((t - 1900) / 2800), alive = turn < 0 ? -1 : turns[turn % 5];
         double shown = turn < 0 ? 0 : (t - 1900 - turn * 2800) / ShowMs(cards[alive]);
         float down = gone * gone * 460;
@@ -176,7 +178,7 @@ public sealed class Solo(App app) : Page(app) {
         // The big three.
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
         Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Sixteen stops, a boss at each, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
-            next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
+            KeptGames.StoryNote(App) ?? (next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}"),
             "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
         // The hardest road you have been on says the most.
         RoadLevel? top = road.Best.Count > 0 ? road.Best.Keys.Max() : null;
@@ -188,7 +190,7 @@ public sealed class Solo(App app) : Page(app) {
         }, "Up to 15 bosses, one life, and a keepsake before every fight.",
             road.Run is { } run ? $"On the way ({run.Level}): {RoadScore.BossesText(run.Bosses, run.Level)}, {Numbers.Big(run.Life)} life" : top is { } d ? $"Best ({d}): {RoadScore.BossesText(road.Best[d].Bosses, d)}" : "No road is like the last one.",
             "road", road.Run is null ? "Set out" : "Walk on", () => RoadWay.Go(App), "road");
-        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)), "round");
+        Choice(2, "Free play", b => D.Fan(free, b.Cx, b.Cy + 5, .45f), "A normal game against bots: you choose how many and how strong.", KeptGames.FreeNote(App) ?? "More modes and options if you like.", "free", "Set up a game", () => App.Go(new FreePlay(App)), "round");
 
         // The smaller ones share a row, however many there are.
         List<Action<Box>> small = [b => { if (daily.Show(b)) Then = () => DailyDeal.Open(App); }];
@@ -282,10 +284,11 @@ public sealed class FreePlay(App app) : Page(app) {
         int count = o.Players - 1;
         var label = $"Start: you vs {count} {o.Level.ToString().ToLowerInvariant()} bots";
         float w = Ui.Wide(label);
-        Press("start", new(X, Bottom - 44, w, 44), label, Start, Desktop.Look.Gold);
+        bool waits = KeptGames.OfferFree(App, new(X + Wide - 580, Top - 4, 580, 52));
+        Press("start", new(X, Bottom - 44, w, 44), label, Start, waits ? Desktop.Look.Wood : Desktop.Look.Gold);
         Press("back", new(X + w + 12, Bottom - 44, 84, 44), "Back", () => App.Go(new Solo(App)));
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Solo(App));
-        Ui.First("start");
+        if (!waits) Ui.First("start");
         if (more) more = sheet.Show();
     }
     void Start() {
@@ -298,8 +301,7 @@ public sealed class FreePlay(App app) : Page(app) {
         // You sit at a random seat among the bots.
         seats.Insert(Random.Shared.Next(n), new(Battle.You, mine));
         var level = o.Level;
-        void Deal() => App.Go(new Table(App, Game.Start(seats, o.Setup(Random.Shared.Next(n)).Build(), App.Seed()), _ => (level, null), $"Free play vs {n - 1} bots", Deal));
-        Deal();
+        KeptGames.RoomForFree(App, () => KeptGames.Begin(App, new FreeGame([.. seats], [.. seats.Select(_ => level)], o.Setup(Random.Shared.Next(n)).Build(), App.Seed())));
     }
 
 }
@@ -529,11 +531,15 @@ public sealed class Meet : Page {
             return;
         }
         App.Levels(x, Bottom - 122);
-        Press("fight", new(x, Bottom - 44, 110, 44), "Fight", () => Entrance.Fight(App, boss), Desktop.Look.Gold);
-        Press("back", new(x + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
+        // The battle that waits is against this one: on with it first. It keeps the difficulty it began with.
+        var kept = KeptGames.Battle(App) is { } k && ((StoryBattle)k.From).Boss == boss.Id ? k : null;
+        float at = x;
+        if (kept is not null) { var label = $"Go on: round {kept.State.Round}"; Press(KeptGames.GoOn, new(x, Bottom - 44, Ui.Wide(label), 44), label, () => App.Go(KeptGames.TableOf(App, kept)), Desktop.Look.Gold); at += Ui.Wide(label) + 12; }
+        Press("fight", new(at, Bottom - 44, 110, 44), "Fight", () => KeptGames.RoomForBattle(App, () => Entrance.Fight(App, boss)), kept is null ? Desktop.Look.Gold : Desktop.Look.Wood);
+        Press("back", new(at + 122, Bottom - 44, 130, 44), "All bosses", () => App.Go(new Story(App)));
         int stars = App.Save.Story[boss.Id].Stars.GetValueOrDefault(level);
-        if (stars > 0) App.Stars(x + 310, Bottom - 22, stars, 24);
-        Ui.First("fight");
+        if (stars > 0) App.Stars(at + 310, Bottom - 22, stars, 24);
+        Ui.First(kept is null ? "fight" : KeptGames.GoOn);
         if (Ui.Pressed(Key.Esc)) Then = () => App.Go(new Story(App));
         Alive();
         // Last, so that it stands in front of everything when it comes out.
@@ -545,9 +551,9 @@ public sealed class Meet : Page {
     }
     public static void Fight(App app, Boss boss) => app.Go(Table(app, boss));
     /// <summary>The table for the battle, with the cards about to be dealt.</summary>
-    public static Table Table(App app, Boss boss) {
-        var level = app.Save.Level;
-        var b = Theme.Dress(boss.At(level));
-        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(Battle.Players(b, "").Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
+    public static Table Table(App app, Boss boss) => Table(app, boss, app.Save.Level);
+    public static Table Table(App app, Boss boss, Difficulty level) {
+        var b = Bosses.ById(boss.Id);
+        return KeptGames.TableOf(app, Kept<Game, Move>.Begin(new StoryBattle(b.Id, level, app.Save.Name, Random.Shared.Next(Battle.Players(b, "").Length), app.Seed()), Counter.New()));
     }
 }

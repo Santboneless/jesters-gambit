@@ -88,6 +88,8 @@ public static class Theme {
 
     // ---- behind the pages -----------------------------------------------------------------------------
     /// <summary>The sky over the pages and a tower on each side.</summary>
+    /// <summary>Where the two towers stand.</summary>
+    public static (Box Left, Box Right) Towers(Draw d) { float w = Math.Clamp(d.W * .14f, 150, 230), h = w * d.Pic("tower/left").H / d.Pic("tower/left").W; return (new(0, 0, w, h), new(d.W - w, 0, w, h)); }
     public static void Castle(Draw d, double now) {
         var skin = Art.Worn.Skin;
         for (int i = 1; i < skin.Sky.Length; i++) {
@@ -96,8 +98,9 @@ public static class Theme {
             d.Triangles([(0, y0, c), (d.W, y0, c), (d.W, y1, e), (0, y0, c), (d.W, y1, e), (0, y1, e)]);
         }
         d.Tile("tex/stars", new(0, 0, d.W, d.H), 384);
-        float w = Math.Clamp(d.W * .14f, 150, 230), h = w * d.Pic("tower/left").H / d.Pic("tower/left").W;
-        d.Put("tower/left", new(0, 0, w, h)); d.Put("tower/right", new(d.W - w, 0, w, h));
+        var (left, right) = Towers(d);
+        d.Put("tower/left", left); d.Put("tower/right", right);
+        float w = left.W;
         foreach (var c in skin.Cogs) {
             // In steps, like a clock.
             double turn = Math.Floor(now / 1000 / Math.Abs(c.Seconds) * c.Steps) % c.Steps / c.Steps * 360 * Math.Sign(c.Seconds);

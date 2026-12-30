@@ -3,7 +3,7 @@
 // data (packages/game-engine/src/showcases.ts); nothing here counts or is kept. The one of the Road can be played as well
 // (`mine`): there is no hand then, the Jester says what to press, and you press it.
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ReactNode, SyntheticEvent } from 'react';
 import { createPortal } from 'react-dom';
 import {
   LESSONS, MODE_LESSONS, YOURS, YOU_ID, bossAt, bossById, createScenario, getExtremeView, getPlayerView, isExtreme, lessonMove, moveOf, roadOffer, roadOrder, sameMove, showcase, startLesson,
@@ -288,12 +288,13 @@ function Stage({ show, from, paused, mine, onAt, onEnd, tools, foot }: { show: S
         end={null} onRules={() => {}} coach={coach} example={tools} foot={foot} />
     );
   } else table = <GameTable view={getPlayerView(game, YOU_ID)} onAction={act} coach={coach} example={tools} menu={menu} roundOverExtra={foot} />;
+  /** Cards and buttons of the example are there to look at; only the hand presses them. */
+  const lookOnly = (e: SyntheticEvent) => {
+    if (mine && pressing) return;
+    if (e.nativeEvent.isTrusted && (e.target as Element).closest('.hand, .bids, .side-bet, .de-panel, .xpredict, .powers, .show-choose')) { e.stopPropagation(); if (e.type === 'click') e.preventDefault(); }
+  };
   return (
-    <div className="show-stage" onClickCapture={(e) => {
-      // Cards and buttons of the example are there to look at; only the hand presses them.
-      if (mine && pressing) return;
-      if (e.nativeEvent.isTrusted && (e.target as Element).closest('.hand, .bids, .side-bet, .de-panel, .xpredict, .powers, .show-choose')) { e.stopPropagation(); e.preventDefault(); }
-    }}>
+    <div className="show-stage" onClickCapture={lookOnly} onPointerDownCapture={lookOnly}>
       {table}
       {!mine && <Hand find={find} paused={paused} />}
     </div>

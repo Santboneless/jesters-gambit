@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import {
   ACHIEVEMENTS, BOSSES, BOSS_ID, YOU_ID, achieved, applyAction, applyExtremeAction, bossAt, bossById, battleDuel, battlePlayers, battleStars, battleState, catchUp, chooseBotMove, chooseExtremeBotMove, createBattle, createConfig, createExtremeConfig,
   createExtremeGame, createGame, createRng, createRoadFight, currentPlayerId, everHad, extremeCurrentPlayer, gameOf, getExtremeView, getPlayerView, isHidden, noStats, nothingYet, proven, readAchieved, roadBattle, roadBoss, scoreForRound, wayTo, witness,
-  KEEPSAKES, KEEPSAKE_IDS, HONOUR_GROUPS,
+  KEEPSAKES, KEEPSAKE_IDS, HONOUR_GROUPS, FOUND, MAGIC_WORD, find,
 } from '../src/index.ts';
-import type { Achieved, AchievementId, BossId, Card, CompletedTrick, Difficulty, ExtremeState, GameState, KeepsakeId, Modifiers, Past, RoadRound, RoundResult, Seen, Suit } from '../src/index.ts';
+import type { Achieved, AchievementId, BossId, Card, CompletedTrick, Difficulty, ExtremeState, FoundId, GameState, KeepsakeId, Modifiers, Past, RoadRound, RoundResult, Seen, Suit } from '../src/index.ts';
 import { jes, num, players, wiz } from './helpers.ts';
 
 const past = (more: Partial<Past> = {}): Past => ({ stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [], ...more });
@@ -117,7 +117,7 @@ const endlessly = (beaten: number) => battle('lich', 'challenge', 1, { beaten, l
 
 type Look = { table: Seen; before?: Past; kept?: Achieved };
 /** For every achievement one table that brings it, and one that nearly does. */
-const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
+const CASES: Record<Exclude<AchievementId, FoundId>, { earns: Look; misses: Look }> = {
   start: { earns: { table: seen(ended(LOST)) }, misses: { table: seen(ended(LOST, {}, { phase: 'roundOver' })) } },
   win: { earns: { table: seen(ended(WON)) }, misses: { table: seen(ended(LOST)) } },
   comeback: {
@@ -147,6 +147,9 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   served: { earns: { table: seen(round([[wiz()], [wiz()], low('spades', 13)], [1, 0, 0])) }, misses: { table: seen(round([low('clubs', 1), [wiz()], [wiz()]], [1, 0, 0])) } },
   jester: { earns: { table: seen(round([[jes()], [jes()], [jes()]], [1, 0, 0])) }, misses: { table: seen(round([[jes()], [jes()], low('clubs', 1)], [1, 0, 0])) } },
   hats: { earns: { table: seen(round([low('clubs', 1), [wiz()], [wiz()], [wiz()]], [0, 0, 0, 0])) }, misses: { table: seen(round([low('clubs', 1), [wiz()], [wiz()], [jes()]], [0, 0, 0, 0])) } },
+  fools: { earns: { table: seen(round([low('clubs', 1), [jes()], [jes()], [jes()]], [0, 0, 0, 0])) }, misses: { table: seen(round([low('clubs', 1), [jes()], [jes()], [wiz()]], [0, 0, 0, 0])) } },
+  giant: { earns: { table: seen(round([low('clubs', 1), low('hearts', 13), low('spades', 2)], [1, 0, 0])) }, misses: { table: seen(round([low('clubs', 1), low('hearts', 12), low('spades', 2)], [1, 0, 0])) } },
+  wedding: { earns: { table: seen(round([low('clubs', 1), low('hearts', 11), low('hearts', 12)], [0, 0, 0])) }, misses: { table: seen(round([low('clubs', 1), low('hearts', 11), low('spades', 12)], [0, 0, 0])) } },
   // The seventh mode; and one that is left in its last round.
   modes: { earns: { table: seen(ended(LOST, { doubleEdge: true })), kept: MODES_BUT_ONE }, misses: { table: seen(ended(LOST, { doubleEdge: true }, { phase: 'roundOver' })), kept: MODES_BUT_ONE } },
   sealed: { earns: { table: seen(sealed(3, 0)) }, misses: { table: seen(sealed(3, 1)) } },
@@ -204,7 +207,7 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
     earns: { table: battled('crusader', 'easy', times(4, [[2, 2], [1, 1]]), { bidChanges: [{ by: BOSS_ID, target: YOU_ID, delta: 1 }] }) },
     misses: { table: battled('crusader', 'easy', times(4, [[2, 2], [1, 1]]), { bidChanges: [{ by: YOU_ID, target: BOSS_ID, delta: 1 }] }) },
   },
-  mates: { earns: { table: battled('demon', 'easy', times(4, [[2, 2], [1, 1], [1, 1], [1, 1]])) }, misses: { table: battled('demon', 'easy', [0, 0, 1, 0, 0].map((k): Deal => [[2, 2], [1, 1], [1, 1 - k], [1, 1]])) } },
+  mates: { earns: { table: battled('demon', 'easy', times(6, [[2, 2], [1, 1], [1, 1], [1, 1]])) }, misses: { table: battled('demon', 'easy', [0, 0, 1, 0, 0, 1, 0].map((k): Deal => [[2, 2], [1, 1], [1, 1 - k], [1, 1]])) } },
   guests: { earns: { table: battled('king', 'easy', times(4, [[2, 2], [1, 1], [1, 0], [1, 0], [1, 0]])) }, misses: { table: battled('king', 'easy', times(4, [[2, 2], [1, 1], [1, 0], [1, 0]])) } },
   dry: { earns: { table: battled('lich', 'easy', times(3, [[3, 3], [1, 1]])) }, misses: { table: battled('lich', 'easy', [[[2, 2], [1, 1]], [[1, 0], [1, 1]], ...times(3, [[3, 3], [1, 1]] as Deal)]) } },
   // 120 life; he rises with 72, and 60 × 1.5 is enough.
@@ -227,7 +230,8 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
 const at = ({ table, before = past(), kept = nothingYet() }: Look) => witness(kept, table, before);
 
 describe('achievements (D-131)', () => {
-  for (const { id } of ACHIEVEMENTS) {
+  const byPlaying = ACHIEVEMENTS.map((x) => x.id).filter((id): id is Exclude<AchievementId, FoundId> => !(FOUND as readonly string[]).includes(id));
+  for (const id of byPlaying) {
     test(`${id}: one table brings it, another just misses it`, () => {
       const { earns, misses } = CASES[id];
       const a = at(earns);
@@ -246,6 +250,18 @@ describe('achievements (D-131)', () => {
       assert.equal(witness(again, earns.table, before), again);
       assert.equal(witness(again, { ...earns.table, id: 'g2' }, before), again);
     }
+  });
+
+  test('easter eggs: found on a page once, no game takes them for its own', () => {
+    for (const id of FOUND) {
+      const x = ACHIEVEMENTS.find((a) => a.id === id)!;
+      assert.ok('hint' in x, id);
+      const a = find(nothingYet(), id);
+      assert.deepEqual([achieved(a), achieved(a, 'g1:p0'), a.have], [[id], [], { [id]: '' }]);
+      assert.equal(find(a, id), a);
+      assert.deepEqual(achieved(witness(a, seen(ended(LOST)), past()), 'g1:p0'), ['start']);
+    }
+    assert.ok(MAGIC_WORD.length <= 20 && ACHIEVEMENTS.find((x) => x.id === 'magic')!.how.includes(MAGIC_WORD)); // a name has 20 letters
   });
 
   test('what older saves prove, and nothing they do not', () => {
@@ -391,14 +407,14 @@ describe('achievements (D-131)', () => {
       assert.ok(x.name.length <= 24, x.name);
       for (const t of [x.how, x.hint ?? x.how]) assert.match(t, /^[A-Z].*\.$/);
     }
-    assert.equal(list.filter((x) => x.hint).length, 5);
+    assert.equal(list.filter((x) => x.hint).length, 12);
   });
 
   test('all of them without anybody else and on any day: none asks for a friend, a connection, the daily deal or the week (D-199)', () => {
     for (const x of ACHIEVEMENTS) assert.doesNotMatch(`${x.name} ${x.how}`, /online|friend|people|daily|week|day/i, x.id);
-    // Four groups, each in one piece.
+    // Five groups, each in one piece.
     assert.deepEqual([...new Set(ACHIEVEMENTS.map((x) => x.group))], Object.keys(HONOUR_GROUPS));
-    assert.equal(ACHIEVEMENTS.filter((x, i, all) => x.group !== all[i - 1]?.group).length, 4);
+    assert.equal(ACHIEVEMENTS.filter((x, i, all) => x.group !== all[i - 1]?.group).length, 5);
   });
 
   test('those that left the list are kept, but not counted (D-199)', () => {

@@ -46,18 +46,18 @@ public sealed partial class Table : IScreen {
     string digits = "";
     double digitAt;
 
-    /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh. `net`: the game is on a server.</summary>
-    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, ICoach<Table, Move>? tutor = null, Net? net = null, RoadPlay? road = null) {
+    /// <summary>`bots`: how a player plays, by id. `again`: starts the same game afresh. `net`: the game is on a server. `kept`: it goes on after the program was closed.</summary>
+    public Table(App app, Game game, Func<string, (Level, Persona?)> bots, string title, Action again, Fight? fight = null, ICoach<Table, Move>? tutor = null, Net? net = null, RoadPlay? road = null, Kept<Game, Move>? kept = null) {
         (this.app, d, ui, this.bots, this.title, this.again, this.fight, this.tutor, this.net) = (app, app.Draw, app.Ui, bots, title, again, fight, tutor, net);
-        this.road = road;
+        (this.road, this.kept, unsaved) = (road, kept, kept is not null);
         now = ui.Now;
         coin = new(d);
         me = net?.Game?.You ?? Array.FindIndex(game.Players, p => p.Id == Battle.You);
         got = net?.Game;
-        counter = tutor is not null || net is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses, road?.At.Run.FightId);
+        counter = tutor is not null || net is not null ? null : new(app, fight is null ? Opponents.Bots : Opponents.Bosses, road?.At.Run.FightId ?? kept?.Id);
         scoresWere = new int[game.Seats];
         Take(game);
-        if (net is not null || road is { Fresh: false } || tutor is Watch { Fresh: false }) Rest();
+        if (net is not null || road is { Fresh: false } || kept is { Fresh: false } || tutor is Watch { Fresh: false }) Rest();
         if (tutor is Watch { Fresh: false }) Lie();
     }
 
@@ -150,7 +150,7 @@ public sealed partial class Table : IScreen {
         if (thinking is null) {
             var view = new View(g, seat);
             var (level, persona) = bots(g.Players[seat].Id);
-            thinking = Task.Run(deal?.Bot(g) ?? (() => Bot.Choose(view, level, Random.Shared.NextDouble, persona)));
+            thinking = Task.Run(deal?.Bot(g) ?? (kept is { } game ? game.Bot : () => Bot.Choose(view, level, Random.Shared.NextDouble, persona)));
         }
         if (now < botAt || !thinking.IsCompleted) return;
         Do(seat, thinking.Result!);
@@ -166,6 +166,7 @@ public sealed partial class Table : IScreen {
         Game next;
         try { next = g.Apply(seat, m); } catch (RuleException e) { error = e.Message; app.Sound.Play("error"); return; }
         deal?.Moved(next, seat == me ? m : null);
+        Further(seat, m);
         if (m is Move.Play p) Throw(seat, p.Card);
         if (seat == me) sentAt = now;
         Take(next);
@@ -229,6 +230,7 @@ public sealed partial class Table : IScreen {
         Prepare();
         Bots(ms);
         bool made = fight is { Making: true };
+        var together = app.Save.Together();
         fight?.Update(this);
         // (How a battle ends is heard when its last blow has landed.)
         if (made && fight is { Making: false, Over: true } && g.Phase != Phase.Duel) app.Sound.Play(fight.Won ? "game-over" : "round-bad");
@@ -236,6 +238,8 @@ public sealed partial class Table : IScreen {
         goal = Goal();
         counter?.Look(g, me, Over ? fight?.Won ?? g.Winner == me : null);
         Honour();
+        Keep();
+        together.Dispose();
         if (done is not null && now >= done.GoneAt && trick.Count > 0) trick.Clear();
         moves.Clear();
         Parts.Clear();

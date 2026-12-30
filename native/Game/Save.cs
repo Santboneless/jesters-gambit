@@ -8,7 +8,7 @@ using Engine;
 public sealed class Save {
     const int Version = 1;
     readonly string folder = Environment.GetEnvironmentVariable("JESTERS_GAMBIT_DATA") ?? Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData, Environment.SpecialFolderOption.Create), "JestersGambit");
-    readonly SortedDictionary<string, string> entries;
+    SortedDictionary<string, string> entries;
     string File => Path.Combine(folder, "save.json");
     /// <summary>Where it lies.</summary>
     public string Folder => folder;
@@ -17,6 +17,8 @@ public sealed class Save {
         Directory.CreateDirectory(folder);
         entries = Load();
     }
+    /// <summary>For the test robot: as the next start finds it.</summary>
+    public void Reopen() => (entries, way) = (Load(), null);
     static SortedDictionary<string, string> Read(string path) {
         using var doc = JsonDocument.Parse(System.IO.File.ReadAllBytes(path));
         if (doc.RootElement.GetProperty("version").GetInt32() > Version) throw new InvalidDataException("the save file is from a newer version");
@@ -46,9 +48,14 @@ public sealed class Save {
         set {
             if (entries.GetValueOrDefault(key) == value) return;
             if (value is null) entries.Remove(key); else entries[key] = value;
-            Write();
+            if (groups > 0) changed = true; else Write();
         }
     }
+    int groups;
+    bool changed;
+    /// <summary>Until this is disposed nothing is written, and then everything at once: what belongs together is in the file or isn't, whenever the program is stopped.</summary>
+    public Group Together() { groups++; return new(this); }
+    public readonly struct Group(Save save) : IDisposable { public void Dispose() { if (--save.groups > 0 || !save.changed) return; save.changed = false; save.Write(); } }
     void Write() {
         try {
             using (var s = System.IO.File.Create(File + ".new")) using (var j = new Utf8JsonWriter(s, new() { Indented = true })) {

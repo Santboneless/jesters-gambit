@@ -316,3 +316,26 @@ test('the strip with the game that waits fits every window, from 320 px on', asy
     }
   }
 });
+
+test('absolute chaos is announced when the hands pass to the left, and not again to somebody who comes back in the middle of the round', async ({ browser }) => {
+  const chaos: FreeFrom = { ...free(5), config: createConfig({ playerCount: 4, rounds: 6, modifiers: { chaos: true } }) };
+  const lastBid = (g: GameState, you: boolean) => g.phase === 'bidding' && you && Object.values(g.bids).filter((b) => b !== null).length === 3;
+  for (const [there, told] of [[lastBid, true], [inTrick, false]] as const) {
+    const ctx = await openBrowser(browser, { [FREE.key]: write(FREE, until(FREE, chaos, there)) });
+    await ctx.addInitScript(() => {
+      const w = window as unknown as { __said: string[] };
+      w.__said = [];
+      new MutationObserver(() => {
+        const said = document.querySelector('.herald-title')?.textContent;
+        if (said && w.__said.at(-1) !== said) w.__said.push(said);
+      }).observe(document, { childList: true, subtree: true });
+    });
+    const page = await tabOf(ctx, '#free');
+    await button(page, 'Go on playing').click();
+    if (told) await page.locator('.prompt button.bid:enabled').first().click();
+    await expect(page.locator('.chaos-marker')).toHaveCount(4);
+    await expect(page.locator('.hand .cardbtn').first()).toBeVisible();
+    const said = await page.evaluate(() => new Promise<string[]>((r) => setTimeout(() => r((window as unknown as { __said: string[] }).__said), 500)));
+    expect(said.includes('Absolute chaos!')).toBe(told);
+  }
+});

@@ -30,7 +30,7 @@ You don't have to write code to help. The biggest gap right now is **people play
 Join `main` into your branch before you go on. Four things came in together (details: the last rows of the [progress log](ROADMAP.md#progress-log)):
 
 - **Stacked decks, a new mode** (EX10, D-190, [RULES.md](RULES.md) §9): two or three decks in one, and everybody plays **two cards to a trick**. So a round's number is no longer always the number of cards, and a trick no longer always has one card from everybody. In your code ask `cardsInRound`, `tricksInRound` and `cardsPerTrick` (C#: `CardsIn`, `TricksIn`, `PerTrick`), or `view.tricks`, instead of counting with `round`; and look for a card on the table by the card, not by its player. The copies are called `H13b` and `H13c`; since the 30th only the coloured cards have copies, and there are four Sorcerers and four Jesters at most (D-192). There are eight additional modes now: a page that lists them needs room for eight.
-- **A game against bots goes on after a reload** (NEW-16, D-191): free play, story battles and Sealed Fate. They run through `useSavedGame` (`usesave.tsx`, `savegame.ts`). Whatever you give to `createGame` beside `config` also has to go into `FreeFrom` (`savekinds.ts`), or it is gone after a reload. The C# version doesn't have this yet.
+- **A game against bots goes on after a reload** (NEW-16, D-191): free play, story battles and Sealed Fate. They run through `useSavedGame` (`usesave.tsx`, `savegame.ts`). Whatever you give to `createGame` beside `config` also has to go into `FreeFrom` (`savekinds.ts`), or it is gone after a reload. The C# version does the same after it was closed, with a save of its own (`Kept.cs`, `KeptGames.cs`, D-194).
 - **Ranked play in C#** (the first half of NEW-14). Chat and emotes are still missing there. Whoever takes them will work in `Wire.cs`, `Online.cs` and `OnlineTable.cs`, which have changed.
 - **Nine faults repaired** in the browser and on the server, among them: *Leave* works without a connection, two settings changed quickly both count, *Find another match* no longer leads back to the old one, and three pages fit on small phones.
 
@@ -85,9 +85,8 @@ A coding agent can do these from the beginning to the end; you read the result a
 | | **Bigger** | | |
 | **FIX-6** | Split the biggest files | Only when no pull request is open; nothing may look or play differently | M |
 | **NEW-14** | Chat and emotes in C# | The messages are read in `native/Engine/Wire.cs`; today they are left alone there. The browser's `chatstate.tsx` shows what has to be kept in mind (D-153) | L |
-| **NEW-17** | Drag a card onto the table | Today a card is played with a click, a tap or a key; dragging does nothing. The card follows the finger, legal ones only, and flies back if it is let go over your hand | M |
 | **NEW-19** | The Road, next stretch | After TEST-16, one at a time: two ways to choose from after every fight, ordinary opponents between the bosses, a road of the day that is the same for everybody (with the points of D-178 friends could compare it), an online list of the best runs (needs a server that keeps something: today it forgets everything when it restarts), more keepsakes (`WRITTEN` in `road.ts`; measure with `tools/balance/road.ts each`) and more bosses (`roadbosses.ts`) | M each |
-| **NEW-21** | The small movements in C# | The deal, the card that flies from its place, the hand that closes up, the lean under the mouse (`feel.ts` in the browser, D-159). `dealPlan` there says who gets a card when | M |
+| **NEW-21** | The small movements in C# | The deal, the card that flies from its place, the hand that closes up, the lean under the mouse (`feel.ts` in the browser, D-159), and a card pulled onto the table (`drag.ts`, D-193). `dealPlan` there says who gets a card when | M |
 
 What agents can't do: hear whether a sound is nice, feel whether a boss is fair, notice that a joke is stale. For that there are the tests above, and you.
 

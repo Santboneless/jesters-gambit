@@ -49,7 +49,6 @@ One pull request each. Ask the owner first where it says so.
 
 | Code | Job | Start here, and when it is done |
 |---|---|---|
-| **NEW-17** | Drag a card onto the table | It follows the mouse or the finger, legal ones only, and flies back if you let go over your hand. Click, tap and keys stay as they are |
 | **NEW-23** | Your roads in numbers | On the statistics page: roads walked, how far on each level, which boss ended them most often, the items you took most and won with most. `stats.ts`, `road.ts`; the same storage has to work for C# |
 | **NEW-24** | Tools for testers | `?robot` in a development build: the game plays itself with a seed, at any speed, and shows every error. It makes half of block A shorter |
 | **FIX-14** | The upright phone layout | Nobody plays upright any more; see [the plan](PLAN.md#for-your-agent) |

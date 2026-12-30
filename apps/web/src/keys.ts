@@ -40,6 +40,13 @@ export function useKeys(keys: Keys, { on = true, cover = false, always = false }
   }, [on, cover, always]);
 }
 
+/** While something is held (drag.ts) these keys come before all others. Returns how to give them back. */
+export function takeKeys(keys: Keys): () => void {
+  const layer: Layer = { at: ++count, keys: { current: keys }, kind: 'page' };
+  layers.add(layer);
+  return () => { layers.delete(layer); };
+}
+
 /** Probably a keyboard here: where there is a mouse. (Phones and tablets have none, and the lists of keys stay away.) */
 export const hasKeys = typeof window !== 'undefined' && matchMedia('(any-hover: hover) and (any-pointer: fine)').matches;
 

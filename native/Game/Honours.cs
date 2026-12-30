@@ -126,6 +126,14 @@ public static class Honours {
         app.Save[Key] = after.Text();
         foreach (var id in after.Ids(game)) if (!before.Has(id)) waiting.Enqueue(id);
     }
+    /// <summary>An easter egg was found (Secrets.cs), and whoever comes out says so. True the first time.</summary>
+    public static bool Found(App app, Egg egg) {
+        var before = Load(app);
+        var after = before.Find(egg);
+        if (ReferenceEquals(after, before)) return false;
+        app.Save[Key] = after.Text();
+        return true;
+    }
     /// <summary>What this game has brought. `beaten`: a boss of the story that fell in it for the first time.</summary>
     public static News Of(App app, string game, string? beaten = null) {
         var all = Achieved.Read(app.Save[Key]);
@@ -385,7 +393,7 @@ public static class Honours {
 
 /// <summary>All of them: yours in colour with what they brought, the others with what they take. (In the browser they stand below the statistics.)</summary>
 public sealed class HonoursPage : Page {
-    readonly Achieved mine;
+    Achieved mine;
     readonly Past past;
     float pos, want, tall;
     /// <summary>Sixty of them in one list are too many to look through (D-199): four parts, one at a time. Left and right turn the page.</summary>
@@ -460,6 +468,10 @@ public sealed class HonoursPage : Page {
         var stranger = yours ? null : Honours.NotMet(App, a);
         bool hidden = mine.Hides(a) || stranger is not null;
         var ink = yours ? Ink : Muted;
+        if (draw && a.Id == "poke") { // it moves a little when it is poked (Secrets.cs)
+            if (Ui.My >= Top + 72 && Ui.My < Bottom - 58 && Secrets.Poked(App, new(x, y, w, h))) mine = Honours.Load(App);
+            x += Secrets.Sway(App, "poke") * 3;
+        }
         if (draw) { if (yours) D.Sheet(new(x, y, w, h), Light); else D.Frame(new(x, y, w, h), 3, Edge); }
         const float size = 16.5f;
         float tx = x + 62, tw = w - 62 - 14, at = y + 11;
@@ -639,7 +651,7 @@ public sealed partial class Table {
 }
 
 public sealed partial class SealedTable {
-    readonly string game = $"{DateTimeOffset.UtcNow.ToUnixTimeMilliseconds():x}-{Random.Shared.Next():x}";
+    readonly string game;
     int looked;
     /// <summary>Looks at the table after every round; what is new comes as a note at the edge.</summary>
     void Honour() {

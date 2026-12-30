@@ -1,5 +1,5 @@
 {
- "groups": {"cards":"Cards and bids","modes":"Modes","story":"Story mode","road":"The Road"},
+ "groups": {"cards":"Cards and bids","modes":"Modes","story":"Story mode","road":"The Road","eggs":"Easter eggs"},
  "achievements": [
   {"id":"start","group":"cards","name":"Well, it's a start","how":"Finish your first game."},
   {"id":"win","group":"cards","name":"The crown fits","how":"Win a game."},
@@ -20,6 +20,9 @@
   {"id":"served","group":"cards","name":"First come, first served","how":"Play a Sorcerer first, and win a trick with another Sorcerer in it."},
   {"id":"jester","group":"cards","name":"The last laugh","how":"Win a trick with a Jester. It takes a trick full of them."},
   {"id":"hats","group":"cards","name":"Hat party","how":"Sit at the table when 3 Sorcerers or more meet in one trick.","hint":"Too many hats, too little trick."},
+  {"id":"fools","group":"cards","name":"Court of fools","how":"Sit at the table when 3 Jesters or more meet in one trick.","hint":"Somebody has invited too many of them."},
+  {"id":"giant","group":"cards","name":"Giant killer","how":"Win a trick with a 1 while a 13 lies in it.","hint":"The smallest is not afraid of the biggest."},
+  {"id":"wedding","group":"cards","name":"Royal wedding","how":"See the 11 and the 12 of the same colour in one trick.","hint":"Two of the same colour, and they are made for each other."},
   {"id":"modes","group":"modes","name":"A bit of everything","how":"Finish a game of every additional mode. All of them can be played alone."},
   {"id":"mix","group":"modes","name":"Rules? What rules?","how":"Win a game with 3 additional modes or more at once."},
   {"id":"bets","group":"modes","name":"I had a feeling","how":"Win 3 side bets in one game."},
@@ -60,7 +63,11 @@
   {"id":"times","group":"road","name":"Do the maths","how":"On the Road, multiply one of your blows by 5 or more."},
   {"id":"thousand","group":"road","name":"What was that?","how":"On the Road, do 1,000 damage or more in one blow."},
   {"id":"alike","group":"road","name":"A theme of its own","how":"Carry 7 keepsakes of one kind on one Road."},
-  {"id":"found","group":"road","name":"Deep pockets","how":"Find 25 different keepsakes, on as many Roads as you like."}
+  {"id":"found","group":"road","name":"Deep pockets","how":"Find 25 different keepsakes, on as many Roads as you like."},
+  {"id":"tickled","group":"eggs","name":"That tickles!","how":"Tap the big name of the game until somebody comes out.","hint":"The name of the game is ticklish."},
+  {"id":"knock","group":"eggs","name":"Nobody home","how":"Knock three times on the castle wall beside a page.","hint":"There is somebody behind the castle wall. Be polite."},
+  {"id":"magic","group":"eggs","name":"The magic word","how":"Give the magic word as your name: abracadabra.","hint":"The game asks who you are. Say what a magician says."},
+  {"id":"poke","group":"eggs","name":"Curiosity wins","how":"Poke a secret until it gives up.","hint":"Do not touch this one. Really."}
  ],
  "modes": {"halfBlind":"Half-blind bidding","teams":"Teams","sideBets":"Side bets","doubleEdge":"Double-edged sword","chaos":"Absolute chaos","wild":"The Jester's wheel","stacked":"Stacked decks","extreme":"Sealed Fate"},
  "covers": [
@@ -98,5 +105,12 @@
   {"kind":"title","id":"title-dragon","name":"Bane of Dragons","by":{"achievement":"fire"}},
   {"kind":"title","id":"title-guest","name":"Unpaid Guest","by":{"boss":"king"}},
   {"kind":"title","id":"title-walk","name":"Never Sits Down","by":{"achievement":"norest"}}
+ ],
+ "word": "abracadabra",
+ "eggs": [
+  {"id":"tickled","card":{"kind":"jester"},"taps":5,"says":["Hee hee! Stop it, that tickles!","Again? I was in the middle of a joke.","Hands off the letters! They have just been painted.","One more time, and the G falls down."]},
+  {"id":"knock","card":{"kind":"number","suit":"clubs","rank":2},"taps":3,"says":["Who is there? Nobody! Nobody at all!","We are closed. We were never open.","Please leave the gold in front of the wall.","I am only a stone. A talking stone."]},
+  {"id":"magic","card":{"kind":"wizard"},"taps":0,"says":["You know the word! Not so loud, everybody can hear you.","It works better with a hat.","Say it backwards, and nothing happens. I have tried."]},
+  {"id":"poke","card":{"kind":"number","suit":"hearts","rank":1},"taps":3,"says":["All right, all right! You have found me.","Is nothing secret any more?","I was hiding so well."]}
  ]
 }

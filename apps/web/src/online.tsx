@@ -361,6 +361,7 @@ export function Online({ onSolo, onRules, onSettings, onRoom }: { onSolo: () => 
               view={view}
               onAction={(a) => a.type !== 'startNextRound' && act(a)}
               error={error}
+              offline={offline}
               seatTags={seatTags}
               turnTitle
               disabled={status !== 'open'}

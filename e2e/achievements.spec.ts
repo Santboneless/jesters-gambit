@@ -32,6 +32,8 @@ async function profile(browser: Browser, saves: Record<string, unknown> = {}, op
   }, saves);
   return ctx;
 }
+/** Easter eggs (D-195): who came out, and what it brought. */
+const guest = (page: Page) => page.locator('.secret-out');
 const FIRST = new Date(2026, 11, 1, 21, 0);
 async function newPage(ctx: BrowserContext, speed = SKIP): Promise<Page> {
   const page = await ctx.newPage();
@@ -66,7 +68,7 @@ const kept = (page: Page) => page.evaluate(() => JSON.parse(localStorage.getItem
 const notice = (page: Page) => page.getByRole('region', { name: /^New achievement/ });
 const nameOf = (id: AchievementId) => ACHIEVEMENTS.find((x) => x.id === id)!.name;
 /** Four parts, one at a time (D-199). */
-const part = (page: Page, name: 'Cards and bids' | 'Modes' | 'Story mode' | 'The Road') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
+const part = (page: Page, name: 'Cards and bids' | 'Modes' | 'Story mode' | 'The Road' | 'Easter eggs') => page.getByRole('tab', { name: new RegExp(`^${name}`) }).click();
 const plate = (page: Page, id: AchievementId) => page.locator(`.achievements li[data-id="${id}"]`);
 /** "3 of 33", at the top of the page. */
 const counted = (page: Page) => page.locator('.achievements .have b');
@@ -120,7 +122,7 @@ test('free play on the smallest phone, by touch: the notice fits; the statistics
   await page.goto(`${server.url}/#achievements`);
   await expect(counted(page)).toHaveText(`0 of ${ACHIEVEMENTS.length}`);
   // The hidden ones say that they are there, and no more than a hint.
-  for (const [name, secrets, strangers] of [['Cards and bids', 2, 0], ['Modes', 0, 0], ['Story mode', 2, 7], ['The Road', 1, 0]] as const) {
+  for (const [name, secrets, strangers] of [['Cards and bids', 5, 0], ['Modes', 0, 0], ['Story mode', 2, 7], ['The Road', 1, 0], ['Easter eggs', 4, 0]] as const) {
     await part(page, name);
     await expect(page.getByRole('heading', { name: 'Still a secret' })).toHaveCount(secrets);
     // Nor is anything said about a boss that you haven't come to.
@@ -281,4 +283,61 @@ test('what a game brought that you left: the home page says so until you have lo
   await expect(page.locator('.honour-tabs .new-tag')).toHaveCount(1);
   await page.getByRole('button', { name: 'Back' }).click();
   await expect(door).toHaveText(/Achievements$/);
+});
+
+test('easter eggs: the title, the wall, the magic word and the secret that is poked; each brings its achievement once', { tag: '@quick' }, async ({ browser }) => {
+  const ctx = await profile(browser, {}, { viewport: { width: 1280, height: 800 } });
+  const page = await newPage(ctx, 1); // they stay for a while
+  await page.goto(server.url);
+  const title = page.locator('.hero h1');
+  for (let i = 0; i < 4; i++) await title.click();
+  await expect(guest(page)).toHaveCount(0);
+  await title.click();
+  await expect(guest(page)).toContainText('That tickles!');
+  await expect(guest(page)).toContainText('New achievement');
+  // Whoever came goes again with a tap; the second time there is something else to hear, and nothing to win.
+  await guest(page).click();
+  await expect(guest(page)).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await title.click();
+  await expect(guest(page)).toContainText('Again?');
+  await expect(guest(page)).not.toContainText('New achievement');
+
+  for (let i = 0; i < 3; i++) await page.locator('.tower-left').click({ position: { x: 40, y: 300 } });
+  await expect(guest(page)).toContainText('Nobody home');
+
+  // A name is asked for: part of the word is a name like any other, and nothing takes the focus away.
+  const name = page.getByLabel('Your name');
+  await name.fill('abracadabr');
+  await expect(guest(page)).toContainText('Nobody home');
+  await name.pressSequentially('a');
+  await expect(guest(page)).toContainText('The magic word');
+  await expect(name).toBeFocused();
+
+  await page.goto(`${server.url}/#achievements`);
+  await expect(counted(page)).toHaveText(`3 of ${ACHIEVEMENTS.length}`);
+  await expect(page.locator('.achievements .new-tag')).toHaveCount(0); // told already
+  await part(page, 'Easter eggs');
+  const secret = plate(page, 'poke');
+  await expect(secret).toContainText('Still a secret');
+  for (let i = 0; i < 3; i++) await secret.click();
+  await expect(guest(page)).toContainText(nameOf('poke'));
+  await expect(secret).toHaveClass('yours');
+  await expect(counted(page)).toHaveText(`4 of ${ACHIEVEMENTS.length}`);
+  expect((await kept(page)).have).toEqual({ tickled: '', knock: '', magic: '', poke: '' });
+});
+
+test('easter eggs on a phone: whoever comes out fits, and the wall is above the page', async ({ browser }) => {
+  const ctx = await profile(browser, {}, { viewport: { width: 320, height: 568 }, hasTouch: true });
+  const page = await newPage(ctx, 1); // they stay for a while
+  await page.goto(server.url);
+  for (let i = 0; i < 3; i++) await page.locator('.battlements').tap({ position: { x: 100, y: 10 } });
+  await expect(guest(page)).toContainText('Nobody home');
+  const box = (await guest(page).boundingBox())!;
+  expect(box.x).toBeGreaterThanOrEqual(0);
+  expect(box.x + box.width).toBeLessThanOrEqual(320);
+  expect(box.y).toBeGreaterThanOrEqual(0);
+  await guest(page).tap();
+  await expect(guest(page)).toHaveCount(0);
+  for (let i = 0; i < 5; i++) await page.locator('.hero h1').tap();
+  await expect(guest(page)).toContainText('That tickles!');
 });

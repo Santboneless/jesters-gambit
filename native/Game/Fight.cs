@@ -21,6 +21,7 @@ public sealed class Fight {
     public static string TitleOf(Boss b, Difficulty l) => $"Battle: {b.Name}, {l}";
     public bool Tossed => Drawn && Over;
     public int Stars => state.Stars;
+    public string Lives => $"{state.YourLife} {state.BossLife}";
     bool written;
 
     // What the bars show: so many rounds, and the numbers of the last blow.
@@ -49,11 +50,15 @@ public sealed class Fight {
 
     /// <summary>The Jester explains it, in a lesson or an example: the boss is quiet meanwhile, and nothing is written down.</summary>
     readonly ICoach? coach;
-    public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null, ICoach? coach = null) {
+    /// <summary>`on`: a battle of the story as it stands, that may have been left in the middle.</summary>
+    public Fight(App app, Boss boss, Difficulty level, RoadPlay? road = null, ICoach? coach = null, Game? on = null) {
         (this.app, Boss, Level, this.road, this.coach) = (app, boss, level, road, coach);
         Dress();
         seen = state = road?.At.Battle.Shown ?? new(boss, Battle.Players(boss, app.Save.Name), []);
-        (due, shown, Drawn, rose) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false, state.Risen);
+        (due, shown, Drawn) = (road?.At.Battle.Blows.Count ?? 0, road?.At.Battle.Blows.Count ?? 0, road?.At.Drawn ?? false);
+        // Its blows have been seen before the program was closed.
+        if (on is not null) { Drawn = new Battle(boss, on.Players, on.History).Draw; seen = state = Now(on); due = shown = heard = Past(on); }
+        rose = state.Risen;
         (you, his) = (new(boss.Life.You, state.YourLife), new(boss.Life.Boss, state.BossLife));
         (say, sayAt) = (Pick("greet"), app.Ui.Now + 500);
     }

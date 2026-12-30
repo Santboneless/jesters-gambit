@@ -14,6 +14,8 @@ namespace JestersGambit.Engine;
 public sealed record Achievement(string Id, string Group, string Name, string How, string? Hint, string? Boss);
 /// <summary>A card back, a tablecloth, a coin, a frame or a title, and the achievement or the beaten boss that earns it (coverlist.ts, D-133, D-200). `Was`: one that is no longer on the list; whoever has it keeps what it had opened.</summary>
 public sealed record Earnable(string Kind, string Id, string Name, string? Achievement, string? Boss, string? Was);
+/// <summary>An easter egg (eggs.ts, D-195): who comes out, after how many taps (0: a word brings it), and what they say, one after the other.</summary>
+public sealed record Egg(string Id, Card Who, int Taps, string[] Says);
 /// <summary>Those that take more than one go: how much of it is done, and what is missing, by name.</summary>
 public sealed record Way(int Done, int Of, string[]? Left = null);
 
@@ -57,6 +59,9 @@ public sealed class Achieved {
     /// <summary>The additional modes, by name.</summary>
     public static readonly (string Id, string Name)[] ExtraModes;
     public static readonly Earnable[] Covers;
+    /// <summary>What can be found on the pages (D-195), and the word that has to be typed as a name for one of them.</summary>
+    public static readonly Egg[] Eggs;
+    public static readonly string MagicWord;
     static Achieved() {
         using var s = typeof(Achieved).Assembly.GetManifestResourceStream("honours.json")!;
         using var doc = JsonDocument.Parse(s);
@@ -65,6 +70,9 @@ public sealed class Achieved {
         Groups = [.. doc.RootElement.GetProperty("groups").EnumerateObject().Select(m => (m.Name, m.Value.GetString()!))];
         ExtraModes = [.. doc.RootElement.GetProperty("modes").EnumerateObject().Select(m => (m.Name, m.Value.GetString()!))];
         Covers = [.. doc.RootElement.GetProperty("covers").EnumerateArray().Select(c => new Earnable(Text(c, "kind")!, Text(c, "id")!, Text(c, "name")!, Text(c.GetProperty("by"), "achievement"), Text(c.GetProperty("by"), "boss"), Text(c, "was")))];
+        MagicWord = Text(doc.RootElement, "word")!;
+        Eggs = [.. doc.RootElement.GetProperty("eggs").EnumerateArray().Select(e => new Egg(Text(e, "id")!, Drawn(e.GetProperty("card")), e.GetProperty("taps").GetInt32(), [.. e.GetProperty("says").EnumerateArray().Select(t => t.GetString()!)]))];
+        static Card Drawn(JsonElement c) => Text(c, "kind") switch { "wizard" => Card.Wizard(1), "jester" => Card.Jester(1), _ => Card.Number(Enum.Parse<Suit>(Text(c, "suit")!, true), c.GetProperty("rank").GetInt32()) };
     }
     public static Achievement Of(string id) => All.First(a => a.Id == id);
     /// <summary>The rule of a game that is this mode; Sealed Fate is a game of its own.</summary>
@@ -183,6 +191,8 @@ public sealed class Achieved {
     }
     /// <summary>With what older saves prove.</summary>
     public Achieved CatchUp(Past past) => Put(Proven(past), "");
+    /// <summary>Easter eggs on the pages (D-195): no game brings them. The same object if it was there before.</summary>
+    public Achieved Find(Egg egg) => Put([egg.Id], "");
 
     // ---- a table --------------------------------------------------------------------------------------
     /// <summary>The cards everybody had: every trick is won by somebody.</summary>
@@ -218,6 +228,9 @@ public sealed class Achieved {
             Add("served", card?.Kind == Kind.Wizard && hats >= 2);
             Add("jester", card?.Kind == Kind.Jester);
             Add("hats", hats >= 3);
+            Add("fools", trick.Cards.Count(p => p.Card.Kind == Kind.Jester) >= 3);
+            Add("giant", card is { IsNumber: true, Rank: 1 } && trick.Cards.Any(p => p.Card is { IsNumber: true, Rank: 13 }));
+            Add("wedding", trick.Cards.Any(p => p.Card is { IsNumber: true, Rank: 12 } king && trick.Cards.Any(q => q.Card is { IsNumber: true, Rank: 11 } queen && queen.Suit == king.Suit)));
             // The round is over, so this was its last trick.
             Add("last", end is { Chaos: null } && trick.Winner == you && Met(end, you) && CardsOf(end, v) >= 5);
         }

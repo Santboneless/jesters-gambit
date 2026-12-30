@@ -1,6 +1,6 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
-import type { ExtremeView, PlayerView } from '@wizard/game-engine';
+import type { ExtremeView, GameState, PlayerView } from '@wizard/game-engine';
 import type { GameSettings, RoomView, ServerMessage } from '@wizard/shared-types';
 import { mkdtempSync, readdirSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -332,6 +332,16 @@ describe('game over the wire', () => {
       assert.equal(c.view!.round, 2);
       assert.equal(c.last('game')!.nextRoundInMs, undefined);
     }
+  });
+
+  test('"Back to lobby" sent twice: whoever got ready in between stays ready', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    mgr.handle(clients[0]!, { t: 'backToLobby' });
+    assert.deepEqual(clients[0]!.room.players.map((p) => p.ready), [false, false, false]);
+    mgr.handle(clients[1]!, { t: 'ready', ready: true });
+    mgr.handle(clients[0]!, { t: 'backToLobby' });
+    assert.deepEqual(clients[0]!.room.players.map((p) => p.ready), [false, true, false]);
   });
 
   test('ending the game during a round break cancels the automatic deal', () => {
@@ -770,6 +780,7 @@ describe('durable rooms (H01)', () => {
       ['no trump', 'bidding', (r) => delete r.game.trump],
       ['no rules', 'roundOver', (r) => delete r.game.config],
       ['no dealer', 'roundOver', (r) => delete r.game.dealerIndex],
+      ['too few cards for the next round', 'roundOver', (r) => Object.assign(r.game.config.deck, { maxRank: 1, wizards: 0, jesters: 0 })],
     ];
     for (const [what, phase, damage] of damages) {
       test(`${what}: put aside with a line in the log, and the others come back`, () => {
@@ -830,6 +841,35 @@ describe('durable rooms (H01)', () => {
         assert.deepEqual([v.phase, v.currentPlayer, v.duel!.callers, v.duel!.others, v.duel!.tosses], ['duel', a, [a], [b], []]);
         act(mgr, c, { type: 'callCoin', side: 'crown' });
         assert.equal(c.view!.phase, 'gameOver');
+      }
+    });
+
+    test('a game with stacked decks from before D-192, when the Sorcerers and Jesters were doubled too, is dealt in full up to its last round', () => {
+      for (const [n, cardsPerColour, decks, rounds] of [[6, null, 2, 10], [7, 5, 3, 6]] as const) {
+        const { mgr, clients } = setup(1);
+        const ana = clients[0]!;
+        for (let i = 1; i < n; i++) mgr.handle(ana, { t: 'addBot', level: 'easy' });
+        mgr.handle(ana, { t: 'settings', settings: { ...ana.room.settings, stacked: true, decks, cardsPerColour } });
+        startGame(mgr, clients);
+        const room = JSON.parse(JSON.stringify(mgr.snapshot()))[0] as RoomSnapshot;
+        const { config } = room.game as GameState;
+        const { maxRank } = config.deck;
+        const each = cardsPerColour ? 5 : 4; // as many Sorcerers, and as many Jesters, in one deck
+        Object.assign(config, { deck: { maxRank, wizards: each, jesters: each, decks }, deckSize: (4 * maxRank + 2 * each) * decks, rounds });
+        timers = [];
+        const next = newManager();
+        assert.deepEqual(next.restore([room]), []);
+        const back = new FakeClient();
+        next.handle(back, { t: 'resume', token: ana.last('joined')!.token });
+        while (back.view!.phase !== 'gameOver') {
+          const { hands, stock, round, config } = next.snapshot()[0]!.game as GameState;
+          if (back.view!.phase === 'bidding') assert.ok(Object.values(hands).every((h) => h.length === 2 * round && h.every(Boolean)), `round ${round}: everybody gets their cards`);
+          assert.equal(config.deckSize, (4 * maxRank + 2 * each) * decks);
+          assert.ok(round > 1 || stock.length > 0);
+          if (back.view!.currentPlayer !== back.me) assert.ok(fireTimers() > 0, `nothing scheduled in ${back.view!.phase}, round ${round}`);
+          else act(next, back, moveFor(back));
+        }
+        assert.equal(back.view!.history.length, rounds);
       }
     });
 

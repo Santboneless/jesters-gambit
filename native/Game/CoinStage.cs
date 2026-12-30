@@ -169,7 +169,7 @@ public sealed partial class Table {
         bool good = bets.Fall.Result == CoinSide.Crown;
         if (Heard(bets, at, fell)) Cheer(good ? 1 : -1);
         if (fell && at >= (app.Calm ? StillMs : Fall.Fallen) + FellMs) { (bets, road!.Betting) = (new(), false); Summary(); return; }
-        string news = !tossed ? $"{boss.Name} has hit you for {stake.Hurt}. The crown is yours: dare to toss?" : !fell ? "Crown: nothing. Cap: double." : good ? "The coin is on your side." : "The coin has no heart.";
+        string news = !tossed ? $"{boss.Name} has hit you for {Numbers.Big(stake.Hurt)}. The crown is yours: dare to toss?" : !fell ? "Crown: nothing. Cap: double." : good ? "The coin is on your side." : "The coin has no heart.";
         var b = Stage(bets, at, fell, "Double or nothing", good ? "Nothing!" : "Double!", good ? 1 : -1, news, (CoinSide.Crown, (x, y, _, _, _) => Sum(x, y, true)), (CoinSide.Cap, (x, y, _, _, _) => Sum(x, y, false)), 300);
         if (!tossed) {
             var f = new Flow { GapX = 14 };
@@ -178,14 +178,14 @@ public sealed partial class Table {
                 bets.Fall = new(road!.At.Battle.Blows[^1].After == Afterwards.Nothing ? CoinSide.Crown : CoinSide.Cap, (stake.Hurt * 7 + stake.Keep * 3) % 4, Coin.Waited(now - bets.Waits) % (2 * Math.PI));
                 (bets.At, bets.Was) = (now, -1);
             }, Desktop.Look.Gold, h: 54);
-            Press(f, "keep", road!.At.Battle.LastChance ? "Not yet" : $"Keep the −{stake.Hurt}", () => road.Betting = false, h: 54);
+            Press(f, "keep", road!.At.Battle.LastChance ? "Not yet" : $"Keep the −{Numbers.Big(stake.Hurt)}", () => road.Betting = false, h: 54);
             f.Draw(b.Cx, b.B - 66, 600);
         }
         void Sum(float x, float y, bool crown) {
             Portrayed(x, y - 108, !crown);
-            d.Text(crown ? "0" : $"−{2 * stake.Hurt}", x, y - 42, 46, crown ? "#9be38d" : "#ff8a75", .5f);
+            d.Text(crown ? "0" : $"−{Numbers.Big(2L * stake.Hurt)}", x, y - 42, 46, crown ? "#9be38d" : "#ff8a75", .5f);
             int life = crown ? stake.Nothing : stake.Double;
-            d.Text(life > 0 ? $"{life} life left" : road!.At.Rescue switch { "feather" => "The feather burns", "candle" => "A candle burns down", _ => "The end of your road" }, x, y - 8, 19, Cream, .5f);
+            d.Text(life > 0 ? $"{Numbers.Big(life)} life left" : road!.At.Rescue switch { "feather" => "The feather burns", "candle" => "A candle burns down", _ => "The end of your road" }, x, y - 8, 19, Cream, .5f);
         }
     }
 }

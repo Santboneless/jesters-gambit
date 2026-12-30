@@ -42,7 +42,7 @@ public sealed partial class Table {
             Press(f, "finish", "Finish the tutorial", tutor.Finish, Desktop.Look.Gold);
             Press(f, "retry", "Try it again", again);
         } else if (road is not null) RoadNext(f, over);
-        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => Take(Battle.Next(fight!.Boss, g)), Desktop.Look.Gold);
+        else if (!over) Press(f, "next", $"Next round: deal {Words.Count(g.Config.CardsIn(g.Round + 1), "card")}", () => { var next = Battle.Next(fight!.Boss, g); Further(-1, null); Take(next); }, Desktop.Look.Gold);
         else fight!.Ends(app, (id, label, go, gold) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood), again);
         f.Draw(b.Cx, y + 10, room);
     }

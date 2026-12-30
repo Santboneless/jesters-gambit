@@ -39,7 +39,7 @@ function whereIs(v: AnyView): number {
   const bids = v.kind === 'extreme' ? v.players.filter((p) => p.predicted).length : v.players.filter((p) => p.bid !== null).length + (v.adjust?.index ?? 0) + (v.duel?.tosses.length ?? 0);
   // A seal is given back after a trick and before the next card.
   const card = v.phase === 'returnSeal' ? -0.5 : v.currentTrick.length;
-  return v.round * 1e6 + (tricks * 20 + card) * 100 + (v.phase === 'returnSeal' ? 4 : phase) * 10_000 + bids;
+  return v.round * 1e6 + (tricks * 40 + card) * 100 + (v.phase === 'returnSeal' ? 4 : phase) * 10_000 + bids;
 }
 
 const NONSENSE: ((r: Rng) => string)[] = [
@@ -814,7 +814,7 @@ export class Table {
       ...DEFAULT_SETTINGS, rounds, short: rounds === null && on(0.7),
       forbidBidSumEqualsHandSize: on(0.3), trumpRule: on(0.4) ? 'standard' : 'leadEachTrick', mayTrumpInsteadOfFollowing: on(0.5), colourAfterWizardLead: on(0.5),
       halfBlind: on(0.3), teams: n % 2 === 0 && on(0.25), sideBets: on(0.35), doubleEdge: on(0.3), doubleEdgeOnce: on(0.3), chaos: on(0.3), wild: on(0.3),
-      extraColours: on(0.2) ? 1 : 0, game: n <= 5 && on(0.25) ? 'extreme' : 'classic', magicianStart5: on(0.5),
+      extraColours: on(0.2) ? 1 : 0, cardsPerColour: (rounds ?? 1) === 1 && on(0.4) ? 5 + Math.floor(this.r() * 12) : null, stacked: on(0.35), decks: on(0.3) ? 3 : 2, game: n <= 5 && on(0.25) ? 'extreme' : 'classic', magicianStart5: on(0.5),
     };
   }
   private playing(room: RoomView, host: Page | undefined, anybody: Page | undefined) {
