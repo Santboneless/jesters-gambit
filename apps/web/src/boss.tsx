@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import {
   BOSSES,
   BOSS_ID,
+  MATE_ID,
   DIFFICULTIES,
   YOU_ID,
   battlePlayers,
@@ -30,7 +31,10 @@ import { play } from './fx/audio.ts';
 import { blowEffect, lifeEffect, shake } from './fx/cardfx.ts';
 import { hitSound } from './fx/synth.ts';
 import { BlowStage } from './blow.tsx';
-import { plainBlow } from './roadsum.ts';
+import { roundBlow } from './roadsum.ts';
+import { fightHistory, whyHurt } from './fightsum.ts';
+import { FightSheet, LastRound, StoryDeeds, StoryEnd, StoryRound } from './fightresult.tsx';
+import { bidVerdict } from './stakes.tsx';
 import type { RoundBlow } from './roadsum.ts';
 import { Tip } from './ruletips.tsx';
 import type { RuleTip } from './ruletips.tsx';
@@ -399,6 +403,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const [told, setTold] = useState(battle.blows.length);
   const last: (Blows & { after?: string }) | undefined = battle.blows.at(-1);
   const pending = told < battle.blows.length;
+  const lastResult = game.history.find((r) => r.round === last?.round)!;
   const makes = pending && !reducedMotion() && !!last && !last.after && last.toBoss + last.toYou > 0;
   useEffect(() => { if (pending && !makes) { setLanded(battle.blows.length); setTold(battle.blows.length); } }, [pending, makes]); // eslint-disable-line react-hooks/exhaustive-deps
   useStats(coach ? null : { id, against: 'bosses', you: YOU_ID, config: game.config, history: game.history, won: over ? battle.winner === 'you' : null });
@@ -407,7 +412,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const cast = Object.fromEntries(battlePlayers(boss, '').filter((p) => p.id !== YOU_ID).map((p) => [p.id, p.name]));
   const plain = getPlayerView(game, YOU_ID);
   const seen = road ? road.see(plain) : plain;
-  const full = { ...seen, players: seen.players.map((p) => ({ ...p, name: cast[p.id] ?? p.name })) };
+  // Nobody's points decide a fight (D-194), so the sums of the two sides aren't there; who belongs to whom is on the plates.
+  const full = { ...seen, teamScores: null, players: seen.players.map((p) => ({ ...p, team: null, name: cast[p.id] ?? p.name })) };
   // A battle ends when it is decided, whatever the card game would still do (more rounds, a coin toss for the points).
   const view = over && full.phase !== 'playing' ? { ...full, phase: 'gameOver' as const, duel: drawn ? full.duel : null, currentPlayer: null } : full;
   const won = battle.winner === 'you';
@@ -416,6 +422,9 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   const tips = road ? [...battleTips(boss, level).slice(1), ...road.tips] : battleTips(boss, level);
   // Modifiers have chips of their own; these are the rules only this boss has.
   const house = boss.twists.filter((t) => !t.modifier)  .map((t) => ({ label: t.title, tips: [{ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] }] }));
+  const start = road?.from ?? battle.max.you;
+  const now = fightHistory(battle, game.history, start).at(-1);
+  const result = road?.result ?? <StoryRound boss={boss} battle={battle} history={game.history} />;
   const [rise, setRise] = useState(false);
   const later = useTimers();
   return (
@@ -428,20 +437,23 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       {...(coach ? { coach, ...(example ? { example } : {}) } : {})}
       disabled={disabled ?? false}
       record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
-      seatTags={Object.fromEntries(game.players.filter((p) => p.id === BOSS_ID || p.id.startsWith('head')).map((p) => [p.id, p.id === BOSS_ID ? 'BOSS' : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'HEAD')]))}
+      fight={{
+        tags: Object.fromEntries(game.players.flatMap((p) => { const tag = tagOf(boss, p.id); return tag ? [[p.id, tag]] : []; })),
+        sheet: battle.blows.length ? <FightSheet boss={boss} rounds={fightHistory(battle, game.history, start)} from={start} max={battle.max.boss} /> : null,
+      }}
       menu={{ ...menu, onRules: () => onRules('glance'), beside: { label: 'Emotes', button: <SoloEmotes players={view.players} you={YOU_ID} /> } }}
-      banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} waits={makes && landed < battle.blows.length} from={road?.from ?? battle.max.you} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
+      banner={(settled, decided) => <BattleBar boss={boss} yourName={game.players.find((p) => p.id === YOU_ID)!.name} battle={battle} waits={makes && landed < battle.blows.length} from={start} history={settled ? game.history : game.history.slice(0, -1)} coin={decided ? coin : null} tips={tips} onRise={() => setRise(true)} onPin={menu.onOpenChange} />}
       house={house}
       first={tips}
       drawText="A draw! The coin decides"
       drawFace={faceURL(bossCard(boss))}
       {...(road?.stage ? { stage: road.stage } : {})}
       {...(makes ? { blow: (
-        <BlowStage key={battle.blows.length} blow={road?.blow ?? plainBlow(last)} onLand={() => setLanded(battle.blows.length)} onDone={() => { const n = battle.blows.length; if (last.rose) later(() => setTold(n), RISE_MS); else setTold(n); }}>{road?.did}</BlowStage>
+        <BlowStage key={battle.blows.length} blow={road?.blow ?? roundBlow(boss, battle, lastResult)} onLand={() => setLanded(battle.blows.length)} onDone={() => { const n = battle.blows.length; if (last.rose) later(() => setTold(n), RISE_MS); else setTold(n); }}>{road ? road.did : <StoryDeeds boss={boss} battle={battle} result={lastResult} />}</BlowStage>
       ) } : {})}
-      {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: (won || note) && <div className="battle-end">{won && !road && <Stars n={battleStars(battle)} />}{note}</div> } } : {})}
-      aloud={`Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`}
-      resultNote={road?.result ?? <Damage battle={battle} boss={boss} />}
+      {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: <div className="battle-end">{won && !road && <Stars n={battleStars(battle)} />}{road ? note : <StoryEnd boss={boss} battle={battle} history={game.history} />}</div> } } : {})}
+      aloud={[now && `${boss.name} loses ${now.toBoss}, you lose ${now.toYou}.`, ...(lastResult && now?.toYou ? whyHurt(boss, lastResult) : []), `Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`].filter(Boolean).join(' ')}
+      resultNote={over ? <LastRound result={bidVerdict(lastResult, YOU_ID, true)}>{result}</LastRound> : result}
       {...(road ? { beside: road.beside, ...(road.open ? { open: road.open } : {}), endless: true } : {})}
       roundOverExtra={foot ?? road?.next ??
         <button className="primary next-round-btn" autoFocus onClick={onNextRound}>
@@ -456,18 +468,14 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
 
 /** He rises again: the results wait until that covers the table. */
 const RISE_MS = 1100;
-/** What the last round did, in a sentence. */
-function Damage({ battle, boss }: { battle: Battle; boss: Boss }) {
-  const b = battle.blows.at(-1);
-  if (!b) return null;
-  return (
-    <p className="battle-damage">
-      <span><b className={`sum ${b.toBoss ? 'pos' : ''}`}>{b.toBoss ? `−${b.toBoss}` : 0}</b> {boss.name}</span>
-      <span><b className={b.toYou ? 'neg' : ''}>{b.toYou ? `−${b.toYou}` : 0}</b> you</span>
-      {b.healed > 0 && <span><b className="neg">+{b.healed}</b> drained by {boss.name}</span>}
-      {b.rose && <span><b className="neg">{boss.name} rises again!</b></span>}
-    </p>
-  );
+/** What stands on somebody's plate, and whose side they are on where two play against two. */
+function tagOf(boss: Boss, id: string): { text: string; side: 'you' | 'boss'; marked: boolean } | null {
+  const marked = !!boss.mate;
+  if (id === BOSS_ID) return { text: 'boss', side: 'boss', marked };
+  if (id === MATE_ID) return { text: 'partner', side: 'you', marked };
+  if (id === YOU_ID) return marked ? { text: '', side: 'you', marked } : null;
+  // The heads of one beast; next to a boss with a partner sits only his helper.
+  return id.startsWith('head') ? { text: marked ? `with ${boss.name}` : (PACKS[chosenLook()]?.bosses?.[boss.id]?.headTag ?? 'head').toLowerCase(), side: 'boss', marked } : null;
 }
 
 /** What the boss has to say about the last of these blows. */

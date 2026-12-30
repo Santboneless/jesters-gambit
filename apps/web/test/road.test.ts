@@ -7,7 +7,7 @@ import { NOTHING, endlessOpen, opened, pointsOf, atStake, battleOf, better, bite
 import type { Fight, RoadMove, Run, Saved } from '../src/road.ts';
 
 import { big } from '../src/numbers.ts';
-import { blowMs, plainBlow, sums, timing } from '../src/roadsum.ts';
+import { blowMs, sums, timing } from '../src/roadsum.ts';
 import { roadText } from '../src/roadtext.ts';
 import { CODES, COLOURS, ROOM, ROOMS, THING, THINGS } from '../src/art/keepsakes.ts';
 
@@ -311,8 +311,9 @@ describe('the endless road and what a walked road opens', () => {
     assert.ok(at.length === 4 && at[3]! - at[2]! > 2 * (at[1]! - at[0]!) && goes > at[3]!);
     assert.deepEqual(timing({ parts: [heal, heal, heal] }), none);
     for (const n of [1, 5, 40]) assert.ok(timing({ parts: [...Array(n).fill(add), ...Array(n).fill(times)] }).ends < 5300);
-    assert.deepEqual([blowMs(null), blowMs(plainBlow({ toBoss: 0, toYou: 0 }))], [0, 0]);
-    assert.equal(blowMs(plainBlow({ toBoss: 0, toYou: 9 })), none.ends);
+    const nothing = { base: 0, parts: [], total: 0, hurt: 0 };
+    assert.deepEqual([blowMs(null), blowMs(nothing)], [0, 0]);
+    assert.equal(blowMs({ ...nothing, hurt: 9 }), none.ends);
   });
   test('stars are for points alone: a harder road wants more of them, and the end of a road is worth about two', () => {
     for (const level of ROAD_LEVELS) {

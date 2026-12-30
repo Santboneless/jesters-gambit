@@ -14,6 +14,10 @@ export type Ellipse = { x: number; y: number; a: number; b: number };
 export type Words = { bottom: number; w: number; wide: number };
 export type Layout = { places: Place[]; table: Ellipse; words: Words };
 export type Size = { w: number; h: number };
+/** The size of a name plate. `shield`: only yours has one (a fight, D-194), so the others are narrower by that. */
+export type Plate = Size & { shield?: number };
+/** The size of the i-th one; the first is yours. */
+const sizeOf = ({ w, h, shield = 0 }: Plate, i: number): Size => ({ w: i ? w - shield : w, h });
 
 const CARD_W = 150;
 const CARD_H = 216;
@@ -52,7 +56,7 @@ const AIMS = [1.15, 1.8, 0.7, 3];
  * can be with all of them on the table and none touching another card, a plate or the words (`words`: their size; null: they
  * are not on the table).
  */
-export function ringLayout(n: number, w: number, h: number, below: number, plate: Size, size: number, words: Size | null): Layout & { /** Of the others' cards. 0: nothing fits, and something touches. */ zoom: number } {
+export function ringLayout(n: number, w: number, h: number, below: number, plate: Plate, size: number, words: Size | null): Layout & { /** Of the others' cards. 0: nothing fits, and something touches. */ zoom: number } {
   const table = tableEllipse(w, h, below, plate.h * 0.55 + 4, false);
   const best = (box: Size | null, from: number, to: number): { l: Layout; zoom: number } | null => {
     for (let zoom = from; zoom >= to; zoom -= 0.02) for (const aim of AIMS) for (const span of SPANS) for (const spread of SPREADS) {
@@ -71,10 +75,11 @@ export function ringLayout(n: number, w: number, h: number, below: number, plate
   return found ? { ...found.l, zoom: found.zoom } : { ...widths(ring(n, w, h, table, plate, size, words, 0.2, 100, 1, 1), plate, words, w, h), zoom: 0 };
 }
 
-function ring(n: number, w: number, h: number, t: Ellipse, plate: Size, size: number, words: Size | null, zoom: number, span: number, spread: number, aim: number): Layout {
+function ring(n: number, w: number, h: number, t: Ellipse, plate: Plate, size: number, words: Size | null, zoom: number, span: number, spread: number, aim: number): Layout {
   const zMe = Math.min(zoom * 1.22, 0.78 * size);
   const you: Place = { cx: w / 2, cy: h - (CARD_H * zMe) / 2 - 6, z: zMe, x: w / 2 - (CARD_W * zMe) / 2 - GAP - plate.w / 2, y: h - plate.h / 2 - 8 };
   const others = n - 1;
+  plate = sizeOf(plate, 1);
   const many = others > 7; // small cards: the far ones must stay easy to read
   const reach = others === 1 ? 0 : others === 2 ? Math.min(span, 58) : others === 3 ? Math.min(span, 84) : span;
   const places = [you];
@@ -97,9 +102,9 @@ function ring(n: number, w: number, h: number, t: Ellipse, plate: Size, size: nu
 }
 const clamp = (v: number, min: number, max: number) => Math.max(min, Math.min(max, v));
 
-function fits(l: Layout, plate: Size, words: Size | null, h: number): boolean {
+function fits(l: Layout, plate: Plate, words: Size | null, h: number): boolean {
   const cards = l.places.map(cardOf);
-  const plates = l.places.map((p) => ({ x: p.x, y: p.y, ...plate }));
+  const plates = l.places.map((p, i) => ({ x: p.x, y: p.y, ...sizeOf(plate, i) }));
   // On the table, nobody's nearer than yours, and beside or below its plate: above it, it could be the next player's.
   if (!cards.every((c, i) => i === 0 || (onTable(c, l.table) && c.y + c.h / 2 <= h - 7 && c.y + c.h / 2 >= l.places[i]!.y))) return false;
   if (cards.some((c, i) => plates.some((q, j) => touch(c, q, i === j ? 3 : 12)) || cards.some((d, j) => j < i && touch(c, d, APART)))) return false;
@@ -110,11 +115,11 @@ function fits(l: Layout, plate: Size, words: Size | null, h: number): boolean {
 }
 
 /** How wide the words can be where they are, between the cards and between the plates. */
-function widths(l: Layout, plate: Size, words: Size | null, w: number, h: number): Layout {
+function widths(l: Layout, plate: Plate, words: Size | null, w: number, h: number): Layout {
   if (!words) return l;
   const middle = { x: w / 2, y: h - l.words.bottom - words.h / 2, w, h: words.h };
   const free = (boxes: Rect[]) => Math.min(w, ...boxes.filter((b) => touch(b, middle, 0)).map((b) => 2 * (Math.abs(b.x - w / 2) - b.w / 2 - 10)));
-  const plates = l.places.slice(1).map((p) => ({ x: p.x, y: p.y, ...plate }));
+  const plates = l.places.slice(1).map((p) => ({ x: p.x, y: p.y, ...sizeOf(plate, 1) }));
   const wide = Math.min(w, Math.max(words.w, free(plates)));
   return { ...l, words: { ...l.words, wide, w: clamp(free([...plates, ...l.places.slice(1).map(cardOf)]), words.w, wide) } };
 }
@@ -152,22 +157,25 @@ export type LowRow = { h: number; /** Your plate. */ plate: number; wheel: numbe
  * `high`: a question comes that takes most of a phone's table (Sealed Fate, side bets): where that is lower than this, the plates
  * stay at its upper edge.
  */
-export function lowLayout(n: number, w: number, h: number, below: number, plate: Size, slim: Size, t: number, talk: boolean, high = 0): Layout & { row: LowRow; plate: Size; slim: boolean; /** The card lies beside its plate, not below it. */ beside: boolean } {
+export function lowLayout(n: number, w: number, h: number, below: number, own: Plate, slim: Size, t: number, talk: boolean, high = 0): Layout & { row: LowRow; plate: Size; slim: boolean; /** The card lies beside its plate, not below it. */ beside: boolean } {
   const m = Math.max(1, n - 1);
+  const plate = sizeOf(own, 1);
+  const shield = own.shield ?? 0;
   const col = w / m;
   const gap = 6 * t;
   const rim = 10 * t; // the outer ones sit a little nearer: the edge of the table is round
   const MINE = 1.08;
   const near = 5;
-  const words = talk ? 88 : Math.max(56, 62 * t); // your row is at least as high as what is said there: his bubble, or two short lines
+  // (Seven at the table of a fight: two lines close together, or there is no room for their cards.)
+  const words = talk ? 88 : shield && n > 6 ? 41 : Math.max(56, 62 * t); // your row is at least as high as what is said there: his bubble, or two short lines
   /** The biggest card zoom if `over` px of the height go to other things and a card can be `wide`. */
   const zoomOf = (over: number, wide: number) => {
     const free = h - 2 - rim - gap - near - over;
     const both = free / (TILTED_H * (1 + MINE));
     return Math.min(0.72, wide / TILTED_W, both * MINE * TILTED_H < words ? (free - words) / TILTED_H : both);
   };
-  const least = 118 * Math.max(t, 0.9); // a plate narrower than this has no room for a shield and a name
-  const beside = zoomOf(0, col - Math.min(plate.w, 172 * t) - 6 - APART);
+  const least = 118 * Math.max(t, 0.9) - shield; // a plate narrower than this has no room for a shield and a name
+  const beside = zoomOf(0, col - Math.min(plate.w, 172 * t - shield) - 6 - APART);
   const narrow = col - 5 < least;
   const above = zoomOf((narrow ? slim.h : plate.h) + 4, col - APART);
   const stacked = beside < 0.2 || above >= beside * 0.94;
@@ -191,7 +199,7 @@ export function lowLayout(n: number, w: number, h: number, below: number, plate:
     const all = size.w + 6 + cardW;
     return { x: x + side * (all - size.w) / 2, y: top + (up ? size.h : far) / 2, z, cx: x - side * (all - cardW) / 2, cy: top + far / 2 };
   });
-  const meW = Math.min(plate.w, 200 * t, thin ? slim.w * 1.25 : size.w); // you know your own name
+  const meW = Math.min(own.w, 200 * t, thin ? slim.w * 1.25 : size.w + shield); // you know your own name
   const myW = TILTED_W * mine;
   const cx = talk ? 4 + meW + gap + myW / 2 : w / 2;
   const cy = h - near - rowH / 2;
