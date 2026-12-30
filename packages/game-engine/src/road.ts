@@ -5,7 +5,7 @@
 // Everything here is pure: a run is played again from its seed and your moves (apps/web/src/road.ts).
 // What each keepsake is worth, and how strong the bosses are: tools/balance/road.ts, docs/BALANCE.md §9.
 
-import { BOSS_ID, YOU_ID, bossAt, bossById, isBossSide } from './boss.ts';
+import { BOSS_ID, YOU_ID, bossAt, bossOnRoad, isBossSide } from './boss.ts';
 import type { Battle, Blows, Boss, BossId, Difficulty } from './boss.ts';
 import { cardsInRound, createConfig } from './config.ts';
 import { clone } from './clone.ts';
@@ -276,14 +276,14 @@ function roundLife(life: number): number {
 }
 /** The boss as it stands at this place of the road. `you`: the life you bring, and the most you can have. */
 export function roadBoss(id: BossId, beaten: number, kit: Kit, level: RoadLevel): Boss {
-  const boss = bossAt(bossById(id), level === 'endless' ? 'challenge' : level);
+  const boss = bossAt(bossOnRoad(id), level === 'endless' ? 'challenge' : level);
   const strength = strengthAt(ROADS[level], beaten) * (kit.includes('thumb') ? 2 / 3 : 1);
   const might = mightAt(ROADS[level], beaten);
   return {
     ...boss,
     ...(might > 1 ? { might } : {}),
     rounds: ROAD_HANDS.length,
-    life: { you: lifeWith(kit, beaten), boss: roundLife(bossById(id).life.boss * strength) },
+    life: { you: lifeWith(kit, beaten), boss: roundLife(bossOnRoad(id).life.boss * strength) },
     options: { ...boss.options, hands: ROAD_HANDS },
     // The fire starts at five cards, as in the story; here that is the third round.
     ...(boss.fierceFrom === undefined ? {} : { fierceFrom: ROAD_HANDS.indexOf(boss.fierceFrom) + 1, twists: boss.twists.map((t) => ({ ...t, text: t.text.replace(`round ${boss.fierceFrom}`, `round ${ROAD_HANDS.indexOf(boss.fierceFrom!) + 1}`) })) }),
