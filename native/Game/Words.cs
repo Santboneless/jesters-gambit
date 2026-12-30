@@ -61,7 +61,7 @@ public static class Words {
             b.Strategy, $"Points you score hurt {b.Name}; points you lose hurt you. It works the same the other way round.",
             $"Whoever runs out of life first loses. After {b.Rounds} rounds the one with the greater share of life left wins.",
             "If you both fall in the same round, or are exactly even at the end, it is a draw: the coin decides between the two of you.",
-            .. b.Ganged && b.Heads.Length == 0 ? ["Challenge: the other two players help the boss and play against you."] : (string[])[]]),
+            .. b.Ganged && b.Heads.Length == 0 ? ["Challenge: the others at the table help the boss and play against you."] : (string[])[]]),
         .. b.Twists.Where(t => !t.Modifier).Select(t => new Tip($"Boss rule: {Theme.Say(t.Title)}", t.Text))];
 
     /// <summary>Why this trick is won, in a few words: most of all when two Sorcerers were played.</summary>

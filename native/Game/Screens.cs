@@ -504,11 +504,11 @@ public sealed class Meet : Page {
         D.Triangles([(x - 8, y + 22, "#fffaf0"), (x + 4, y + 13, "#fffaf0"), (x + 4, y + 31, "#fffaf0")]);
         D.Speak(line, x + 17, y + 10, w - 34, 22, 1.15f, t - 500);
         y = bubble.B + 12;
-        var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 ? "it" : b.Name)} plays", b.Strategy) };
+        var parts = new List<(string Head, string Text)> { ($"How {(b.Heads.Length > 0 && b.Mate is null ? "it" : b.Name)} plays", b.Strategy) };
         parts.AddRange(b.Twists.Select(r => ($"Boss rule: {Theme.Say(r.Title)}", Theme.Say(r.Text))));
         parts.Add(("Life", run is not null ? RoadWay.LifeOf(run, b) : $"You {b.Life.You}, {b.Name} {b.Life.Boss}. Whoever runs out first loses; after {b.Rounds} rounds the healthier one wins. A draw is settled with the coin."));
         string[] others = [.. b.Heads, .. b.Bystanders];
-        parts.Add(("", b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(" and ", others)}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
+        parts.Add(("", b.Mate is not null ? $"At the table: {b.Mate} with you, {string.Join(", ", b.Heads)} with {b.Name}." : b.Heads.Length > 0 ? $"At the table: {string.Join(", ", others.Prepend(b.Name))}." : $"Also at the table: {string.Join(", ", others.SkipLast(1))} and {others.LastOrDefault()}. {(b.Ganged ? "They help the boss." : "They only play cards.")}"));
         // As big as there is room for.
         float size = run is null ? 20 : 22;
         float Tall() => parts.Sum(p => (p.Head == "" ? 0 : size * 1.08f) + D.Height(p.Text, size, w, 1.08f) + size * .5f);
