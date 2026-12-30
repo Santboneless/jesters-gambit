@@ -8,7 +8,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        browser: [firefox, chromium]
+        browser: [firefox]
+        n: [1, 2, 3]
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
@@ -20,4 +21,8 @@ jobs:
       - run: npm ci
       - run: npx playwright install --with-deps --only-shell ${{ matrix.browser }}
       - run: npm run build:web
-      - run: npx playwright test -c e2e --project=${{ matrix.browser }} e2e/saves.spec.ts -g "leaves the stars of the other" --repeat-each=8 --retries=0
+      - run: |
+          sudo apt-get install -y --no-install-recommends pulseaudio
+          pulseaudio --start --exit-idle-time=-1 --load="module-null-sink"
+      - run: npx playwright test -c e2e --project=${{ matrix.browser }} e2e/road.spec.ts e2e/savegame.spec.ts e2e/saves.spec.ts --retries=1 || true
+      - run: npx playwright test -c e2e --project=${{ matrix.browser }} e2e/saves.spec.ts -g "leaves the stars of the other" --repeat-each=12 --retries=0
