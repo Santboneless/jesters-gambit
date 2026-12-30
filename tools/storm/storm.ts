@@ -18,7 +18,7 @@ const PLAIN_KEYS = ['kind', 'config', 'wild', 'you', 'phase', 'round', 'handSize
 const FATE_KEYS = ['kind', 'config', 'you', 'phase', 'round', 'players', 'currentPlayer', 'pool', 'magician', 'blackLeft', 'currentTrick', 'lastTrick', 'hand', 'legalCardIds', 'returnOptions', 'history', 'winners'];
 const PRIVATE = new Set(['you', 'hand', 'hiddenCount', 'othersHidden', 'mySideBet', 'legalCardIds', 'returnOptions']);
 const publicOf = (v: AnyView): string => JSON.stringify(v, (k, x: unknown) => (PRIVATE.has(k) ? undefined : x));
-const cardsIn = (x: unknown): string[] => [...JSON.stringify(x).matchAll(/"id":"([A-Z]\d+)"/g)].map((m) => m[1]!);
+const cardsIn = (x: unknown): string[] => [...JSON.stringify(x).matchAll(/"id":"([A-Z]\d+[bc]?)"/g)].map((m) => m[1]!);
 
 /** How long a bot takes for this move (rooms.ts and botDelay, said again from what a page sees). */
 function botTime(v: AnyView): number {

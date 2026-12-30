@@ -196,6 +196,15 @@ describe('the lessons of the additional modes', () => {
     assert.deepEqual(result('sidebets').sideBets, { you: { target: 'kay', tricks: 0, points: 10 }, pip: { target: 'kay', tricks: 1, points: -10 } });
     assert.deepEqual([result('sword').originalBids, result('sword').bids], [{ you: 2, pip: 0, kay: 2 }, { you: 3, pip: 0, kay: 1 }]);
   });
+  test('what he warns of is true: whoever takes the partner\'s trick with the Sorcerer costs both of them their bid', () => {
+    const lesson = MODE_LESSONS.find((l) => l.id === 'teams') as Lesson;
+    const at = lesson.steps.findIndex((step) => 'you' in step && 'play' in step.you && step.you.play === 'C4');
+    let s = lesson.steps.slice(0, at).reduce((g, step) => ('by' in step ? move(g, step.by, step.move) : 'you' in step ? move(g, 'you', step.you) : g), createScenario(lesson.scene));
+    for (const [by, play] of [['you', 'Z1'], ['you', 'C4'], ['pip', 'D2'], ['ada', 'D5'], ['kay', 'D11']] as const) s = move(s, by, { play });
+    assert.equal(s.phase, 'roundOver');
+    assert.deepEqual([s.history[0]!.scoreDelta.you, s.history[0]!.scoreDelta.ada], [-10, -10]);
+    assert.match(answerTo(lesson.steps[at] as Extract<LessonStep, { you: LessonMove }>, { play: 'Z1' }), /it wins as well. −10 for both of you/);
+  });
   test('a scene is one that the game could have dealt', () => {
     const { scene } = MODE_LESSONS.find((l) => l.id === 'halfblind') as Lesson;
     assert.throws(() => createScenario({ ...scene, hidden: {} }), /hidden/); // the rules hide one card in round 2
