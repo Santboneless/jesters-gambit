@@ -233,6 +233,8 @@ const ON_THE_ROAD: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 
 const AT_THE_END: BossId = 'wizard';
 /** On the two long roads Dax and King Ralf walk along, too (D-201): there are more of them than places. */
 const ON_THE_LONG_ROADS: readonly BossId[] = ['goblin', 'queen', 'witch', 'crusader', 'golem', 'basilisk', 'hydra', 'kraken', 'sphinx', 'giant', 'demon', 'dragon', 'king', 'lich', 'siren', 'jester'];
+/** The first eight of them come every time, so that the road begins as gently as it did; two of the others stay at home. */
+const ALWAYS = 8;
 /** How many there were before that. A run that began then goes on with them (`Run.folk` in apps/web/src/road.ts). */
 export const FIFTEEN = 15;
 /** Everybody who can be met on the Road, as it is now. */
@@ -245,7 +247,7 @@ const isLong = (level: RoadLevel, folk: number): boolean => folk > FIFTEEN && (l
  * so a short road has other bosses every time, and the simple ones still come first. Within a stretch of three they are
  * shuffled, but not on the shortest road, where a stretch is half of the way and a beginner would meet the Hydra first.
  * Who waits at the end is always the same. The endless road is the longest one again and again: from the second `lap` on in
- * any order, but the last of the fifteen stays the last. On the two long ones two stay at home every time, by lot (D-201).
+ * any order, but the last of the fifteen stays the last. On the two long ones two of the meaner ones stay at home every time, by lot (D-201).
  */
 export function roadOrder(seed: number, level: RoadLevel, lap = 0, folk: number = ROAD_FOLK.length): BossId[] {
   const long = isLong(level, folk);
@@ -253,7 +255,7 @@ export function roadOrder(seed: number, level: RoadLevel, lap = 0, folk: number 
   if (level === 'endless') return lap ? [...shuffle(walk, createRng(roundSeed(roundSeed(seed, 0x20ad), lap))).slice(0, LAP - 1), AT_THE_END] : roadOrder(seed, 'challenge', 0, folk);
   const rng = createRng(roundSeed(seed, 0x20ad));
   const places = ROADS[level].bosses - 1;
-  const home = long ? shuffle(walk, createRng(roundSeed(roundSeed(seed, 0x20ad), 0x4073e))).slice(places) : [];
+  const home = long ? shuffle(walk.slice(ALWAYS), createRng(roundSeed(roundSeed(seed, 0x20ad), 0x4073e))).slice(places - ALWAYS) : [];
   const come = walk.filter((id) => !home.includes(id));
   const cut = (i: number) => Math.round((i * come.length) / places);
   const there = Array.from({ length: places }, (_, i) => shuffle(come.slice(cut(i), cut(i + 1)), rng)[0]!);

@@ -110,13 +110,15 @@ public static partial class Road {
     /// <summary>On the two long roads Dax and King Ralf walk along, too (D-201): there are more of them than places.</summary>
     static readonly string[] onTheLongRoads = ["goblin", "queen", "witch", "crusader", "golem", "basilisk", "hydra", "kraken", "sphinx", "giant", "demon", "dragon", "king", "lich", "siren", "jester"];
     const string atTheEnd = "wizard";
+    /// <summary>The first eight of them come every time, so that the road begins as gently as it did; two of the others stay at home.</summary>
+    const int always = 8;
     /// <summary>So many can be met on the Road, and so many there were before those two came: a run that began then goes on with them (`Run.Folk`).</summary>
     public const int Folk = 17, Fifteen = 15;
     /// <summary>Is it one of the two long roads, with the new ones on it? `folk`: how many there were when the run began.</summary>
     static bool Long(RoadLevel level, int folk) => folk > Fifteen && level is (RoadLevel.Challenge or RoadLevel.Endless);
     static T[] Shuffled<T>(IEnumerable<T> items, Rng rng) { var a = items.ToArray(); rng.Shuffle(a); return a; }
 
-    /// <summary>The list is cut into as many pieces as there are places, and one of each piece is there. Within a stretch of three they are shuffled, but not on the shortest road. On the two long ones two stay at home every time, by lot.</summary>
+    /// <summary>The list is cut into as many pieces as there are places, and one of each piece is there. Within a stretch of three they are shuffled, but not on the shortest road. On the two long ones two of the meaner ones stay at home every time, by lot.</summary>
     public static string[] Order(uint seed, RoadLevel level, int lap = 0, int folk = Folk) {
         bool wide = Long(level, folk);
         var walk = wide ? onTheLongRoads : onTheRoad;
@@ -124,7 +126,7 @@ public static partial class Road {
         if (level == RoadLevel.Endless) return lap > 0 ? [.. Shuffled(walk, new Rng(Rng.Mix(Rng.Mix(seed, 0x20ad), (uint)lap))).Take(Lap - 1), atTheEnd] : Order(seed, RoadLevel.Challenge, 0, folk);
         var rng = new Rng(Rng.Mix(seed, 0x20ad));
         int places = Plan(level).Bosses - 1;
-        string[] home = wide ? Shuffled(walk, new Rng(Rng.Mix(Rng.Mix(seed, 0x20ad), 0x4073e)))[places..] : [], come = [.. walk.Where(id => !home.Contains(id))];
+        string[] home = wide ? Shuffled(walk[always..], new Rng(Rng.Mix(Rng.Mix(seed, 0x20ad), 0x4073e)))[(places - always)..] : [], come = [.. walk.Where(id => !home.Contains(id))];
         int Cut(int i) => Rules.Round(i * come.Length / (double)places);
         string[] there = [.. Enumerable.Range(0, places).Select(i => Shuffled(come[Cut(i)..Cut(i + 1)], rng)[0])];
         var order = new List<string>();

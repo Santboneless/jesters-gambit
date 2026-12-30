@@ -191,8 +191,8 @@ describe('the road', () => {
       }
       assert.ok(orders.size > 60, level);
       assert.deepEqual([...met].sort(), everybody(level), `${level}: everybody can be met on it`);
-      // Two of the sixteen stay at home, by lot.
-      if (level === 'challenge') assert.ok(early > 110 && early < 150 && late > 110 && late < 150, `${early} and ${late}`);
+      // Two of the meaner eight stay at home, by lot; the simple ones always come.
+      if (level === 'challenge') assert.ok(early === 150 && late > 90 && late < 135, `${early} and ${late}`);
     }
   });
   test('a run from before Dax and King Ralf goes on with the bosses it began with', () => {
