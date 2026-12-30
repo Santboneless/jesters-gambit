@@ -235,7 +235,7 @@ public sealed class Fight {
         var next = Won ? app.Save.Way.Next(Boss.Id) : null;
         // The first win: what comes of it is told on the way, and there it goes on.
         bool tale = Won && app.Save.Tale.Now == Boss.Id;
-        if (tale) press("next", "Go on", () => app.Go(new Story(app)), true);
+        if (tale) press("list", "Go on", () => app.Go(new Story(app)), true);
         else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && app.Save[Summon.SeenKey] is null ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
         else next = null;
         press("again", Won ? "Fight again" : "Try again", again, !tale && next is null);

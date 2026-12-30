@@ -62,7 +62,7 @@ public sealed class Story : Page {
         if (what is not null) Telling(b); else Next(b, next, night, list.Length);
 
         // The way.
-        float y = b.B + 20, h = Math.Min(176, (Bottom - 60 - y - 24) / 2), wide = (Full - (Across - 1) * Gap) / Across, z = Math.Min(.5f, (h - 66) / CardH);
+        float y = b.B + 20, h = Math.Min(176, (Bottom - 60 - y - 24) / 2), wide = (Full - (Across - 1) * Gap) / Across, z = Math.Min(.5f, (h - 74) / CardH);
         Box Tile(int i) { var (row, col) = Spot(i); return new(X + col * (wide + Gap), y + row * (h + 24), wide, h); }
         for (int i = 0; i + 1 < list.Length; i++) {
             var (a, c) = (Tile(i), Tile(i + 1));
@@ -87,11 +87,11 @@ public sealed class Story : Page {
             var (ink, soft) = boss.Secret ? ((Color)"#ffe9a8", (Color)"#d9c4f5") : (Ink, Muted);
             D.Text(name, q.Cx, below + 8, D.Fit(name, wide - 10, 18), ink, .5f);
             if (open) {
-                var place = Theme.Tale.Stops[boss.Id].Place;
+                var place = Theme.Tale.Stops[boss.Id].Place.Replace("The ", ""); // there is little room
                 D.Text(place, q.Cx, below + 25, D.Fit(place, wide - 8, 14.5f, 10), soft, .5f);
                 App.Stars(q.Cx, below + 41, way.Of[boss.Id].Stars.GetValueOrDefault(level), 15);
             } else D.Text("Locked", q.Cx, below + 26, 15, Muted, .5f);
-            if (way.Of[boss.Id].Beaten) D.Put("sign/tick", new(q.R - 26, q.Y + 6, 23, 18));
+            if (way.Of[boss.Id].Beaten) Honours.Tick(D, new(q.R - 27, q.Y + 6, 23, 18));
             if (passed) { var band = new Box(q.X + 5, q.Y + 38, q.W - 10, 22); D.Sheet(band, Wood, 2, 0); D.Text("Passed by", band.Cx, band.Cy, 15, Cream, .5f); }
             Ui.Mark(id, q);
             if (hit) { if (boss.Secret && Waits) Then = () => { Told(); Entrance.Choose(App, boss); }; else Then = () => { Told(); Entrance.Choose(App, boss, card); }; }
@@ -123,7 +123,7 @@ public sealed class Story : Page {
         var (title, text, boss) = pages[Math.Min(page, pages.Length - 1)];
         Picture(b, boss is null ? null : Bosses.ById(boss));
         bool more = page < pages.Length - 1;
-        float x = b.X + 96, room = b.W - 96 - 200, size = 19;
+        float x = b.X + 100, room = b.W - 100 - 200, size = 19;
         while (size > 15 && D.Height(text, size, room, 1.14f) > b.H - 42) size -= .5f;
         D.Text(title, x, b.Y + 20, 23, Crimson);
         double t = all ? 1e9 : Ui.Now - since;
@@ -156,7 +156,7 @@ public sealed class Story : Page {
     void Next(Box b, Boss? next, bool night, int beaten) {
         bool gone = App.Cover is Entrance e && e.Boss.Id == next?.Id;
         if (!gone) Picture(b, next);
-        float x = b.X + 96;
+        float x = b.X + 100;
         if (next is null) {
             D.Text("The End of the Way", x, b.Y + 40, 26, Crimson);
             D.Text($"All {beaten} are beaten. Whoever wants more finds more stars on the other difficulties.", x, b.Y + 74, 19, Ink);

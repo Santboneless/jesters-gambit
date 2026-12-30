@@ -287,6 +287,16 @@ click bots+
 key esc
 # A whole battle.
 click story
+# The tale begins (D-193): a first press says all of it at once.
+wait 900
+shot 18a-letter
+click go
+wait 60
+click go
+wait 60
+click skip
+wait 60
+shot 18b-first-stop
 click at:Easy
 click boss:goblin
 # He makes an entrance: his card flies in, bursts, and he says his name.
