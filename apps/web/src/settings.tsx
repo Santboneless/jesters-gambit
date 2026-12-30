@@ -102,7 +102,7 @@ export function GameFacts({ playerCount, settings: s }: Count & { settings: Game
       [say('Jesters'), c ? c.deck.jesters : '–'],
     ];
   }
-  return <dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>;
+  return <div className="facts-room"><dl className="game-facts">{facts.map(([name, value]) => <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl></div>;
 }
 
 // ---- the boxes -------------------------------------------------------------------------------------------
