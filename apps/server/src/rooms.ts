@@ -848,7 +848,7 @@ export class RoomManager {
 
   private backToLobby(client: Client): void {
     const ctx = this.requireHost(client);
-    if (!ctx) return;
+    if (!ctx || ctx.room.status === 'lobby') return; // sent twice: whoever is ready again already stays so
     this.clearRoundBreak(ctx.room);
     for (const s of ctx.room.seats) {
       // For everybody, also those who seem to be here: a line that died is noticed late. Gone as soon as they are ready again.

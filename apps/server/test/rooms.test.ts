@@ -334,6 +334,16 @@ describe('game over the wire', () => {
     }
   });
 
+  test('"Back to lobby" sent twice: whoever got ready in between stays ready', () => {
+    const { mgr, clients } = setup(3);
+    startGame(mgr, clients);
+    mgr.handle(clients[0]!, { t: 'backToLobby' });
+    assert.deepEqual(clients[0]!.room.players.map((p) => p.ready), [false, false, false]);
+    mgr.handle(clients[1]!, { t: 'ready', ready: true });
+    mgr.handle(clients[0]!, { t: 'backToLobby' });
+    assert.deepEqual(clients[0]!.room.players.map((p) => p.ready), [false, true, false]);
+  });
+
   test('ending the game during a round break cancels the automatic deal', () => {
     const { mgr, clients } = setup(3);
     startGame(mgr, clients);
