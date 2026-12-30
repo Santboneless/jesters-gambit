@@ -175,7 +175,7 @@ public sealed class Solo(App app) : Page(app) {
 
         // The big three.
         var (beaten, list, next, faces) = Story.SoFar(App.Save);
-        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"A tale in sixteen stops: a boss at every one of them, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
+        Choice(0, "Story mode", b => D.Fan([.. faces.Select(Story.CardOf)], b.Cx, b.Cy + 5, .45f), $"Sixteen stops, a boss at each, and {Theme.Dress(Bosses.ById("jester")).Name.Replace("The ", "the ")} at the end.",
             next is null ? $"All {list.Length} beaten!" : next.Secret ? "All sixteen beaten. But someone else is waiting…" : beaten == 0 ? $"First up: {next.Name} {next.Title}" : $"{beaten} of {list.Length} beaten. Next: {next.Name} {next.Title}",
             "story", beaten == 0 ? "Start the story" : "Continue the story", () => App.Go(new Story(App)), "story");
         // The hardest road you have been on says the most.
@@ -548,6 +548,6 @@ public sealed class Meet : Page {
     public static Table Table(App app, Boss boss) {
         var level = app.Save.Level;
         var b = Theme.Dress(boss.At(level));
-        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(2 + b.Heads.Length + b.Bystanders.Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
+        return new(app, Battle.Start(b, app.Save.Name, app.Seed(), Random.Shared.Next(Battle.Players(b, "").Length)), id => Battle.BotFor(b, id) is var (l, p) ? (l, p) : default, Desktop.Fight.TitleOf(b, level), () => Fight(app, boss), new Fight(app, b, level));
     }
 }

@@ -15,7 +15,9 @@ public sealed class Layout {
     /// <summary>The part of the window with the table in it. In battles there are the life bars above it.</summary>
     public Box Arena { get; private init; }
     public Place[] Places { get; private set; } = [];
+    /// <summary>Your own plate; in a fight those of the others have no shield, and are narrower by that (D-194).</summary>
     public float PlateW { get; private init; }
+    public float Others { get; private init; }
     public float PlateH { get; private init; }
     /// <summary>The words: their lower edge in the window, and how wide they can be with cards on the table and without.</summary>
     public float WordsY { get; private set; }
@@ -23,11 +25,11 @@ public sealed class Layout {
     public float WordsWide { get; private set; }
 
     readonly float w, h, tx, ty, ta, tb, sign;
-    Layout(float W, float H, bool battle, float plateW, float plateH, float sign) {
+    Layout(float W, float H, bool battle, float plateW, float plateH, float sign, float shield) {
         this.sign = sign;
         float top = battle ? 155 : 87, bottom = H - 194;
         Arena = new(28, top, W - 56, bottom - top);
-        (w, h, PlateW, PlateH) = (Arena.W, Arena.H, plateW, plateH);
+        (w, h, PlateW, PlateH, Others) = (Arena.W, Arena.H, plateW, plateH, plateW - shield);
         const float far = 39.2f;
         tb = ((h + (H - 24 - bottom + 12)) * 1.03f - far) / 2;
         (tx, ty, ta) = (w / 2, far + tb, Math.Min(w / 2 - 12, tb * 1.9f));
@@ -45,12 +47,12 @@ public sealed class Layout {
         return true;
     }
 
-    static readonly Dictionary<(int, int, int, bool, float, float, float, float), Layout> known = [];
+    static readonly Dictionary<(int, int, int, bool, float, float, float, float, float), Layout> known = [];
     /// <summary>`words`: the height kept for the words in the middle. `sign`: beside your plate the others' cards need at least this width, for the "Winning" below a small card.</summary>
-    public static Layout For(int n, float W, float H, bool battle, float plateW, float plateH, float words, float sign = 0) {
-        var key = (n, (int)W, (int)H, battle, plateW, plateH, words, sign);
+    public static Layout For(int n, float W, float H, bool battle, float plateW, float plateH, float words, float sign = 0, float shield = 0) {
+        var key = (n, (int)W, (int)H, battle, plateW, plateH, words, sign, shield);
         if (known.TryGetValue(key, out var l)) return l;
-        l = new(W, H, battle, plateW, plateH, sign);
+        l = new(W, H, battle, plateW, plateH, sign, shield);
         // The cards are as big as they can be with all of them on the table and nothing touching. If one line of words
         // leaves only small cards, the words get narrower.
         float zoom = l.Best(n, 640, words, .72f, .16f);
@@ -81,19 +83,19 @@ public sealed class Layout {
         for (int i = 0; i < others; i++) {
             float u = others == 1 ? 0 : 2f * i / (others - 1) - 1, phi = Math.Sign(u) * MathF.Pow(Math.Abs(u), spread) * reach * MathF.PI / 180;
             // The plate lies on the rim, the card on the way from there to the middle, as near as it can be.
-            float x = Math.Clamp(tx + ta * MathF.Sin(phi) + MathF.Sin(phi) * PlateW * .12f, PlateW / 2 + 2, w - PlateW / 2 - 2), y = Math.Max(PlateH / 2 + 2, ty - tb * MathF.Cos(phi));
+            float x = Math.Clamp(tx + ta * MathF.Sin(phi) + MathF.Sin(phi) * Others * .12f, Others / 2 + 2, w - Others / 2 - 2), y = Math.Max(PlateH / 2 + 2, ty - tb * MathF.Cos(phi));
             float depth = Math.Min(1, (y + 40) / h), dx = tx - x, dy = (ty - y) * aim, len = MathF.Sqrt(dx * dx + dy * dy);
             if (len == 0) len = 1;
             float z = zoom * (many ? .96f + .22f * depth : .84f + .36f * depth);
             float Far(float d, float room) => Math.Abs(d / len) > .05f ? room / Math.Abs(d / len) : float.PositiveInfinity;
-            float k = Math.Min(Far(dx, (PlateW + CW * z) / 2 + 6), Far(dy, (PlateH + CH * z) / 2 + 6));
+            float k = Math.Min(Far(dx, (Others + CW * z) / 2 + 6), Far(dy, (PlateH + CH * z) / 2 + 6));
             all[i + 1] = new(x, y, x + dx / len * k, y + dy / len * k, z);
         }
         return all;
     }
     bool Fits(Place[] p, float words, float tall, float low) {
         var cards = p.Select(CardOf).ToArray();
-        var plates = p.Select(q => new Rc(q.X, q.Y, PlateW, PlateH)).ToArray();
+        var plates = p.Select((q, i) => new Rc(q.X, q.Y, i == 0 ? PlateW : Others, PlateH)).ToArray();
         // On the table, nobody's nearer than yours, and beside or below its plate: above it, it could be the next player's.
         for (int i = 1; i < p.Length; i++) if (!OnTable(cards[i]) || cards[i].Y + cards[i].H / 2 > h - 7 || cards[i].Y + cards[i].H / 2 < p[i].Y) return false;
         for (int i = 0; i < p.Length; i++) for (int j = 0; j < p.Length; j++) {
@@ -107,7 +109,7 @@ public sealed class Layout {
     void Widths(Place[] p, float words, float tall, float low) {
         var middle = new Rc(w / 2, h - low - tall / 2, w, tall);
         float Free(IEnumerable<Rc> boxes) => boxes.Where(b => Touch(b, middle, 0)).Select(b => 2 * (Math.Abs(b.X - w / 2) - b.W / 2 - 10)).Append(w).Min();
-        var plates = p.Skip(1).Select(q => new Rc(q.X, q.Y, PlateW, PlateH)).ToArray();
+        var plates = p.Skip(1).Select(q => new Rc(q.X, q.Y, Others, PlateH)).ToArray();
         WordsWide = Math.Max(words, Free(plates));
         WordsW = Math.Clamp(Free([.. plates, .. p.Skip(1).Select(CardOf)]), words, WordsWide);
     }

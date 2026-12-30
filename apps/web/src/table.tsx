@@ -70,9 +70,9 @@ type Props = {
   /**
    * Boss battles (D-194): only damage and your own score count. So the plates of the others have no points, the results are what
    * `resultNote` says instead of the table of all players, and the scoreboard is `sheet`. `tags`: what stands on whose plate,
-   * and with `marked` whose side they are on.
+   * and with `marked` whose side they are on. `aside`: the boss doesn't sit in the middle of the far side, below its face: it speaks from its life bar.
    */
-  fight?: { tags: Readonly<Record<string, { text: string; side: 'you' | 'boss'; marked: boolean }>>; sheet: ReactNode };
+  fight?: { tags: Readonly<Record<string, { text: string; side: 'you' | 'boss'; marked: boolean }>>; sheet: ReactNode; aside: boolean };
   /** Boss battles: how it ended, instead of the winner on points. */
   verdict?: { title: string; sub: string; won: boolean; /** What it brought: before the points, which don't decide here. */ note?: ReactNode };
   /** Boss battles: the lives, said with the results of a round to those who can't see them. */
@@ -437,7 +437,7 @@ export function GameTable({ view: given, onAction, offline, hotseat, disabled, m
   const shield = !fight ? 0 : n > 6 ? 16 : 48;
   const seating = useSeating(arenaRef, spots, compact, apart, low && (coach ? 'talk' : 'play'), { w: seatW, h: (n > 6 ? 54 : 64) + more, shield, phone: 48 + (more && 20), high: marked || blind ? 200 : fight ? 142 : 0 });
   return (
-    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${fight ? 'fight' : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, results)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${seating.beside ? 'cards-beside' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
+    <div className={`table game ${n > 6 ? 'many-players' : n === 6 ? 'six-players' : ''} ${banner ? 'has-banner' : ''} ${fight ? `fight ${fight.aside ? 'boss-aside' : ''}` : ''} ${extraLine ? 'extra-line' : ''} ${chaos ? 'seats-chaos' : blind ? 'seats-blind' : marked ? 'seats-marked' : ''} ${coachClass(coach, results)} ${apart ? 'apart' : ''} ${seating.slim ? 'slim' : ''} ${seating.beside ? 'cards-beside' : ''} ${view.phase !== 'playing' && trickCards.length === 0 ? 'no-trick' : ''} ${seating.wheelAway ? 'wheel-away' : ''}`} ref={tableRef}
       style={{ '--seat-w': `${seatW}px`, '--shield-w': `${shield}px`, ...seating.vars, ...(handBoost !== 1 ? { '--hand-boost': handBoost } : {}) } as CSSProperties}>
       <TopBar
         round={view.round}

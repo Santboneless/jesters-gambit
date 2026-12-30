@@ -206,6 +206,8 @@ public static class Honours {
 
     // ---- the signs ------------------------------------------------------------------------------------
     static bool unpacked;
+    /// <summary>What is done has a tick, also on the way of the story.</summary>
+    public static void Tick(Draw d, Box b) { Unpack(); d.Put("sign/tick", b); }
     /// <summary>The drawings, unpacked when somebody wants to see one.</summary>
     static void Unpack() {
         if (unpacked) return;

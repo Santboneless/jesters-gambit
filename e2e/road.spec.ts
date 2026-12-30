@@ -913,7 +913,8 @@ test('far down the road the results say why its points cost you more, and after 
   const { end } = playOut(ready(seed, more), true, over);
   const { points, counts } = biteOf(end)!;
   const page = await newPage(await profile(browser, { ...NOTHING, run: end.run }));
-  await expect(page.locator('.road-why')).toHaveText(`A third of The Hydra's ${points} points counts as ${counts} this far down the road.`);
+  // (If you missed your bid as well, that comes after it: no table of points says it any more, D-194.)
+  await expect(page.locator('.road-why')).toContainText(`A third of The Hydra's ${points} points counts as ${counts} this far down the road.`);
   // A win gives a little back, and the page says how much.
   const won = seedFor((s) => { const f = playOut(ready(s, { bosses: 1, life: 90 }), true).end; return !f.drawn && battleOf(f).winner === 'you'; });
   const last = playOut(ready(won, { bosses: 1, life: 90 }), true);

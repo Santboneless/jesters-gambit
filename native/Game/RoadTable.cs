@@ -265,55 +265,22 @@ public sealed partial class Table {
         var parts = road.Gains();
         float y0 = y;
         if (to is not null) {
-            var rest = new List<(string, string, Color)> { (toYou > 0 ? $"−{Numbers.Big(toYou)}" : "0", "you", toYou > 0 ? Red : Ink) };
+            var rest = new List<(string, string, Color)>();
             if (mended > 0) rest.Add(($"+{mended}", "life", Green));
             if (healed > 0) rest.Add(($"+{healed}", $"drained by {boss.Name}", Red));
             if (!undone && first.Rose) rest.Add(($"{boss.Name} rises again!", "", Red));
-            Blow.Line(d, cx, y + 16, boss.Name, toBoss, rest);
+            Blow.Line(d, cx, y + 22, boss.Name, toBoss, toYou, rest);
         }
-        y += 38;
+        y += 52;
         void Line(string text, float size, Color c) { if (to is not null) d.Text(text, cx, y + size * .6f, d.Fit(text, w == 0 ? 700 : w, size), c, .5f); y += size * 1.3f; }
-        if (!undone && coin?.After != Afterwards.Nothing && road.At.Bite is { } bite)
-            Line($"{(bite.Heads > 1 ? "A third of " : "")}{boss.Name}{(boss.Name.EndsWith('s') ? "'" : "'s")} {bite.Points} points {(bite.Heads > 1 ? "counts" : "count")} as {bite.Counts}{(bite.Further ? " this far down the road" : "")}.", 18, Muted);
         if (!undone) {
-            var said = new List<string>();
-            if (first.Bounced > 0) said.Add($"{first.Bounced} of your damage bounced off.");
-            if (first.Stomped > 0) said.Add($"{first.Stomped} of its damage came from its steps.");
-            if (first.Asleep is { } id) said.Add($"{Theme.Say(Road.Of(id).Name)} {boss.Slept}.");
-            if (fierce && !Over) said.Add("Every blow counted one and a half times, those of your keepsakes too.");
-            if (said.Count > 0) Line($"{(boss.Rises is null ? boss.Twists[0] : boss.Twists[^1]).Title}: {string.Join(" ", said)}", 18, Muted);
+            string[] said = [.. first.ToYou > 0 && coin?.After != Afterwards.Nothing ? FightWords.WhyHurt(boss, g.Players, road.At.Rounds[^1].Result) : [],
+                .. FightWords.RulesDid(boss, first.Stomped, fierce, first.Asleep is { } id ? $"{Theme.Say(Road.Of(id).Name)} {boss.Slept}." : "", true) is { } rule ? (string[])[rule] : []];
+            if (said.Length > 0) y += Lines(to, string.Join(" ", said), cx, y, w, 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
         if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : $"That would be the end of your road. {(b.MayToss && b.MayUndo ? "Two things are" : "One thing is")} left to try.", 20, Red);
-        if (parts.Length > 0) {
-            // In lines as long as there is room.
-            const float tile = 30, high = 38;
-            float room = w == 0 ? 720 : w;
-            var lines = new List<List<(int I, float W)>> { new() };
-            float used = 0;
-            string After(int i) => i < did.Length ? "" : $" {own[i - did.Length].What}";
-            for (int i = 0; i < parts.Length; i++) {
-                float wide = tile + 6 + d.Width(parts[i].Says, 18) + (parts[i].Times > 0 ? 10 : 0) + d.Width(After(i), 18) + 14;
-                if (used > 0 && used + wide > room) { lines.Add([]); used = 0; }
-                lines[^1].Add((i, wide));
-                used += wide;
-            }
-            foreach (var line in lines) {
-                float at = cx - (line.Sum(x => x.W) - 14) / 2;
-                if (to is not null) foreach (var (i, wide) in line) {
-                    var p = parts[i];
-                    {
-                        float top = y + 3, mid = top + tile / 2, says = d.Width(p.Says, 18);
-                        if (p.Id is { } id) Keeps.Tile(d, id, new(at, top, tile, tile)); else { d.Fill(new(at, top, tile, tile), Ink); d.Portrait(Story.CardOf(boss), new(at + 1.5f, top + 1.5f, tile - 3, tile - 3)); }
-                        if (p.Times > 0) { Blow.Tag(d, new(at + tile + 2, top + 2, says + 10, tile - 4), p.Says); says += 8; }
-                        else d.Text(p.Says, at + tile + 6, mid, 18, p.Hit < 0 || p.Bad ? Red : Green);
-                        if (After(i) is { Length: > 0 } more) d.Text(more, at + tile + 8 + says, mid, 18, Ink);
-                    }
-                    at += wide;
-                }
-                y += high;
-            }
-        }
+        y += Gains(to, [.. parts.Select((p, i) => (p, i < did.Length ? "" : $" {own[i - did.Length].What}"))], cx, y, w);
         if (Over) {
             var level = road.At.Run.Level;
             var score = road.At.Score;
@@ -336,6 +303,7 @@ public sealed partial class Table {
             var p = road.At.Points;
             string[] worth = [.. ((string[])[p.Boss > 0 ? $"{p.Boss} for the boss" : "", p.Bids > 0 ? $"{p.Bids} for kept bids" : "", p.Life > 0 ? $"{p.Life} for life left" : "", p.Fast > 0 ? $"{p.Fast} for a quick fight" : "", p.End > 0 ? $"{p.End} for the whole road" : ""]).Where(t => t != "")];
             Line($"This fight: +{Numbers.Big(p.All)} points.{(worth.Length > 1 || p.Times > 1 ? $" {string.Join(", ", worth)}{(p.Times > 1 ? $", all ×{Road.InShort(p.Times)}" : "")}." : "")}", 17, Muted);
+            Line(FightWords.Best(Rounds), 17, Muted);
             // What is found behind the end of a road, the first time (D-177).
             if (road.Ended && fight.Won && road.Saved.Opened(road.At.Run.Open) is { } opened) {
                 string[] found = Road.FoundBehind(opened);

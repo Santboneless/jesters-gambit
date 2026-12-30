@@ -58,7 +58,7 @@ export function SoloMenu({ onStory, onFree, onRoad, onDaily, onWeekly, onExtreme
       <div className="choices solo-big">
         <section className="panel choice" aria-labelledby="solo-story">
           <Scene id="solo-story" show="story" of="a boss battle" name="Story mode"><CardFan cards={faces.map(bossCard)} /></Scene>
-          <p>A tale in sixteen stops: a boss at every one of them, and {inCostume(bossById('jester')).name.replace(/^The /, 'the ')} at the end.</p>
+          <p>Sixteen stops, a boss at each, and {inCostume(bossById('jester')).name.replace(/^The /, 'the ')} at the end.</p>
           <p className="muted small choice-note">{open.battle ? `Your battle is waiting: ${inCostume(bossOf(open.battle.from)).name}, round ${open.battle.state.game.round}` : secret ? 'All sixteen beaten. But someone else is waiting…' : beaten === 0 ? `First up: ${next!.name} ${next!.title}` : next ? `${beaten} of ${total} beaten. Next: ${next.name} ${next.title}` : `All ${total} beaten!`}</p>
           <button className="primary" onClick={onStory}>{beaten === 0 ? 'Start the story' : 'Continue the story'}</button>
         </section>

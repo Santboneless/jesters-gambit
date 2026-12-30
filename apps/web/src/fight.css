@@ -12,6 +12,12 @@
 .table.game .seat .seat-tag.side.you { background: #23682f; }
 .table.game.fight .seat .seat-stats { display: flex; align-items: center; justify-content: space-between; gap: 6px; min-width: 0; }
 
+/* Two against two (your partner sits below its face), and seven at the table: the boss speaks from its life bar, as it does over the results. */
+@media (min-width: 700px) and (min-height: 521px), (min-aspect-ratio: 13/10) {
+  .boss-aside .battle-say { left: auto; right: 0; top: calc(100% + 12px); }
+  .boss-aside .battle-say::before { left: auto; right: 40px; top: -10px; transform: rotate(135deg); }
+}
+
 /* Phones on their side: the life bars have taken a line, so the two lines of a plate are close together. */
 @media (min-aspect-ratio: 13/10) and (max-height: 520px) {
   .table.game.fight .arena.ring .seat.seat:not(.me) { padding-block: 1px; }

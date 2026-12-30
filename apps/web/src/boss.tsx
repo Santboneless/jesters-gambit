@@ -174,10 +174,10 @@ export function BossMode({ onExit, onBack, onRules }: Props & { onBack: () => vo
     const way = helpFor(progress, bossById(from.boss), from.level);
     const lost = `${progress[from.boss]?.row ?? STUCK} lost in a row.`;
     const help = !way ? null : 'easier' in way ? {
-      text: `${lost} On ${LEVELS[way.easier].name} it is more of a game, and ${LEVELS[from.level].name} will still be here afterwards.`, label: `Try it on ${LEVELS[way.easier].name}`,
+      text: `${lost} On ${LEVELS[way.easier].name} it is more of a game, and ${LEVELS[from.level].name} can wait.`, label: `Try it on ${LEVELS[way.easier].name}`,
       go: () => makeRoom(() => { store.set(LEVEL_KEY, way.easier); setLevel(way.easier); begin(from.boss, way.easier); }),
     } : {
-      text: `${lost} You may leave ${boss.name} for later: the way goes on, and back, too.`, label: 'Go on to the next boss',
+      text: `${lost} You can leave ${boss.name} for later and come back.`, label: 'Go on to the next boss',
       go: () => { due('by'); setProgress(passBy(from.boss)); meet(null); },
     };
     return (
@@ -425,6 +425,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       disabled={disabled ?? false}
       record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
       fight={{
+        aside: !!boss.mate || game.players.length > 6,
         tags: Object.fromEntries(game.players.flatMap((p) => { const tag = tagOf(boss, p.id); return tag ? [[p.id, tag]] : []; })),
         sheet: battle.blows.length ? <FightSheet boss={boss} rounds={fightHistory(battle, game.history, start)} from={start} max={battle.max.boss} /> : null,
       }}
@@ -438,7 +439,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       {...(makes ? { blow: (
         <BlowStage key={battle.blows.length} blow={road?.blow ?? roundBlow(boss, battle, lastResult)} onLand={() => setLanded(battle.blows.length)} onDone={() => { const n = battle.blows.length; if (last.rose) later(() => setTold(n), RISE_MS); else setTold(n); }}>{road ? road.did : <StoryDeeds boss={boss} battle={battle} result={lastResult} />}</BlowStage>
       ) } : {})}
-      {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: <div className="battle-end">{won && !road && <Stars n={battleStars(battle)} />}{road ? note : <StoryEnd boss={boss} battle={battle} history={game.history} />}</div> } } : {})}
+      {...(over ? { verdict: { won, title: won ? 'Victory!' : 'Defeated', sub: won ? `${boss.name} is beaten${by}` : `${boss.name} wins this time${by}`, note: <div className="battle-end">{won && !road && <Stars n={battleStars(battle)} />}{!road && <StoryEnd boss={boss} battle={battle} history={game.history} />}{note}</div> } } : {})}
       aloud={[now && `${boss.name} loses ${now.toBoss}, you lose ${now.toYou}.`, ...(lastResult && now?.toYou ? whyHurt(boss, lastResult) : []), `Lives: ${boss.name} ${battle.boss} of ${battle.max.boss}, you ${battle.you} of ${battle.max.you}.`].filter(Boolean).join(' ')}
       resultNote={over ? <LastRound result={bidVerdict(lastResult, YOU_ID, true)}>{result}</LastRound> : result}
       {...(road ? { beside: road.beside, ...(road.open ? { open: road.open } : {}), endless: true } : {})}
