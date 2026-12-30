@@ -1,15 +1,17 @@
 // What the C# version takes from the web version as data, so that it is written only once:
 //   node native/tools/share.mjs            the bosses  → Engine/data/bosses.json, who plays them in the other themes → costumes.json
+//                                          the tale of the story, in every theme → tale.json
 //                                          the Road: its five bosses, its levels and the keepsakes → road.json
 //                                          the lessons → Engine/data/lessons.json
 //                                          the examples that play by themselves, and the hand that presses there → Engine/data/showcases.json
 //                                          the words of "How to play" and of the Jester's welcome (words.mjs) → Game/data/guide.json
 import { howToPlay, welcome } from './words.mjs';
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STARS, STEEPER, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
+import { ADVICE, BATTLE_LESSON, BOSSES, EXTREME_COLOURS, FIERCER, HUGE, LAP, LESSONS, MODE_LESSONS, POINTS, ROAD, ROADS, ROAD_BOSSES, ROAD_HANDS, SHOWCASES, STARS, STEEPER, TALE, TRICK_LESSONS, WORTH, WRITTEN, YOURS, answerTo, lessonMove, sameMove, startLesson } from '../../packages/game-engine/src/index.ts';
 import { HAND, MODE_SIGNS } from '../../apps/web/src/art/modesigns.ts';
 import { PALETTE } from '../../apps/web/src/art/data.ts';
 import * as clockwork from '../../apps/web/src/themes/clockwork/bosses.ts';
+import { TALE as CLOCKWORK_TALE } from '../../apps/web/src/themes/clockwork/tale.ts';
 import * as clockworkRoad from '../../apps/web/src/themes/clockwork/roadbosses.ts';
 
 const at = (p) => new URL(p, import.meta.url);
@@ -18,6 +20,8 @@ mkdirSync(at('../Game/data/'), { recursive: true });
 writeFileSync(at('../Engine/data/bosses.json'), JSON.stringify(BOSSES, null, 1) + '\n');
 const costumes = { clockwork: { story: clockwork.STORY, bosses: { ...clockwork.BOSSES, ...clockworkRoad.ROAD_BOSSES } } };
 writeFileSync(at('../Engine/data/costumes.json'), JSON.stringify(costumes, null, 1) + '\n');
+
+writeFileSync(at('../Engine/data/tale.json'), JSON.stringify({ medieval: TALE, clockwork: CLOCKWORK_TALE }, null, 1) + '\n');
 
 /** What fits in a line stays in one, so that a change is easy to see. */
 function lines(v, indent = '') {

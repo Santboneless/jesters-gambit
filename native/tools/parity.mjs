@@ -7,6 +7,7 @@ import { dailyLines } from './daily.mjs';
 import { roadLines } from './road.mjs';
 import { weeklyLines } from './weekly.mjs';
 import { honourLines } from './honours.mjs';
+import { wayLines } from './way.mjs';
 import { sealedLines } from './sealed.mjs';
 import { showLines } from './showcases.mjs';
 
@@ -163,6 +164,8 @@ if (!show) for (const line of roadLines({ describe, hash, moveCode })) console.l
 if (!show) for (const line of weeklyLines({ describe, hash, moveCode })) console.log(line);
 // The achievements, days in a row and the trick that decided a game (D-131, D-130, D-136).
 if (!show) for (const line of honourLines({ hash, moveCode })) console.log(line);
+// How far the story is, and its tale (D-193, D-195).
+if (!show) for (const line of await wayLines({ hash })) console.log(line);
 // Sealed Fate: whole games.
 if (!show) for (const line of sealedLines({ hash })) console.log(line);
 // The examples that play by themselves (D-158): how the table stands after every step of them.
