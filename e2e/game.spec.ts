@@ -2201,7 +2201,7 @@ test('tutorial: in your own round the Jester gives no advice about a trick that 
   const page = await openPage(browser, { reducedMotion: 'reduce' }, 6);
   await page.goto(server.url);
   await page.getByRole('button', { name: 'How to play' }).click();
-  await page.locator('#rules-bidding').getByRole('button', { name: 'Try it' }).click();
+  await page.locator('[data-lesson="yours"]').click();
   await page.locator('.coach-next').click();
   await page.evaluate(() => {
     const all = ((window as unknown as { said: string[] }).said = [] as string[]);

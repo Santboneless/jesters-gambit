@@ -141,6 +141,7 @@ export async function show(page: Page, state: AnyState, { fresh = true, bots = t
     players: state.players.map((p, i) => ({ id: p.id, name: p.name, connected: true, isHost: !i, bot: i && bots ? 'medium' : null, standIn: false, ready: true, nameTaken: false })),
   } };
   const game: ServerMessage = { t: 'game', view: isFate(state) ? getExtremeView(state, you) : getPlayerView(state, you), gameId: 'look', step: String(Math.random()), ...(state.phase === 'roundOver' ? { nextRoundInMs: 6000 } : {}) };
+  await page.waitForFunction(() => '__push' in window); // the page has called its server
   await page.evaluate(async ([fresh, msgs]) => {
     const push = (window as unknown as { __push: (m: readonly unknown[]) => void }).__push;
     if (fresh) {
