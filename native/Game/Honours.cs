@@ -369,7 +369,7 @@ public static class Honours {
         if (!news.Any) return 0;
         float top = y;
         var all = news.Ids.Take(Shown).Select(Achieved.Of).ToArray();
-        void Line(string text, float size, Color c, float high) { if (draw) d.Para(text, cx - w / 2, y + (high - size * 1.2f) / 2, w, size, c, 1.2f, .5f); y += high; }
+        void Line(string text, float size, Color c, float high) { high = Math.Max(high, d.Height(text, size, w, 1.2f) + 4); if (draw) d.Para(text, cx - w / 2, y + (high - d.Height(text, size, w, 1.2f)) / 2, w, size, c, 1.2f, .5f); y += high; }
         if (all.Length > 0) {
             Line(news.Ids.Length > 1 ? "New achievements" : "New achievement", 17, Muted, 22);
             // Beside each other, each as wide as its words need.

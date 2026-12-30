@@ -1185,6 +1185,10 @@ shot b-king-table
 play 2
 wait 900
 shot b-king-round
+key q
+wait 100
+key q
+wait 200
 forget
 # Games against bots go on after the program was closed (KeptGames.cs). Free play with stacked decks, killed in the middle of a trick: back with a controller, to the end, and counted once.
 on Solo

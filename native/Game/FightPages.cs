@@ -17,9 +17,17 @@ public sealed partial class Table {
         string head = mine is { } m ? m.Title : fight!.Won ? road is { Ended: true } ? "The end of the Road!" : "Victory!" : "Defeated";
         string sub = mine is { } q ? q.Sub : $"{fight!.Boss.Name} {(fight.Won ? "is beaten" : "wins this time")}{(fight.Tossed ? ", by the coin" : "")}";
         float w = road is { At.Run.Kit: var bag } && bag.Contains("coin") && bag.Contains("hourglass") ? 890 : 780, room = w - 60; // (room for three buttons side by side)
-        float stars = road is null && over && fight!.Won ? 48 : 0, hit = Did(null, 0, 0, room);
-        float top = 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14, rest = 20 + 94 + 18 + stars + hit + (tutor is { Own: false } ? 0 : 66) + 24;
-        float h = rest + Extras(room, bottom - top - 6 - rest), y = top + Math.Max(6, (bottom - top - h) / 2);
+        float stars = road is null && over && fight!.Won ? 48 : 0;
+        float top = 152, bottom = tutor is null ? d.H - 24 : CoachEnd - 14;
+        // The end of a road has the most to say. Where the window is too low for all of it, the last round says less: it was told on the table.
+        float rest = 0, h = 0;
+        foreach (bool less in (bool[])[false, true]) {
+            tight = less;
+            rest = 20 + 94 + 18 + stars + Did(null, 0, 0, room) + (tutor is { Own: false } ? 0 : 66) + 24;
+            h = rest + Extras(room, bottom - top - 6 - rest);
+            if (h <= bottom - top - 6 || !over) break;
+        }
+        float y = top + Math.Max(6, (bottom - top - h) / 2);
         float pop = app.Calm ? 1 : (float)Math.Clamp((now - ResultsAt) / 220, 0, 1);
         using var _ = d.With(pop);
         Parts.Add(("results", new(d.W / 2 - w / 2, y, w, h)));
@@ -46,6 +54,7 @@ public sealed partial class Table {
         else fight!.Ends(app, (id, label, go, gold) => Press(f, id, label, go, gold ? Desktop.Look.Gold : Desktop.Look.Wood), again);
         f.Draw(b.Cx, y + 10, room);
     }
+    bool tight;
     float Did(Draw? to, float cx, float y, float w) => road is not null ? RoadResult(to, cx, y, w) : StoryResult(to, cx, y, w);
 
     /// <summary>Lines of words in the middle, with a break where one is too long. Returns how high they are; drawn only with a `to`.</summary>

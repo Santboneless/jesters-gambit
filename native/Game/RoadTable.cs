@@ -273,14 +273,14 @@ public sealed partial class Table {
         }
         y += 52;
         void Line(string text, float size, Color c) { if (to is not null) d.Text(text, cx, y + size * .6f, d.Fit(text, w == 0 ? 700 : w, size), c, .5f); y += size * 1.3f; }
-        if (!undone) {
+        if (!undone && !tight) {
             string[] said = [.. first.ToYou > 0 && coin?.After != Afterwards.Nothing ? FightWords.WhyHurt(boss, g.Players, road.At.Rounds[^1].Result) : [],
                 .. FightWords.RulesDid(boss, first.Stomped, fierce, first.Asleep is { } id ? $"{Theme.Say(Road.Of(id).Name)} {boss.Slept}." : "", true) is { } rule ? (string[])[rule] : []];
             if (said.Length > 0) y += Lines(to, string.Join(" ", said), cx, y, w, 18, Muted);
         }
         if (undone) Line("This round never happened.", 20, Crimson); else if (coin is not null) Line(coin.After == Afterwards.Nothing ? "Nothing! The coin is on your side." : "Double. The coin has no heart.", 20, coin.After == Afterwards.Nothing ? Green : Red);
         if (b.LastChance) Line(road.At.Rescue is { } saves ? $"Your life has run out, but {(saves == "feather" ? "the feather" : "a candle")} is left to burn." : $"That would be the end of your road. {(b.MayToss && b.MayUndo ? "Two things are" : "One thing is")} left to try.", 20, Red);
-        y += Gains(to, [.. parts.Select((p, i) => (p, i < did.Length ? "" : $" {own[i - did.Length].What}"))], cx, y, w);
+        if (!tight) y += Gains(to, [.. parts.Select((p, i) => (p, i < did.Length ? "" : $" {own[i - did.Length].What}"))], cx, y, w);
         if (Over) {
             var level = road.At.Run.Level;
             var score = road.At.Score;
@@ -303,7 +303,7 @@ public sealed partial class Table {
             var p = road.At.Points;
             string[] worth = [.. ((string[])[p.Boss > 0 ? $"{p.Boss} for the boss" : "", p.Bids > 0 ? $"{p.Bids} for kept bids" : "", p.Life > 0 ? $"{p.Life} for life left" : "", p.Fast > 0 ? $"{p.Fast} for a quick fight" : "", p.End > 0 ? $"{p.End} for the whole road" : ""]).Where(t => t != "")];
             Line($"This fight: +{Numbers.Big(p.All)} points.{(worth.Length > 1 || p.Times > 1 ? $" {string.Join(", ", worth)}{(p.Times > 1 ? $", all ×{Road.InShort(p.Times)}" : "")}." : "")}", 17, Muted);
-            Line(FightWords.Best(Rounds), 17, Muted);
+            if (!tight) Line(FightWords.Best(Rounds), 17, Muted);
             // What is found behind the end of a road, the first time (D-177).
             if (road.Ended && fight.Won && road.Saved.Opened(road.At.Run.Open) is { } opened) {
                 string[] found = Road.FoundBehind(opened);
