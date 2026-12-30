@@ -155,7 +155,7 @@ export async function show(page: Page, state: AnyState, { fresh = true, bots = t
 
 /** Until the table stands still: the trump card is in its chip, the words of a new round are gone, and nothing has moved for four frames. */
 export async function settle(page: Page): Promise<void> {
-  await page.waitForFunction(() => document.querySelector('.table.game') && !document.querySelector('.herald, .trump-reveal, .dealing, .deal-back'), null, { polling: 'raf', timeout: 20_000 });
+  await page.waitForFunction(() => document.querySelector('.table.game') && !document.querySelector('.herald, .trump-reveal, .trump-spot.waiting, .dealing, .deal-back'), null, { polling: 'raf', timeout: 20_000 });
   await page.evaluate(async () => {
     await document.fonts.ready;
     const where = () => [...document.querySelectorAll('.arena, .topbar > *, .seat, .trick figure, .action-main, .overlay-panel, .hand .cardbtn, .prompt button, .coin-half li')].map((e) => Object.values(e.getBoundingClientRect().toJSON()).join()).join('|');
