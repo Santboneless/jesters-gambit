@@ -109,7 +109,7 @@ public sealed class Story : Page {
         Watch.Offer(App, "story", at + watch, Bottom - 22, Again, label: "Watch a battle", high: 44);
         at += watch + 16;
         // A battle that waits is worth more than how it all works.
-        if (what is null && KeptGames.OfferBattle(App, new(at, Bottom - 48, right - at, 52))) return;
+        if (KeptGames.OfferBattle(App, new(at, Bottom - 48, right - at, 52))) return;
         if (next is null) return;
         Boss[] left = [.. list.Where(way.Passed)];
         var note = "Beat a boss at any difficulty to open the next one." + (left.Length > 0 ? $" You have passed by {(left.Length == 1 ? left[0].Name : $"{left.Length} of them")}. There is one more stop, but only for those who have beaten all {Journey.Stops.Length}."
