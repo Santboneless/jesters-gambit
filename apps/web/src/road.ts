@@ -6,7 +6,7 @@
 // cards, the bots' dice, the coin and what you may choose from, and your moves in the fight that is on. Played again they
 // lead to the same table, so a reload can neither change the cards nor undo anything.
 import {
-  DIFFICULTIES, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
+  DIFFICULTIES, FIFTEEN, HUGE, KEEPSAKE_IDS, ROAD, ROADS, ROAD_FOLK, ROAD_LEVELS, YOU_ID, afterWin, applyAction, asleep, battleBot, battleDuel, battlePlayers, cardsPlayedThisRound, chooseBotMove, createRng, createRoadFight, currentPlayerId, handsMoved,
   getPlayerView, howMany, isBossSide, keepsake, lifeWith, mostOf, nextRoadRound, powerFits, roadBattle, roadBoss, roadBossId, roadOffer, roadPoints, roundSeed, tossCoin, usePower,
 } from '@wizard/game-engine';
 import { biteIn, bossDid } from './fightsum.ts';
@@ -34,6 +34,8 @@ export type Run = Score & {
   level: RoadLevel;
   /** The roads walked to their end before this run began: what was found behind them can be on this one (D-177). */
   open: readonly RoadLevel[];
+  /** How many bosses there were to be met when it began (D-201). Without it: fifteen, before Dax and King Ralf came to the long roads. */
+  folk?: number;
   seed: number;
   /** What you carry, in the order you found it. */
   kit: readonly KeepsakeId[];
@@ -59,7 +61,7 @@ export function better(a: Score, b: Score | null | undefined): boolean {
 }
 
 export function startRun(saved: Saved, now: number, seed: number, level: RoadLevel): Run {
-  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), level, open: walked(saved), seed, bosses: 0, points: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: 0, moves: [], steps: 0 };
+  return { began: Math.max(now, (saved.last?.began ?? 0) + 1), level, open: walked(saved), folk: ROAD_FOLK.length, seed, bosses: 0, points: 0, damage: 0, kit: [], picked: 0, life: lifeWith([]), beads: 0, burnt: 0, moves: [], steps: 0 };
 }
 /** A run is over with this score: it is the last one, and perhaps the best on its road. */
 function ended(saved: Saved, { began, level }: Run, score: Score): Saved {
@@ -93,10 +95,11 @@ export function choose(run: Run, what: KeepsakeId | 'rest'): Run {
   return { ...run, kit, picked: run.picked + 1, life: Math.min(lifeWith(kit, run.bosses), run.life + more) };
 }
 
-const bossIdOf = (run: Run): BossId | undefined => roadBossId(run.seed, run.level, run.bosses);
+export const folkOf = (run: Run): number => run.folk ?? FIFTEEN;
+const bossIdOf = (run: Run): BossId | undefined => roadBossId(run.seed, run.level, run.bosses, folkOf(run));
 export function bossOf(run: Run): Boss | undefined {
   const id = bossIdOf(run);
-  return id && roadBoss(id, run.bosses, run.kit, run.level);
+  return id && roadBoss(id, run.bosses, run.kit, run.level, folkOf(run));
 }
 /** For the statistics and the achievements: the same fight after a reload. */
 export const fightId = (run: Run): string => `road-${run.began}-${run.bosses}`;
@@ -326,7 +329,7 @@ function readRun(v: unknown): Run | null {
   const most = lifeWith(kit, score.bosses);
   const life = whole(r['life']) ? r['life'] : most;
   return {
-    ...score, began: r['began'], level, open: DIFFICULTIES.filter((d) => Array.isArray(r['open']) && r['open'].includes(d)), seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
+    ...score, began: r['began'], level, open: DIFFICULTIES.filter((d) => Array.isArray(r['open']) && r['open'].includes(d)), ...(whole(r['folk']) && r['folk'] > FIFTEEN ? { folk: Math.min(r['folk'], ROAD_FOLK.length) } : {}), seed: r['seed'], kit, picked: whole(r['picked']) ? Math.min(r['picked'], score.bosses + 1) : score.bosses,
     life: Math.min(most, Math.max(1, life)), beads: whole(r['beads']) ? r['beads'] : 0, burnt: Math.min(howMany(kit, 'candle'), whole(r['burnt']) ? r['burnt'] : r['burnt'] === true ? 1 : 0),
     moves: (bad < 0 ? list : list.slice(0, bad)) as Run['moves'], steps: whole(r['steps']) && !old ? r['steps'] : 0,
   };

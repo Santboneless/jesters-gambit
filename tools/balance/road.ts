@@ -12,7 +12,7 @@
 //   node tools/balance/road.ts more [runs] [ids]      the same with as many of it as there can be
 //   node tools/balance/road.ts pairs [runs]           some pairs that should go together
 //   node tools/balance/road.ts bosses [runs]          who ends the most runs, for how often it is met
-import { DIFFICULTIES, Imagined, KEEPSAKES, ROADS, ROAD_LEVELS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, howMany, keepsake, lifeWith, mostOf, roadRound, roadView, roundSeed, scoreForRound } from '@wizard/game-engine';
+import { DIFFICULTIES, Imagined, KEEPSAKES, ROADS, ROAD_LEVELS, YOU_ID, cardsPlayedThisRound, chooseBotMove, createRng, currentPlayerId, getPlayerView, howMany, keepsake, lifeWith, mostOf, roadRound, roadView, roundSeed, scoreForRound, tricksInRound } from '@wizard/game-engine';
 import type { BossId, BotLevel, KeepsakeId, Persona, PlayerView, RoadLevel, Suit } from '@wizard/game-engine';
 import { NOTHING, battleOf, bossOf, canUse, choose, choosing, lengthOf, nextStep, offerOf, openFight, sleeping, startRun, withFight, yourMove } from '../../apps/web/src/road.ts';
 import type { Fight, RoadMove, Run } from '../../apps/web/src/road.ts';
@@ -31,10 +31,12 @@ function extra(f: Fight): NonNullable<Persona['extra']> {
   const b = battleOf(f);
   const bossBid = f.game.bids['boss'] ?? -1;
   const awake = f.run.kit.filter((k) => k !== sleeping(f));
+  // Two against two your points count by halves, and what a keepsake adds is whole: twice as much in points.
+  const part = bossOf(f.run)!.mate ? 1 / 2 : 1;
   return (bid, won) => {
-    const yours = scoreForRound(bid, won);
-    const o = roadRound(awake, { bid, won, bossBid, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: f.game.players.reduce((n, p) => n + (p.id === YOU_ID ? bid : (f.game.bids[p.id] ?? 0)), 0) === f.game.hands[YOU_ID]!.length + f.game.completedTricks.length, yours, doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: b.you, max: b.max.you, bossMax: b.max.boss, beads: b.beads, past: f.rounds.length, missed: f.rounds.length, beaten: f.run.bosses });
-    return o.hit - o.hurt + o.heal - yours;
+    const yours = scoreForRound(bid, won) * part;
+    const o = roadRound(awake, { bid, won, bossBid, bossMissed: false, others: 0, small: 0, jesters: 0, sorcerers: 0, first: false, last: false, crown: false, even: f.game.players.reduce((n, p) => n + (p.id === YOU_ID ? bid : (f.game.bids[p.id] ?? 0)), 0) === tricksInRound(f.game.config, f.game.round), yours, part, doubled: false, gain: 0, loss: 0, stomp: 0, factor: 1, life: b.you, max: b.max.you, bossMax: b.max.boss, beads: b.beads, past: f.rounds.length, missed: f.rounds.length, beaten: f.run.bosses });
+    return (o.hit - o.hurt + o.heal - yours) / part;
   };
 }
 
@@ -42,8 +44,8 @@ function extra(f: Fight): NonNullable<Persona['extra']> {
 function worthOfBids(view: PlayerView, rng: () => number, bid?: number): number[] {
   const world = new Imagined(view, [], rng);
   const at = (b: number): number => {
-    if (b < 0 || b > view.handSize) return -Infinity;
-    const bids = view.players.map((p, s) => (s === world.me ? b : (p.bid ?? Math.round(view.handSize / view.players.length))));
+    if (b < 0 || b > view.tricks) return -Infinity;
+    const bids = view.players.map((p, s) => (s === world.me ? b : (p.bid ?? Math.round(view.tricks / view.players.length))));
     let sum = 0;
     for (let i = 0; i < 60; i++) {
       world.deal();
@@ -51,7 +53,7 @@ function worthOfBids(view: PlayerView, rng: () => number, bid?: number): number[
     }
     return sum / 60;
   };
-  const all = Array.from({ length: view.handSize + 1 }, (_, b) => (bid === undefined || Math.abs(b - bid) <= 1 ? at(b) : -Infinity));
+  const all = Array.from({ length: view.tricks + 1 }, (_, b) => (bid === undefined || Math.abs(b - bid) <= 1 ? at(b) : -Infinity));
   const mid = bid ?? all.indexOf(Math.max(...all));
   return [all[mid - 1] ?? -Infinity, all[mid]!, all[mid + 1] ?? -Infinity];
 }

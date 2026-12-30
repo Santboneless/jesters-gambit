@@ -43,8 +43,10 @@ export function OwnDeeds({ own, boss }: { own: readonly BossDid[]; boss: Boss })
 /** What came to your own points: half of your partner's, and what the boss did itself. In the order of `roundBlow`. */
 export function StoryDeeds({ boss, battle, result }: { boss: Boss; battle: Battle; result: RoundResult }) {
   const { mate, own } = roundBlow(boss, battle, result);
-  return <>{mate > 0 && <li key="mate" className="own"><b className="pos">+{big(mate)}</b> half of {boss.mate}'s</li>}<OwnDeeds own={own} boss={boss} /></>;
+  return <><MateDeed boss={boss} hit={mate} /><OwnDeeds own={own} boss={boss} /></>;
 }
+/** Two against two: what your partner's points hit for. */
+export const MateDeed = ({ boss, hit }: { boss: Boss; hit: number | undefined }) => (hit ? <li className="own"><b className="pos">+{big(hit)}</b> half of {boss.mate}'s</li> : null);
 
 /** After a round of the story. */
 export function StoryRound({ boss, battle, history }: { boss: Boss; battle: Battle; history: readonly RoundResult[] }) {

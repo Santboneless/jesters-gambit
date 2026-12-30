@@ -34,8 +34,8 @@ function play(f: Fight, well = true): Fight {
   }
   const v = roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied);
   if (!well && v.phase === 'bidding') {
-    const all = yourMove(f, { type: 'bid', bid: v.handSize });
-    return all.ok ? all.fight : go({ type: 'bid', bid: v.handSize - 1 });
+    const all = yourMove(f, { type: 'bid', bid: v.tricks });
+    return all.ok ? all.fight : go({ type: 'bid', bid: v.tricks - 1 });
   }
   if (!well && v.phase === 'playing') return go({ type: 'play', cardId: v.legalCardIds[0]! });
   return go(chooseBotMove(v, 'medium', { rng, seen: cardsPlayedThisRound(f.game) })!);
@@ -139,10 +139,11 @@ describe('the run', () => {
   });
   test('with everything in the bag, against every boss: a reload at any moment changes neither cards, bots, coin nor powers', () => {
     const used = new Set<KeepsakeId>();
-    for (let bosses = 0; bosses < 15; bosses++) {
+    for (let n = 0; n < 20; n++) {
+      const bosses = n % 15;
       // Every other time without what keeps the blows away, and without what ends a fight at once: there is nothing to toss the coin for then.
-      const bag = everything(40 + bosses, bosses, 'challenge');
-      const all = tables(bosses % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady', 'jar', 'shell', 'pack', 'boots', 'thumb', 'worm'].includes(id)) } : bag);
+      const bag = everything(40 + n, bosses, 'challenge');
+      const all = tables(n % 2 ? { ...bag, kit: bag.kit.filter((id) => !['umbrella', 'coat', 'bridge', 'net', 'steady', 'jar', 'shell', 'pack', 'boots', 'thumb', 'worm'].includes(id)) } : bag);
       for (const f of all) for (const u of f.used) used.add(u.id);
       if (all.some((f) => f.rounds.some((r) => r.coin))) used.add('coin');
       for (let i = 0; i < all.length - 1; i += 5) {

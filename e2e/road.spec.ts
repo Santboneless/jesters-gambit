@@ -54,8 +54,8 @@ function choice(f: Fight, well: boolean): ClassicClientAction {
     return move.type === 'bid' ? { type: 'bid', bid: move.bid } : move; // no side bets: they take more than one click
   }
   if (v.phase !== 'bidding') return { type: 'play', cardId: v.legalCardIds[0]! };
-  const all: ClassicClientAction = { type: 'bid', bid: v.handSize };
-  return yourMove(f, all).ok ? all : { type: 'bid', bid: v.handSize - 1 };
+  const all: ClassicClientAction = { type: 'bid', bid: v.tricks };
+  return yourMove(f, all).ok ? all : { type: 'bid', bid: v.tricks - 1 };
 }
 /** The fight played to the end, or until `stop`; `before`: as it stood before your last move. */
 function playOut(run: Run, well: boolean, stop: (f: Fight) => boolean = () => false): { end: Fight; before: Fight } {
