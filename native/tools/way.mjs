@@ -33,10 +33,10 @@ export async function wayLines({ hash }) {
     const kind = i % 4;
     const saved = {};
     if (kind === 1) for (const id of old.slice(0, any(10))) saved[id] = rng() < 0.25 ? { stars: any(3), losses: any(5) } : { stars: Object.fromEntries(DIFFICULTIES.filter(() => rng() < 0.6).map((d) => [d, any(4)])), losses: any(5) };
-    if (kind > 1) for (const id of ids.slice(0, any(18))) saved[id] = { stars: Object.fromEntries(DIFFICULTIES.map((d) => [d, any(3)])), losses: any(9), row: any(8), tried: DIFFICULTIES.filter(() => rng() < 0.3), ...(rng() < 0.15 ? { passed: true } : {}), ...(rng() < 0.05 ? { open: true } : {}) };
+    if (kind > 1) for (const id of ids.slice(0, any(18))) saved[id] = { stars: Object.fromEntries(DIFFICULTIES.map((d) => [d, any(3)])), losses: any(9), row: any(8), tried: DIFFICULTIES.filter(() => rng() < 0.3), ...(rng() < 0.15 ? { passed: true } : {}), ...(rng() < 0.05 ? { before: one(['beaten', 'lost']) } : {}) };
     if (kind === 3) {
       saved.vampire = { stars: { hard: 1 }, mood: 'dark' };
-      for (let k = 0; k < 4; k++) { const b = saved[one(ids)]; if (b) b[one(['stars', 'losses', 'row', 'tried', 'passed', 'open', 'mood'])] = one(junk); }
+      for (let k = 0; k < 4; k++) { const b = saved[one(ids)]; if (b) b[one(['stars', 'losses', 'row', 'tried', 'passed', 'before', 'mood'])] = one(junk); }
       if (rng() < 0.1) saved[one(ids)] = one(junk);
     }
     const [raw, tale] = [i === 3 ? '{' : i === 7 ? '[]' : i === 11 ? 'null' : i ? JSON.stringify(saved) : null, one([null, null, '{"told":["begin"],"due":[]}', '{"told":["begin","by",7],"due":["dragon"],"voice":1}', '{"told":5}', '['])];

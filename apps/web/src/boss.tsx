@@ -228,7 +228,7 @@ function battleTips(boss: Boss, level: Difficulty): RuleTip[] {
       `Points you score hurt ${boss.name}; points you lose hurt you. It works the same the other way round.`,
       `Whoever runs out of life first loses. After ${boss.rounds} rounds the one with the greater share of life left wins.`,
       'If you both fall in the same round, or are exactly even at the end, it is a draw: the coin decides between the two of you.',
-      ...(boss.ganged && !boss.heads.length ? ['Challenge: the other two players help the boss and play against you.'] : []),
+      ...(boss.ganged && !boss.heads.length ? ['Challenge: the others at the table help the boss and play against you.'] : []),
     ] },
     ...boss.twists.filter((t) => !t.modifier).map((t) => ({ title: `Boss rule: ${inLook(t.title)}`, points: [t.text] })),
   ];
@@ -274,10 +274,10 @@ export function Meet({ boss, arriving, said, place, tale, level = 'medium', onLe
         <h1>{boss.name} <span className="boss-title">{boss.title}</span></h1>
         {news && <p className="meet-tale"><Spoken key={arriving ? 'soon' : 'now'} wait={arriving ? 1e9 : 200} text={news} /></p>}
         <p className="boss-quote">{line}</p>
-        <p><b>How {boss.heads.length ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
+        <p><b>How {boss.heads.length && !boss.mate ? 'it plays' : `${boss.name} plays`}</b>{boss.strategy}</p>
         {boss.twists.map((t) => <p key={t.title}><b>Boss rule: {inLook(t.title)}</b>{inLook(t.text)}</p>)}
         <p><b>Life</b>{run?.life ?? <>You {boss.life.you}, {boss.name} {boss.life.boss}. Whoever runs out first loses; after {boss.rounds} rounds the healthier one wins. A draw is settled with the coin.</>}</p>
-        <p className="muted small">{boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.join(' and ')}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
+        <p className="muted small">{boss.mate ? `At the table: ${boss.mate} with you, ${others.join(', ')} with ${boss.name}.` : boss.heads.length ? `At the table: ${[boss.name, ...others].join(', ')}.` : `Also at the table: ${others.slice(0, -1).join(', ')} and ${others.at(-1)}. ${boss.ganged ? 'They help the boss.' : 'They only play cards.'}`}</p>
         {onLevel && <LevelPicker level={level} onChange={onLevel} />}
         <div className="row setup-actions">
           {waits && <button className="primary" ref={fightRef} onClick={waits.go}>{waits.label}</button>}

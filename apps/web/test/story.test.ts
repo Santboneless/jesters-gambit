@@ -132,9 +132,9 @@ describe('help after five lost battles in a row', () => {
   });
   test('junk in the new fields is nothing', () => {
     for (const junk of [null, 'x', -4, {}, [1, null], 1e99]) {
-      save({ goblin: { stars: { easy: 1 }, losses: 2, row: junk, tried: junk, passed: junk, open: junk } });
+      save({ goblin: { stars: { easy: 1 }, losses: 2, row: junk, tried: junk, passed: junk, before: junk } });
       const r = loadProgress().goblin!;
-      assert.ok(Number.isInteger(r.row) && r.row >= 0 && r.tried.every((d) => DIFFICULTIES.includes(d)) && !r.passed && !r.open, JSON.stringify(junk));
+      assert.ok(Number.isInteger(r.row) && r.row >= 0 && r.tried.every((d) => DIFFICULTIES.includes(d)) && !r.passed && !r.before, JSON.stringify(junk));
     }
   });
 });
