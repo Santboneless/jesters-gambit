@@ -33,7 +33,7 @@ public sealed class Entrance : Cover {
         app.Lay(new Entrance(app, boss, from, known));
         if (!known) app.Save[MetKey] = string.Join(' ', met.Append(boss.Id));
     }
-    /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of the nine.</summary>
+    /// <summary>The next boss of the Road, as the run stands: it enters like one of the story; the last one comes out of the cards of all the others.</summary>
     public static void Choose(App app, Run run) {
         var boss = run.Boss!;
         if (!Wanted(app)) { if (boss.Secret) app.Save[Summon.SeenKey] = "1"; app.Go(new Meet(app, run)); return; }

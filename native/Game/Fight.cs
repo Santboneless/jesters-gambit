@@ -232,10 +232,22 @@ public sealed class Fight {
     }
     /// <summary>The buttons when it is over.</summary>
     public void Ends(App app, Action<string, string, Action, bool> press, Action again) {
-        var next = Story.After(app.Save, Boss);
-        if (Won && next is not null) press("next", next.Secret ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
-        press("again", Won ? "Fight again" : "Try again", again, !Won || next is null);
-        if (!Won && next is not null) press("next", "Next boss", () => Entrance.Choose(app, next), false);
-        press("list", "All bosses", () => app.Go(new Story(app)), false);
+        var next = Won ? app.Save.Way.Next(Boss.Id) : null;
+        // The first win: what comes of it is told on the way, and there it goes on.
+        bool tale = Won && app.Save.Tale.Now == Boss.Id;
+        if (tale) press("next", "Go on", () => app.Go(new Story(app)), true);
+        else if (next is not null && next.Id != Boss.Id) press("next", next.Secret && app.Save[Summon.SeenKey] is null ? "Who is there?" : "Next boss", () => Entrance.Choose(app, next), true);
+        else next = null;
+        press("again", Won ? "Fight again" : "Try again", again, !tale && next is null);
+        if (Way is Help.Easier easier) press("help", $"Try it on {easier.At}", () => { app.Save.Level = easier.At; Meet.Fight(app, Bosses.ById(Boss.Id)); }, false);
+        if (Way is Help.On) press("help", "Go on to the next boss", () => { app.Save.PassBy(Boss.Id); app.Go(new Story(app)); }, false);
+        if (!tale) press("list", "All bosses", () => app.Go(new Story(app)), false);
     }
+    /// <summary>After too many lost battles in a row (D-195): one calm way out beside the usual buttons.</summary>
+    Help? Way => Over && !Won && road is null && coach is null ? app.Save.Way.HelpFor(Boss.Id, Level) : null;
+    /// <summary>And a sentence with the results.</summary>
+    public string? Advice => Way switch {
+        Help.Easier e => $"{app.Save.Story[Boss.Id].Row} lost in a row. On {e.At} it is more of a game, and {Level} will still be here afterwards.",
+        Help.On => $"{app.Save.Story[Boss.Id].Row} lost in a row. You may leave {Boss.Name} for later: the way goes on, and back, too.", _ => null,
+    };
 }
