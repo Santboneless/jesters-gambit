@@ -14,16 +14,17 @@ static class HonoursTests {
     static readonly Past nobody = new(new Stats(), new Dictionary<string, IReadOnlyDictionary<Difficulty, int>>(), new(0, 0), []);
     public static readonly (string Name, Action Run)[] All = [
         ("achievements: their list, and what they earn", () => {
-            That(Achieved.All.Length >= 33 && Achieved.All.Select(a => a.Id).Distinct().Count() == Achieved.All.Length, $"{Achieved.All.Length} of them");
+            That(Achieved.All.Length >= 55 && Achieved.All.Select(a => a.Id).Distinct().Count() == Achieved.All.Length, $"{Achieved.All.Length} of them");
             foreach (var c in Achieved.Covers) That(c.Achievement is { } a ? Achieved.All.Any(x => x.Id == a) : Bosses.All.Any(b => b.Id == c.Boss), c.Id);
             That(Achieved.CoversFor(["win"], ["dragon"]).Select(c => c.Id).SequenceEqual(["crown", "scales"]), "the crown and the dragon's back");
+            That(Achieved.CoversFor(["daily", "week", "friends"], []).Select(c => c.Id).SequenceEqual(["days", "night"]), "what the old ones had opened stays open (D-196)");
         }),
         ("achievements: no text makes them fail", () => {
             foreach (var bad in (string[])["{\"have\":{\"\\ud800\":\"a\",\"win\":\"\\ud800\",\"start\":\"b\"},\"modes\":[\"\\ud800\",\"wild\"]}", "\ud800", new string('[', 5000), "{\"have\":{\"a\":" + new string('[', 60) + new string(']', 60) + "}}", "\0", "{\"have\":" + new string('9', 5000) + "}"]) {
                 var a = Achieved.Read(bad);
                 That(Achieved.Read(a.Text()).Text() == a.Text() && a.CatchUp(nobody).Text() == a.Text(), bad[..Math.Min(40, bad.Length)]);
             }
-            That(Achieved.Read("{\"have\":{\"\\ud800\":\"a\",\"start\":\"b\"},\"modes\":[\"\\ud800\",\"wild\"]}").Text() == "{\"have\":{\"start\":\"b\"},\"modes\":[\"wild\"]}", "the rest is kept");
+            That(Achieved.Read("{\"have\":{\"\\ud800\":\"a\",\"start\":\"b\"},\"modes\":[\"\\ud800\",\"wild\"]}").Text() == "{\"have\":{\"start\":\"b\"},\"modes\":[\"wild\"],\"found\":[]}", "the rest is kept");
             foreach (var bad in (string[])["{\"\\ud800\":2,\"2026-12-24\":2}", "\ud800", new string('{', 5000)]) That(PlayedDays.Read(bad).Text() is "{}" or "{\"2026-12-24\":2}", bad[..Math.Min(40, bad.Length)]);
         }),
     ];
@@ -31,7 +32,10 @@ static class HonoursTests {
     static Past PastOf(JsonElement e) => new(Stats.Read(e.GetProperty("stats").GetString()),
         e.GetProperty("story").EnumerateObject().ToDictionary(b => b.Name, b => (IReadOnlyDictionary<Difficulty, int>)b.Value.GetProperty("stars").EnumerateObject().ToDictionary(s => Enum.Parse<Difficulty>(s.Name, true), s => s.Value.GetInt32())),
         StreakOf(e.GetProperty("streak")), [.. e.GetProperty("days").EnumerateArray().Select(d => new DailyResult(0, d.GetProperty("hits").GetInt32(), d.GetProperty("rounds").GetInt32()))],
-        e.GetProperty("run").GetInt32(), [.. Words(e.GetProperty("walked")).Select(w => Enum.Parse<RoadLevel>(w, true))]);
+        e.GetProperty("run").GetInt32(), [.. Words(e.GetProperty("walked")).Select(w => Enum.Parse<RoadLevel>(w, true))]) {
+            Losses = e.GetProperty("story").EnumerateObject().ToDictionary(b => b.Name, b => b.Value.GetProperty("losses").GetInt32()),
+            Best = e.GetProperty("best").EnumerateObject().ToDictionary(b => Enum.Parse<RoadLevel>(b.Name, true), b => (b.Value.GetProperty("bosses").GetInt32(), b.Value.GetProperty("points").GetInt64())),
+        };
     static Streak StreakOf(JsonElement e) => new(e.GetProperty("now").GetInt32(), e.GetProperty("best").GetInt32());
     static string Everything(Achieved a, Past past) => $"{a.Text()}|{string.Join(';', Achieved.All.Select(x => a.WayTo(x.Id, past) is { } w ? $"{w.Done}/{w.Of}{string.Join(',', w.Left ?? [])}" : ""))}";
 
@@ -103,15 +107,15 @@ static class HonoursTests {
         int? run = e.GetProperty("run") is { ValueKind: JsonValueKind.Number } r ? r.GetInt32() : null;
         var (past, a, id, memory) = (PastOf(e.GetProperty("past")), Achieved.Read(e.GetProperty("have").GetString()), $"g{Int("g")}", new Memory());
         var w = e.GetProperty("steps").GetString()!.Split(' ');
-        bool drawn = false, daily = e.GetProperty("daily").GetBoolean();
+        bool drawn = false;
         for (int step = 0, at = 0; ; step++) {
             var battle = boss is null ? null : new Battle(boss, g.Players, g.History, drawn ? g.Duel?.Winner : null);
             bool over = battle is null ? g.Phase == Phase.GameOver : battle.Won is not null;
             var v = new View(g, me);
             int? stars = battle is not null && over ? battle.Stars : null;
             var seen = new TableSeen(id, against, v) {
-                Bots = bots, BotRounds = botRounds, Daily = daily, Streak = daily && over ? StreakOf(e.GetProperty("days")) : null, Weekly = e.GetProperty("weekly").GetBoolean(),
-                Battle = battle is null ? null : new(boss!.Id, (Difficulty)Int("level"), stars, run is { } beaten ? (beaten + (stars > 0 ? 1 : 0), battle.YourLife) : null),
+                Bots = bots, BotRounds = botRounds,
+                Battle = battle is null ? null : new(boss!.Id, (Difficulty)Int("level"), stars, run is { } beaten ? new(beaten + (stars > 0 ? 1 : 0), battle.YourLife) : null, battle),
             };
             a = a.Witness(seen, past);
             if (!ReferenceEquals(a.Witness(seen, past), a)) { bad($"step {step}: looking twice adds something"); return; }

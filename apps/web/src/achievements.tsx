@@ -1,16 +1,14 @@
 // The achievements on the screen (D-131): what a game brought, with its results. The list of all of them is a page of its own
 // (achievementspage.tsx). What they are and when you get one: achievements.ts in the engine; where they are kept: achieved.ts.
 import { useLayoutEffect, useRef, useState } from 'react';
-import { ACHIEVEMENTS, achieved, gameOf, isHidden, wayTo, witness } from '@wizard/game-engine';
-import type { Achievement, AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wizard/game-engine';
+import { HONOURS, achieved, gameOf, witness } from '@wizard/game-engine';
+import type { AchievementId, BossId, ExtremeView, PlayerView, Seen } from '@wizard/game-engine';
 import { loadAchieved, past, tell, untold, update } from './achieved.ts';
-import { Sprite, mix } from './art/Pixel.tsx';
-import { PALETTE } from './art/data.ts';
-import type { Grid } from './art/data.ts';
+import { Sprite } from './art/Pixel.tsx';
 import { SIGNS } from './art/signs.ts';
-import { say } from './art/theme.ts';
-import { beatenBosses, coversFor } from './coverlist.ts';
+import { KIND_NAME, beatenBosses, coversFor } from './coverlist.ts';
 import type { Cover } from './coverlist.ts';
+import { howOf } from './honourwords.ts';
 import { loadProgress } from './story.ts';
 import './achievements.css';
 
@@ -36,16 +34,18 @@ export function useAchievements(record: GameRecord | null | undefined, view: Pla
     const now = record ? update((a) => witness(a, { ...record, view }, past())) : null;
     if (record && before.current?.id !== record.id) before.current = { id: record.id, bosses: beatenBosses(loadProgress()) };
     if (!now || !record || !over) return setNews(NONE);
-    const ids = achieved(now, gameOf({ id: record.id, view }));
+    const game = gameOf({ id: record.id, view });
+    const ids = achieved(now, game);
     if (ids.length) tell(ids);
     const boss = record.battle?.stars && !record.battle.run && !before.current!.bosses.has(record.battle.boss) ? [record.battle.boss] : [];
-    setNews({ ids, covers: coversFor(new Set(ids), new Set(boss)) });
-  }, [record?.id, view.you, view.phase, view.round, trick, view.history.length, record?.botRounds?.length, record?.battle?.stars, record?.daily?.streak?.now]); // eslint-disable-line react-hooks/exhaustive-deps
+    // Two ways can lead to the same one (D-196): it is new only once.
+    const had = coversFor(new Set(Object.keys(now.have).filter((id) => now.have[id] !== game)), before.current!.bosses);
+    setNews({ ids, covers: coversFor(new Set(ids), new Set(boss)).filter((c) => !had.includes(c)) });
+  }, [record?.id, view.you, view.phase, view.round, trick, view.history.length, record?.botRounds?.length, record?.battle?.stars]); // eslint-disable-line react-hooks/exhaustive-deps
   return news;
 }
 
-const all: readonly Achievement[] = ACHIEVEMENTS;
-const byId = (id: AchievementId) => all.find((x) => x.id === id)!;
+const byId = (id: AchievementId) => HONOURS.find((x) => x.id === id)!;
 /** Room for this many beside the results; the rest is on the page of the achievements. */
 const SHOWN = 3;
 /** After a game, with its results: quiet, and only if there is something new. */
@@ -58,11 +58,11 @@ export function NewAchievements({ ids, covers }: News) {
       {ids.length > 0 && <h3>{title}</h3>}
       {ids.length > 0 && <ul>
         {ids.slice(0, SHOWN).map(byId).map((x) => (
-          <li key={x.id}><Sprite rows={SIGNS[x.id]} className="sign" /><span><b>{x.name}</b><span className="sr-only">. </span><small>{say(x.how)}</small></span></li>
+          <li key={x.id}><Sprite rows={SIGNS[x.id]} className="sign" /><span><b>{x.name}</b><span className="sr-only">. </span><small>{howOf(x)}</small></span></li>
         ))}
       </ul>}
       {more > 0 && <p className="muted small">and {more} more, on the page <i>Achievements</i></p>}
-      {covers.length > 0 && <p className="small new-covers">New in <i>Settings</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{c.kind === 'back' ? 'card back' : 'tablecloth'} <b>“{c.name}”</b></span>)}</p>}
+      {covers.length > 0 && <p className="small new-covers">New in <i>Settings</i>: {covers.map((c, i) => <span key={c.id}>{i > 0 && ', '}{KIND_NAME[c.kind]} <b>“{c.name}”</b></span>)}</p>}
     </section>
   );
 }

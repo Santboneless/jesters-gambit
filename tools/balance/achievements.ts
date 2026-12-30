@@ -1,20 +1,21 @@
 // The achievements (D-131): which come by accident, which hardly ever? Bots of every strength play every mode to the end, and
 // what they see goes through the code that awards them (`witness`), after every trick, round and game, as on the screen.
-// Each game stands alone here (nothing was saved before it), so `week`, `nine` and `modes` never come, `friends` and `rival` need people,
-// and `row` has a column of its own: how many games one player needs for ten in a row.
+// Each game stands alone here (nothing was saved before it), so what takes several games (`modes`, `nine`, `sixteen`, `gold`,
+// `hardway`, `revenge`, `found`) never comes: for those there is `node tools/balance/longway.ts`. `row` has a column of its own: how
+// many games one player needs for ten in a row. OPEN=1: on the Road everything can be found that waits behind the four (D-177).
 //
 //   node tools/balance/achievements.ts [games=200] [mode, as a pattern] [level,level] [workers=4]
 //
 // The numbers: games in 1000 that bring it (a whole run on the Road). Against bots of medium strength, unless the name of the mode says otherwise.
 import { Worker, isMainThread, parentPort } from 'node:worker_threads';
 import {
-  ACHIEVEMENTS, BOSSES, DIFFICULTIES, YOU_ID, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, cardsPlayedThisRound, chooseBotMove,
+  ACHIEVEMENTS, BOSSES, DIFFICULTIES, ROAD_LEVELS, YOU_ID, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battlePlayers, battleStars, battleState, bossAt, cardsPlayedThisRound, chooseBotMove,
   chooseExtremeBotMove, createBattle, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, getExtremeView, getPlayerView, nextBattleRound,
   countGame, noStats, nothingYet, roadView, roundSeed, witness,
 } from '@wizard/game-engine';
-import type { AchievementId, BotLevel, ConfigOptions, GameState, Past, PlayerView, Seen, Stats } from '@wizard/game-engine';
+import type { AchievementId, BotLevel, ConfigOptions, GameState, Past, PlayerView, RoadLevel, Seen, Stats } from '@wizard/game-engine';
 import { YOU, daysBefore, newDaily, nextStep, yourMove } from '../../apps/web/src/daily.ts';
-import { battleOf, bossOf, fightId } from '../../apps/web/src/road.ts';
+import { battleOf, bossOf, fightId, runSeen } from '../../apps/web/src/road.ts';
 import { newWeekly } from '../../apps/web/src/weekly.ts';
 import { play as walk } from './road.ts';
 
@@ -68,7 +69,7 @@ const deal = (kind: 'daily' | 'weekly'): Mode => ({
     let d = kind === 'daily' ? newDaily(daysBefore('2060-01-05', seed), 'You') : newWeekly(daysBefore('2060-01-05', 7 * seed), 'You');
     for (;;) {
       const over = d.game.phase === 'gameOver';
-      look({ against: 'bots', view: getPlayerView(d.game, YOU), ...(kind === 'daily' ? { daily: { streak: over ? { now: 1, best: 1 } : null } } : { weekly: true }) });
+      look({ against: 'bots', view: getPlayerView(d.game, YOU) });
       if (over) return;
       const next = nextStep(d);
       if (next) { d = next; continue; }
@@ -92,7 +93,7 @@ const story = (at: (typeof DIFFICULTIES)[number]): Mode[] => BOSSES.map((b) => (
       let now = battleState(boss, s.history, drawn ? (s.duel?.winner ?? null) : null);
       if (now.draw && !drawn) { drawn = true; s = battleDuel(s); now = battleState(boss, s.history, null); }
       const over = now.winner !== null;
-      look({ against: 'bosses', view: shown(getPlayerView(s, YOU_ID), over, drawn), battle: { boss: b.id, level: at, stars: over ? battleStars(now) : null } });
+      look({ against: 'bosses', view: shown(getPlayerView(s, YOU_ID), over, drawn), battle: { boss: b.id, level: at, stars: over ? battleStars(now) : null, fight: now } });
       if (over) return;
       const id = currentPlayerId(s);
       const who = id && id !== YOU_ID ? battleBot(boss, id) : { level, persona: {} };
@@ -103,14 +104,14 @@ const story = (at: (typeof DIFFICULTIES)[number]): Mode[] => BOSSES.map((b) => (
   },
 }));
 
-const road = (at: (typeof DIFFICULTIES)[number]): Mode => ({
+const road = (at: RoadLevel): Mode => ({
   name: `Road, ${at}`, play(seed, level, look) {
-    walk({ player: { level, knows: level !== 'easy', wise: level !== 'easy' }, road: at }, seed, (f) => {
+    walk({ player: { level, knows: level !== 'easy', wise: level !== 'easy' }, road: at, open: !!process.env['OPEN'] }, seed, (f) => {
       const b = battleOf(f);
       const over = b.winner !== null;
       look({
         against: 'bosses', view: shown(roadView(getPlayerView(f.game, YOU_ID), f.game, f.run.kit, f.spied), over, f.drawn),
-        battle: { boss: bossOf(f.run)!.id, level: at, stars: over ? battleStars(b) : null, run: { beaten: f.run.bosses + (b.winner === 'you' ? 1 : 0), life: b.you } }, ...{ fight: fightId(f.run) },
+        battle: { boss: bossOf(f.run)!.id, level: at === 'endless' ? 'challenge' : at, stars: over ? battleStars(b) : null, fight: b, run: runSeen(f) }, ...{ fight: fightId(f.run) },
       });
     });
   },
@@ -124,9 +125,9 @@ export const MODES: readonly Mode[] = [
   free('must follow', 4, { mayTrumpInsteadOfFollowing: false }), free('no colour after a Sorcerer', 4, { colourAfterWizardLead: false }),
   free('six colours', 4, { extraSuits: ['white', 'black'] }), free('small deck', 4, { cardsPerColour: 8 }), free('big deck', 4, { cardsPerColour: 20 }),
   free('half-blind', 4, { modifiers: { halfBlind: true } }), free('side bets', 4, { modifiers: { sideBets: true } }), free('sword', 4, { modifiers: { doubleEdge: true } }),
-  free('sword, once', 4, { modifiers: { doubleEdge: true, doubleEdgeOnce: true } }), free('chaos', 4, { modifiers: { chaos: true } }), free('wheel', 4, { modifiers: { wild: true } }),
+  free('sword, once', 4, { modifiers: { doubleEdge: true, doubleEdgeOnce: true } }), free('chaos', 4, { modifiers: { chaos: true } }), free('wheel', 4, { modifiers: { wild: true } }), free('three modes', 4, { modifiers: { sideBets: true, doubleEdge: true, wild: true } }), free('stacked', 4, { modifiers: { stacked: true } }),
   free('teams, 4', 4, { modifiers: { teams: true } }), free('teams, 6', 6, { modifiers: { teams: true } }),
-  ...[3, 4, 5].map(sealed), deal('daily'), deal('weekly'), ...DIFFICULTIES.flatMap(story), ...DIFFICULTIES.map(road),
+  ...[3, 4, 5].map(sealed), deal('daily'), deal('weekly'), ...DIFFICULTIES.flatMap(story), ...ROAD_LEVELS.map(road),
 ];
 
 const past = (stats: Stats = noStats()): Past => ({ stats, story: {}, streak: { now: 0, best: 0 }, days: [] });
@@ -175,6 +176,14 @@ if (!isMainThread) {
     w.on('message', (row: Row) => { done.set(job!.join(), row); process.stderr.write(`${done.size}/${jobs.length} ${MODES[job![0]]!.name}, ${job![1]}\n`); job = give(); });
   })));
   const ids = ACHIEVEMENTS.map((a) => a.id);
+  // With so many of them a list is easier to read than a table: LIST=1 shows, for every one, where it comes how often.
+  if (process.env['LIST']) {
+    for (const id of ids) {
+      const where = jobs.map(([i, level]) => [`${MODES[i]!.name}${levels.length > 1 ? ` (${level})` : ''}`, Math.round((1000 * (done.get(`${i},${level}`)!.got[id] ?? 0)) / games)] as const).filter(([, n]) => n).sort((a, b) => b[1] - a[1]);
+      console.log(`${id}: ${where.slice(0, 8).map(([name, n]) => `${name} ${n}`).join(', ') || '-'}`);
+    }
+    process.exit(0);
+  }
   console.log(`| Mode | you | ${ids.join(' | ')} | games to ten in a row |\n|${'---|'.repeat(ids.length + 3)}`);
   for (const [i, level] of jobs) {
     const { got, career } = done.get(`${i},${level}`)!;

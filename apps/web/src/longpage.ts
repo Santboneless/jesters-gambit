@@ -10,8 +10,8 @@ function scroll(way: 1 | -1): void | false {
   window.scrollBy(0, way * 90);
 }
 
-/** It opens at its top, and Escape leads back. */
-export function useLongPage(onBack: () => void): void {
+/** It opens at its top, and Escape leads back. `turn`: a page with several parts, which left and right lead through. */
+export function useLongPage(onBack: () => void, turn?: (way: 1 | -1) => void): void {
   useEffect(() => { window.scrollTo(0, 0); }, []);
-  useKeys({ Escape: onBack, ArrowDown: () => scroll(1), ArrowUp: () => scroll(-1) });
+  useKeys({ Escape: onBack, ArrowDown: () => scroll(1), ArrowUp: () => scroll(-1), ...(turn ? { ArrowRight: () => turn(1), ArrowLeft: () => turn(-1) } : {}) });
 }

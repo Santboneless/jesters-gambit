@@ -1,7 +1,7 @@
 // The achievements (D-131), the days in a row and the shared text (D-130), and the trick that decided a game (D-136) for
 // parity.mjs: games of the web version looked at after every move, with all kinds of things saved before, and damaged saves.
 // Tests/HonoursTests.cs looks at the same in C#, and has to find the same everywhere.
-import { ACHIEVEMENTS, BOSSES, DIFFICULTIES, EXTRA_MODES, ROADS, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battleStars, battleState, bossAt, catchUp, chooseBotMove, chooseExtremeBotMove, countGame, createBattle, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, gameWinner, getExtremeView, getPlayerView, nextBattleRound, nothingYet, readAchieved, readStats, roundSeed, turningPoint, wayTo, witness } from '../../packages/game-engine/src/index.ts';
+import { ACHIEVEMENTS, BOSSES, DIFFICULTIES, EXTRA_MODES, KEEPSAKE_IDS, ROADS, ROAD_LEVELS, achieved, applyAction, applyExtremeAction, battleBot, battleDuel, battleStars, battleState, bossAt, catchUp, chooseBotMove, chooseExtremeBotMove, countGame, createBattle, createConfig, createExtremeConfig, createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, gameWinner, getExtremeView, getPlayerView, nextBattleRound, nothingYet, readAchieved, readStats, roundSeed, turningPoint, wayTo, witness } from '../../packages/game-engine/src/index.ts';
 import { YOU, localDay, newDaily, nextStep, readDays, resultOf, withGame, yourMove } from '../../apps/web/src/daily.ts';
 import { coversFor } from '../../apps/web/src/coverlist.ts';
 import { remember } from '../../apps/web/src/decided.ts';
@@ -29,11 +29,11 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     const tally = () => { const made = Array.from({ length: any(8) }, () => [any(2), 1 + any(3)]); const n = any(3); return { games: n, wins: any(n + 1), bids: made, bestRound: null, bestGame: null }; };
     const stats = JSON.stringify(none ? null : { ...(maybe(0.5) ? { bots: tally(), people: maybe(0.3) ? tally() : null, bosses: tally() } : {}), row, longestRow: row + any(2) });
     const most = maybe(0.3) ? 1 : 0.4; // all of them, or some
-    const story = none ? {} : Object.fromEntries(BOSSES.filter((b) => !b.secret && maybe(most)).map((b) => [b.id, { stars: Object.fromEntries(DIFFICULTIES.filter(() => maybe(0.5)).map((d) => [d, any(4)])) }]));
+    const story = none ? {} : Object.fromEntries(BOSSES.filter((b) => !b.secret && maybe(most)).map((b) => [b.id, { stars: Object.fromEntries(DIFFICULTIES.filter(() => maybe(0.5)).map((d) => [d, any(4)])), losses: any(9) }]));
     const best = none ? 0 : any(9);
-    return { stats, story, streak: { now: any(best + 1), best }, days: none ? [] : Array.from({ length: any(3) }, () => ({ hits: any(5), rounds: 4 })), run: none ? 0 : any(11), walked: none ? [] : DIFFICULTIES.filter(() => maybe(0.15)) };
+    return { stats, story, streak: { now: any(best + 1), best }, days: none ? [] : Array.from({ length: any(3) }, () => ({ hits: any(5), rounds: 4 })), run: none ? 0 : any(11), walked: none ? [] : DIFFICULTIES.filter(() => maybe(0.15)), best: none ? {} : Object.fromEntries(ROAD_LEVELS.filter(() => maybe(0.3)).map((l) => [l, { bosses: any(25), points: any(14000) }])) };
   }
-  const have = () => (maybe(0.6) ? nothingYet() : { have: Object.fromEntries(IDS.filter(() => maybe(0.2)).map((id) => [id, maybe(0.5) ? '' : 'older'])), modes: MODES.filter(() => maybe(0.75)) });
+  const have = () => (maybe(0.6) ? nothingYet() : { have: Object.fromEntries(IDS.filter(() => maybe(0.2)).map((id) => [id, maybe(0.5) ? '' : 'older'])), modes: MODES.filter(() => maybe(0.75)), found: KEEPSAKE_IDS.filter(() => maybe(0.4)) });
   const read = (p) => ({ ...p, stats: readStats(p.stats) });
 
   for (let g = 0; g < games; g++) {
@@ -54,9 +54,6 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     const bots = !boss && against === 'bots' && maybe(0.9) ? Array.from({ length: n - 1 }, () => (g % 2 ? 'hard' : ['easy', 'medium', 'hard'][any(3)])) : undefined;
     const botRounds = against === 'people' && maybe(0.4) ? [1 + any(4), 1 + any(6)] : undefined;
     const run = boss && maybe(0.5) ? any(ROADS[DIFFICULTIES[level]].bosses) : null;
-    const daily = !boss && against === 'bots' && maybe(0.25);
-    const weekly = !boss && !daily && against === 'bots' && maybe(0.2);
-    const days = { now: 1 + any(8), best: 8 };
     const was = before();
     const past = read(was);
     let a = have();
@@ -70,8 +67,8 @@ export function* honourLines({ hash, moveCode }, games = 420) {
       const view = getPlayerView(s, you);
       const stars = battle && (over ? battleStars(battle) : null);
       const seen = {
-        id: `g${g}`, against, view, ...(bots ? { bots } : {}), ...(botRounds ? { botRounds } : {}), ...(daily ? { daily: { streak: over ? days : null } } : {}), ...(weekly ? { weekly } : {}),
-        ...(battle ? { battle: { boss: boss.id, level: DIFFICULTIES[level], stars, ...(run === null ? {} : { run: { beaten: run + (stars ? 1 : 0), life: battle.you } }) } } : {}),
+        id: `g${g}`, against, view, ...(bots ? { bots } : {}), ...(botRounds ? { botRounds } : {}), 
+        ...(battle ? { battle: { boss: boss.id, level: DIFFICULTIES[level], stars, fight: battle, ...(run === null ? {} : { run: { beaten: run + (stars ? 1 : 0), life: battle.you } }) } } : {}),
       };
       const next = witness(a, seen, past);
       if (witness(next, seen, past) !== next) throw new Error(`game ${g}: looking twice adds something`);
@@ -107,7 +104,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     }
     yield line({
       k: 'game', g, ...(boss ? { boss: boss.id, level } : { n, bits, hands, cards: cards ?? null }), dealer, seed, you: seat(you), against: ['bots', 'people', 'bosses'].indexOf(against), bots: bots?.map((l) => ['easy', 'medium', 'hard'].indexOf(l)) ?? null, botRounds: botRounds ?? null,
-      run, daily, weekly, days, past: was, have: kept, steps: steps.join(' '), point: point && [point.round, point.trick, seat(point.bidder), point.how === 'saves' ? 1 : 0, point.by === null ? null : seat(point.by), point.card?.id ?? null, seat(point.instead)].join(),
+      run, past: was, have: kept, steps: steps.join(' '), point: point && [point.round, point.trick, seat(point.bidder), point.how === 'saves' ? 1 : 0, point.by === null ? null : seat(point.by), point.card?.id ?? null, seat(point.instead)].join(),
     });
   }
 
@@ -143,7 +140,7 @@ export function* honourLines({ hash, moveCode }, games = 420) {
   // What was kept, whole and damaged.
   const some = JSON.stringify({ have: { start: '', zero: 'mabc-1', dragon: 'later', 12: 'x', 3: '' }, modes: ['wild', 'chaos', 'unknown'] });
   const bad = [null, '', '{', 'null', '7', '"x"', '[]', '{}', '{"have":[]}', '{"have":["start"]}', '{"have":"start"}', '{"have":null,"modes":null}', '{"have":{"start":1,"win":null,"boss":["x"],"nine":"y"}}', '{"modes":{"0":"wild"}}', '{"modes":["extreme",3,null,"halfBlind","halfBlind"]}',
-    '{"have":{"win":"a","start":"b","win":"c"}}', '{"have":{"win":"a","win":3}}', '{"have":{"07":"a","7":"b","-1":"c","1.5":"d","4294967295":"e","4294967294":"f","0":"g"}}', some, `${some} `, `\uFEFF${some}`, `${some}x`, '{"have":{"st\\u0061rt":"\\u0061\\n\\"<é"}}', '{"have":{"":""},"modes":[""],"more":1}'];
+    '{"have":{"win":"a","start":"b","win":"c"}}', '{"have":{"win":"a","win":3}}', '{"have":{"07":"a","7":"b","-1":"c","1.5":"d","4294967295":"e","4294967294":"f","0":"g"}}', some, `${some} `, `\uFEFF${some}`, `${some}x`, '{"have":{"st\\u0061rt":"\\u0061\\n\\"<é"}}', '{"have":{"":""},"modes":[""],"more":1}', '{"have":{"friends":"g1","week":""},"found":["coin","spoon",3,"stone","coin"]}'];
   for (let i = 0; i < 300; i++) { const at = any(some.length); bad.push(some.slice(0, at) + (maybe(0.4) ? '' : '"{}[],:0123-.e x'[any(16)]) + some.slice(at + (maybe(0.5) ? 1 : 0))); }
   for (const raw of bad) {
     const was = before();
@@ -151,7 +148,8 @@ export function* honourLines({ hash, moveCode }, games = 420) {
     const next = catchUp(a, read(was));
     yield line({ k: 'text', raw, past: was, is: hash(`${JSON.stringify(a)}|${all(next, read(was))}|${achieved(next, '').join()}|${achieved(a).join()}`) });
     const bosses = Object.entries(was.story).filter(([, b]) => Object.values(b.stars).some((x) => x > 0)).map(([id]) => id);
-    yield line({ k: 'covers', have: achieved(next), bosses, is: coversFor(new Set(achieved(next)), new Set(bosses)).map((c) => c.id).join() });
+    const had = [...achieved(next), ...['daily', 'week', 'friends'].filter(() => maybe(0.2))];
+    yield line({ k: 'covers', have: had, bosses, is: coversFor(new Set(had), new Set(bosses)).map((c) => c.id).join() });
   }
 
   // Days in a row: stretches that touch and overlap, and damaged ones.

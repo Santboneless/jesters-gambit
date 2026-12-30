@@ -1,10 +1,11 @@
 import { test, describe } from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  ACHIEVEMENTS, BOSSES, BOSS_ID, YOU_ID, achieved, applyAction, applyExtremeAction, bossAt, bossById, battleDuel, battleStars, battleState, catchUp, chooseBotMove, chooseExtremeBotMove, createBattle, createConfig, createExtremeConfig,
-  createExtremeGame, createGame, createRng, currentPlayerId, extremeCurrentPlayer, getExtremeView, getPlayerView, isHidden, noStats, nothingYet, proven, readAchieved, wayTo, witness,
+  ACHIEVEMENTS, BOSSES, BOSS_ID, YOU_ID, achieved, applyAction, applyExtremeAction, bossAt, bossById, battleDuel, battlePlayers, battleStars, battleState, catchUp, chooseBotMove, chooseExtremeBotMove, createBattle, createConfig, createExtremeConfig,
+  createExtremeGame, createGame, createRng, createRoadFight, currentPlayerId, everHad, extremeCurrentPlayer, gameOf, getExtremeView, getPlayerView, isHidden, noStats, nothingYet, proven, readAchieved, roadBattle, roadBoss, scoreForRound, wayTo, witness,
+  KEEPSAKES, KEEPSAKE_IDS, HONOUR_GROUPS,
 } from '../src/index.ts';
-import type { Achieved, AchievementId, Card, ExtremeState, GameState, Modifiers, Past, RoundResult, Seen, Suit } from '../src/index.ts';
+import type { Achieved, AchievementId, BossId, Card, CompletedTrick, Difficulty, ExtremeState, GameState, KeepsakeId, Modifiers, Past, RoadRound, RoundResult, Seen, Suit } from '../src/index.ts';
 import { jes, num, players, wiz } from './helpers.ts';
 
 const past = (more: Partial<Past> = {}): Past => ({ stats: noStats(), story: {}, streak: { now: 0, best: 0 }, days: [], ...more });
@@ -57,10 +58,62 @@ function sealed(took: number, left: number, doomsayer: string | null = null): Ex
   return { ...s, phase: 'roundOver', history: [{ round: 1, magician: doomsayer, predicted: { p0: seals(took), p1: seals(1), p2: seals(1) }, left: { p0: seals(0, left), p1: seals(1), p2: seals(1) }, tricksWon: { p0: took, p1: 8, p2: 7 - took }, penalty: { p0: mine, p1: 2, p2: 2 }, totals: { p0: mine, p1: 2, p2: 2 } }] };
 }
 const beatenAll = (level: 'easy' | 'medium' | 'hard' | 'challenge' = 'medium', stars = 1): Past['story'] => Object.fromEntries(BOSSES.filter((b) => !b.secret).map((b) => [b.id, { stars: { [level]: stars } }]));
-const battle = (boss: NonNullable<Seen['battle']>['boss'], level: NonNullable<Seen['battle']>['level'], stars: number | null, run?: { beaten: number; life: number }): Partial<Seen> => ({ against: 'bosses', battle: { boss, level, stars, ...(run ? { run } : {}) } });
+const battle = (boss: NonNullable<Seen['battle']>['boss'], level: NonNullable<Seen['battle']>['level'], stars: number | null, run?: NonNullable<Seen['battle']>['run']): Partial<Seen> => ({ against: 'bosses', battle: { boss, level, stars, ...(run ? { run } : {}) } });
 const bidsHit = (bid: number, hits: number): Past => { const s = noStats(); s.bots.bids = Array.from({ length: bid + 1 }, (_, i) => (i === bid ? [hits, 3] : [1, 3])); return past({ stats: s }); };
 const tenth = (row: number): Past => past({ stats: { ...noStats(), row, longestRow: row } });
-const MODES_BUT_ONE: Achieved = { have: {}, modes: ['halfBlind', 'teams', 'sideBets', 'chaos', 'wild', 'stacked', 'extreme'] };
+const MODES_BUT_ONE: Achieved = { have: {}, found: [], modes: ['halfBlind', 'teams', 'sideBets', 'chaos', 'wild', 'stacked', 'extreme'] };
+
+
+// ---- battles, from what everybody bid and won ------------------------------------------------------
+/** One round: [bid, won] of you, the boss, and the others in the order of their seats. */
+type Deal = readonly (readonly [bid: number, won: number])[];
+const rounds = (ids: readonly string[], deals: readonly Deal[], more: Partial<RoundResult> = {}): RoundResult[] => {
+  const totals = Object.fromEntries(ids.map((id) => [id, 0]));
+  return deals.map((deal, i) => {
+    const by = <T>(f: (d: readonly [number, number], id: string) => T) => Object.fromEntries(ids.map((id, k) => [id, f(deal[k] ?? [0, 0], id)]));
+    const scoreDelta = by(([bid, won]) => scoreForRound(bid, won));
+    for (const id of ids) totals[id]! += scoreDelta[id]!;
+    return { round: i + 1, dealer: 'you', trumpSuit: null, bids: by(([bid]) => bid), tricksWon: by(([, won]) => won), scoreDelta, totals: { ...totals }, ...more };
+  });
+};
+/** A battle of the story that went like this, at its table. The others' order: you, the boss, then the rest. */
+function battled(id: BossId, level: Difficulty, deals: readonly Deal[], more: Partial<RoundResult> = {}): Seen {
+  const boss = bossAt(bossById(id), level);
+  const s = createBattle(boss, 'Ana', 1, 0);
+  const ids = [YOU_ID, BOSS_ID, ...s.players.map((p) => p.id).filter((p) => p !== YOU_ID && p !== BOSS_ID)];
+  const history = rounds(ids, deals, more);
+  const fight = battleState(boss, history);
+  const view = getPlayerView({ ...s, history, round: history.length, phase: 'roundOver', completedTricks: [] }, YOU_ID);
+  return { id: 'g1', against: 'bosses', view: fight.winner ? { ...view, phase: 'gameOver' } : view, battle: { boss: id, level, stars: fight.winner ? battleStars(fight) : null, fight } };
+}
+/** The same round again and again. */
+const times = (n: number, deal: Deal): Deal[] => Array.from({ length: n }, () => deal);
+/** A fight on the medium Road against Grik, who stands there with so many bosses beaten. */
+function fought(kit: readonly KeepsakeId[], deals: readonly (Deal | [Deal, Partial<RoadRound>])[], { beaten = 0, life = 150, level = 'medium' as Difficulty, ...run }: { beaten?: number; life?: number; level?: Difficulty; rests?: number; points?: number } = {}): Seen {
+  const boss = roadBoss('goblin', beaten, kit, level);
+  const plain = deals.map((d) => (Array.isArray(d[1]) || d.length === 1 ? [d as Deal, {}] : d) as [Deal, Partial<RoadRound>]);
+  const s = createRoadFight(boss, battlePlayers(boss, 'Ana'), 1, kit);
+  const ids = [YOU_ID, BOSS_ID, ...s.players.map((p) => p.id).filter((p) => p !== YOU_ID && p !== BOSS_ID)];
+  const history = rounds(ids, plain.map(([d]) => d));
+  const none: CompletedTrick[] = [];
+  const fight = roadBattle(boss, { life, beads: 0, burnt: 0, beaten, seed: 1 }, kit, history.map((result, i) => ({ result, tricks: none, ...plain[i]![1] })));
+  const view = getPlayerView({ ...s, history, round: history.length, phase: 'roundOver', completedTricks: [] }, YOU_ID);
+  const stars = fight.winner ? battleStars(fight) : null;
+  return { id: 'g1', against: 'bosses', view: fight.winner ? { ...view, phase: 'gameOver' } : view, battle: { boss: 'goblin', level, stars, fight, run: { beaten: beaten + (stars ? 1 : 0), life: fight.you, road: level, kit, rests: 0, ...run } } };
+}
+/** Every boss of this road beaten, the last one now. */
+const atTheEnd = (kit: readonly KeepsakeId[], rests = 0) => fought(kit, times(9, [[5, 5], [1, 0]]), { beaten: 5, level: 'easy', rests });
+const shields: KeepsakeId[] = KEEPSAKES.filter((k) => k.kind === 'shield').map((k) => k.id);
+const blades: KeepsakeId[] = KEEPSAKES.filter((k) => k.kind === 'blade').map((k) => k.id);
+
+const times7: Hand[] = Array.from({ length: 6 }, (_, i) => low((['hearts', 'spades', 'diamonds'] as const)[i % 3]!, 1 + i));
+/** The first so many of the sixteen are beaten. */
+const beatenSome = (n: number, level: Difficulty = 'medium', stars = 1): Past['story'] => Object.fromEntries(Object.entries(beatenAll(level, stars)).slice(0, n));
+/** What your side bets brought, round by round. */
+const betting = (...points: number[]) => WON.map((r, i): RoundResult => ({ ...r, sideBets: { p0: { target: 'p1', tricks: 1, points: points[i]! } } }));
+/** That battle, won with so much life left. */
+const left = (you: number): Partial<Seen> => ({ battle: { boss: 'goblin', level: 'easy', stars: 1, fight: { you, blows: [] } } });
+const endlessly = (beaten: number) => battle('lich', 'challenge', 1, { beaten, life: 40, road: 'endless' });
 
 type Look = { table: Seen; before?: Past; kept?: Achieved };
 /** For every achievement one table that brings it, and one that nearly does. */
@@ -99,8 +152,21 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   sealed: { earns: { table: seen(sealed(3, 0)) }, misses: { table: seen(sealed(3, 1)) } },
   boss: { earns: { table: seen(ended(WON), battle('goblin', 'easy', 1)) }, misses: { table: seen(ended(WON), battle('goblin', 'easy', 0)) } },
   nine: {
+    earns: { table: seen(ended(WON), battle('jester', 'easy', 1)), before: past({ story: beatenSome(8) }) },
+    misses: { table: seen(ended(WON), battle('jester', 'easy', 1)), before: past({ story: { ...beatenSome(7), jester: { stars: { easy: 1 } }, lich: { stars: { hard: 0 } } } }) },
+  },
+  sixteen: {
     earns: { table: seen(ended(WON), battle('jester', 'easy', 1)), before: past({ story: { ...beatenAll(), jester: { stars: {} } } }) },
-    misses: { table: seen(ended(WON), battle('jester', 'easy', 1)), before: past({ story: { ...beatenAll(), jester: { stars: {} }, lich: { stars: { hard: 0 } } } }) },
+    misses: { table: seen(ended(WON), battle('jester', 'easy', 1)), before: past({ story: { ...beatenAll(), jester: { stars: {} }, lich: { stars: { hard: 0 } }, wizard: { stars: { easy: 1 } } } }) },
+  },
+  // The eighth with three stars, wherever it was; and the eighth, but with two.
+  gold: {
+    earns: { table: seen(ended(WON), battle('wizard', 'easy', 3)), before: past({ story: beatenSome(7, 'challenge', 3) }) },
+    misses: { table: seen(ended(WON), battle('wizard', 'hard', 2)), before: past({ story: beatenSome(7, 'easy', 3) }) },
+  },
+  hardway: {
+    earns: { table: seen(ended(WON), battle('jester', 'hard', 1)), before: past({ story: { ...beatenAll('challenge'), jester: { stars: { easy: 3 } } } }) },
+    misses: { table: seen(ended(WON), battle('jester', 'medium', 3)), before: past({ story: { ...beatenAll('hard'), jester: { stars: { easy: 3 } } } }) },
   },
   stars: { earns: { table: seen(ended(WON), battle('witch', 'hard', 3)) }, misses: { table: seen(ended(WON), battle('witch', 'hard', 2)), before: past({ story: beatenAll('medium', 3) }) } },
   secret: { earns: { table: seen(ended(WON), battle('wizard', 'medium', 1)) }, misses: { table: seen(ended(WON), battle('wizard', 'medium', 0)), before: past({ story: beatenAll() }) } },
@@ -110,11 +176,53 @@ const CASES: Record<AchievementId, { earns: Look; misses: Look }> = {
   road: { earns: { table: seen(ended(WON), battle('jester', 'medium', 1, { beaten: 9, life: 40 })) }, misses: { table: seen(ended(WON), battle('jester', 'medium', 1)), before: past({ story: beatenAll(), run: 8 }) } },
   walked: { earns: { table: seen(ended(WON), battle('wizard', 'easy', 1, { beaten: 6, life: 40 })) }, misses: { table: seen(ended(WON), battle('lich', 'medium', 1, { beaten: 8, life: 40 })), before: past({ run: 8 }) } },
   fifteen: { earns: { table: seen(ended(WON), battle('wizard', 'challenge', 1, { beaten: 15, life: 40 })) }, misses: { table: seen(ended(WON), battle('wizard', 'hard', 1, { beaten: 12, life: 40 })), before: past({ walked: ['easy', 'medium'] }) } },
-  daily: { earns: { table: seen(ended(WON), { daily: { streak: { now: 1, best: 1 } } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 1, best: 1 } } }) } },
-  odd: { earns: { table: seen(ended(WON), { weekly: true }) }, misses: { table: seen(ended(LOST), { weekly: true }) } },
-  week: { earns: { table: seen(ended(LOST), { daily: { streak: { now: 7, best: 7 } } }), before: past({ streak: { now: 6, best: 6 } }) }, misses: { table: seen(ended(LOST), { daily: { streak: { now: 6, best: 6 } } }) } },
-  friends: { earns: { table: seen(ended(LOST), { against: 'people' }) }, misses: { table: seen(ended(LOST), { against: 'people', botRounds: [4] }) } },
-  rival: { earns: { table: seen(ended(WON), { against: 'people' }) }, misses: { table: seen(ended(LOST), { against: 'people' }) } },
+  crowd: { earns: { table: seen(round([[wiz()], ...times7], [1, 0, 0, 0, 0, 0, 0])) }, misses: { table: seen(round([[wiz()], ...times7.slice(1)], [1, 0, 0, 0, 0, 0])) } },
+  robbed: {
+    earns: { table: seen(round([[num('hearts', 13)], [num('clubs', 3)], [num('spades', 9)]], [1, 0, 0], { trump: 'clubs' })) },
+    misses: { table: seen(round([[num('hearts', 13)], [num('clubs', 4)], [num('spades', 9)]], [1, 0, 0], { trump: 'clubs' })) },
+  },
+  mix: {
+    earns: { table: seen(ended(WON, { doubleEdge: true, sideBets: true, wild: true })) },
+    // The wheel has brought the side bets of the last round: that is no mode of this game.
+    misses: { table: seen(ended(WON, { doubleEdge: true, sideBets: true, wild: true }, { wild: 'sideBets' })) },
+  },
+  bets: { earns: { table: seen(ended(betting(10, -10, 10, 10), { sideBets: true })) }, misses: { table: seen(ended(betting(10, -10, 10, 0), { sideBets: true })) } },
+  // Grik has 130 life on Easy: at 40 a round the fourth is the last one, at 30 the fifth.
+  quick: { earns: { table: battled('goblin', 'easy', times(4, [[2, 2], [1, 1]])) }, misses: { table: battled('goblin', 'easy', times(5, [[1, 1], [1, 1]])) } },
+  promise: { earns: { table: battled('goblin', 'easy', times(5, [[1, 1], [1, 1]])) }, misses: { table: battled('goblin', 'easy', [[[1, 0], [1, 1]] as Deal, ...times(5, [[1, 1], [1, 1]])]) } },
+  thread: { earns: { table: { ...battled('goblin', 'easy', times(4, [[2, 2], [1, 1]])), ...left(5) } }, misses: { table: { ...battled('goblin', 'easy', times(4, [[2, 2], [1, 1]])), ...left(6) } } },
+  hundred: { earns: { table: battled('goblin', 'easy', [[[7, 7], [1, 0]]]) }, misses: { table: battled('goblin', 'easy', [[[7, 7], [0, 0]]]) } },
+  revenge: {
+    earns: { table: battled('goblin', 'easy', times(4, [[2, 2], [1, 1]])), before: past({ story: { goblin: { stars: {}, losses: 5 } } }) },
+    misses: { table: battled('goblin', 'easy', times(4, [[2, 2], [1, 1]])), before: past({ story: { goblin: { stars: {}, losses: 4 }, witch: { stars: {}, losses: 9 } } }) },
+  },
+  broth: { earns: { table: battled('witch', 'easy', times(4, [[2, 2], [0, 3]])) }, misses: { table: battled('witch', 'easy', times(4, [[2, 2], [0, 2]])) } },
+  heads: { earns: { table: battled('hydra', 'easy', times(4, [[2, 2], [0, 1], [1, 0], [2, 0]])) }, misses: { table: battled('hydra', 'easy', times(4, [[2, 2], [0, 1], [1, 0], [0, 0]])) } },
+  // From the fifth round on every blow counts one and a half times: 60 make 90, 50 only 75.
+  fire: { earns: { table: battled('dragon', 'easy', [...times(4, [[1, 0], [0, 1]] as Deal), [[4, 4], [1, 1]]]) }, misses: { table: battled('dragon', 'easy', [...times(4, [[1, 0], [0, 1]] as Deal), [[3, 3], [1, 1]]]) } },
+  sword: {
+    earns: { table: battled('crusader', 'easy', times(4, [[2, 2], [1, 1]]), { bidChanges: [{ by: BOSS_ID, target: YOU_ID, delta: 1 }] }) },
+    misses: { table: battled('crusader', 'easy', times(4, [[2, 2], [1, 1]]), { bidChanges: [{ by: YOU_ID, target: BOSS_ID, delta: 1 }] }) },
+  },
+  mates: { earns: { table: battled('demon', 'easy', times(4, [[2, 2], [1, 1], [1, 1], [1, 1]])) }, misses: { table: battled('demon', 'easy', [0, 0, 1, 0, 0].map((k): Deal => [[2, 2], [1, 1], [1, 1 - k], [1, 1]])) } },
+  guests: { earns: { table: battled('king', 'easy', times(4, [[2, 2], [1, 1], [1, 0], [1, 0], [1, 0]])) }, misses: { table: battled('king', 'easy', times(4, [[2, 2], [1, 1], [1, 0], [1, 0]])) } },
+  dry: { earns: { table: battled('lich', 'easy', times(3, [[3, 3], [1, 1]])) }, misses: { table: battled('lich', 'easy', [[[2, 2], [1, 1]], [[1, 0], [1, 1]], ...times(3, [[3, 3], [1, 1]] as Deal)]) } },
+  // 120 life; he rises with 72, and 60 × 1.5 is enough.
+  encore: { earns: { table: battled('wizard', 'easy', [...times(3, [[2, 2], [1, 1]] as Deal), [[4, 4], [1, 1]]]) }, misses: { table: battled('wizard', 'easy', [...times(3, [[2, 2], [1, 1]] as Deal), [[2, 2], [1, 1]], [[2, 2], [1, 1]]]) } },
+  single: { earns: { table: fought([], [[[3, 3], [1, 0]]]) }, misses: { table: fought([], times(2, [[1, 0], [2, 0]])) } },
+  endless: { earns: { table: seen(ended(WON), endlessly(20)) }, misses: { table: seen(ended(WON), endlessly(19)), before: past({ run: 19 }) } },
+  laurels: { earns: { table: seen(ended(LOST), battle('wizard', 'easy', 0, { beaten: 5, life: 0, points: 1750 })) }, misses: { table: seen(ended(LOST), battle('wizard', 'medium', 0, { beaten: 5, life: 0, points: 1750 })) } },
+  norest: { earns: { table: atTheEnd(['stone', 'heart']) }, misses: { table: atTheEnd(['stone', 'heart'], 1) } },
+  noshield: { earns: { table: atTheEnd(['stone', 'heart']) }, misses: { table: atTheEnd(['stone', 'net']) } },
+  // The candle burns in the first round; without it the fight would be lost there.
+  candle: { earns: { table: fought(['candle'], [[[2, 0], [1, 1]], [[5, 5], [1, 0]]], { life: 10 }) }, misses: { table: fought(['candle'], [[[2, 0], [1, 1]], [[5, 5], [1, 0]]], { life: 90 }) } },
+  coinsave: { earns: { table: fought(['coin'], [[[[2, 0], [1, 1]], { coin: 'nothing' }], [[5, 5], [1, 0]]], { life: 10 }) }, misses: { table: fought(['coin'], [[[[2, 0], [1, 1]], { coin: 'nothing' }], [[5, 5], [1, 0]]], { life: 90 }) } },
+  coinloss: { earns: { table: fought(['coin'], [[[[2, 0], [1, 1]], { coin: 'double' }]], { life: 60 }) }, misses: { table: fought(['coin'], [[[[2, 0], [1, 1]], { coin: 'double' }]], { life: 20 }) } },
+  // 3 × 2 with the Glass Sword and the Hand Mirror; with only one of them less than five.
+  times: { earns: { table: fought(['glass', 'mirror'], [[[3, 3], [3, 0]]]) }, misses: { table: fought(['glass'], [[[3, 3], [3, 0]]]) } },
+  thousand: { earns: { table: fought(['glass', 'mirror', 'mirror', 'shell', 'shell'], [[[3, 3], [3, 0]]]) }, misses: { table: fought(['glass', 'mirror', 'mirror'], [[[3, 3], [3, 0]]]) } },
+  alike: { earns: { table: fought([...shields.slice(0, 7), 'stone'], [[[1, 1], [1, 1]]]) }, misses: { table: fought([...shields.slice(0, 6), ...blades.slice(0, 6)], [[[1, 1], [1, 1]]]) } },
+  found: { earns: { table: fought(['stone', 'pack', 'pack'], [[[1, 1], [1, 1]]]), kept: { ...nothingYet(), found: KEEPSAKE_IDS.slice(0, 24) } }, misses: { table: fought(['stone', 'purse'], [[[1, 1], [1, 1]]]), kept: { ...nothingYet(), found: KEEPSAKE_IDS.slice(0, 24) } } },
 };
 const at = ({ table, before = past(), kept = nothingYet() }: Look) => witness(kept, table, before);
 
@@ -124,7 +232,7 @@ describe('achievements (D-131)', () => {
       const { earns, misses } = CASES[id];
       const a = at(earns);
       assert.ok(achieved(a).includes(id), `has ${achieved(a)}`);
-      assert.equal(a.have[id], 'g1:p0');
+      assert.equal(a.have[id], gameOf(earns.table));
       assert.ok(!achieved(at(misses)).includes(id), `has ${achieved(at(misses))}`);
     });
   }
@@ -148,19 +256,22 @@ describe('achievements (D-131)', () => {
     stats.bots = { games: 0, wins: 0, bids: [[4, 5], [3, 3]], bestRound: 30, bestGame: null };
     assert.deepEqual(of({ stats }), []);
     stats.people = { games: 2, wins: 0, bids: [], bestRound: null, bestGame: 40 };
-    assert.deepEqual(of({ stats }), ['start', 'friends']);
+    assert.deepEqual(of({ stats }), ['start']);
     stats.people.wins = 1;
-    assert.deepEqual(of({ stats: { ...stats, longestRow: 10 } }), ['start', 'win', 'row', 'friends', 'rival']);
+    assert.deepEqual(of({ stats: { ...stats, longestRow: 10 } }), ['start', 'win', 'row']);
     // The statistics know what a bid was in the end, not whether the double-edged sword made it a 5 (#36).
     assert.deepEqual([proven(bidsHit(5, 1)), proven(bidsHit(5, 0)), proven(bidsHit(4, 3))], [[], [], []]);
     // The story is older than the statistics.
     assert.deepEqual(of({ story: { goblin: { stars: { easy: 2 } }, witch: { stars: {} } } }), ['start', 'win', 'boss']);
-    assert.deepEqual(of({ story: { ...beatenAll('challenge', 3), wizard: { stars: { easy: 1 } } } }), ['start', 'win', 'boss', 'nine', 'stars', 'secret']);
-    assert.deepEqual(of({ streak: { now: 0, best: 7 }, days: [{ hits: 3, rounds: 4 }] }), ['start', 'week']);
+    assert.deepEqual(of({ story: { ...beatenAll('challenge', 3), wizard: { stars: { easy: 1 } } } }), ['start', 'win', 'boss', 'nine', 'sixteen', 'secret', 'stars', 'gold', 'hardway']);
+    // Losses before a win, or after it? Nobody has written that down.
+    assert.deepEqual(of({ story: { goblin: { stars: { easy: 1 }, losses: 9 } } }), ['start', 'win', 'boss']);
+    assert.deepEqual(of({ run: 20, walked: ['easy'], best: { easy: { bosses: 6, points: 1749 }, endless: { bosses: 20, points: 30_000 } } }), ['run', 'road', 'walked', 'endless', 'laurels']);
+    assert.deepEqual(of({ streak: { now: 0, best: 7 }, days: [{ hits: 3, rounds: 4 }] }), ['start']);
     assert.deepEqual(of({ streak: { now: 1, best: 1 }, days: [{ hits: 4, rounds: 4 }] }), ['start', 'clean']);
     // Written down without a game, so that no game takes it for its own.
     const a = catchUp(nothingYet(), past({ stats }));
-    assert.deepEqual(a.have, { start: '', win: '', friends: '', rival: '' });
+    assert.deepEqual(a.have, { start: '', win: '' });
     assert.deepEqual(achieved(witness(a, seen(ended(history([0, 0, 0, 0], [2, 1, 0, 0]))), past({ stats })), 'g1:p0'), []);
     assert.equal(catchUp(a, past({ stats })), a);
   });
@@ -256,16 +367,18 @@ describe('achievements (D-131)', () => {
   });
 
   test('how far: from what is kept anyway', () => {
-    const p = past({ stats: { ...noStats(), row: 4, longestRow: 8 }, streak: { now: 2, best: 5 }, story: { goblin: { stars: { easy: 1 } }, wizard: { stars: { easy: 1 } } } });
-    assert.deepEqual([wayTo('row', nothingYet(), p), wayTo('week', nothingYet(), p), wayTo('nine', nothingYet(), p), wayTo('win', nothingYet(), p)], [{ done: 4, of: 10 }, { done: 2, of: 7 }, { done: 1, of: 9 }, null]);
+    const p = past({ stats: { ...noStats(), row: 4, longestRow: 8 }, story: { goblin: { stars: { easy: 3 } }, wizard: { stars: { easy: 1, hard: 3 } }, witch: { stars: { challenge: 2 } } }, run: 12, best: { endless: { bosses: 4, points: 900 } } });
+    assert.deepEqual((['row', 'nine', 'sixteen', 'gold', 'hardway', 'road', 'endless', 'found', 'win'] as const).map((id) => wayTo(id, { ...nothingYet(), found: ['stone', 'coin'] }, p)), [
+      { done: 4, of: 10 }, { done: 2, of: 9 }, { done: 2, of: 16 }, { done: 2, of: 8 }, { done: 1, of: 16 }, { done: 9, of: 9 }, { done: 4, of: 20 }, { done: 2, of: 25 }, null,
+    ]);
     const secret = ACHIEVEMENTS.find((x) => x.id === 'secret')!;
     assert.deepEqual([isHidden(secret, nothingYet()), isHidden(secret, catchUp(nothingYet(), p)), isHidden(ACHIEVEMENTS[0], nothingYet())], [true, false, false]);
   });
 
   test('damaged data: what makes sense is kept, also what a newer version has added', () => {
     for (const bad of [null, '', '{', '7', 'null', '[]', '"x"', '{"have":[1],"modes":{}}', '{"have":null}']) assert.deepEqual(readAchieved(bad), nothingYet());
-    const a = readAchieved('{"have":{"win":"g7","boss":3,"later":"g9"},"modes":["chaos","chess","halfBlind",2]}');
-    assert.deepEqual(a, { have: { win: 'g7', later: 'g9' }, modes: ['halfBlind', 'chaos'] });
+    const a = readAchieved('{"have":{"win":"g7","boss":3,"later":"g9"},"modes":["chaos","chess","halfBlind",2],"found":["coin","spoon","stone",1]}');
+    assert.deepEqual(a, { have: { win: 'g7', later: 'g9' }, modes: ['halfBlind', 'chaos'], found: ['stone', 'coin'] });
     assert.deepEqual([achieved(a), achieved(a, 'g7'), achieved(a, 'g9')], [['win'], ['win'], []]);
     assert.equal(witness(a, seen(ended(LOST)), past()).have['later'], 'g9');
   });
@@ -278,7 +391,44 @@ describe('achievements (D-131)', () => {
       assert.ok(x.name.length <= 24, x.name);
       for (const t of [x.how, x.hint ?? x.how]) assert.match(t, /^[A-Z].*\.$/);
     }
-    assert.equal(list.filter((x) => x.hint).length, 3);
+    assert.equal(list.filter((x) => x.hint).length, 5);
+  });
+
+  test('all of them without anybody else and on any day: none asks for a friend, a connection, the daily deal or the week (D-196)', () => {
+    for (const x of ACHIEVEMENTS) assert.doesNotMatch(`${x.name} ${x.how}`, /online|friend|people|daily|week|day/i, x.id);
+    // Four groups, each in one piece.
+    assert.deepEqual([...new Set(ACHIEVEMENTS.map((x) => x.group))], Object.keys(HONOUR_GROUPS));
+    assert.equal(ACHIEVEMENTS.filter((x, i, all) => x.group !== all[i - 1]?.group).length, 4);
+  });
+
+  test('those that left the list are kept, but not counted (D-196)', () => {
+    const a = readAchieved('{"have":{"start":"g1:p0","friends":"g1:p0","week":"","daily":"d1:you"},"modes":[]}');
+    assert.deepEqual(achieved(a), ['start']);
+    const later = witness(a, seen(ended(WON)), past());
+    assert.ok(['friends', 'week', 'daily'].every((id) => everHad(later, id)));
+    assert.ok(!everHad(later, 'rival') && !everHad(later, 'toString'));
+    assert.equal(readAchieved(JSON.stringify(later)).have['week'], '');
+  });
+
+  test('a boss that somebody has beaten five times: not the one it lost to five times (D-196)', () => {
+    const won = battled('goblin', 'easy', times(4, [[2, 2], [1, 1]]));
+    const lost = { ...won, battle: { ...won.battle!, stars: 0 } };
+    assert.ok(!achieved(at({ table: lost, before: past({ story: { goblin: { stars: {}, losses: 5 } } }) })).includes('revenge'));
+  });
+
+  test('the Road: a round that the hourglass took back never happened, and nothing counts before it is decided', () => {
+    const strong: KeepsakeId[] = ['glass', 'mirror', 'mirror', 'shell', 'shell', 'hourglass'];
+    const once = fought(strong, [[[[3, 3], [3, 0]], { undone: true }]]);
+    assert.equal(once.battle!.stars, null);
+    // (The cards were played all the same: that you won all three tricks stays true.)
+    assert.deepEqual(achieved(at({ table: once })), ['all']);
+    const weak = fought(strong, [[[[3, 3], [3, 0]], { undone: true }], ...times(2, [[1, 0], [3, 0]] as Deal)]);
+    assert.ok(weak.battle!.stars! > 0);
+    assert.deepEqual(achieved(at({ table: weak })).filter((id) => ['single', 'times', 'thousand'].includes(id)), []);
+  });
+
+  test('the endless road has fifteen bosses in every lap, but no end', () => {
+    assert.deepEqual(achieved(at({ table: seen(ended(WON), endlessly(15)) })), ['start', 'win', 'run', 'road']);
   });
 
   test('a real battle: the first boss beaten, and a draw decided by the dice', () => {

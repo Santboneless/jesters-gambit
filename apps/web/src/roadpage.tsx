@@ -12,7 +12,7 @@ import { BossEntrance, Versus } from './bossentrance.tsx';
 import { CoinBet } from './cointoss.tsx';
 import { Carried, KINDS, Many, Powers, Says, isPower, marksOf, usesOf, wordsOf } from './keepsakes.tsx';
 import { InRoom, Thing } from './art/thing.tsx';
-import { atStake, battleOf, begun, bossOf, canUse, bossesText, choose, choosing, endlessOpen, fightId, giveUp, lastRound, loadRuns, nextStep, offerOf, openFight, opened, pointsOf, rescue, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
+import { atStake, battleOf, begun, bossOf, canUse, bossesText, choose, choosing, endlessOpen, fightId, giveUp, lastRound, loadRuns, nextStep, offerOf, openFight, opened, pointsOf, rescue, runSeen, saveRuns, scoreOf, scoreText, sleeping, startOver, startRun, usesLeft, wentOn, withFight, yourMove } from './road.ts';
 import type { Fight, RoadMove, Run, Saved, Score } from './road.ts';
 import { keptWords } from './kept.ts';
 import { big } from './numbers.ts';
@@ -259,7 +259,7 @@ export function RoadTable({ fight: current, saved, note, onAct, onPause, onDeal,
     <BattleView
       key={fightId(run)}
       {...show}
-      boss={boss} level={run.level === 'endless' ? 'challenge' : run.level} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={score.bosses}
+      boss={boss} level={run.level === 'endless' ? 'challenge' : run.level} id={fightId(run)} game={game} drawn={fight.drawn} error={note} run={runSeen(fight, battle)}
       onAction={act} onNextRound={onDeal} onRules={onRules}
       road={{
         battle, from: Math.min(run.life, battle.max.you), ...(sees ? { open } : {}),

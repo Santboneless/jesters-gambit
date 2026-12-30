@@ -1,10 +1,18 @@
-/* Achievements (achievementspage.tsx, D-131): a grid of plates, yours in colour, the others pressed into the parchment. */
+/* Achievements (achievementspage.tsx, D-131, D-196): a grid of plates, yours in colour, the others pressed into the parchment. */
 .setup.achievements { gap: var(--sp-3); }
 .setup.achievements h1 { font-size: 34px; }
 .achievements .setup-head { display: flex; flex-wrap: wrap; align-items: center; gap: 4px var(--sp-5); }
 .achievements .have { display: flex; flex: 1 1 240px; align-items: center; gap: 12px; font-size: var(--fs-l); white-space: nowrap; }
 .achievements .have .stats-bar { flex: 1; max-width: 320px; height: 16px; margin: 0; background: var(--paper-light); }
 .achievements .have .stats-bar > span { background: var(--gold); }
+/* Four parts, one at a time. */
+.honour-tabs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--sp-2); }
+.honour-tabs button { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: center; gap: 0 10px; min-height: 44px; padding: 6px 10px 8px; line-height: 1.1; background: var(--paper-light); color: var(--ink); }
+.honour-tabs button:hover:not(:disabled) { background: #fff6dd; }
+.honour-tabs small { font-size: 16px; color: var(--muted); }
+.honour-tabs button[aria-selected=true], .honour-tabs button[aria-selected=true]:hover:not(:disabled) { background: var(--plum); color: var(--gold); }
+.honour-tabs button[aria-selected=true] small { color: inherit; }
+@media (max-width: 640px) { .honour-tabs { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .achievements ul { margin: 0; padding: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); gap: var(--sp-2) var(--sp-3); }
 .achievements li {
   display: grid; grid-template-columns: 36px minmax(0, 1fr); gap: 0 var(--sp-3); align-items: start;

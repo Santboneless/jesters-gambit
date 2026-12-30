@@ -156,9 +156,9 @@ describe('from a newer version, opened by this one', () => {
     assert.equal(loadStats().bots.games, 3);
     clearStats();
     assert.deepEqual([loadStats().bots.games, (kept('jg-stats') as Record<string, unknown>)['ghosts']], [0, { games: 7 }]);
-    keep('jg-achievements', { have: { later: 'g9' }, modes: ['chess', 'chaos'], shown: 4 });
-    update((a) => ({ have: { ...a.have, win: 'g' }, modes: ['teams', ...a.modes] }));
-    assert.deepEqual(kept('jg-achievements'), { have: { later: 'g9', win: 'g' }, modes: ['teams', 'chaos', 'chess'], shown: 4 });
+    keep('jg-achievements', { have: { later: 'g9' }, modes: ['chess', 'chaos'], found: ['spoon', 'stone'], shown: 4 });
+    update((a) => ({ have: { ...a.have, win: 'g' }, modes: ['teams', ...a.modes], found: [...a.found, 'coin'] }));
+    assert.deepEqual(kept('jg-achievements'), { have: { later: 'g9', win: 'g' }, modes: ['teams', 'chaos', 'chess'], found: ['stone', 'coin', 'spoon'], shown: 4 });
   });
   test('the Road: its best stays, and a run on a road that is not known here waits', () => {
     const theirs = { ...startRun(NOTHING, 5, 9, 'easy'), level: 'backwards', bosses: 21 };

@@ -17,11 +17,12 @@ import {
   bossById,
   getPlayerView,
 } from '@wizard/game-engine';
-import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, StoryBossId } from '@wizard/game-engine';
+import type { Battle, Blows, Boss, BossId, BossLines, Difficulty, GameState, PlayerView, RoundResult, RunSeen, StoryBossId } from '@wizard/game-engine';
 import { MAX_NAME_LENGTH } from '@wizard/shared-types';
 import type { ClassicClientAction as ClientAction } from '@wizard/shared-types';
 import { faceURL } from './art/cardart.ts';
 import { LivingCard } from './art/LivingCard.tsx';
+import { useTitle } from './art/cover.ts';
 import { PACKS, chosenLook, inCostume, say as inLook } from './art/theme.ts';
 import { BossEntrance, Versus } from './bossentrance.tsx';
 import { reducedMotion, useCountUp, useTimers } from './art/motion.ts';
@@ -371,8 +372,8 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
   /** When the battle is over: what stands with the results, and the buttons below them, which stay in sight. */
   note?: ReactNode;
   end: ReactNode;
-  /** On the Road: the bosses beaten on it, this one included as soon as it is. */
-  run?: number;
+  /** On the Road: what the achievements want to know of it. */
+  run?: RunSeen;
   road?: RoadParts;
   onRules: OpenRules;
   /** A lesson or an example (D-158): the Jester speaks, nothing counts, and `foot` stands below the results of the round. */
@@ -423,7 +424,7 @@ export function BattleView({ boss, level, id, game, drawn, error, onAction, onNe
       error={error}
       {...(coach ? { coach, ...(example ? { example } : {}) } : {})}
       disabled={disabled ?? false}
-      record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, ...(run === undefined ? {} : { run: { beaten: run, life: battle.you } }) } }}
+      record={coach ? null : { id, against: 'bosses', battle: { boss: boss.id, level, stars: over ? battleStars(battle) : null, fight: battle, ...(run ? { run } : {}) } }}
       fight={{
         aside: !!boss.mate || game.players.length > 6,
         tags: Object.fromEntries(game.players.flatMap((p) => { const tag = tagOf(boss, p.id); return tag ? [[p.id, tag]] : []; })),
@@ -572,6 +573,8 @@ function youTakeIt(face: Element | null, bar: Element | null, share: number): vo
 const LIFE_MS = 700;
 function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'boss'; name: string; now: number; max: number; hit: number; healed?: number; blow: number }) {
   const share = now / max;
+  const own = useTitle();
+  const title = who === 'you' ? own : null;
   const bar = useRef<HTMLSpanElement>(null);
   const was = useRef(share);
   useEffect(() => {
@@ -581,7 +584,7 @@ function Life({ who, name, now, max, hit, healed = 0, blow }: { who: 'you' | 'bo
   const shown = useCountUp(now, LIFE_MS);
   return (
     <div className={`life ${who} ${share <= 0.3 ? 'low' : ''}`}>
-      <span className="life-name">{name}</span>
+      <span className="life-name">{name}{title && <span className="life-title" aria-hidden="true">, {title}</span>}</span>
       <span className="life-num"><b>{big(shown)}</b> / {big(max)}</span>
       <span className="life-bar" ref={bar} role="meter" aria-label={`Life: ${name}`} aria-valuenow={now} aria-valuemin={0} aria-valuemax={max}>
         <span className="life-fill" style={{ width: `${share * 100}%` }} />

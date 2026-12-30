@@ -79,6 +79,7 @@ static class RoadTests {
         if (level == RoadLevel.Endless) run = run with { Score = run.Score with { Bosses = 6 + n }, Picked = 6 + n };
         saved = saved with { Run = run };
         int at = 4;
+        var (proof, past) = (Achieved.Nothing, new Past(new Stats(), new Dictionary<string, IReadOnlyDictionary<Difficulty, int>>(), new(0, 0), []));
         while (saved.Run is { } now) {
             if (w[at] == ".") { saved = saved.GiveUp(); at++; if (Parity.Hash(saved.Text()) != w[at++]) bad($"given up in another way: {saved.Text()}"); break; }
             while (now.Choosing) {
@@ -93,7 +94,11 @@ static class RoadTests {
             for (;;) {
                 if (Parity.Hash(Whole(f)) != w[at++]) { bad($"after {f.Run.Steps} steps against {boss.Id}, boss {now.Bosses + 1}, another table:\n  {Whole(f)}\n  carrying {string.Join(' ', now.Kit)}"); return; }
                 saved = saved.With(f);
-                if (f.Battle.Won is not null) break;
+                if (f.Battle.Won is { } won) {
+                    proof = proof.Witness(new TableSeen($"r{n}", Opponents.Bosses, new View(f.Game, 0)) { Battle = new(boss.Id, Road.Plays(level), won ? 1 : 0, f.Seen, f.Battle.Shown) }, past);
+                    if (Parity.Hash(proof.Text()) != w[at++]) { bad($"other achievements against boss {now.Bosses + 1}: {proof.Text()}"); return; }
+                    break;
+                }
                 Interlocked.Increment(ref steps);
                 if (w[at][0] == '!') { var s = f.AtStake(); if ($"!{s.Hurt},{s.Nothing},{s.Keep},{s.Double}" != w[at]) { bad($"another stake: {s}, not {w[at]}"); return; } at++; }
                 while (w[at][0] == 'x') { try { f.Mine(MoveOf(w[at][1..])); bad($"{Text(w[at][1..])} is possible here"); return; } catch (RuleException) { at++; } }
