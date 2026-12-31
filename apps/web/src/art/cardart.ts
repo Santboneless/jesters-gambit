@@ -61,8 +61,8 @@ export const artName = (card: Card, look?: LookId): string => art(artKey(card, l
 const suitKey = (card: Card) => (card.kind === 'number' ? card.suit : '-');
 export const hasArt = (card: Card) => !!art(artKey(card)).card;
 
-function decode(code: string, size: number, codes: string): Uint8Array {
-  const out = new Uint8Array(size);
+function decode(code: string, size: number, codes: string): Uint16Array {
+  const out = new Uint16Array(size);
   let at = 0;
   let run = 0;
   for (const ch of code) {
