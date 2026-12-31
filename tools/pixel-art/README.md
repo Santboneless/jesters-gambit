@@ -12,6 +12,7 @@ pixel grids (one character per pixel) defined in Python and exported to the web 
 | `clockwork_machines.py`, `clockwork_powers.py` and their `_scenes.py` | Its high cards 14 to 30 (17, 18, 21, 25 are in `clockwork.py`) |
 | `clockwork_skin.py` | Its table, page, chimneys and cogs: writes `skin.ts` and `textures.css` in `apps/web/src/themes/clockwork/` |
 | `export_cards.py` | Writes `apps/web/src/art/cards.ts` (characters and scenes); with a theme's name its `themes/<theme>/cards.ts` |
+| `figures.py`, `bosses.py` | The bosses as they are, without a card (D-204): clothes, things and colours of their own on the joints of their card, so that `moves.ts` fits both. `python3 tools/pixel-art/figures.py out.png goblin,queen 6` shows the card beside the figure; `export_bosses.py [clockwork]` writes `figures.ts`. Where a face is: `boss-<id>` in `apps/web/src/art/portraits.ts` |
 | `kit32.py` | The older, simpler kit, still used by `scenery32.py` |
 | `scenery32.py` | Suit icons (18×18), card-back emblem, score shield and digits, bot and dealer badges, castle tower |
 | `kit.mjs` | The shapes and materials of `kit32.py` in JavaScript, for the files that end in `.mjs`: they run without installing anything |
@@ -31,6 +32,7 @@ Needs Python with `numpy`, `scipy` and `Pillow`. After changing a drawing, run:
 ```sh
 python3 tools/pixel-art/export_cards.py  # characters and scenes
 python3 tools/pixel-art/export_cards.py clockwork   # the same for the steampunk theme
+python3 tools/pixel-art/export_bosses.py  # the bosses without a card (or: … clockwork)
 python3 tools/pixel-art/clockwork_skin.py           # its table, page and chimneys
 python3 tools/pixel-art/export_ts.py     # icons, shields, castle
 python3 tools/pixel-art/textures.py   # only if you changed textures
